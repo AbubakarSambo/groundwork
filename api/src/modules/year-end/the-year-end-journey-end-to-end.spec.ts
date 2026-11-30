@@ -13,7 +13,7 @@ const mammoth = require('mammoth') as { extractRawText: (a: { buffer: Buffer }) 
 const XLSX = require('xlsx') as typeof import('xlsx');
 
 /**
- * THE YEAR-END JOURNEY, END TO END (Fatima round 1, H3), through the real handlers and the real file writers, with the mail and WhatsApp ports the
+ * THE YEAR-END JOURNEY, END TO END (Ebele round 1, H3), through the real handlers and the real file writers, with the mail and WhatsApp ports the
  * local catcher stands for: forwarded monthly notes, the first night's draft, "Add March", "Shorten this", "This is ready", and the final set. Every file
  * that was mailed is opened again and its words printed (SHOW_THE_FILES=1), so what she would open can be read.
  */
@@ -31,18 +31,18 @@ const open = async (f: { filename: string; content: Buffer }): Promise<string> =
 it('forwarded notes, the first draft, add March, shorten, approve, and the final set, each file opened again', async () => {
   const w = aYearEndWorld(NOW);
   w.t.principalMaterial = w.aTable([], 'pm');
-  NAMES.forEach((name, i) => { const mm = String(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October'].indexOf(name) + 1).padStart(2, '0'); w.t.principalMaterial.rows.push({ id: `pm-${i}`, organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b1', fromUserId: 'u-fatima', fromAddress: 'fatima@example.com', channel: 'email', kind: 'file', fileName: `activity-2026-${mm}-${name}.txt`, mimeType: 'text/plain', text: `Abuja office activity note, ${name} 2026\n\nDate: 18-${mm}-2026\nSomething happened in ${name}.`, state: 'kept', receivedAt: new Date('2026-11-10T15:00:00Z') }); });
-  await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+  NAMES.forEach((name, i) => { const mm = String(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October'].indexOf(name) + 1).padStart(2, '0'); w.t.principalMaterial.rows.push({ id: `pm-${i}`, organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b1', fromUserId: 'u-ebele', fromAddress: 'ebele@example.com', channel: 'email', kind: 'file', fileName: `activity-2026-${mm}-${name}.txt`, mimeType: 'text/plain', text: `Abuja office activity note, ${name} 2026\n\nDate: 18-${mm}-2026\nSomething happened in ${name}.`, state: 'kept', receivedAt: new Date('2026-11-10T15:00:00Z') }); });
+  await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
   await advanceThePersistentJobs(w.prisma, NOW);
   const night = await actOnTheJobs(w.prisma, w.ports, NOW);
   expect(night.map((d) => d.action)).toContain('draft_ready');
   expect(w.mails.filter((m) => m.kind === 'files')).toHaveLength(1);
 
-  const say = (message: string) => handleTheDraftWords(w.prisma, w.ports, { organizationId: w.ORG, userId: 'u-fatima', message, channel: 'whatsapp', now: NOW, readTheRequest: aReadingOfHerWords({ 'This is ready': 'approve' }) });
+  const say = (message: string) => handleTheDraftWords(w.prisma, w.ports, { organizationId: w.ORG, userId: 'u-ebele', message, channel: 'whatsapp', now: NOW, readTheRequest: aReadingOfHerWords({ 'This is ready': 'approve' }) });
   const added = await say('Add March: we held the budget workshop with the ministry on 12 March.');
   const shorter = await say('Shorten this');
   const approved = await say('This is ready');
-  console.log(`FATIMA SAYS "Add March: ..."\nFATIMA READS ${added}\nFATIMA SAYS "Shorten this"\nFATIMA READS ${shorter}\nFATIMA SAYS "This is ready"\nFATIMA READS ${approved}`);
+  console.log(`EBELE SAYS "Add March: ..."\nEBELE READS ${added}\nEBELE SAYS "Shorten this"\nEBELE READS ${shorter}\nEBELE SAYS "This is ready"\nEBELE READS ${approved}`);
   expect(added).toMatch(/version 2/);
   expect(approved).toMatch(/approved/);
 

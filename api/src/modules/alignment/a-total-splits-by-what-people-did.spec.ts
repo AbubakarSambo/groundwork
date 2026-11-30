@@ -8,7 +8,7 @@ const TEN: Person[] = [
   { key: 'Amina', lastPeriod: 14, months: 11 },
   { key: 'Tunde', lastPeriod: 28, months: 36 },
   { key: 'Chidi', lastPeriod: 6, months: 6 },
-  { key: 'Fatima', lastPeriod: 34, months: 60 },
+  { key: 'Ebele', lastPeriod: 34, months: 60 },
   { key: 'Kemi', lastPeriod: 19, months: 24 },
   { key: 'Yusuf', lastPeriod: 26, months: 48 },
   { key: 'Ngozi', lastPeriod: 17, months: 18 },

@@ -51,6 +51,6 @@ describe('a target that was met is not a meeting', () => {
     ['We met the target for March.'], ['I need to meet the deadline on Friday.'], ['Working on how users get introduced to the product.'], ['I am not able to visit people in the field.'],
   ])('"%s" is not a meeting', (text) => expect(aMeetingIsOnRecord([{ text }])).toBe(false));
   it.each([
-    ['We met the Permanent Secretary on Tuesday.'], ['I met with the buyer.'], ['Amina introduced me to the head of procurement.'], ['We had two meetings with Dangote.'], ['I visited six shops.'],
+    ['We met the Permanent Secretary on Tuesday.'], ['I met with the buyer.'], ['Amina introduced me to the head of procurement.'], ['We had two meetings with Halden.'], ['I visited six shops.'],
   ])('"%s" is a meeting', (text) => expect(aMeetingIsOnRecord([{ text }])).toBe(true));
 });

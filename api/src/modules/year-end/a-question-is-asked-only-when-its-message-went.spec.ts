@@ -5,8 +5,8 @@ import { buildTheContent } from './the-year-end-content';
 import { grantADelegate } from '../outstanding/a-delegate-acts-for-a-principal';
 
 /**
- * DELIVERY IS THE TRUTH (Dangote stress test, 20 November 2026, D4 and the hard gate it failed). The nightly pass found 1,713 pairs of lines that "may be one
- * matter" and wrote one mail each to Maryam, Fatima's assistant, and 1,713 questions as "asked". The day's one-routine-mail rule let one through. The approved
+ * DELIVERY IS THE TRUTH (Halden stress test, 20 November 2026, D4 and the hard gate it failed). The nightly pass found 1,713 pairs of lines that "may be one
+ * matter" and wrote one mail each to Maryam, Ebele's assistant, and 1,713 questions as "asked". The day's one-routine-mail rule let one through. The approved
  * report then said 23 times "Maryam Sule is being asked which is right".
  *
  * Now: the 1,713 questions to Maryam are one message, with a few questions in it and the rest counted. A question is asked only when the message carrying it
@@ -17,9 +17,9 @@ const PAIRS = 1713;
 
 async function aNightWith1713Pairs() {
   const w = aYearEndWorld(NOW);
-  await grantADelegate(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', delegateEmail: 'maryam@example.com', delegateName: 'Maryam Sule', delegateUserId: 'u-amina', via: 'chat' });
+  await grantADelegate(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', delegateEmail: 'maryam@example.com', delegateName: 'Maryam Sule', delegateUserId: 'u-amina', via: 'chat' });
   const matches = Array.from({ length: PAIRS }, (_, i) => ({ a: { key: `commitment:a${i}`, item: `Line ${i}` }, b: { key: `commitment:b${i}`, item: `Other line ${i}` }, question: `Is "Line ${i}" from what they told Groundwork the same thing as "Other line ${i}" from what they told Groundwork? I have kept them apart until you tell me.` }));
-  const night = (now: Date) => askTheOwners(w.prisma, w.ports, { organizationId: w.ORG, principalUserId: 'u-fatima', principalFirst: 'Fatima', gaps: [], owners: [{ name: 'Maryam Sule', email: 'maryam@example.com' }], rows: [], matches, peopleCounts: {}, now });
+  const night = (now: Date) => askTheOwners(w.prisma, w.ports, { organizationId: w.ORG, principalUserId: 'u-ebele', principalFirst: 'Ebele', gaps: [], owners: [{ name: 'Maryam Sule', email: 'maryam@example.com' }], rows: [], matches, peopleCounts: {}, now });
   const gaps = (state: string) => w.t.informationGap.rows.filter((g: any) => g.askedOfEmail === 'maryam@example.com' && g.state === state);
   return { w, night, gaps, matches };
 }
@@ -38,11 +38,11 @@ describe('1,713 candidate questions to Maryam in one night', () => {
     const mail = w.heldAsks[0];
     console.log(`WHAT MARYAM IS SENT, ONE MESSAGE\n[subject: ${mail.subject}]\n${mail.text}`);
     expect(mail.subject).toBe('Some questions about the year-end report');
-    expect(mail.text.startsWith("Hello Maryam Sule, I'm putting together Fatima's year-end report, and I have 5 questions for you.")).toBe(true);
+    expect(mail.text.startsWith("Hello Maryam Sule, I'm putting together Ebele's year-end report, and I have 5 questions for you.")).toBe(true);
     expect(mail.text).toContain('1. Is "Line 0" from what they told Groundwork the same thing as "Other line 0" from what they told Groundwork?');
     expect(mail.text).toContain('I have 1,708 more questions like these, and I will send them once you have answered these.');
     /* The report says nobody is being asked: no message has gone. */
-    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
     expect(Object.keys(record.askedOf!.matches)).toEqual([]);
 
     /* The same night runs again: the message waiting stands, and nothing more is written. */
@@ -67,7 +67,7 @@ describe('1,713 candidate questions to Maryam in one night', () => {
     expect(w.mails.filter((m) => m.kind === 'ask')).toHaveLength(0);
     expect(gaps('asked')).toHaveLength(0);
     expect(gaps('queued')).toHaveLength(0);
-    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
     const c = buildTheContent({ ...record, register: { ...record.register, toAsk: matches.slice(0, 3) as any } }, []);
     const lines = c.sections.flatMap((s) => s.claims.map((cl) => cl.text)).filter((t) => /which is right/.test(t));
     expect(lines.length).toBeGreaterThan(0);
@@ -83,7 +83,7 @@ describe('1,713 candidate questions to Maryam in one night', () => {
   it('once the message went, the report names Maryam for those lines, and only those', async () => {
     const { w, night, matches } = await aNightWith1713Pairs();
     await night(NOW);
-    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
     expect(Object.keys(record.askedOf!.matches)).toHaveLength(5);
     const c = buildTheContent({ ...record, register: { ...record.register, toAsk: [matches[0], matches[100]] as any } }, []);
     const lines = c.sections.flatMap((s) => s.claims.map((cl) => cl.text)).filter((t) => /which is right/.test(t));
@@ -95,7 +95,7 @@ describe('1,713 candidate questions to Maryam in one night', () => {
 
   it('one question alone reads as it always did', async () => {
     const w = aYearEndWorld(NOW);
-    await askTheOwners(w.prisma, w.ports, { organizationId: w.ORG, principalUserId: 'u-fatima', principalFirst: 'Fatima', gaps: [], owners: [], rows: [{ owner: 'Ibrahim Sule', questionForTheOwner: 'You said "File the quarterly assembly summary" is done. What was it, who got it, and on which day?' }], matches: [], peopleCounts: {}, now: NOW });
+    await askTheOwners(w.prisma, w.ports, { organizationId: w.ORG, principalUserId: 'u-ebele', principalFirst: 'Ebele', gaps: [], owners: [], rows: [{ owner: 'Ibrahim Sule', questionForTheOwner: 'You said "File the quarterly assembly summary" is done. What was it, who got it, and on which day?' }], matches: [], peopleCounts: {}, now: NOW });
     const asks = w.mails.filter((m) => m.kind === 'ask');
     expect(asks.map((m) => m.text)).toEqual(['Hello Ibrahim Sule, one question for the year-end report. You said "File the quarterly assembly summary" is done. What was it, who got it, and on which day?']);
     expect(w.t.informationGap.rows.map((g: any) => g.state)).toEqual(['asked']);

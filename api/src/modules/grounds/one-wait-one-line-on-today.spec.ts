@@ -1,6 +1,6 @@
 import { whatTheBoardAsksOfTheLead } from './what-the-board-asks-of-the-lead';
 
-/* Fatima's Today, 25 January 2027: one wait was two items. The board's action for it is kept, the bare wait is not. */
+/* Ebele's Today, 25 January 2027: one wait was two items. The board's action for it is kept, the bare wait is not. */
 describe('one wait, one line on Today', () => {
   it('keeps the action for a wait and drops the board line about the same wait', () => {
     const needs = whatTheBoardAsksOfTheLead({

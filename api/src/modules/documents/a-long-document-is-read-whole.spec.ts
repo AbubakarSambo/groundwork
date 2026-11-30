@@ -9,7 +9,7 @@ import { whatFitsInTheRoom } from '../conversation/a-prompt-that-ran-out-of-room
 import { aPlainRefusal } from '../../common/filters/a-refusal-is-plain';
 
 /**
- * A LONG DOCUMENT IS READ WHOLE, AND EVERY READER READS ALL OF IT (Hafsah, 22 November 2026, before the Dangote demo).
+ * A LONG DOCUMENT IS READ WHOLE, AND EVERY READER READS ALL OF IT (Hafsah, 22 November 2026, before the Halden demo).
  *
  * She added a long document to a check-in and the reply spoke about its first two pages: every reader took only the start of the text,
  * each with its own number, and none said the rest was missing. Here a document of 300,000 characters has one fact at its start, one in

@@ -1,7 +1,7 @@
 import { anInboundHarness } from './a-whatsapp-inbound-harness';
 
 /**
- * A VOICE NOTE ON WHATSAPP IS THE PERSON'S OWN WORDS (Fatima, increment 2).
+ * A VOICE NOTE ON WHATSAPP IS THE PERSON'S OWN WORDS (Ebele, increment 2).
  * Read as what the person is sent back, word for word, with the transcriber stubbed so nothing leaves the machine.
  */
 const FROM = '2348012345678';

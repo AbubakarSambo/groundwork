@@ -1,5 +1,5 @@
 /**
- * THE WORLD THE TESTS OF THE PAYMENTS, THE ASSEMBLY, THE VOICE AND THE BRIEFINGS RUN IN (Fatima, increment 6b). It is the year-end world (Fatima, her
+ * THE WORLD THE TESTS OF THE PAYMENTS, THE ASSEMBLY, THE VOICE AND THE BRIEFINGS RUN IN (Ebele, increment 6b). It is the year-end world (Ebele, her
  * people, a draft that can be made) with the tables this work writes added, a finance coordinator she has named and introduced, a Managing Director on the
  * roster, mail and WhatsApp that write down exactly what a person would have read, and a clock the test moves. Nothing here reaches a provider or a model.
  */
@@ -14,8 +14,8 @@ import { theAskWent } from '../executive-onboarding/information-gaps';
 
 export const NOW = new Date('2026-11-10T09:00:00Z');
 export const DAY = 86_400_000;
-export const REPLY_TO = 'assistant+dangote-abuja@myground.work';
-export const fatima = { userId: 'u-fatima', isPrincipal: true };
+export const REPLY_TO = 'assistant+halden-abuja@myground.work';
+export const ebele = { userId: 'u-ebele', isPrincipal: true };
 export const amina = { userId: 'u-amina', isPrincipal: false };
 
 export interface ASent { via: 'reply' | 'ask' | 'whatsapp'; to: string; subject?: string; text: string }
@@ -28,9 +28,9 @@ export function aWorldForPrincipalWork(now: Date = NOW, over: { reader?: TheWork
   const w = aYearEndWorld(now);
   const t: any = w.t;
   t.principalSetup = aRichTable([], 'ps');
-  t.principalSetup.rows.push({ id: 'ps-1', organizationId: w.ORG, principalUserId: 'u-fatima', email: 'fatima@example.com', whatsappNumber: '+2348012345678', verifiedVia: 'reply', preferences: { channel: 'both', quietBeforeHour: 7, quietAfterHour: 20 }, permissions: { dataHandling: true, teamOutreach: true, confidentialInformation: true, messaging: true }, addedByUserId: 'u-grace', createdAt: new Date(now.getTime() - 40 * DAY), updatedAt: now });
+  t.principalSetup.rows.push({ id: 'ps-1', organizationId: w.ORG, principalUserId: 'u-ebele', email: 'ebele@example.com', whatsappNumber: '+2348012345678', verifiedVia: 'reply', preferences: { channel: 'both', quietBeforeHour: 7, quietAfterHour: 20 }, permissions: { dataHandling: true, teamOutreach: true, confidentialInformation: true, messaging: true }, addedByUserId: 'u-grace', createdAt: new Date(now.getTime() - 40 * DAY), updatedAt: now });
   t.outreachContact = aRichTable([], 'oc');
-  t.outreachContact.rows.push({ id: 'oc-ngozi', organizationId: w.ORG, principalUserId: 'u-fatima', name: 'Ngozi Eze', email: 'ngozi@example.com', phone: '+2348099990000', contactKey: 'ngozi@example.com', kind: 'team', state: 'introduced', personId: null, proposedAt: now, introducedAt: now });
+  t.outreachContact.rows.push({ id: 'oc-ngozi', organizationId: w.ORG, principalUserId: 'u-ebele', name: 'Ngozi Eze', email: 'ngozi@example.com', phone: '+2348099990000', contactKey: 'ngozi@example.com', kind: 'team', state: 'introduced', personId: null, proposedAt: now, introducedAt: now });
   t.intakeBatch = aRichTable([], 'ib');
   t.principalMaterial = aRichTable([], 'pm');
   t.informationGap = aRichTable([['principalUserId', 'gapKey', 'askedOfEmail']], 'ig');
@@ -68,12 +68,12 @@ export function aWorldForPrincipalWork(now: Date = NOW, over: { reader?: TheWork
     const at = a.at ?? w.clock.now;
     const from = a.from ?? 'principal';
     const arrival: AnArrival = from === 'ngozi'
-      ? { organizationId: w.ORG, principalUserId: 'u-fatima', fromUserId: 'contact:oc-ngozi', fromAddress: 'ngozi@example.com', channel: 'email', providerId: `m-${++n}`, subject: a.subject ?? null, body: a.body ?? null, receivedAt: at, files: a.files ?? [], beyondTheLimit: 0, now: at }
-      : { organizationId: w.ORG, principalUserId: 'u-fatima', fromUserId: from === 'amina' ? 'u-amina' : 'u-fatima', fromAddress: from === 'amina' ? 'amina@example.com' : 'fatima@example.com', channel: 'email', providerId: `m-${++n}`, subject: a.subject ?? null, body: a.body ?? null, receivedAt: at, files: a.files ?? [], beyondTheLimit: 0, now: at };
+      ? { organizationId: w.ORG, principalUserId: 'u-ebele', fromUserId: 'contact:oc-ngozi', fromAddress: 'ngozi@example.com', channel: 'email', providerId: `m-${++n}`, subject: a.subject ?? null, body: a.body ?? null, receivedAt: at, files: a.files ?? [], beyondTheLimit: 0, now: at }
+      : { organizationId: w.ORG, principalUserId: 'u-ebele', fromUserId: from === 'amina' ? 'u-amina' : 'u-ebele', fromAddress: from === 'amina' ? 'amina@example.com' : 'ebele@example.com', channel: 'email', providerId: `m-${++n}`, subject: a.subject ?? null, body: a.body ?? null, receivedAt: at, files: a.files ?? [], beyondTheLimit: 0, now: at };
     return keepWhatWasForwarded(w.prisma, intake, arrival);
   };
   const afterQuiet = (from: Date = w.clock.now) => new Date(from.getTime() + 4 * 60_000);
-  const withAmina = () => grantADelegate(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', delegateUserId: 'u-amina', via: 'chat' });
+  const withAmina = () => grantADelegate(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', delegateUserId: 'u-amina', via: 'chat' });
   return { ...w, t, sent, mode, ports, yearEndPorts: w.ports, waitingList, work, yearEnd, reader, intake, forward, afterQuiet, withAmina, now };
 }
 

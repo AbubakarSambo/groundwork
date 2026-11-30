@@ -1,11 +1,11 @@
 import { whoStillOwesAnAnswer, theFollowUpSaidBack, whatBecameOfTheReminders } from './follow-up-with-whoever-has-not-answered';
 
-/* "Please follow up with the people who haven't responded" (Fatima's Dangote office, 23 November 2026): said back by check-in, sent only on her yes. */
+/* "Please follow up with the people who haven't responded" (Ebele's Halden office, 23 November 2026): said back by check-in, sent only on her yes. */
 describe('following up with whoever has not answered', () => {
   const prisma = {
     ground: { findMany: jest.fn(async () => [
       { id: 'g-fin', label: '2026 report: Finance', status: 'AWAITING_PARTIES', participants: [
-        { id: 'p-lead', userId: 'u-fatima', partyType: 'INITIATOR', user: { firstName: 'Fatima', lastName: 'Wali' } },
+        { id: 'p-lead', userId: 'u-ebele', partyType: 'INITIATOR', user: { firstName: 'Ebele', lastName: 'Wali' } },
         { id: 'p-halima', userId: 'u-h', partyType: 'PARTICIPANT', user: { firstName: 'Halima', lastName: 'Yusuf' } },
         { id: 'p-emeka', userId: 'u-e', partyType: 'PARTICIPANT', user: { firstName: 'Emeka', lastName: 'Nwosu' } },
         { id: 'p-left', userId: 'u-l', partyType: 'PARTICIPANT', leftAt: new Date(), user: { firstName: 'Gone', lastName: 'Away' } },
@@ -16,12 +16,12 @@ describe('following up with whoever has not answered', () => {
   };
 
   it('names only the people with an answer still open, on check-ins she runs that have not ended', async () => {
-    const owing = await whoStillOwesAnAnswer(prisma, 'o1', 'u-fatima');
+    const owing = await whoStillOwesAnAnswer(prisma, 'o1', 'u-ebele');
     expect(owing).toEqual([{ groundId: 'g-fin', participantId: 'p-emeka', name: 'Emeka Nwosu', label: '2026 report: Finance' }]);
   });
 
   it('says them back by check-in and asks once before anything is sent', async () => {
-    const said = theFollowUpSaidBack(await whoStillOwesAnAnswer(prisma, 'o1', 'u-fatima'));
+    const said = theFollowUpSaidBack(await whoStillOwesAnAnswer(prisma, 'o1', 'u-ebele'));
     expect(said).toContain('On 2026 report: Finance, Emeka Nwosu has not answered yet.');
     expect(said).toContain('Shall I send each of them a reminder from you now?');
     expect(theFollowUpSaidBack([])).toMatch(/nobody to remind/);

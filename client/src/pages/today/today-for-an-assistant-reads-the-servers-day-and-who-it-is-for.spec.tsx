@@ -7,7 +7,7 @@ import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
 /**
- * FATIMA ROUND 2, D2 AND D3. The executive assistant's Today showed nothing about the person she acts for, and said the real day when the server was running on the test clock.
+ * EBELE ROUND 2, D2 AND D3. The executive assistant's Today showed nothing about the person she acts for, and said the real day when the server was running on the test clock.
  * Here is what Zainab reads: the day the server gives, and one row that says whose it is, what is outstanding, what waits for a decision and where the draft stands.
  */
 vi.mock('@/api/today', () => ({ todayApi: { get: vi.fn(), everywhere: vi.fn(), outstanding: vi.fn().mockResolvedValue(null) } }))
@@ -19,7 +19,7 @@ const ROW = {
   detail: "1 thing needs Rakiya's decision. The year-end draft is version 2, and it is waiting for Rakiya's approval. You can ask for changes, and only Rakiya can approve it.",
   action: { label: "Ask about Rakiya's matters", to: '/chat' }, groundId: '', organizationId: 'o',
 }
-const ZAINAB = { id: 'u-z', firstName: 'Zainab', role: 'MEMBER', organizationName: 'Dangote Abuja Office' }
+const ZAINAB = { id: 'u-z', firstName: 'Zainab', role: 'MEMBER', organizationName: 'Halden Abuja Office' }
 
 function open(read: any) {
   ;(todayApi.get as any).mockResolvedValue(read)

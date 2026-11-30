@@ -7,8 +7,8 @@ import { whatNeedsTheDecisionSaid } from '../outstanding/the-register-in-plain-w
 import { buildTheRegister } from '../outstanding/the-outstanding-register';
 
 /**
- * BATCH F, F1 (Dangote rerun N7 and D14). The team wrote "That one is stuck", "mediation is on 3 December" and "Treasury cannot find the transfer", and nothing put
- * a decision to Fatima: the only writer read one reply at a time. The record is now read whole when the draft is built. What only she can settle is written where the
+ * BATCH F, F1 (Halden rerun N7 and D14). The team wrote "That one is stuck", "mediation is on 3 December" and "Treasury cannot find the transfer", and nothing put
+ * a decision to Ebele: the only writer read one reply at a time. The record is now read whole when the draft is built. What only she can settle is written where the
  * register reads a decision, so Today, Ask, the report and the deck say the same thing, with the matter, who has it, the day and what it waits on. A said claim and
  * the proven line of the same person that settles it become one matter.
  */
@@ -22,9 +22,9 @@ function aTeamOnRecord() {
     { id: 'pid-amina-y', organizationId: w.ORG, externalId: 'p-amina-y', displayName: 'Amina Yusuf', active: true },
   );
   w.t.outreachContact = w.aTable([
-    { id: 'oc-funmi', principalUserId: 'u-fatima', organizationId: w.ORG, name: 'Funmi Adebayo', personId: 'pid-funmi', state: 'introduced', kind: 'team', contactKey: 'funmi@example.com' },
-    { id: 'oc-ifeoma', principalUserId: 'u-fatima', organizationId: w.ORG, name: 'Ifeoma Chukwu', personId: 'pid-ifeoma', state: 'introduced', kind: 'team', contactKey: 'ifeoma@example.com' },
-    { id: 'oc-amina', principalUserId: 'u-fatima', organizationId: w.ORG, name: 'Amina Yusuf', personId: 'pid-amina-y', state: 'introduced', kind: 'team', contactKey: 'amina.y@example.com' },
+    { id: 'oc-funmi', principalUserId: 'u-ebele', organizationId: w.ORG, name: 'Funmi Adebayo', personId: 'pid-funmi', state: 'introduced', kind: 'team', contactKey: 'funmi@example.com' },
+    { id: 'oc-ifeoma', principalUserId: 'u-ebele', organizationId: w.ORG, name: 'Ifeoma Chukwu', personId: 'pid-ifeoma', state: 'introduced', kind: 'team', contactKey: 'ifeoma@example.com' },
+    { id: 'oc-amina', principalUserId: 'u-ebele', organizationId: w.ORG, name: 'Amina Yusuf', personId: 'pid-amina-y', state: 'introduced', kind: 'team', contactKey: 'amina.y@example.com' },
   ], 'oc');
   w.t.commitment = w.aTable([
     { id: 'tc-nmdpra', organizationId: w.ORG, personExternalId: 'p-funmi', source: 'team_reply', text: 'NMDPRA licence variation still has no inspection date. That one is stuck.', state: 'OPEN', waitingOn: 'NMDPRA', dueSaid: null, dueAt: null, statedAt: new Date('2026-11-20T13:00:00Z') },
@@ -32,8 +32,8 @@ function aTeamOnRecord() {
     { id: 'tc-permit', organizationId: w.ORG, personExternalId: 'p-amina-y', source: 'team_reply', text: 'Get the Obajana depot permit granted', state: 'KEPT', provenBy: 'material:pm-permit', statedAt: new Date('2026-03-24T15:40:00Z'), resolvedAt: new Date('2026-05-25T09:00:00Z') },
   ], 'tc');
   w.t.principalMaterial = w.aTable([
-    { id: 'pm-ifeoma', organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b-if', fromUserId: 'contact:oc-ifeoma', fromAddress: 'ifeoma@example.com', channel: 'email', kind: 'message', fileName: 'message:if', subject: 'Re: 2026 recap, Legal', text: 'Confirming that we have no signed approval letter yet. On BuildRight, mediation is on 3 December; please keep our position confidential.', state: 'kept', receivedAt: new Date('2026-11-20T12:00:00Z') },
-    { id: 'pm-voice', organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b-v', fromUserId: 'u-fatima', fromAddress: '+234', channel: 'whatsapp', kind: 'voice', fileName: 'voice:1', text: 'I need the full year, what is outstanding, and what I need Dangote to decide.', state: 'kept', receivedAt: new Date('2026-11-20T06:47:00Z') },
+    { id: 'pm-ifeoma', organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b-if', fromUserId: 'contact:oc-ifeoma', fromAddress: 'ifeoma@example.com', channel: 'email', kind: 'message', fileName: 'message:if', subject: 'Re: 2026 recap, Legal', text: 'Confirming that we have no signed approval letter yet. On BuildRight, mediation is on 3 December; please keep our position confidential.', state: 'kept', receivedAt: new Date('2026-11-20T12:00:00Z') },
+    { id: 'pm-voice', organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b-v', fromUserId: 'u-ebele', fromAddress: '+234', channel: 'whatsapp', kind: 'voice', fileName: 'voice:1', text: 'I need the full year, what is outstanding, and what I need Halden to decide.', state: 'kept', receivedAt: new Date('2026-11-20T06:47:00Z') },
   ], 'pm');
   return w;
 }
@@ -64,18 +64,18 @@ function aReader(seen: any[] = []): TheNarrator {
   };
 }
 
-const theDraftOf = (c: any) => ({ id: 'yd-1', organizationId: 'org-1', principalUserId: 'u-fatima', year: 2026, version: 3, status: 'revised' as const, content: c, parentId: null, approvedAt: null, createdAt: NOW });
+const theDraftOf = (c: any) => ({ id: 'yd-1', organizationId: 'org-1', principalUserId: 'u-ebele', year: 2026, version: 3, status: 'revised' as const, content: c, parentId: null, approvedAt: null, createdAt: NOW });
 
 describe('what only she can decide is read from the record whole', () => {
   it('reaches Today, Ask, the report and the deck in the same words, with the matter, who has it, the day and what it waits on', async () => {
     const w = aTeamOnRecord();
     const seen: any[] = [];
     const narrator = aReader(seen);
-    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW, narrator });
+    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW, narrator });
     /* Her own words are read, as the year-end writer may; what she forwarded is not among them. */
-    expect(seen[0].herOwnWords.map((x: any) => x.text)).toEqual(['I need the full year, what is outstanding, and what I need Dangote to decide.']);
+    expect(seen[0].herOwnWords.map((x: any) => x.text)).toEqual(['I need the full year, what is outstanding, and what I need Halden to decide.']);
 
-    const today = whatNeedsTheDecisionSaid(await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW, forADelegate: false }), { now: NOW } as any);
+    const today = whatNeedsTheDecisionSaid(await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW, forADelegate: false }), { now: NOW } as any);
     console.log(`TODAY, WHAT NEEDS YOUR DECISION\n${today}`);
     expect(today).toContain('2 things need your decision.');
     expect(today).toContain('Should leadership raise the inspection delay with the NMDPRA chief executive?');
@@ -105,10 +105,10 @@ describe('what only she can decide is read from the record whole', () => {
 
   it('a decision the record no longer shows is cleared, and with no model nothing is changed', async () => {
     const w = aTeamOnRecord();
-    w.t.registerNote.rows.push({ id: 'rn-old', organizationId: w.ORG, principalUserId: 'u-fatima', sourceKind: 'commitment', sourceId: 'tc-permit', awaiting: 'decision', decisionQuestion: 'Should we accept the permit?', decisionOptions: [], notTheSameAs: [] });
-    await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW, narrator: null });
+    w.t.registerNote.rows.push({ id: 'rn-old', organizationId: w.ORG, principalUserId: 'u-ebele', sourceKind: 'commitment', sourceId: 'tc-permit', awaiting: 'decision', decisionQuestion: 'Should we accept the permit?', decisionOptions: [], notTheSameAs: [] });
+    await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW, narrator: null });
     expect(w.t.registerNote.rows.find((n: any) => n.id === 'rn-old').awaiting).toBe('decision');
-    await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW, narrator: aReader() });
+    await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW, narrator: aReader() });
     expect(w.t.registerNote.rows.find((n: any) => n.id === 'rn-old').awaiting).toBeNull();
     expect(w.t.registerNote.rows.filter((n: any) => n.awaiting === 'decision')).toHaveLength(2);
   });

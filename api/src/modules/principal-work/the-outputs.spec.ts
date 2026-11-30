@@ -1,4 +1,4 @@
-import { aWorldForPrincipalWork, fatima, amina, NOW, DAY, read } from './a-world-for-principal-work';
+import { aWorldForPrincipalWork, ebele, amina, NOW, DAY, read } from './a-world-for-principal-work';
 import { aStandingNote } from './principal-work';
 
 /**
@@ -11,8 +11,8 @@ async function aWorld() {
   const w = aWorldForPrincipalWork(NOW);
   w.waitingList.push({ ref: 'sr-fuel', firstName: 'Tunde', thing: 'Tunde’s request to spend NGN 120,000 on fuel for the site visits' });
   /* a payment due this week, said to be paid by a sheet that has no proof */
-  w.t.paymentTrackerLine.rows.push({ id: 'pl-x', organizationId: w.ORG, principalUserId: 'u-fatima', lineKey: 'x', fileName: 'Payments.xlsx', rowNumber: 2, paymentKey: 'zenith|inv77', payee: 'Zenith Cleaners', reference: 'INV-77', amount: '90000.00', currency: 'NGN', owner: 'Ngozi Eze', dueOn: new Date('2026-11-12'), statedStatus: 'pending', statedApproval: 'approved', evidence: null, receivedAt: NOW, createdAt: NOW });
-  const hear = (message: string, o: { speaker?: typeof fatima; channel?: 'chat' | 'whatsapp' | 'email'; now?: Date } = {}) => w.work.hear({ organizationId: w.ORG, principalUserId: 'u-fatima', principalFirst: 'Fatima', speaker: o.speaker ?? fatima, message, channel: o.channel ?? 'chat', now: o.now ?? NOW });
+  w.t.paymentTrackerLine.rows.push({ id: 'pl-x', organizationId: w.ORG, principalUserId: 'u-ebele', lineKey: 'x', fileName: 'Payments.xlsx', rowNumber: 2, paymentKey: 'zenith|inv77', payee: 'Zenith Cleaners', reference: 'INV-77', amount: '90000.00', currency: 'NGN', owner: 'Ngozi Eze', dueOn: new Date('2026-11-12'), statedStatus: 'pending', statedApproval: 'approved', evidence: null, receivedAt: NOW, createdAt: NOW });
+  const hear = (message: string, o: { speaker?: typeof ebele; channel?: 'chat' | 'whatsapp' | 'email'; now?: Date } = {}) => w.work.hear({ organizationId: w.ORG, principalUserId: 'u-ebele', principalFirst: 'Ebele', speaker: o.speaker ?? ebele, message, channel: o.channel ?? 'chat', now: o.now ?? NOW });
   return { w, hear };
 }
 
@@ -21,8 +21,8 @@ describe('"Give me my day"', () => {
     const { w, hear } = await aWorld();
     const first = (await hear('Give me my day'))!;
     console.log(`HER DAY, ASKED FOR IN CHAT\n\n${first}`);
-    /* Changed for the Dangote stress test (D5): a payment the office's sheet marks Approved is not a decision for her, so the day's decisions are her real ones. */
-    expect(first.startsWith('Here is your day, Fatima.\n\nWhat needs your decision\n- Do you approve Tunde’s request to spend NGN 120,000 on fuel for the site visits?\n\nWhat is due')).toBe(true);
+    /* Changed for the Halden stress test (D5): a payment the office's sheet marks Approved is not a decision for her, so the day's decisions are her real ones. */
+    expect(first.startsWith('Here is your day, Ebele.\n\nWhat needs your decision\n- Do you approve Tunde’s request to spend NGN 120,000 on fuel for the site visits?\n\nWhat is due')).toBe(true);
     expect(first).toContain('- Circulate the committee minutes (Ibrahim Sule). It is due on 13 November 2026.');
     expect(first).toContain('- The payment of NGN 90,000 to Zenith Cleaners is due on 12 November 2026. It is not shown as paid.');
     expect(first).toContain('What matters most\n- Get the ministry’s reply on the budget (Amina Yusuf). It is waiting for somebody outside the office.\n- Chase the audit letter. It is open.');
@@ -44,7 +44,7 @@ describe('"Give me my day"', () => {
     expect(said).toContain('- And 2 more.');
     expect(w.sent[0].text).not.toContain('And 1 more');
     expect(w.sent[0].text.length).toBeGreaterThan(said.length);
-    expect(w.sent.map((m) => [m.via, m.to, m.subject])).toEqual([['reply', 'fatima@example.com', 'Your day, 10 November 2026']]);
+    expect(w.sent.map((m) => [m.via, m.to, m.subject])).toEqual([['reply', 'ebele@example.com', 'Your day, 10 November 2026']]);
     /* where the mail does not go, it is not said to have gone */
     const bad = await aWorld();
     for (const i of [2, 3, 4, 5]) bad.w.waitingList.push({ ref: `sr-${i}`, firstName: 'Tunde', thing: `Tunde’s request number ${i} to spend NGN 10,000 on printing` });
@@ -58,7 +58,7 @@ describe('"Give me my day"', () => {
     const own = (await hear('Give me my day'))!;
     const hers = (await hear('Give me my day', { speaker: amina }))!;
     expect(own).toContain('Think about my own retirement date');
-    expect(hers.startsWith('Here is Fatima\'s day, Amina.')).toBe(true);
+    expect(hers.startsWith('Here is Ebele\'s day, Amina.')).toBe(true);
     expect(hers).not.toContain('retirement');
     expect(hers).not.toContain('Here is your day');
   });
@@ -66,8 +66,8 @@ describe('"Give me my day"', () => {
   it('with nothing to tell, she is told so on request', async () => {
     const w = aWorldForPrincipalWork(NOW);
     for (const t of ['groundCommitment', 'groundDependency', 'todo']) w.t[t].rows.length = 0;
-    const said = await w.work.hear({ organizationId: w.ORG, principalUserId: 'u-fatima', principalFirst: 'Fatima', speaker: fatima, message: 'Give me my day', channel: 'chat', now: NOW });
-    expect(said).toBe('Nothing needs you today, Fatima. I will tell you when something does.');
+    const said = await w.work.hear({ organizationId: w.ORG, principalUserId: 'u-ebele', principalFirst: 'Ebele', speaker: ebele, message: 'Give me my day', channel: 'chat', now: NOW });
+    expect(said).toBe('Nothing needs you today, Ebele. I will tell you when something does.');
   });
 });
 
@@ -76,12 +76,12 @@ describe('the weekly update', () => {
     const { w, hear } = await aWorld();
     const week = (await hear('Give me the weekly update'))!;
     console.log(`HER WEEK\n\n${week}`);
-    expect(week.startsWith('Here is the update on the work for the week to 10 November 2026, Fatima.')).toBe(true);
+    expect(week.startsWith('Here is the update on the work for the week to 10 November 2026, Ebele.')).toBe(true);
     expect(week).toContain('What moved this week\n- Revised brief to the ministry (Amina Yusuf). It is done, and the record shows it.');
     expect(week).toContain('What is stuck, and what would help\n- Get the ministry’s reply on the budget (Amina Yusuf). It is waiting on the ministry.');
     expect(week).toContain('What waits for your decision\n- Do you approve Tunde’s request to spend NGN 120,000 on fuel for the site visits?');
     expect(week).toMatch(/Said to be done, with nothing shown yet\n- File the quarterly assembly summary\./);
-    /* Changed for the Dangote stress test (D5): the one line is marked Approved in the office's own sheet, so nothing on it disagrees with the record. */
+    /* Changed for the Halden stress test (D5): the one line is marked Approved in the office's own sheet, so nothing on it disagrees with the record. */
     expect(week).toContain('Payments\n- One payment is on the tracker. None is shown as paid yet. Nothing on it disagrees with the record.');
   });
 });
@@ -96,7 +96,7 @@ describe('standing preferences', () => {
     expect(await hear('Stop my daily briefing')).toBe('I have stopped your daily briefing. You can still ask me for your day whenever you like.');
     expect(w.t.principalSetup.rows[0].preferences.dailyBriefing).toEqual({ on: false });
     await w.withAmina();
-    expect(await hear('Send me my day every morning', { speaker: amina })).toBe('Only Fatima can set up a regular briefing. I have not changed anything.');
+    expect(await hear('Send me my day every morning', { speaker: amina })).toBe('Only Ebele can set up a regular briefing. I have not changed anything.');
     expect(aStandingNote('day', true, null, null)).toContain('at 7 in the morning');
   });
 
@@ -107,7 +107,7 @@ describe('standing preferences', () => {
     expect(await w.work.sendWhatIsDue(at(8, 10))).toBe(1);
     expect(w.sent).toHaveLength(1);
     expect(w.sent[0]).toMatchObject({ via: 'whatsapp', to: '+2348012345678' });
-    expect(w.sent[0].text.startsWith('Here is your day, Fatima.')).toBe(true);
+    expect(w.sent[0].text.startsWith('Here is your day, Ebele.')).toBe(true);
     /* once a day */
     expect(await w.work.sendWhatIsDue(at(9, 10))).toBe(0);
     /* she asked for quiet */

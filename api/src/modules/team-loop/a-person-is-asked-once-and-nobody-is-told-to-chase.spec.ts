@@ -4,7 +4,7 @@ import { runTheStandingInstructions } from './standing-instructions';
 import { nudgeWhereItHelps } from './a-nudge-that-helps';
 
 /**
- * FATIMA ROUND 2, C4 AND C6. A person gets one ask for one gap (the introduction already asked what they are working on, so a standing ask a day later is not a
+ * EBELE ROUND 2, C4 AND C6. A person gets one ask for one gap (the introduction already asked what they are working on, so a standing ask a day later is not a
  * second mail). An approver is told once about one wait, however many lines the owner said about it, and nobody is nudged on two days running. The owner of
  * something that waits on an approval is never asked to chase the approver. Every text a person reads is printed.
  */
@@ -15,8 +15,8 @@ const COLLECT = { kind: 'collect_and_report' as const, reportWeekday: 5 };
 describe('a person is asked once for one gap', () => {
   async function theInstructionIsOn() {
     const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: COLLECT }), now: at(11, '10:00') });
-    await x.service.hearHer({ organizationId: 'org-1', userId: 'u-fatima', message: "Get everyone's updates and email me Friday." });
-    await x.service.hearHer({ organizationId: 'org-1', userId: 'u-fatima', message: 'Yes' });
+    await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: "Get everyone's updates and email me Friday." });
+    await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'Yes' });
     return x;
   }
 

@@ -4,7 +4,7 @@ import { forgetTheConversation } from './the-conversation-so-far';
 beforeEach(() => forgetTheConversation());
 
 /**
- * FATIMA ROUND 3. Musa wrote "I met Mr Danladi and he signed. I need a new letter for the second office. Can you help me with it?" and was asked what was discussed with
+ * EBELE ROUND 3. Musa wrote "I met Mr Danladi and he signed. I need a new letter for the second office. Can you help me with it?" and was asked what was discussed with
  * Mr Danladi: the request for help inside an update was lost. Tunde asked for a reminder, was asked for the guests' names, gave them, and was asked what the guests had
  * decided: the answer to help's own question was read as news. Both are the same conversation as the request.
  */

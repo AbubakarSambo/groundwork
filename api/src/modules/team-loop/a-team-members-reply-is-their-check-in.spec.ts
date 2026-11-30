@@ -51,10 +51,10 @@ describe('a forwarded report answers what it answers, so the same thing is never
     expect((await theQuestionsStillOpen(x.prisma, x.contact('Amina Yusuf'))).map((q) => q.slug)).toEqual(['q:support']);
   });
 
-  it('reaches Fatima\'s register: the result Amina only wrote down shows as unverified, the promise as open, the stuck item as waiting on the Director', async () => {
+  it('reaches Ebele\'s register: the result Amina only wrote down shows as unverified, the promise as open, the stuck item as waiting on the Director', async () => {
     const x = await aTeamLoopWorld({ mind: theReport() });
     await x.theyWrite('Amina Yusuf', { files: [{ fileName: 'Kilele report.txt', text: KILELE }] });
-    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', now: x.now, forADelegate: false });
+    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', now: x.now, forADelegate: false });
     const rows = reg.rows.filter((r) => r.sources.some((s) => s.from === 'what they told Groundwork'));
     expect(rows.map((r) => [r.item, r.owner, r.status, r.dependency]).sort((p, q) => String(p[0]).localeCompare(String(q[0])))).toEqual([
       ['The audit letter went to the Auditor General on Monday 9 November', 'Amina Yusuf', 'unverified', null],
@@ -103,7 +103,7 @@ describe('a thin answer earns one question, and never a questionnaire', () => {
     const said = await x.theyWrite('Amina Yusuf', { words: 'The letter is done', at: new Date(x.now.getTime() + 3_600_000) });
     console.log(`THE ONE QUESTION AMINA READS\n${said}`);
     expect(said).toBe('Amina, thank you. You said “I will send the Kilele letter by Thursday” is done. What was the result, and is there a message or a document I can see that shows it?');
-    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', now: x.now, forADelegate: false });
+    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', now: x.now, forADelegate: false });
     expect(reg.rows.find((r) => r.item.includes('Kilele letter'))?.status).toBe('unverified');
   });
 

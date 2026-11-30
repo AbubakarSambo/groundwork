@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 /**
- * FATIMA ROUND 2, D2: the standing-instruction sweep passed `new Date()`, so a run on the test clock did nothing and a Thursday ask could not be tested. One owner for
+ * EBELE ROUND 2, D2: the standing-instruction sweep passed `new Date()`, so a run on the test clock did nothing and a Thursday ask could not be tested. One owner for
  * "now" (the-clock.ts); the places that do the work for a senior person read it. A source test, because a clock read nobody ran can hide in a path no test takes.
  */
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

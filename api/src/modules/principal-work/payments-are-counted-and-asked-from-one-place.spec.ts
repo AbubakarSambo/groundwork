@@ -5,7 +5,7 @@ import { thePaymentCounts, thePaymentsNow } from './the-payments-work';
 import { theWeek } from './the-outputs';
 
 /**
- * HER PAYMENTS ARE COUNTED AND ASKED ABOUT FROM ONE PLACE (Fatima round 2, C2). Round 2 said "5 payments ... 9 things do not agree" in one message, "2 payments ...
+ * HER PAYMENTS ARE COUNTED AND ASKED ABOUT FROM ONE PLACE (Ebele round 2, C2). Round 2 said "5 payments ... 9 things do not agree" in one message, "2 payments ...
  * 5 things" in another, and "6 and 6" in a third, each counting its own sheet; and "Nothing needs your decision" while "Did you approve it?" waited in her mail,
  * and "nothing outstanding" with five open payment questions. Now one count (thePaymentCounts) and one list (the register, which reads the payments flow) feed
  * every message. Every text a person reads is printed.
@@ -39,10 +39,10 @@ describe('one count of her payments in every message, and one list of what needs
 
   it('the message about the second sheet, the weekly update and the record say the same number of payments and the same number that do not agree', async () => {
     const { w, later } = await twoSheets();
-    const record = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima' }));
+    const record = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele' }));
     const toHer = w.sent.filter((m) => m.to === 'ngozi@example.com' && /payments tracker/i.test(m.subject ?? '')).map((m) => m.text);
     console.log(`WHAT THE SENDER READS\n\n${toHer.join('\n\n----\n\n')}`);
-    const week = (await theWeek(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', first: 'Fatima', forADelegate: false, now: later })).full;
+    const week = (await theWeek(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', first: 'Ebele', forADelegate: false, now: later })).full;
     console.log(`THE WEEKLY UPDATE\n\n${week.split('\n\n').filter((p) => /^Payments/.test(p)).join('\n')}`);
     const weekly = numbers(week);
     expect(record.payments).toBe(4);
@@ -54,19 +54,19 @@ describe('one count of her payments in every message, and one list of what needs
   });
 
   /*
-   * Changed for the Dangote stress test (D5): a payment line is no longer a decision for her. Round 2's rule put every line the sheet marked Approved to her as
+   * Changed for the Halden stress test (D5): a payment line is no longer a decision for her. Round 2's rule put every line the sheet marked Approved to her as
    * "Did you approve ...?", which became 150 decisions in Ask. The one list is still one list: what needs her decision and her Today read the register, and the
    * payments with no proof are one matter on it, saying who is being asked.
    */
   it('"What needs my decision?" holds no payment line, and "What is outstanding?" holds the payments with no proof as one matter', async () => {
     const { w, later } = await twoSheets();
-    const register = await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: later, forADelegate: false });
+    const register = await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: later, forADelegate: false });
     const decision = whatNeedsTheDecisionSaid(register, { forName: null, now: later });
     const said = whatIsOutstandingSaid(register, { forName: null, now: later });
     console.log(`"WHAT NEEDS MY DECISION?"\n${decision}\n\n"WHAT IS OUTSTANDING?"\n${said}`);
     expect(register.rows.filter((r) => r.status === 'awaiting decision' && /payments tracker/.test(r.sources[0]?.from))).toEqual([]);
     expect(decision).not.toMatch(/Did you approve the payment/);
-    const noProof = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima' })).saidPaidNoProof;
+    const noProof = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele' })).saidPaidNoProof;
     expect(noProof).toBe(2);
     expect(said).not.toMatch(/nothing outstanding/i);
     expect(said).toContain('2 payments are said to be paid with no proof yet.');

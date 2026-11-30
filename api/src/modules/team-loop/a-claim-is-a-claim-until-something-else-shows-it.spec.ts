@@ -5,7 +5,7 @@ import { theFactsAboutTheTeam } from './the-update-for-her';
 import { theReadingMadeSafe } from './the-team-mind';
 
 /**
- * A CLAIM IS A CLAIM UNTIL SOMETHING ELSE SHOWS IT (Fatima round 2, C1). What a person or a document says happened is only that, and the document that carried a
+ * A CLAIM IS A CLAIM UNTIL SOMETHING ELSE SHOWS IT (Ebele round 2, C1). What a person or a document says happened is only that, and the document that carried a
  * claim is never its own proof. A claim a reviewer or the sender disputes stays disputed. Something that happened on the day is an activity with its own question
  * about what came of it, not a "done?" probe and not a line on anybody's list. Every text a person reads is printed.
  */
@@ -26,7 +26,7 @@ describe('the document that carries a claim is never its own proof', () => {
     /* The draft said it, and the bank confirmation does not show a meeting count: nothing shows it. */
     expect(String(row.provenBy ?? '')).toBe('');
     expect(offered.flat().some((t) => /Q3 draft report/.test(t))).toBe(false);
-    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', now: x.now, forADelegate: false });
+    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', now: x.now, forADelegate: false });
     expect(reg.rows.find((r) => /11 meetings/.test(r.item))!.status).toBe('unverified');
   });
 
@@ -58,14 +58,14 @@ describe('a claim somebody disputes stays disputed, and is never "done, and the 
     const rows = x.t.commitment.rows.filter((c: any) => /11 meetings|Vehicle hire/.test(c.text));
     expect(rows.length).toBeGreaterThanOrEqual(2);
     for (const r of rows) { expect(r.state).toBe('OPEN'); expect(String(r.provenBy)).toMatch(/^disputed:/); }
-    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', now: x.now, forADelegate: false });
+    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', now: x.now, forADelegate: false });
     const mine = reg.rows.filter((r) => /11 meetings|Vehicle hire/.test(r.item));
     expect(mine.every((r) => r.status === 'unverified' && r.disputed === true)).toBe(true);
     const outstanding = whatIsOutstandingSaid(reg, { forName: null, now: x.now });
-    console.log(`WHAT FATIMA READS WHEN SHE ASKS WHAT IS OUTSTANDING\n${outstanding}`);
+    console.log(`WHAT EBELE READS WHEN SHE ASKS WHAT IS OUTSTANDING\n${outstanding}`);
     expect(outstanding).toMatch(/not backed up/);
     expect(outstanding).not.toMatch(/the record shows it/i);
-    const facts = (await theFactsAboutTheTeam(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', first: 'Fatima', contacts: [x.contact('Amina Yusuf')], since: new Date(0), now: x.now, lead: 'week', asks: [] })).map((f) => f.fact.says);
+    const facts = (await theFactsAboutTheTeam(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', first: 'Ebele', contacts: [x.contact('Amina Yusuf')], since: new Date(0), now: x.now, lead: 'week', asks: [] })).map((f) => f.fact.says);
     console.log(`WHAT THE UPDATE SAYS\n${facts.join('\n')}`);
     expect(facts.join(' ')).toMatch(/marked as not backed up, so I have not counted it as done/);
     expect(facts.join(' ')).not.toMatch(/as the proof for .* counted as done/);
@@ -98,7 +98,7 @@ describe('a claim somebody disputes stays disputed, and is never "done, and the 
 
 /*
  * Changed 21 November 2026 (Batch E, N10). These tests pinned the old behaviour, where every event got a model-written question about what came of it. In the
- * Dangote rerun that asked Ahmed "What is scheduled for 10 December?" about a date he had just given, and asked people about things that did not matter. An event
+ * Halden rerun that asked Ahmed "What is scheduled for 10 December?" about a date he had just given, and asked people about things that did not matter. An event
  * is still kept as what happened and put on nobody's list; nothing is asked about it now.
  */
 describe('something that happened on the day is what happened, never a "done?" probe, and nothing is asked about it', () => {
@@ -142,7 +142,7 @@ describe('something that happened on the day is what happened, never a "done?" p
   });
 });
 
-describe('a disputed claim is not nudged (Fatima round 6)', () => {
+describe('a disputed claim is not nudged (Ebele round 6)', () => {
   it('the person who marked it as not backed up is not asked whether it has moved', async () => {
     const { aTeamLoopWorld } = require('./a-world-for-the-team-loop');
     const { nudgeWhereItHelps } = require('./a-nudge-that-helps');

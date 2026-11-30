@@ -17,14 +17,14 @@ function aNewSeniorPerson() {
   for (const [name, table] of Object.entries(w.t as Record<string, any>)) if (!KEEP.has(name) && Array.isArray(table?.rows)) table.rows.length = 0;
   for (const g of w.t.ground.rows) g.initiatorId = 'someone-else';
   w.t.principalMaterial = w.t.principalMaterial ?? aTable([], 'pm');
-  w.t.principalMaterial.rows.push({ id: 'pm-1', organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b1', fromUserId: 'u-fatima', fromAddress: 'fatima@example.com', channel: 'email', kind: 'file', fileName: 'signature.png', mimeType: 'image/png', state: 'kept', text: null, subject: null, receivedAt: NOW });
+  w.t.principalMaterial.rows.push({ id: 'pm-1', organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b1', fromUserId: 'u-ebele', fromAddress: 'ebele@example.com', channel: 'email', kind: 'file', fileName: 'signature.png', mimeType: 'image/png', state: 'kept', text: null, subject: null, receivedAt: NOW });
   return w;
 }
 
 describe('a year-end draft with nothing in it is never made on its own, so never sent', () => {
   it('right after she is added, nothing is mailed as ready for review, and no draft is written', async () => {
     const w = aNewSeniorPerson();
-    await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
     const later = new Date(NOW.getTime() + 60_000);
     await advanceThePersistentJobs(w.prisma, later);
     const done = await actOnTheJobs(w.prisma, w.ports, later);
