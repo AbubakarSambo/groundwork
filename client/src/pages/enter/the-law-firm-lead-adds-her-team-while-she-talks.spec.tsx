@@ -40,7 +40,7 @@ vi.mock('@/stores/auth', () => {
 vi.mock('@/api/grounds', () => ({ groundsApi: { get: vi.fn(), addTheirWhatsAppNumber: vi.fn() } }))
 import { entryApi } from '@/api/entry'
 
-const NAMED = ['David Ochieng', 'Fatima Kariuki', 'Joseph Muthama', 'Esther Wanjiru']
+const NAMED = ['David Ochieng', 'Ebele Kariuki', 'Joseph Muthama', 'Esther Wanjiru']
 
 function seedHerSetup() {
   localStorage.setItem('gw_entry_session', JSON.stringify({
@@ -50,7 +50,7 @@ function seedHerSetup() {
       { role: 'assistant', content: 'What do you want your team to check in about?' },
       { role: 'user', content: 'The firm is drowning in paperwork.' },
       { role: 'assistant', content: 'Who is involved?' },
-      { role: 'user', content: 'My team is David Ochieng, Fatima Kariuki, Joseph Muthama and Esther Wanjiru. They have the details. Let me add them.' },
+      { role: 'user', content: 'My team is David Ochieng, Ebele Kariuki, Joseph Muthama and Esther Wanjiru. They have the details. Let me add them.' },
     ],
   }))
 }
@@ -72,7 +72,7 @@ describe('the law firm lead, while she is still talking', () => {
     seedHerSetup()
     open()
     const panel = (await screen.findByText('Who’s in it')).closest('aside') as HTMLElement
-    expect(within(panel).getByText('You mentioned David Ochieng, Fatima Kariuki, Joseph Muthama and Esther Wanjiru. Add their emails here when you have them.')).toBeTruthy()
+    expect(within(panel).getByText('You mentioned David Ochieng, Ebele Kariuki, Joseph Muthama and Esther Wanjiru. Add their emails here when you have them.')).toBeTruthy()
     expect(within(panel).queryByLabelText('Your team, one per line')).toBeNull()
     fireEvent.click(within(panel).getByRole('button', { name: 'Change' }))
     const box = within(panel).getByLabelText('Your team, one per line') as HTMLTextAreaElement
@@ -109,7 +109,7 @@ describe('the law firm lead on the save card', () => {
     await screen.findByLabelText('Your team, one per line')
     fireEvent.click(screen.getByRole('button', { name: 'Save this' }))
     await waitFor(() => expect(entryApi.commit).toHaveBeenCalledTimes(1))
-    expect(toast.info).toHaveBeenCalledWith('David Ochieng, Fatima Kariuki, Joseph Muthama and Esther Wanjiru are not on the check-in yet, because there is no email for them. Add them under People when you have their emails.', expect.anything())
+    expect(toast.info).toHaveBeenCalledWith('David Ochieng, Ebele Kariuki, Joseph Muthama and Esther Wanjiru are not on the check-in yet, because there is no email for them. Add them under People when you have their emails.', expect.anything())
     expect(screen.queryByText(/This was not saved/)).toBeNull()
   })
 

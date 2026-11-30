@@ -7,7 +7,7 @@ import { loadTheRecord } from './the-year-end-versions';
 const mammoth = require('mammoth') as { extractRawText: (a: { buffer: Buffer }) => Promise<{ value: string }> };
 
 /**
- * Fatima round 1, I-09 and H3: ten dated monthly notes, forwarded in one afternoon in November, covered no month, and the year-end draft never came.
+ * Ebele round 1, I-09 and H3: ten dated monthly notes, forwarded in one afternoon in November, covered no month, and the year-end draft never came.
  * A note covers the month it says it is about, and the draft follows the plan: gaps listed, unproven claims marked unverified, nothing blocks it.
  */
 const NOW = new Date('2026-11-12T10:00:00Z');
@@ -27,14 +27,14 @@ describe('ten monthly notes forwarded in one afternoon', () => {
   it('cover January to October, the draft is made on the first night, it lists November as the only gap, and its report says so', async () => {
     const w = aYearEndWorld(NOW);
     w.t.principalMaterial = w.aTable([], 'pm');
-    MONTHS.forEach((name, i) => w.t.principalMaterial.rows.push({ id: `pm-${i}`, organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b1', fromUserId: 'u-fatima', fromAddress: 'fatima@example.com', channel: 'email', kind: 'file', fileName: `activity-2026-${String(i + 1).padStart(2, '0')}-${name}.txt`, mimeType: 'text/plain', text: `Abuja office activity note, ${name} 2026\n\nDate: 18-${String(i + 1).padStart(2, '0')}-2026\nSomething happened.`, state: 'kept', receivedAt: new Date('2026-11-10T15:00:00Z') }));
+    MONTHS.forEach((name, i) => w.t.principalMaterial.rows.push({ id: `pm-${i}`, organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b1', fromUserId: 'u-ebele', fromAddress: 'ebele@example.com', channel: 'email', kind: 'file', fileName: `activity-2026-${String(i + 1).padStart(2, '0')}-${name}.txt`, mimeType: 'text/plain', text: `Abuja office activity note, ${name} 2026\n\nDate: 18-${String(i + 1).padStart(2, '0')}-2026\nSomething happened.`, state: 'kept', receivedAt: new Date('2026-11-10T15:00:00Z') }));
     /* the files were forwarded in November, so by when they arrived they cover only November */
-    await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
     await advanceThePersistentJobs(w.prisma, NOW);
     const [report] = w.t.persistentJob.rows;
     expect(Object.keys(report.coverage.months)).toEqual(expect.arrayContaining(MONTHS.map((_, i) => `2026-${String(i + 1).padStart(2, '0')}`)));
     expect(report.coverage.gaps).toEqual([]);
-    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
     expect(record.gaps).toEqual([]);
     const done = await actOnTheJobs(w.prisma, w.ports, NOW);
     expect(done.map((d) => d.action)).toContain('draft_ready');
@@ -51,13 +51,13 @@ describe('ten monthly notes forwarded in one afternoon', () => {
   });
 });
 
-/** Fatima round 3: ten notes were forwarded with March missing, and the draft said nothing about March, because a payment dated in March made the record "cover" it. */
+/** Ebele round 3: ten notes were forwarded with March missing, and the draft said nothing about March, because a payment dated in March made the record "cover" it. */
 describe('a run of monthly notes with one month missing', () => {
   it('names the missing month in the report whatever else the record holds for it', async () => {
     const w = aYearEndWorld(NOW);
     w.t.principalMaterial = w.aTable([], 'pm');
-    MONTHS.forEach((name, i) => { if (name === 'March') return; w.t.principalMaterial.rows.push({ id: `pm-${i}`, organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b1', fromUserId: 'u-fatima', fromAddress: 'fatima@example.com', channel: 'email', kind: 'file', fileName: `activity-2026-${String(i + 1).padStart(2, '0')}-${name}.txt`, mimeType: 'text/plain', text: `Abuja office activity note, ${name} 2026\n\nDate: 18-${String(i + 1).padStart(2, '0')}-2026\nSomething happened.`, state: 'kept', receivedAt: new Date('2026-11-10T15:00:00Z') }); });
-    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+    MONTHS.forEach((name, i) => { if (name === 'March') return; w.t.principalMaterial.rows.push({ id: `pm-${i}`, organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b1', fromUserId: 'u-ebele', fromAddress: 'ebele@example.com', channel: 'email', kind: 'file', fileName: `activity-2026-${String(i + 1).padStart(2, '0')}-${name}.txt`, mimeType: 'text/plain', text: `Abuja office activity note, ${name} 2026\n\nDate: 18-${String(i + 1).padStart(2, '0')}-2026\nSomething happened.`, state: 'kept', receivedAt: new Date('2026-11-10T15:00:00Z') }); });
+    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
     expect(record.noteGaps).toEqual(['2026-03']);
     const { buildTheContent } = require('./the-year-end-content');
     /* Another record dated in March (a payment, a promise) makes the record "cover" March; the missing note is still named. */

@@ -3,13 +3,13 @@ import { aTeamLoopWorld } from './a-world-for-the-team-loop';
 import type { TheReplyBasis, WhatTheySaid } from './the-team-mind';
 
 /**
- * FATIMA ROUND 1, GROUP G (issues I-19 and I-20): the loop for the team was thin. Almost every reply was "thank you, I have noted the 2 things" or a request
+ * EBELE ROUND 1, GROUP G (issues I-19 and I-20): the loop for the team was thin. Almost every reply was "thank you, I have noted the 2 things" or a request
  * for proof, whatever the person sent. Now the reply is written from what they said and their job, with one precise question at most, kindly said where
  * something is only their word, and the plain reply carries on whenever the writer is off or its words are not safe to send.
  *
  * The writer is stood in for here by one that builds a reply from the words it is given (a-mind-that-reads-meaning.ts is for her words; this one is for
  * the reply). What is tested is everything around it, which is code: what it is told, what it may ask, how often, and what is sent when it fails. The real
- * model is run on a sample of these by api/journey/fatima-fix-a-sanity-with-the-real-model.ts. Every reply a person reads is printed.
+ * model is run on a sample of these by api/journey/ebele-fix-a-sanity-with-the-real-model.ts. Every reply a person reads is printed.
  */
 const said = (over: Partial<WhatTheySaid>): WhatTheySaid => ({ kind: 'update', commitments: [], outcomes: [], blockers: [], answers: [], vague: null, ...over });
 

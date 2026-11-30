@@ -3,7 +3,7 @@ import { theReadingMadeSafe, whatTheyAreToldTheySaidIsTheirs, READ_PROMPT, REPLY
 import { SHOWS_IT_PROMPT } from './which-document-shows-it';
 
 /**
- * FATIMA ROUND 4, UNTRUE LINES 7 TO 10 (N29) AND BASHIR'S HELP LOOP (N30). A reply built from documents told a person "You confirmed the Permanent Secretary meeting date" when he
+ * EBELE ROUND 4, UNTRUE LINES 7 TO 10 (N29) AND BASHIR'S HELP LOOP (N30). A reply built from documents told a person "You confirmed the Permanent Secretary meeting date" when he
  * had only said he would, put a sentence from an attached document on the sender's list as his promise, quoted "Here is the signed copy." as something said to be done, and said
  * "exactly as you sent it" of a file a colleague had sent first. Each line keeps whose it is: the person's own words, a document's, or a colleague's. Every reply is printed.
  */
@@ -73,7 +73,7 @@ describe('a file a colleague sent first is not "exactly as you sent it", and a f
     expect(replies[replies.length - 1].mustSay.join(' ')).toContain('I already have this exactly as you sent it');
   });
 
-  it('a file sent again with a word of courtesy is answered, in plain words, and is not counted twice (Fatima round 4, N31)', async () => {
+  it('a file sent again with a word of courtesy is answered, in plain words, and is not counted twice (Ebele round 4, N31)', async () => {
     const x = await aTeamLoopWorld({ mind: aScriptedMind() });
     await x.theyWrite('Amina Yusuf', { words: 'The report for this week.', files: [FILE] });
     const read = await x.theyWrite('Amina Yusuf', { words: 'Again.', files: [FILE] });

@@ -5,7 +5,7 @@ import { thePaymentsNow } from './the-payments-work';
 import { isPaidWithProof } from './the-payments-reconcile';
 
 /**
- * THE PAYMENTS TRACKER (plan section 12). A coordinator or Fatima forwards an Excel sheet with the approval email. What the sheet says is kept as what it
+ * THE PAYMENTS TRACKER (plan section 12). A coordinator or Ebele forwards an Excel sheet with the approval email. What the sheet says is kept as what it
  * said; the discrepancies are asked once of the right person with the context in the message; nothing is recorded as paid without proof; nothing is
  * approved or paid; and every figure is added in code.
  */
@@ -66,15 +66,15 @@ describe('a tracker forwarded with its approval email', () => {
   it('tells the sender once what was read, how much, and what is NOT recorded as paid, and asks each person only what they can answer', async () => {
     const w = await aTrackerWithItsApprovalEmail();
     expect(await w.work.readTheQuietBatches(w.afterQuiet())).toBe(1);
-    const fatimaGot = w.sent.filter((m) => m.to === 'fatima@example.com');
+    const ebeleGot = w.sent.filter((m) => m.to === 'ebele@example.com');
     const ngoziGot = w.sent.filter((m) => m.to === 'ngozi@example.com');
     console.log(`WHAT THE SENDER READS, AND WHAT EACH PERSON IS ASKED\n\n${read(w.sent)}`);
 
-    expect(fatimaGot).toHaveLength(1);
-    const reply = fatimaGot[0];
+    expect(ebeleGot).toHaveLength(1);
+    const reply = ebeleGot[0];
     expect(reply.via).toBe('reply');
     expect(reply.subject).toBe('The payments tracker');
-    /* Changed for the Dangote stress test (D5): every line of this sheet is marked Approved in the office's own sheet, so none is put to Fatima as "Did you approve it?". */
+    /* Changed for the Halden stress test (D5): every line of this sheet is marked Approved in the office's own sheet, so none is put to Ebele as "Did you approve it?". */
     expect(reply.text).toBe('I have read Payments tracker Nov.xlsx. It lists 8 payments, NGN 2,835,000 in all. One is paid, with proof. 3 payments are said to be paid, with no proof yet. I have asked Ngozi Eze about their own lines, once each. I have not approved or paid anything.');
 
     expect(ngoziGot).toHaveLength(1);
@@ -90,13 +90,13 @@ describe('a tracker forwarded with its approval email', () => {
     /* the approval is hers to answer, and is not put to Ngozi */
     expect(ngoziGot[0].text).not.toMatch(/approved, and I have not seen an approval/);
     /* nobody outside was written to */
-    expect(w.sent.map((m) => m.to).filter((t) => !['fatima@example.com', 'ngozi@example.com'].includes(t))).toEqual([]);
+    expect(w.sent.map((m) => m.to).filter((t) => !['ebele@example.com', 'ngozi@example.com'].includes(t))).toEqual([]);
   });
 
   it('never writes "paid" without proof: a sheet that says paid is paid only where a receipt or a finance record is in the record', async () => {
     const w = await aTrackerWithItsApprovalEmail();
     await w.work.readTheQuietBatches(w.afterQuiet());
-    const now = await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima' });
+    const now = await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele' });
     const statedPaid = new Map<string, boolean>();
     for (const l of now.lines.filter((x) => x.statedStatus === 'paid')) statedPaid.set(l.payee, isPaidWithProof(l, now.linksOf(l.paymentKey)));
     expect([...statedPaid.entries()].sort()).toEqual([['Kilele Logistics Ltd', false], ['Savannah Hotels', true], ['Wuse Security Ltd', false], ['Zenith Cleaners', false]]);
@@ -104,7 +104,7 @@ describe('a tracker forwarded with its approval email', () => {
     expect(w.t.paymentTrackerLine.rows.every((r: any) => !('paid' in r) && !('verifiedPaid' in r))).toBe(true);
     /* a spend request finance marked paid, with its evidence, is proof too */
     w.t.spendRequest.rows.push({ id: 'sr-zenith', organizationId: w.ORG, userId: 'u-amina', amount: '90000.00', what: 'Zenith Cleaners INV-77', status: 'approved', paidOn: new Date('2026-11-12'), evidenceGiven: ['receipt'], createdAt: w.now });
-    const later = await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima' });
+    const later = await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele' });
     const zenith = later.lines.find((l) => l.payee === 'Zenith Cleaners')!;
     expect(isPaidWithProof(zenith, later.linksOf(zenith.paymentKey))).toBe(true);
   });
@@ -129,7 +129,7 @@ describe('a tracker forwarded with its approval email', () => {
     expect(after[0].text).not.toContain('Which amount is right?');
   });
 
-  it('a coordinator forwards it: she is told what was read, the questions about proof go to the owner, and the approval goes to Fatima', async () => {
+  it('a coordinator forwards it: she is told what was read, the questions about proof go to the owner, and the approval goes to Ebele', async () => {
     const w = await aTrackerWithItsApprovalEmail('ngozi');
     await w.work.readTheQuietBatches(w.afterQuiet());
     const toNgozi = w.sent.filter((m) => m.to === 'ngozi@example.com');
@@ -138,7 +138,7 @@ describe('a tracker forwarded with its approval email', () => {
     expect(toNgozi[0].text).toMatch(/^I have read Payments tracker Nov.xlsx\. It lists 8 payments, NGN 2,835,000 in all\./);
     expect(toNgozi[0].text).toContain('4 questions are for you, below.');
     expect(toNgozi[0].text).toContain('Can you send the proof, or tell me if it has not been paid?');
-    /* Changed for the Dangote stress test (D5): the sheet marks every line Approved, so Fatima is not asked to approve any of them. */
-    expect(w.sent.filter((m) => m.to === 'fatima@example.com')).toEqual([]);
+    /* Changed for the Halden stress test (D5): the sheet marks every line Approved, so Ebele is not asked to approve any of them. */
+    expect(w.sent.filter((m) => m.to === 'ebele@example.com')).toEqual([]);
   });
 });

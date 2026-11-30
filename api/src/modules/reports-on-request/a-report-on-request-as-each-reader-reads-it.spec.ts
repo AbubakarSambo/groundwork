@@ -17,14 +17,14 @@ const T0 = new Date('2026-11-01T09:00:00Z');
 
 function aWorld() {
   const users: any[] = [
-    { id: 'u-fatima', role: 'LEAD', email: 'fatima@acme.test', firstName: 'Fatima', lastName: 'Wali' },
+    { id: 'u-ebele', role: 'LEAD', email: 'ebele@acme.test', firstName: 'Ebele', lastName: 'Wali' },
     { id: 'u-emeka', role: 'LEAD', email: 'emeka@acme.test', firstName: 'Emeka', lastName: 'Obi' },
     { id: 'u-ruth', role: 'LEAD', email: 'ruth@acme.test', firstName: 'Ruth', lastName: 'Achieng' },
     { id: 'u-amina', role: 'MEMBER', email: 'amina@acme.test', firstName: 'Amina', lastName: 'Bello' },
     { id: 'u-tunde', role: 'MEMBER', email: 'tunde@acme.test', firstName: 'Tunde', lastName: 'Ade' },
   ];
   const people: any[] = [
-    { id: 'p-fatima', organizationId: ORG, linkedUserId: 'u-fatima', externalId: 'x-fatima', department: 'Operations', email: 'fatima@acme.test', givenName: 'Fatima', active: true },
+    { id: 'p-ebele', organizationId: ORG, linkedUserId: 'u-ebele', externalId: 'x-ebele', department: 'Operations', email: 'ebele@acme.test', givenName: 'Ebele', active: true },
     { id: 'p-emeka', organizationId: ORG, linkedUserId: 'u-emeka', externalId: 'x-emeka', department: 'Operations' },
     { id: 'p-ruth', organizationId: ORG, linkedUserId: 'u-ruth', externalId: 'x-ruth', department: 'Finance' },
     { id: 'p-amina', organizationId: ORG, linkedUserId: 'u-amina', externalId: 'x-amina', department: 'Operations' },
@@ -33,21 +33,21 @@ function aWorld() {
   const party = (id: string, userId: string, partyType: 'INITIATOR' | 'PARTICIPANT', n: number) => ({ id, userId, partyType, createdAt: new Date(T0.getTime() + n), email: users.find((u) => u.id === userId)!.email, nameGiven: null, organisationGiven: null, user: users.find((u) => u.id === userId) });
   const released = (sharedPicture: string) => ({ theOpening: null, sharedPicture, agreements: [], divergences: [], centralQuestion: '', releasedAt: T0 });
   const grounds: any[] = [
-    /* Fatima's own check-in. */
-    { id: 'g-dispatch', organizationId: ORG, label: 'Dispatch weekly', scenario: 'WORKPLAN', initiatorId: 'u-fatima', createdByUserId: 'u-fatima', overWhatsApp: true,
-      participants: [party('pa-f', 'u-fatima', 'INITIATOR', 0), party('pa-t', 'u-tunde', 'PARTICIPANT', 1)],
+    /* Ebele's own check-in. */
+    { id: 'g-dispatch', organizationId: ORG, label: 'Dispatch weekly', scenario: 'WORKPLAN', initiatorId: 'u-ebele', createdByUserId: 'u-ebele', overWhatsApp: true,
+      participants: [party('pa-f', 'u-ebele', 'INITIATOR', 0), party('pa-t', 'u-tunde', 'PARTICIPANT', 1)],
       report: { ...released('The initiator and Participant A agree the Ikeja van is late twice a week.'), releasedAt: null } },
-    /* Emeka runs it, and Emeka is in Operations, as Fatima is. Amina takes part. */
+    /* Emeka runs it, and Emeka is in Operations, as Ebele is. Amina takes part. */
     { id: 'g-warehouse', organizationId: ORG, label: 'Warehouse daily', scenario: 'WORKPLAN', initiatorId: 'u-emeka', createdByUserId: 'u-emeka', overWhatsApp: true,
       participants: [party('pb-e', 'u-emeka', 'INITIATOR', 0), party('pb-a', 'u-amina', 'PARTICIPANT', 1)],
       report: released('Participant A says stock counts now match the system on four days out of five.') },
     /* An evaluation in Operations: never read by a lead of the same department. */
     { id: 'g-plan', organizationId: ORG, label: 'Performance plan for a driver', scenario: 'PIP', initiatorId: 'u-emeka', createdByUserId: 'u-emeka', overWhatsApp: true,
       participants: [party('pc-e', 'u-emeka', 'INITIATOR', 0)], report: released('Participant A missed three routes.') },
-    /* Finance, run by Ruth, with Fatima taking part: she may read it, and it is still not her department's. */
+    /* Finance, run by Ruth, with Ebele taking part: she may read it, and it is still not her department's. */
     { id: 'g-budget', organizationId: ORG, label: 'Budget review', scenario: 'WORKPLAN', initiatorId: 'u-ruth', createdByUserId: 'u-ruth', overWhatsApp: true,
-      participants: [party('pe-r', 'u-ruth', 'INITIATOR', 0), party('pe-f', 'u-fatima', 'PARTICIPANT', 1)], report: released('The budget is two weeks late.') },
-    /* Finance, run by Ruth: not Fatima's department. */
+      participants: [party('pe-r', 'u-ruth', 'INITIATOR', 0), party('pe-f', 'u-ebele', 'PARTICIPANT', 1)], report: released('The budget is two weeks late.') },
+    /* Finance, run by Ruth: not Ebele's department. */
     { id: 'g-finance', organizationId: ORG, label: 'Finance month-end', scenario: 'WORKPLAN', initiatorId: 'u-ruth', createdByUserId: 'u-ruth', overWhatsApp: true,
       participants: [party('pd-r', 'u-ruth', 'INITIATOR', 0)], report: released('The month-end close took nine days.') },
   ];
@@ -181,7 +181,7 @@ async function allRead(svc: ReportsOnRequestService, w: ReturnType<typeof aWorld
 describe('a report on request, as each reader reads it', () => {
   it('a department head is told what she can draw on: her own check-in and her department’s, never an evaluation or another department’s', async () => {
     const { svc } = aService();
-    const r = await svc.start({ organizationId: ORG, userId: 'u-fatima', message: 'Can you prepare a report on my departments?', channel: 'chat' });
+    const r = await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'Can you prepare a report on my departments?', channel: 'chat' });
     expect(r!.said).toContain('I can draw on the check-ins you can read, which are "Dispatch weekly" and "Warehouse daily".');
     expect(r!.said).toContain('I can also use the Desk, References and resources for the check-ins you run and anything you add.');
     expect(r!.said).toContain('Forward me the emails or upload the documents you want included.');
@@ -209,7 +209,7 @@ describe('a report on request, as each reader reads it', () => {
 
   it('the whole exchange on the web: ask, a forwarded email read whole, the outline, a change, the yes, the report in the chat and its files by email', async () => {
     const { svc, w, m, mailed } = aService();
-    const ask = { organizationId: ORG, userId: 'u-fatima' };
+    const ask = { organizationId: ORG, userId: 'u-ebele' };
     await svc.start({ ...ask, message: 'Can you prepare a report on my departments and their check-ins?', channel: 'chat', about: 'your departments' });
     expect(w.proposals.filter((p) => p.kind === REPORT_ON_REQUEST_KIND && p.state === 'PARKED')).toHaveLength(1);
 
@@ -231,7 +231,7 @@ describe('a report on request, as each reader reads it', () => {
     expect(outline!.said).toContain('1. How the warehouse and dispatch are doing. This would use the report on "Dispatch weekly" and the report on "Warehouse daily".');
     expect(outline!.said).toContain('2. What the March figures say. This would use the email "March figures" you forwarded.');
     expect(outline!.said).toContain('3. How this fits the company’s priorities. This would use the Desk.');
-    /* Before it is released, a lead's own check-in reads its forming picture; Fatima runs Dispatch weekly. */
+    /* Before it is released, a lead's own check-in reads its forming picture; Ebele runs Dispatch weekly. */
     expect(outline!.said).not.toMatch(/Finance|Performance plan/);
 
     const changed = await svc.hear({ ...ask, message: 'Drop the Desk please.', channel: 'chat' });
@@ -242,7 +242,7 @@ describe('a report on request, as each reader reads it', () => {
     expect(yes!.said).toBe('Thank you. I am reading your document together and writing the report now. It takes a few minutes. I will put it here and email you the Word and Excel files when it is ready.');
     await svc.whenWritten(w.requests[0].id);
     const report = w.turns.slice(-1)[0].content as string;
-    console.log(`FATIMA READS IN ASK\n${report}`);
+    console.log(`EBELE READS IN ASK\n${report}`);
     expect(report).toContain('Here is your report, "How my departments are doing", written on');
     expect(report).toContain('1. Stock counts now match the system on four days out of five. This is from the report on "Warehouse daily".');
     expect(report).toContain('2. March deliveries were 412, up from 380 in February. This is from March figures.');
@@ -250,11 +250,11 @@ describe('a report on request, as each reader reads it', () => {
     expect(report).toContain('3. The new route will save money. I could not find this in any of the documents, so treat it as unverified.');
     expect(report).toContain('1. No fuel costs were given. Dispatch can supply the fuel receipts for March.');
     expect(report).toContain('If you want, I can set up check-ins to ask the people who can close these gaps for the updates.');
-    expect(report).toContain('I have emailed both to fatima@acme.test.');
+    expect(report).toContain('I have emailed both to ebele@acme.test.');
     expect(report).toContain('I have kept this report, so you can ask me for it again at any time.');
     /* The files go to her and nobody else. */
     expect(mailed).toHaveLength(1);
-    expect(mailed[0].to).toBe('fatima@acme.test');
+    expect(mailed[0].to).toBe('ebele@acme.test');
     expect(mailed[0].files.map((f) => f.filename)).toEqual(['How my departments are doing.docx', 'How my departments are doing - actions register and evidence.xlsx']);
     /* Only the chosen sources were sent to the model: not the Desk she dropped, nor Finance. */
     const toTheWriter = m.sent.find((s) => s.schema === 'the_report_from_the_readings')!.content;
@@ -269,8 +269,8 @@ describe('a report on request, as each reader reads it', () => {
 
   it('a department head reads a colleague’s check-in without the names in it; the lead who runs it reads them', async () => {
     const { svc, m } = aService();
-    await svc.start({ organizationId: ORG, userId: 'u-fatima', message: 'report on my departments', channel: 'chat' });
-    await svc.hear({ organizationId: ORG, userId: 'u-fatima', message: 'ready for the outline', channel: 'chat' });
+    await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'report on my departments', channel: 'chat' });
+    await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'ready for the outline', channel: 'chat' });
     const asked = m.sent.filter((s) => s.schema === 'the_outline').pop()!.content;
     expect(asked).toMatch(/C\d+: the report on "Warehouse daily"\. a colleague says stock counts/i);
     expect(asked).not.toMatch(/Amina|Emeka/);
@@ -284,39 +284,39 @@ describe('a report on request, as each reader reads it', () => {
 
   it('stop stops it, and words about something else are left for the chat', async () => {
     const { svc, w } = aService();
-    await svc.start({ organizationId: ORG, userId: 'u-fatima', message: 'report on my departments', channel: 'chat' });
-    expect(await svc.hear({ organizationId: ORG, userId: 'u-fatima', message: 'When is my next check-in?', channel: 'chat' })).toBeNull();
-    expect((await svc.hear({ organizationId: ORG, userId: 'u-fatima', message: 'Stop.', channel: 'chat' }))!.said).toBe('Understood. I have stopped work on that report, and nothing was written. Ask me again whenever you want one.');
+    await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'report on my departments', channel: 'chat' });
+    expect(await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'When is my next check-in?', channel: 'chat' })).toBeNull();
+    expect((await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'Stop.', channel: 'chat' }))!.said).toBe('Understood. I have stopped work on that report, and nothing was written. Ask me again whenever you want one.');
     expect(w.requests[0].status).toBe('stopped');
   });
 
   it('by email, a mail that asks for a report starts one, and the opening says how to send things by mail', async () => {
     const { svc } = aService();
-    const said = await svc.byEmail({ organizationId: ORG, userId: 'u-fatima', subject: 'Report', newWords: 'Please put together a report on my departments.', wholeBody: 'Please put together a report on my departments.', hasFiles: false, files: async () => [] });
+    const said = await svc.byEmail({ organizationId: ORG, userId: 'u-ebele', subject: 'Report', newWords: 'Please put together a report on my departments.', wholeBody: 'Please put together a report on my departments.', hasFiles: false, files: async () => [] });
     expect(said).toContain('You can reply to this email with them attached, or forward them to assistant+acme@myground.work.');
     expect(said).toContain('I read each one once.');
   });
 
   it('by email, a new report asked for while an outline waits is answered about that report, never "You have no check-in open" (release test of 22 November 2026, 106)', async () => {
     const { svc } = aService();
-    await svc.start({ organizationId: ORG, userId: 'u-fatima', message: 'report on my departments', channel: 'chat' });
-    await svc.hear({ organizationId: ORG, userId: 'u-fatima', message: 'ready for the outline', channel: 'chat' });
-    const said = await svc.byEmail({ organizationId: ORG, userId: 'u-fatima', subject: 'report', newWords: 'can you write me a short report on how my departments are going this month?', wholeBody: 'can you write me a short report on how my departments are going this month?', hasFiles: false, files: async () => [] });
-    console.log(`FATIMA EMAILS FOR A REPORT WHILE AN OUTLINE WAITS, AND READS\n${said}`);
+    await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'report on my departments', channel: 'chat' });
+    await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'ready for the outline', channel: 'chat' });
+    const said = await svc.byEmail({ organizationId: ORG, userId: 'u-ebele', subject: 'report', newWords: 'can you write me a short report on how my departments are going this month?', wholeBody: 'can you write me a short report on how my departments are going this month?', hasFiles: false, files: async () => [] });
+    console.log(`EBELE EMAILS FOR A REPORT WHILE AN OUTLINE WAITS, AND READS\n${said}`);
     expect(said).toMatch(/^The report you asked for is still waiting for you to check its outline\. It has \d sections\./);
     expect(said).not.toContain('with your changes');
   });
 
   it('on WhatsApp, a document is kept for the report, and a long report is sent in whole paragraphs', async () => {
     const { svc, w } = aService();
-    await svc.start({ organizationId: ORG, userId: 'u-fatima', message: 'report', channel: 'whatsapp' });
-    const said = await svc.onWhatsApp({ organizationId: ORG, userId: 'u-fatima', arrived: { kind: 'media', what: 'document', mediaId: 'm1', mimeType: 'text/plain', fileName: 'Budget.txt' }, fetchMedia: async () => ({ buffer: Buffer.from('The Q4 budget is 2.1 million naira.'), mimeType: 'text/plain' }) });
+    await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'report', channel: 'whatsapp' });
+    const said = await svc.onWhatsApp({ organizationId: ORG, userId: 'u-ebele', arrived: { kind: 'media', what: 'document', mediaId: 'm1', mimeType: 'text/plain', fileName: 'Budget.txt' }, fetchMedia: async () => ({ buffer: Buffer.from('The Q4 budget is 2.1 million naira.'), mimeType: 'text/plain' }) });
     expect(said).toBe('Thank you. I have the document Budget.txt you sent on WhatsApp. I am reading all of it now, and I will use it in your report. Add anything else, or tell me when you are ready for the outline.');
     expect(w.materials[0].via).toBe('whatsapp');
     const parts = inParts(['a'.repeat(3000), 'b'.repeat(3000), 'c'.repeat(100)].join('\n\n'));
     expect(parts).toHaveLength(2);
     expect(parts.every((p) => p.length <= 3800)).toBe(true);
-    /* Dangote rerun, N2: one paragraph of 9,000 characters reached Fatima cut off after 3,800, mid-sentence. Every sentence arrives, in parts. */
+    /* Halden rerun, N2: one paragraph of 9,000 characters reached Ebele cut off after 3,800, mid-sentence. Every sentence arrives, in parts. */
     const sayBack = Array.from({ length: 64 }, (_, i) => `I will write to Person ${i} on WhatsApp and ask about “the matter still open with them”, which is still open.`).join(' ');
     const inPieces = inParts(sayBack);
     expect(inPieces.length).toBeGreaterThan(1);
@@ -328,15 +328,15 @@ describe('a report on request, as each reader reads it', () => {
   it('with no model it never writes a report on a guess', async () => {
     const w = aWorld();
     const svc = new ReportsOnRequestService(w.prisma, documents, undefined, undefined, null as any);
-    await svc.start({ organizationId: ORG, userId: 'u-fatima', message: 'report', channel: 'chat' });
-    expect((await svc.hear({ organizationId: ORG, userId: 'u-fatima', message: 'ready', channel: 'chat' }))!.said).toContain('Here is a first outline to check.');
-    expect((await svc.hear({ organizationId: ORG, userId: 'u-fatima', message: 'yes', channel: 'chat' }))!.said).toBe('I could not write the report just now. Your outline is kept, so tell me to try again when you are ready.');
+    await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'report', channel: 'chat' });
+    expect((await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'ready', channel: 'chat' }))!.said).toContain('Here is a first outline to check.');
+    expect((await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'yes', channel: 'chat' }))!.said).toBe('I could not write the report just now. Your outline is kept, so tell me to try again when you are ready.');
     expect(w.requests[0].status).toBe('outline');
   });
 
   it('asked for the outline straight away, it sends one, with the section she asked for and how to add more (round 2, T8)', async () => {
     const { svc } = aService();
-    const r = await svc.start({ organizationId: ORG, userId: 'u-fatima', message: 'can you show me the outline first and add a section on what is blocking us', channel: 'chat' });
+    const r = await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'can you show me the outline first and add a section on what is blocking us', channel: 'chat' });
     expect(r!.said).toContain('Here is a first outline to check.');
     expect(r!.said).toContain('What is blocking us. This would use the report on "Dispatch weekly".');
     expect(r!.said).toContain('Forward me the emails or upload the documents you want included.');
@@ -353,7 +353,7 @@ describe('a report on request, as each reader reads it', () => {
     const before = { env: process.env.NODE_ENV, allow: process.env.ALLOW_LOCAL_INBOUND_MAIL };
     process.env.NODE_ENV = 'development'; process.env.ALLOW_LOCAL_INBOUND_MAIL = 'true';
     try {
-      const from = 'fatima@acme.test';
+      const from = 'ebele@acme.test';
       await route.inject({ from, organizationSlug: 'acme', subject: 'Report', text: 'Please put together a report on my departments.' });
       expect(sent[0].text).toContain('You can reply to this email with them attached, or forward them to assistant+acme@myground.work.');
       await route.inject({ from, organizationSlug: 'acme', subject: 'Fwd: March figures', text: '---------- Forwarded message ---------\nMarch deliveries were 412, up from 380 in February.' });
@@ -387,7 +387,7 @@ describe('a finding in the chat names the documents it rests on (the documents t
       ],
       patterns: [], sections: [], decisions: [], register: [], gaps: [], evidence: [], sources: [doc(1)],
     };
-    const said = theReportInTheChat(w, { on: new Date('2026-11-20T09:00:00Z'), documents: 5, emailedTo: 'fatima@acme.test', channel: 'chat' });
+    const said = theReportInTheChat(w, { on: new Date('2026-11-20T09:00:00Z'), documents: 5, emailedTo: 'ebele@acme.test', channel: 'chat' });
     expect(said).toContain('1. The same error came back in fifteen weeks. This is from R1.docx, R2.docx and 3 other documents.');
     expect(said).toContain('2. The fair was paid twice. This is from R1.docx and R2.docx.');
     expect(said).toContain('3. The van is booked for April. I could not find this in any of the documents, so treat it as unverified.');

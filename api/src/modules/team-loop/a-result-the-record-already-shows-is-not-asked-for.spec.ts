@@ -1,7 +1,7 @@
 import { aScriptedMind, aTeamLoopWorld } from './a-world-for-the-team-loop';
 
 /**
- * BATCH F, F5 (Dangote, D13). Toyin wrote "Lumen PR received the N8.4 million on 2 September" and was asked "Is there a message or a document that shows this?",
+ * BATCH F, F5 (Halden, D13). Toyin wrote "Lumen PR received the N8.4 million on 2 September" and was asked "Is there a message or a document that shows this?",
  * while the Treasury bank advice for that payment had been on the record since 3 September, sent by somebody else. A result is now held against what the team
  * has already sent before it is called only their word, and the person is not asked for it. Nothing about the other document, or who sent it, is told to them.
  */

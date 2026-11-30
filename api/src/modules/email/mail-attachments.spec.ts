@@ -8,7 +8,7 @@ const sendMail = jest.fn(async (_m: any) => ({}));
 jest.mock('nodemailer', () => ({ createTransport: () => ({ sendMail: (m: any) => (sendMail as any)(m) }) }));
 
 /**
- * A MAIL CAN CARRY FILES, AT THE ONE DOOR (Fatima, increment 4). What the mail catcher receives, what a held mail keeps, what is refused, and what
+ * A MAIL CAN CARRY FILES, AT THE ONE DOOR (Ebele, increment 4). What the mail catcher receives, what a held mail keeps, what is refused, and what
  * the same send key does twice. The service is the real one; the database is a small in-memory one that refuses a key twice the way Postgres does.
  */
 const PDF = Buffer.from('%PDF-1.4 a small file');
@@ -22,14 +22,14 @@ function aMailService(opts: { quiet?: boolean } = {}) {
   const prisma: any = new Proxy({
     outboxClaim: outbox, scheduledEmail: scheduled, yearEndLog: log,
     notification: { create: async ({ data }: any) => { notes.push(data); return data; }, findMany: async () => [] },
-    person: { findMany: async () => [], findFirst: async () => (opts.quiet ? { organizationId: 'org-1', externalId: 'p-fatima', timezone: 'Africa/Lagos' } : null) },
+    person: { findMany: async () => [], findFirst: async () => (opts.quiet ? { organizationId: 'org-1', externalId: 'p-ebele', timezone: 'Africa/Lagos' } : null) },
     emailPreference: { findUnique: async () => null },
   }, { get: (t: any, k: string) => t[k] ?? new Proxy({}, { get: () => async () => null }) });
   const mail = new EmailService({ get: () => undefined } as any, { recordSend: async () => undefined } as any, prisma);
   return { mail, prisma, log, scheduled, notes };
 }
-const KEY = 'year-end:u-fatima:2026:v1:draft:fatima@example.com';
-const queued = (log: any) => log.create({ data: { organizationId: 'org-1', principalUserId: 'u-fatima', kind: 'queued', subject: KEY, version: 1, recipient: 'fatima@example.com' } });
+const KEY = 'year-end:u-ebele:2026:v1:draft:ebele@example.com';
+const queued = (log: any) => log.create({ data: { organizationId: 'org-1', principalUserId: 'u-ebele', kind: 'queued', subject: KEY, version: 1, recipient: 'ebele@example.com' } });
 const files = () => [{ filename: '2026-year-end-report-v1-draft.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', content: DOCX }, { filename: '2026-year-end-report-v1-draft.pdf', contentType: 'application/pdf', content: PDF }];
 
 beforeEach(() => { sendMail.mockClear(); jest.useRealTimers(); });
@@ -38,10 +38,10 @@ describe('files reach the mail catcher, whole', () => {
   it('carries each file with its name, type and bytes, and records "sent" against the send key', async () => {
     const { mail, log } = aMailService();
     await queued(log);
-    const outcome = await mail.sendTheYearEndFiles('fatima@example.com', 'Your year-end report and presentation are ready for review', 'Hello Fatima,\n\nI have attached both files.', files(), KEY);
+    const outcome = await mail.sendTheYearEndFiles('ebele@example.com', 'Your year-end report and presentation are ready for review', 'Hello Ebele,\n\nI have attached both files.', files(), KEY);
     expect(outcome).toBe('sent');
     const sent = sendMail.mock.calls[0][0];
-    expect(sent.to).toBe('fatima@example.com');
+    expect(sent.to).toBe('ebele@example.com');
     expect(sent.attachments.map((a: any) => [a.filename, a.contentType, a.content.length])).toEqual([['2026-year-end-report-v1-draft.docx', files()[0].contentType, DOCX.length], ['2026-year-end-report-v1-draft.pdf', 'application/pdf', PDF.length]]);
     expect(sent.attachments[1].content.equals(PDF)).toBe(true);
     expect(log.rows.map((r: any) => r.kind)).toEqual(['queued', 'sent']);
@@ -49,7 +49,7 @@ describe('files reach the mail catcher, whole', () => {
 
   it('a mail with no files carries none, as every other mail always has', async () => {
     const { mail } = aMailService();
-    await mail.sendTheYearEndProgress('fatima@example.com', 'More records for your year-end work', 'Hello Fatima,');
+    await mail.sendTheYearEndProgress('ebele@example.com', 'More records for your year-end work', 'Hello Ebele,');
     expect(sendMail.mock.calls[0][0].attachments).toBeUndefined();
   });
 });
@@ -59,7 +59,7 @@ describe('a held mail keeps its files, and sends the same ones when its moment c
     jest.useFakeTimers({ now: new Date('2026-11-11T01:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
     const { mail, log, scheduled } = aMailService({ quiet: true });
     await queued(log);
-    expect(await mail.sendTheYearEndFiles('fatima@example.com', 'Ready', 'Hello Fatima,', files(), KEY)).toBe('held');
+    expect(await mail.sendTheYearEndFiles('ebele@example.com', 'Ready', 'Hello Ebele,', files(), KEY)).toBe('held');
     expect(sendMail).not.toHaveBeenCalled();
     expect(log.rows.map((r: any) => r.kind)).toEqual(['queued']);
     const row = scheduled.rows[0];
@@ -76,17 +76,17 @@ describe('the same send key goes once', () => {
   it('a second mail for the same job, version and person is not sent, whatever the day', async () => {
     const { mail, log } = aMailService();
     await queued(log);
-    expect(await mail.sendTheYearEndFiles('fatima@example.com', 'Ready', 'Hello Fatima,', files(), KEY)).toBe('sent');
-    expect(await mail.sendTheYearEndFiles('fatima@example.com', 'Ready', 'Hello Fatima,', files(), KEY)).toBe('suppressed');
+    expect(await mail.sendTheYearEndFiles('ebele@example.com', 'Ready', 'Hello Ebele,', files(), KEY)).toBe('sent');
+    expect(await mail.sendTheYearEndFiles('ebele@example.com', 'Ready', 'Hello Ebele,', files(), KEY)).toBe('suppressed');
     jest.useFakeTimers({ now: new Date(Date.now() + 3 * 86_400_000), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
-    expect(await mail.sendTheYearEndFiles('fatima@example.com', 'Ready', 'Hello Fatima,', files(), KEY)).toBe('suppressed');
+    expect(await mail.sendTheYearEndFiles('ebele@example.com', 'Ready', 'Hello Ebele,', files(), KEY)).toBe('suppressed');
     expect(sendMail).toHaveBeenCalledTimes(1);
   });
 
   it('a new version is a new key and goes', async () => {
     const { mail } = aMailService();
-    await mail.sendTheYearEndFiles('fatima@example.com', 'Ready', 'Hello Fatima,', files(), KEY);
-    await mail.sendTheYearEndFiles('fatima@example.com', 'Ready again', 'Hello Fatima,', files(), KEY.replace(':v1:', ':v2:'));
+    await mail.sendTheYearEndFiles('ebele@example.com', 'Ready', 'Hello Ebele,', files(), KEY);
+    await mail.sendTheYearEndFiles('ebele@example.com', 'Ready again', 'Hello Ebele,', files(), KEY.replace(':v1:', ':v2:'));
     expect(sendMail).toHaveBeenCalledTimes(2);
   });
 });
@@ -109,7 +109,7 @@ describe('what a mail may carry is explicit, and a mail that breaks it is refuse
 
   it('a mail with a file that may not go is not sent without it: it is refused, and written down as failed', async () => {
     const { mail, notes } = aMailService();
-    await expect(mail.sendTheYearEndFiles('fatima@example.com', 'Ready', 'Hello Fatima,', [{ filename: 'run.exe', contentType: 'x', content: DOCX }], KEY)).rejects.toThrow('is not a kind that can be mailed');
+    await expect(mail.sendTheYearEndFiles('ebele@example.com', 'Ready', 'Hello Ebele,', [{ filename: 'run.exe', contentType: 'x', content: DOCX }], KEY)).rejects.toThrow('is not a kind that can be mailed');
     expect(sendMail).not.toHaveBeenCalled();
     expect(notes.slice(-1)[0]).toMatchObject({ outcome: 'failed', sender: 'sendTheYearEndFiles' });
   });

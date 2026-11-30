@@ -6,11 +6,11 @@ import { readARequestPlainly } from '../principal-work/the-work-reader';
 import { grantADelegate } from '../outstanding/a-delegate-acts-for-a-principal';
 
 /**
- * FATIMA ROUND 1, GROUP B: "UNDERSTAND, DON'T MATCH" (issues I-02, I-05, I-07 and I-08).
+ * EBELE ROUND 1, GROUP B: "UNDERSTAND, DON'T MATCH" (issues I-02, I-05, I-07 and I-08).
  *
  * Her words are read by what they mean behind the swappable seam (the-team-mind.ts). The model is stood in for by a reader that works out meaning from the
  * words (a-mind-that-reads-meaning.ts), so everything after the reading runs for real: who is written to, what is kept, what waits for her yes. Every text
- * she reads is printed. The real model is run on a sample by api/journey/fatima-fix-a-sanity-with-the-real-model.ts.
+ * she reads is printed. The real model is run on a sample by api/journey/ebele-fix-a-sanity-with-the-real-model.ts.
  *
  * A work reader that, as the model did in round 1, takes any mention of "updates" as "give me my update now" is wired in front of the instruction
  * on purpose: the standing instruction has to win over it by being read first, not by luck.
@@ -28,7 +28,7 @@ async function aWorld() {
     /* The work reader as it misread in round 1: any "update" is her weekly update, now. */
     theWork: async (a: any) => (/update|summary/i.test(a.message) && !readARequestPlainly(a.message)?.kind?.startsWith('standing') ? 'HERE IS YOUR UPDATE NOW.' : null),
   };
-  const hear = (message: string, userId = 'u-fatima') => hearHer(x.prisma, ports, { organizationId: ORG, userId, message, now: NOW });
+  const hear = (message: string, userId = 'u-ebele') => hearHer(x.prisma, ports, { organizationId: ORG, userId, message, now: NOW });
   return { ...x, hear, mind };
 }
 
@@ -72,9 +72,9 @@ describe('her yes to writing to her team is understood by what it means', () => 
   it('with no model at all, the plain words still work and nothing else is guessed', async () => {
     const x = await aWorld();
     const ports: any = { ...x.w.ports, mind: null };
-    await hearHer(x.prisma, ports, { organizationId: ORG, userId: 'u-fatima', message: 'Musa Ibrahim, musa@example.com, my team', now: NOW });
-    expect(await hearHer(x.prisma, ports, { organizationId: ORG, userId: 'u-fatima', message: 'Yes, go ahead.', now: NOW })).toBeNull();
-    expect(await hearHer(x.prisma, ports, { organizationId: ORG, userId: 'u-fatima', message: 'Yes please.', now: NOW })).toMatch(/^Thank you\. I have written to Musa Ibrahim/);
+    await hearHer(x.prisma, ports, { organizationId: ORG, userId: 'u-ebele', message: 'Musa Ibrahim, musa@example.com, my team', now: NOW });
+    expect(await hearHer(x.prisma, ports, { organizationId: ORG, userId: 'u-ebele', message: 'Yes, go ahead.', now: NOW })).toBeNull();
+    expect(await hearHer(x.prisma, ports, { organizationId: ORG, userId: 'u-ebele', message: 'Yes please.', now: NOW })).toMatch(/^Thank you\. I have written to Musa Ibrahim/);
   });
 });
 
@@ -150,7 +150,7 @@ describe('a standing instruction is understood in any words, and is read before 
     const x = await aWorld();
     const back = await x.hear(said);
     console.log(`SHE SAYS "${said}" AND READS\n${back}`);
-    expect(back).toMatch(/^Fatima, I understand\. I will ask .* for their updates /);
+    expect(back).toMatch(/^Ebele, I understand\. I will ask .* for their updates /);
     expect(back).toMatch(/Shall I go ahead\?$/);
     expect(back).not.toMatch(/UPDATE NOW/);
     const job = x.t.persistentJob.rows.find((j: any) => j.kind.startsWith('standing:'));
@@ -163,7 +163,7 @@ describe('a standing instruction is understood in any words, and is read before 
     const back = await x.hear(said);
     console.log(`SHE SAYS "${said}" AND READS\n${back}`);
     /* Batch D, R5: said back as who on her record is written to, how, and about what, in place of "I understand. I will ask ... now". */
-    expect(back).toMatch(/^Fatima, I will write to 2 people on your record now, .* I will tell you as soon as they have answered, or after three days/);
+    expect(back).toMatch(/^Ebele, I will write to 2 people on your record now, .* I will tell you as soon as they have answered, or after three days/);
     expect(x.t.persistentJob.rows.find((j: any) => j.kind.startsWith('standing:'))).toMatchObject({ state: 'proposed', details: { kind: 'handle_with_team' } });
   });
 
@@ -171,7 +171,7 @@ describe('a standing instruction is understood in any words, and is read before 
     const x = await aWorld();
     const back = await x.hear(said);
     expect(x.t.persistentJob.rows.filter((j: any) => j.kind.startsWith('standing:'))).toHaveLength(0);
-    expect(back ?? '').not.toMatch(/^Fatima, I understand/);
+    expect(back ?? '').not.toMatch(/^Ebele, I understand/);
   });
 
   it.each(YES)('her yes in the words %s sets it going, and only her yes does', async (yes) => {
@@ -183,16 +183,16 @@ describe('a standing instruction is understood in any words, and is read before 
 
   it('somebody who acts for her cannot confirm it, whatever words they use', async () => {
     const x = await aWorld();
-    await grantADelegate(x.prisma, { organizationId: ORG, principalUserId: 'u-fatima', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', via: 'admin' });
+    await grantADelegate(x.prisma, { organizationId: ORG, principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', via: 'admin' });
     await x.hear("Get everyone's updates and email me Friday.");
     const back = await x.hear('Yes, go ahead.', 'u-amina');
-    expect(back).toBe('Only Fatima can give me an instruction like that.');
+    expect(back).toBe('Only Ebele can give me an instruction like that.');
     expect(x.t.persistentJob.rows.find((j: any) => j.kind.startsWith('standing:')).state).toBe('proposed');
   });
 
   it('a matter handed to the team with no owner and no day is asked about once, in one question, and nothing is made', async () => {
     const x = await aWorld();
-    await grantADelegate(x.prisma, { organizationId: ORG, principalUserId: 'u-fatima', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', via: 'admin' });
+    await grantADelegate(x.prisma, { organizationId: ORG, principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', via: 'admin' });
     const back = await x.hear("Madam said we should sort out the Kano thing before the visit and tell the Governor's office. Not sure who is doing what. Can you help?", 'u-amina');
     console.log(`AMINA READS\n${back}`);
     expect(back).toBe('Amina, I can follow up with the team on “the kano thing”. Who should take it, and by which day should it be done?');

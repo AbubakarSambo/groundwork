@@ -1,4 +1,4 @@
-import { aWorldForPrincipalWork, read, DAY, fatima, amina } from './a-world-for-principal-work';
+import { aWorldForPrincipalWork, read, DAY, ebele, amina } from './a-world-for-principal-work';
 import { makeTheFirstDraft, theVersions } from '../year-end/the-year-end-versions';
 import { saidAsAnInstruction } from './the-voice-revisions';
 
@@ -12,10 +12,10 @@ const NOW = new Date('2026-11-10T09:00:00Z');
 
 async function aDraftExists() {
   const w = aWorldForPrincipalWork(NOW);
-  await makeTheFirstDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
-  const versions = async () => theVersions(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', year: 2026 });
-  const say = (text: string, over: Record<string, unknown> = {}) => w.work.hearAVoiceNote({ organizationId: w.ORG, userId: 'u-fatima', text, unclear: [], channel: 'whatsapp', now: NOW, ...over } as any);
-  const hear = (message: string, speaker = fatima, channel: 'whatsapp' | 'email' = 'whatsapp') => w.work.hear({ organizationId: w.ORG, principalUserId: 'u-fatima', principalFirst: 'Fatima', speaker, message, channel, now: NOW });
+  await makeTheFirstDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
+  const versions = async () => theVersions(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', year: 2026 });
+  const say = (text: string, over: Record<string, unknown> = {}) => w.work.hearAVoiceNote({ organizationId: w.ORG, userId: 'u-ebele', text, unclear: [], channel: 'whatsapp', now: NOW, ...over } as any);
+  const hear = (message: string, speaker = ebele, channel: 'whatsapp' | 'email' = 'whatsapp') => w.work.hear({ organizationId: w.ORG, principalUserId: 'u-ebele', principalFirst: 'Ebele', speaker, message, channel, now: NOW });
   return { w, versions, say, hear };
 }
 
@@ -69,7 +69,7 @@ describe('a voice note that changes the draft', () => {
     const { w, say } = await aDraftExists();
     expect(await say('Please remind Tunde about the minutes')).toBeNull();
     const none = aWorldForPrincipalWork(NOW);
-    expect(await none.work.hearAVoiceNote({ organizationId: none.ORG, userId: 'u-fatima', text: 'Shorten this', unclear: [], channel: 'whatsapp', now: NOW })).toBeNull();
+    expect(await none.work.hearAVoiceNote({ organizationId: none.ORG, userId: 'u-ebele', text: 'Shorten this', unclear: [], channel: 'whatsapp', now: NOW })).toBeNull();
     expect(w.t.yearEndLog.rows.filter((r: any) => r.kind === 'asked')).toHaveLength(0);
   });
 
@@ -78,9 +78,9 @@ describe('a voice note that changes the draft', () => {
     await w.withAmina();
     const said = await w.work.hearAVoiceNote({ organizationId: w.ORG, userId: 'u-amina', text: 'make it shorter', unclear: [], channel: 'whatsapp', now: NOW });
     expect(said).toContain('I have made the report and the presentation shorter in version 2.');
-    /* Amina's own check-back is waiting on Amina's yes, and Fatima's yes does not make Amina's change */
+    /* Amina's own check-back is waiting on Amina's yes, and Ebele's yes does not make Amina's change */
     await w.work.hearAVoiceNote({ organizationId: w.ORG, userId: 'u-amina', text: 'add March', unclear: [{ heard: 'March' }], channel: 'whatsapp', now: NOW });
-    expect(await hear('yes', fatima)).toBeNull();
+    expect(await hear('yes', ebele)).toBeNull();
     expect(await versions()).toHaveLength(2);
     expect(await hear('yes', amina)).toContain('I have added March 2026 to the draft as version 3');
   });
@@ -110,7 +110,7 @@ describe('an audio file on a forwarded mail', () => {
     /* Changed (round 1, I-06): no file name, and "reply here" is right on either channel. */
     expect(w.sent[0].text).toBe('In your voice note, I think you said "March", but I am not sure I heard it right. Is that right? Reply here and tell me, or tell me what you meant.');
     expect(await versions()).toHaveLength(1);
-    expect(await hear('Yes', fatima, 'email')).toContain('I have added March 2026 to the draft as version 2');
+    expect(await hear('Yes', ebele, 'email')).toContain('I have added March 2026 to the draft as version 2');
   });
 
   it('a team member\'s voice note never changes her draft', async () => {

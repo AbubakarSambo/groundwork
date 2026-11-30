@@ -9,7 +9,7 @@ import { theTeamSheMayAsk } from './standing-instructions';
 
 /**
  * REAL HELP FOR THE TEAM MEMBER, PRIVATELY, AND NUDGES THAT HELP (plan 6.3, 10, 11 and 26.1). What a team member says to the coach is never shown to
- * Fatima or anybody else: every read she has is run, and the words appear in none of them. Nudges go to whoever can move the thing, once, and nothing
+ * Ebele or anybody else: every read she has is run, and the words appear in none of them. Nudges go to whoever can move the thing, once, and nothing
  * is sent when there is nothing useful to say. Every text a person reads is printed.
  */
 const THE_WORRY = 'Can you help me write a letter to the Director about the permit? I am worried he is angry with me and I do not want to lose this job.';
@@ -25,7 +25,7 @@ describe('what a team member says to the coach is private, in the backend', () =
     expect(reply).toBe(THE_LETTER);
     /* The model was handed her message and her own promises, and nothing about anybody else. */
     expect(mind.helpWork[0].commitments.map((c: any) => c.text)).toEqual(['I will send the permit letter by Friday']);
-    expect(JSON.stringify(mind.helpWork[0])).not.toMatch(/Fatima|Ibrahim|Tunde|Grace/);
+    expect(JSON.stringify(mind.helpWork[0])).not.toMatch(/Ebele|Ibrahim|Tunde|Grace/);
     /* Kept only as her private turns, and never as material, a commitment or a gap. */
     expect(x.t.assistantTurn.rows.map((r: any) => [r.personExternalId, r.role, r.lane])).toEqual([['p-amina', 'person', 'team-help'], ['p-amina', 'assistant', 'team-help']]);
     expect(x.t.principalMaterial.rows).toHaveLength(0);
@@ -33,18 +33,18 @@ describe('what a team member says to the coach is private, in the backend', () =
     expect(x.t.informationGap.rows.filter((g: any) => g.gapKey.startsWith('q:'))).toHaveLength(0);
   });
 
-  it('never reaches anything Fatima reads: the register, the update she is emailed, the first picture and the gaps, none of which reads that history or holds its words', async () => {
+  it('never reaches anything Ebele reads: the register, the update she is emailed, the first picture and the gaps, none of which reads that history or holds its words', async () => {
     const mind = aScriptedMind({ readings: [['help me write a letter', { kind: 'help' }]], help: THE_LETTER });
     const x = await aTeamLoopWorld({ mind });
     await x.service.hearATeamMember({ organizationId: 'org-1', contact: x.contact('Amina Yusuf'), text: THE_WORRY });
-    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', now: x.now, forADelegate: false });
-    const contacts = await theTeamSheMayAsk(x.prisma, 'u-fatima');
-    const update = await theUpdateForHer(x.prisma, mind, { organizationId: 'org-1', principalUserId: 'u-fatima', first: 'Fatima', contacts, since: new Date(x.now.getTime() - 86_400_000), now: x.now, lead: 'week', asks: [] });
-    const gaps = await theGapsStillOpen(x.prisma, 'u-fatima');
+    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', now: x.now, forADelegate: false });
+    const contacts = await theTeamSheMayAsk(x.prisma, 'u-ebele');
+    const update = await theUpdateForHer(x.prisma, mind, { organizationId: 'org-1', principalUserId: 'u-ebele', first: 'Ebele', contacts, since: new Date(x.now.getTime() - 86_400_000), now: x.now, lead: 'week', asks: [] });
+    const gaps = await theGapsStillOpen(x.prisma, 'u-ebele');
     const everything = JSON.stringify([reg, update, gaps, x.t.principalMaterial.rows, x.t.commitment.rows, x.t.informationGap.rows, x.t.persistentJob.rows]);
     expect(everything).not.toMatch(/worried|angry|lose this job|Dear Director/i);
     expect(x.reads.assistantTurn).toBe(0);
-    console.log(`WHAT FATIMA IS TOLD ABOUT AMINA\n${update}`);
+    console.log(`WHAT EBELE IS TOLD ABOUT AMINA\n${update}`);
   });
 
   it('hides a bank or card number before it is kept or read by the model', async () => {
@@ -89,11 +89,11 @@ describe('a nudge goes to the person who can move the thing', () => {
 
   it('chases nobody when the item waits on her, or on somebody Groundwork may not write to', async () => {
     const { x, days, make, ports } = await withOpenPromises();
-    await make({ personExternalId: 'p-amina', text: 'I will send the permit letter', statedAt: days(5), waitingOn: 'Fatima' });
+    await make({ personExternalId: 'p-amina', text: 'I will send the permit letter', statedAt: days(5), waitingOn: 'Ebele' });
     await make({ personExternalId: 'p-amina', text: 'I will chase the budget answer', statedAt: days(5), waitingOn: 'the Permanent Secretary' });
     const run = await nudgeWhereItHelps(x.prisma, ports as any, x.now);
     expect(run.sent).toHaveLength(0);
-    expect(run.left.map((l) => l.why)).toEqual(['“send the permit letter” waits on Fatima, so nobody is chased', '“chase the budget answer” waits on somebody Groundwork may not write to']);
+    expect(run.left.map((l) => l.why)).toEqual(['“send the permit letter” waits on Ebele, so nobody is chased', '“chase the budget answer” waits on somebody Groundwork may not write to']);
   });
 
   it('asks the owner once for what would show it, in one sentence, when a promise has gone quiet', async () => {

@@ -7,9 +7,9 @@ import { herOwnDecisions, theMattersSheActsOn } from '../outstanding/what-an-ass
 import { ensureThePrincipalsJobs } from '../outstanding/the-persistent-jobs';
 
 /**
- * DANGOTE STRESS TEST, D5 AND D11. The office's tracker has a "Bank confirmation" column, filled in for most paid lines. It was never read, so every paid line was
+ * HALDEN STRESS TEST, D5 AND D11. The office's tracker has a "Bank confirmation" column, filled in for most paid lines. It was never read, so every paid line was
  * "said to be paid, with no proof yet", owners were asked for proof that was in the sheet, and every line the sheet marked Approved became "Did you approve the
- * payment ...?" for Fatima: Ask said "150 things need your decision", her assistant's Today said 141, and her own Today said "Nothing needs you right now".
+ * payment ...?" for Ebele: Ask said "150 things need your decision", her assistant's Today said 141, and her own Today said "Nothing needs you right now".
  *
  * Now the bank's confirmation is proof; a line the sheet marks Approved is not a question; the payments with no proof are one matter on the record, saying who is
  * being asked, never a decision for her; and her Today, her assistant's Today and Ask read the one list.
@@ -26,7 +26,7 @@ const SHEET: (string | number)[][] = [
 
 async function aTrackerForwarded() {
   const w = aWorldForPrincipalWork();
-  await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: w.now });
+  await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: w.now });
   await w.forward({ from: 'principal', subject: 'Fwd: Payments August', files: [{ fileName: '2026_Payments_Final_v3_REVISED.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: anXlsx(SHEET) }] });
   await w.work.readTheQuietBatches(w.afterQuiet());
   return w;
@@ -35,7 +35,7 @@ async function aTrackerForwarded() {
 describe('the bank confirmation column', () => {
   it('is read as proof that the money went; a blank one is not', async () => {
     const w = await aTrackerForwarded();
-    const counts = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima' }));
+    const counts = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele' }));
     expect(counts.payments).toBe(5);
     expect(counts.paidWithProof).toBe(2);
     expect(counts.saidPaidNoProof).toBe(2);
@@ -49,7 +49,7 @@ describe('the bank confirmation column', () => {
     expect(toNgozi).toContain('Northern Haulage Ltd');
     expect(toNgozi).not.toContain('Lumen PR');
     expect(toNgozi).not.toContain('Transcorp Hilton');
-    /* Nothing the sheet marks Approved is put to Fatima as "Did you approve". */
+    /* Nothing the sheet marks Approved is put to Ebele as "Did you approve". */
     expect(told).not.toContain('Did you approve');
   });
 
@@ -66,12 +66,12 @@ describe('the bank confirmation column', () => {
 describe('payments with no proof are one matter, and never a decision for her', () => {
   it('the register holds one line for them, saying who is being asked, and nothing needs her decision', async () => {
     const w = await aTrackerForwarded();
-    const register = await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: w.now, forADelegate: false });
+    const register = await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: w.now, forADelegate: false });
     const payments = register.rows.filter((r) => r.workstream === 'Payments');
     expect(payments.map((r) => r.item)).toEqual(['2 payments are said to be paid with no proof yet. I am asking Ngozi Eze for the bank confirmations.']);
     expect(payments.every((r) => r.status !== 'awaiting decision')).toBe(true);
     const decision = whatNeedsTheDecisionSaid(register, { forName: null, now: w.now });
-    console.log(`WHAT FATIMA READS IN ASK\n${decision}\n\n${whatIsOutstandingSaid(register, { forName: null, now: w.now })}`);
+    console.log(`WHAT EBELE READS IN ASK\n${decision}\n\n${whatIsOutstandingSaid(register, { forName: null, now: w.now })}`);
     expect(decision).toBe('Nothing needs your decision right now.');
   });
 
@@ -80,7 +80,7 @@ describe('payments with no proof are one matter, and never a decision for her', 
     w.mode.mail = 'held';
     await w.forward({ from: 'principal', subject: 'Fwd: Payments August', files: [{ fileName: 'tracker.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', bytes: anXlsx(SHEET) }] });
     await w.work.readTheQuietBatches(w.afterQuiet());
-    const register = await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: w.now, forADelegate: false });
+    const register = await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: w.now, forADelegate: false });
     expect(register.rows.find((r) => r.workstream === 'Payments')!.item).toBe('2 payments are said to be paid with no proof yet. My question to Ngozi Eze about them has not gone out yet.');
   });
 
@@ -90,31 +90,31 @@ describe('payments with no proof are one matter, and never a decision for her', 
     /* One real decision on her record, beside the payments. */
     w.t.groundCommitment.rows.push({ id: 'c-levy', groundId: 'g-ministry', participantId: 'gp-amina', text: 'Agree our position on the export levy memo', action: 'Agree our position on the export levy memo.', whenSaid: null, status: 'UNKNOWN', source: 'CHECK_IN', settledBy: null, settledAt: null, createdAt: w.now, updatedAt: w.now });
     w.t.registerNote = w.t.registerNote ?? w.aTable([], 'rn');
-    const register = await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: w.now, forADelegate: false });
+    const register = await buildTheRegister(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: w.now, forADelegate: false });
     const asked = register.rows.filter((r) => r.status === 'awaiting decision' && r.decision).length;
-    const hers = await herOwnDecisions(w.prisma, { organizationId: w.ORG, userId: 'u-fatima', now: w.now });
+    const hers = await herOwnDecisions(w.prisma, { organizationId: w.ORG, userId: 'u-ebele', now: w.now });
     const maryams = await theMattersSheActsOn(w.prisma, { organizationId: w.ORG, userId: 'u-amina', now: w.now });
     const ask = whatNeedsTheDecisionSaid(register, { forName: null, now: w.now });
     console.log(`ASK\n${ask}\n\nHER TODAY\n${hers.map((h) => `${h.title} ${h.detail ?? ''}`).join('\n')}\n\nHER ASSISTANT'S TODAY\n${maryams.map((m) => `${m.title} ${m.detail ?? ''}`).join('\n')}`);
     if (asked) {
       expect(hers[0].title).toBe(ask.split('\n')[0]);
-      expect(maryams[0].detail).toContain(`${asked} ${asked === 1 ? 'needs' : 'need'} Fatima's decision`);
+      expect(maryams[0].detail).toContain(`${asked} ${asked === 1 ? 'needs' : 'need'} Ebele's decision`);
     } else {
       expect(hers).toEqual([]);
-      expect(maryams[0]?.detail ?? '').not.toMatch(/need Fatima's decision/);
+      expect(maryams[0]?.detail ?? '').not.toMatch(/need Ebele's decision/);
     }
   });
 });
 
-/* DANGOTE RERUN, N11. Her material was read again for every payment (165 payments, 10,415 rows each time), so Today took 40 to 90 seconds. It is read once. */
+/* HALDEN RERUN, N11. Her material was read again for every payment (165 payments, 10,415 rows each time), so Today took 40 to 90 seconds. It is read once. */
 describe('the picture of her payments', () => {
   it('reads her material once, however many payments there are, and says the same', async () => {
     const w = await aTrackerForwarded();
-    const before = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima' }));
+    const before = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele' }));
     const findMany = w.prisma.principalMaterial.findMany;
     let reads = 0;
     w.prisma.principalMaterial.findMany = (...args: any[]) => { reads += 1; return findMany.apply(w.prisma.principalMaterial, args); };
-    const counts = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima' }));
+    const counts = thePaymentCounts(await thePaymentsNow(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele' }));
     expect(reads).toBe(1);
     expect(counts).toEqual(before);
     expect(counts.paidWithProof).toBe(2);

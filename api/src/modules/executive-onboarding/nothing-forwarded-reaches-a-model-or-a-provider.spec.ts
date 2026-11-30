@@ -39,7 +39,7 @@ describe('what is forwarded to a senior person\'s assistant', () => {
   });
 
   /**
-   * THE ONE ALLOWANCE (Fatima round 2, E1; Hafsah, 11 November 2026). The year-end report may be written as prose by a model from the notes she forwarded,
+   * THE ONE ALLOWANCE (Ebele round 2, E1; Hafsah, 11 November 2026). The year-end report may be written as prose by a model from the notes she forwarded,
    * because a report of clipped sentences under months was not one she would be glad to receive. It is allowed for ONE module and held by reading its source:
    * the notes go in as data inside a fixed prompt that says so; the model has no tool but a record to fill in, and the module has no way to send, mail, write a
    * row or call anything else; and what comes back is kept only where code finds the sentence's quotation in the note and every number, date, amount and name in

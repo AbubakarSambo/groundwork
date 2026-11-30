@@ -32,7 +32,7 @@ vi.mock('@/api/auth', () => ({
     colleagues: vi.fn().mockResolvedValue([
       { id: 'c-aisha', name: 'Aisha Musa', role: 'LEAD', team: null },
       { id: 'c-chinedu', name: 'Chinedu Obi', role: 'LEAD', team: null },
-      { id: 'c-fatima', name: 'Fatima Bello', role: 'LEAD', team: null },
+      { id: 'c-ebele', name: 'Ebele Bello', role: 'LEAD', team: null },
     ]),
   },
 }))
@@ -46,8 +46,8 @@ vi.mock('@/stores/auth', () => {
 vi.mock('@/api/grounds', () => ({ groundsApi: { get: vi.fn(), addTheirWhatsAppNumber: vi.fn() } }))
 import { entryApi } from '@/api/entry'
 
-const NAMED = ['Aisha Musa', 'Chinedu Obi', 'Fatima Bello', 'Emeka Nnamdi']
-const ROLES = { 'Aisha Musa': 'clinic manager, runs check-in at her clinic', 'Chinedu Obi': 'clinic manager, runs check-in at his clinic', 'Fatima Bello': 'clinic manager, runs check-in at her clinic', 'Emeka Nnamdi': 'operations lead' }
+const NAMED = ['Aisha Musa', 'Chinedu Obi', 'Ebele Bello', 'Emeka Nnamdi']
+const ROLES = { 'Aisha Musa': 'clinic manager, runs check-in at her clinic', 'Chinedu Obi': 'clinic manager, runs check-in at his clinic', 'Ebele Bello': 'clinic manager, runs check-in at her clinic', 'Emeka Nnamdi': 'operations lead' }
 
 function seedHerSetup() {
   localStorage.setItem('gw_entry_session', JSON.stringify({
@@ -55,7 +55,7 @@ function seedHerSetup() {
     onboardingSelections: { mode: 'new', initial: 'Patients wait too long at check-in.', peopleNamed: NAMED, peopleRoles: ROLES },
     onboardingHistory: [
       { role: 'assistant', content: 'Who is on your team, and what part does each person play?' },
-      { role: 'user', content: 'Aisha Musa, Chinedu Obi, and Fatima Bello are the clinic managers. They are responsible for check-in at their clinics. Emeka Nnamdi is the operations lead.' },
+      { role: 'user', content: 'Aisha Musa, Chinedu Obi, and Ebele Bello are the clinic managers. They are responsible for check-in at their clinics. Emeka Nnamdi is the operations lead.' },
     ],
   }))
 }
@@ -78,7 +78,7 @@ describe('the clinic admin saves her setup', () => {
     open()
     fireEvent.click(await screen.findByRole('button', { name: 'End check-in' }))
     await screen.findByLabelText('Your team, one per line')
-    addThroughTheTeamBox(['Aisha Musa, aisha@clinic.test', 'Chinedu Obi, chinedu@clinic.test', 'Fatima Bello, fatima@clinic.test'].join('\n'))
+    addThroughTheTeamBox(['Aisha Musa, aisha@clinic.test', 'Chinedu Obi, chinedu@clinic.test', 'Ebele Bello, ebele@clinic.test'].join('\n'))
     fireEvent.click(screen.getByRole('button', { name: 'Save this' }))
 
     await waitFor(() => expect(entryApi.commit).toHaveBeenCalledTimes(1))
@@ -91,7 +91,7 @@ describe('the clinic admin saves her setup', () => {
     open()
     fireEvent.click(await screen.findByRole('button', { name: 'End check-in' }))
     await screen.findByLabelText('Your team, one per line')
-    addThroughTheTeamBox(['Aisha Musa', 'Chinedu Obi', 'Fatima Bello', 'Emeka Nnamdi, emeka@clinic.test'].join('\n'))
+    addThroughTheTeamBox(['Aisha Musa', 'Chinedu Obi', 'Ebele Bello', 'Emeka Nnamdi, emeka@clinic.test'].join('\n'))
     fireEvent.click(screen.getByRole('button', { name: 'Save this' }))
 
     await waitFor(() => expect(entryApi.commit).toHaveBeenCalledTimes(1))

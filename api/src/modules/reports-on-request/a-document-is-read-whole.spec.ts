@@ -27,8 +27,8 @@ const doc = (n: number): ASource => ({ id: `material:0f3c${n}a9e-6fa0-4750-a905-
 const checkIn: ASource = { id: 'checkin:g-dispatch', kind: 'check_in', label: 'the report on "Dispatch weekly"', name: '"Dispatch weekly"', text: 'The van is late.' };
 
 describe('a workbook goes to the model as data its code can check', () => {
-  it('every sheet as a CSV with its row numbers, and every formula and every number stored as text by sheet and cell', () => {
-    const { files, sheets } = theWorkbookAsFiles(aWorkbook());
+  it('every sheet as a CSV with its row numbers, and every formula and every number stored as text by sheet and cell', async () => {
+    const { files, sheets } = await theWorkbookAsFiles(aWorkbook());
     expect(sheets).toEqual([{ name: 'May', rows: 4 }, { name: 'Summary', rows: 2 }]);
     expect(files.map((f) => f.name)).toEqual(['sheet 1 May.csv', 'sheet 2 Summary.csv', 'formulas and numbers stored as text.csv']);
     expect(files[0].text.split('\n')[0]).toBe('row,A,B');

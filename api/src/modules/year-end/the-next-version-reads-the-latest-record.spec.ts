@@ -14,15 +14,15 @@ const NOW = new Date('2026-11-21T12:00:00Z');
 function aNovemberFullOfFiles() {
   const w = aYearEndWorld(NOW);
   w.t.principalMaterial = w.aTable([], 'pm');
-  for (let k = 0; k < 6; k += 1) w.t.principalMaterial.rows.push({ id: `pm-file-${k}`, organizationId: w.ORG, principalUserId: 'u-fatima', batchId: `bf-${k}`, fromUserId: 'u-fatima', fromAddress: 'fatima@example.com', channel: 'email', kind: 'file', fileName: `activity-2026-11-note-${k}.txt`, mimeType: 'text/plain', text: `Abuja office activity note, November 2026\n\nThe office met the ministry about permit number ${k}.`, state: 'kept', receivedAt: new Date(Date.UTC(2026, 10, 2 + k)) });
-  w.t.principalMaterial.rows.push({ id: 'pm-ruth', organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b-ruth', fromUserId: 'contact:ruth', fromAddress: 'ruth@example.com', channel: 'email', kind: 'message', fileName: 'message:ruth', subject: 'Re: 2026 recap', text: 'My Q2 summary said 7 ministry meetings. Halima\'s weekly reports show 5; I counted the moved meetings twice. Please use 5.', state: 'kept', receivedAt: new Date('2026-11-21T09:40:00Z') });
+  for (let k = 0; k < 6; k += 1) w.t.principalMaterial.rows.push({ id: `pm-file-${k}`, organizationId: w.ORG, principalUserId: 'u-ebele', batchId: `bf-${k}`, fromUserId: 'u-ebele', fromAddress: 'ebele@example.com', channel: 'email', kind: 'file', fileName: `activity-2026-11-note-${k}.txt`, mimeType: 'text/plain', text: `Abuja office activity note, November 2026\n\nThe office met the ministry about permit number ${k}.`, state: 'kept', receivedAt: new Date(Date.UTC(2026, 10, 2 + k)) });
+  w.t.principalMaterial.rows.push({ id: 'pm-ruth', organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b-ruth', fromUserId: 'contact:ruth', fromAddress: 'ruth@example.com', channel: 'email', kind: 'message', fileName: 'message:ruth', subject: 'Re: 2026 recap', text: 'My Q2 summary said 7 ministry meetings. Halima\'s weekly reports show 5; I counted the moved meetings twice. Please use 5.', state: 'kept', receivedAt: new Date('2026-11-21T09:40:00Z') });
   return w;
 }
 
 describe('the next version reads the latest record first', () => {
   it('reads what no version has read yet before the month\'s files, and says it first', async () => {
     const w = aNovemberFullOfFiles();
-    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW, narrator: null });
+    const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW, narrator: null });
     const ref = (id: string) => refFor('document', id);
     const old = { text: 'The office met the ministry about permit number 5.', ref: ref('pm-file-5'), quote: 'The office met the ministry about permit number 5' };
     const previous: TheNarrative = { inputHash: 'before', promptKey: 'year-end.write-the-narrative', promptVersionId: null, opening: [old], months: { '2026-11': { sentences: [old], status: 'ongoing', notKnown: null } }, instructionsFound: [] };

@@ -10,7 +10,7 @@ function aDoor() {
   const w = aWorldForPrincipalWork(NOW);
   const calls: string[] = [];
   const ports: any = { email: {}, whatsapp: {}, theWork: (a: any) => { calls.push(a.message); return w.work.hear(a); } };
-  const say = (message: string, userId = 'u-fatima', channel: 'chat' | 'email' | 'whatsapp' = 'chat') => hearHer(w.prisma, ports, { organizationId: w.ORG, userId, message, now: NOW, channel });
+  const say = (message: string, userId = 'u-ebele', channel: 'chat' | 'email' | 'whatsapp' = 'chat') => hearHer(w.prisma, ports, { organizationId: w.ORG, userId, message, now: NOW, channel });
   return { w, say, calls };
 }
 
@@ -30,7 +30,7 @@ describe('her words reach the new work', () => {
 
   it('a question about her team that is already waiting still takes her yes first, and the new work is not asked', async () => {
     const { w, say, calls } = await aDoor();
-    w.t.outreachContact.rows.push({ id: 'oc-wait', organizationId: w.ORG, principalUserId: 'u-fatima', name: 'Chidi Eze', email: 'chidi@example.com', contactKey: 'chidi@example.com', kind: 'team', state: 'proposed', proposedAt: NOW });
+    w.t.outreachContact.rows.push({ id: 'oc-wait', organizationId: w.ORG, principalUserId: 'u-ebele', name: 'Chidi Eze', email: 'chidi@example.com', contactKey: 'chidi@example.com', kind: 'team', state: 'proposed', proposedAt: NOW });
     await say('yes').catch(() => null);
     expect(calls).toEqual([]);
   });
@@ -43,11 +43,11 @@ describe('her words reach the new work', () => {
   });
 });
 
-describe('an assistant asks for a principal\'s day by her name (Fatima round 3)', () => {
+describe('an assistant asks for a principal\'s day by her name (Ebele round 3)', () => {
   it('"Give me Amara\'s day" is the day request', () => {
     const { readARequestPlainly } = require('./the-work-reader');
     expect(readARequestPlainly("Give me Amara's day.")).toEqual({ kind: 'my_day' });
-    expect(readARequestPlainly('Show me Fatima’s day')).toEqual({ kind: 'my_day' });
+    expect(readARequestPlainly('Show me Ebele’s day')).toEqual({ kind: 'my_day' });
     expect(readARequestPlainly('Give me my day')).toEqual({ kind: 'my_day' });
     /* The cheap look that decides whether the words are worth reading must let it through too (round 5: it did not). */
     const { mightBeARequest } = require('./the-work-reader');

@@ -10,8 +10,8 @@ const at = (iso: string) => new Date(iso);
 
 async function aWorldWithJobs(now = NOW, withAmina = true) {
   const w = aYearEndWorld(now);
-  if (withAmina) await grantADelegate(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', delegateUserId: 'u-amina', via: 'chat' });
-  await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now });
+  if (withAmina) await grantADelegate(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', delegateUserId: 'u-amina', via: 'chat' });
+  await ensureThePrincipalsJobs(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now });
   const run = async (when: Date = w.clock.now) => { w.clock.now = when; await advanceThePersistentJobs(w.prisma, when); return actOnTheJobs(w.prisma, w.ports, when); };
   return { w, run };
 }
@@ -41,11 +41,11 @@ describe('a draft that is ready is made once, and sent with both drafts attached
     const done = await run();
     expect(done.map((d) => d.action)).toEqual(expect.arrayContaining(['draft_ready', 'whatsapp_draft_ready']));
     const mail = w.mails.find((m) => m.kind === 'files')!;
-    expect(mail.to).toBe('fatima@example.com');
+    expect(mail.to).toBe('ebele@example.com');
     expect(mail.subject).toBe('Your year-end report and presentation are ready for review');
     expect(mail.files.map((f) => f.filename)).toEqual(expect.arrayContaining(['2026-year-end-report-v1-draft.docx', '2026-leadership-presentation-v1-draft.pptx', '2026-outstanding-register-v1-draft.xlsx']));
     expect(w.whatsapps).toHaveLength(1);
-    expect(w.whatsapps[0].text.startsWith("Fatima, I've put together the first draft of your year-end report and presentation")).toBe(true);
+    expect(w.whatsapps[0].text.startsWith("Ebele, I've put together the first draft of your year-end report and presentation")).toBe(true);
     /* the job says it is waiting on her, not that the draft can be sent */
     await advanceThePersistentJobs(w.prisma, w.clock.now);
     expect(w.t.persistentJob.rows[0].nextAction).toBe('Wait for changes to version 1, or its approval.');
@@ -121,22 +121,22 @@ describe('a note that is not meaningful is not sent', () => {
     await run(at('2026-11-11T09:00:00Z'));
     const decisions = w.whatsapps.filter((x) => /needs your decision/.test(x.text));
 /* Changed 21 November 2026 (Batch E, N6): two people's lines are never asked about as one on shared words, so the pair that may be one matter is now one person's two lines. */
-    expect(decisions.map((x) => x.text)).toEqual(['Fatima, one thing for your year-end work needs your decision. Is "Prepare the quarterly payment schedule" from a check-in the same thing as "Quarterly payment report for the board" from a check-in? I have kept them apart until you tell me.']);
+    expect(decisions.map((x) => x.text)).toEqual(['Ebele, one thing for your year-end work needs your decision. Is "Prepare the quarterly payment schedule" from a check-in the same thing as "Quarterly payment report for the board" from a check-in? I have kept them apart until you tell me.']);
     await run(at('2026-11-12T09:00:00Z'));
     expect(w.whatsapps.filter((x) => /needs your decision/.test(x.text))).toHaveLength(1);
   });
 });
 
 describe('where a gap is asked, and where it is not', () => {
-  it('a month with nothing is asked of the person who acts for her, in one mail, once; Fatima is not asked', async () => {
+  it('a month with nothing is asked of the person who acts for her, in one mail, once; Ebele is not asked', async () => {
     const { w, run } = await aWorldWithJobs();
     await run();
     await run(at('2026-11-11T09:00:00Z'));
     const asks = w.mails.filter((m) => m.kind === 'ask');
-    expect(asks.filter((m) => m.to === 'fatima@example.com')).toEqual([]);
+    expect(asks.filter((m) => m.to === 'ebele@example.com')).toEqual([]);
     const toAmina = asks.filter((m) => m.to === 'amina@example.com');
     expect(toAmina).toHaveLength(1);
-    expect(toAmina[0].text).toBe("Hello Amina Yusuf, I'm putting together Fatima's year-end report, and I don't have anything yet from January, February, March, April, May, June, July, August and September. If you have emails, documents or notes from then, you can forward them to this address or reply here, and I'll add them. Thank you.");
+    expect(toAmina[0].text).toBe("Hello Amina Yusuf, I'm putting together Ebele's year-end report, and I don't have anything yet from January, February, March, April, May, June, July, August and September. If you have emails, documents or notes from then, you can forward them to this address or reply here, and I'll add them. Thank you.");
   });
 
   it('the person who said a thing was done is asked the one question, once, and not after the proof arrives', async () => {
@@ -153,7 +153,7 @@ describe('where a gap is asked, and where it is not', () => {
     const { w, run } = await aWorldWithJobs(NOW, false);
     await run();
     const asks = w.mails.filter((m) => m.kind === 'ask');
-    expect(asks.some((m) => m.to === 'fatima@example.com')).toBe(false);
+    expect(asks.some((m) => m.to === 'ebele@example.com')).toBe(false);
     expect(asks.some((m) => /don't have anything yet from January/.test(m.text))).toBe(true);
   });
 
@@ -182,26 +182,26 @@ describe('where the short note goes', () => {
     late(b);
     await b.run(at('2026-11-12T09:00:00Z'));
     const note = b.w.mails.find((m) => m.kind === 'progress')!;
-    expect(note.to).toBe('fatima@example.com');
-    expect(note.text.startsWith('Hello Fatima,')).toBe(true);
+    expect(note.to).toBe('ebele@example.com');
+    expect(note.text.startsWith('Hello Ebele,')).toBe(true);
   });
 
   it('says what is true, in plain sentences', () => {
-    expect(progressShort('Fatima', { kind: 'coverage', newRecords: 12, first: false, months: ['2026-10', '2026-11'], gaps: ['2026-01', '2026-02'] })).toBe("Fatima, I now have 12 more records for your year-end work, covering October and November. I still have nothing from January and February. I'll send you the draft when it's ready.");
-    expect(progressShort('Fatima', { kind: 'gap', gaps: ['2026-01', '2026-02', '2026-03'], askedOf: 'Amina Yusuf' })).toBe("Fatima, I don't have anything yet from January, February and March for your year-end work. I've asked Amina Yusuf for it, so you don't need to chase it.");
-    expect(progressShort('Fatima', { kind: 'newer', version: 2 })).toBe('Fatima, new records have arrived since version 2 of your draft. Say "update the draft" and I\'ll make a new version. Nothing changes until you do.');
-    expect(progressFull('Fatima', { kind: 'gap', gaps: ['2026-03'], askedOf: null }).text).toBe("Hello Fatima,\n\nI don't have anything yet from March for your year-end work. I'll ask the team for it.\n\nNothing has been guessed for those months. They are marked unverified in the draft until a record arrives.\n\nGroundwork");
+    expect(progressShort('Ebele', { kind: 'coverage', newRecords: 12, first: false, months: ['2026-10', '2026-11'], gaps: ['2026-01', '2026-02'] })).toBe("Ebele, I now have 12 more records for your year-end work, covering October and November. I still have nothing from January and February. I'll send you the draft when it's ready.");
+    expect(progressShort('Ebele', { kind: 'gap', gaps: ['2026-01', '2026-02', '2026-03'], askedOf: 'Amina Yusuf' })).toBe("Ebele, I don't have anything yet from January, February and March for your year-end work. I've asked Amina Yusuf for it, so you don't need to chase it.");
+    expect(progressShort('Ebele', { kind: 'newer', version: 2 })).toBe('Ebele, new records have arrived since version 2 of your draft. Say "update the draft" and I\'ll make a new version. Nothing changes until you do.');
+    expect(progressFull('Ebele', { kind: 'gap', gaps: ['2026-03'], askedOf: null }).text).toBe("Hello Ebele,\n\nI don't have anything yet from March for your year-end work. I'll ask the team for it.\n\nNothing has been guessed for those months. They are marked unverified in the draft until a record arrives.\n\nGroundwork");
   });
 
   it('after the draft, new records are offered as an update she asks for, and are never put in without her', async () => {
     const { w, run } = await aWorldWithJobs();
     makeItReady(w);
     await run();
-    const before = (await latestDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', year: 2026 }))!;
+    const before = (await latestDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', year: 2026 }))!;
     w.t.groundCommitment.rows.push({ id: 'c-late', groundId: 'g-ministry', participantId: 'gp-amina', text: 'Send the thank-you letters', action: 'Send the thank-you letters.', whenSaid: null, status: 'UNKNOWN', source: 'CHECK_IN', settledBy: null, settledAt: null, createdAt: at('2026-11-11T08:00:00Z'), updatedAt: at('2026-11-11T08:00:00Z') });
     await run(at('2026-11-12T09:00:00Z'));
-    expect(w.whatsapps.slice(-1)[0].text).toBe('Fatima, new records have arrived since version 1 of your draft. Say "update the draft" and I\'ll make a new version. Nothing changes until you do.');
-    const after = (await latestDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', year: 2026 }))!;
+    expect(w.whatsapps.slice(-1)[0].text).toBe('Ebele, new records have arrived since version 1 of your draft. Say "update the draft" and I\'ll make a new version. Nothing changes until you do.');
+    const after = (await latestDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', year: 2026 }))!;
     expect(after.version).toBe(before.version);
   });
 });

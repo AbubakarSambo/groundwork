@@ -3,7 +3,7 @@ import { whatIsOutstandingSaid, whatIsOutstandingTold } from './the-register-in-
 import { GeminiTeamMind } from '../team-loop/the-team-mind';
 
 /**
- * "WHAT IS OUTSTANDING?" IS TOLD, NOT QUOTED (Fatima round 2, C3). Round 2 answered with eleven matters of first-person quotes ("I changed the lunch to 1:30.",
+ * "WHAT IS OUTSTANDING?" IS TOLD, NOT QUOTED (Ebele round 2, C3). Round 2 answered with eleven matters of first-person quotes ("I changed the lunch to 1:30.",
  * "I will go next week."). Now the model writes a short, grouped, third-person account from the register's facts, with their names, dates and sources; code writes
  * the count and the "N more"; a sentence that invents a number, or hides that something is only what somebody said, is dropped; and with no model the plain list
  * is what is said. Every text she reads is printed.

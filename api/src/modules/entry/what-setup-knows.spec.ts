@@ -151,7 +151,7 @@ describe('what setup knows now', () => {
   });
 });
 
-describe('what saving this makes, and who "you" is (Fatima, 23 November 2026)', () => {
+describe('what saving this makes, and who "you" is (Ebele, 23 November 2026)', () => {
   it('every setup turn with anything known says one setup makes one check-in, never from a past date, and that her "you" is Groundwork', () => {
     const block = whatIsSettledAndWhatIsNot({ initial: 'Collect the National Assembly reports for 2026', peopleNamed: ['Ibrahim Danjuma'] });
     expect(block).toContain('One setup makes one check-in');

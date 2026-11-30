@@ -1,7 +1,7 @@
 import { theOutboxKey } from './the-one-outbox';
 
 /**
- * Fatima round 1, I-03 and I-16: a key made from the subject or the words dropped a different mail with the same subject, and an identical reply
+ * Ebele round 1, I-03 and I-16: a key made from the subject or the words dropped a different mail with the same subject, and an identical reply
  * to a second message, and left the person in silence. A key is the purpose, the person and the identity of what is sent.
  */
 describe('the one outbox keys on what a thing is', () => {

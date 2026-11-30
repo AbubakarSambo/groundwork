@@ -1,4 +1,4 @@
-import { aWorldForPrincipalWork, fatima, amina, NOW } from './a-world-for-principal-work';
+import { aWorldForPrincipalWork, ebele, amina, NOW } from './a-world-for-principal-work';
 import { ReaderWithAModel, readARequestPlainly } from './the-work-reader';
 
 /**
@@ -8,7 +8,7 @@ import { ReaderWithAModel, readARequestPlainly } from './the-work-reader';
  */
 async function aWorld(over: Parameters<typeof aWorldForPrincipalWork>[1] = {}) {
   const w = aWorldForPrincipalWork(NOW, over);
-  const hear = (message: string, speaker = fatima) => w.work.hear({ organizationId: w.ORG, principalUserId: 'u-fatima', principalFirst: 'Fatima', speaker, message, channel: 'chat', now: new Date(NOW.getTime() + w.t.yearEndLog.rows.length) });
+  const hear = (message: string, speaker = ebele) => w.work.hear({ organizationId: w.ORG, principalUserId: 'u-ebele', principalFirst: 'Ebele', speaker, message, channel: 'chat', now: new Date(NOW.getTime() + w.t.yearEndLog.rows.length) });
   const recipients = () => w.t.yearEndRecipient.rows.map((r: any) => r.email);
   return { w, hear, recipients };
 }
@@ -41,11 +41,11 @@ describe('naming a recipient by chat', () => {
   it('the person who acts for her cannot add a recipient, and cannot say yes for her', async () => {
     const { w, hear, recipients } = await aWorld();
     await w.withAmina();
-    expect(await hear('Send it to the Managing Director too.', amina)).toBe('Only Fatima can say who else may be sent the year-end files. I have not added anyone.');
+    expect(await hear('Send it to the Managing Director too.', amina)).toBe('Only Ebele can say who else may be sent the year-end files. I have not added anyone.');
     expect(await w.t.yearEndLog.findFirst({ where: { kind: 'asked', subject: { startsWith: 'recipient:' } } })).toBeNull();
     /* she asks, then Amina says yes */
     await hear('Send it to the Managing Director too.');
-    expect(await hear('Yes', amina)).toBe('Only Fatima can say who else may be sent the year-end files. I have not added anyone.');
+    expect(await hear('Yes', amina)).toBe('Only Ebele can say who else may be sent the year-end files. I have not added anyone.');
     expect(recipients()).toEqual([]);
     /* the question is still waiting for HER */
     expect(await hear('yes')).toContain('I have added Musa Bello');

@@ -1,5 +1,5 @@
 /**
- * A FILE READ AS ITS CELLS (Dangote brief, change 1). Every file here is a real Office zip of XML, built in the test, with made-up content: a
+ * A FILE READ AS ITS CELLS (Halden brief, change 1). Every file here is a real Office zip of XML, built in the test, with made-up content: a
  * workbook whose rows are coloured and whose data starts on row 3, a Word report with a shaded table, and a deck whose table slide was moved.
  * What is checked is what a rule downstream needs to cite and count: the sheet's name, the Excel row, the fill as a colour and a name, the day
  * a date cell holds, and the slide number a person sees.
