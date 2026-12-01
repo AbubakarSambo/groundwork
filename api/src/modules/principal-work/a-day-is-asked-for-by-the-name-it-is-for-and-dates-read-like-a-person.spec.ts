@@ -2,7 +2,7 @@ import { asADayPeopleSay, theFullBriefing } from './the-assembly-digest';
 import { mightBeARequest, readARequestPlainly, REQUEST_PROMPT } from './the-work-reader';
 
 /**
- * FATIMA ROUND 4, ZAINAB (N28) AND UCHE (issue 12). "Give me Folake's day." on WhatsApp was not understood for an assistant who acts for six people (it was answered with
+ * EBELE ROUND 4, ZAINAB (N28) AND UCHE (issue 12). "Give me Folake's day." on WhatsApp was not understood for an assistant who acts for six people (it was answered with
  * "I can tell you what has been sent or said"), and a briefing said "dated 2026-12-01" in a plain mail. Both are printed as a person reads them.
  */
 describe('"give me <name>\'s day" is a request for that person\'s day', () => {

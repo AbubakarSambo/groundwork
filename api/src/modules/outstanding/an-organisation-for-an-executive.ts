@@ -1,8 +1,8 @@
 /**
  * A SMALL IN-MEMORY ORGANISATION FOR THE TESTS OF THE OUTSTANDING REGISTER, THE DELEGATE AND THE TWO JOBS.
  *
- * Fatima (66, senior executive) runs the check-ins. Amina is her executive assistant. Tunde runs his own
- * check-in, which Fatima does not run and so may not read. Every table the assistant touches that this does
+ * Ebele (66, senior executive) runs the check-ins. Amina is her executive assistant. Tunde runs his own
+ * check-in, which Ebele does not run and so may not read. Every table the assistant touches that this does
  * not describe answers with nothing, so the assistant runs for real over it, with no model.
  */
 import { AssistantService } from '../assistant/assistant.service';
@@ -14,6 +14,8 @@ type Row = Record<string, any>;
 function matches(row: Row, where: Row | undefined): boolean {
   if (!where) return true;
   return Object.entries(where).every(([k, v]) => {
+    /* Either of several, as the database reads OR (Batch E: a lookup by email or number matched every row here, so everybody looked like everybody). */
+    if (k === 'OR' && Array.isArray(v)) return v.some((w) => matches(row, w));
     if (v && typeof v === 'object' && !(v instanceof Date) && !Array.isArray(v) && !('in' in v) && !('notIn' in v) && !('not' in v) && !('gte' in v) && !('lte' in v) && k.includes('_')) return matches(row, v as Row);
     if (v && typeof v === 'object' && !(v instanceof Date)) {
       if ('in' in v) return (v as any).in.includes(row[k]);
@@ -54,14 +56,14 @@ export function aTable(rows: Row[], idPrefix = 'r', defaults: Row = {}) {
 }
 
 export const USERS: Record<string, [string, string, string]> = {
-  'u-fatima': ['Fatima', 'Bello', 'fatima@example.com'],
+  'u-ebele': ['Ebele', 'Bello', 'ebele@example.com'],
   'u-amina': ['Amina', 'Yusuf', 'amina@example.com'],
   'u-tunde': ['Tunde', 'Okafor', 'tunde@example.com'],
   'u-grace': ['Grace', 'Njeri', 'grace@example.com'],
   'u-ibrahim': ['Ibrahim', 'Sule', 'ibrahim@example.com'],
 };
 
-const ROLES: Record<string, string> = { 'u-fatima': 'LEAD', 'u-amina': 'MEMBER', 'u-tunde': 'LEAD', 'u-grace': 'ADMIN', 'u-ibrahim': 'MEMBER' };
+const ROLES: Record<string, string> = { 'u-ebele': 'LEAD', 'u-amina': 'MEMBER', 'u-tunde': 'LEAD', 'u-grace': 'ADMIN', 'u-ibrahim': 'MEMBER' };
 
 const DAY = 86_400_000;
 
@@ -71,8 +73,8 @@ export function anOrganisationForAnExecutive(now: Date = new Date('2026-11-10T09
     givenName: first, familyName: last, displayName: `${first} ${last}`, userName: `${first}.${last}`.toLowerCase(),
   }));
   const grounds = [
-    { id: 'g-ministry', organizationId: ORG, initiatorId: 'u-fatima', label: 'Ministry engagement' },
-    { id: 'g-assembly', organizationId: ORG, initiatorId: 'u-fatima', label: 'National Assembly reporting' },
+    { id: 'g-ministry', organizationId: ORG, initiatorId: 'u-ebele', label: 'Ministry engagement' },
+    { id: 'g-assembly', organizationId: ORG, initiatorId: 'u-ebele', label: 'National Assembly reporting' },
     { id: 'g-tunde', organizationId: ORG, initiatorId: 'u-tunde', label: 'Tunde private matter' },
   ];
   const participants = [
@@ -96,7 +98,7 @@ export function anOrganisationForAnExecutive(now: Date = new Date('2026-11-10T09
       { id: 'd-ministry', groundId: 'g-ministry', fromParticipantId: 'gp-amina', onParticipantId: null, onLabel: 'the ministry', what: 'the ministry’s reply on the budget', status: 'WAITING', createdAt: t(8), updatedAt: t(8) },
     ], 'd'),
     obligation: aTable([]),
-    todo: aTable([{ id: 't-private', organizationId: ORG, personExternalId: 'p-fatima', text: 'Think about my own retirement date', dueSaid: null, dueAt: null, state: 'OPEN', createdAt: t(6), doneAt: null }], 't'),
+    todo: aTable([{ id: 't-private', organizationId: ORG, personExternalId: 'p-ebele', text: 'Think about my own retirement date', dueSaid: null, dueAt: null, state: 'OPEN', createdAt: t(6), doneAt: null }], 't'),
     registerNote: aTable([], 'rn'),
     delegate: aTable([], 'dg', { revokedAt: null, delegateUserId: null }),
     delegateAction: aTable([], 'da'),

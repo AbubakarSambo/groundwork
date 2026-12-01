@@ -73,7 +73,7 @@ export interface TheForWhom {
   teams: string[]
   people: { id: string; name: string }[]
 }
-export interface SuitesOnForYou { leave: boolean; spend: boolean; time: boolean; reviews: boolean; any: boolean; says: string }
+export interface SuitesOnForYou { leave: boolean; spend: boolean; time: boolean; reviews: boolean; any: boolean; says: string; maySeeSuites?: boolean; mayOpenTheLeaveBoard?: boolean }
 
 /** One new person on the onboarding board (GET /suites/onboard/board). */
 export interface NewPerson {
@@ -731,7 +731,7 @@ export const fileARequestApi = {
   /** A receipt or a proforma, attached to the person's own request while it waits (polish round 1, 25 October). Only its name and words are kept. */
   attachToSpending: async (id: string, file: File, kind: 'receipt' | 'quote'): Promise<{ id: string; says: string }> => {
     const body = new FormData(); body.append('file', file); body.append('kind', kind)
-    return (await apiClient.post(`/suites/spend/requests/${id}/attachment`, body, { headers: { 'Content-Type': 'multipart/form-data' } })).data
+    return (await apiClient.post(`/suites/spend/requests/${id}/attachment`, body)).data
   },
   /** With the suite off this throws a 404 carrying the board's own off sentence; the form reads
       that straight from the error rather than treating it as a generic failure. */

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
-import { aWorldForPrincipalWork, fatima, amina, NOW, DAY } from './a-world-for-principal-work';
+import { aWorldForPrincipalWork, ebele, amina, NOW, DAY } from './a-world-for-principal-work';
 import { hasTheRecordEarnedIt, THE_OFFER, theSummary, THE_PRECONDITION } from './the-performance-view';
 
 /**
@@ -17,7 +17,7 @@ function aWorldWithValueShown(over: { daysSinceAdded?: number; outcomes?: number
   for (let i = 0; i < n; i += 1) w.t.groundCommitment.rows.push(proven(i, i % 2 ? 'gp-ibrahim' : 'gp-amina', i % 2 ? 'g-assembly' : 'g-ministry'));
   for (let i = 0; i < (over.reports ?? 1); i += 1) w.t.report.rows.push({ id: `rp-${i}`, groundId: 'g-ministry', createdAt: NOW });
   w.t.principalSetup.rows[0].createdAt = new Date(NOW.getTime() - (over.daysSinceAdded ?? 40) * DAY);
-  const hear = (message: string, o: { speaker?: typeof fatima; now?: Date } = {}) => w.work.hear({ organizationId: w.ORG, principalUserId: 'u-fatima', principalFirst: 'Fatima', speaker: o.speaker ?? fatima, message, channel: 'chat', now: o.now ?? NOW });
+  const hear = (message: string, o: { speaker?: typeof ebele; now?: Date } = {}) => w.work.hear({ organizationId: w.ORG, principalUserId: 'u-ebele', principalFirst: 'Ebele', speaker: o.speaker ?? ebele, message, channel: 'chat', now: o.now ?? NOW });
   return { w, hear };
 }
 
@@ -45,9 +45,9 @@ describe('the offer and her answer', () => {
   it('is made once, to her, in the plan\'s own words, at the end of the day she asked for', async () => {
     const { w, hear } = aWorldWithValueShown();
     const day = (await hear('Give me my day'))!;
-    console.log(`THE OFFER, AS SHE READS IT\n\n${day.slice(day.indexOf('Fatima, from'))}`);
-    expect(day.endsWith(THE_OFFER('Fatima'))).toBe(true);
-    expect(THE_OFFER('Fatima')).toBe('Fatima, from the information we’ve been collecting and the updates from your team, I’m starting to get a fuller picture of how the work is progressing. If you’d like, I can put together a team performance summary showing what’s moving, where work is getting stuck, what support people need and which outcomes have been achieved. I’ll distinguish what we’ve verified from what is still unclear.');
+    console.log(`THE OFFER, AS SHE READS IT\n\n${day.slice(day.indexOf('Ebele, from'))}`);
+    expect(day.endsWith(THE_OFFER('Ebele'))).toBe(true);
+    expect(THE_OFFER('Ebele')).toBe('Ebele, from the information we’ve been collecting and the updates from your team, I’m starting to get a fuller picture of how the work is progressing. If you’d like, I can put together a team performance summary showing what’s moving, where work is getting stuck, what support people need and which outcomes have been achieved. I’ll distinguish what we’ve verified from what is still unclear.');
     /* while it waits, it is not said again */
     expect(await hear('Give me my day', { now: new Date(NOW.getTime() + 60_000) })).not.toContain('team performance summary');
     expect(w.t.yearEndLog.rows.filter((r: any) => String(r.subject).startsWith('performance:'))).toHaveLength(1);
@@ -58,8 +58,8 @@ describe('the offer and her answer', () => {
     await hear('Give me my day');
     const summary = (await hear('Yes', { now: new Date(NOW.getTime() + 120_000) }))!;
     console.log(`THE SUMMARY, AS SHE READS IT\n\n${summary}`);
-    expect(summary.startsWith('Here is the team summary, Fatima, from the record as it stands on 10 November 2026.')).toBe(true);
-    expect(summary).toContain('Outcomes I have verified\n- Send the ministry the revised brief (Amina Yusuf). It is done, and the record shows it.');
+    expect(summary.startsWith('Here is the team summary, Ebele, from the record as it stands on 10 November 2026.')).toBe(true);
+    expect(summary).toContain('Outcomes I have verified\n- Revised brief to the ministry (Amina Yusuf). It is done, and the record shows it.');
     expect(summary).toContain('- Submit the Kilele proof to the ministry (Amina Yusuf). It is done, and the record shows it.');
     expect(summary).toContain('What is moving\n');
     expect(summary).toContain('Where work is stuck\n- Get the ministry’s reply on the budget. It is waiting on the ministry.');
@@ -81,7 +81,7 @@ describe('the offer and her answer', () => {
     await a.hear('Give me my day');
     const one = await a.hear('yes', { now: new Date(NOW.getTime() + 1000) });
     const b = aWorldWithValueShown();
-    for (let i = 0; i < 100; i += 1) b.w.t.principalMaterial.rows.push({ id: `pm-${i}`, principalUserId: 'u-fatima', kind: 'message', fromAddress: 'ibrahim@example.com', text: `Update ${i}`, state: 'kept', receivedAt: NOW });
+    for (let i = 0; i < 100; i += 1) b.w.t.principalMaterial.rows.push({ id: `pm-${i}`, principalUserId: 'u-ebele', kind: 'message', fromAddress: 'ibrahim@example.com', text: `Update ${i}`, state: 'kept', receivedAt: NOW });
     await b.hear('Give me my day');
     expect(await b.hear('yes', { now: new Date(NOW.getTime() + 1000) })).toBe(one);
   });
@@ -100,15 +100,15 @@ describe('the offer and her answer', () => {
     expect(await hear('Give me my day', { speaker: amina })).not.toContain('team performance summary');
     expect(w.t.yearEndLog.rows.filter((r: any) => String(r.subject).startsWith('performance:'))).toHaveLength(0);
     await hear('Give me my day');
-    expect(await hear('Yes', { speaker: amina })).toBe('Only Fatima can say yes to that summary. I have not made one.');
-    expect((await hear('yes'))!.startsWith('Here is the team summary, Fatima')).toBe(true);
+    expect(await hear('Yes', { speaker: amina })).toBe('Only Ebele can say yes to that summary. I have not made one.');
+    expect((await hear('yes'))!.startsWith('Here is the team summary, Ebele')).toBe(true);
   });
 
   it('the summary is built from the register alone: no coaching, no private to-do list, no patterns about behaviour', () => {
     const src = readFileSync(join(__dirname, 'the-performance-view.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(src).not.toMatch(/coach|assessment|pattern|detector|score\b|rating|messageCount|principalMaterial|todo\b/i);
     expect(src).toMatch(/forADelegate: true/);
-    expect(theSummary('Fatima', [], NOW).text).not.toMatch(/\d+ messages/);
+    expect(theSummary('Ebele', [], NOW).text).not.toMatch(/\d+ messages/);
   });
 });
 

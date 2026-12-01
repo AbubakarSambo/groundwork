@@ -1,4 +1,4 @@
-import { thePlannedSessionsOf } from './this-sessions-count';
+import { thePlannedSessionsOf, theSessionAndItsCount } from './this-sessions-count';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { howOftenItRuns } from './the-check-ins-own-schedule';
 import { aDayInItsZone } from '../board/a-day-said-in-full';
@@ -11,7 +11,8 @@ import { leaveOfThePeopleOn } from '../suites/who-is-away';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { theBoardKindsOffered } from '../admin/what-is-hidden-at-release';
-import { TYPES_A_SCENARIO_OFFERS, CHECK_IN_TYPE_LABEL, theTypeToOffer } from '../board/the-switchboard';
+import { TYPES_A_SCENARIO_OFFERS, CHECK_IN_TYPE_LABEL, theTypeToOffer, whatTheSwitchboardServes } from '../board/the-switchboard';
+import { oneOfTheKinds } from '../board/the-kind-of-work';
 
 /**
  * PEOPLE AND SETUP, AS EACH READER IS SERVED IT (Release 1B, pull request 1 of 3; Hafsah's people-and-setup.md, 17 October
@@ -64,6 +65,8 @@ export type PeopleAndSetup =
       howItRuns: string;
       problems: ASetupProblem[];
       sessions: string;
+      /** The sessions the team has finished, the number "sessions" says, so the lead's own count can be read beside it. */
+      teamSessionsDone: number;
       yourSessionsDone: number;
       sessionsPlanned: number | null;
       joinedWithTheLink: string;
@@ -76,6 +79,8 @@ export type PeopleAndSetup =
       roleDescribed: Record<string, boolean>;
       /** Release 2 only, and only for a scenario with types of its own: the type to confirm in "What it is". Absent otherwise. */
       checkInType?: TheTypeInWhatItIs;
+      /** Nobody but the lead has answered any session, so it can still be deleted as a test (whoElseHasAnswered, the rule the delete asks). */
+      stillATest: boolean;
     };
 
 /**
@@ -182,6 +187,22 @@ export function theSetupProblems(a: {
   return out;
 }
 
+/**
+ * WHO ELSE HAS ANSWERED, IN ANY SESSION (release test 22 November 2026, bug N6). The one rule for "can this still be deleted as a test":
+ * the delete asks it before it deletes (grounds.service deleteWhileItIsStillATest), and People and setup serves its answer, so the page
+ * offers "Delete this test" exactly when the delete would work. The page used to work it out itself from who had answered the clock's
+ * current session, so a lead whose team member answered session 1 read "Nobody else has answered yet" in session 2, and the delete then
+ * refused. Returns the participant ids, in row order, of everybody but the lead with a finished session.
+ */
+export function whoElseHasAnswered(
+  participants: { id: string; userId?: string | null }[],
+  checkIns: { participantId: string; status: string }[],
+  leadUserId: string,
+): string[] {
+  const finished = new Set(checkIns.filter((c) => String(c.status) === 'COMPLETED').map((c) => c.participantId));
+  return participants.filter((p) => p.userId !== leadUserId && finished.has(p.id)).map((p) => p.id);
+}
+
 const OPEN_STATUSES = new Set(['AWAITING_APPROVAL', 'AWAITING_LEAD', 'OPEN', 'AWAITING_PARTIES']);
 
 export async function readPeopleAndSetup(
@@ -268,22 +289,28 @@ export async function readPeopleAndSetup(
   const problems = theSetupProblems({ rows, leadUserId: ground.initiatorId, reader: isLead ? 'lead' : 'admin', organisationName: ground.organization?.name ?? 'your organisation', askedOnWhatsApp, phones, mayReadTheAddress });
 
   const leave = await leaveOfThePeopleOn(prisma, [ground.id]).catch(() => undefined);
-  const rounds = theRoundsDone(theSessionRowsOf(ground.checkIns ?? [], rows), leave, now);
+  /* Done by the same clock the board's header reads (theSessionAndItsCount), so "N of 12 sessions done" and "Check-in M of 12" agree. */
+  const theClock = theSessionAndItsCount({ participants: rows as any[], checkIns: ground.checkIns ?? [], scenario: ground.scenario, timelineDays: ground.timelineDays, cadence: ground.cadence, cadenceDays: (ground as any).cadenceDays, runsUntilEnded: ground.runsUntilEnded }, { now, leave }).clock.currentSession;
+  const rounds = theRoundsDone(theSessionRowsOf(ground.checkIns ?? [], rows), leave, now, theClock);
   /* The same function the member's page and the board read; a lead who is a party reads her own count here too. */
   const yourSessionsDone = mine ? theSessionsDoneBy(ground.checkIns ?? [], mine.id) : 0;
   const sessions = ground.cadence === 'ONE_TIME'
     ? (OPEN_STATUSES.has(ground.status) ? 'Open now. The report comes when it closes, or when everyone has answered.' : 'It has closed. The report is made from the answers given.')
     : planned == null
       ? `${rounds} ${rounds === 1 ? 'session' : 'sessions'} so far. It runs until ${isLead ? 'you end' : `${ground.initiator?.firstName || 'the person who runs it'} ends`} it.`
-      : `${Math.min(rounds, planned)} of ${planned} sessions done. Sessions already done are never removed.`;
+      : `${Math.min(rounds, planned)} of ${planned} sessions done.`;
 
   const throughTheLink = rows.filter((p) => p.cameThroughTheLink).length;
   const joinedWithTheLink = throughTheLink === 0
     ? 'Nobody has answered with it yet.'
     : throughTheLink === 1 ? '1 person has answered with it.' : `${throughTheLink} people have answered with it.`;
 
+  /* The kind the board draws, the one the board's own sentence names (board.service: the switchboard's, then the kind on record), so
+     "Kind of work" here never says "Not known yet" beside a board about a sales team (release test, 21 November 2026, bug 18). */
+  const drawnAs = await Promise.resolve(whatTheSwitchboardServes(prisma, ground as any)).catch(() => null);
+  const theKind = oneOfTheKinds(drawnAs?.drawnAs) ?? oneOfTheKinds(ground.kindOfWork);
   const offered = await theBoardKindsOffered(prisma, (ground as any).organizationId ?? null).catch(() => [] as string[]);
-  const kindsOffered = ground.kindOfWork && !offered.includes(ground.kindOfWork) ? [...offered, ground.kindOfWork] : [...offered];
+  const kindsOffered = theKind && !offered.includes(theKind) ? [...offered, theKind] : [...offered];
 
   const orgName = ground.organization?.name ?? 'your organisation';
   const othersWithAccess = isEvaluationCheckIn(ground.scenario)
@@ -298,16 +325,18 @@ export async function readPeopleAndSetup(
     howItRuns,
     problems,
     sessions,
+    teamSessionsDone: planned != null ? Math.min(rounds, planned) : rounds,
     yourSessionsDone: planned != null ? Math.min(yourSessionsDone, planned) : yourSessionsDone,
     sessionsPlanned: planned,
     joinedWithTheLink,
-    kindOfWork: ground.kindOfWork ?? null,
+    kindOfWork: theKind,
     kindsOffered,
     othersWithAccess,
     runsIt: leadName,
     organisationName: orgName,
     roleDescribed: Object.fromEntries(rows.map((p) => [p.id, !!(p.roleAsDescribed ?? '').trim()])),
     ...(checkInType ? { checkInType } : {}),
+    stillATest: whoElseHasAnswered(rows, ground.checkIns ?? [], ground.initiatorId).length === 0,
   };
 }
 

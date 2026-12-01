@@ -4,7 +4,7 @@ import { theTeamSheMayAsk } from './standing-instructions';
 import { theFactsToTell, theUpdateParagraphs, AND_MORE_ARE_ON_THE_LIST, MOST_TOLD } from './the-update-in-short';
 
 /**
- * FATIMA ROUND 2, E3: THE FRIDAY EMAIL AND THE WEEKLY UPDATE ARE SHORT. Round 2's email told every promise in eight lines. Now at most ten facts are told, one from
+ * EBELE ROUND 2, E3: THE FRIDAY EMAIL AND THE WEEKLY UPDATE ARE SHORT. Round 2's email told every promise in eight lines. Now at most ten facts are told, one from
  * each person who sent something before a second from anybody, and the rest are counted by code in the outstanding answer's own words. Every text she reads is printed.
  */
 const fact = (person: string, n: number) => ({ person, fact: { id: `f${person}${n}`, says: `${person} said they will send item ${n}, in a message on 12 November.` } });
@@ -40,9 +40,9 @@ describe('the email she reads', () => {
     const x = await aTeamLoopWorld({ mind: null });
     const people: [string, string][] = [['Amina Yusuf', 'p-amina'], ['Ibrahim Sule', 'p-ibrahim']];
     for (const [, id] of people) for (let i = 1; i <= 7; i++) await x.t.commitment.create({ data: { organizationId: 'org-1', personExternalId: id, text: `I will send item ${i} on Monday`, dueSaid: 'on Monday', dueAt: null, state: 'OPEN', source: 'team_reply', statedAt: new Date(x.now.getTime() - 86_400_000) } });
-    const args = { organizationId: 'org-1', principalUserId: 'u-fatima', first: 'Fatima', contacts: await theTeamSheMayAsk(x.prisma, 'u-fatima'), since: new Date(x.now.getTime() - 3 * 86_400_000), now: x.now, lead: 'week' as const, asks: [] };
+    const args = { organizationId: 'org-1', principalUserId: 'u-ebele', first: 'Ebele', contacts: await theTeamSheMayAsk(x.prisma, 'u-ebele'), since: new Date(x.now.getTime() - 3 * 86_400_000), now: x.now, lead: 'week' as const, asks: [] };
     const email = await theUpdateForHer(x.prisma, null, args);
-    console.log(`WHAT FATIMA READS\n${email}`);
+    console.log(`WHAT EBELE READS\n${email}`);
     const said = (email.match(/said they will/g) ?? []).length;
     if (args.contacts.length) {
       expect(said).toBeLessThanOrEqual(MOST_TOLD);
@@ -50,7 +50,7 @@ describe('the email she reads', () => {
     }
     expect(email).not.toMatch(/\bstated\b/);
     const withMind = await theUpdateForHer(x.prisma, aScriptedMind({ narrate: [{ says: 'Amina and Ibrahim have promised a number of letters.', from: ['f1'] }] }), args);
-    console.log(`WHAT FATIMA READS WITH THE MODEL\n${withMind}`);
+    console.log(`WHAT EBELE READS WITH THE MODEL\n${withMind}`);
     expect(withMind).toContain('Amina and Ibrahim have promised a number of letters.');
   });
 });

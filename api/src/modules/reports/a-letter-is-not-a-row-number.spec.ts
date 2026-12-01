@@ -11,7 +11,7 @@ import { PartyType } from '@prisma/client';
 const at = (n: number) => new Date(Date.UTC(2026, 8, 24, 13, n, 0));
 
 const lead: any = { id: 'lead', partyType: PartyType.INITIATOR, roleAsDescribed: 'a_party', createdAt: at(0) };
-const ten: any[] = ['ibrahim', 'chidinma', 'yusuf', 'amina', 'tunde', 'grace', 'musa', 'blessing', 'samuel', 'fatima']
+const ten: any[] = ['ibrahim', 'chidinma', 'yusuf', 'amina', 'tunde', 'grace', 'musa', 'blessing', 'samuel', 'ebele']
   .map((id, i) => ({ id, partyType: PartyType.PARTICIPANT, roleAsDescribed: null, createdAt: at(i + 1) }));
 
 describe('a letter is not a row number', () => {
@@ -29,7 +29,7 @@ describe('a letter is not a row number', () => {
     const labels = labelsForParties([lead, ...ten]);
     expect(labels.get('ibrahim')).toBe('Participant A');
     expect(labels.get('chidinma')).toBe('Participant B');
-    expect(labels.get('fatima')).toBe('Participant J');
+    expect(labels.get('ebele')).toBe('Participant J');
     /* The lead is "the initiator" and takes no letter, which is why the respondents start at A.
        This read `a_party` when the lead's role was used as their label; labels are positional now. */
     expect(labels.get('lead')).toBe('the initiator');
@@ -58,7 +58,7 @@ describe('a letter is not a row number', () => {
   it('keeps the order it was given where nobody selected createdAt', () => {
     const bare: any[] = ten.map((p) => ({ ...p, createdAt: undefined }));
     expect(labelsForParties(bare).get('ibrahim')).toBe('Participant A');
-    expect(labelsForParties([...bare].reverse()).get('fatima')).toBe('Participant A');
+    expect(labelsForParties([...bare].reverse()).get('ebele')).toBe('Participant A');
   });
 
   /* One party missing a timestamp is enough to fall back, because a half-sorted list is worse. */

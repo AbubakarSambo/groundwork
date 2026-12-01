@@ -10,7 +10,7 @@ const mammoth = require('mammoth') as { extractRawText: (a: { buffer: Buffer }) 
 const XLSX = require('xlsx') as typeof import('xlsx');
 
 /**
- * FATIMA ROUND 2, D1: THE YEAR-END REPORT WAS NOT READABLE. None of the ten monthly notes was content, nearly half the lines were file names, a line showed a code
+ * EBELE ROUND 2, D1: THE YEAR-END REPORT WAS NOT READABLE. None of the ten monthly notes was content, nearly half the lines were file names, a line showed a code
  * ("C-9b3e98f8") and a literal "&quot;", and a gap was listed as several duplicate lines. Here the five files are rendered from a year like Rakiya's (two monthly notes
  * with real sentences, a note with no month, a claim that came in with an HTML entity, two lines that may be one matter) and read the way she reads them: the text
  * of each file, never the content object.
@@ -31,12 +31,12 @@ const pptxText = async (b: Buffer) => {
 async function aYearLikeRakiyas() {
   const w = aYearEndWorld(NOW);
   w.t.principalMaterial = w.aTable([], 'pm');
-  const note = (id: string, fileName: string, text: string) => w.t.principalMaterial.rows.push({ id, organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b1', fromUserId: 'u-fatima', fromAddress: 'fatima@example.com', channel: 'email', kind: 'file', fileName, mimeType: 'text/plain', text, state: 'kept', receivedAt: new Date('2026-11-11T15:00:00Z') });
+  const note = (id: string, fileName: string, text: string) => w.t.principalMaterial.rows.push({ id, organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b1', fromUserId: 'u-ebele', fromAddress: 'ebele@example.com', channel: 'email', kind: 'file', fileName, mimeType: 'text/plain', text, state: 'kept', receivedAt: new Date('2026-11-11T15:00:00Z') });
   note('pm-mar', 'activity-2026-03-March.txt', 'Abuja office activity note, March 2026\n\nDate: 14-03-2026\nKano state office visit by Musa Ibrahim on 17 March. Letter from the Abuja office delivered and signed for by the Kano liaison officer.');
   note('pm-may', 'activity-2026-05-May.txt', 'Abuja office activity note, May 2026\n\nDate: 18-05-2026\nNational Assembly monitoring started. First weekly report received on 8 May.');
   note('pm-memo', 'memo-office-01.txt', 'Office note 1. Visitors list for the week. Nothing here is final.');
   w.t.groundCommitment.rows.find((r: any) => r.id === 'c-done-said').text = 'I delivered the letter and the officer signed for it &quot;on the day&quot;';
-  const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+  const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
   return { w, record, c: buildTheContent(record, []) };
 }
 
@@ -113,7 +113,7 @@ describe('a gap is said once, with who is being asked', () => {
     const chained = buildTheContent({ ...record, register: { ...record.register, toAsk: pairs as any } }, []);
     const matches = chained.sections.find((s) => s.id === 'gaps')!.claims.filter((g) => g.id.startsWith('m:'));
     expect(matches).toHaveLength(1);
-    /* Nobody was asked (no message went), so nobody is said to be asked (Dangote stress test, D4). */
+    /* Nobody was asked (no message went), so nobody is said to be asked (Halden stress test, D4). */
     expect(matches[0].text).toBe('The record may hold one matter in different words: "the Kano visit was in October", "add the Kano visit" and "Kano visit: planned for October". Nobody has been asked yet which is right, and the lines are kept apart until then.');
     /* Once the question about one of its pairs went to somebody, that person is named for the whole group. */
     const once = buildTheContent({ ...record, register: { ...record.register, toAsk: pairs as any }, askedOf: { months: null, matches: { 'y|z': 'Zainab Musa' } } }, []);
@@ -150,7 +150,7 @@ describe('the words never say he or she', () => {
   });
 });
 
-describe('what matters most, at the top (Fatima round 6)', () => {
+describe('what matters most, at the top (Ebele round 6)', () => {
   it('is a short paragraph from the content, with her name and only what the content holds', () => {
     const { whatMattersMost } = require('./the-year-end-files');
     const mk = (id: string, status: string) => ({ id, status, refs: [], text: 'x' });
@@ -158,7 +158,7 @@ describe('what matters most, at the top (Fatima round 6)', () => {
       { id: 'month:2026-01', title: 'January', claims: [mk('n:1', 'noted')] }, { id: 'month:2026-02', title: 'February', claims: [mk('n:2', 'noted')] },
       { id: 'decision', title: 'd', claims: [mk('d:1', 'decision'), mk('d:2', 'decision')] }, { id: 'unverified', title: 'u', claims: [mk('u:1', 'unverified')] }, { id: 'open', title: 'o', claims: [] }, { id: 'achieved', title: 'a', claims: [] },
     ] };
-    /* Changed 16 November (Fatima round 4): a month with a payment but no note is not a month with "nothing" on the record, so the words say "no note". */
+    /* Changed 16 November (Ebele round 4): a month with a payment but no note is not a month with "nothing" on the record, so the words say "no note". */
     const text = whatMattersMost(c);
     expect(text).toBe("The monthly notes cover 2 months of 2026, and no note covers March. Nothing is settled with proof yet, so nothing is claimed as achieved. 1 matter was said to be done, with nothing yet to show it. 2 matters wait for Ifeoma's decision.");
   });

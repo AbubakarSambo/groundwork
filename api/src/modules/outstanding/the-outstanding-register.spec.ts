@@ -60,12 +60,13 @@ describe('the same commitment in an email forward, a spreadsheet row and a Whats
     expect(toAsk).toEqual([]);
   });
 
-  it('does not merge two people’s version of the same task on wording alone, and asks', () => {
+  /* Changed 21 November 2026 (Batch E, N6): two people's lines were asked about as one on shared words, which made 1,705 questions to Maryam in the Halden rerun. The same task can be two people's, so it is neither merged nor asked about. */
+  it('does not merge two people’s version of the same task on wording alone, and does not ask', () => {
     const other = raw({ sourceId: 'other', text: 'Send the ministry the revised brief', owner: 'Ibrahim Sule' });
     const { rows, toAsk } = assemble([email, other], new Map(), { now: NOW });
     expect(rows).toHaveLength(2);
-    expect(toAsk).toHaveLength(1);
-    expect(howAlike({ text: email.text, owner: 'a' }, { text: other.text, owner: 'b' })).toBe('maybe');
+    expect(toAsk).toHaveLength(0);
+    expect(howAlike({ text: email.text, owner: 'a' }, { text: other.text, owner: 'b' })).toBe('different');
     expect(howAlike({ text: email.text, owner: 'a' }, { text: other.text, owner: 'a' })).toBe('same');
   });
 
@@ -82,12 +83,12 @@ describe('the same commitment in an email forward, a spreadsheet row and a Whats
     const o = anOrganisationForAnExecutive();
     const a = raw({ sourceId: 'a', text: 'Prepare the ministry budget briefing note' });
     const b = raw({ sourceId: 'b', text: 'Ministry budget meeting agenda' });
-    await recordTheMatchAnswer(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', aKey: 'commitment:a', bKey: 'commitment:b', same: true });
+    await recordTheMatchAnswer(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', aKey: 'commitment:a', bKey: 'commitment:b', same: true });
     const notes = new Map(o.tables.registerNote.rows.map((n: any) => [`${n.sourceKind}:${n.sourceId}`, n]));
     expect(assemble([a, b], notes, { now: NOW }).rows).toHaveLength(1);
 
     const p = anOrganisationForAnExecutive();
-    await recordTheMatchAnswer(p.prisma, { organizationId: ORG, principalUserId: 'u-fatima', aKey: 'commitment:a', bKey: 'commitment:b', same: false });
+    await recordTheMatchAnswer(p.prisma, { organizationId: ORG, principalUserId: 'u-ebele', aKey: 'commitment:a', bKey: 'commitment:b', same: false });
     const apart = new Map(p.tables.registerNote.rows.map((n: any) => [`${n.sourceKind}:${n.sourceId}`, n]));
     const out = assemble([a, b], apart, { now: NOW });
     expect(out.rows).toHaveLength(2);
@@ -126,7 +127,7 @@ describe('the register read from the record, and the three questions it answers'
 
   it('what is outstanding, word for word', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW, forADelegate: false });
+    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW, forADelegate: false });
     expect(whatIsOutstandingSaid(reg, view)).toBe([
       'You have 5 matters outstanding.',
       'Circulate the committee minutes. Ibrahim Sule has it, and it is due Friday 13 November, a day I worked out from "by Friday".',
@@ -139,8 +140,8 @@ describe('the register read from the record, and the three questions it answers'
 
   it('what needs her decision, with the exact question and the options', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    o.tables.registerNote.rows.push({ organizationId: ORG, principalUserId: 'u-fatima', sourceKind: 'commitment', sourceId: 'c-nobody', awaiting: 'decision', decisionQuestion: 'Should we reply to the audit letter ourselves or ask the ministry to', decisionOptions: ['Reply ourselves', 'Ask the ministry', 'Wait a week'], dueOn: new Date('2026-11-14'), notTheSameAs: [] });
-    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW, forADelegate: false, waitingForThePrincipal: [{ ref: 'sr-1', firstName: 'Amina', thing: 'Amina’s request to spend KES 12,000 for fuel' }] });
+    o.tables.registerNote.rows.push({ organizationId: ORG, principalUserId: 'u-ebele', sourceKind: 'commitment', sourceId: 'c-nobody', awaiting: 'decision', decisionQuestion: 'Should we reply to the audit letter ourselves or ask the ministry to', decisionOptions: ['Reply ourselves', 'Ask the ministry', 'Wait a week'], dueOn: new Date('2026-11-14'), notTheSameAs: [] });
+    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW, forADelegate: false, waitingForThePrincipal: [{ ref: 'sr-1', firstName: 'Amina', thing: 'Amina’s request to spend KES 12,000 for fuel' }] });
     expect(whatNeedsTheDecisionSaid(reg, view)).toBe([
       '2 things need your decision.',
       'Should we reply to the audit letter ourselves or ask the ministry to? Your options are reply ourselves, ask the ministry or wait a week. It is wanted by Saturday 14 November.',
@@ -150,7 +151,7 @@ describe('the register read from the record, and the three questions it answers'
 
   it('which items can be closed this week, and says why', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW, forADelegate: false });
+    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW, forADelegate: false });
     expect(whatTheTeamCanCloseSaid(reg, view)).toBe([
       '2 items could be closed this week.',
       'Circulate the committee minutes. Ibrahim Sule has it, and it is due Friday 13 November.',
@@ -165,10 +166,25 @@ describe('the register read from the record, and the three questions it answers'
 
   it('the first answer of the revised brief: proven, so it is not listed as outstanding', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW, forADelegate: false });
+    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW, forADelegate: false });
     const brief = reg.rows.find((r) => r.sources.some((s) => s.id === 'c-brief-1'))!;
     expect(brief.status).toBe('completed');
     expect(brief.sources.map((s) => s.id).sort()).toEqual(['c-brief-1', 'c-brief-2']);
     expect(whatIsOutstandingSaid(reg, view)).not.toContain('revised brief');
+  });
+});
+
+/* HALDEN RERUN, N12. Ibese was settled on 11 September; Folasade's "I sent the signed copy on 11 September", written on 20 November, joined the row and moved the date to 20 November. */
+describe('a finished item keeps the day it was first proven', () => {
+  it('a later mention of the same thing does not move the day it was settled', () => {
+    const sept = new Date('2026-09-11T12:00:00Z');
+    const nov = new Date('2026-11-20T14:01:00Z');
+    const { rows } = assemble([
+      raw({ sourceId: 'proof', text: 'Sign the Ibese community development agreement', state: 'DONE', settledBy: 'PROVEN', settledAt: sept, at: new Date('2026-08-01'), updatedAt: sept }),
+      raw({ sourceId: 'later', text: 'Sign the Ibese community development agreement', state: 'DONE', settledBy: 'PROVEN', settledAt: nov, at: nov, updatedAt: nov }),
+    ], new Map(), { now: new Date('2026-11-21T09:00:00Z') });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe('completed');
+    expect(rows[0].lastVerifiedAt.toISOString()).toBe(sept.toISOString());
   });
 });

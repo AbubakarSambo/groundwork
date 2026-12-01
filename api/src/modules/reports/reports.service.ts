@@ -5,7 +5,6 @@ import { notABlockerTheyRaised } from '../board/not-a-blocker-they-raised';
 import { thePersonJudgementsAreOnFor } from '../organisation/person-judgements';
 import { theFactsOnRecord, type AFact } from '../conversation/the-facts-on-record';
 import { withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT } from './the-direct-morning-is-written-straight';
-import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { whatTheSwitchboardServes, type TheSwitchboardServed } from '../board/the-switchboard';
 import { theCorrectionsOnTheCheckIn, withWhatACorrectionSettled, whoIsBehindALabel } from './a-correction-is-their-latest-word';
 import { theReleaseOneSalesBoardIsOnFor } from '../board/release-one-sales-board';
@@ -171,7 +170,7 @@ function theOtherPeoplesNames(participants: any[], readerParticipantId: string |
   }
   return [...out];
 }
-import { whatEachPersonSaidForTheSubject, deeplyWithoutColleaguesQuotesForTheSubject, theNewHireReadsTheLeadsWords } from './colleagues-exact-words-stay-with-the-manager';
+import { whatEachPersonSaidForTheSubject, whatEachPersonSaidInOurWords, theSectionsInOurWords, deeplyWithoutColleaguesQuotesForTheSubject, theNewHireReadsTheLeadsWords } from './colleagues-exact-words-stay-with-the-manager';
 import { theTableStaysWithTheEngine } from './the-table-is-for-the-engine';
 import { tallyInReport } from './counts-accounts';
 import { forensicInReport, withoutDashes } from './forensic-voice';
@@ -859,8 +858,8 @@ export class ReportsService {
   }
 
   /**
-   * G30's kill switch, read where it is used rather than at the call site, and
-   * failing to OFF.
+   * G30's setting (on unless the env says "false", configuration.ts), read where it is used rather than at the call
+   * site, and failing to OFF.
    *
    * A flag that can throw would take the whole report down, which is a worse
    * outcome than the flag being wrong - and one spec's mock config is not a
@@ -2501,18 +2500,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
       .filter((f): f is NonNullable<typeof f> => !!f);
     const howManyDifferences = Array.isArray((result as any).divergences) ? (result as any).divergences.length : 0;
     /*
-     * HOW MANY ANSWERED, NOT HOW MANY WERE WRITTEN UP, AND THEY ARE NOT THE SAME NUMBER.
-     *
-     * This passed `findings.length` as the count of people who answered, so the sentence was always
-     * "N of N people have given an account" - true by construction and therefore saying nothing. On
-     * the live open link it read "6 of 6" on the same page as a table headed "9 people answered this
-     * check-in": a person whose answer produced no finding is still a person who answered.
-     */
-    const peopleWhoAnswered = await (this.prisma.checkIn?.findMany?.({
-      where: { groundId, status: CheckInStatus.COMPLETED, AND: [NOT_A_QUIET_CLOSE], },
-      select: { participantId: true },
-    }) ?? Promise.resolve([] as any[])).then((rows: any[]) => new Set(rows.map((r) => r.participantId)).size).catch(() => findings.length);
-    /*
      * AND NOW SOMETHING THAT CAN READ WRITES IT. See the-picture-in-plain-sentences.
      *
      * What stood here joined slot names to raw answers - "said this was for:", "Where they say they
@@ -2527,32 +2514,16 @@ Close the report by framing - neutrally, without recommending one - the choice n
       .filter((t: any): t is string => typeof t === 'string' && !!t.trim())
       .slice(0, 4);
     /*
-     * THE SAME PEOPLE AS THE CHECK-IN'S HEADER, FOR THIS ROUND. Hafsah, 28 September 2026. This counted
-     * everybody who had ever finished a check-in, the lead included, against everybody but a lead who
-     * only asks, so the two numbers were of different people ("Four of the 6" beside a header saying
-     * something else). Now both count who is in the round by the header's rule (whoIsInTheRound),
-     * and "answered" is who answered this round.
+     * WHO ANSWERED THIS ROUND, FROM THE ONE COUNT (howManyHaveAnswered), the count the board, the check-in page and the reports'
+     * headers read. This kept a copy of that rule, and when its copy found nobody it fell back on everybody who had ever answered, so
+     * the report on check-in 4 opened "All thirteen people have given an update." on the board that said "7 of 13 people have answered
+     * this check-in." (page audit, 24 November, row 1). Who answered, and who was invited and has not joined, are the count's own.
      */
-    const answeredThisRound = new Set(
-      ((await (this.prisma.checkIn?.findMany?.({
-        where: { groundId, sessionNumber: roundNow, status: { in: AN_ANSWER }, AND: [NOT_A_QUIET_CLOSE], },
-        select: { participantId: true },
-      }) ?? Promise.resolve([] as any[])).catch(() => [] as any[])) as any[]).map((r: any) => r.participantId),
-    );
-    /* Somebody away, who has not answered, is not in the count (week 23). */
-    const awayThisRound = await whoOnACheckInIsAway(this.prisma, groundId);
-    /* Nobody an admin has not let in yet is in the count (decision 77). */
-    const notLetInThisRound = await whoIsNotLetInYet(this.prisma, parties as any[]);
-    /* Nor anybody invited who has not joined yet (Hafsah, 13 October): not counted, and not in the judgement's room below. */
-    const notJoinedThisRound = await whoHasNotJoinedYet(this.prisma, parties as any[]).catch(() => new Set<string>());
-    const inTheRound = whoIsInTheRound(
-      (parties as any[]).map((p: any) => ({ ...p, notLetIn: notLetInThisRound.has(p.id), notJoinedYet: notJoinedThisRound.has(p.id), awayUntil: awayThisRound.get(p.id) ?? null, checkIns: answeredThisRound.has(p.id) ? [{ status: 'COMPLETED', sessionNumber: roundNow }] : [] })),
-      roundNow,
-      (ground as any).scenario,
-    );
-    const inRoundIds = new Set(inTheRound.map((p: any) => p.id));
-    const answered = [...answeredThisRound].filter((id) => inRoundIds.has(id)).length || Math.min(peopleWhoAnswered, inTheRound.length);
-    const expected = inTheRound.length || answered;
+    const theCount = await howManyHaveAnswered(this.prisma, groundId, roundNow);
+    const answered = theCount.answered;
+    const expected = theCount.expected;
+    /* Invited, not joined, and not answered: not in the judgement's room below (Hafsah, 13 October). */
+    const notJoinedThisRound = new Set(theCount.notJoinedIds);
     /*
      * AND THE SECOND READ, WHERE THERE ARE ENOUGH SEPARATE ACCOUNTS FOR IT TO MEAN ANYTHING.
      *
@@ -2705,7 +2676,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
        * "3 of 4 are blocked" about three people in three different situations. See thisIsARoom.
        */
       /* Somebody invited who has not joined yet is not in the room: nothing is asked of them yet (Hafsah, 13 October). */
-      people: (parties as any[]).filter((p) => !p.managingOnly && !(notJoinedThisRound.has(p.id) && !answeredThisRound.has(p.id))).map((p) => ({
+      people: (parties as any[]).filter((p) => !p.managingOnly && !notJoinedThisRound.has(p.id)).map((p) => ({
         who: labelById.get(p.id) ?? 'a party',
         isLead: p.partyType === PartyType.INITIATOR,
         role: (p.remitAsGiven ?? p.roleAsDescribed ?? null) as string | null,
@@ -3380,6 +3351,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
        them. NEVER every admin of the organisation, the same access rule decision 58 gave patterns.
        See patterns/who-reads-a-pattern, runsItForAPattern. */
     const evaluationWordsRunsIt = runsItForAPattern(ground as any, requestingUserId);
+    /* Hafsah, 22 November 2026: exact words go only to the people in the check-in. A reader who neither runs it nor is on it reads Groundwork's words. */
+    const readsInOurWords = !isInitiator && !me && !evaluationWordsRunsIt;
     /* THIS SESSION'S picture, released on its own (decision 76, item 4): not the report's first release. */
     const released = isThisSessionReleased(ground.report as any, sessionNumber);
 
@@ -3588,7 +3561,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
           isLead: isInitiator || evaluationWordsRunsIt,
           viewerParticipantId: me?.id ?? null,
           participants: ground.participants as any,
-        }) || (isOrgAdmin && !evaluationWordsRunsIt && isEvaluationCheckIn((ground as any).scenario)),
+        }) || readsInOurWords,
         /* The Blockers tile names only the reader's own waits, as the board's header and tile do (ownWaitsOnly). */
         ownWaitsOnly: !!me && !viewerIsLead && !evaluationWordsRunsIt
           && (!this.peersAreNamed(ground as any, me.id) || isEvaluationCheckIn((ground as any).scenario)),
@@ -3801,6 +3774,15 @@ Close the report by framing - neutrally, without recommending one - the choice n
         const leadWho = (leadLabel ? nameByLabel.get(leadLabel) : undefined) ?? aColleague(theLead.id);
         shape.whatEachPersonSaid = (shape.whatEachPersonSaid as any[]).map((row, i) => (!row.isYou && row.who === leadWho ? unwalled[i] : row)) as any;
       }
+    }
+    /*
+     * HAFSAH'S DECISION, 22 NOVEMBER 2026: exact words go only to the people in that check-in. A reader who neither runs it nor is on it, an admin
+     * or a manager, reads what each person said in Groundwork's own words, on every kind of check-in (release test of 21 November, case #45). The
+     * admin who set it up for its lead runs it (decision 60 point 4) and reads it as the lead does. Ask reads the same served rows.
+     */
+    if (readsInOurWords) {
+      shape.whatEachPersonSaid = whatEachPersonSaidInOurWords(shape.whatEachPersonSaid as any[]) as any;
+      shape.sections = theSectionsInOurWords(shape.sections as any[]) as any;
     }
 
     /**
@@ -4302,7 +4284,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
            endpoint took ten seconds and the page waited on it before drawing the shared half. */
         const [worded, wordedQ] = await Promise.all([
           this.phrase('the picture from everybody', drafts),
-          question ? this.phrase('the conversation worth having', [question]) : Promise.resolve({} as Record<string, string>),
+          question && question.key === 'question' ? this.phrase('the conversation worth having', [question]) : Promise.resolve({} as Record<string, string>),
         ]);
         const pictureLines = drafts.map((d) => worded[d.key] ?? d.text);
         /* Keyed as well, so the page can lead with the finding and leave out the lines the tiles and
@@ -4347,7 +4329,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
           ? {
             key: findingKey,
             text: picture.find((l) => l.key === findingKey)!.text,
-            basis: picture.find((l) => l.key === 'basis')?.text ?? null,
             wouldHaveSurfaced: wouldHaveSurfaced?.say ?? null,
           }
           : null;
@@ -4359,7 +4340,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
           sharedPicture: drafts.length ? pictureLines.join(' ') : null,
           pictureBasis: drafts.length ? 'engines' : 'none',
           /* An old row's field names come out and a sentence said twice is said once (journey walk rows 1 and 2; no-field-names-on-the-page.ts). */
-          theConversationWorthHaving: question ? readableWithoutFieldNames(wordedQ.question ?? question.text) : null,
+          /* A question drawn from the difference is not said again: the difference is said once, where things stand (page audit, 24 November, row 6). */
+          theConversationWorthHaving: question && question.key === 'question' ? readableWithoutFieldNames(wordedQ.question ?? question.text) : null,
           /* How the question is found is the lead's method; a participant with none is told nothing about it. */
           whyNoQuestion: question || oneTime || !viewerIsLead ? null : WHY_NO_QUESTION,
           /* The direction itself, for the page to draw as lists. Null off a discovery ground. */
@@ -4415,7 +4397,14 @@ Close the report by framing - neutrally, without recommending one - the choice n
   async rounds(groundId: string, requestingUserId: string, requestingUserOrgId?: string) {
     await this.refuseSomeoneNotYetLetIn(requestingUserId, groundId);
     const served = await this.roundsAsBuilt(groundId, requestingUserId, requestingUserOrgId);
-    return this.whatTheLeadHasNotShared(groundId, requestingUserId, requestingUserOrgId, served);
+    const walled: any = await this.whatTheLeadHasNotShared(groundId, requestingUserId, requestingUserOrgId, served);
+    /*
+     * WHAT EACH ROUND LED WITH IS READ FROM THE ROUNDS AS THIS READER IS SERVED THEM (privacy sweep, decision 75 item 14). It was read from the
+     * stored pictures before the wall, so Kwame, in a cohort where people do not see each other, read "One hire (inbound) is closing deals ..."
+     * in `moved` while the same paragraph was taken out of `rounds`. Read from the served rounds, it can say nothing they do not.
+     */
+    if (!Array.isArray(walled?.rounds)) return walled;
+    return { ...walled, moved: howThisHasMoved(walled.rounds.map((r: any) => ({ ...r, round: r.sessionNumber }))).map((m: any) => ({ ...m, says: typeof m.says === 'string' ? notTheWordParty(m.says) : m.says })) };
   }
 
   private async roundsAsBuilt(groundId: string, requestingUserId: string, requestingUserOrgId?: string) {
@@ -4485,10 +4474,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
     /* The table calls it sessionNumber and the sequence reads `round`: without this every movement
        came back with no session number, and the page printed "At the end of session undefined"
        (request 59). */
-    const moved = howThisHasMoved(cleaned.map((r: any) => ({ ...r, round: r.sessionNumber }))).map((m: any) => ({
-      ...m,
-      says: typeof m.says === 'string' ? notTheWordParty(m.says) : m.says,
-    }));
     /*
      * WHAT EACH ROUND LED WITH, AS THAT ROUND'S PICTURE SAID IT, FOR EVERY READER. Screens request 66.
      *
@@ -4500,7 +4485,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * every reader of this check-in already reads in `rounds[].sharedPicture`, and its labels are
      * turned into a name, or into "you", for each reader on the way out (whatTheLeadHasNotShared).
      */
-    return { rounds: cleaned, moved };
+    return { rounds: cleaned };
   }
 
   /**
@@ -6610,13 +6595,11 @@ happened, and what is in the way.`;
       where: { groundId },
       select: { participantId: true, sessionNumber: true, status: true, isSetup: true, availableFrom: true, startedAt: true, completedAt: true },
     }) ?? Promise.resolve([] as any[]))?.catch?.(() => [] as any[])) ?? []) as any[];
-    /* A finished round hands the count on only with Release 1's sales board on, as the board's header reads it. */
-    const handOn = await theReleaseOneSalesBoardIsOn(this.prisma, ground?.organizationId ?? null).catch(() => false);
     const { clock } = theSessionAndItsCount({
       participants: (ground?.participants ?? []) as any[], checkIns: rows, scenario: ground?.scenario ?? null,
       timelineDays: ground?.runsUntilEnded ? null : ground?.timelineDays ?? null, cadence: ground?.cadence ?? null, cadenceDays: ground?.cadenceDays ?? null,
       runsUntilEnded: !!ground?.runsUntilEnded,
-    }, { now: new Date(), handOn });
+    }, { now: new Date() });
     return { current: clock.currentSession, planned: clock.plannedSessions };
   }
 

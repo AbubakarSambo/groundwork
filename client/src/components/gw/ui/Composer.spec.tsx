@@ -69,7 +69,7 @@ describe('Composer', () => {
   })
 
   /**
-   * FATIMA ROUND 2, D3 (and fault 7 before it): THE BOX SHOWS ALL OF ITS PLACEHOLDER. At 390px Ask's "Ask about the company, your work or your check-ins." wrapped onto a second
+   * EBELE ROUND 2, D3 (and fault 7 before it): THE BOX SHOWS ALL OF ITS PLACEHOLDER. At 390px Ask's "Ask about the company, your work or your check-ins." wrapped onto a second
    * line in a box one row high, and read as a box cut in half. While the box is empty its least height is the height of the placeholder at the width it has. jsdom lays nothing
    * out, so the measurement is given (a probe 72px high); the test holds that the box takes it while it is empty, gives it back when there are words, and ignores a short one.
    */

@@ -1,5 +1,5 @@
 /**
- * THE PAYMENTS TRACKER, FROM THE FORWARD TO THE QUESTIONS (Fatima, increment 6b; plan section 12).
+ * THE PAYMENTS TRACKER, FROM THE FORWARD TO THE QUESTIONS (Ebele, increment 6b; plan section 12).
  *
  * She, or the person who keeps the payments for her, forwards the tracker (an Excel or CSV sheet, with the approval email beside it). This reads it, keeps what
  * it said, holds it against the record, and:
@@ -11,12 +11,14 @@
  * Reuses what is already there: the sheet is read to text by the one reader uploads use; the approval is the spend request (`spend_requests`) and the
  * correspondence she forwarded; the obligations on her check-ins (`obligations`) are linked by the payee; a question is recorded as a gap so a reply closes it.
  */
+import { readTheCells } from '../documents/a-file-as-cells';
 import { sayMoney, sayTotals, totalsByCurrency, toDecimalText, fromDecimal } from './the-money';
 import { lineKeyOf, payeeKey, readTheTrackerReadingItsHeadings, referenceKey, type AHeadingReader, type ATrackerLine } from './the-payments-tracker';
 import { hasProof, isPaidWithProof, SOUNDS_LIKE_AN_APPROVAL, SOUNDS_LIKE_PROOF, theDiscrepancies, type ADiscrepancy, type ALineOnRecord, type ALinks, type ARef } from './the-payments-reconcile';
 import { anAskKey, giveTheAskBack, queueTheAsk, theAskWent, theQuestionsOnRecordFor } from '../executive-onboarding/information-gaps';
-import { materialThatMentions, theTeamSheNamed, type ABatchForWork, type AMaterialItem } from '../executive-onboarding/the-material-for-work';
+import { herMaterialToSearch, theTeamSheNamed, type ABatchForWork, type AMaterialItem } from '../executive-onboarding/the-material-for-work';
 import { dayWords } from '../year-end/the-year-end-content';
+import { theOrganisationsSpendRequests } from '../suites/the-spend-requests-read-elsewhere';
 
 /* ------------------------------------------------------------------ what a person reads */
 
@@ -95,18 +97,20 @@ export interface ThePaymentsPorts {
 const lineOnRecord = (r: any): ALineOnRecord => ({
   id: r.id, paymentKey: r.paymentKey, payee: r.payee, reference: r.reference ?? null, amount: fromDecimal(r.amount, r.currency ?? null), owner: r.owner ?? null,
   dueOn: r.dueOn ? new Date(r.dueOn) : null, statedStatus: r.statedStatus ?? null, statedApproval: r.statedApproval ?? null, evidence: r.evidence ?? null, confirmation: r.confirmation ?? null,
-  fileName: r.fileName, rowNumber: r.rowNumber, receivedAt: new Date(r.receivedAt), sentByUserId: r.sentByUserId ?? null,
+  fileName: r.fileName, sheet: r.sheet ?? null, rowNumber: r.rowNumber, receivedAt: new Date(r.receivedAt), sentByUserId: r.sentByUserId ?? null,
 });
 
 /** Keeps the lines of one sheet. A line already kept (the same sheet read again) is not kept twice. Returns the keys of the payments it touched. */
 export async function keepTheLines(prisma: any, a: { organizationId: string; principalUserId: string; item: AMaterialItem; sentByUserId: string | null; now: Date; readHeadings?: AHeadingReader | null }): Promise<{ read: ATrackerLine[]; unreadable: { rowNumber: number; because: string }[]; fresh: number }> {
-  const { lines, unreadable } = await readTheTrackerReadingItsHeadings(a.item.text, a.readHeadings);
+  /* The workbook's own cells where its bytes are kept, so a row is cited by its sheet and its Excel row (documents/a-file-as-cells.ts). */
+  const cells = a.item.bytes ? await readTheCells(a.item.bytes, a.item.fileName, a.item.mimeType) : null;
+  const { lines, unreadable } = await readTheTrackerReadingItsHeadings(a.item.text, a.readHeadings, cells);
   let fresh = 0;
   for (const l of lines) {
     try {
       await prisma.paymentTrackerLine.create({
         data: {
-          organizationId: a.organizationId, principalUserId: a.principalUserId, lineKey: lineKeyOf(a.item.hash, a.item.fileName, l.rowNumber), fileName: a.item.fileName, rowNumber: l.rowNumber,
+          organizationId: a.organizationId, principalUserId: a.principalUserId, lineKey: lineKeyOf(a.item.hash, a.item.fileName, l.rowNumber, l.sheet), fileName: a.item.fileName, sheet: l.sheet ?? null, rowNumber: l.rowNumber,
           paymentKey: l.paymentKey, payee: l.payee, reference: l.reference, description: l.description, amount: l.amount ? toDecimalText(l.amount.minor) : null, currency: l.amount?.currency ?? null,
           owner: l.owner, dueOn: l.dueOn, statedStatus: l.statedStatus, statedApproval: l.statedApproval, evidence: l.evidence, confirmation: l.confirmation, rawRow: l.raw as any, sentByUserId: a.sentByUserId, receivedAt: a.item.receivedAt,
         },
@@ -120,7 +124,7 @@ export async function keepTheLines(prisma: any, a: { organizationId: string; pri
 }
 
 /** What the record holds against one payment: the spend request, the approval and proof she was sent, and the obligation on her check-ins. */
-async function theLinksOf(prisma: any, a: { organizationId: string; principalUserId: string; line: ALineOnRecord; trackerFiles: string[]; spends: any[]; obligations: any[] }): Promise<ALinks> {
+function theLinksOf(a: { line: ALineOnRecord; mentioning: (terms: string[]) => AMaterialItem[]; spends: any[]; obligations: any[] }): ALinks {
   const { line } = a;
   const names = [payeeKey(line.payee), referenceKey(line.reference)].filter((x) => x.length >= 3);
   const squash = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -129,7 +133,7 @@ async function theLinksOf(prisma: any, a: { organizationId: string; principalUse
   const spend = about.find((s) => { const m = fromDecimal(s.amount, line.amount?.currency ?? null); return !!m && !!line.amount && m.minor === line.amount.minor; }) ?? about[0];
   const spendOnRecord = spend ? { id: spend.id, amount: fromDecimal(spend.amount, line.amount?.currency ?? null) ?? { minor: 0, currency: null }, status: String(spend.status), paidOn: spend.paidOn ? new Date(spend.paidOn) : null, evidenceGiven: Array.isArray(spend.evidenceGiven) ? spend.evidenceGiven : [] } : null;
   const terms = [payeeKey(line.payee), line.reference ?? '', line.evidence ?? ''].filter((x) => x.length >= 3);
-  const mentions = await materialThatMentions(prisma, { principalUserId: a.principalUserId, terms, exceptFiles: a.trackerFiles });
+  const mentions = a.mentioning(terms);
   const refs = (xs: AMaterialItem[]): ARef[] => xs.map((m) => ({ id: m.id, fileName: m.fileName }));
   const approvalMail = refs(mentions.filter((m) => SOUNDS_LIKE_AN_APPROVAL.test(`${m.fileName}\n${m.text ?? ''}`)));
   const proofDocs = refs(mentions.filter((m) => SOUNDS_LIKE_PROOF.test(`${m.fileName}\n${m.text ?? ''}`) && m.kind !== 'message'));
@@ -143,19 +147,20 @@ export async function thePaymentsNow(prisma: any, a: { organizationId: string; p
   const lines = rows.map(lineOnRecord);
   const grounds: any[] = (await prisma.ground?.findMany?.({ where: { organizationId: a.organizationId, initiatorId: a.principalUserId }, select: { id: true } }).catch(() => [])) ?? [];
   const obligations: any[] = grounds.length ? (await prisma.obligation?.findMany?.({ where: { groundId: { in: grounds.map((g) => g.id) } } }).catch(() => [])) ?? [] : [];
-  const spends: any[] = lines.length ? (await prisma.spendRequest?.findMany?.({ where: { organizationId: a.organizationId } }).catch(() => [])) ?? [] : [];
+  const spends: any[] = lines.length ? await theOrganisationsSpendRequests(prisma, a.organizationId) : [];
   const trackerFiles = [...new Set(lines.map((l) => l.fileName))];
+  const mentioning = lines.length ? await herMaterialToSearch(prisma, { principalUserId: a.principalUserId, exceptFiles: trackerFiles }) : () => [];
   const linkMap = new Map<string, ALinks>();
   for (const l of lines) if (!linkMap.has(l.paymentKey)) {
     const latest = [...lines].filter((x) => x.paymentKey === l.paymentKey).sort((x, y) => x.receivedAt.getTime() - y.receivedAt.getTime() || x.rowNumber - y.rowNumber).pop()!;
-    linkMap.set(l.paymentKey, await theLinksOf(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, line: latest, trackerFiles, spends, obligations }));
+    linkMap.set(l.paymentKey, theLinksOf({ line: latest, mentioning, spends, obligations }));
   }
   const linksOf = (k: string) => linkMap.get(k) ?? { spend: null, approvalMail: [], proofDocs: [], obligation: null, confirmation: null };
   return { lines, linksOf, discrepancies: theDiscrepancies(lines, linksOf) };
 }
 
 /**
- * THE ONE COUNT OF HER PAYMENTS (Fatima round 2, C2: "5 payments ... 9 things do not agree" in one message, "2 payments ... 5 things" in another, "6 and 6" in a
+ * THE ONE COUNT OF HER PAYMENTS (Ebele round 2, C2: "5 payments ... 9 things do not agree" in one message, "2 payments ... 5 things" in another, "6 and 6" in a
  * third, each counting its own sheet). Every message that gives a number about her payments reads it from here: the latest line for each payment, from every sheet
  * kept, held against the record as it is now.
  */
@@ -180,7 +185,7 @@ const sameName = (a: string, b: string) => { const x = a.trim().toLowerCase(); c
 
 /**
  * THE PERSON WHO CAN ANSWER. An approval is the approver's, and she is the approver; it is asked only of a line paid with no approval anywhere, since a line the
- * office's own sheet marks Approved has its approval written down (the-payments-reconcile.ts; Dangote stress test, D5). A missing proof or a disagreement
+ * office's own sheet marks Approved has its approval written down (the-payments-reconcile.ts; Halden stress test, D5). A missing proof or a disagreement
  * between two figures is for whoever owns the line (named in the sheet) if she has named and introduced them, else the person who acts for her, else her. Never somebody who only forwarded the sheet. A payee or any outsider is never asked.
  */
 export function whoCanAnswer(d: ADiscrepancy, c: { principal: ThePerson; sender: ThePerson | null; team: ThePerson[]; delegates: ThePerson[] }): ThePerson {
@@ -216,7 +221,7 @@ export async function askAboutThePayments(prisma: any, ports: ThePaymentsPorts, 
     if (!give.length) continue;
     const held = fresh.slice(MOST_IN_ONE_MESSAGE);
     const first = person.name.split(' ')[0];
-    /* One question for one payment, however many ways the sheets disagree about it (Fatima round 3: the same two rows were asked about as two amounts and again as two statuses). */
+    /* One question for one payment, however many ways the sheets disagree about it (Ebele round 3: the same two rows were asked about as two amounts and again as two statuses). */
     const told = theQuestionsForThePayments(give, person.isPrincipal);
     /* Whoever sent the sheet is answered in the same message, so what they are asked is in front of them with what was read. They are asked when that reply goes (readTheTrackersInABatch). */
     if (a.theSender?.email === person.email) {

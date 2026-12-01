@@ -1,4 +1,5 @@
 import { aPersonWhoWasRemoved, REMOVED_FROM_THE_CHECK_IN_AT_SIGN_IN, REMOVED_FROM_THE_CHECK_IN_BY_LINK } from '../participants/held-for-a-seat';
+import { theRoleThisPersonMayGive, theRolesTheyMayGive, howPeopleJoinHere, type AnInvitedRole } from '../users/the-role-an-invitation-gives';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { TheWaysToStopMail } from '../engagement/the-ways-to-stop-mail';
 import { theDomainOf, mayBeJoinedBy } from '../../common/an-email-domain';
@@ -73,7 +74,11 @@ type UserWithOrg = {
     /* The two settings the open-a-check-in rule reads. See `who-may-open-a-check-in.ts`. */
     whoMayOpenCheckIns?: string;
     checkInsNeedApproval?: boolean;
+    /* The two settings the add-people rule reads. See `users/the-role-an-invitation-gives.ts`. */
+    guestsMayJoin?: boolean;
+    whoMayAddPeople?: string;
   };
+  awaitingOrgApproval?: boolean;
 };
 
 import { whereTheyBelong, ROLE_FOR_SOMEBODY_EXPECTED } from './they-are-already-on-somebodys-roster';
@@ -135,7 +140,7 @@ function goOnTo<T extends object>(res: T, kept: string | null | undefined): T & 
  * The sign-up answer names the address only because it is the person's own: they typed it a moment ago.
  */
 /** Said to somebody who set a password and never opened the link. */
-export const YOUR_SIGN_UP_IS_NOT_FINISHED = 'You have not finished creating your account yet. We have emailed you the link again. Open it, say where you work, and then sign in with your password.';
+export const YOUR_SIGN_UP_IS_NOT_FINISHED = 'You have not finished signing up yet. We have emailed you the link again. Open it, say where you work, and then sign in with your password.';
 
 export const theConfirmationLinkWasSent = (email: string): string =>
   `Check your email. I sent a link to ${email} to confirm it is yours. Open it on any device.`;
@@ -991,6 +996,17 @@ export class AuthService {
     return { message, email: lower, ...(draftToken ? { draftToken } : user ? theSameShapeAsANewAddress(draft) : {}), ...(passwordKey ? { passwordKey } : {}) };
   }
 
+  /** The one check every invite route makes (users/the-role-an-invitation-gives.ts): the role this person may give here, or a refusal. */
+  theRoleTheyMayGive(organizationId: string, inviterId: string, role: string | undefined | null): Promise<AnInvitedRole> {
+    return theRoleThisPersonMayGive(this.prisma as any, organizationId, inviterId, role);
+  }
+
+  /** A new paid seat is an admin's yes (Hafsah, 21 November 2026): anybody else is told who can add it. */
+  async onlyAnAdminAddsAPaidSeat(organizationId: string): Promise<void> {
+    const next = await this.billing.theNextSeat(organizationId).catch(() => null);
+    if (next?.needsAYes) throw new ForbiddenException('This needs a new seat, and only an admin can add one. Ask an admin to invite them.');
+  }
+
   async teamInvite(
     inviterOrgName: string,
     inviteeEmail: string,
@@ -1000,7 +1016,7 @@ export class AuthService {
      * and the name typed beside the address. Both optional: every other caller invites a member, and
      * a missing name is still made from the address.
      */
-    how: { role?: 'ADMIN' | 'LEAD' | 'MEMBER'; name?: string | null } = {},
+    how: { role?: AnInvitedRole; name?: string | null } = {},
   ): Promise<{ message: string }> {
     const lower = inviteeEmail.toLowerCase();
     const role = how.role ?? 'MEMBER';
@@ -1504,6 +1520,13 @@ export class AuthService {
    * token, and fetching a profile is not a reason to issue a credential.
    */
   private theUserShape(user: UserWithOrg, belongsElsewhere: boolean) {
+    const mayOpenACheckIn = mayOpen(
+      { role: user.role },
+      {
+        whoMayOpen: (user.organization.whoMayOpenCheckIns as 'NAMED_LEADS' | 'EVERYONE') ?? HOW_A_NEW_ORG_WORKS.whoMayOpen,
+        needsApproval: user.organization.checkInsNeedApproval ?? HOW_A_NEW_ORG_WORKS.needsApproval,
+      },
+    );
     return {
         id: user.id,
         email: user.email,
@@ -1512,6 +1535,8 @@ export class AuthService {
         role: user.role,
         organizationId: user.organizationId,
         organizationName: user.organization.name,
+        /* The organisation's design setting, the one owner of whether its people read the new designs (the-design-pass.ts reads it). */
+        designPassOn: (user.organization as { designPassOn?: boolean }).designPassOn !== false,
         isPlatformAdmin: user.isPlatformAdmin,
         /**
          * WHETHER THIS PERSON MAY OPEN A CHECK-IN, DECIDED BY THE ONE RULE THAT DECIDES IT.
@@ -1527,14 +1552,16 @@ export class AuthService {
          * It is a convenience for the screen and never a permission: `create` asks the same
          * function again on every request, so a stale session cannot open anything.
          */
-        mayOpenCheckIns: mayOpen(
-          { role: user.role },
-          {
-            whoMayOpen: (user.organization.whoMayOpenCheckIns as 'NAMED_LEADS' | 'EVERYONE')
-              ?? HOW_A_NEW_ORG_WORKS.whoMayOpen,
-            needsApproval: user.organization.checkInsNeedApproval ?? HOW_A_NEW_ORG_WORKS.needsApproval,
-          },
-        ).may,
+        mayOpenCheckIns: mayOpenACheckIn.may,
+        /* And why not, in the rule's own sentence, so the door on /start says what the server says: a guest reads the guest's
+           sentence, not the one about named leads (release test, 21 November 2026, bug 95). */
+        ...(mayOpenACheckIn.may ? {} : { whyYouCannotOpenCheckIns: mayOpenACheckIn.because }),
+        /**
+         * WHETHER THIS PERSON MAY ADD PEOPLE HERE (Hafsah, 21 November 2026), from the same rule every invite route asks
+         * (users/the-role-an-invitation-gives.ts), so People and its "Invite a colleague" show only to who the server lets in.
+         * A convenience for the screen, never a permission.
+         */
+        mayAddPeople: !user.awaitingOrgApproval && theRolesTheyMayGive(user.role, howPeopleJoinHere(user.organization)).length > 0,
         /**
          * WHETHER THIS PERSON STILL HAS TO SET THEIR ORGANISATION UP, DECIDED HERE.
          *

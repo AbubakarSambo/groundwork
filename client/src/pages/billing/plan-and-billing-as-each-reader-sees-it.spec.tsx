@@ -102,7 +102,9 @@ describe('Grace, an admin, on Growth', () => {
 
   it('every plan comes from the table, hers says "Your plan", and the others "Move to this"', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('$1,650/mo'))
+    /* The page is drawn whole once its reads are in (page loads, 22 November 2026); until then it is out of sight. */
+    await waitFor(() => expect(screen.queryByText('Getting your plan and billing')).toBeNull())
+    expect(text()).toContain('$1,650/mo')
     expect(screen.getAllByText('Move to this')).toHaveLength(4)
     expect(screen.getByText('Your plan', { selector: 'span' })).toBeTruthy()
     expect(text()).toContain('Up to 500 people')
@@ -129,10 +131,10 @@ describe('Grace, an admin, on Growth', () => {
   it('reads how it began, when the server serves it', async () => {
     m.status = {
       ...m.status,
-      startedWith: { said: 'more', line: 20, says: 'When Baridi Appliances was set up, it had 20 or more people, so it began on a plan.' },
+      startedWith: { said: 'more', line: 20, says: 'When Baridi Appliances was set up, it had 20 or more people.' },
     }
     renderIt()
-    await waitFor(() => expect(text()).toContain('When Baridi Appliances was set up, it had 20 or more people, so it began on a plan.'))
+    await waitFor(() => expect(text()).toContain('When Baridi Appliances was set up, it had 20 or more people.'))
   })
 
   it('says nothing about how it began when the server has not served it', async () => {
@@ -153,6 +155,7 @@ describe('Grace, an admin, on Growth', () => {
     it('with one check-in: "Your check-in has unlimited sessions and reports on this plan."', async () => {
       const { groundsApi } = await import('@/api/grounds')
       ;(groundsApi.list as any).mockResolvedValueOnce([{ id: 'g1', label: 'Faith, first 90 days' }])
+      m.status = { ...m.status, usage: { ...m.status.usage, checkIns: 1 } }
       renderIt()
       await waitFor(() => expect(screen.getByText('Your check-ins')).toBeTruthy())
       expect(await screen.findByText('Your check-in has unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
@@ -165,6 +168,7 @@ describe('Grace, an admin, on Growth', () => {
         { id: 'g1', label: 'Faith, first 90 days' },
         { id: 'g2', label: 'Leadership, Q3' },
       ])
+      m.status = { ...m.status, usage: { ...m.status.usage, checkIns: 2 } }
       renderIt()
       await waitFor(() => expect(screen.getByText('Your check-ins')).toBeTruthy())
       expect(await screen.findByText('Both of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
@@ -178,21 +182,40 @@ describe('Grace, an admin, on Growth', () => {
         { id: 'g2', label: 'Leadership, Q3' },
         { id: 'g3', label: 'Onboarding, Sam' },
       ])
+      m.status = { ...m.status, usage: { ...m.status.usage, checkIns: 3 } }
       renderIt()
       await waitFor(() => expect(screen.getByText('Your check-ins')).toBeTruthy())
       expect(await screen.findByText('All 3 of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
     })
+
+    /* Bug 101 (release test, 21 November 2026): Msingi has three check-ins, and Grace may open two of them, not Imani's first ninety
+       days. The line counts the organisation's check-ins, the same count as "So far there have been 3 check-ins". */
+    it('Msingi: three check-ins, two of them hers to open, reads "All 3", never "Both"', async () => {
+      const { groundsApi } = await import('@/api/grounds')
+      ;(groundsApi.list as any).mockResolvedValueOnce([
+        { id: 'g-stock', label: 'The new stock system, four depots' },
+        { id: 'g-sales', label: 'Sales team, Q4' },
+      ])
+      m.status = { ...m.status, usage: { checkIns: 3, reportsReleased: 0, peopleTakingPart: 11 } }
+      renderIt()
+      expect(await screen.findByText('All 3 of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
+      expect(text()).toContain('So far there have been 3 check-ins and 0 shared reports, with 11 people taking part.')
+      expect(text()).not.toMatch(/Both of your check-ins/)
+    })
   })
 })
 
-describe('Grace, on the free plan', () => {
+/* Updated 23 November 2026: there is no free plan of check-ins any more (Hafsah, 22 November); an organisation nothing covers
+   reads that it has no plan yet. */
+describe('Grace, with nothing covering her organisation', () => {
   beforeEach(() => {
     m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null, freeExtensionUsed: false }, people: { count: 3, cap: 5 }, onTheHouse: null, activeGrounds: [], card: null, invoices: [] }
   })
 
-  it('reads that the five include her, and that nothing is charged until she chooses', async () => {
+  it('reads that she has no plan yet, and that nothing is charged until she chooses', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('You are on the free plan, which covers up to 10 check-ins and 5 people. 3 of 5 places are used, including yours.'))
+    await waitFor(() => expect(text()).toContain('No plan yet. Choose one below to open check-ins and add people.'))
+    expect(text()).not.toMatch(/free plan|check-ins are free/i)
     expect(text()).toContain('Nothing is charged until you choose a plan.')
     expect(screen.getAllByText('Move to this')).toHaveLength(5)
     expect(screen.queryByText('Stopping')).toBeNull()
@@ -202,7 +225,7 @@ describe('Grace, on the free plan', () => {
   it('reads the one shared trial sentence once the trial is switched on', async () => {
     m.pricing = { ...m.pricing, trial: TRIAL_ON }
     renderIt()
-    await waitFor(() => expect(text()).toContain('Teams of fewer than 20 people get 3 months free, WhatsApp included, no card required.'))
+    await waitFor(() => expect(text()).toContain('Every team gets 3 months free, with WhatsApp for up to 20 people. No card required.'))
   })
 })
 
@@ -217,11 +240,12 @@ describe('a new organisation once the switch is on, with no plan yet (U.19)', ()
     expect(screen.getAllByText('Move to this')).toHaveLength(5)
   })
 
-  it('an organisation already on the free plan still reads it, after the switch', async () => {
+  it('an organisation made before the switch reads the same: no plan yet, never an old free plan', async () => {
     m.pricing = { ...m.pricing, trial: TRIAL_ON }
-    m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null, freeExtensionUsed: false }, people: { count: 3, cap: 5 }, onTheFreePlan: true, onTheHouse: null, activeGrounds: [], card: null, invoices: [] }
+    m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null }, people: { count: 3, cap: 1 }, onTheHouse: null, activeGrounds: [], card: null, invoices: [] }
     renderIt()
-    await waitFor(() => expect(text()).toContain('You are on the free plan, which covers up to 10 check-ins and 5 people. 3 of 5 places are used, including yours.'))
+    await waitFor(() => expect(text()).toContain('No plan yet. Choose one below to open check-ins and add people.'))
+    expect(text()).not.toMatch(/free plan|10 check-ins/i)
   })
 })
 
@@ -259,12 +283,12 @@ describe('Grace, inside the free trial’s months', () => {
     expect(screen.getByText('See every plan')).toBeTruthy()
   })
 
-  it('past the trial’s size, reads that the trial carries on and what comes after', async () => {
+  it('a team of 20 or more reads nothing about its size: the month is for any size (25 November 2026)', async () => {
     m.pricing = { ...m.pricing, trial: TRIAL_ON }
-    m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null, freeExtensionUsed: false }, people: { count: 20, cap: 20 }, onTheHouse: { plan: 'SMALL_TEAM', until: inDays(40), freeTrial: true }, activeGrounds: [], card: null, invoices: [] }
+    m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null, freeExtensionUsed: false }, people: { count: 45, cap: 20 }, onTheHouse: { plan: 'SMALL_TEAM', until: inDays(40), freeTrial: true }, activeGrounds: [], card: null, invoices: [] }
     renderIt()
-    await waitFor(() => expect(text()).toContain('You now have 20 people'))
-    expect(text()).toContain('The free 3 months are for teams of fewer than 20. Your trial carries on until its end date; after that you’ll need Small Team, $90 a month.')
+    await waitFor(() => expect(text()).toMatch(/Small Team, free until/))
+    expect(text()).not.toMatch(/You now have 45 people|for teams of fewer than/)
   })
 
   it('reads nothing about the trial if the setting is switched off again', async () => {
@@ -272,7 +296,7 @@ describe('Grace, inside the free trial’s months', () => {
     m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null, freeExtensionUsed: false }, people: { count: 12, cap: 20 }, onTheHouse: { plan: 'SMALL_TEAM', until: inDays(5), freeTrial: true }, activeGrounds: [], card: null, invoices: [] }
     renderIt()
     await waitFor(() => expect(text()).toMatch(/Small Team, free until/))
-    expect(text()).not.toMatch(/free 3 months|Teams of fewer than/)
+    expect(text()).not.toMatch(/free 3 months|Every team gets/)
   })
 })
 
@@ -321,7 +345,8 @@ describe('group 1 review fixes', () => {
     vi.doUnmock('@/stores/auth')
   })
 
-  it('says once, truthfully, that every row is a free check-in you can extend - no tag on every row', async () => {
+  /* Updated 23 November 2026: the free extension went with the free plan, so the sentence no longer offers one. */
+  it('says once, truthfully, that every row is a free check-in - no tag on every row', async () => {
     const { groundsApi } = await import('@/api/grounds')
     ;(groundsApi.list as any).mockResolvedValueOnce([
       { id: 'g1', label: 'Faith, first 90 days', isFreeGround: true, org: { freeExtensionUsed: false } },
@@ -331,7 +356,7 @@ describe('group 1 review fixes', () => {
     await waitFor(() => expect(screen.getByText('In progress')).toBeTruthy())
     /* GROUP 1'S THIRD REVIEW: the free extension is claimed from inside a check-in
        (SessionPaywallModal.tsx), never from this page - said truthfully. */
-    expect(await screen.findByText('Each of these is a free check-in. You can extend one for free from its own check-in.')).toBeTruthy()
+    expect(await screen.findByText('Each of these is a free check-in.')).toBeTruthy()
     expect(screen.queryByText('Free check-in')).toBeNull()
     expect(screen.queryByText('Free extension available')).toBeNull()
   })
@@ -395,7 +420,7 @@ describe('a plan too small for the organisation says so (screen fault 4b)', () =
 
   it('Kijani Foods, 8 people, reads a warning under Starter (cap 5), and nothing under Growth (cap 100)', async () => {
     renderIt()
-    await waitFor(() => expect(screen.getAllByText('Move to this').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Move to this' }).length).toBeGreaterThan(0))
     expect(screen.getByText('This plan is for up to 5 people, and Baridi Appliances has 8.')).toBeTruthy()
     const growthCard = screen.getByText('Growth').closest('.gwui-plan-card')!
     expect(growthCard.textContent).not.toMatch(/is for up to/)

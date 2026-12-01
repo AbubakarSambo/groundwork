@@ -11,6 +11,7 @@
  */
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { saidAsADay } from '../suites/who-is-away';
+import { aPromiseAsASentence } from './a-promise-as-a-sentence';
 
 /* ------------------------------------------------------------------ what the router sees */
 
@@ -45,11 +46,12 @@ export const WHO_APPROVES_PATTERNS: RegExp[] = [
   /\bwho\s+(?:approves|signs\s+off)\s+(?:it|this|that|them|mine|my)\b/i,
 ];
 
+/* Only when the message IS that question. "Get monthly updates from Eric and tell me what is overdue" asks for a check-in, and the model reads it (evaluation, 23 November). */
 export const WHAT_IS_DUE_PATTERNS: RegExp[] = [
-  /\bwhat(?:'s|\s+is|\s+are)\s+(?:due|overdue|coming\s+due|due\s+soon)\b/i,
-  /\bwhat\s+do\s+i\s+have\s+due\b/i,
-  /\bwhat\s+deadlines?\s+do\s+i\s+have\b/i,
-  /\bwhat\s+(?:is|are)\s+(?:my\s+)?(?:deadlines?|due\s+dates?)\b/i,
+  /^\s*what(?:'s|\s+is|\s+are)\s+(?:due|overdue|coming\s+due|due\s+soon)\b/i,
+  /^\s*what\s+do\s+i\s+have\s+due\b/i,
+  /^\s*what\s+deadlines?\s+do\s+i\s+have\b/i,
+  /^\s*what\s+(?:is|are)\s+(?:my\s+)?(?:deadlines?|due\s+dates?)\b/i,
 ];
 
 /** Who is away. A group captures what follows, so "next week" travels as the subject. */
@@ -172,6 +174,8 @@ export function whoApprovesSaid(f: WhoApprovesFacts): string {
 export interface DueFacts {
   commitments: { text: string; dueAt: Date | null; dueSaid: string | null }[];
   toDos: { text: string; dueAt: Date | null; dueSaid: string | null }[];
+  /** What they said they would do in their check-ins and is still open, as My work lists it (thePromisesOf), with the day in their own words. */
+  saidInCheckIns?: { text: string; whenSaid: string | null; checkIn: string | null }[];
   waitingToDecide: number;
   now: Date;
 }
@@ -188,6 +192,7 @@ export function whatIsDueSaid(f: DueFacts): string {
   ].sort((a, b) => +a.dueAt! - +b.dueAt!);
   for (const c of passed) lines.push(`You said you would do ${quoted(c.text)} by ${whenItWas(c.dueAt, 'dayAndMonthLong')}, and that date has passed.`);
   for (const c of coming.slice(0, 6)) lines.push(`${c.kind === 'commitment' ? `You said you would do ${quoted(c.text)}` : `Your to-do ${quoted(c.text)} is on your list`} by ${whenItWas(c.dueAt, 'dayAndMonthLong')}.`);
+  for (const c of f.saidInCheckIns ?? []) lines.push(aPromiseAsASentence(c.text, c.whenSaid, c.checkIn));
   const undated = f.commitments.filter((c) => !dated(c)).length + f.toDos.filter((t) => !dated(t)).length;
   if (f.waitingToDecide > 0) lines.push(`${f.waitingToDecide === 1 ? 'One request is' : `${f.waitingToDecide} requests are`} waiting for you to approve or decline.`);
   if (!lines.length && !undated) return 'Nothing is due. You have no open commitments or to-dos with a date, and nothing is waiting for you to decide.';

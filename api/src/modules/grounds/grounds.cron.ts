@@ -1,4 +1,6 @@
+import { inviteExpiryFrom } from '../participants/how-long-an-invite-lasts';
 import { theQuietHoursNow } from '../../common/the-clock';
+import { pauseThoseNotLetInWithinAWeek } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { aTeamMembersOpeningFor } from '../conversation/the-one-thing-today';
 import { theSameWordsAgain, rememberTheWords, writeDownTheSkip } from '../engagement/never-the-same-words-twice';
@@ -170,7 +172,7 @@ export class GroundsCron implements OnApplicationBootstrap {
    * thinks it is."
    */
   /**
-   * THE TWO STANDING JOBS EVERY PRINCIPAL HAS (Fatima, increment 3), recomputed from the record each night.
+   * THE TWO STANDING JOBS EVERY PRINCIPAL HAS (Ebele, increment 3), recomputed from the record each night.
    * Nothing is held in the process, so a restart loses nothing, and it runs once across copies of the API.
    * It writes the jobs' own rows, and then the year-end owner decides whether anything is worth saying, and to whom.
    */
@@ -232,6 +234,9 @@ export class GroundsCron implements OnApplicationBootstrap {
 
       for (const p of due) {
         try {
+          /* The link lasts from the day it is sent, not the day the lead set it up: Ebele set up 2027's weekly check-ins on 22 November and
+             every invitation of 4 January arrived already expired (her office, 23 November 2026). Same token, a fresh expiry. */
+          await this.prisma.groundParticipant.update({ where: { id: p.id }, data: { inviteTokenExpiresAt: inviteExpiryFrom(now) } });
           await this.email.sendTheInviteThisGroundSends(
             p.ground,
             p.email,
@@ -332,6 +337,13 @@ export class GroundsCron implements OnApplicationBootstrap {
    * THE ANCHOR'S MONTH END (decision 121, item 2). Half an hour after the stall sweep, so a check-in that has just been stalled is
    * caught the same night. Writes the event once for each anchor check-in whose month is over, and only while the anchor switch is on.
    */
+  /* A week with no admin's yes pauses the check-ins of somebody a lead added (Hafsah, 26 November 2026). Hourly, so the week is a week. */
+  @Cron('40 * * * *', { timeZone: 'UTC' })
+  async pauseThoseNotLetInWithinAWeek() {
+    const paused = await pauseThoseNotLetInWithinAWeek(this.prisma, new Date()).catch((err: any) => { this.logger.warn(`Pausing people not let in within a week failed: ${err?.message}`); return 0; });
+    if (paused) this.logger.log(`Paused ${paused} check-in place(s) of people no admin let in within a week.`);
+  }
+
   @Cron('30 3 * * *', { timeZone: 'UTC' })
   async endTheAnchorMonths() {
     await onceAcrossCopies(this.prisma, 'anchor-month-end', theDay(), () => this.endTheAnchorMonthsInner());
@@ -1087,8 +1099,8 @@ export class GroundsCron implements OnApplicationBootstrap {
 
   /**
    * THE DIRECT MORNING BY SEVEN (engagement/the-direct-morning.ts; Hafsah, 20 October 2026): every quarter hour, for every organisation,
-   * the lead's morning summary goes in the hour from seven where the organisation is, before the check-ins open, once a day
-   * a lead. The 9am sweep above sends it only to a lead it did not reach.
+   * the lead's morning summary goes from seven where the organisation is (at the first sweep after seven, before midday), before the
+   * check-ins open, once a day a lead. The 9am sweep above sends it only to a lead it did not reach.
    */
   @Cron('*/15 * * * *', { timeZone: 'UTC' })
   async sendTheDirectMorningsAtSeven() {
@@ -1150,7 +1162,7 @@ export class GroundsCron implements OnApplicationBootstrap {
     await onceAcrossCopies(this.prisma, 'lead-weekly-letter', theWeek(), () => this.sendTheLeadsWeeklyLettersInner());
   }
 
-  async sendTheLeadsWeeklyLettersInner(now: Date = new Date()): Promise<{ tried: number }> {
+  async sendTheLeadsWeeklyLettersInner(now: Date = theQuietHoursNow()): Promise<{ tried: number }> {
     /* Every lead's check-ins, not the anchor's alone (engagement spec section 24). The anchor's own are kept only while its switch is on. */
     const anchorIsOn = await theAnchorScenarioIsOn(this.prisma);
     /* The lead's own board, as she opens it, so the letter's target is the one her board says (Groundwork does the managing, part 2). Found by name, as the daily summary finds it. */

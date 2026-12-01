@@ -1,20 +1,18 @@
-import { TheDirectMorning, useTheDirectMorning, isTheDirectMorningOn } from '@/lib/the-direct-morning'
-import { useMemo, useRef, useState } from 'react'
+import { TheDirectMorning, isTheDirectMorningOn } from '@/lib/the-direct-morning'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   groundsApi, type ReferencesAndResources, type AReferenceLine, type AReferenceKind, type AnEvidencePage,
 } from '@/api/grounds'
-import { documentsApi } from '@/api/documents'
 import {
   Section, Panel, Button, Note, Callout, Stack, FlexRow, Tag, Text, TextField, TextArea, Select, FieldLabel, FieldRows, FieldRow,
   RowList, Row, SubHeading, Folded, Skeleton
 } from '@/components/gw/ui'
 import { BaselinePanel } from '@/components/gw/BaselinePanel'
-import { AddADocument } from '@/components/gw/AddADocument'
+import { AttachAFile } from '@/components/gw/AttachAFile'
 import { FromAPlan } from '@/components/gw/ThePlanPage'
 import { useAskStore } from '@/stores/ask'
-import { UPLOAD_ACCEPT_ATTR } from '@/lib/what-you-can-upload'
 
 /**
  * REFERENCES AND RESOURCES, AS THE B6 PICTURES DRAW IT (Release 1B, pull request 2 of 3; Hafsah's references-and-my-work.md of
@@ -88,7 +86,7 @@ function ThePage({ groundId, served, ground, isTheLead }: { groundId: string; se
         </FlexRow>
         </div>
         {served.mayAdd && adding && (
-          <AddSomething groundId={groundId} kind={adding} onKind={setAdding} people={people} alsoSeenBy={served.peopleAlsoSeenBy} contextEnabled={ground?.contextEnabled === true}
+          <AddSomething groundId={groundId} kind={adding} onKind={setAdding} people={people} contextEnabled={ground?.contextEnabled === true}
             onDone={() => { setAdding(null); refresh() }} />
         )}
       </div>
@@ -99,7 +97,7 @@ function ThePage({ groundId, served, ground, isTheLead }: { groundId: string; se
       <Documents served={served} />
       <Evidence groundId={groundId} served={served} />
       <QuestionsAndAnswers served={served} />
-      {served.people && <People groundId={groundId} people={served.people} alsoSeenBy={served.peopleAlsoSeenBy} onDone={refresh} />}
+      {served.people && <People groundId={groundId} people={served.people} onDone={refresh} onAddOne={served.mayAdd ? () => { setAdding('PERSON_NOTE'); document.querySelector('[data-gw-references-top]')?.scrollIntoView() } : undefined} />}
     </Stack>
     </div>
   )
@@ -408,13 +406,12 @@ function QuestionsAndAnswers({ served }: { served: Served }) {
 
 /* ------------------------------------------------------------------------------------------------------- People */
 
-/** "Only you see this" where nobody else may read People, else "Only you see this, and Otieno, the admin who set up this check-in" (21 October). The server names who. */
-const onlyYouSeeThis = (alsoSeenBy?: string | null) => (alsoSeenBy?.trim() ? `Only you see this, and ${alsoSeenBy.trim()}.` : 'Only you see this.')
-
-function People({ groundId, people, alsoSeenBy, onDone }: { groundId: string; people: NonNullable<Served['people']>; alsoSeenBy?: string; onDone: () => void }) {
-  const direct = useTheDirectMorning()
+function People({ groundId, people, onDone, onAddOne }: { groundId: string; people: NonNullable<Served['people']>; onDone: () => void; onAddOne?: () => void }) {
   const [q, setQ] = useState('')
   const [showAllPeople, setShowAllPeople] = useState(false)
+  /* Only the people with a note are listed; everybody else is one line (page audit, 24 November 2026, row 7). */
+  const [showTheRest, setShowTheRest] = useState(false)
+  const hasANote = (p: (typeof people)[number]) => !!p.note || !!p.helpWith || p.earlier.length > 0
   const [editing, setEditing] = useState<{ pid: string; kind: 'PERSON_NOTE' | 'HELP_WITH'; lineId: string | null; text: string } | null>(null)
   const save = useMutation({
     mutationFn: (e: NonNullable<typeof editing>) => (e.lineId
@@ -424,6 +421,10 @@ function People({ groundId, people, alsoSeenBy, onDone }: { groundId: string; pe
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That didn’t save. Try again.'),
   })
   const shown = people.filter((p) => !q.trim() || [p.name, p.role, p.note?.text, p.helpWith?.text].some((x) => String(x ?? '').toLowerCase().includes(q.trim().toLowerCase())))
+  /* A search, or "and N more without a note", lists everybody it matches; otherwise only the people with a note, three at first. */
+  const everyone = !!q.trim() || showTheRest
+  const noted = shown.filter(hasANote)
+  const listed = everyone ? shown : showAllPeople ? noted : noted.slice(0, 3)
   const editor = (p: (typeof people)[number], kind: 'PERSON_NOTE' | 'HELP_WITH', line: AReferenceLine | null) => (
     editing?.pid === p.participantId && editing.kind === kind ? (
       <Stack gap={6}>
@@ -441,17 +442,17 @@ function People({ groundId, people, alsoSeenBy, onDone }: { groundId: string; pe
     )
   )
   return (
-    <Section heading="People" note={direct ? 'Your notes on each person. Their check-ins do not use them yet.' : `${onlyYouSeeThis(alsoSeenBy)} Your notes on each person. They never see them. Their check-ins do not use them yet.`}>
+    <Section heading="People" note="Your notes on each person. Their check-ins do not use them yet.">
       <Stack gap={10}>
         {people.length > 5 && (
           <FlexRow gap={8} align="center" wrap>
             <TextField value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" aria-label="Search people" />
-            <Note tone="muted">{`Showing ${shown.length} of ${plural(people.length, 'person', 'people')}.`}</Note>
+            {q.trim() && <Note tone="muted">{`Showing ${shown.length} of ${plural(people.length, 'person', 'people')}.`}</Note>}
           </FlexRow>
         )}
         {people.length === 0 && <Note tone="muted">Nobody else is in this check-in yet.</Note>}
-        {/* Three, then "and N more" (lists stop at three); a search shows every match. */}
-        {(q.trim() || showAllPeople ? shown : shown.slice(0, 3)).map((p) => (
+        {/* Three, then "and N more" (lists stop at three); a search shows every match, with a note or not. */}
+        {listed.map((p) => (
           <Panel key={p.participantId}>
             <div data-gw-person-note={p.participantId}>
               <Stack gap={6}>
@@ -469,7 +470,13 @@ function People({ groundId, people, alsoSeenBy, onDone }: { groundId: string; pe
             </div>
           </Panel>
         ))}
-        {!q.trim() && !showAllPeople && shown.length > 3 && <button type="button" className="gw-link t-small gw-start" onClick={() => setShowAllPeople(true)}>{`and ${shown.length - 3} more`}</button>}
+        {!everyone && noted.length === 0 && shown.length > 0 && (
+          <p className="ds-text-secondary">No notes on people yet.{onAddOne && <>{' '}<button type="button" className="gwui-plain-link" onClick={onAddOne}>Add one</button></>}</p>
+        )}
+        {!everyone && !showAllPeople && noted.length > 3 && <button type="button" className="gw-link t-small gw-start" onClick={() => setShowAllPeople(true)}>{`and ${noted.length - 3} more with a note`}</button>}
+        {!everyone && noted.length > 0 && shown.length > noted.length && (
+          <button type="button" className="gw-link t-small gw-start" onClick={() => setShowTheRest(true)}>{`and ${shown.length - noted.length} more without a note`}</button>
+        )}
       </Stack>
     </Section>
   )
@@ -477,8 +484,7 @@ function People({ groundId, people, alsoSeenBy, onDone }: { groundId: string; pe
 
 /* ---------------------------------------------------------------------------------------------- Add, the lead's */
 
-function AddSomething({ groundId, kind, onKind, people, alsoSeenBy, contextEnabled, onDone }: {
-  alsoSeenBy?: string
+function AddSomething({ groundId, kind, onKind, people, contextEnabled, onDone }: {
   groundId: string
   kind: AReferenceKind | 'DOCUMENT' | 'PLAN'
   onKind: (k: AReferenceKind | 'DOCUMENT' | 'PLAN') => void
@@ -486,21 +492,13 @@ function AddSomething({ groundId, kind, onKind, people, alsoSeenBy, contextEnabl
   contextEnabled: boolean
   onDone: () => void
 }) {
-  const direct = useTheDirectMorning()
   const [text, setText] = useState('')
   const [label, setLabel] = useState('')
   const [who, setWho] = useState('')
-  const [reviewing, setReviewing] = useState<{ id: string; name: string } | null>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
   const add = useMutation({
     mutationFn: () => groundsApi.addAReference(groundId, { kind: kind as AReferenceKind, text, ...(kind === 'KEY_FACT' ? { label } : {}), ...(kind === 'PERSON_NOTE' || kind === 'HELP_WITH' ? { aboutParticipantId: who } : {}) }),
     onSuccess: () => { toast.success('Added. Your team’s check-ins use it from now on.'); setText(''); setLabel(''); onDone() },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That didn’t save. Try again.'),
-  })
-  const upload = useMutation({
-    mutationFn: (f: File) => documentsApi.upload(groundId, f),
-    onSuccess: (res: any, f) => { if (res?.id) setReviewing({ id: res.id, name: f.name }) },
-    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That file did not upload. Nothing was added, so try again.'),
   })
   const aboutAPerson = kind === 'PERSON_NOTE' || kind === 'HELP_WITH'
   return (
@@ -513,18 +511,7 @@ function AddSomething({ groundId, kind, onKind, people, alsoSeenBy, contextEnabl
           </Select>
         </div>
         {kind === 'PLAN' && <FromAPlan groundId={groundId} />}
-        {kind === 'DOCUMENT' && (
-          reviewing ? (
-            <AddADocument groundId={groundId} docId={reviewing.id} fileName={reviewing.name} contextEnabled={contextEnabled} placeName="References and resources"
-              onChooseAnother={() => { setReviewing(null); fileInput.current?.click() }} onClose={() => { setReviewing(null); onDone() }} />
-          ) : (
-            <FlexRow gap={8} align="center" wrap>
-              <input ref={fileInput} type="file" accept={UPLOAD_ACCEPT_ATTR} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = '' }} />
-              <Button kind="secondary" size="small" onClick={() => fileInput.current?.click()} disabled={upload.isPending}>{upload.isPending ? 'Adding…' : 'Choose a file'}</Button>
-              <Note tone="muted">It starts private to you. You choose who can read it once it is in.</Note>
-            </FlexRow>
-          )
-        )}
+        {kind === 'DOCUMENT' && <AttachAFile groundId={groundId} contextEnabled={contextEnabled} label="Choose a file" onDone={onDone} />}
         {kind !== 'PLAN' && kind !== 'DOCUMENT' && (
           <>
             {aboutAPerson && (
@@ -534,7 +521,7 @@ function AddSomething({ groundId, kind, onKind, people, alsoSeenBy, contextEnabl
                   <option value="">Choose a person</option>
                   {people.map((p) => <option key={p.participantId} value={p.participantId}>{p.name}</option>)}
                 </Select>
-                <Note tone="muted">{direct ? 'It shapes their check-ins.' : `${onlyYouSeeThis(alsoSeenBy)} It shapes their check-ins, and they never see it.`}</Note>
+                <Note tone="muted">It shapes their check-ins.</Note>
               </div>
             )}
             {kind === 'KEY_FACT' && (

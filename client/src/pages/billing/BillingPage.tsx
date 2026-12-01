@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { billingApi, PLAN_LABELS, PLAN_PRICES, formatMemberCap, formatMonthlyPrice, formatDollars, isWhatsAppBillingAdmin, type SubscriptionPlan, FALLBACK_FREE_LIMITS } from '@/api/billing'
+import { billingApi, PLAN_LABELS, PLAN_PRICES, formatMemberCap, formatMonthlyPrice, formatDollars, isWhatsAppBillingAdmin, type SubscriptionPlan } from '@/api/billing'
 import { theFreeTrialSentence } from '@/lib/the-free-trial'
 import { whatCoversThem, thePlanLine, theNextPaymentLine, theNextPaymentSentence, whoCounts, theTrialNotices } from './what-plan-and-billing-says'
 import { theMonthFor } from './what-a-month-costs'
@@ -16,7 +16,7 @@ import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { aPersonsSentenceForAServerError } from '@/lib/a-persons-sentence-for-a-server-error'
 import { ADoorYouCannotOpen } from '@/components/gw/a-door-you-cannot-open-says-so'
 import {
-  Page, PageTitle, Section, Panel, Stack, FieldRows, FieldRow, Button, Tag, Note, TextField, FieldLabel, SwitchRow, Skeleton
+  Page, PageTitle, Section, Panel, Stack, FieldRows, FieldRow, Button, Tag, Note, TextField, FieldLabel, SwitchRow, Held
 } from '@/components/gw/ui'
 
 const PLANS: SubscriptionPlan[] = ['STARTER', 'SMALL_TEAM', 'GROWTH', 'BUSINESS', 'SCALE', 'ENTERPRISE']
@@ -139,22 +139,20 @@ export function BillingPage() {
 
   const { data: grounds = [], isLoading: groundsLoading } = useQuery({ queryKey: ['grounds'], queryFn: groundsApi.list, enabled: isAdmin })
   const { data: codes = [], isLoading: codesLoading } = useQuery({ queryKey: ['contributor-codes'], queryFn: billingApi.getContributorCodes, enabled: isAdmin })
-  const { data: billingStatus } = useQuery({ queryKey: ['billing-status'], queryFn: billingApi.status, enabled: isAdmin })
-  const { data: livePricing } = useQuery({ queryKey: ['public-pricing'], queryFn: billingApi.getPricing, enabled: isAdmin, staleTime: 60 * 1000 })
+  const { data: billingStatus, isLoading: statusLoading } = useQuery({ queryKey: ['billing-status'], queryFn: billingApi.status, enabled: isAdmin })
+  const { data: livePricing, isLoading: pricingLoading } = useQuery({ queryKey: ['public-pricing'], queryFn: billingApi.getPricing, enabled: isAdmin, staleTime: 60 * 1000 })
   /* U.6 (Hafsah): WhatsApp is mentioned only while it is switched on, platform-wide - GET
      /auth/whatsapp, the same check every other screen makes before saying its name. Without it,
      this page kept the organisation's own add-on (price, switch, usage) on screen even with
      WhatsApp off across all of Groundwork, which no admin can act on. */
   const whatsappIsOn = useWhatsAppIsOn()
-  const { data: whatsapp } = useQuery({ queryKey: ['billing-whatsapp'], queryFn: billingApi.getWhatsApp, enabled: isAdmin && whatsappIsOn })
+  const { data: whatsapp, isLoading: whatsappLoading } = useQuery({ queryKey: ['billing-whatsapp'], queryFn: billingApi.getWhatsApp, enabled: isAdmin && whatsappIsOn })
   const setWhatsAppMut = useMutation({
     mutationFn: (on: boolean) => billingApi.setWhatsApp(on),
     onSuccess: (r) => qc.setQueryData(['billing-whatsapp'], r),
     onError: (e: any) => toast.error(aPersonsSentenceForAServerError(e?.response?.data?.message, 'WhatsApp did not change. Try again.')),
   })
 
-  const freeGrounds = livePricing?.free?.groundLimit ?? FALLBACK_FREE_LIMITS.groundLimit
-  const freeTeam = livePricing?.free?.memberLimit ?? FALLBACK_FREE_LIMITS.memberLimit
 
   function priceLabel(plan: SubscriptionPlan): string {
     const live = livePricing?.plans?.find(p => p.plan === plan)
@@ -228,11 +226,9 @@ export function BillingPage() {
   const isPaused = orgSub?.status === 'paused'
   const endsAt = orgSub?.endsAt ?? null
   const peopleOverCap = billingStatus?.people?.cap != null && billingStatus.people.count > billingStatus.people.cap
-  const hasBillingHistory = (billingStatus?.activeGrounds ?? []).length > 0
   /* "IN PROGRESS": ONE SENTENCE ABOVE THE LIST WHEN IT IS TRUE OF EVERY ROW, never a tag repeated
      on each one for a fact that is the same for all of them. See the comment where this is used. */
   const allFreeRows = grounds.length > 0 && (grounds as any[]).every((g: any) => g.isFreeGround)
-  const anyExtensionUsed = (grounds as any[]).some((g: any) => g.org?.freeExtensionUsed ?? false)
 
   /*
    * B-216: A DEAD END, NOT ANY MORE. "You need admin access to manage billing for your
@@ -242,10 +238,6 @@ export function BillingPage() {
    */
   if (!isAdmin) {
     return <ADoorYouCannotOpen may={false} what="open Plan and billing"><></></ADoorYouCannotOpen>
-  }
-
-  if (groundsLoading || codesLoading) {
-    return <Page><Skeleton what="Getting your plan and billing" shape="cards" /></Page>
   }
 
   const orgName = (user as any)?.organization?.name?.trim() || (user as any)?.organizationName || ''
@@ -262,6 +254,12 @@ export function BillingPage() {
   const trialSentence = theFreeTrialSentence(livePricing?.trial)
   const invoices = billingStatus?.invoices ?? []
   const usage = billingStatus?.usage
+  /*
+   * HOW MANY CHECK-INS THE PLAN COVERS, FROM THE ORGANISATION'S OWN COUNT (release test, 21 November 2026, bug 101). This read the
+   * check-ins the admin may open, so Msingi's admin read "Both of your check-ins" beside "So far there have been 3 check-ins": a first
+   * ninety days she cannot open is still the organisation's, and still on the plan. Both lines now read the server's one count.
+   */
+  const howManyCheckIns = usage?.checkIns ?? grounds.length
   const busy = createSubscriptionMut.isPending || changePlanMut.isPending
   const choosePlan = (plan: SubscriptionPlan) => (isSubscribed ? changePlanMut.mutate(plan) : createSubscriptionMut.mutate(plan))
   const scrollToPlans = () => scrollToId('billing-plans', 'start')
@@ -289,6 +287,9 @@ export function BillingPage() {
           Plan-and-billing page draws no sentence under its title at all - "Your plan, and how many
           people it covers." was the product's own invention. */}
       <PageTitle eyebrow={orgName} title="Plan and billing" />
+      {/* DRAWN WHOLE ONCE ITS READS ARE IN (page loads, 22 November 2026, cause G): the page used to be drawn once the check-ins and
+          codes were in, and the plan's status and prices came after and moved it. */}
+      <Held waiting={groundsLoading || codesLoading || statusLoading || pricingLoading || whatsappLoading} what="Getting your plan and billing" shape="cards">
 
       {notices.map((n) => (
         <Panel key={n.key}>
@@ -314,7 +315,7 @@ export function BillingPage() {
             <p className="gwui-panel-text"><b>You are on us until {whenItWas(billingStatus.onTheHouse.until, 'full')}</b></p>
             <p className="gwui-panel-text-muted">
               Everything the {PLAN_LABELS[billingStatus.onTheHouse.plan as SubscriptionPlan] ?? String(billingStatus.onTheHouse.plan)} plan
-              covers, at no cost. Nothing is charged and there is no card on file. After that date the free plan applies unless you subscribe.
+              covers, at no cost. Nothing is charged and there is no card on file. After that date, choose a plan to keep opening check-ins.
             </p>
           </Stack>
         </Panel>
@@ -382,7 +383,7 @@ export function BillingPage() {
           <FieldRows>
             <FieldRow
               label="Plan"
-              value={`${thePlanLine(billingStatus, livePricing, freeGrounds)}${peopleOverCap ? ` ${billingStatus?.overThePlanSays?.trim() || 'More people have accounts here than this plan covers.'}` : ''}`}
+              value={`${thePlanLine(billingStatus, livePricing)}${peopleOverCap ? ` ${billingStatus?.overThePlanSays?.trim() || 'More people have accounts here than this plan covers.'}` : ''}`}
               /*
                * SCREEN FAULT 11 (FINAL WALK): "MORE PEOPLE HAVE ACCOUNTS HERE THAN THIS PLAN COVERS."
                * NAMED A PROBLEM WITH NO NEXT STEP BESIDE IT. The row's own action was the same plain
@@ -465,17 +466,6 @@ export function BillingPage() {
             </Stack>
           </Panel>
         </Section>
-      )}
-
-      {!hasBillingHistory && covers === 'free' && (
-        <Panel>
-          <Stack gap={10}>
-            <p className="gwui-panel-text"><b>Your first {freeGrounds} check-ins are free.</b></p>
-            <p className="gwui-panel-text-muted">
-              Create up to {freeGrounds} check-ins with unlimited check-ins and reports, no card required. The free plan covers {freeTeam} people including you. Subscribe when your team outgrows it.
-            </p>
-          </Stack>
-        </Panel>
       )}
 
       {month ? (
@@ -561,7 +551,7 @@ export function BillingPage() {
         /* "Free month" (s73), in the prototype's words, with how this organisation began when it was asked. */
         <Section heading="Free month">
           <Panel>
-            <p className="gwui-panel-text-muted">{`${trialSentence.replace(/, no card required\.$/, ', with no card.')} Existing organisations that never had one get it from the day it starts, WhatsApp included.${billingStatus?.startedWith?.says ? ` ${billingStatus.startedWith.says}` : ''}`}</p>
+            <p className="gwui-panel-text-muted">{`${trialSentence} Organisations that were already using Groundwork get it too.${billingStatus?.startedWith?.says ? ` ${billingStatus.startedWith.says}` : ''}`}</p>
           </Panel>
         </Section>
       )}
@@ -635,7 +625,7 @@ export function BillingPage() {
       )}
 
       <Section heading={sessionsAreNotCounted ? 'Your check-ins' : 'In progress'}>
-        {sessionsAreNotCounted && grounds.length > 0 ? (
+        {sessionsAreNotCounted && howManyCheckIns > 0 ? (
           <Panel>
             {/*
              * B-231: "All 1 of your check-ins have unlimited sessions" DID NOT READ RIGHT FOR ONE
@@ -646,44 +636,25 @@ export function BillingPage() {
              * check-ins have...".
              */}
             <p className="gwui-panel-text-muted">
-              {grounds.length === 1
+              {howManyCheckIns === 1
                 ? 'Your check-in has unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.'
-                : grounds.length === 2
+                : howManyCheckIns === 2
                 ? 'Both of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.'
-                : `All ${grounds.length} of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.`}
+                : `All ${howManyCheckIns} of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.`}
             </p>
           </Panel>
         ) : grounds.length === 0 ? (
           <Panel><p className="gwui-panel-text-muted">Nothing active yet.</p></Panel>
         ) : (
           <Stack gap={10}>
-            {/*
-             * ONE SENTENCE ABOVE THE LIST, NOT A TAG ON EVERY ROW (group 1 review): "Free
-             * check-in" and "Free extension available" repeated on every row read as clipped
-             * labels, not sentences, saying the same thing over and over for the same
-             * organisation-wide facts (every ground here is free the same way, and the free
-             * extension is an organisation's, not a ground's). Said once above the list instead,
-             * and only when it is true of every row - if the rows differ (some free, some metered,
-             * or the extension already used on this organisation), each row keeps its own tag
-             * below rather than a sentence that would not be true of all of them.
-             */}
-            {/*
-             * GROUP 1'S THIRD REVIEW: "You can extend any of them for free" was not true of
-             * anything on this page - the free extension is claimed from inside a check-in itself
-             * (SessionPaywallModal.tsx's "Continue for free", shown when a session completes),
-             * never from Plan and billing. Said truthfully, naming where it actually happens.
-             */}
-            {allFreeRows && !anyExtensionUsed && (
-              <p className="gwui-panel-text-muted">Each of these is a free check-in. You can extend one for free from its own check-in.</p>
-            )}
-            {allFreeRows && anyExtensionUsed && (
-              <p className="gwui-panel-text-muted">Each of these is a free check-in. The one free extension for your organisation has already been used.</p>
+            {/* One sentence above the list, not a tag on every row, and only when it is true of every row (group 1 review). */}
+            {allFreeRows && (
+              <p className="gwui-panel-text-muted">Each of these is a free check-in.</p>
             )}
             <FieldRows>
               {(grounds as any[]).map((g: any) => {
                 const balance: number | undefined = g.sessionsBalance
                 const isFree: boolean = !!g.isFreeGround
-                const extUsed: boolean = g.org?.freeExtensionUsed ?? false
                 return (
                   <FieldRow
                     key={g.id}
@@ -698,8 +669,6 @@ export function BillingPage() {
                         ) : balance !== undefined ? (
                           <Tag tone={balance > 0 ? 'plain' : 'concern'}>{balance} check-in{balance !== 1 ? 's' : ''} left</Tag>
                         ) : null}
-                        {!isSubscribed && !allFreeRows && !extUsed && <Tag tone="proven">Free extension available</Tag>}
-                        {!isSubscribed && !allFreeRows && extUsed && <Tag tone="plain">Free extension used</Tag>}
                       </span>
                     )}
                     action={!isFree && !isSubscribed
@@ -789,6 +758,7 @@ export function BillingPage() {
       )}
 
       {isAdmin && <ThingsWeDoByHand />}
+      </Held>
     </Page>
   )
 }

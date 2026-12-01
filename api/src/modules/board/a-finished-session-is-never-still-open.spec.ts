@@ -15,13 +15,17 @@ const ROWS = [
 ];
 
 describe('a finished session is never said to be still open', () => {
+  /* Against the clock's own session, 4 (session 4's day has come: whichRoundIsOpen). */
   it('Mercy reads "Session 3 finished on 14 October." and "Session 4 opened on 15 October, and it is still open."', () => {
-    expect(whatEachSessionSays(3, ROWS, 3, NOW).says).toBe('Check-in 3 finished on 14 October.');
-    expect(whatEachSessionSays(4, ROWS, 3, NOW).says).toBe('Check-in 4 opened on 15 October, and it is still open.');
+    expect(whatEachSessionSays(3, ROWS, 4, NOW).says).toBe('Check-in 3 finished on 14 October.');
+    expect(whatEachSessionSays(4, ROWS, 4, NOW).says).toBe('Check-in 4 opened on 15 October, and it is still open.');
   });
-  it('where somebody has not finished session 3, the lead still reads that it is open', () => {
+  /* Changed 22 November 2026 (Hafsah, "Yes, move it on"): a session is over once the next has begun, and whoever did not answer it
+     missed it. Before, the lead read "Check-in 4 opened on 15 October, while check-in 3 is still open." */
+  it('where somebody has not finished session 3, the lead reads that it is over and that one person missed it', () => {
     const rows = [...ROWS, { sessionNumber: 3, status: 'NOT_STARTED', availableFrom: '2026-10-14T05:00:00Z' }];
-    expect(whatEachSessionSays(4, rows, 3, NOW).says).toBe('Check-in 4 opened on 15 October, while check-in 3 is still open.');
+    expect(whatEachSessionSays(3, rows, 4, NOW).says).toBe('Check-in 3 is over, and one person missed it.');
+    expect(whatEachSessionSays(4, rows, 4, NOW).says).toBe('Check-in 4 opened on 15 October, and it is still open.');
   });
 });
 
@@ -71,21 +75,20 @@ describe('the header and the session lines read one count (Drop Access, 18 Octob
     });
   }
 
-  /* Release 1, part 3: the count is handed on only behind Release 1's switch; off, the header reads as the board did before it. */
-  it('with Release 1\'s switch off, Grace reads the header as the board did before it', async () => {
+  /* Hafsah, 22 November 2026 ("Yes, move it on"): the team's session is the latest one that has begun, with or without Release 1's
+     switch, so the switch no longer changes the header. Before, with it off, the header read "Check-in 3 of 15." here. */
+  it('with Release 1\'s switch off, Grace reads the same session as with it on', async () => {
     const b = await boardAs({
       people: DROP_PEOPLE as any, initiatorId: 'u-grace', checkIns: DROP_ROWS,
       clock: { now: NOW, timelineDays: 15, cadence: 'DAILY' },
       groundRow: { timelineDays: 15, cadence: 'DAILY' },
     }, 'u-grace', 'MEMBER');
-    expect(theHeaderSays(b.phaseSpine.currentSession, b.phaseSpine.plannedSessions, false)).toBe('Check-in 3 of 15.');
-    expect(theHeaderSays(theSessionClock(DROP_ROWS.filter((r) => r.participantId !== 'p-grace') as any, new Set(['p-joseph', 'p-kevin', 'p-mercy']), 15, NOW, false).currentSession, 15, false)).toBe('Check-in 3 of 15.');
+    expect(theHeaderSays(b.phaseSpine.currentSession, b.phaseSpine.plannedSessions, false)).toBe('Check-in 4 of 15.');
   });
 
   it("the check-in's own header counts the same session", () => {
     const clock = theSessionClock(DROP_ROWS.filter((r) => r.participantId !== 'p-grace') as any, new Set(['p-joseph', 'p-kevin', 'p-mercy']), 15, NOW);
     expect(clock.says).toBe('Check-in 4 of 15.');
-    expect(clock.whileOpen).toBeNull();
   });
 
   it('a finished round with nothing after it that has come stays the count', () => {
@@ -93,4 +96,31 @@ describe('the header and the session lines read one count (Drop Access, 18 Octob
     const clock = theSessionClock(DROP_ROWS.filter((r) => r.participantId !== 'p-grace') as any, new Set(['p-joseph', 'p-kevin', 'p-mercy']), 15, early);
     expect(clock.says).toBe('Check-in 3 of 15.');
   });
+});
+
+/*
+ * THE HEADER IS THE ONE CLOCK (release test, 21 November 2026, bug 32). Wairimu's sales board read "Session 1 of 12" beside "All 3
+ * sessions": the header worked the session out again from its own rows while the board's count read the one clock. Both read the clock now.
+ */
+describe('the header reads the session the one count names', () => {
+  const WEEKS = [
+    row('p-grace', 1, 'COMPLETED', null, '2026-10-12T08:33:22Z'),
+    ...['p-joseph', 'p-kevin', 'p-mercy'].flatMap((p) => [
+      row(p, 1, 'COMPLETED', null, '2026-10-12T11:06:29Z'),
+      row(p, 2, 'COMPLETED', '2026-10-13T05:00:00Z', '2026-10-13T11:06:37Z'),
+      row(p, 3, p === 'p-mercy' ? 'NOT_STARTED' : 'COMPLETED', '2026-10-14T05:00:00Z', p === 'p-mercy' ? null : '2026-10-14T11:08:15Z'),
+    ]),
+  ];
+  /* The count is served to whoever runs the check-in (Grace); Mercy's header is checked against the same clock above. */
+  for (const [name, userId, rows] of [['Grace', 'u-grace', DROP_ROWS], ['Grace, with Mercy behind on session 3,', 'u-grace', WEEKS]] as const) {
+    it(`${name}'s header and the count name the same session`, async () => {
+      const b = await boardAs({
+        people: DROP_PEOPLE as any, initiatorId: 'u-grace', checkIns: rows as any,
+        clock: { now: NOW, timelineDays: 15, cadence: 'DAILY' },
+        groundRow: { timelineDays: 15, cadence: 'DAILY' }, releaseOneSalesBoard: true,
+      }, userId, 'MEMBER');
+      expect(b.phaseSpine.currentSession).toBe(b.theCount.session);
+      expect(theHeaderSays(b.phaseSpine.currentSession, b.phaseSpine.plannedSessions, false)).toBe(`Check-in ${b.theCount.session} of 15.`);
+    });
+  }
 });

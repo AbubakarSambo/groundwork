@@ -40,6 +40,7 @@ function open(billing: any = { people: { count: 27, cap: 100 }, subscription: { 
     if (url === '/users/organization/check-ins') return { data: { whoMayOpen: 'NAMED_LEADS', needsApproval: false } } as any
     if (url === '/users/organization/joining') return { data: { on: false, domain: 'baridi.co.ke', whyNot: null } } as any
     if (url === '/users/organization/invite-link') return { data: { on: false, code: null } } as any
+    if (url === '/users/organization/adding-people') return { data: { guestsMayJoin: false, whoMayAddPeople: me.mayAddPeople ? 'ANYONE' : 'ADMINS', rolesYouMayGive: me.role === 'ADMIN' ? ['MEMBER', 'LEAD', 'ADMIN'] : ['MEMBER'] } } as any
     return { data: [] } as any
   })
   vi.spyOn(authApi, 'whoIsWaiting').mockResolvedValue([
@@ -399,12 +400,26 @@ describe('the rest of the page, in the prototype\'s order and words', () => {
   })
 })
 
-describe('anybody who is not an admin', () => {
-  it('is told they need admin access, and nothing is read', () => {
-    me = { id: 'miriam', role: 'MEMBER', organizationName: 'Baridi Appliances' }
-    open()
-    expect(screen.getByText('You need admin access to manage team members.')).toBeTruthy()
+/*
+ * CHANGED (Hafsah, 21 November 2026): a member reaches People only when the organisation lets anyone add people, and the door
+ * itself is at the route (App.tsx, `WhoMayAddPeople`, the same `ADoorYouCannotOpen` every admin page uses), which says who to
+ * ask. So this page no longer carries its own "You need admin access" line; what is checked is what a member reads here.
+ */
+describe('a member the organisation lets add people', () => {
+  it('reads "Invite a colleague" and the form, and nothing that is an admin\'s', async () => {
+    me = { id: 'miriam', role: 'MEMBER', organizationName: 'Baridi Appliances', mayAddPeople: true }
+    const { container } = open()
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a colleague' }))
+    expect(await screen.findByRole('heading', { name: 'Invite people' })).toBeTruthy()
+    expect(await screen.findByText('They will join as “Takes part”.')).toBeTruthy()
+    expect(screen.queryByLabelText('Role')).toBeNull()
     expect(screen.queryByText('Everyone at Baridi Appliances')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Who can join' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Who can open a check-in' })).toBeNull()
+    expect(container.textContent).not.toMatch(/Miriam Wanjiku|Peter Ouma/)
+    /* Nothing an admin reads is even asked for. */
+    const asked = (apiClient.get as any).mock.calls.map((c: any[]) => c[0])
+    expect(asked.some((u: string) => u.startsWith('/users?') || u === '/users/organization/owner' || u === '/users/organization/joining')).toBe(false)
   })
 })
 
@@ -417,7 +432,7 @@ describe('the head count', () => {
 
   it('reads as a sentence on every plan', () => {
     expect(howManyHere(27, 'GROWTH', 100)).toBe('27 people, on the Growth plan, which is for up to 100.')
-    expect(howManyHere(3, null, 5)).toBe('3 people, on the free plan, which is for up to 5.')
+    expect(howManyHere(3, null, 5)).toBe('3 people, with no plan chosen yet, which covers up to 5.')
     expect(howManyHere(1, 'ENTERPRISE', null)).toBe('1 person.')
   })
 
@@ -428,12 +443,12 @@ describe('the head count', () => {
    * admin can act on them. Named here, not just counted, when there are few enough to name.
    */
   it('names who the seat count leaves out, so it never just disagrees with the table', () => {
-    expect(howManyHere(5, null, 5, ['Faraji'])).toBe('5 people, on the free plan, which is for up to 5. Faraji is waiting to be let in.')
-    expect(howManyHere(5, null, 5, ['Faraji', 'Zawadi'])).toBe('5 people, on the free plan, which is for up to 5. Faraji and Zawadi are waiting to be let in.')
-    expect(howManyHere(5, null, 5, [], ['Zawadi'])).toBe('5 people, on the free plan, which is for up to 5. Zawadi is on a check-in with no seat for them.')
+    expect(howManyHere(5, null, 5, ['Faraji'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji is waiting to be let in.')
+    expect(howManyHere(5, null, 5, ['Faraji', 'Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji and Zawadi are waiting to be let in.')
+    expect(howManyHere(5, null, 5, [], ['Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Zawadi is on a check-in with no seat for them.')
     expect(howManyHere(5, null, 5, ['Faraji'], ['Zawadi']))
-      .toBe('5 people, on the free plan, which is for up to 5. Faraji is waiting to be let in. Zawadi is on a check-in with no seat for them.')
-    expect(howManyHere(5, null, 5, ['A', 'B', 'C', 'D'])).toBe('5 people, on the free plan, which is for up to 5. 4 more are waiting to be let in.')
+      .toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji is waiting to be let in. Zawadi is on a check-in with no seat for them.')
+    expect(howManyHere(5, null, 5, ['A', 'B', 'C', 'D'])).toBe('5 people, with no plan chosen yet, which covers up to 5. 4 more are waiting to be let in.')
   })
 
   /**
@@ -453,9 +468,9 @@ describe('the head count', () => {
       .toBe('26 people, on the Growth plan, which is for up to 100. 2 people are waiting to be let in.')
     /* The same rule for the other two name-based sentences this function builds. */
     expect(howManyHere(5, null, 5, [], ['Somebody']))
-      .toBe('5 people, on the free plan, which is for up to 5. 1 person is on a check-in with no seat for them.')
+      .toBe('5 people, with no plan chosen yet, which covers up to 5. 1 person is on a check-in with no seat for them.')
     expect(howManyHere(5, null, 5, [], [], ['Someone', 'Somebody']))
-      .toBe('5 people, on the free plan, which is for up to 5. 2 people were not let in.')
+      .toBe('5 people, with no plan chosen yet, which covers up to 5. 2 people were not let in.')
   })
 
   it('says nothing extra when the count and the table already agree', async () => {
@@ -471,10 +486,10 @@ describe('the head count', () => {
    * sentences on the same page disagreeing about the same person.
    */
   it('says somebody an admin has declined was not let in, never that they are waiting', () => {
-    expect(howManyHere(5, null, 5, [], [], ['Faraji'])).toBe('5 people, on the free plan, which is for up to 5. Faraji was not let in.')
-    expect(howManyHere(5, null, 5, [], [], ['Faraji', 'Zawadi'])).toBe('5 people, on the free plan, which is for up to 5. Faraji and Zawadi were not let in.')
+    expect(howManyHere(5, null, 5, [], [], ['Faraji'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji was not let in.')
+    expect(howManyHere(5, null, 5, [], [], ['Faraji', 'Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji and Zawadi were not let in.')
     expect(howManyHere(5, null, 5, ['Peter'], [], ['Faraji']))
-      .toBe('5 people, on the free plan, which is for up to 5. Peter is waiting to be let in. Faraji was not let in.')
+      .toBe('5 people, with no plan chosen yet, which covers up to 5. Peter is waiting to be let in. Faraji was not let in.')
   })
 })
 

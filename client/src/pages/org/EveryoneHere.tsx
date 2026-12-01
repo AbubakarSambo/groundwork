@@ -1,3 +1,4 @@
+import { useTheDesignPass } from '@/lib/the-design-pass'
 import { useMemo, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -6,6 +7,7 @@ import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { PLAN_LABELS, type SubscriptionPlan } from '@/api/billing'
 import { groundsApi } from '@/api/grounds'
 import { ShowAFew } from '@/components/gw/a-long-list-is-not-a-page'
+import { Paged } from '@/components/gw/ui/Paged'
 import {
   Section, Stack, Folded, TextField, Select, Choices, Button, PeopleTable, PeopleTableHead, PersonRow, Tag, Note, Empty,
   type TagTone, Skeleton
@@ -16,6 +18,7 @@ import {
 import { TheirNumberInTheRow } from './their-number'
 import { RemoveFromTheOrganisation } from './ask-first-in-the-page'
 import { useAuthStore } from '@/stores/auth'
+import { namesToCallAmong } from '@/lib/names-that-tell-people-apart'
 
 /**
  * "EVERYONE AT BARIDI" AND "WHO REPORTS TO WHOM" (A4 people.txt), the People page's list.
@@ -39,6 +42,8 @@ const ROLE_FILTERS: RoleFilter[] = ['Everyone', 'Owner', 'Admins', 'Can open che
 
 /** Team, Role, Status, Check-ins, Open - the name column is PersonRow's own (PEOPLE_NAME_COLUMN). */
 const EXTRA_COLUMNS = '100px 110px 220px minmax(110px, 1fr) 40px'
+/* The design pass: "Remove" was cut off in a 40px column and "Can open check-ins" ran into Status. Room for both. */
+const EXTRA_COLUMNS_IN_THE_DESIGN_PASS = '92px 144px minmax(208px, 1.5fr) minmax(88px, 1fr) 76px'
 
 function matches(filter: RoleFilter, m: OrgMember, ownerId: string | null): boolean {
   const role = roleWord(m, ownerId)
@@ -77,15 +82,12 @@ export function howManyHere(
   waitingWithNoCheckIn: string[] = [], overThePlanSays: string | null = null,
   /* Invited with no account yet (run 9): a row below that holds no seat, so the head count never disagrees with the rows shown. */
   invitedWithNoAccount: string[] = [],
-  /* An organisation with no cover at all (its free month is over, or the free plan never applied to it): not "on the free plan", which Plan and billing and the Pricing page never say of it (run 10). */
-  withNoPlanYet = false,
 ): string {
   const peopleCount = (n: number) => (n === 1 ? '1 person' : `${n} people`)
   const people = peopleCount(count)
   const first = cap == null ? `${people}.` : (() => {
-    if (!plan && withNoPlanYet) return `${people}, with no plan chosen yet, which covers up to ${cap}.`
-    const name = plan ? `the ${PLAN_LABELS[plan as SubscriptionPlan] ?? plan} plan` : 'the free plan'
-    return `${people}, on ${name}, which is for up to ${cap}.`
+    if (!plan) return `${people}, with no plan chosen yet, which covers up to ${cap}.`
+    return `${people}, on the ${PLAN_LABELS[plan as SubscriptionPlan] ?? plan} plan, which is for up to ${cap}.`
   })()
   /*
    * B-212: "SOMEONE AND SOMEONE ARE WAITING TO BE LET IN." `names` here are already first names
@@ -95,10 +97,12 @@ export function howManyHere(
    * too long to name individually; a mix of named and unnamed people is still a mix nobody can read
    * apart from the sentence alone, so the number is the only thing that stays true either way.
    */
-  const sentence = (names: string[], few: string, many: string): string | null => {
+  /* `few` is said after "is" or "are"; a pair [one, more] where the rest of the sentence changes with the count too. */
+  const sentence = (names: string[], few: string | [string, string], many: string): string | null => {
     if (names.length === 0) return null
-    if (names.some(isNamePlaceholder)) return `${peopleCount(names.length)} ${names.length === 1 ? 'is' : 'are'} ${few}.`
-    if (names.length <= 3) return `${namesAnd(names)} ${names.length === 1 ? 'is' : 'are'} ${few}.`
+    const said = typeof few === 'string' ? few : names.length === 1 ? few[0] : few[1]
+    if (names.some(isNamePlaceholder)) return `${peopleCount(names.length)} ${names.length === 1 ? 'is' : 'are'} ${said}.`
+    if (names.length <= 3) return `${namesAnd(names)} ${names.length === 1 ? 'is' : 'are'} ${said}.`
     return `${names.length} ${many}.`
   }
   /*
@@ -116,7 +120,8 @@ export function howManyHere(
   const extra = [
     sentence(waitingToBeLetIn, 'waiting to be let in', 'more are waiting to be let in'),
     wasNotSentence(notLetIn),
-    sentence(invitedWithNoAccount, 'invited, with no account yet', 'people are invited, with no account yet'),
+    /* Never "account" (page audit, 24 November 2026, row 15): said as whether they have joined. */
+    sentence(invitedWithNoAccount, ['invited and hasn’t joined yet', 'invited and haven’t joined yet'], 'people are invited and haven’t joined yet'),
     sentence(heldForASeat, 'on a check-in with no seat for them', 'people are on a check-in with no seat for them'),
     overThePlanSays?.trim() || sentence(waitingWithNoCheckIn, 'waiting for a seat on your plan', 'people are waiting for a seat on your plan'),
   ].filter((s): s is string => !!s)
@@ -211,9 +216,30 @@ function TheTree({ people }: { people: OrgMember[] }) {
   return <ul className="gwui-tree">{top.map(branch)}</ul>
 }
 
+/**
+ * ONE PERSON'S LINE ON PEOPLE, IN SENTENCES (the design pass): who they are and who they report to, their team, what they can do
+ * here, and how they are doing, in the same words the table's columns used. A status that needs something is said by its tag
+ * beside the row instead, so it is never said twice.
+ */
+export function aPersonsLine(m: OrgMember, role: string, status: string): string {
+  const where = whereTheySitLine(m)
+  const team = m.team?.trim() ? `In ${m.team.trim()}.` : 'No team yet.'
+  const can = ({
+    Owner: 'Owns the organisation.',
+    Admin: 'An admin.',
+    'Can open check-ins': 'Can open check-ins.',
+    'Takes part': 'Takes part in check-ins.',
+    Guest: 'A guest.',
+  } as Record<string, string>)[role] ?? `${role}.`
+  const how = needsSomething(m) ? '' : `${status}.`
+  return [where ? `${where}.` : '', team, can, how].filter(Boolean).join(' ')
+}
+
 export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: string | null }) {
   const whatsappOn = useWhatsAppIsOn()
   const me = useAuthStore((st) => st.user)
+  const designPass = useTheDesignPass()
+  const columns = designPass ? EXTRA_COLUMNS_IN_THE_DESIGN_PASS : EXTRA_COLUMNS
   const [removing, setRemoving] = useState<OrgMember | null>(null)
   const { data, isLoading, isError } = useQuery({ queryKey: ['org-members'], queryFn: fetchMembers })
   /* Same query the sidebar already makes (AppShell.tsx), read here only for when each check-in
@@ -222,7 +248,7 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
   const startOf = useMemo(() => new Map((grounds.data ?? []).map((g) => [g.id, { startsAt: g.startsAt, createdAt: g.createdAt }])), [grounds.data])
   const status = useQuery({
     queryKey: ['billing-status-people'],
-    queryFn: () => apiClient.get('/billing/status').then((r: any) => (r.data.data ?? r.data) as { people?: { count: number; cap: number | null }; subscription?: { plan: string | null }; onTheHouse?: { plan: string } | null; onTheFreePlan?: boolean }),
+    queryFn: () => apiClient.get('/billing/status').then((r: any) => (r.data.data ?? r.data) as { people?: { count: number; cap: number | null }; subscription?: { plan: string | null }; onTheHouse?: { plan: string } | null }),
     retry: false,
   })
   const [find, setFind] = useState('')
@@ -253,11 +279,113 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
 
   /* Who the head count leaves out, and why (U.4 people-group review, item 1): named, so "N people"
      and the number of rows below it never quietly disagree. */
-  const waitingToBeLetIn = everybody.filter((m) => m.awaitingOrgApproval && !m.notLetIn).map(firstNameOf)
-  const heldForASeat = everybody.filter((m) => m.heldForASeat && (m.checkInsOn ?? 0) > 0).map(firstNameOf)
-  const waitingWithNoCheckIn = everybody.filter((m) => m.heldForASeat && (m.checkInsOn ?? 0) === 0).map(firstNameOf)
-  const notLetIn = everybody.filter((m) => m.notLetIn).map(firstNameOf)
-  const invitedWithNoAccount = everybody.filter((m) => m.noAccountYet && !m.heldForASeat && !m.notLetIn && !m.awaitingOrgApproval).map(firstNameOf)
+  /* By first name, and by the whole name where somebody else here has the same first name ("Neema and Neema are invited", page audit,
+     24 November, row 15). A person with no name keeps the placeholder sentence the count reads as a number. */
+  const callThem = namesToCallAmong(everybody.map(nameOf))
+  const called = (m: OrgMember) => (isNamePlaceholder(firstNameOf(m)) ? firstNameOf(m) : callThem(nameOf(m)) || firstNameOf(m))
+  const waitingToBeLetIn = everybody.filter((m) => m.awaitingOrgApproval && !m.notLetIn).map(called)
+  const heldForASeat = everybody.filter((m) => m.heldForASeat && (m.checkInsOn ?? 0) > 0).map(called)
+  const waitingWithNoCheckIn = everybody.filter((m) => m.heldForASeat && (m.checkInsOn ?? 0) === 0).map(called)
+  const notLetIn = everybody.filter((m) => m.notLetIn).map(called)
+  const invitedWithNoAccount = everybody.filter((m) => m.noAccountYet && !m.heldForASeat && !m.notLetIn && !m.awaitingOrgApproval).map(called)
+
+  const headCount = howManyHere(
+    status.data?.people?.count ?? everybody.length,
+    status.data?.subscription?.plan ?? status.data?.onTheHouse?.plan,
+    status.data?.people?.cap,
+    waitingToBeLetIn,
+    heldForASeat,
+    notLetIn,
+    waitingWithNoCheckIn,
+    data?.overThePlanSays ?? null,
+    invitedWithNoAccount,
+  )
+
+  /*
+   * THE DESIGN PASS (21 November 2026): the full list, each person one quiet row. Their name first; one line saying who they are,
+   * where they sit, what they can do and how they are doing, in sentences; their phone number with Change; the check-ins they
+   * are on; and Open and Remove as quiet links. A problem with somebody's status is the only coloured tag. The filters are one
+   * row, with a Show picker in place of seven chips. Who each person reports to is in their own row ("..., reports to Grace Achieng"),
+   * so the separate tree is not drawn again with the pass on: it would repeat every row as fifteen more lines.
+   */
+  if (designPass) {
+    const directReportsOf = (m: OrgMember) => everybody.filter((p) => p.reportsTo?.id === m.id && p.id !== m.id).map(nameOf)
+    return (
+      <>
+        <Section heading={`Everyone at ${orgName}`} note={headCount}>
+          <Stack gap={18}>
+            {status.data?.people && everybody.some((m) => m.role === 'GUEST') && <Note>Guests with no account don’t take a seat.</Note>}
+            {(
+              <div className="gwui-filters-row">
+                <TextField value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person or a check-in"
+                  aria-label="Find somebody by name, email or a check-in they are in" style={{ maxWidth: 240 }} />
+                <label className="gwui-inline-label">
+                  Team{' '}
+                  <Select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team" style={{ width: 'auto' }}>
+                    <option value="">All teams</option>
+                    {teams.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </Select>
+                </label>
+                <label className="gwui-inline-label">
+                  Show{' '}
+                  <Select value={filter} onChange={(e) => setFilter(e.target.value as RoleFilter)} aria-label="Show" style={{ width: 'auto' }}>
+                    {ROLE_FILTERS.map((f) => <option key={f} value={f}>{f}</option>)}
+                  </Select>
+                </label>
+              </div>
+            )}
+            <p className="dp-count">{shown.length === 1 ? '1 person shown.' : `${shown.length} people shown.`}</p>
+            {shown.length === 0 ? (
+              <Empty>{find.trim() ? `Nobody here matches "${find.trim()}".` : 'Nobody here matches that.'}</Empty>
+            ) : (
+              <ul className="dp-rows dp-people" aria-label={`Everyone at ${orgName}`}>
+                {/* The table's own headings, on a computer; on a phone each row says the same in a sentence. */}
+                <li className="dp-row dp-people-row dp-people-head" aria-hidden="true">
+                  <span>Person</span><span>Team</span><span>Role</span><span>Status</span><span>Check-ins</span><span />
+                </li>
+                <Paged items={shown} label="people" render={(m: OrgMember) => {
+                    const name = nameOf(m)
+                    const st = statusWord(m)
+                    const role = roleWord(m, ownerId)
+                    const where = whereTheySitLine(m)
+                    const theirCheckIns = checkInsPartsApart(m, startOf).map((c) => `“${c}”`)
+                    return (
+                      <li key={m.id} className="dp-row dp-people-row">
+                        <span className="dp-row-main">
+                          <span className="dp-row-title">{name}</span>
+                          {where && <span className="dp-row-line">{where}</span>}
+                          {directReportsOf(m).length > 0 && <span className="dp-row-line">{`${namesAnd(directReportsOf(m))} ${directReportsOf(m).length === 1 ? 'reports' : 'report'} to them.`}</span>}
+                          {m.email && <span className="dp-row-line">{m.email}</span>}
+                          <span className="dp-row-line dp-on-a-phone">{aPersonsLine({ ...m, level: null, reportsTo: null } as OrgMember, role, st)}</span>
+                          <TheirNumberInTheRow m={m} first={firstNameOf(m)} whatsappOn={whatsappOn} />
+                          {/* Each check-in in quotes, so a name with a comma of its own still reads as one check-in. */}
+                          <span className="dp-row-line dp-on-a-phone">{theirCheckIns.length > 0 ? `On ${namesAnd(theirCheckIns)}.` : 'On none of the check-ins yet.'}</span>
+                        </span>
+                        <span className="dp-cell">{m.team?.trim() || 'No team'}</span>
+                        <span className="dp-cell">{role}</span>
+                        <span className="dp-cell">{needsSomething(m) ? <Tag tone={statusTagTone(st)}>{st}</Tag> : st}</span>
+                        <span className="dp-cell">{theirCheckIns.length > 0 ? namesAnd(theirCheckIns) : 'None'}</span>
+                        <span className="dp-row-acts">
+                          {needsSomething(m) && <span className="dp-on-a-phone"><Tag tone={statusTagTone(st)}>{st}</Tag></span>}
+                          {!m.noAccountYet && <Link className="gwui-plain-link" aria-label={`Open ${name}`} to={`/org/members/${m.id}`}>Open</Link>}
+                          {!m.noAccountYet && m.id !== me?.id && m.id !== ownerId && (
+                            <button type="button" className="gwui-plain-link" aria-label={`Remove ${name}`} onClick={() => setRemoving(m)}>Remove</button>
+                          )}
+                        </span>
+                      </li>
+                    )
+                  }} />
+              </ul>
+            )}
+            {data?.meta?.total != null && data.meta.total > everybody.length && <Note>{`Showing ${everybody.length} of ${data.meta.total} people.`}</Note>}
+          </Stack>
+        </Section>
+        {removing && (
+          <RemoveFromTheOrganisation id={removing.id} name={nameOf(removing)} orgName={orgName} alsoIn={removing.alsoIn} onClose={() => setRemoving(null)} />
+        )}
+      </>
+    )
+  }
 
   return (
     <>
@@ -282,8 +410,7 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
           waitingWithNoCheckIn,
           data?.overThePlanSays ?? null,
           invitedWithNoAccount,
-          !status.data?.subscription?.plan && !status.data?.onTheHouse && status.data?.onTheFreePlan === false,
-        )}
+              )}
       >
         <Stack gap={18}>
           {/*
@@ -325,7 +452,7 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
             <Empty>{find.trim() ? `Nobody here matches "${find.trim()}".` : 'Nobody here matches that.'}</Empty>
           ) : (
             <PeopleTable>
-              <PeopleTableHead extraColumns={EXTRA_COLUMNS} labels={['Person', 'Team', 'Role', 'Status', 'Check-ins', '']} />
+              <PeopleTableHead extraColumns={columns} labels={['Person', 'Team', 'Role', 'Status', 'Check-ins', '']} />
               <ShowAFew rows={shown} few={25} what="people">
                 {(m: OrgMember) => {
                   const name = nameOf(m)
@@ -335,7 +462,7 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
                   return (
                     <PersonRow
                       key={m.id}
-                      extraColumns={EXTRA_COLUMNS}
+                      extraColumns={columns}
                       person={{ initials: initialsOf(name), name, level: line || undefined, email: m.email }}
                     >
                       {/* "None" alone, at phone width where the column name has collapsed away, read

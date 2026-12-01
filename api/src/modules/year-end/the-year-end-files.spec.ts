@@ -18,7 +18,7 @@ const NOW = new Date('2026-11-10T09:00:00Z');
 async function theContent(extra: (w: ReturnType<typeof aYearEndWorld>) => void = () => undefined): Promise<YearEndContent> {
   const w = aYearEndWorld(NOW);
   extra(w);
-  return buildTheContent(await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW }), []);
+  return buildTheContent(await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW }), []);
 }
 const V = { version: 2, status: 'revised' };
 /* pdf-parse loads its reader with a dynamic import that jest's VM refuses, so a plain node reads the file, which is also how the product reads one. */
@@ -41,10 +41,10 @@ describe('the files are valid, and open with the readers the product already has
     const docx = await oneFile('report_docx', c, V);
     const text = (await mammoth.extractRawText({ buffer: docx.content })).value;
     expect(text).toContain('2026 year-end report');
-    expect(text).toContain('Prepared for Fatima Bello. This is version 2, a revised draft');
-    expect(text).toContain('This is a draft. It is not final until Fatima approves it.');
+    expect(text).toContain('Prepared for Ebele Bello. This is version 2, a revised draft');
+    expect(text).toContain('This is a draft. It is not final until Ebele approves it.');
     expect(text).toContain('What was achieved, with proof');
-    expect(text).toContain('Send the ministry the revised brief. Amina Yusuf had it, and it was settled on the record on');
+    expect(text).toContain('Revised brief to the ministry. Amina Yusuf had it, and it was settled on the record on');
     expect(text).toContain('Ibrahim Sule said it was done, and nothing on the record shows it yet, so it is not counted as achieved. It is part of National Assembly reporting.');
     expect(text).toContain('Nobody has confirmed who owns it');
     expect(text).toContain('Nothing in the record covers January, February, March, April, May, June, July, August and September 2026. That does not mean nothing happened. Nobody has been asked for it yet. It is unverified, because no record backs it yet.');
@@ -69,12 +69,12 @@ describe('the files are valid, and open with the readers the product already has
       expect({ name, errors }).toEqual({ name, errors: [] });
     }
     const slides = await pptxText(deck.content);
-    expect(slides[0]).toBe('2026 year-end review Prepared for Fatima Bello Version 2, a revised draft, built on 10 November 2026');
+    expect(slides[0]).toBe('2026 year-end review Prepared for Ebele Bello Version 2, a revised draft, built on 10 November 2026');
     /* A short leadership narrative: a few slides, not the record read out. */
     expect(slides.length).toBeLessThanOrEqual(8);
     expect(slides[1]).toContain('The year in one slide');
-    expect(slides[1]).toContain("Fatima's record for 2026 has 1 matter settled with proof");
-    expect(slides.join(' ')).toContain('Send the ministry the revised brief.');
+    expect(slides[1]).toContain("Ebele's record for 2026 has 1 matter settled with proof");
+    expect(slides.join(' ')).toContain('Revised brief to the ministry.');
     expect(slides.join(' ')).not.toMatch(/\b[CDOTQRF]-[0-9a-z]{6,8}\b/);
     expect(slides.slice(-2)[0]).toContain('What is open and carried into 2027');
     expect(slides.slice(-1)[0]).toContain('What needs a decision');
@@ -168,6 +168,6 @@ describe('every claim and every register row names its record, or says unverifie
     /* Round 6: the report opens with "What matters most", which says the same counts as sentences; the long count line stays on the slide and in the mail. */
     expect(text).toContain('What matters most');
     expect(text).toContain('1 matter is settled with proof. 1 matter was said to be done, with nothing yet to show it.');
-    expect(slidesOf(c, V)[1].lines[0]).toBe("Fatima's record for 2026 has 1 matter settled with proof, 1 matter reported as done without anything to show it, and 3 matters still open or waiting for a decision.");
+    expect(slidesOf(c, V)[1].lines[0]).toBe("Ebele's record for 2026 has 1 matter settled with proof, 1 matter reported as done without anything to show it, and 3 matters still open or waiting for a decision.");
   });
 });

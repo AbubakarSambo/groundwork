@@ -1,9 +1,12 @@
 import { TICKET_KINDS, isATicketsKind, theTicketGrid } from './TheTicketsBoard'
+import { namesToCallAmong } from '@/lib/names-that-tell-people-apart'
+import { WhereThisIsHeadingBody } from '../WhereThisIsHeadingBody'
 import { theShapeOfTheRecords } from './the-shape-of-a-list'
 import { theZoneDatesAreIn } from '@/lib/a-date-reads-the-same-everywhere'
 import { howOftenTheTeamChecksIn } from '@/lib/the-closing-after-your-first-check-in'
 import { ItsEvidence } from '@/components/gw/ItsEvidence'
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { useTheDesignPass } from '@/lib/the-design-pass'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { reportsApi } from '@/api/reports'
@@ -87,6 +90,8 @@ export function aShortDay(at: string | Date): string {
 }
 
 const firstName = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+/* Each person by first name, and by the whole name where somebody else on the check-in has the same first name (page audit, 24 November, row 11). */
+const callThemOn = (b: Any) => namesToCallAmong(((b?.participants ?? []) as Any[]).map((p) => p?.name))
 /* Only a detail kept as the deal's value (the server's theValueOf), never another detail standing in for one ("Kevin, Paul"). */
 const A_VALUE_KEY = /^(?:deal\s+)?(?:value|amount|worth|size)$/i
 function aValueKeptWithIt(fields: Record<string, string> | null | undefined): string | null {
@@ -123,6 +128,31 @@ export function soldAndProven(c: { counts: string; sold: number; proven: number 
   return <><b>{n(c.sold)}</b> sold, <b>{n(c.proven ?? 0)}</b> with proof of payment</>
 }
 
+/**
+ * THE TEAM'S GOAL AS IT STANDS, AND WHAT STOPS THE WORK, AT THE TOP OF THE LEAD'S SALES BOARD (Drop Access, final run of 22 November, bug N1).
+ * Wairimu changed the goal to a waitlist of shops because the freezers are out of stock. Amani's board said the new goal and when and why
+ * it changed, and Wairimu's own board said none of it: the sales board drew only the headline question and a bar, and no headline question is
+ * made of a waitlist. The goal's name (where no question says it) and what changed it are drawn here, as the engine serves them to this reader.
+ *
+ * ONE OWNER FOR THE CHANGE (re-test, 22 November evening, R-6). This drew both the glance's sentence of what stops the work and the goal's own
+ * `changed`, and the lead read "On 22 November the goal changed, because ..." twice: the two are one change from one log, and the glance's
+ * copy loses its quotation marks at the read, so no set of strings could hold them as one. A goal's change is the goal's (`changed`); the
+ * glance's sentence is said here only for a goal with no change of its own, the stock-out that changed some other goal.
+ */
+export function TheGoalAsItStands({ b, aim, cls }: { b: Any; aim: Any; cls: { label: string; goal: string; said: string } }) {
+  const name = !b.headline?.question && aim?.name ? String(aim.name).trim().replace(/[.!?\s]*$/, '.') : null
+  const change: unknown = aim?.changed ?? b.howItIsGoing?.glance?.inTheWay?.stopped
+  const said = typeof change === 'string' && change.trim() ? [change] : []
+  if (!name && !said.length) return null
+  return (
+    <>
+      {name && <p className={cls.label}>What the team is aiming for</p>}
+      {name && <p className={cls.goal}>{name}</p>}
+      {said.map((x) => <p key={x} className={cls.said}>{x}</p>)}
+    </>
+  )
+}
+
 export function HeadlineAndGap({ b, deals, groups }: { b: Any; deals: Any; groups: Record<string, Any[]> }) {
   const headline = b.headline
   const aim = (b.objectives ?? []).find((o: Any) => !o.ownerParticipantId && o.target != null) ?? null
@@ -152,6 +182,7 @@ export function HeadlineAndGap({ b, deals, groups }: { b: Any; deals: Any; group
       <div>
         {headline?.question && <p className="pb-q">{headline.question}</p>}
         {headline?.answer && <p className="pb-answer">{headline.answer}</p>}
+        <TheGoalAsItStands b={b} aim={aim} cls={{ label: 'pb-q', goal: 'pb-answer', said: 'pb-note' }} />
         {target != null && done != null && (
           <TheBar of={target} shown={done} likely={Math.min(likely, target - done)} label={`${done} of ${target} done, ${likely} more likely.`} />
         )}
@@ -242,8 +273,15 @@ export function stillChasing(deals: Any[]): { participantId: string; first: stri
   return [...by.entries()].map(([participantId, v]) => ({ participantId, ...v }))
 }
 
-export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, manyInTeams = false, heading = 'What needs you in this check-in', readOnly = false }: { b: Any; renderActions: (a: Any) => ReactNode; groundId: string; deals: Any; sessionRows: Any[]; manyInTeams?: boolean; heading?: string; readOnly?: boolean }) {
-  const items: { key: string; kind: 'decide' | 'look'; title: string; detail?: string; action?: Any; node?: ReactNode }[] = []
+/** One thing that needs the lead: a title, a sentence under it, and what she can press (the engine's action, or a button of its own). */
+export interface ANeed { key: string; kind: 'decide' | 'look'; title: string; detail?: string; action?: Any; node?: ReactNode }
+
+/**
+ * WHAT NEEDS YOU, GATHERED ONCE (the board as pictured and the board ported from the prototype's markup both read it, so the two can
+ * never list different things). Sorted as pictured: the lead's own decisions first, then the report, then what the work shows.
+ */
+export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams = false, readOnly = false }: { b: Any; groundId: string; deals: Any; sessionRows: Any[]; manyInTeams?: boolean; readOnly?: boolean }): ANeed[] {
+  const items: ANeed[] = []
   const qc = useQueryClient()
   const { data: sharing } = useQuery({ queryKey: ['report-sharing', groundId], queryFn: () => reportsApi.sharing(groundId), enabled: !readOnly && !!groundId, retry: false, staleTime: 30_000 })
   const afterSharing = () => { qc.invalidateQueries({ queryKey: ['report-sharing', groundId] }); qc.invalidateQueries({ queryKey: ['board', groundId] }); qc.invalidateQueries({ queryKey: ['report', groundId] }) }
@@ -267,8 +305,8 @@ export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, m
       detail: 'Share it when you are ready.',
       node: (
         <span className="pb-own-team-actions">
-          <Button kind="secondary" size="small" onClick={() => shareNow.mutate()} disabled={shareNow.isPending}>Share now</Button>
-          {!sharing?.held && sharing?.at && <Button kind="secondary" size="small" onClick={() => holdIt.mutate()} disabled={holdIt.isPending}>Hold it</Button>}
+          <Button kind="quiet" onClick={() => shareNow.mutate()} disabled={shareNow.isPending}>Share now</Button>
+          {!sharing?.held && sharing?.at && <Button kind="quiet" onClick={() => holdIt.mutate()} disabled={holdIt.isPending}>Hold it</Button>}
         </span>
       ),
     })
@@ -291,7 +329,7 @@ export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, m
   for (const s of (b.atTheStallRule ?? []) as Any[]) {
     items.push({
       key: `stalled-${s.participantId}`, kind: 'look', title: s.title, detail: s.detail,
-      node: <Button kind="secondary" size="small" to={`/grounds/${groundId}?tab=context`}>{s.ask}</Button>,
+      node: <Button kind="quiet" to={`/grounds/${groundId}?tab=context`}>{s.ask}</Button>,
     })
   }
   /*
@@ -305,7 +343,7 @@ export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, m
         key: `chasing-${c.participantId}`, kind: 'look',
         title: `${c.first} has followed up ${c.deals === 1 ? 'a lead' : `the same ${c.deals} leads`} with no reply for ${c.checkIns} check-ins`,
         detail: `The stall rule says drop ${c.deals === 1 ? 'it' : 'them'}. Nothing on record says why ${c.first} is still following ${c.deals === 1 ? 'it' : 'them'} up.`,
-        node: <Button kind="secondary" size="small" to={`/grounds/${groundId}?tab=context`}>{`Ask ${c.first}`}</Button>,
+        node: <Button kind="quiet" to={`/grounds/${groundId}?tab=context`}>{`Ask ${c.first}`}</Button>,
       })
     }
   }
@@ -338,7 +376,7 @@ export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, m
       items.push({
         key: `p-${x.id}`, kind: 'look', title: `${who}: ${String(x.whatHappened).charAt(0).toLowerCase()}${String(x.whatHappened).slice(1).replace(/\.$/, '')}`,
         detail: 'This keeps coming up, three check-ins in a row.',
-        node: <Button kind="secondary" size="small" to={`/grounds/${groundId}/person/${x.participantId}`}>Open</Button>,
+        node: <Button kind="quiet" to={`/grounds/${groundId}/person/${x.participantId}`}>Open</Button>,
       })
     }
   }
@@ -351,7 +389,7 @@ export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, m
       items.push({
         key: 'untold', kind: 'look', title: untold.length === 1 ? `${list} has not been told their target` : `${untold.length} people have not been told their target`,
         detail: untold.length === 1 ? 'This comes from the targets.' : `They are ${list}. This comes from the targets.`,
-        node: <Button kind="secondary" size="small" to={`/grounds/${groundId}`}>Open</Button>,
+        node: <Button kind="quiet" to={`/grounds/${groundId}`}>Open</Button>,
       })
     }
   }
@@ -363,9 +401,14 @@ export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, m
   /* "Nothing needs you today." only where nothing here needs her, never beside a real item. */
   const none = nothingNeedsYou(b)
   if (!items.length && none) items.push({ key: 'nothing', kind: 'look', title: none })
-  if (!items.length) return null
   /* The lead's own decisions first, as pictured; then the report, then what the work shows. */
   items.sort((a, c) => Number(!a.key.startsWith('d-')) - Number(!c.key.startsWith('d-')))
+  return items
+}
+
+export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, manyInTeams = false, heading = 'What needs you in this check-in', readOnly = false }: { b: Any; renderActions: (a: Any) => ReactNode; groundId: string; deals: Any; sessionRows: Any[]; manyInTeams?: boolean; heading?: string; readOnly?: boolean }) {
+  const items = useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams, readOnly })
+  if (!items.length) return null
   return (
     <Section heading={heading}>
       <EdgeList label={heading}>
@@ -382,7 +425,7 @@ export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, m
 const DAY = 86_400_000
 export const isoDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: theZoneDatesAreIn(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 
-function lastContactIn(r: Any, today: string): string {
+export function lastContactIn(r: Any, today: string): string {
   /* A customer gone quiet reads "no reply since", from the last day somebody heard from them (standing decision 4, 18 October). */
   if (r.notAnsweringSince && (r.group === 'cold' || r.noReplySince)) return `no reply since ${aShortDay(r.noReplySince ?? r.notAnsweringSince)}`
   const on = r.lastSaidOn
@@ -413,8 +456,6 @@ function theLastSixWeeks(r: Any, today: string): ('proof' | 'said' | 'none')[] {
 }
 
 export function EveryDealDayByDay({ b, section, now, groundId, heading = 'Every deal, day by day', note = 'Select a deal for its detail.', ownTag = null }: { b: Any; section: Any; now: Date; groundId: string; heading?: string; note?: string; ownTag?: string | null }) {
-  /* The direct morning (lib/the-direct-morning.tsx): no note that explains the board or says who sees what. */
-  const direct = useTheDirectMorning()
   const rows: Any[] = (section?.rows ?? []).filter((r: Any) => r.kind === 'deal')
   const [openId, setOpenId] = useState<string | null>(null)
   const today = isoDay(now)
@@ -427,7 +468,7 @@ export function EveryDealDayByDay({ b, section, now, groundId, heading = 'Every 
   const lost: Any[] = Array.isArray(section.lost) ? section.lost : []
   return (
     <>
-    <Section heading={heading} note={direct && note === 'Only yours' ? undefined : note}>
+    <Section heading={heading} note={note}>
       <TheDealsCanBeChanged groundId={groundId} section={section} participants={(b.participants ?? []).map((x: Any) => ({ id: x.id, name: x.name }))} canEdit={!!b.canEditFrame}>
       {(api) => (<>
       {rows.length === 0 ? (
@@ -470,7 +511,8 @@ export function EveryDealDayByDay({ b, section, now, groundId, heading = 'Every 
                 </>
               ),
               rep: firstName(r.owner) || 'Nobody is named for it yet.',
-              stage: r.stage ? <Tag tone="plain">{r.stage}</Tag> : (b.releaseOneSalesBoard ? NOT_CONTACTED_YET : 'No stage said yet.'),
+              /* The stage as the record holds it (stageSays: "Said to be won, not shown yet") before the stage as said: words alone are not Won (release test, 22 November 2026, bug 18). */
+              stage: (r.stageSays ?? r.stage) ? <Tag tone="plain">{r.stageSays ?? r.stage}</Tag> : (b.releaseOneSalesBoard ? NOT_CONTACTED_YET : 'No stage said yet.'),
               shows: (
                 <>
                   <Dot filled={r.mark === 'proven'} />{PROOF_TAG[r.mark ?? 'said'] ?? 'In their words'}
@@ -570,7 +612,7 @@ export function theBuyingDay(day: string, today: string): string {
   return String(day).slice(0, 10) >= today ? `Buys on ${said}.` : `Was to buy on ${said}.`
 }
 
-const PROOF_TAG: Record<string, string> = { proven: 'Proven', confirmed: 'Confirmed', said: 'In their words', memory: 'From memory', none: 'Added here' }
+export const PROOF_TAG: Record<string, string> = { proven: 'Proven', confirmed: 'Confirmed', said: 'In their words', memory: 'From memory', none: 'Added here' }
 
 export function TheOpenDeal({ r, groupNote, today, groundId, onChange, ownTag = null }: { r: Any; groupNote: Any; today: string; groundId: string; onChange: (() => void) | null; ownTag?: string | null }) {
   return (
@@ -653,7 +695,7 @@ const TEAM_TAG: Record<string, { word: string; tone: 'proven' | 'attention' | 'p
   'not let in': { word: 'Not let in', tone: 'plain' },
 }
 
-function lastTen(b: Any, participantId: string): ('done' | 'miss' | 'up')[] {
+export function lastTen(b: Any, participantId: string): ('done' | 'miss' | 'up')[] {
   const grid = b.checkInGrid
   if (!grid) return []
   const row = (grid.rows ?? []).find((r: Any) => r.participantId === participantId)
@@ -679,6 +721,9 @@ export function aTagForTheWork(reason: string, deals: Any[], today: string, work
 }
 
 export function TheTeamToday({ b, deals: dealSection, today, groundId }: { b: Any; deals: Any; today: string; groundId: string }) {
+  /* The design pass: one compact row each, as board-as-lead.txt has it (the name, one line, a tag, ten squares, what keeps coming
+     up). The rest of what is said about them is on their own page, one click away, as the prototype's footer says. */
+  const designPass = useTheDesignPass()
   const rows: Any[] = b.eachPersonToday ?? []
   const dealsOf = (pid: string) => (dealSection?.rows ?? []).filter((d: Any) => d.kind === 'deal' && d.ownerParticipantId === pid)
   /* Tickets, incidents and tasks: each person's own records on the board, counted, with how many a document backs (the one bar). */
@@ -703,9 +748,9 @@ export function TheTeamToday({ b, deals: dealSection, today, groundId }: { b: An
     return [done, `${first}’s target is ${Number(o.target).toLocaleString('en-GB')}.`].filter(Boolean).join(' ')
   }
   return (
-    <Section heading="The team today">
+    <Section heading="The team today" note={designPass ? "Each person’s line, their last 10 check-ins, and what keeps coming up" : undefined}>
       {/* Who has answered this session, the one count Today, the check-in's page and Ask say (api this-sessions-count.ts). */}
-      {theClocksSessionSaid(b)?.says && <p className="pb-foot" data-testid="the-team-today-count">{theClocksSessionSaid(b)!.says}</p>}
+      {!designPass && theClocksSessionSaid(b)?.says && <p className="pb-foot" data-testid="the-team-today-count">{theClocksSessionSaid(b)!.says}</p>}
       {/* One open table, a row for every person (Hafsah, 13 November 2026), in the prototype's order: the person, their line, the tag, the last ten check-ins, and what keeps coming up. */}
       <Table
         caption="The team today, one row for each person"
@@ -719,11 +764,12 @@ export function TheTeamToday({ b, deals: dealSection, today, groundId }: { b: An
           { key: 'squares', header: 'Their last 10 check-ins', width: '15%' },
           { key: 'keeps', header: 'What keeps coming up', width: '29%' },
         ] : [
-          { key: 'who', header: 'Person', rowHeader: true, width: '14%' },
-          { key: 'line', header: 'Their line this week', width: '15%' },
-          { key: 'tag', header: 'What their work shows', width: '19%' },
-          { key: 'squares', header: 'Their last 10 check-ins', width: '17%' },
-          { key: 'keeps', header: 'What keeps coming up', width: '35%' },
+          /* With the design pass on, the line has the room board-as-lead.jpg gives it, so each row stays one line high. */
+          { key: 'who', header: 'Person', rowHeader: true, width: designPass ? '10%' : '14%' },
+          { key: 'line', header: 'Their line this week', width: designPass ? '38%' : '15%' },
+          { key: 'tag', header: 'What their work shows', width: designPass ? '14%' : '19%' },
+          { key: 'squares', header: 'Their last 10 check-ins', width: designPass ? '14%' : '17%' },
+          { key: 'keeps', header: 'What keeps coming up', width: designPass ? '24%' : '35%' },
         ]}
         rows={rows.map((r) => {
           /*
@@ -739,26 +785,27 @@ export function TheTeamToday({ b, deals: dealSection, today, groundId }: { b: An
           /* Each sentence once: the person's line already is what the board says of them, so it is not said again under it (round 3: every row read its line twice). */
           const more = [...new Set([theirTarget(r.participantId, firstName(r.who)), says, ...morning.filter((l) => l.participantId === r.participantId).map((l) => l.text)].filter(Boolean) as string[])].filter((x) => x !== r.line)
           return {
-            who: <Link className="pb-name-link" to={`/grounds/${groundId}/person/${r.participantId}`}>{firstName(r.who)}</Link>,
-            line: <>{r.line}{more.map((x) => <span className="pb-row-more" key={x}>{x}</span>)}{/* "Nudge Peter": served to the lead alone, with the direct morning on (TheNudgeButton.tsx). */}{r.nudge && <span className="pb-row-more"><TheNudgeButton groundId={groundId} nudge={r.nudge} /></span>}</>,
+            who: <Link className="pb-name-link" to={`/grounds/${groundId}/person/${r.participantId}`}>{callThemOn(b)(r.who)}</Link>,
+            line: designPass ? <>{r.line}</> : <>{r.line}{more.map((x) => <span className="pb-row-more" key={x}>{x}</span>)}{/* "Nudge Peter": served to the lead alone, with the direct morning on (TheNudgeButton.tsx). */}{r.nudge && <span className="pb-row-more"><TheNudgeButton groundId={groundId} nudge={r.nudge} /></span>}</>,
             ...(theWork ? { work: (() => {
               const mine = workOf(r.participantId)
               const proven = mine.filter((w) => w.mark === 'proven').length
               if (!mine.length) return <span className="pb-sub">None on record yet</span>
-              return <><b>{mine.length}</b>{` ${mine.length === 1 ? theWork.one : theWork.many}`}<TheBar of={mine.length} shown={proven} said={mine.length - proven} label={`${firstName(r.who)} has ${mine.length} ${mine.length === 1 ? theWork.one : theWork.many}, ${proven} shown by a document`} /></>
+              return <><b>{mine.length}</b>{` ${mine.length === 1 ? theWork.one : theWork.many}`}<TheBar of={mine.length} shown={proven} said={mine.length - proven} label={`${callThemOn(b)(r.who)} has ${mine.length} ${mine.length === 1 ? theWork.one : theWork.many}, ${proven} shown by a document`} /></>
             })() } : {}),
             tag: tag ? { tag: tag.word, tone: tag.tone } : null,
             /* A person with no check-in yet has no squares to draw: the cell says so in words, never an empty cell (boards pass 4, defect 9). */
             squares: lastTen(b, r.participantId).length === 0 ? <span className="pb-sub">No check-in yet.</span> : (
-              <span className="pb-squares" aria-label={`${firstName(r.who)}, the last 10 check-ins`}>
+              <span className="pb-squares" aria-label={`${callThemOn(b)(r.who)}, the last 10 check-ins`}>
                 {lastTen(b, r.participantId).map((s, i) => <span key={i} className={`pb-sq${s === 'miss' ? ' pb-sq-miss' : s === 'up' ? ' pb-sq-up' : ''}`} />)}
               </span>
             ),
             /* What keeps coming up, then what to coach this week, about the work (quality pass, 18 October, Q6). */
-            keeps: <span className="pb-sub">{[r.keepsComingUp ?? theirWorkPattern(r.participantId), r.thisWeek].filter(Boolean).join(' ')}</span>,
+            keeps: <><span className="pb-sub">{[r.keepsComingUp ?? theirWorkPattern(r.participantId), r.thisWeek].filter(Boolean).join(' ')}</span>{/* The lead's nudge stays on the row, at its end, so the line stays one line (design pass). */}{designPass && r.nudge && <TheNudgeButton groundId={groundId} nudge={r.nudge} />}</>,
           }
         })}
       />
+      {designPass && <p className="pb-foot">These are about the work. Open anyone to see what they said and what the proof shows.</p>}
     </Section>
   )
 }
@@ -909,7 +956,7 @@ export function WhoCheckedIn({ b }: { b: Any }) {
       <div className="pb-who-grid">
         {rows.map((r) => (
           <FragmentRow key={r.participantId}>
-            <span>{r.participantId === b.myParticipantId ? 'You' : firstName(r.name)}</span>
+            <span>{r.participantId === b.myParticipantId ? 'You' : callThemOn(b)(r.name)}</span>
             <span className="pb-squares">
               {lastTen(b, r.participantId).map((s, i) => <span key={i} className={`pb-sq2${s === 'done' ? '' : ' pb-sq-miss'}`} aria-label={s === 'done' ? 'Checked in' : s === 'up' ? 'Not open yet' : 'Missed'} />)}
             </span>
@@ -925,7 +972,7 @@ export function WhoCheckedIn({ b }: { b: Any }) {
 const sameDay = (a: string | Date, b: string | Date) => isoDay(new Date(a)) === isoDay(new Date(b))
 
 /** ISO week number, as "Week 39". */
-function weekNumberOf(d: Date): number {
+export function weekNumberOf(d: Date): number {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
   const day = (t.getUTCDay() + 6) % 7
   t.setUTCDate(t.getUTCDate() - day + 3)
@@ -938,7 +985,7 @@ function weekNumberOf(d: Date): number {
  * schedule ahead is not drawn yet, the day last week's last session fell on (a weekday check-in's
  * week ends on Friday).
  */
-function theLastSessionThisWeek(b: Any, now: Date): string | null {
+export function theLastSessionThisWeek(b: Any, now: Date): string | null {
   const monday = new Date(`${isoDay(now)}T12:00:00Z`)
   monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7))
   const opens: Date[] = (b.phaseSpine?.sessions ?? []).map((s: Any) => s.opensOn ?? s.date).filter(Boolean).map((d: string) => new Date(d))
@@ -949,9 +996,11 @@ function theLastSessionThisWeek(b: Any, now: Date): string | null {
   return pick ? new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(pick) : null
 }
 
-export function Reports({ b, groundId, sessionRows, navigate, now }: { b: Any; groundId: string; sessionRows: Any[]; navigate: (to: string) => void; now: Date }) {
+export function Reports({ b, groundId, sessionRows, navigate, now, readOnly = false }: { b: Any; groundId: string; sessionRows: Any[]; navigate: (to: string) => void; now: Date; readOnly?: boolean }) {
   /* The direct morning (lib/the-direct-morning.tsx): no note that explains the board or says who sees what. */
   const direct = useTheDirectMorning()
+  /* An admin who only reads is not the one who shares (A4 read-only-view.txt: "Not shared" with "Open"). Behind the design pass. */
+  const aReader = useTheDesignPass() && readOnly
   if (!sessionRows.length) return null
   const yesterday = new Date(now.getTime() - DAY)
   const titleOf = (r: Any) => {
@@ -979,7 +1028,9 @@ export function Reports({ b, groundId, sessionRows, navigate, now }: { b: Any; g
     <Tag tone={r.shared ? 'proven' : 'attention'}>{r.shared ? 'Shared' : 'Not shared'}</Tag>,
     r.shared
       ? <Button kind="secondary" size="small" onClick={() => navigate(`/grounds/${groundId}/session/${r.sessionNumber}`)}>Open</Button>
-      : <Button kind="primary" size="small" onClick={() => navigate(`/grounds/${groundId}?tab=report`)}>Share it</Button>,
+      : aReader
+        ? <Button kind="secondary" size="small" onClick={() => navigate(`/grounds/${groundId}?tab=report`)}>Open</Button>
+        : <Button kind="primary" size="small" onClick={() => navigate(`/grounds/${groundId}?tab=report`)}>Share it</Button>,
   )
   const written = theLastSessionThisWeek(b, now)
   const week = weekNumberOf(now)
@@ -987,7 +1038,7 @@ export function Reports({ b, groundId, sessionRows, navigate, now }: { b: Any; g
   lastMonday.setUTCDate(lastMonday.getUTCDate() - ((lastMonday.getUTCDay() + 6) % 7) - 7)
   const [first, second] = sessionRows
   return (
-    <Section heading="Reports" note={direct ? undefined : 'Every check-in has two: each person’s own, and the team’s once you share it'}>
+    <Section heading="Reports" note={direct ? undefined : aReader ? 'The team’s report once it is shared, and a weekly one.' : 'Every check-in has two: each person’s own, and the team’s once you share it'}>
       <div className="pb-rows">
         {sessionRow(first)}
         {row('this-week', 'This week', `Week ${week} so far.${written ? ` Written ${written}.` : ''}`,
@@ -1039,7 +1090,7 @@ export function WaitingOnOtherTeams({ groundId }: { groundId: string }) {
 
 /* ------------------------------------------------------------------ open issues */
 
-const ISSUE_STEPS = ['Unclear', 'Understood', 'Options', 'Decided', 'Being done', 'Checked']
+export const ISSUE_STEPS = ['Unclear', 'Understood', 'Options', 'Decided', 'Being done', 'Checked']
 
 function TheQuietOne({ quiet }: { quiet: { label: string; says: string } }) {
   const [said, setSaid] = useState(false)
@@ -1096,17 +1147,8 @@ export function OpenIssues({ b, renderActions }: { b: Any; renderActions: (a: An
 
 /* ------------------------------------------------------------------ where this is heading */
 
-/* The picture's short name for each ending the engine offers (board-as-lead.txt, kwame-board.txt), in the picture's order. */
-const OUTCOME_WORDS: Record<string, string> = {
-  ALIGNED: 'On course',
-  REACH_WITH_A_CHANGE: 'Reach it with a change',
-  GAPS_IDENTIFIED: 'Change the target',
-  KEEP: 'Keep on',
-  EXTEND: 'Extend settling-in',
-  RESTRUCTURE: 'Change the role',
-  EXIT: 'Part ways',
-}
-const OUTCOME_ORDER = ['ALIGNED', 'REACH_WITH_A_CHANGE', 'GAPS_IDENTIFIED', 'KEEP', 'EXTEND', 'RESTRUCTURE', 'EXIT']
+/* The picture's short name for each ending, owned by the one drawing of this section. */
+export { OUTCOME_WORDS, OUTCOME_ORDER } from '../WhereThisIsHeadingBody'
 
 export function WhereThisIsHeading({ b, onRecordTheDecision, readOnly = false }: { b: Any; onRecordTheDecision: () => void; readOnly?: boolean }) {
   const d = b.whereThisIsHeading
@@ -1116,42 +1158,8 @@ export function WhereThisIsHeading({ b, onRecordTheDecision, readOnly = false }:
   const anyWork = ((b.workRecords ?? []) as Any[]).some((x) => (x.rows ?? []).length > 0)
   const anyFigure = ((b.objectives ?? []) as Any[]).some((o) => o.count != null)
   if (!answered && !anyWork && !anyFigure && !(d.signals ?? []).length && !d.decided) return null
-  const rank = (v: string) => (OUTCOME_ORDER.includes(v) ? OUTCOME_ORDER.indexOf(v) : 99)
-  const outcomes: Any[] = (d.outcomes ?? []).filter((o: Any) => o.value !== 'NOT_YET').sort((a: Any, c: Any) => rank(a.value) - rank(c.value))
-  return (
-    <Section heading={d.heading ?? 'Where this is heading'}>
-      <div className="pb-heading">
-        <div>
-          <h3 className="pb-small-h">The possible outcomes</h3>
-          {outcomes.length ? outcomes.map((o) => (
-            <div className="pb-outcome" key={o.value}>
-              {OUTCOME_WORDS[o.value] ?? o.says}
-              {o.more && <span className="pb-outcome-sub">{o.more}</span>}
-            </div>
-          )) : <p className="gwui-panel-text">{d.outcomesSays}</p>}
-        </div>
-        <div>
-          <h3 className="pb-small-h">The signals behind them</h3>
-          {(d.signals ?? []).length ? (d.signals ?? []).map((s: Any, i: number) => (
-            <div className="pb-signal" key={i}>
-              <span className={`pb-dot ${s.mark === 'proven' ? 'pb-dot-proof' : 'pb-dot-said'}`} />
-              <span><b>{s.says}</b><span className="pb-from">{s.from}</span></span>
-            </div>
-          )) : <p className="gwui-panel-text">{d.signalsSays}</p>}
-          <Panel>
-            <h3 className="pb-small-h" style={{ color: 'var(--gw-text)' }}>What would settle it</h3>
-            {(d.whatWouldSettleIt ?? []).length
-              ? d.whatWouldSettleIt.map((w: string) => <p className="gwui-panel-text" key={w}>{w}</p>)
-              : <p className="gwui-panel-text">{d.whatWouldSettleItSays}</p>}
-          </Panel>
-          <div className="pb-decides">
-            <b>{d.whoDecides}</b>
-            {d.decided ? <p>{d.decided}</p> : readOnly ? null : <button type="button" className="btn sec" onClick={onRecordTheDecision}>{d.recordTheDecision ?? 'Record the decision'}</button>}
-          </div>
-        </div>
-      </div>
-    </Section>
-  )
+  /* One drawing for every board (WhereThisIsHeadingBody.tsx, journey 3). */
+  return <WhereThisIsHeadingBody d={d} onRecordTheDecision={onRecordTheDecision} readOnly={readOnly} />
 }
 
 /* ------------------------------------------------------------------ ask, and what Groundwork recommends */
@@ -1186,41 +1194,103 @@ export function GroundworkRecommends({ offers, onAnswer, busy }: { offers: Pictu
 export function ThePicturedSalesBoard(p: PicturedBoardProps) {
   const { b } = p
   const now = useMemo(() => new Date(), [])
+  const designPass = useTheDesignPass()
   const deals = (b.workRecords ?? []).find((s: Any) => s.section === 'Deal grid' && (s.rows ?? []).some((r: Any) => r.kind === 'deal')) ?? null
   const groups = dealsByGroup(deals)
+  /* Each part once. The order below says where it goes. */
+  const part: Record<string, ReactNode> = {
+    headline: <HeadlineAndGap b={b} deals={deals} groups={groups} />,
+    /* An admin who only reads is never told "What needs you": it is not hers to do (the light board's rule, kept). */
+    needsYou: !p.readOnly ? <WhatNeedsYou b={b} renderActions={p.renderActions} groundId={p.groundId} deals={deals} sessionRows={p.sessionRows} /> : null,
+    accounts: <EachAccountSideBySide b={b} />,
+    knownBelievedUnknown: <KnownBelievedUnknown b={b} unknown={[]} />,
+    closing: <WhatIsClosing b={b} heading="What’s closing" />,
+    teamToday: <TheTeamToday b={b} deals={deals} today={isoDay(now)} groundId={p.groundId} />,
+    assumes: <WhatTheTargetAssumes b={b} />,
+    deals: deals ? <EveryDealDayByDay b={b} section={deals} now={now} groundId={p.groundId} /> : null,
+    otherRecords: p.otherRecords,
+    yourTeam: p.yourTeam,
+    blockers: <Blockers b={b} groundId={p.groundId} />,
+    openIssues: <OpenIssues b={b} renderActions={p.readOnly ? () => null : p.renderActions} />,
+    keepsComingUp: <WhatKeepsComingUp b={b} />,
+    reported: <ReportedAgainstCriteria b={b} />,
+    whoCheckedIn: <WhoCheckedIn b={b} />,
+    overTime: p.overTime,
+    help: <HelpNobodyMentioned b={b} />,
+    otherTeams: <WaitingOnOtherTeams groundId={p.groundId} />,
+    heading: <WhereThisIsHeading b={b} onRecordTheDecision={p.onRecordTheDecision} readOnly={p.readOnly} />,
+    reports: <Reports b={b} groundId={p.groundId} sessionRows={p.sessionRows} navigate={p.navigate} now={now} readOnly={!!p.readOnly} />,
+    recommends: <GroundworkRecommends offers={p.recommendations} onAnswer={p.onAnswerRecommendation} busy={p.recommendationBusy} />,
+    kindOfWork: p.kindOfWork,
+  }
+  /*
+   * THE ORDER. Off: the first screen as Hafsah set it on 24 October (the headline with what is closing the gap, What needs you,
+   * where people differ, what is closing and the team), then everything else. On (the design pass, 21 November: "match the
+   * prototype 100%"): board-as-lead.txt's own order, section by section; what the prototype has no place for follows "Where this is
+   * heading", so nothing is lost and none of it leads.
+   */
+  /*
+   * With the design pass on, a section the prototype always shows says so in a sentence when the record has nothing for it yet,
+   * rather than being left out. And what board-as-lead.txt does not have moves to where it has a home: each person's record, Praise
+   * and Start a plan to their own page (linked from "The team today"); who has answered to "Who checked in"; what each person said
+   * to the check-in's session page ("See what each person said"); what is closing to "To close the gap" and the deals.
+   */
+  if (designPass) {
+    const waitsOnCustomers = (deals?.rows ?? []).filter((r: Any) => (r.waitingOnTheCustomer ?? []).length > 0).length
+    const openBlockers = (b.blockers ?? []).filter((x: Any) => x.state !== 'cleared').length
+    const anythingComesUp = (b.patterns ?? []).length > 0 || (b.keepsComingUp ?? []).length > 0
+    if (!openBlockers) part.blockers = (
+      <Section heading="Blockers" note="Each with its history and the one thing that would clear it">
+        <Panel><p className="gwui-panel-text">{`Nobody has raised anything that blocks the team.${waitsOnCustomers ? ` ${waitsOnCustomers === 1 ? 'The one wait on a customer is on its deal' : `The ${inWords(waitsOnCustomers)} waits on customers are on their deals`}, above.` : ''}`}</p></Panel>
+      </Section>
+    )
+    if (!anythingComesUp) part.keepsComingUp = (
+      <Section heading="What keeps coming up" note="Named after three check-ins in a row, never after one. Each describes the work">
+        <Panel><p className="gwui-panel-text">Nothing has come up in three check-ins in a row yet.</p></Panel>
+      </Section>
+    )
+    if (!b.helpNobodyMentioned) part.help = (
+      <Section heading="Help nobody mentioned" note="You see the help, not who said it">
+        <Panel><p className="gwui-panel-text">Groundwork has not found any help that nobody mentioned yet.</p></Panel>
+      </Section>
+    )
+  }
+  const order = designPass
+    ? ['headline', 'assumes', 'needsYou', 'deals', 'otherRecords', 'teamToday', 'blockers', 'keepsComingUp', 'reported', 'whoCheckedIn', 'overTime', 'reports',
+      'help', 'otherTeams', 'openIssues', 'heading', 'recommends', 'kindOfWork']
+    : null
+  if (order) return <div className="pb">{order.map((k) => <Fragment key={k}>{part[k]}</Fragment>)}</div>
   return (
     <div className="pb">
-      {/* THE FIRST SCREEN, AS THE PROTOTYPE HAS IT (Hafsah, 24 October): the headline with what is closing the gap, What needs you, and the team. */}
-      <HeadlineAndGap b={b} deals={deals} groups={groups} />
-      {/* An admin who only reads is never told "What needs you": it is not hers to do (the light board's rule, kept). */}
-      {!p.readOnly && <WhatNeedsYou b={b} renderActions={p.renderActions} groundId={p.groundId} deals={deals} sessionRows={p.sessionRows} />}
+      {part.headline}
+      {part.needsYou}
       {/* Where people differ, and what nobody knows yet (the approved journey, stage 10): the situation boards' own two sections. */}
-      <EachAccountSideBySide b={b} />
-      <KnownBelievedUnknown b={b} unknown={[]} leadFirstName={null} />
+      {part.accounts}
+      {part.knownBelievedUnknown}
       {/* What's closing, on the first screen as Hafsah's 24 October decision keeps it: the morning's lines, served to the lead alone. */}
-      <WhatIsClosing b={b} heading="What’s closing" />
-      <TheTeamToday b={b} deals={deals} today={isoDay(now)} groundId={p.groundId} />
+      {part.closing}
+      {part.teamToday}
       {/* Everything else, open under its own heading: lists of people and deals are tables to read, not folded lines (Hafsah, 13 November 2026). */}
       <div>
         {/* What the target assumes is the lead's own setup words, so it no longer opens the board (Hafsah's change 4 to the
             approved journey, 1 November 2026); it is kept here, with the rest. */}
-        <WhatTheTargetAssumes b={b} />
-        {deals && <EveryDealDayByDay b={b} section={deals} now={now} groundId={p.groundId} />}
-        {p.otherRecords}
-        {p.yourTeam}
-        <Blockers b={b} groundId={p.groundId} />
-        <OpenIssues b={b} renderActions={p.readOnly ? () => null : p.renderActions} />
-        <WhatKeepsComingUp b={b} />
-        <ReportedAgainstCriteria b={b} />
-        <WhoCheckedIn b={b} />
-        {p.overTime}
-        <HelpNobodyMentioned b={b} />
-        <WaitingOnOtherTeams groundId={p.groundId} />
-        <WhereThisIsHeading b={b} onRecordTheDecision={p.onRecordTheDecision} readOnly={p.readOnly} />
+        {part.assumes}
+        {part.deals}
+        {part.otherRecords}
+        {part.yourTeam}
+        {part.blockers}
+        {part.openIssues}
+        {part.keepsComingUp}
+        {part.reported}
+        {part.whoCheckedIn}
+        {part.overTime}
+        {part.help}
+        {part.otherTeams}
+        {part.heading}
       </div>
-      <Reports b={b} groundId={p.groundId} sessionRows={p.sessionRows} navigate={p.navigate} now={now} />
-      <GroundworkRecommends offers={p.recommendations} onAnswer={p.onAnswerRecommendation} busy={p.recommendationBusy} />
-      {p.kindOfWork}
+      {part.reports}
+      {part.recommends}
+      {part.kindOfWork}
     </div>
   )
 }
@@ -1235,6 +1305,6 @@ export function ThePicturedOwnDeals({ b, groundId, myFirstName }: { b: Any; grou
   const section = (b.workRecords ?? []).find((s: Any) => s.section === 'Deal grid' && (s.rows ?? []).some((r: Any) => r.kind === 'deal'))
   if (!section) return null
   const mine = { ...section, rows: (section.rows ?? []).filter((r: Any) => r.kind !== 'deal' || !r.ownerParticipantId || r.ownerParticipantId === b.myParticipantId) }
-  return <EveryDealDayByDay b={b} section={mine} now={now} groundId={groundId} heading="Your deals, day by day" note="Only yours" ownTag={myFirstName ? 'Your deal' : null} />
+  return <EveryDealDayByDay b={b} section={mine} now={now} groundId={groundId} heading="Your deals, day by day" note="" ownTag={myFirstName ? 'Your deal' : null} />
 }
 

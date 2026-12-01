@@ -1,5 +1,5 @@
 /**
- * A SMALL IN-MEMORY WORLD FOR THE TESTS OF THE TEAM LOOP (Fatima, increment 6a), built on the one for onboarding without registration. Fatima has been
+ * A SMALL IN-MEMORY WORLD FOR THE TESTS OF THE TEAM LOOP (Ebele, increment 6a), built on the one for onboarding without registration. Ebele has been
  * added; Amina Yusuf (email) and Ibrahim Sule (email and WhatsApp) are the two people she named and said yes to. Mail and WhatsApp are fakes that write
  * down exactly what a person would have read. The model is a script: a test says what it would read, so no network is needed, and a test can also
  * leave it out to see the plain reading carry on.
@@ -7,11 +7,12 @@
 import { aTable } from '../outstanding/an-organisation-for-an-executive';
 import { addAnExecutive } from '../executive-onboarding/onboard-an-executive';
 import { hearHer } from '../executive-onboarding/her-words';
-import { aWorldForOnboarding, addFatima, ORG } from '../executive-onboarding/a-world-for-onboarding';
+import { aWorldForOnboarding, addEbele, ORG } from '../executive-onboarding/a-world-for-onboarding';
 import { keepATeamMembersReply } from '../executive-onboarding/a-team-members-reply';
 import { answerTheQuietBatches } from '../executive-onboarding/the-first-picture';
 import { TeamLoopService } from './team-loop.service';
 import { theAskWent } from '../executive-onboarding/information-gaps';
+import { theQuietHoursNow } from '../../common/the-clock';
 import type { TheTeamMind, WhatTheySaid, TheInstruction } from './the-team-mind';
 
 export { ORG };
@@ -39,6 +40,11 @@ export function aScriptedMind(a: { readings?: [string, Partial<WhatTheySaid> | n
 
 export async function aTeamLoopWorld(over: { mind?: TheTeamMind | null; now?: Date; engine?: any } = {}) {
   const now = over.now ?? new Date('2026-11-11T10:00:00Z');
+  /* The product reads "now" from one clock (common/the-clock.ts), never from the test. This world's moment is that clock's moment, so the day she is told
+     and the day the sweeps act on are this world's day, not the day the test happens to be run. */
+  process.env.LOCAL_TEST_CLOCK_ALLOWED = 'true';
+  process.env.LOCAL_TEST_CLOCK = now.toISOString();
+  process.env.LOCAL_TEST_CLOCK = new Date(2 * now.getTime() - theQuietHoursNow().getTime()).toISOString();
   const w = aWorldForOnboarding(now);
   w.settings.whatsapp = 'accept';
   const t: any = w.t;
@@ -50,10 +56,10 @@ export async function aTeamLoopWorld(over: { mind?: TheTeamMind | null; now?: Da
   t.assistantTurn = turns;
   t.persistentJob = aTable([], 'pj');
   const prisma: any = new Proxy(w.prisma, { get: (target, name: string) => (name === 'withAdvisoryLock' ? (_k: number, fn: () => Promise<unknown>) => fn() : target[name]) });
-  await addAnExecutive(prisma, w.ports, addFatima(w));
+  await addAnExecutive(prisma, w.ports, addEbele(w));
   const says = (userId: string, message: string) => hearHer(prisma, w.ports, { organizationId: ORG, userId, message, now: w.now });
-  await says('u-fatima', 'My team is Amina Yusuf, amina@example.com and Ibrahim Sule, ibrahim@example.com, +234 803 555 0101.');
-  await says('u-fatima', 'Yes');
+  await says('u-ebele', 'My team is Amina Yusuf, amina@example.com and Ibrahim Sule, ibrahim@example.com, +234 803 555 0101.');
+  await says('u-ebele', 'Yes');
   w.sent.length = 0;
 
   /* The fakes do what the one door and the one gate do: what a message asks is marked asked when it goes. */
@@ -77,7 +83,7 @@ export async function aTeamLoopWorld(over: { mind?: TheTeamMind | null; now?: Da
     } as any);
     const later = new Date(at.getTime() + 4 * 60_000);
     const sentBefore = w.sent.length;
-    await answerTheQuietBatches(prisma, { ...w.ports, theirCheckIn: (b: any) => service.theirCheckIn(b) } as any, later, async () => 'assistant+dangote-abuja@myground.work');
+    await answerTheQuietBatches(prisma, { ...w.ports, theirCheckIn: (b: any) => service.theirCheckIn(b) } as any, later, async () => 'assistant+halden-abuja@myground.work');
     const said = w.sent.slice(sentBefore).filter((m) => m.to === c.email || m.to === c.phone).map((m) => m.text);
     return said[0] ?? null;
   }

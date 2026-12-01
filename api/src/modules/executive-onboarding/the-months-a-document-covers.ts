@@ -1,5 +1,5 @@
 /**
- * WHICH MONTHS A FORWARDED DOCUMENT COVERS (Fatima round 1, I-09). Coverage used to be read from when a record arrived, so ten monthly notes forwarded in
+ * WHICH MONTHS A FORWARDED DOCUMENT COVERS (Ebele round 1, I-09). Coverage used to be read from when a record arrived, so ten monthly notes forwarded in
  * one afternoon in November covered November and nothing else, and the year-end draft waited for months that were already in the record.
  * A note covers the month it says it is about: the date in its words, a month and a year written out, or a file name that carries one. The words are
  * read by plain date reading and never by a model, because what she forwards is read by nothing outside the code that keeps it
@@ -35,7 +35,7 @@ export function theMonthsADocumentCovers(a: { fileName?: string | null; subject?
 }
 
 /**
- * What the principal's kept material covers: one source for each month a document says it is about. A plain email or WhatsApp message counts too (Dangote stress
+ * What the principal's kept material covers: one source for each month a document says it is about. A plain email or WhatsApp message counts too (Halden stress
  * test, D9: 9,400 of the 10,452 items on her record were messages, and none shaped the report): it covers the month it says it is about, or else the month it
  * was written in. A duplicate and an unreadable file add nothing. Read from the record each time, so a restart loses nothing.
  */
@@ -57,6 +57,23 @@ export async function whatHerMaterialCovers(prisma: any, a: { principalUserId: s
 export async function theMessagesSheKept(prisma: any, a: { principalUserId: string }): Promise<{ id: string; receivedAt: Date; text: string; subject: string | null; channel: string | null }[]> {
   const rows: any[] = (await prisma.principalMaterial?.findMany?.({ where: { principalUserId: a.principalUserId } }).catch(() => [])) ?? [];
   return rows.filter((r) => r.state === 'kept' && r.kind === 'message' && String(r.text ?? '').trim()).map((r) => ({ id: r.id, receivedAt: new Date(r.receivedAt), text: String(r.text), subject: r.subject ?? null, channel: r.channel ?? null }));
+}
+
+/**
+ * THE WORDS OF THE LAST FEW WEEKS, FOR THE YEAR-END WRITER (Batch F, F1). What her team sent in messages and voice notes, with who sent it, and her own words to
+ * her assistant, never what she forwarded. The year-end writer reads them under its one allowance (nothing-forwarded-reaches-a-model-or-a-provider.spec.ts) to
+ * find what only she can decide; nothing here goes to a model by itself.
+ */
+export async function theRecentWordsOnHerRecord(prisma: any, a: { principalUserId: string; since: Date; until: Date }): Promise<{ team: { id: string; receivedAt: Date; text: string; contact: { name: string; personId: string | null } }[]; hers: { receivedAt: Date; text: string }[] }> {
+  const rows: any[] = (await prisma.principalMaterial?.findMany?.({ where: { principalUserId: a.principalUserId, state: 'kept', kind: { in: ['message', 'voice'] }, receivedAt: { gte: a.since, lte: a.until } }, orderBy: { receivedAt: 'desc' }, take: 400 }).catch(() => [])) ?? [];
+  const recent = rows.filter((r) => r.state === 'kept' && (r.kind === 'message' || r.kind === 'voice') && String(r.text ?? '').trim() && new Date(r.receivedAt) >= a.since && new Date(r.receivedAt) <= a.until)
+    .sort((x, y) => new Date(y.receivedAt).getTime() - new Date(x.receivedAt).getTime());
+  const contacts: any[] = (await prisma.outreachContact?.findMany?.({ where: { principalUserId: a.principalUserId } }).catch(() => [])) ?? [];
+  const contactOf = (from: string) => contacts.find((c) => `contact:${c.id}` === from) ?? null;
+  return {
+    team: recent.filter((r) => contactOf(String(r.fromUserId ?? ''))).map((r) => { const c = contactOf(r.fromUserId); return { id: r.id, receivedAt: new Date(r.receivedAt), text: String(r.text), contact: { name: String(c.name ?? 'a member of the team'), personId: c.personId ?? null } }; }),
+    hers: recent.filter((r) => r.fromUserId === a.principalUserId && !/^-{3,}\s*forwarded/i.test(String(r.text).trim())).map((r) => ({ receivedAt: new Date(r.receivedAt), text: String(r.text) })),
+  };
 }
 
 /** The files she (or somebody for her, or her team) sent that are kept, whether or not they say which month they are about. */

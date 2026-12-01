@@ -1,3 +1,4 @@
+import { withoutRepeats } from '../engagement/a-sentence-said-twice';
 /**
  * HOW A WHATSAPP MESSAGE FINDS ITS CHECK-IN, AND HOW A REPORT READS AS A TEXT.
  *
@@ -150,14 +151,23 @@ export function whereThingsStandDirectly(report: any, label: string): string {
 export function reportAsText(report: any, label: string): string {
   const lines: string[] = [`Your report for ${label} is ready.`];
   const d = whereThingsStandDirectly(report, label);
-  if (d) lines.push(d);
   const glance = (report?.atAGlance ?? []) as { label: string; value: string; sub?: string }[];
   /* Each read is its own sentence, not "Label: value (note)". The note is already a sentence; without one, the label and value make one. */
   const sentence = (t: string) => { const x = t.trim().replace(/\s+/g, ' '); return `${x.charAt(0).toUpperCase()}${x.slice(1)}${/[.!?]$/.test(x) ? '' : '.'}`; };
   const lower = (t: string) => `${t.charAt(0).toLowerCase()}${t.slice(1)}`;
   const reads = glance.map((g) => (g.sub?.trim() ? sentence(g.sub) : g.value?.trim() ? sentence(`${g.label} is ${lower(g.value.trim())}`) : '')).filter(Boolean);
-  if (reads.length) lines.push(reads.join(' '));
-  if (report?.theConversationWorthHaving) lines.push(String(report.theConversationWorthHaving));
+  const talk = report?.theConversationWorthHaving ? String(report.theConversationWorthHaving) : '';
+  /*
+   * EACH THING ONCE, BY THE MAIL'S OWN RULE (release test, 21 November 2026, bug 38). The report often writes its one finding in where things
+   * stand, in a glance note and in the conversation worth having, and the WhatsApp message said all three, so the lead read the same
+   * sentence three times. The mail already keeps a line only if none before it says the same (a-sentence-said-twice.ts); this reads the
+   * same rule, so the phone and the mail say it once.
+   */
+  const once = withoutRepeats([d, ...reads, talk].filter((x): x is string => !!x && !!x.trim()));
+  if (d && once.includes(d)) lines.push(d);
+  const readsKept = reads.filter((r) => once.includes(r));
+  if (readsKept.length) lines.push(readsKept.join(' '));
+  if (talk && once.includes(talk)) lines.push(talk);
   const whole = lines.join('\n\n');
   /* Where the whole report would not fit in one WhatsApp message, one short line, and the app for the rest. */
   return whole.length <= A_TEXT_MESSAGE_LIMIT ? whole : `${reportAsOneLine(report, label)} Open Groundwork to read it.`;
@@ -276,13 +286,16 @@ export const A_NO = /^\s*(no|nope|n|no thanks|keep it|keep it in the check-?in)\
 
 /** The one sentence that says the words, said when a check-in starts on WhatsApp. */
 export const THE_WORDS = (ask: string = askName(null)) => `You can write "ask" at any time to talk to ${ask}, "back" to come back to your check-in, and "switch" to choose another check-in.`;
-export const NOW_ASKING = (ask: string = askName(null)) => `You are now talking to ${ask}. Ask me anything about the company, your work or your check-ins. Write "back" to return to your check-in.`;
-export const ASKING_NEEDS_A_ROSTER_ENTRY = (ask: string = askName(null)) => `${ask} needs your number on your organisation's roster. Ask your admin to add it, then write "ask" again.`;
-export const ASK_READS_WORDS = (ask: string = askName(null)) => `${ask} reads words here. Write "back" first, and then send the file to put it on your check-in.`;
+/* Somebody from outside the organisation (a guest, an aide, a partner) is offered only what they may ask about: their own check-ins (Ebele's aide, 25 January 2027, was offered "anything about the company"). */
+export const NOW_ASKING = (ask: string = askName(null), fromOutside = false) => fromOutside
+  ? `You are now talking to ${ask}. Ask me about your own check-ins and what you have sent. Write "back" to return to your check-in.`
+  : `You are now talking to ${ask}. Ask me anything about the company, your work or your check-ins. Write "back" to return to your check-in.`;
+export const ASKING_NEEDS_A_ROSTER_ENTRY = (ask: string = askName(null)) => `${ask.charAt(0).toUpperCase()}${ask.slice(1)} needs your number on your organisation's roster. Ask your admin to add it, then write "ask" again.`;
+export const ASK_READS_WORDS = (ask: string = askName(null)) => `${ask.charAt(0).toUpperCase()}${ask.slice(1)} reads words here. Write "back" first, and then send the file to put it on your check-in.`;
 export const ONLY_ONE_OPEN = (label: string, ask: string = askName(null)) => `You have one check-in open, "${label}". Carry on here, or write "ask" to talk to ${ask}.`;
 export const NONE_OPEN = (ask: string = askName(null)) => `You have no check-in open right now. Write "ask" to talk to ${ask}.`;
 export const BACK_IN = (c: { label: string; sessionNumber: number }) => `You are back in your check-in. ${sessionHeader(c)} Carry on where you left off.`;
-export const BACK_TO_NOTHING = (ask: string = askName(null)) => `You have no check-in open right now, so there is nothing to go back to. ${ask} is still here.`;
+export const BACK_TO_NOTHING = (ask: string = askName(null)) => `You have no check-in open right now, so there is nothing to go back to. ${ask.charAt(0).toUpperCase()}${ask.slice(1)} is still here.`;
 
 /** The thread remembers Ask Groundwork as "ask:" and the check-in to go back to, when there was one. */
 export const ASKING = 'ask:';

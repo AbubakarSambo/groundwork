@@ -2,6 +2,7 @@ import { GroundScenario } from '@prisma/client';
 import { endStatesForGround, theEndingSaid, theOutcomeIsThat, TheEndingIsAbout } from '../resolution/end-states';
 import { THE_SCENARIO_TABLE } from '../conversation/the-scenario-table';
 import { theDayInWords } from './the-headline-and-where-each-target-stands';
+import { isAWholeSentence } from '../reports/what-people-said-differently-about';
 
 /**
  * WHERE THIS IS HEADING, AND RECORD THE DECISION (request 108 d; the close of every example board in
@@ -88,9 +89,7 @@ export function whereThisIsHeading(a: {
   for (const f of (Array.isArray(b.forecast) ? b.forecast : []).slice(0, 2)) {
     if (f?.about && f?.says) signals.push({ says: `${String(f.about).trim()} ${String(f.says).trim()}`, from: String(f.restsOn ?? '').trim() || 'This comes from the counts stored when each check-in closed.' });
   }
-  for (const x of (Array.isArray(b.blockers) ? b.blockers : []).slice(0, 2)) {
-    if (x?.says) signals.push({ says: String(x.says).trim(), from: String(x.raised?.says ?? '').trim() || 'This comes from what people said in their check-ins.' });
-  }
+  /* Blockers are said once, under Blockers, and never again here (page audit, 24 November, row 11). */
   const differ = Array.isArray(b.divergence?.items) ? b.divergence.items.length : 0;
   if (differ) {
     signals.push({
@@ -111,6 +110,12 @@ export function whereThisIsHeading(a: {
            * "what changed since last time" reached for the same fault (request 151, E1). It
            * already says people differ, so nothing is added after it.
            */
+          /* "How progress against the team's target is described" has a verb, but it is a question asked as a thing, not a
+             sentence (live copy, 21 November: it stood alone under "The signals behind them"). It is said after "about". Whether a
+             noun clause says something of itself ("Who has the final authority ... is not agreed", item 18) is read by the one
+             owner of that reading, isAWholeSentence, as What needs you reads it. */
+          const aQuestionAsAThing = /^(?:Whether|What|How|Who|When|Where|Which|Why|If)\b/i.test(topic) && !isAWholeSentence(topic) && topic.split(/\s+/).length <= 20 && !/[.!?]/.test(topic);
+          if (aQuestionAsAThing) return `People in this check-in said different things about ${topic.charAt(0).toLowerCase() + topic.slice(1)}.`;
           const isAlreadyASentence = HAS_A_VERB_OF_ITS_OWN.test(topic);
           if (topic && isAlreadyASentence && topic.split(/\s+/).length <= 20) {
             return `${topic.charAt(0).toUpperCase()}${topic.slice(1)}.`;

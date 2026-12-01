@@ -4,7 +4,7 @@ import { whatIsOutstandingSaid } from '../outstanding/the-register-in-plain-word
 import { buildTheRegister } from '../outstanding/the-outstanding-register';
 
 /**
- * Fatima round 1: H2 (a proof must show the thing it is said to prove), I-10 and I-12 (counts, and nudge sentences), and the approver nudge
+ * Ebele round 1: H2 (a proof must show the thing it is said to prove), I-10 and I-12 (counts, and nudge sentences), and the approver nudge
  * (a promise that waits on an approver is not chased from its owner). Every text a person reads is printed so it can be judged.
  */
 const DAY = 86_400_000;
@@ -18,9 +18,9 @@ describe('a document that arrives with a claim does not prove it', () => {
     const row = x.t.commitment.rows.find((c: any) => /payment has been made/.test(c.text));
     expect(row.state).toBe('KEPT');
     expect(row.provenBy).toBeNull();
-    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', now: x.now, forADelegate: false });
+    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', now: x.now, forADelegate: false });
     const said = whatIsOutstandingSaid(reg, { forName: null, now: x.now });
-    console.log(`WHAT FATIMA READS\n${said}`);
+    console.log(`WHAT EBELE READS\n${said}`);
     expect(reg.rows.find((r) => /payment has been made/.test(r.item))?.status).toBe('unverified');
     expect(said).toMatch(/nothing shows it yet/);
   });
@@ -32,9 +32,9 @@ describe('what is outstanding counts the lines it reads out', () => {
     for (let i = 1; i <= 10; i += 1) await x.t.commitment.create({ data: { organizationId: 'org-1', personExternalId: 'p-amina', text: `I will send letter ${i}`, dueSaid: null, dueAt: null, state: i > 7 ? 'KEPT' : 'OPEN', source: 'team_reply', statedAt: x.now } });
     const person = x.person('amina@example.com');
     for (const c of x.t.commitment.rows) c.personExternalId = person.externalId;
-    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', now: x.now, forADelegate: false });
+    const reg = await buildTheRegister(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', now: x.now, forADelegate: false });
     const said = whatIsOutstandingSaid(reg, { forName: null, now: x.now });
-    console.log(`WHAT FATIMA READS\n${said}`);
+    console.log(`WHAT EBELE READS\n${said}`);
     const lines = said.split('\n');
     const n = Number(/^You have (\d+) matters outstanding\./.exec(lines[0])?.[1]);
     const read = lines.slice(1).filter((l) => !/more (?:is|are) on the list/.test(l)).length;

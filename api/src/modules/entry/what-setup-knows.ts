@@ -33,6 +33,8 @@ export interface WhatSetupKnows {
   cadence?: string;
   cadenceDays?: number[];
   timelineDays?: number;
+  /** The day the whole period ends, YYYY-MM-DD, where they named when it ends ("by March"). */
+  endsOn?: string;
   /** They said it runs until they end it (request 37). */
   runsUntilEnded?: boolean;
   yourRole?: string;
@@ -42,6 +44,8 @@ export interface WhatSetupKnows {
   classifiedScenario?: string;
   /** The kind's name, from the one owner of situation names (the scenario table). */
   kindName?: string;
+  /** The kind of work, from the same reading as the situation (which-situation-this-is.ts), and the one the check-in is saved with. */
+  kindOfWork?: string;
 }
 
 /** The old name, kept for the anchor's own reading, which shares the shape. */
@@ -79,7 +83,7 @@ export function whatSetupKnowsNow(before: WhatSetupKnows | null | undefined, rea
   const now = read ?? {};
   const out: WhatSetupKnows = {};
   const scalars: (keyof WhatSetupKnows)[] = [
-    'mode', 'noAimAndTheySaidSo', 'initial', 'whoInvolved', 'decision', 'goals', 'brief', 'cadence', 'cadenceDays', 'timelineDays',
+    'mode', 'noAimAndTheySaidSo', 'initial', 'whoInvolved', 'decision', 'goals', 'brief', 'cadence', 'cadenceDays', 'timelineDays', 'endsOn',
     'runsUntilEnded', 'yourRole', 'name',
   ];
   for (const key of scalars) {
@@ -97,6 +101,9 @@ export function whatSetupKnowsNow(before: WhatSetupKnows | null | undefined, rea
     if (roles) out.peopleRoles = roles;
   }
   /* The kind is read once and then stays; "It's something else" is the lead clearing it. */
+  /* The kind of work is read with the situation, and once read it stays, as the situation does. */
+  const work = was.kindOfWork || now.kindOfWork;
+  if (work) out.kindOfWork = work;
   const kind = was.classifiedScenario || now.classifiedScenario;
   if (kind) {
     out.classifiedScenario = kind;
@@ -116,6 +123,7 @@ const WHAT_EACH_ONE_IS: { key: keyof WhatSetupKnows; said: string }[] = [
   { key: 'goals', said: 'What they want out of it' },
   { key: 'cadence', said: 'How often they check in' },
   { key: 'timelineDays', said: 'How long it runs, in days' },
+  { key: 'endsOn', said: 'The day it ends' },
   { key: 'runsUntilEnded', said: 'It runs until they end it, with no set length' },
   { key: 'brief', said: 'What they want the questions to focus on' },
   { key: 'name', said: 'What they called it' },
@@ -138,6 +146,19 @@ function onePerson(name: string, k: WhatSetupKnows): string {
 }
 
 /**
+ * WHAT SAVING THIS MAKES, AND WHO "YOU" IS (Ebele's Halden office, 23 November 2026). Setup told her "You have set up four collections ...
+ * from January until now, and then weekly from 2027", and saved one weekly check-in. And "follow up with him yourself, not through me" was
+ * said back, in four setups, as "you will follow up with him directly". Both are facts about the product, not judgements, so they are told
+ * to the model here, the one block every setup turn reads, rather than matched in its words afterwards.
+ */
+export const WHAT_SAVING_THIS_MAKES = [
+  'WHAT SAVING THIS MAKES. One setup makes one check-in, with the people listed, on the schedule in the panel. It opens on its start day or later and never collects from a past date by itself: to gather what already happened, the people are asked for it in that check-in.',
+  'If they want several check-ins (one for each team, area or period), say plainly that this conversation sets up the first one, and that each of the others is set up the same way with Start a check-in once this one is saved. Never say more than one check-in is set up, never promise to group, sort or split the answers, and never say back anything the panel does not hold.',
+  'WHO IS WHO. Above, "Groundwork" is you, the one writing, and "the lead" is the person you are talking to: say "I" for Groundwork and "you" for the lead, so "Groundwork follows up, not the lead" is said "I will follow up, not you".',
+  'WHO "YOU" IS. In what they write, "you", "yourself" and "Groundwork" mean Groundwork, and "I" and "me" mean them. Say back what they asked Groundwork to do as yours ("I will follow up with them about anything missing"), never as theirs.',
+];
+
+/**
  * The block the model reads above the transcript: everything setup knows, and what it has not read from their words yet. Empty on the
  * first turn, when there is nothing known and a heading saying so would be noise.
  */
@@ -157,6 +178,7 @@ export function knownDontAsk(soFar?: WhatSetupKnows | null): string {
     ...(people.length ? ['- The team, as they gave it:', ...people.map((p) => `  - ${onePerson(p, known)}`)] : []),
   ];
   if (known.noAimAndTheySaidSo) lines.push('- They have said there is no target to work to. Do not ask for one again.');
+  lines.push('', ...WHAT_SAVING_THIS_MAKES);
 
   /* The team they named answers who else is in it. */
   const missing = WHAT_SETUP_IS_FOR.filter((k) => !itIsThere(known[k]) && !(k === 'whoInvolved' && people.length))

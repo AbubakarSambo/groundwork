@@ -116,9 +116,10 @@ export class BillingController {
   @ApiBearerAuth()
   @Roles(Role.ADMIN, Role.LEAD, Role.MEMBER)
   @ApiOperation({ summary: 'Whether the next invitation adds a paid seat, and the sentence that says so' })
-  async nextSeat(@CurrentUser('organizationId') organizationId: string) {
-    const n = await this.billing.theNextSeat(organizationId);
-    return { addsASeat: n.addsASeat, says: n.says };
+  async nextSeat(@CurrentUser('organizationId') organizationId: string, @Query('name') name?: string) {
+    const n = await this.billing.theNextSeat(organizationId, (name ?? '').trim().slice(0, 60) || null);
+    /* What adding somebody costs (Hafsah, 21 November 2026): one plain line for the confirm step, and whether it needs a yes. */
+    return { addsASeat: n.addsASeat, says: n.says, line: n.line, needsAYes: n.needsAYes, whatsappLine: n.whatsappLine };
   }
 
   /**
@@ -157,17 +158,6 @@ export class BillingController {
   @ApiOperation({ summary: 'Cancel the account - marks org CANCELLED, sends data-portability notice' })
   async cancelAccount(@CurrentUser('organizationId') organizationId: string) {
     return this.billing.cancelAccount(organizationId);
-  }
-
-  @Post('free-extension')
-  @ApiBearerAuth()
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Claim one free session extension for the org (one-time per org)' })
-  async claimFreeExtension(
-    @CurrentUser('organizationId') organizationId: string,
-    @Body() body: { groundId: string },
-  ) {
-    return this.billing.claimFreeExtension(organizationId, body.groundId);
   }
 
   @Post('subscription')
@@ -287,7 +277,7 @@ export class BillingController {
       userId,
       body.sessionsGranted,
       body.note,
-      body.allowCodeCreation ?? false,
+      body.allowCodeCreation ?? true,
       body.parentCodeId,
     );
   }

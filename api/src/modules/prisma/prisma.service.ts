@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { aNameHasNoSpaceAtItsEnds } from './a-name-has-no-space-at-its-ends';
+import { aHiddenCheckInIsOnNoList } from './a-hidden-check-in-is-on-no-list';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -38,6 +39,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private membershipFollowsTheUser() {
     this.$use(async (params, next) => next(theMembershipFollowsTheUser(params)));
     this.$use(async (params, next) => next(aNameHasNoSpaceAtItsEnds(params)));
+    this.$use(async (params, next) => next(aHiddenCheckInIsOnNoList(params)));
   }
 
   async onModuleInit() {
@@ -134,7 +136,7 @@ export const CronLock = {
   OWED_WRITES: 920_018,
   /** The minute sweep of the batches a senior person forwarded and the introductions held for WhatsApp. See executive-onboarding/executive-onboarding.service.ts. */
   EXECUTIVE_ONBOARDING: 920_019,
-  /** The minute sweep of the standing instructions Fatima gave, and the hourly nudges that help her team. See team-loop/team-loop.service.ts. */
+  /** The minute sweep of the standing instructions Ebele gave, and the hourly nudges that help her team. See team-loop/team-loop.service.ts. */
   TEAM_LOOP: 920_020,
   TEAM_LOOP_NUDGES: 920_021,
 } as const;

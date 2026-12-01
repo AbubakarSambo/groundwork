@@ -4,7 +4,7 @@ import { DRAFT_READY_WHATSAPP, draftReadyEmail, finalEmail, progressFull, progre
 import { theGoAheadQuestionWaiting } from './team-introductions';
 
 /**
- * FATIMA ROUND 2, D4: the onboarding reply said "She does not need to register" about a new principal. Groundwork never works out somebody's gender from a name.
+ * EBELE ROUND 2, D4: the onboarding reply said "She does not need to register" about a new principal. Groundwork never works out somebody's gender from a name.
  * Every message in these places says the person's name, "you" or "they". Each message is rendered and read, and the one scan that matters is over what a person reads.
  */
 const GENDERED = /\b(she|he|her|hers|him|his|herself|himself)\b/i;

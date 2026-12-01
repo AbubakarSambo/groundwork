@@ -9,39 +9,40 @@ const day = (d: number) => new Date(NOW.getTime() - d * 86_400_000);
 describe('each principal has two standing jobs, made once', () => {
   it('creates both with the names the spec gives, a default year-end deadline, and her as the one who may act', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     const rows = o.tables.persistentJob.rows;
     expect(rows.map((r: any) => r.title)).toEqual(['2026 annual report and presentation', '2026 outstanding matters and 2027 carry-forward register']);
     expect(rows.map((r: any) => r.kind)).toEqual(['annual_report', 'outstanding_register']);
-    expect(rows[0]).toMatchObject({ state: 'collecting', authorisedActorUserId: 'u-fatima' });
+    expect(rows[0]).toMatchObject({ state: 'collecting', authorisedActorUserId: 'u-ebele' });
     expect((rows[0].deadline as Date).toISOString().slice(0, 10)).toBe('2026-12-31');
     expect(THE_TWO_JOBS(2026).map((j) => j.title)).toEqual(rows.map((r: any) => r.title));
   });
 
   it('asking for them again, or on the first question, makes no second copy', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
-    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
+    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
-    await o.says('u-fatima', 'What is outstanding?');
+    await o.says('u-ebele', 'What is outstanding?');
     jest.useRealTimers();
     expect(o.tables.persistentJob.rows).toHaveLength(2);
   });
 
-  it('is created on the first ask, with no form', async () => {
+  /* Changed 22 November 2026 (release test of 21 November, Ask #71): asking Ask, or letting somebody act for you, never makes the two standing jobs. Only an admin adding a senior person does (executive-onboarding/onboard-an-executive.ts), so a lead who names an assistant is never sent a year-end report. */
+  it('is never created by asking', async () => {
     const o = anOrganisationForAnExecutive(NOW);
     expect(o.tables.persistentJob.rows).toHaveLength(0);
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
-    await o.says('u-fatima', 'What needs my decision?');
+    await o.says('u-ebele', 'What needs my decision?');
     jest.useRealTimers();
-    expect(o.tables.persistentJob.rows).toHaveLength(2);
+    expect(o.tables.persistentJob.rows).toHaveLength(0);
   });
 });
 
 describe('a job is recomputed from the record, so a restart loses nothing', () => {
   it('records coverage by month, workstream and person, and says what to do next', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     expect(await advanceThePersistentJobs(o.prisma, NOW)).toBe(2);
     const [report, register] = o.tables.persistentJob.rows;
     expect(report.coverage.months).toMatchObject({ '2026-10': expect.any(Number), '2026-11': expect.any(Number) });
@@ -57,7 +58,7 @@ describe('a job is recomputed from the record, so a restart loses nothing', () =
 
   it('running it twice, or after a restart, changes nothing and moves no contact date', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     await advanceThePersistentJobs(o.prisma, NOW);
     const first = JSON.stringify(o.tables.persistentJob.rows.map((r: any) => ({ s: r.state, n: r.nextAction, c: r.coverage, m: r.lastMeaningfulContactAt })));
     /* A restart: nothing but the database survives. A later night, with nothing new. */
@@ -68,19 +69,19 @@ describe('a job is recomputed from the record, so a restart loses nothing', () =
 
   it('silence is not progress: with nothing arriving for days the job does not finish itself, and with nothing on the record at all it keeps collecting', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     for (let d = 0; d < 7; d += 1) await advanceThePersistentJobs(o.prisma, new Date(NOW.getTime() + d * 86_400_000));
     expect(o.tables.persistentJob.rows.every((r: any) => r.state === 'draft_ready')).toBe(true);
     const empty = anOrganisationForAnExecutive(NOW);
     for (const k of Object.keys(empty.tables)) if (/commitment|dependency|obligation|todo|request/i.test(k)) (empty.tables as any)[k].rows.length = 0;
-    await ensureThePrincipalsJobs(empty.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(empty.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     await advanceThePersistentJobs(empty.prisma, NOW);
     expect(empty.tables.persistentJob.rows.map((r: any) => [r.state, r.nextAction])).toEqual([['collecting', 'Wait for the first check-in or document, and ask nobody until then.'], ['collecting', 'Wait for the first check-in or document, and ask nobody until then.']]);
   });
 
   it('new evidence moves the last meaningful contact and the next action', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     await advanceThePersistentJobs(o.prisma, NOW);
     const before = new Date(o.tables.persistentJob.rows[1].lastMeaningfulContactAt).getTime();
     o.tables.groundCommitment.rows.push({ id: 'c-new', groundId: 'g-ministry', participantId: 'gp-amina', text: 'Book the ministry courtesy visit', action: 'Amina Yusuf books the ministry courtesy visit.', whenSaid: null, status: 'UNKNOWN', source: 'CHECK_IN', settledBy: null, settledAt: null, createdAt: new Date(NOW.getTime() + 86_400_000), updatedAt: new Date(NOW.getTime() + 86_400_000) });
@@ -90,7 +91,7 @@ describe('a job is recomputed from the record, so a restart loses nothing', () =
 
   it('one job failing does not stop the next', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-fatima', now: NOW });
+    await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     const jobs = o.tables.persistentJob.rows;
     let calls = 0;
     const real = o.tables.persistentJob.update;

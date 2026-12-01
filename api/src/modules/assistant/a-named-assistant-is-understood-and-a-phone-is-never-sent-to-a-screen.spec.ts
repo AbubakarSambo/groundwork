@@ -5,9 +5,9 @@ import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
 import { forSomeoneWithNoScreen, NOT_FOUND_IN_WHAT_YOU_SENT, NOT_SURE_WHAT_YOU_MEAN, NO_SCREEN_PROMPT } from './a-reply-for-someone-with-no-screen';
 
 /**
- * FATIMA ROUND 1, GROUPS A AND B (issues I-01, I-02 and I-07). Everything a person reads is printed.
+ * EBELE ROUND 1, GROUPS A AND B (issues I-01, I-02 and I-07). Everything a person reads is printed.
  *
- * I-07: "Zainab Musa zainab@fatima.test is my executive assistant. She can see what I see." was not understood, so the grant could not be made on WhatsApp.
+ * I-07: "Zainab Musa zainab@ebele.test is my executive assistant. She can see what I see." was not understood, so the grant could not be made on WhatsApp.
  * Now the model's reading (stood in for here by a reader that works out who is named and in what role) points at the existing say-back, and only her own
  * yes, in any words that mean yes, writes the grant. I-01: where Ask does not know what was meant, a phone chat is never sent to a screen.
  */
@@ -52,7 +52,7 @@ describe('naming her executive assistant in her own words is understood, said ba
   it.each(ASSISTANT_SAID)('%s', async (said) => {
     const o = anOrganisationForAnExecutive(NOW);
     (o.assistant as any).engine = theModelAsAPersonWould();
-    const back = await o.says('u-fatima', said);
+    const back = await o.says('u-ebele', said);
     console.log(`SHE SAYS "${said}" AND READS\n${back}`);
     expect(back).toContain('I will let Amina Yusuf act for you.');
     expect(back).toMatch(/Shall I do that\?$/);
@@ -62,8 +62,8 @@ describe('naming her executive assistant in her own words is understood, said ba
   it.each(YES_IN_ANY_WORDS)('her yes, "%s", gives the right, and nothing else does', async (yes) => {
     const o = anOrganisationForAnExecutive(NOW);
     (o.assistant as any).engine = theModelAsAPersonWould();
-    await o.says('u-fatima', 'Amina Yusuf amina@example.com is my executive assistant. She can see what I see.');
-    const back = await o.says('u-fatima', yes);
+    await o.says('u-ebele', 'Amina Yusuf amina@example.com is my executive assistant. She can see what I see.');
+    const back = await o.says('u-ebele', yes);
     console.log(`SHE SAYS "${yes}" AND READS\n${back}`);
     expect(back).toBe('Done. Amina Yusuf can now act for you. To end it, tell me that Amina Yusuf can no longer act for you.');
     expect(o.tables.delegate.rows).toHaveLength(1);
@@ -73,9 +73,9 @@ describe('naming her executive assistant in her own words is understood, said ba
     for (const said of ['Yes, but only for the outstanding list.', 'Who will see it?', 'No thank you.', 'Not yet.']) {
       const o = anOrganisationForAnExecutive(NOW);
       (o.assistant as any).engine = theModelAsAPersonWould();
-      await o.says('u-fatima', 'Amina Yusuf amina@example.com is my executive assistant. She can see what I see.');
+      await o.says('u-ebele', 'Amina Yusuf amina@example.com is my executive assistant. She can see what I see.');
       /* The words are then answered as themselves; the small test organisation has no documents to answer from, so that step may throw. Only the grant matters here. */
-      await o.says('u-fatima', said).catch(() => null);
+      await o.says('u-ebele', said).catch(() => null);
       expect(o.tables.delegate.rows).toHaveLength(0);
     }
   });
@@ -90,8 +90,8 @@ describe('naming her executive assistant in her own words is understood, said ba
 
   it('with the model off, the words the rules know still work, exactly as before', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    expect(await o.says('u-fatima', 'My EA is Amina Yusuf, Amina can do things for me.')).toContain('I will let Amina Yusuf act for you.');
-    expect(await o.says('u-fatima', 'yes')).toBe('Done. Amina Yusuf can now act for you. To end it, tell me that Amina Yusuf can no longer act for you.');
+    expect(await o.says('u-ebele', 'My EA is Amina Yusuf, Amina can do things for me.')).toContain('I will let Amina Yusuf act for you.');
+    expect(await o.says('u-ebele', 'yes')).toBe('Done. Amina Yusuf can now act for you. To end it, tell me that Amina Yusuf can no longer act for you.');
   });
 });
 

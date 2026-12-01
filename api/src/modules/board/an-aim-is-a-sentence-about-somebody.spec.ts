@@ -1,7 +1,7 @@
 import { PartyType } from '@prisma/client';
 import { boardAs, person } from './the-switchboards-sections-harness';
 import { theJourneySoFar } from './a-measure-that-goes-down-is-still-going-well';
-import { theNumbersPeopleCanRead, aboutTheSpeaker } from './an-aim-is-a-sentence-about-somebody';
+import { theNumbersPeopleCanRead, aboutTheSpeaker, anAimAsASentence, aThingToDoIsWhatItCounts } from './an-aim-is-a-sentence-about-somebody';
 
 /**
  * THE NAME OF EVERY AIM, AS EACH PERSON READS IT ON THE BOARD (review of 1 October 2026, row 113).
@@ -185,5 +185,66 @@ describe('a name with no verb, and "my" in the lead\'s own line, as each reader 
       'The team is keeping spending on field visits to no more than 180,000.',
       'Bisi Adeyemi needs the team to stop missing documents.',
     ]);
+  });
+});
+
+/* DROP ACCESS RE-READ, 22 NOVEMBER 2026: the number was said twice and the doing word kept, "Brian Otieno is aiming for 4 Activate 4 Drop Access points per week." */
+describe('a thing to do is what it counts, whatever the doing word', () => {
+  it('reads "Activate 4 Drop Access points per week" as the 4 points, said once', () => {
+    expect(anAimAsASentence('Activate 4 Drop Access points per week', { speaker: 'Wairimu', holder: 'Brian Otieno', target: 4 })).toBe('Brian Otieno is aiming for 4 Drop Access points per week.');
+    expect(anAimAsASentence('Sell 8 freezers per week', { speaker: 'Wairimu', holder: 'Brian Otieno', target: 8 })).toBe('Brian Otieno is aiming for 8 freezers per week.');
+  });
+  it('keeps a word that says how big the number is, and a currency in capitals', () => {
+    expect(aThingToDoIsWhatItCounts('Over 5 complaints')).toBe('Over 5 complaints');
+    expect(aThingToDoIsWhatItCounts('KES 600,000 in sales')).toBe('KES 600,000 in sales');
+    expect(aThingToDoIsWhatItCounts('Bring in 5 new clients')).toBe('5 new clients');
+  });
+});
+
+/* FINAL TEST, 22 NOVEMBER 2026: "The team is aiming for 4 each agent activates 4 points a week." A sentence that says its own number is
+   the sentence, whatever its verb, for every reader. */
+describe('a sentence that says its own number is kept, whatever its verb', () => {
+  const said = (name: string, target: number, holder: string | null = null) => anAimAsASentence(name, { speaker: 'Pat Lead', holder, target });
+  it('keeps a full sentence with a verb in no list', () => {
+    expect(said('Each agent activates 4 points a week.', 4)).toBe('Each agent activates 4 points a week.');
+    expect(said('Each of the four regions lands 50 new accounts.', 50)).toBe('Each of the four regions lands 50 new accounts.');
+    expect(said('The teams hit a total revenue target of 12 million for the quarter.', 12_000_000)).toBe('The teams hit a total revenue target of 12 million for the quarter.');
+  });
+  it('still gives a name that only says what is counted its holder and its number', () => {
+    expect(said('Spending on field visits.', 180_000)).toBe('The team is aiming for 180,000 spending on field visits.');
+    expect(said('10,000 units', 10_000)).toBe('The team is aiming for 10,000 units.');
+    expect(said('Activate 4 points a week', 4, 'Brian Otieno')).toBe('Brian Otieno is aiming for 4 points a week.');
+    expect(aThingToDoIsWhatItCounts('Open 10 new leads weekly')).toBe('10 new leads weekly');
+    expect(aThingToDoIsWhatItCounts('Sell 8 freezers per week.')).toBe('8 freezers per week.');
+  });
+});
+
+/* RE-TEST, 22 NOVEMBER 2026 EVENING: the new lead's board read "The team is aiming for three teams will achieve a combined revenue of 12
+   million for the period." The "The" before "three" was cut as if it were a doing word. Every name the set-ups of that run stored, as each
+   reader's board says it (the board's withNames only swaps labels, and none of these holds a label). */
+describe('an aim already written as a sentence reads as itself', () => {
+  const said = (name: string, target: number | null, holder: string | null = null) => anAimAsASentence(name, { speaker: 'Pat Lead', holder, target });
+  it('keeps "The three teams will achieve ..." whole', () => {
+    expect(said('The three teams will achieve a combined revenue of 12 million for the period.', 12_000_000))
+      .toBe('The three teams will achieve a combined revenue of 12 million for the period.');
+    expect(aThingToDoIsWhatItCounts('The three teams will achieve a combined revenue of 12 million for the period.'))
+      .toBe('The three teams will achieve a combined revenue of 12 million for the period.');
+  });
+  it('keeps every other sentence the set-ups stored that day', () => {
+    for (const [name, n] of [
+      ['The team is aiming for 50 new accounts per region in Q1.', 50],
+      ['The team makes all deliveries within 2 days.', 2],
+      ['The team keeps the cost per drop under 850.', 850],
+      ['The team is aiming to reach 10,000 farmers in 3 counties this year.', 10_000],
+      ['The team will pick two markets to enter next quarter.', 2],
+      ['The team aims to hit 1 million in revenue.', 1_000_000],
+    ] as Array<[string, number]>) expect(said(name, n)).toBe(name);
+  });
+  it('still cuts a doing word whose rest is only the thing counted', () => {
+    expect(aThingToDoIsWhatItCounts('Sell 8 freezers per week')).toBe('8 freezers per week');
+    expect(aThingToDoIsWhatItCounts('Activate 4 Drop Access points per week')).toBe('4 Drop Access points per week');
+    expect(said('Activate 4 points a week', 4, 'Brian Otieno')).toBe('Brian Otieno is aiming for 4 points a week.');
+    expect(aThingToDoIsWhatItCounts('Open 10 new leads weekly')).toBe('10 new leads weekly');
+    expect(aThingToDoIsWhatItCounts('Sell 8 freezers per week.')).toBe('8 freezers per week.');
   });
 });

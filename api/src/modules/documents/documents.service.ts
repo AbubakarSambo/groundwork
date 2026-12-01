@@ -3,7 +3,7 @@ import { theNumberAsWritten, theSameWords } from '../grounds/a-dump-is-many-thin
 import { theFigureAsWritten } from './a-number-keeps-its-unit';
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { PDFParse } = require('pdf-parse') as { PDFParse: new (opts: { data: Buffer }) => { getText: () => Promise<{ text: string }>; destroy: () => Promise<void> } };
+const { PDFParse } = require('pdf-parse') as { PDFParse: new (opts: { data: Buffer }) => { getText: () => Promise<{ text: string; total?: number }>; destroy: () => Promise<void> } };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const mammoth = require('mammoth') as { extractRawText: (opts: { buffer: Buffer }) => Promise<{ value: string }> };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -19,7 +19,8 @@ import { ConversationService } from '../conversation/conversation.service';
 import { originFromTheFile, looksGeneratedByAModel, type DocumentOrigin } from './what-kind-of-thing-a-document-is';
 import { DOCUMENT_ORIGIN_PROMPT, DOCUMENT_ORIGIN_SCHEMA, DESCRIPTION_CHECK_PROMPT, DESCRIPTION_CHECK_SCHEMA } from '../conversation/prompt-library';
 import { CheckInStatus, DocumentVisibility, RecordEntryType } from '@prisma/client';
-import { slidesInOrder, textFromOneSlide, deckToText } from './slides-are-mostly-headings';
+import { textFromOneSlide, deckToText } from './slides-are-mostly-headings';
+import { slidesOfADeck } from './a-file-as-cells';
 import { looksLikeAConversation, THE_ASSUMPTION_WHEN_UPLOADING } from './a-conversation-belongs-to-the-people-in-it';
 import { aReceiptOrAnInvoice } from './a-receipt-is-not-a-conversation';
 import { weCouldNotReadIt } from './a-document-we-could-not-read-is-not-a-source';
@@ -32,9 +33,11 @@ import {
 } from '../alignment/the-agreement-arrives-as-a-document';
 import { assertInviteLinkStillOpens } from '../participants/an-invite-link-still-opens';
 import {
-  WHAT_A_DOCUMENT_HOLDS_PROMPT, WHAT_A_DOCUMENT_HOLDS_SCHEMA, MOST_OF_A_DOCUMENT_WE_READ,
+  WHAT_A_DOCUMENT_HOLDS_PROMPT, WHAT_A_DOCUMENT_HOLDS_SCHEMA,
   theContextWeHave, theDocumentLine, BANK_DETAILS_LEFT_OUT, whoThisNameIs, theNameWeUseFor, aSentence, type WhatADocumentHolds, type WhatLanded,
 } from './what-a-document-holds';
+import { whatADocumentSays, notReadWholeYet, readTheWholeOfIt, whileItIsRead, inTurn, type ADocumentsText } from './what-a-document-says';
+import { MOST_A_FILE_MAY_WEIGH, A_FILE_TOO_LARGE } from '../../common/the-most-a-file-may-weigh';
 
 const ALLOWED_MIME = [
   'application/pdf',
@@ -65,7 +68,8 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'] as const;
-const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+/** Pages of a scan read by sight in one call: what one answer holds whole, with room to spare. */
+const PAGES_READ_BY_SIGHT_AT_ONCE = 8;
 
 /**
  * WHAT A BROWSER CALLS A FILE IS NOT WHAT THE FILE IS.
@@ -95,11 +99,19 @@ function isPlainTextMime(mime: string): boolean {
   return TEXT_EXTRACTABLE.includes(mime) || mime.startsWith('text/');
 }
 
-const ASSESSMENT_PROMPT = `You are Groundwork, reviewing a document a party just uploaded to add context to their record.
+/*
+ * WHAT A DOCUMENT IS, NEVER WHO ADDED IT (release test, 22 November 2026, evening, bug 16). Amani, a sales rep, added Mama Njeri Duka's
+ * signed order form in her check-in, and the card read "It looks like you run a shop called Mama Njeri Duka in Kilimani" and "We will use
+ * this to verify your trading address". The model was told only that "a party" uploaded it "to their record", so it read the person who
+ * added it as the business on it, and it was asked what Groundwork will do without being told what Groundwork does, so it made that up.
+ */
+const ASSESSMENT_PROMPT = `You are Groundwork. A person on a team just added this document, often in their check-in, as context or as proof for their work. You speak to that person as "you".
+
+A document is often about somebody else: a customer, a client, a supplier or another business. Never take the person who added it to be the business, shop or person the document names, and never say "you run" or "your business" about what it names.
 
 Read the document content below and produce a short assessment in two parts:
-1. "suggests": 2-4 bullet points on what this document suggests or reveals - concrete things it tells us, not a summary of its contents. Each bullet is one plain sentence.
-2. "willDo": 1-3 bullet points on what Groundwork will do with this document - e.g. "hold this as evidence for the standards you described", "use this to check what the guide actually says", "keep this on record as the source for X". Be concrete and specific to this document, not generic.
+1. "suggests": 2-4 points. The first says what the document is and who it is from or about, for example "This is a signed order from Juja Hardware for 30 water dispensers.". The rest say the concrete things it shows, not a summary of its contents. Each point is one plain sentence.
+2. "willDo": 1-3 points on what Groundwork will do with it, only from what Groundwork does with a document: keep it on record beside what you said, check what you said against it, and, where it is an order, a payment or a quote, keep it as proof for the sale or the work it is about. Never say it will do anything else, such as verify an address or a relationship.
 
 Rules: no verdicts on the document's quality. No dashes of any kind. Straight quotes only. If the document is empty, unreadable, or irrelevant, say so plainly in "suggests" and leave "willDo" as a single item explaining nothing further will be done with it.`;
 
@@ -241,8 +253,10 @@ export class DocumentsService {
     } catch {
       throw new BadRequestException('That presentation could not be opened. If it is an older .ppt, save it as .pptx and try again.');
     }
+    /* In the order the deck shows them (presentation.xml), numbered by that order, so "Slide 4" is the fourth slide a person sees even after
+       slides were moved (Halden brief, change 1: a change is cited by its slide). */
     const slides = await Promise.all(
-      slidesInOrder(Object.keys(zip.files)).map(async ({ name, number }) => ({
+      (await slidesOfADeck(zip)).map(async ({ name, number }) => ({
         number,
         text: textFromOneSlide((await zip.file(name)!.async('string')) ?? ''),
       })),
@@ -259,7 +273,9 @@ export class DocumentsService {
     if (!file?.buffer?.length) throw new BadRequestException('Choose a file to add.');
     const text = (await this.extractContent(file)).trim();
     if (!text) throw new BadRequestException('Nothing could be read from that file. Paste the text instead.');
-    return { name: file.originalname, text: text.slice(0, 40_000) };
+    /* A long file is read whole here, while they wait, because nothing is kept to read it later (what-a-document-says). */
+    const whole = await readTheWholeOfIt(this.anthropic, text, file.originalname).catch(() => null);
+    return { name: file.originalname, text: whatADocumentSays({ content: text, synthesis: whole }) };
   }
 
   /**
@@ -304,9 +320,10 @@ export class DocumentsService {
        * was not a PDF threw "Invalid PDF structure" out of the parser, and the person read "Something went wrong on our side".
        */
       let text: string;
+      let pages = 0;
       try {
         const parser = new PDFParse({ data: file.buffer });
-        text = await parser.getText().then((r) => r.text?.trim() ?? '').finally(() => parser.destroy());
+        text = await parser.getText().then((r) => { pages = Number(r.total ?? 0); return r.text?.trim() ?? ''; }).finally(() => parser.destroy());
       } catch {
         throw new BadRequestException(A_PDF_WE_CANNOT_OPEN);
       }
@@ -315,7 +332,7 @@ export class DocumentsService {
          vision fallback never ran. Substance, not presence, decides. */
       if (this.hasSubstance(text)) return text;
       this.lastPdfWasAScan = true;
-      return this.mediaToText(file.buffer, 'application/pdf', file.originalname);
+      return this.mediaToText(file.buffer, 'application/pdf', file.originalname, pages);
     }
     if (file.mimetype === DOCX_MIME) {
       const result = await mammoth.extractRawText({ buffer: file.buffer });
@@ -349,8 +366,9 @@ export class DocumentsService {
    * A document with no terms in it is the common case even here - a covering email, a schedule of
    * figures, a signed page. `theTermsInIt` returns nothing and nothing is written.
    */
-  private async readTheAgreementInIt(groundId: string, content: string) {
-    if (!content?.trim()) return;
+  private async readTheAgreementInIt(groundId: string, doc: ADocumentsText) {
+    const content = String(doc.content ?? '');
+    if (!content.trim()) return;
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
       select: { scenario: true, organizationId: true, label: true },
@@ -359,7 +377,7 @@ export class DocumentsService {
 
     const said = await this.anthropic.extract<{ terms?: unknown }>(
       TERMS_IN_A_DOCUMENT_PROMPT,
-      [{ role: 'user', content: content.slice(0, 60_000) }],
+      [{ role: 'user', content: whatADocumentSays(doc) }],
       TERMS_IN_A_DOCUMENT_SCHEMA as any,
     );
     const terms = theTermsInIt(said ?? null, content);
@@ -371,12 +389,12 @@ export class DocumentsService {
     this.logger?.log?.(`Read ${out.wrote} term(s) from a document on ${groundId}${out.why ? ` (${out.why})` : ''}.`);
   }
 
-  private async assessDocument(content: string, fileName: string): Promise<{ suggests: string[]; willDo: string[] } | null> {
+  private async assessDocument(content: string, fileName: string, synthesis: string | null = null): Promise<{ suggests: string[]; willDo: string[] } | null> {
     if (weCouldNotReadIt(content)) return null;
     try {
       const result = await this.anthropic.extract<{ suggests: string[]; willDo: string[] }>(
         ASSESSMENT_PROMPT,
-        [{ role: 'user', content: `Document: "${fileName}"\n\n${content.slice(0, 12000)}` }],
+        [{ role: 'user', content: `Document: "${fileName}"\n\n${whatADocumentSays({ content, synthesis })}` }],
         ASSESSMENT_TOOL,
       );
       if (!result?.suggests?.length) return null;
@@ -408,7 +426,7 @@ export class DocumentsService {
   /** What every upload refuses before reading: no file, too large, or a kind of file nothing here can open. */
   private refuseWhatCannotBeRead(file: Express.Multer.File): void {
     if (!file) throw new BadRequestException('No file came through, so choose a file and try again.');
-    if (file.size > MAX_BYTES) throw new BadRequestException('That file is larger than 10 MB, so choose a smaller one.');
+    if (file.size > MOST_A_FILE_MAY_WEIGH) throw new BadRequestException(A_FILE_TOO_LARGE);
     const browserWasNoHelp = UNHELPFUL_MIMES.includes(file.mimetype ?? '');
     const readableByName = browserWasNoHelp && looksLikeTextFromItsName(file.originalname);
     if (!ALLOWED_MIME.includes(file.mimetype) && !isPlainTextMime(file.mimetype) && !readableByName) {
@@ -494,6 +512,18 @@ export class DocumentsService {
      *
      * Timed, because "it feels slow" is not a measurement and neither is "it feels faster".
      */
+    /*
+     * THE SAME FILE TWICE IS ONE FILE (Ebele's Halden office, 23 November 2026). Chinedu sent the May demurrage tracker twice and Ibrahim the
+     * March report twice; each was filed again and read back as new, so a month could be counted twice. The same words from the same person on
+     * the same check-in are the copy already kept: nothing is stored again, and the caller is told so (`alreadyHad`, with the day it came).
+     */
+    if (content.trim()) {
+      const same = await Promise.resolve().then(() => this.prisma.groundDocument.findFirst({
+        where: { groundId, participantId: participant.id, content },
+        select: { id: true, fileName: true, mimeType: true, createdAt: true, assessment: true, uploaderNote: true, visibility: true, participantId: true, holds: true, content: true },
+      })).catch(() => null);
+      if (same && (same as any).content === content) { const { content: _kept, ...shape } = same as any; return { ...shape, alreadyHad: true, firstSentAt: same.createdAt }; }
+    }
     /* The only one that is cheap and decides a column the row is created with. */
     const origin = await this.decideOrigin(file, content, isConversation);
 
@@ -531,8 +561,7 @@ export class DocumentsService {
      * Fire-and-forget, like the claims extraction below and for the same reason: a failure here
      * must never be why somebody could not attach a file.
      */
-    this.readTheAgreementInIt(groundId, content).catch((err) =>
-      this.logger?.warn?.(`Could not read the agreement in ${doc.fileName}: ${err?.message}`));
+    /* Read after the person is answered, from the whole of it: see readTheRestOfIt. */
 
     /*
      * AND WHATEVER NUMBERS IT HOLDS, READ ONCE, HERE, WHATEVER PAGE IT WAS ATTACHED ON. See
@@ -554,11 +583,11 @@ export class DocumentsService {
     /*
      * PROOF ADDED IN A CHECK-IN, FILED ON ITS ITEM (Release 1B, pull request 2 of 3). Only a file added in a check-in (the web
      * check-in says so; a file sent on WhatsApp during one is), only while the organisation's Release 1B switch is on, and from
-     * the words just taken out of it, with no model call. Awaited, so the check-in's next turn can say where it was filed; a
+     * the words just taken out of it: on one of her own items, which the model reads from them. Awaited, so the check-in's next turn can say where it was filed; a
      * failure here is never why somebody could not attach a file. See proof-filed-on-its-item.ts.
      */
     const filed = (opts.fromTheCheckIn || opts.sharedWithTheCheckIn)
-      ? await fileTheProofOnItsItem(this.prisma as any, { id: doc.id, groundId, participantId: participant.id, fileName: doc.fileName, mimeType: doc.mimeType, uploaderNote: (doc as any).uploaderNote ?? null, content })
+      ? await fileTheProofOnItsItem(this.prisma as any, this.anthropic, { id: doc.id, groundId, participantId: participant.id, fileName: doc.fileName, mimeType: doc.mimeType, uploaderNote: (doc as any).uploaderNote ?? null, content })
         .catch((err: any) => { this.logger?.warn?.(`Could not file ${doc.fileName} as evidence: ${err?.message}`); return null; })
       : null;
 
@@ -606,9 +635,21 @@ export class DocumentsService {
    */
   private async readTheRestOfIt(docId: string, groundId: string, participantId: string, content: string, fileName: string) {
     const startedAt = Date.now();
+    /*
+     * A LONG DOCUMENT IS READ WHOLE FIRST (22 November 2026), in parts, and kept once on the row, so the card, what it holds and the
+     * terms in it are read from all of it and every later reader reads the same reading (what-a-document-says). A document that fits one
+     * read skips this and costs nothing.
+     */
+    const synthesis = await whileItIsRead(docId, readTheWholeOfIt(this.anthropic, content, fileName)
+      .catch((err: any) => { this.logger?.warn?.(`Could not read the whole of ${fileName}: ${err?.message}`); return null; }));
+    if (synthesis) {
+      await this.prisma.groundDocument.update({ where: { id: docId }, data: { synthesis } as any })
+        .catch((err: any) => this.logger?.warn?.(`Could not keep the reading of ${fileName}: ${err?.message}`));
+    }
     const [assessment] = await Promise.all([
-      this.assessDocument(content, fileName).catch((err: any) => { this.logger?.warn?.(`Could not assess ${fileName}: ${err?.message}`); return null; }),
-      this.whatItHolds(docId, groundId, participantId, content, fileName).catch((err: any) => { this.logger?.warn?.(`Could not read what ${fileName} holds: ${err?.message}`); return null; }),
+      this.assessDocument(content, fileName, synthesis).catch((err: any) => { this.logger?.warn?.(`Could not assess ${fileName}: ${err?.message}`); return null; }),
+      this.whatItHolds(docId, groundId, participantId, content, fileName, synthesis).catch((err: any) => { this.logger?.warn?.(`Could not read what ${fileName} holds: ${err?.message}`); return null; }),
+      this.readTheAgreementInIt(groundId, { content, synthesis }).catch((err: any) => { this.logger?.warn?.(`Could not read the agreement in ${fileName}: ${err?.message}`); }),
     ]);
     if (assessment) {
       await this.prisma.groundDocument.update({ where: { id: docId }, data: { assessment: assessment as any } })
@@ -644,6 +685,7 @@ export class DocumentsService {
     participantId: string,
     content: string,
     fileName: string,
+    synthesis: string | null = null,
   ): Promise<WhatLanded | null> {
     if (!content?.trim()) return null;
     const ground = await this.prisma.ground.findUnique({
@@ -662,7 +704,7 @@ export class DocumentsService {
 
     const read = await this.anthropic.extract<WhatADocumentHolds>(
       WHAT_A_DOCUMENT_HOLDS_PROMPT,
-      [{ role: 'user', content: `Document: "${fileName}"\n\n${content.slice(0, MOST_OF_A_DOCUMENT_WE_READ)}` }],
+      [{ role: 'user', content: `Document: "${fileName}"\n\n${whatADocumentSays({ content, synthesis })}` }],
       WHAT_A_DOCUMENT_HOLDS_SCHEMA as any,
     );
     if (!read) return null;
@@ -744,8 +786,8 @@ export class DocumentsService {
       ...(Object.values(HIDDEN).some((h) => content.includes(h)) ? [{ ...BANK_DETAILS_LEFT_OUT }] : []),
       ...notTheirsToSet.map((name) => ({ what: `The numbers for ${name}`, why: 'Only the lead can set a number for someone else.' })),
       ...(notAMembersToSet ? [{ what: 'Targets for everyone in this check-in', why: 'Only the lead sets a target for everyone. The numbers stay in your file as your own evidence, in your words.' }] : []),
-      ...(content.length > MOST_OF_A_DOCUMENT_WE_READ
-        ? [{ what: 'The rest of the document', why: 'It is too long to read in full, so only the first part was read.' }]
+      ...(notReadWholeYet({ content, synthesis })
+        ? [{ what: 'The rest of the document', why: 'It is too long to read in one go and the rest of it could not be read, so only the first part was read.' }]
         : []),
     ];
     const read0: WhatLanded = {
@@ -866,7 +908,7 @@ export class DocumentsService {
        copies. Too short to judge is typed unless the text itself carries the tells. */
     if (content.trim().length < 400) return cheap ? 'generated' : 'typed';
     try {
-      const read = await this.anthropic.extract<{ origin: DocumentOrigin; because: string }>(DOCUMENT_ORIGIN_PROMPT, [{ role: 'user', content: content.slice(0, 6000) }], DOCUMENT_ORIGIN_SCHEMA);
+      const read = await this.anthropic.extract<{ origin: DocumentOrigin; because: string }>(DOCUMENT_ORIGIN_PROMPT, [{ role: 'user', content: whatADocumentSays({ content }) }], DOCUMENT_ORIGIN_SCHEMA);
       if (read?.origin === 'generated' || cheap) return 'generated';
       if (read?.origin === 'pasted') return 'pasted';
     } catch (err: any) {
@@ -884,12 +926,12 @@ export class DocumentsService {
   async checkDescription(docId: string): Promise<{ matches: boolean; reads: string } | null> {
     /* Not a card read: this feeds the check, not a list, so it selects the name under its own key rather than
        as `fileName`, which the-list-carries-what-was-read.spec treats as a card read. */
-    const doc = await this.prisma.groundDocument.findUnique({ where: { id: docId }, select: { id: true, content: true, uploaderNote: true, fileName: true, assessment: true } });
+    const doc = await this.prisma.groundDocument.findUnique({ where: { id: docId }, select: { id: true, content: true, synthesis: true, uploaderNote: true, fileName: true, assessment: true } as any }) as any;
     if (!doc?.uploaderNote?.trim() || weCouldNotReadIt(doc.content)) return null;
     try {
       const read = await this.anthropic.extract<{ matches: boolean; reads: string }>(
         DESCRIPTION_CHECK_PROMPT,
-        [{ role: 'user', content: `THEY SAID IT IS: ${doc.uploaderNote.trim()}\n\nFILE "${doc.fileName}":\n${doc.content.slice(0, 8000)}` }],
+        [{ role: 'user', content: `THEY SAID IT IS: ${doc.uploaderNote.trim()}\n\nFILE "${doc.fileName}":\n${whatADocumentSays(doc)}` }],
         DESCRIPTION_CHECK_SCHEMA,
       );
       if (!read || typeof read.matches !== 'boolean') return null;
@@ -905,15 +947,32 @@ export class DocumentsService {
     }
   }
 
-  private async mediaToText(buffer: Buffer, mimeType: string, fileName: string): Promise<string> {
+  /*
+   * A SCAN IS READ IN PAGE BATCHES (22 November 2026). A scanned PDF went to the model in one call, and one call's answer holds about ten
+   * to fifteen pages, so a long scan came back as its first pages and nothing said the rest was gone. A scan with more pages than one
+   * batch is read a batch of pages at a time, in order, and a batch that could not be read is named in the text rather than dropped.
+   */
+  private async mediaToText(buffer: Buffer, mimeType: string, fileName: string, pages = 0): Promise<string> {
     try {
       const base64 = buffer.toString('base64');
-      const text = await this.anthropic.respondWithMedia(
+      const read = (prompt: string) => this.anthropic.respondWithMedia(
         'You are extracting readable content from an uploaded file for a workplace record.',
-        'Transcribe all text visible in this file. For a chart, diagram, spreadsheet, or slide, describe the key data points, labels, and values. For a photo with no text or data, say so briefly. Do not summarize. Transcribe faithfully.',
+        prompt,
         { mimeType, base64 },
       );
-      return text || `[Attached: ${fileName} - contained no readable text or data.]`;
+      const TRANSCRIBE = 'Transcribe all text visible in this file. For a chart, diagram, spreadsheet, or slide, describe the key data points, labels, and values. For a photo with no text or data, say so briefly. Do not summarize. Transcribe faithfully.';
+      if (pages <= PAGES_READ_BY_SIGHT_AT_ONCE) {
+        const text = await read(TRANSCRIBE);
+        return text || `[Attached: ${fileName} - contained no readable text or data.]`;
+      }
+      const batches: [number, number][] = [];
+      for (let from = 1; from <= pages; from += PAGES_READ_BY_SIGHT_AT_ONCE) batches.push([from, Math.min(pages, from + PAGES_READ_BY_SIGHT_AT_ONCE - 1)]);
+      let read0 = 0;
+      const said = await inTurn(batches, 4, ([from, to]) => read(`${TRANSCRIBE}\n\nThis file has ${pages} pages. Transcribe pages ${from} to ${to} only, in order, and start each page with "-- Page N --".`)
+        .then((t) => { read0++; return t; })
+        .catch(() => `-- Pages ${from} to ${to} could not be read, so what they say is not here. --`));
+      if (!read0) return `[Attached: ${fileName} - could not be processed.]`;
+      return said.join('\n\n');
     } catch (err: any) {
       this.logger.warn(`Media extraction failed for ${fileName}: ${err?.message}`);
       return `[Attached: ${fileName} - could not be processed.]`;
@@ -976,7 +1035,7 @@ export class DocumentsService {
   /** Upload a document from a pre-auth participant identified by invite token. */
   async uploadByInviteToken(token: string, file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file came through, so choose a file and try again.');
-    if (file.size > MAX_BYTES) throw new BadRequestException('That file is larger than 10 MB, so choose a smaller one.');
+    if (file.size > MOST_A_FILE_MAY_WEIGH) throw new BadRequestException(A_FILE_TOO_LARGE);
     if (!ALLOWED_MIME.includes(file.mimetype) && !isPlainTextMime(file.mimetype)) {
       throw new BadRequestException('Unsupported file type. Accepted: PDF, TXT, CSV, HTML, code/text, DOCX, XLSX, JPEG, PNG, HEIC.');
     }

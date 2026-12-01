@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { mayOpenPeople } from '@/lib/who-may-open-people'
 import { PageCrash } from '@/components/gw/PageCrash'
 import EveryReportSideBySide from '@/pages/preview/EveryReportSideBySide'
 import { Release4Boards } from '@/pages/preview/Release4Boards'
 import { ScenarioBoards } from '@/pages/preview/ScenarioBoards'
 import PartsSamplePage from '@/pages/dev/PartsSamplePage'
 import ConversationPreviewPage from '@/pages/dev/ConversationPreviewPage'
+import DesignSystemPage from '@/pages/dev/DesignSystemPage'
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, Link } from 'react-router-dom'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { queryClient } from '@/lib/queryClient'
@@ -12,6 +14,7 @@ import { Toaster } from 'sonner'
 import { useAuthStore } from '@/stores/auth'
 import { MARKETING_URL, OUR_OWN_ROOT } from '@/lib/marketing'
 import { useSessionTimeout } from '@/lib/useSessionTimeout'
+import { readTheSwitchFromTheAddress, applyTheDesignPass } from '@/lib/the-design-pass'
 import { useWhoTheServerSaysYouAre } from '@/lib/who-the-server-says-you-are'
 import { AuthPage } from '@/pages/auth/AuthPage'
 import { SignOutPage } from '@/pages/auth/SignOutPage'
@@ -243,7 +246,12 @@ function RequirePlatformAdmin({ children }: { children: JSX.Element }) {
 /* The two doors. Each reads the one field that decides it, and nothing else. */
 function MayOpenCheckIns({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore()
-  return <ADoorYouCannotOpen may={user?.mayOpenCheckIns !== false} what="open a check-in">{children}</ADoorYouCannotOpen>
+  return <ADoorYouCannotOpen may={user?.mayOpenCheckIns !== false} what="open a check-in" because={user?.whyYouCannotOpenCheckIns}>{children}</ADoorYouCannotOpen>
+}
+
+function WhoMayAddPeople({ children }: { children: React.ReactNode }) {
+  const { user } = useAuthStore()
+  return <ADoorYouCannotOpen may={mayOpenPeople(user)} what="open People">{children}</ADoorYouCannotOpen>
 }
 
 function AdminsOnly({ children, what = 'add people to your organisation' }: { children: React.ReactNode; what?: 'add people to your organisation' | 'connect your systems' | 'connect your organisation’s WhatsApp number' | 'open People' }) {
@@ -468,6 +476,16 @@ export function HomeOrChooseAnOrganisation({ home = 'list' }: { home?: 'today' |
   return <Navigate to={`/today${search}`} replace />
 }
 
+/** The design pass follows every page change: `?design=on|off` on any address, and never on a board (lib/the-design-pass.ts). */
+function TheDesignPassFollowsThePage() {
+  const { pathname, search } = useLocation()
+  useEffect(() => {
+    readTheSwitchFromTheAddress(search)
+    applyTheDesignPass(pathname)
+  }, [pathname, search])
+  return null
+}
+
 function SessionGuard({ children }: { children: React.ReactNode }) {
   useSessionTimeout()
   /* The stored user is a copy from sign-in day; ask the server what is true now. */
@@ -479,6 +497,7 @@ export default function App() {
   return (
     <QueryClientProvider client={qc}>
       <BrowserRouter>
+        <TheDesignPassFollowsThePage />
         <SessionGuard>
           {/* First in the document, so it is the first thing a keyboard reaches. It was inside the
               shell, behind the help button, which made it the second stop and therefore useless. */}
@@ -584,7 +603,7 @@ export default function App() {
             {/* The Company page (D2, U.15) and its context: what each reader is given is the server's. */}
             <Route path="/company" element={<RequireOrgSetup><CompanyPage /></RequireOrgSetup>} />
             {/* Company context is part of the Desk now (S7): an old link lands on the Desk. */}
-            <Route path="/company/context" element={<Navigate to="/company" replace />} />
+            <Route path="/company/context" element={<Navigate to="/company#goals" replace />} />
             {/* THE SUITES PAGE (E, U.17). What each reader is given is the server's (GET /suites). */}
             <Route path="/settings/suites" element={<RequireOrgSetup><SuitesPage /></RequireOrgSetup>} />
             {/* Release 4: the template library (B1, #/templates). */}
@@ -665,6 +684,11 @@ export default function App() {
               shared parts with fixed words instead. See ConversationPreviewPage.tsx.
             */}
             {import.meta.env.DEV && <Route path="/dev/conversation" element={<ConversationPreviewPage />} />}
+            {/*
+              THE DESIGN SYSTEM'S LIVING REFERENCE (Hafsah, 23 November 2026), development only - same guard
+              as /dev/parts. Every building block, drawn as a rebuilt page draws it, to build each journey against.
+            */}
+            {import.meta.env.DEV && <Route path="/design" element={<DesignSystemPage />} />}
             <Route path="/boards" element={<RequireOrgSetup><TeamBoardsPage /></RequireOrgSetup>} />
             <Route path="/grounds/:id/board" element={<RequireOrgSetup><BoardPage /></RequireOrgSetup>} />
             {/* One person in a check-in, for whoever runs it (person-page.jpg), opened from "The team today". */}
@@ -790,7 +814,8 @@ export default function App() {
             <Route path="/settings" element={<RequireOrgSetup><SettingsPage /></RequireOrgSetup>} />
             {/* "More", the phone's menu for everything the bottom bar has no room for (A1). */}
             <Route path="/more" element={<RequireOrgSetup><MorePage /></RequireOrgSetup>} />
-            <Route path="/org/members" element={<RequireOrgSetup><AdminsOnly what="open People"><OrgMembersPage /></AdminsOnly></RequireOrgSetup>} />
+            {/* People opens for an admin, and for anybody the organisation lets add people (Hafsah, 21 November 2026), who reads only "Invite a colleague" there. */}
+            <Route path="/org/members" element={<RequireOrgSetup><WhoMayAddPeople><OrgMembersPage /></WhoMayAddPeople></RequireOrgSetup>} />
             <Route path="/org/members/:id" element={<RequireOrgSetup><AdminsOnly what="open People"><OnePersonPage /></AdminsOnly></RequireOrgSetup>} />
             {/*
               * THE PAGE AN ADMIN SENDS THEIR LEADS. Signed in, like the rest of /org, because

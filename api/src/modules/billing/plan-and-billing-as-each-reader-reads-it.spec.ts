@@ -15,7 +15,8 @@ import { BillingController, theStatusAsTheyMayReadIt } from './billing.controlle
  */
 
 const ADMIN_ONLY = [
-  'cancelAccount', 'claimFreeExtension', 'createSubscription', 'cancelSubscription', 'keepSubscription',
+  /* The free extension's route went with the free plan, 22 November 2026. */
+  'cancelAccount', 'createSubscription', 'cancelSubscription', 'keepSubscription',
   'changeSubscriptionPlan', 'pauseSubscription', 'resumeSubscription', 'applyContributorCode',
   'purchaseSession', 'redeemContributorCode', 'disableCode', 'getShareCard', 'listContributorCodes', 'portal',
   /* Turning the WhatsApp add-on on or off (decision 78). */
@@ -149,14 +150,14 @@ describe('the size the team started with (settings-billing.txt, "Free trial")', 
 
   it('says what was answered when the organisation was made, in a full sentence', () => {
     expect(theSizeItStartedWith({ name: 'Baridi Appliances', teamSizeSaid: 'more', teamSizeLine: 20 })).toEqual({
-      said: 'more', line: 20, says: 'When Baridi Appliances was set up, it had 20 or more people, so it began on a plan.',
+      said: 'more', line: 20, says: 'When Baridi Appliances was set up, it had 20 or more people.',
     });
     expect(theSizeItStartedWith({ name: 'Kijani Repairs', teamSizeSaid: 'fewer', teamSizeLine: 20 })!.says).toBe('When Kijani Repairs was set up, it had fewer than 20 people.');
     expect(theSizeItStartedWith({ name: 'Baridi Appliances', teamSizeSaid: null, teamSizeLine: null })).toBeNull();
   });
 
   it('Grace, an admin, is served it; Wairimu, a lead, and Miriam, who takes part, are not', () => {
-    const startedWith = { said: 'more', line: 20, says: 'When Baridi Appliances was set up, it had 20 or more people, so it began on a plan.' };
+    const startedWith = { said: 'more', line: 20, says: 'When Baridi Appliances was set up, it had 20 or more people.' };
     const full: any = { subscription: { plan: 'GROWTH', status: 'active' }, people: { count: 27, cap: 100 }, onTheHouse: null, startedWith };
     expect((theStatusAsTheyMayReadIt(full, 'ADMIN') as any).startedWith).toEqual(startedWith);
     for (const role of ['LEAD', 'MEMBER', 'GUEST']) expect(JSON.stringify(theStatusAsTheyMayReadIt(full, role))).not.toContain('set up');

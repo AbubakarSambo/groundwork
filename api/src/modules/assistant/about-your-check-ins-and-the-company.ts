@@ -3,9 +3,9 @@ import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-or
 import { A_GROUND_IS_OVER } from '../grounds/a-ground-that-has-ended';
 import { theCheckInsHeldForASeat } from '../participants/held-for-a-seat';
 import { theBriefAsTheLeadReadsIt, theirOwnFirstNameAsYour } from '../grounds/what-a-participant-is-told-about-this';
-import { askName } from './ask-name';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { whoCanReadWhatYouSay } from '../grounds/who-may-read-this-check-in';
+import { whatSomeoneWhoDoesNotRunItReads } from '../grounds/what-someone-who-does-not-run-it-reads';
 import { readTheCompanyPage, NOT_YOUR_COMPANY } from '../grounds/company.service';
 
 /**
@@ -85,24 +85,34 @@ export async function whenIsMyNextCheckIn(prisma: any, organizationId: string, u
   return lines.join('\n');
 }
 
-export async function whatMyCheckInIsFor(prisma: any, organizationId: string, userId: string | null): Promise<string> {
+/**
+ * WHAT A CHECK-IN IS FOR, WITH WHAT THE TEAM IS AIMING FOR NOW (release test, 22 November evening, bug 28). Amani read the check-in's
+ * description and not the waitlist goal her lead had set. `theTeamsGoals` gives the team's goals as this person's own board serves
+ * them (BoardService.get, as them), so Ask names what their board shows and nothing it does not.
+ */
+export async function whatMyCheckInIsFor(prisma: any, organizationId: string, userId: string | null, theTeamsGoals?: (groundId: string) => Promise<string[]>): Promise<string> {
   const none = 'You are not in a check-in that is still running, so there is nothing to say about what one is for.';
   if (!userId) return none;
   const mine = await theirCheckIns(prisma, organizationId, userId);
   if (!mine.length) return none;
   /* "Zawadi's first weeks" is "your first weeks" to Zawadi here too, as on her check-in page (6ae83da4): only the possessive of her own first name. */
   const myFirstName: string | null = (await prisma.user?.findUnique?.({ where: { id: userId }, select: { firstName: true } })?.catch?.(() => null))?.firstName ?? null;
+  const goals = new Map<string, string[]>();
+  for (const g of mine.slice(0, 3)) if (!g.noSeatYet && theTeamsGoals) goals.set(g.id, await theTeamsGoals(g.id).catch(() => [] as string[]));
   const lines = mine.slice(0, 3).map((g: any) => {
     if (g.noSeatYet) return noSeatYetSays(g.label);
     const runsIt = g.initiatorId === userId;
     const leads = (g.initiator?.firstName ?? '').trim();
     /* What the lead wrote is the lead's; a person taking part is told what the product wrote for them. */
-    const forWhat = ((runsIt ? theBriefAsTheLeadReadsIt(g.brief) : theirOwnFirstNameAsYour(g.toldToParticipants as string | null, myFirstName)) ?? '').trim();
+    /* What somebody who does not run it reads is the one rule every route serves (what-someone-who-does-not-run-it-reads.ts), so Ask says what their check-in page says. */
+    const forWhat = ((runsIt ? theBriefAsTheLeadReadsIt(g.brief) : theirOwnFirstNameAsYour(whatSomeoneWhoDoesNotRunItReads(g), myFirstName)) ?? '').trim();
     const what = forWhat ? `This is what "${g.label}" is for. ${forWhat.replace(/[.!?]*$/, '.')}` : `"${g.label}" has no description of what it is for yet.`;
+    const aims = (goals.get(g.id) ?? []).map((n) => String(n ?? '').trim().replace(/[.!?\s]*$/, '.')).filter((n) => n.length > 1);
+    const aimingFor = aims.length ? ` ${aims.length === 1 ? 'The team’s goal now, as your board shows it, is this.' : 'The team’s goals now, as your board shows them, are these.'} ${aims.join(' ')}` : '';
     const reads = runsIt
       ? 'You run it, so you read its report.'
       : whoReadsWhatAMemberSays(g, leads);
-    return `${what} ${reads}`;
+    return `${what}${aimingFor} ${reads}`;
   });
   if (mine.length > 3) lines.push(`You are in ${mine.length - 3} more, and I can tell you about any of them if you name it.`);
   return lines.join('\n');
@@ -128,7 +138,7 @@ export async function isTheStrategyMoving(prisma: any, grounds: any, reader: { u
   if (!priorities.length) return 'The company has not set any priorities here yet, so there is no strategy to say anything about.';
   const read = priorities.filter((p) => p.reading?.says);
   if (!read.length) {
-    return `Nothing has been written yet about how ${inWords(priorities.map((p) => `"${p.title}"`))} ${priorities.length === 1 ? 'is' : 'are'} moving, or what is there rests on check-ins you cannot open. The Company page shows each priority as soon as there is something you may read about it.`;
+    return `Nothing you can read says yet how ${inWords(priorities.map((p) => `"${p.title}"`))} ${priorities.length === 1 ? 'is' : 'are'} moving. The Desk shows each priority as soon as there is something you may read about it.`;
   }
   const lines = read.map((p) => `Priority ${p.number}, "${p.title}". ${String(p.reading.says).trim()}`);
   const notReaching = (page.notReaching ?? []).length;
@@ -154,11 +164,10 @@ export function howToAskForLeaveOrSpending(on: { leave: boolean; spend: boolean 
  * read the board and the reports. Where people do not see each other, it says so; on an evaluation check-in it does not say admins read it.
  */
 export function whoReadsWhatAMemberSays(g: { label: string; scenario?: any; peersVisibleToEachOther?: boolean | null; organization?: { name?: string | null } | null }, leadsFirstName: string): string {
-  const ask = askName(g.organization?.name ?? null);
   const lead = (leadsFirstName ?? '').trim();
   const admins = !g.scenario || isEvaluationCheckIn(g.scenario) ? '' : ' Admins can read its board and reports.';
   /* Who reads what you say is one sentence with one owner (grounds/who-may-read-this-check-in.ts). */
-  return `${whoCanReadWhatYouSay(g, lead)}${admins} Your questions to ${ask} stay private.`;
+  return `${whoCanReadWhatYouSay(g, lead)}${admins}`;
 }
 
 

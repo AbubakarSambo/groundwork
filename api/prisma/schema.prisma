@@ -477,9 +477,8 @@ model WorkspaceNotifier {
   /// Said by the person who set it up, so a channel can be recognised later without opening Slack.
   channelSaid String? @map("channel_said")
 
-  /// Off until somebody turns it on. A notifier that starts posting the moment a URL is pasted
-  /// posts into a channel nobody has told yet.
-  enabled Boolean @default(false)
+  /// On by default (Hafsah, 22 November 2026: nothing is switched off). It posts once a URL is pasted.
+  enabled Boolean @default(true)
 
   lastPostedAt DateTime? @map("last_posted_at")
   /// Why the last post failed, or null. Kept so a dead channel is visible without reading logs.
@@ -553,7 +552,7 @@ model Organization {
   freeSessionsUsed       Int           @default(0) @map("free_sessions_used")
   firstGroundUsed        Boolean       @default(false) @map("first_ground_used")
   freeExtensionUsed      Boolean       @default(false) @map("free_extension_used")
-  allowCodeCreation      Boolean       @default(false) @map("allow_code_creation")
+  allowCodeCreation      Boolean       @default(true) @map("allow_code_creation")
 
   // Org subscription
   subscriptionPlan      SubscriptionPlan? @map("subscription_plan")
@@ -612,7 +611,7 @@ model Organization {
   /// request 5) a rep's check-in gathers what the board needs (the stored prompt kind_of_work.sales_org), a promise said done
   /// is kept, and the lead's morning summary and the weekly letter read from the deals. The writers (deal rows, each stage
   /// kept with its day, the week's deals kept on the weekly row) run either way, so switching it off loses nothing.
-  release1SalesBoardOn   Boolean   @default(false) @map("release_1_sales_board_on")
+  release1SalesBoardOn   Boolean   @default(true) @map("release_1_sales_board_on")
   /// NO LONGER READ (release batch 1, Hafsah, 4 November 2026): the new check-in tabs are what everybody has. The column is left
   /// in place, unused, so no migration drops it.
   release1bTabsOn        Boolean   @default(false) @map("release_1b_tabs_on")
@@ -620,7 +619,7 @@ model Organization {
   /// Groundwork staff switch it on in Admin, Orgs, or a script does for a "(test)" organisation. On: the scenario picker
   /// offers "Collect what's owed" for a new check-in, the switchboard (board/the-switchboard.ts) reads Release 2's rows, and
   /// "What it is" on People and setup asks the lead to confirm the type. Off: everything reads and behaves as before.
-  release2CollectionsOn  Boolean   @default(false) @map("release_2_collections_on")
+  release2CollectionsOn  Boolean   @default(true) @map("release_2_collections_on")
   /// THE ORGANISATION'S OWN WORD FOR A BILL (release plan, Release 2): "fee note" for a law firm, for example. Null reads
   /// as "invoice". Written only by an admin of the organisation (PATCH /users/organization/word-for-the-bill).
   billWord               String?   @map("bill_word")
@@ -633,21 +632,25 @@ model Organization {
   /// place, unused, so no migration drops it.
   directMorningOn        Boolean   @default(false) @map("direct_morning_on")
   /// Release 3, raising invoices on time (24 October 2026). Off for every organisation until switched on.
-  release3InvoicesOn     Boolean   @default(false) @map("release_3_invoices_on")
+  release3InvoicesOn     Boolean   @default(true) @map("release_3_invoices_on")
   /// With Release 3 on: a sale won makes an invoice to raise in the organisation's "Collect what's owed" check-in. Off by default.
-  invoicesAfterASaleOn   Boolean   @default(false) @map("invoices_after_a_sale_on")
+  invoicesAfterASaleOn   Boolean   @default(true) @map("invoices_after_a_sale_on")
   /// Release 4, goals and targets for every kind of team (24 October 2026): each team type's board as its kit picture. Off for every organisation until switched on.
-  release4TeamsOn        Boolean   @default(false) @map("release_4_teams_on")
+  release4TeamsOn        Boolean   @default(true) @map("release_4_teams_on")
   /// Release 5: projects (the project board, milestones leading to invoices, the funder brief). Off for every organisation.
-  release5ProjectsOn     Boolean   @default(false) @map("release_5_projects_on")
+  release5ProjectsOn     Boolean   @default(true) @map("release_5_projects_on")
   /// Release 6: direction (the company's direction, each team's brief, each person's recommitment). Off for every organisation.
-  release6DirectionOn    Boolean   @default(false) @map("release_6_direction_on")
+  release6DirectionOn    Boolean   @default(true) @map("release_6_direction_on")
   /// Release 7: the people scenarios and a review built from check-ins. Off for every organisation.
-  release7PeopleOn       Boolean   @default(false) @map("release_7_people_on")
+  release7PeopleOn       Boolean   @default(true) @map("release_7_people_on")
   /// Release 8: the remaining situations, each with the board its situation switches on. Off for every organisation.
-  release8SituationsOn   Boolean   @default(false) @map("release_8_situations_on")
+  release8SituationsOn   Boolean   @default(true) @map("release_8_situations_on")
   /// Release 9: policy and setting up from documents. Off for every organisation.
-  release9PolicyOn       Boolean   @default(false) @map("release_9_policy_on")
+  release9PolicyOn       Boolean   @default(true) @map("release_9_policy_on")
+  /// THE NEW DESIGNS, A SETTING PER ORGANISATION (Hafsah, 22 November 2026: "everything build should be switched on"). On: everybody
+  /// in the organisation reads the design pass and the boards ported from the prototype, with no ?design=on. A browser can still
+  /// turn it off for itself with ?design=off, for testing. Staff change it in Admin, Orgs, switches.
+  designPassOn           Boolean   @default(true) @map("design_pass_on")
   whatsappMonthlyUse     WhatsAppMonthlyUse[]
 
   companyStage CompanyStage? @map("company_stage")
@@ -664,11 +667,22 @@ model Organization {
   timeZone String? @map("time_zone")
 
   /// THE ORGANISATION'S OWN INVITE LINK (U.3): /j/<code>, where the code is the organisation's name
-  /// with a random part, such as "baridi-7k2p". Joining through it gives "Takes part". Null while an
+  /// with a random part, such as "baridi-7k2p". Joining through it gives `inviteLinkRole`. Null while an
   /// admin has it off; turning it on again makes a new code, so an old link stops working.
   inviteLinkCode     String? @unique @map("invite_link_code")
   /// The admin who turned it on, named on the link's page as the prototype does.
   inviteLinkByUserId String? @map("invite_link_by_user_id")
+  /// The role joining through the link gives: "MEMBER" ("Takes part"), or "GUEST" while `guestsMayJoin` is on
+  /// (users/who-may-add-people.ts, theRoleTheLinkGives).
+  inviteLinkRole     String  @default("MEMBER") @map("invite_link_role")
+
+  /// GUESTS CAN JOIN THE ORGANISATION (Hafsah, 21 November 2026). On by default (22 November 2026). On: an admin can invite somebody
+  /// as a guest, and the invite link can give "Guest". A guest sees only the check-ins they are added to, the same
+  /// GUEST role a lead's guest on one check-in holds.
+  guestsMayJoin      Boolean @default(true) @map("guests_may_join")
+  /// WHO CAN ADD PEOPLE (Hafsah, 21 November 2026): "ANYONE" (the default from 22 November 2026) or "ADMINS". With "ANYONE", anybody here
+  /// who is not a guest may invite people as "Takes part", within the plan's seats. Read by users/who-may-add-people.ts.
+  whoMayAddPeople    String  @default("ANYONE") @map("who_may_add_people")
 
   /// WHAT THE PERSON WHO CREATED IT SAID ABOUT ITS SIZE, on "Create an organisation" (U.3): "fewer"
   /// or "more" than `teamSizeLine` people, the free trial's team size they were shown. Only asked
@@ -1201,6 +1215,10 @@ model Ground {
   /// than guessing ACTIVE. Written by pauseGround, cleared by resumeGround. Null on any ground
   /// paused before this column existed; resume falls back to ACTIVE for those and says so.
   pausedFromStatus   GroundStatus? @map("paused_from_status")
+  /// TAKEN OFF EVERYONE'S LISTS (Hafsah, 22 November 2026). Set by its lead or an admin when a check-in people have already
+  /// answered should go. The record stays: every word people said, the reports and the contribution record are kept. Only
+  /// the way in goes: lists, counts, boards, the Desk, My work and Ask skip it (see a-hidden-check-in-is-on-no-list.ts).
+  hiddenAt           DateTime?     @map("hidden_at")
 
   /// WHEN THE TIME RAN OUT, AND WHAT THIS CHECK-IN WAS BEFORE IT DID.
   ///
@@ -5054,7 +5072,7 @@ model ContributorCode {
   sessionsUsed      Int      @default(0) @map("sessions_used")
   createdByUserId   String   @map("created_by_user_id")
   note              String? // optional label for the admin (e.g. "for the marketing team")
-  allowCodeCreation Boolean  @default(false) @map("allow_code_creation")
+  allowCodeCreation Boolean  @default(true) @map("allow_code_creation")
   isActive          Boolean  @default(true) @map("is_active")
   parentCodeId      String?  @map("parent_code_id")
   redeemedByUserId  String?  @map("redeemed_by_user_id")
@@ -5746,6 +5764,11 @@ model GroundDocument {
   origin           String? @db.VarChar(24)
   // The uploader described it; this is whether the file reads as what they said: { matches, reads, checkedAt }.
   descriptionCheck Json?   @map("description_check")
+  /// WHAT A LONG DOCUMENT SAYS, READ WHOLE. A document longer than one model read is read in parts at upload, and the parts are
+  /// kept here as one reading of the whole of it, with its facts, numbers, names and dates. Every reader reads the document through
+  /// whatADocumentSays: the text itself when it fits one read, this when it does not. Null on a document that fits. See
+  /// what-a-document-says.ts.
+  synthesis        String? @db.Text
 
   // WHO CAN SEE THIS. Nobody decided the current behaviour: documents.list
   // filters on participantId, so every document is private to whoever uploaded
@@ -8116,9 +8139,9 @@ model OpsEarningsEntry {
 model OpsIntegration {
   id String @id @default("the-one-row")
 
-  /// Off by default, and turning it off must change nothing on any ops board.
-  /// That is the test of whether these are two systems or one.
-  enabled Boolean @default(false)
+  /// On by default (22 November 2026). It does nothing until its address and keys are set, and turning
+  /// it off must change nothing on any ops board.
+  enabled Boolean @default(true)
 
   baseUrl      String? @map("base_url")
   clientId     String? @map("client_id")
@@ -9234,7 +9257,7 @@ model MemoryFile {
 }
 
 // ---------------------------------------------------------------------------
-// Fatima, increment 3: a person who acts for a senior person, two standing jobs, and what the
+// Ebele, increment 3: a person who acts for a senior person, two standing jobs, and what the
 // outstanding register keeps that the commitments it reads do not.
 // ---------------------------------------------------------------------------
 
@@ -9265,7 +9288,7 @@ model Delegate {
   @@map("delegates")
 }
 
-/// What a delegate did, as "Amina Yusuf for Fatima". Never removed when the grant is revoked.
+/// What a delegate did, as "Amina Yusuf for Ebele". Never removed when the grant is revoked.
 model DelegateAction {
   id              String   @id @default(uuid())
   organizationId  String   @map("organization_id")
@@ -9330,6 +9353,8 @@ model RegisterNote {
   lastVerifiedAt   DateTime? @map("last_verified_at")
   /// Rows somebody was asked about and said are not the same thing, so they are never asked again.
   notTheSameAs     String[]  @default([]) @map("not_the_same_as")
+  /// Where the principal put this item in her brief, in her own words ("not urgent", "this needs me"): attention, monitoring or information. It stays put.
+  herBucket        String?   @map("her_bucket")
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
@@ -9339,7 +9364,7 @@ model RegisterNote {
 }
 
 
-/// ONE VERSION OF THE YEAR-END WORK (Fatima, increment 4). One row per version, never changed once approved: a later change is a new row
+/// ONE VERSION OF THE YEAR-END WORK (Ebele, increment 4). One row per version, never changed once approved: a later change is a new row
 /// whose parent is this one. `content` is everything the report, the presentation, the register and the evidence index are written from,
 /// so a change made once is in all of them. `edits` are what the principal asked for, replayed over the record whenever the draft is
 /// rebuilt from newer evidence. status: draft | revised | approved | final.
@@ -9397,7 +9422,7 @@ model YearEndRecipient {
 }
 
 
-/// A SENIOR PERSON ADDED BY AN ADMIN, WHO NEVER REGISTERS (Fatima, increment 5). One row per person. Her identity is the admin's act:
+/// A SENIOR PERSON ADDED BY AN ADMIN, WHO NEVER REGISTERS (Ebele, increment 5). One row per person. Her identity is the admin's act:
 /// the admin gave her address and number, and `verifiedVia` says so until she writes back. `preferences` and `permissions` are
 /// recorded with sensible defaults that she can change by saying so. `permissions` is the client's approval for the four things the
 /// work needs: data handling, team outreach, confidential information and messaging, with who confirmed them and when.
@@ -9552,7 +9577,7 @@ model PrincipalMaterial {
   @@map("principal_material")
 }
 
-/// WHAT A PAYMENT TRACKER SAID, ONE ROW PER ROW OF THE SHEET (Fatima, increment 6b; plan section 12). Not a ledger: it keeps what the tracker claimed, so a
+/// WHAT A PAYMENT TRACKER SAID, ONE ROW PER ROW OF THE SHEET (Ebele, increment 6b; plan section 12). Not a ledger: it keeps what the tracker claimed, so a
 /// claim can be held up against the record (the spend request, the correspondence, the proof). Whether a payment is paid is never a column here: "paid" is
 /// worked out each time from the proof, in `principal-work/the-payments-reconcile.ts`. `lineKey` is unique per principal, so the same sheet read twice adds nothing.
 model PaymentTrackerLine {
@@ -9562,6 +9587,8 @@ model PaymentTrackerLine {
   /// A hash of the file's bytes and the row, so a second reading of the same sheet is refused by the database.
   lineKey           String   @map("line_key")
   fileName          String   @map("file_name")
+  /// The sheet the row is on, by its own name. Null on rows kept before sheets were read.
+  sheet             String?
   rowNumber         Int      @map("row_number")
   /// The payee and the reference (or the due date) the same payment is known by, lower case.
   paymentKey        String   @map("payment_key")
@@ -9589,7 +9616,7 @@ model PaymentTrackerLine {
   @@map("payment_tracker_lines")
 }
 
-/// ONE INSTITUTION'S WEEKLY REPORT, KEPT BY WEEK (Fatima, increment 6b; plan section 13): the developments it reported, each with its source and date, the
+/// ONE INSTITUTION'S WEEKLY REPORT, KEPT BY WEEK (Ebele, increment 6b; plan section 13): the developments it reported, each with its source and date, the
 /// links to what the office already has, and the follow-ups, which stay PROPOSED until she confirms them. Unique per principal, institution and week, so
 /// the same week forwarded twice is one row (a changed report for the same week is a new revision of it).
 model WeeklyDigest {
@@ -9631,6 +9658,9 @@ model ReportOnRequest {
   /// The sources they may use, as they were read when the outline was made, and which they chose.
   sources         Json?
   report          String?   @db.Text
+  /// The report as written, section by section with its tables, the short note, the actions register and the gaps, each line with
+  /// its sources. The chat text and the Word and Excel files are all laid out from this one record.
+  written         Json?
   /// The stored prompt version that wrote the report, when one ran.
   promptVersionId String?   @map("prompt_version_id")
   builtAt         DateTime? @map("built_at")
@@ -9653,8 +9683,85 @@ model ReportMaterial {
   text           String   @db.Text
   contentHash    String   @map("content_hash")
   receivedAt     DateTime @default(now()) @map("received_at")
+  /// The file as it came, so a workbook can be read as data (its sheets, cells and formulas), not only as words.
+  bytes          Bytes?
+  mimeType       String?  @map("mime_type")
+  /// The model's one full reading of this document (reading-a-document.ts). Every later step reads this, never the words again.
+  reading        Json?
+  readAt         DateTime? @map("read_at")
 
   @@unique([requestId, contentHash])
   @@index([requestId])
   @@map("report_materials")
+}
+
+/// A PERSON'S CV HERE (Hafsah, 21 November 2026): a PDF or a Word file, its bytes kept as `PrincipalMaterial` keeps an original
+/// file. Read by the person, an admin and the person's own manager; changed by the person or an admin. Read and written only by
+/// users/person-details.service.ts, through users/who-reads-a-persons-details.ts. Its own table, so no list of people carries it.
+model PersonCv {
+  id               String   @id @default(uuid())
+  organizationId   String   @map("organization_id")
+  userId           String   @map("user_id")
+  fileName         String   @map("file_name")
+  mimeType         String   @map("mime_type")
+  bytes            Bytes
+  size             Int
+  uploadedByUserId String   @map("uploaded_by_user_id")
+  uploadedAt       DateTime @default(now()) @map("uploaded_at")
+
+  @@unique([organizationId, userId])
+  @@map("person_cvs")
+}
+
+/// WHO TO CALL IN AN EMERGENCY (Hafsah, 21 November 2026): a name, how they are related, and a phone number. Read and changed by
+/// the person and an admin here only, never their manager or a colleague. Only users/person-details.service.ts reads it.
+model EmergencyContact {
+  id              String   @id @default(uuid())
+  organizationId  String   @map("organization_id")
+  userId          String   @map("user_id")
+  name            String
+  relationship    String?
+  phone           String
+  updatedByUserId String   @map("updated_by_user_id")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([organizationId, userId])
+  @@map("emergency_contacts")
+}
+
+/// ONE ROW OF A TABLE IN A REPORT SOMEBODY FORWARDED, AS THAT VERSION OF THE REPORT SAID IT (principal-work/the-rows-in-a-report.ts). Every version is
+/// kept, so an item's history is its rows in order: first seen is when it entered the record, the latest says where it stands. Rows sharing a
+/// `rowKey` are one item; a reworded row is joined by the register's own matching, never here. Nothing here is a fact: a row saying "done" is a claim.
+model ReportRow {
+  id              String    @id @default(uuid())
+  organizationId  String    @map("organization_id")
+  principalUserId String    @map("principal_user_id")
+  /// The forwarded file it was read from (principal_materials.id).
+  materialId      String    @map("material_id")
+  fileName        String    @map("file_name")
+  /// Where the table is: "sheet 2026", "Table 1", "Slide 3, table 1".
+  tableName       String    @map("table_name")
+  /// The row as the file numbers it: Excel's row, or the table's row.
+  row             Int
+  /// The same item in every version: its reference where the table has one, else its words, lower case.
+  rowKey          String    @map("row_key")
+  item            String    @db.Text
+  owner           String?
+  /// What the row says about where it stands, as written.
+  status          String?
+  /// The row's remarks or notes, as written.
+  note            String?   @db.Text
+  dueOn           DateTime? @map("due_on") @db.Date
+  /// The row's fill, by name ("yellow"), where the row is coloured. What a colour means is the stream's own rule.
+  fill            String?
+  /// Every heading and its value, as written.
+  fields          Json
+  /// The address the report came from, when it came by email: who can be asked about its rows when no owner on the team is named.
+  sentFrom        String?   @map("sent_from")
+  receivedAt      DateTime  @map("received_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@unique([materialId, tableName, row])
+  @@index([principalUserId, rowKey])
+  @@map("report_rows")
 }

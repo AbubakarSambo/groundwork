@@ -8,10 +8,9 @@ import { boardApi, KIND_OF_WORK_OPTIONS, type AServedWorkSection, type AServedWo
 import { isASalesKind } from '@/lib/a-sales-kind'
 import { groundsApi } from '@/api/grounds'
 import { Link } from 'react-router-dom'
-import { Section, Panel, RowList, Row, Tag, Button, Modal, FieldLabel, TextField, TextArea, Select, StageTrack, ProofMark, Stack, Note, SubHeading } from '@/components/gw/ui'
+import { Section, Panel, RowList, Row, Tag, Button, Modal, FieldLabel, TextField, TextArea, Select, StageTrack, ProofMark, Stack, Note, SubHeading, useTheDesignSystem } from '@/components/gw/ui'
 import { Confirm } from '@/components/gw/a-second-press-before-it-is-gone'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
-import { useTheDirectMorning } from '@/lib/the-direct-morning'
 
 /**
  * THE KIND OF WORK, SAID AS A SENTENCE (request 76). The eleven names the server stores are short
@@ -998,6 +997,7 @@ function WorkRecordSectionBlock({ groundId, kindOfWork, section, participants, l
   })
 
   const heading = sectionHeading(kindOfWork, section)
+  const ds = useTheDesignSystem()
   const isDealGrid = section.section === 'Deal grid'
   const dealGridRows = section.state === 'filled' || section.state === 'none-yet' ? section.rows : []
   /*
@@ -1017,8 +1017,11 @@ function WorkRecordSectionBlock({ groundId, kindOfWork, section, participants, l
   const onlyYours = section.state !== 'not-known' ? section.onlyYours ?? undefined : undefined
   const note = (isDealGrid && kindOfWork && dealGroups?.length ? DEAL_GRID_NOTE[kindOfWork] : undefined)
     ?? (section.section === 'Themes' && kindOfWork ? THEMES_NOTE[kindOfWork] : undefined)
-    ?? onlyYours ?? undefined
+  /* "Only yours." is not drawn as a note (the standards forbid privacy notes on screens; Halden rerun, N13). It still says the section is narrowed, for the sentence below. */
 
+  /* ON A REBUILT PAGE, A PART GROUNDWORK DOES NOT KEEP IS NOT DRAWN (journey 3, 23 November 2026): a heading over a sentence saying
+     there is nothing is an empty section (design guide, rule 10). Elsewhere it reads as it did. */
+  if (section.state === 'not-known' && ds) return null
   if (section.state === 'not-known') {
     return (
       <Section heading={heading} note={note}>
@@ -1297,8 +1300,7 @@ export function YourOwnRecordsSections({ groundId, kindOfWork, sections, myParti
   myParticipantId: string | null
   leadFirstName: string | null
 }) {
-  /* The direct morning (lib/the-direct-morning.tsx): no "Only yours." note. Which rows are hers is the backend's rule, the same either way. */
-  const direct = useTheDirectMorning()
+  /* No "Only yours." note (the standards; Halden rerun, N13). Which rows are hers is the backend's rule. */
   if (!sections?.length || !myParticipantId) return null
   const itemNoun = (kindOfWork ? ITEM_NOUN_FOR_KIND[kindOfWork] : 'Item').toLowerCase()
   const heading = (kindOfWork ? YOUR_OWN_HEADING[kindOfWork] : undefined) ?? `Your own ${itemNoun}s, day by day`
@@ -1307,7 +1309,7 @@ export function YourOwnRecordsSections({ groundId, kindOfWork, sections, myParti
     .filter((s): s is Extract<AServedWorkSection, { state: 'filled' | 'none-yet' }> => s.state !== 'not-known')
     .flatMap((s) => (s.rows ?? []).filter((r) => r.ownerParticipantId === myParticipantId))
   return (
-    <Section heading={heading} note={direct ? undefined : 'Only yours.'}>
+    <Section heading={heading}>
       {/*
         BOARD FIX (sales B, item 3b): A READER WITH NO ROWS STILL READS A SENTENCE, NOT A MISSING
         SECTION. The engine itself sends every row ever said about this reader's own work (request

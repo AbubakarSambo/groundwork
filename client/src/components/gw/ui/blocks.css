@@ -1,0 +1,292 @@
+/*
+ * THE BUILDING BLOCKS (docs/groundwork-design-guide.md, section 4a, Hafsah, 23 November 2026).
+ *
+ * Every value here is read from styles/tokens.css. This file holds no colour, size or spacing of
+ * its own: the rule-12 check fails if a hex colour or a pixel value appears here, except the one
+ * phone width in an @media line, which a media query cannot read from a variable and which the
+ * check holds equal to --ds-phone.
+ *
+ * The blocks draw these classes only on a page rebuilt with `<Page title=...>` (the-design-system.ts),
+ * so a page that has not been rebuilt is unchanged.
+ */
+
+/* ── PAGE (rules 1 and 2) ───────────────────────────────────────────────────────────────────── */
+.main.ds-page { padding: var(--ds-page-top) var(--ds-page-side) var(--ds-page-bottom); min-width: 0; }
+.ds-page-in { max-width: var(--ds-content); }
+.ds-page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ds-space-16); flex-wrap: wrap; }
+.ds-page-words { min-width: 0; flex: 1 1 auto; }
+.ds-page-head + * { margin-top: var(--ds-space-32); }
+.ds-page-body, .ds-page-side { min-width: 0; }
+/* A gap, not a margin, so a part that only groups others (Held, while the page loads, draws its children with display: contents)
+   still leaves 32px between the sections inside it. */
+.ds-page-body, .ds-page-side { display: flex; flex-direction: column; gap: var(--ds-space-32); }
+/* A part that only groups sections draws no box of its own, so they keep the 32px between them. */
+.ds-flow { display: contents; }
+/* A button or link standing on its own in a column sits at the left, at its own width (rule 4). */
+.ds-page-body > .ds-btn, .ds-page-side > .ds-btn, .ds-section-body > .ds-btn { align-self: flex-start; }
+.ds-page-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ds-space-32); align-items: start; }
+
+/* ── TEXT (rule 5): six sizes, two weights, and the big size for a greeting or a big number ──── */
+.ds-text-title, .ds-text-big { font-family: var(--ds-font-name); font-weight: var(--ds-weight-name); color: var(--ds-ink); margin: 0; font-variant-numeric: lining-nums; }
+.ds-text-title { font-size: var(--ds-text-title); line-height: var(--ds-lh-title); }
+.ds-text-big { font-size: var(--ds-text-big); line-height: var(--ds-lh-big); }
+.ds-text-section, .ds-text-card, .ds-text-body, .ds-text-secondary, .ds-text-meta { font-family: var(--ds-font-ui); margin: 0; }
+.ds-text-section { font-size: var(--ds-text-section); line-height: var(--ds-lh-section); font-weight: var(--ds-weight-bold); color: var(--ds-ink); }
+.ds-text-card { font-size: var(--ds-text-card); line-height: var(--ds-lh-card); font-weight: var(--ds-weight-bold); color: var(--ds-ink); }
+.ds-text-body { font-size: var(--ds-text-body); line-height: var(--ds-lh-body); font-weight: var(--ds-weight-body); color: var(--ds-ink); }
+.ds-text-secondary { font-size: var(--ds-text-secondary); line-height: var(--ds-lh-secondary); font-weight: var(--ds-weight-body); color: var(--ds-muted); }
+.ds-text-meta { font-size: var(--ds-text-meta); line-height: var(--ds-lh-meta); font-weight: var(--ds-weight-body); color: var(--ds-muted); }
+/* The page's one line under its title, 8px below it. */
+.ds-page-words > .ds-page-lede { margin-top: var(--ds-space-8); }
+/* Where the page sits, above its title, 8px apart. */
+.ds-page-crumbs { margin-bottom: var(--ds-space-8); }
+.ds-page-crumbs a { color: var(--ds-navy); }
+/* Numbers in a stat or a table line up (rule 4). */
+.ds-num { font-variant-numeric: tabular-nums; }
+
+/* ── SECTION (rule 3): title, at most one line of explanation, the content, at most one action ─ */
+.ds-section { display: flex; flex-direction: column; gap: var(--ds-space-16); min-width: 0; }
+.ds-section-head { display: flex; flex-direction: column; gap: var(--ds-space-8); }
+.ds-section-action { display: flex; }
+/* Rows, cards and blocks inside one section are 16px apart. */
+.ds-section-body { min-width: 0; }
+.ds-section .ds-section-body > * + * { margin-top: var(--ds-space-16); }
+
+/* ── GRID OF CARDS (rule 1): 2, 3 or 4 equal columns, 16px apart ───────────────────────────── */
+.ds-grid { display: grid; gap: var(--ds-space-16); }
+.ds-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ds-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ds-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ── CARD: a thin rule, no shadow, 16px inside ─────────────────────────────────────────────── */
+.ds-card { background: var(--ds-surface); border: var(--ds-line) solid var(--ds-rule); border-radius: var(--ds-corner); padding: var(--ds-space-16); min-width: 0; }
+.ds-card-flush { padding: 0; }
+/* A card's title and the lines under it are 8px apart, as a label and its value. */
+.ds-card.ds-card > * + * { margin-top: var(--ds-space-8); }
+/* The card's title, 8px above what it heads: the same gap the older panel heading had. */
+.ds-under-8 { margin-bottom: var(--ds-space-8); }
+
+/* ── ROW (rule 9): its title and detail on the left, its actions as links on the right ─────── */
+.ds-rows { border-top: var(--ds-line) solid var(--ds-rule); margin: 0; padding: 0; list-style: none; }
+.ds-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ds-space-16); align-items: center; padding: var(--ds-space-16) 0; border-bottom: var(--ds-line) solid var(--ds-rule); }
+.ds-row-dotted { grid-template-columns: var(--ds-space-8) minmax(0, 1fr) auto; }
+.ds-row-dot { width: var(--ds-space-8); height: var(--ds-space-8); border-radius: 50%; align-self: start; margin-top: var(--ds-space-8); }
+.ds-row-dot.rec { background: var(--ds-rec); }
+.ds-row-dot.att { background: var(--ds-att); }
+.ds-row-dot.act { background: var(--ds-act); }
+.ds-row-dot.con { background: var(--ds-con); }
+.ds-row-main { min-width: 0; }
+.ds-row-link { color: inherit; text-decoration: none; }
+.ds-row-link::after { content: ''; position: absolute; inset: 0; }
+.ds-row-actions { position: relative; z-index: 1; display: flex; gap: var(--ds-space-16); flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+
+/* ── TABLE (rule 4): numbers right-aligned in tabular figures; a wide table scrolls on its own ─ */
+.ds-table-wrap { overflow-x: auto; max-width: 100%; }
+.ds-table { width: 100%; border-collapse: collapse; font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-ink); }
+.ds-table-caption { caption-side: top; text-align: left; font-size: var(--ds-text-card); line-height: var(--ds-lh-card); font-weight: var(--ds-weight-bold); padding-bottom: var(--ds-space-8); }
+.ds-table th { text-align: left; font-size: var(--ds-text-secondary); line-height: var(--ds-lh-secondary); font-weight: var(--ds-weight-body); color: var(--ds-muted); padding: var(--ds-space-8) var(--ds-space-16) var(--ds-space-8) 0; border-bottom: var(--ds-line) solid var(--ds-rule); vertical-align: bottom; }
+.ds-table td, .ds-table th.ds-table-rowhead { padding: var(--ds-space-8) var(--ds-space-16) var(--ds-space-8) 0; border-top: var(--ds-line) solid var(--ds-rule); vertical-align: top; overflow-wrap: break-word; }
+.ds-table th.ds-table-rowhead { font-size: var(--ds-text-body); line-height: var(--ds-lh-body); font-weight: var(--ds-weight-bold); color: var(--ds-ink); border-bottom: 0; }
+.ds-table tbody tr:first-child td, .ds-table tbody tr:first-child th.ds-table-rowhead { border-top: 0; }
+.ds-table .ds-table-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 0; padding-left: var(--ds-space-16); }
+.ds-table-total td, .ds-table-total th.ds-table-rowhead { border-top: var(--ds-line) solid var(--ds-rule2); font-weight: var(--ds-weight-bold); }
+.ds-table-hl td, .ds-table-hl th.ds-table-rowhead { background: var(--ds-att-soft); }
+.ds-table-gaps { color: var(--ds-muted); font-size: var(--ds-text-secondary); line-height: var(--ds-lh-secondary); }
+.ds-table-more { display: flex; flex-wrap: wrap; gap: var(--ds-space-16); align-items: center; padding-top: var(--ds-space-16); }
+
+/* ── STAT (rule 7): the figure, what it is, and its date and source on one meta line ───────── */
+.ds-stat { border-top: var(--ds-line) solid var(--ds-rule); padding-top: var(--ds-space-16); min-width: 0; }
+.ds-stat.ds-stat > * + * { margin-top: var(--ds-space-8); }
+
+/* ── TABS (rule 11): every tab fits at 390px, without scrolling ─────────────────────────────── */
+.ds-tabs { display: flex; border-bottom: var(--ds-line) solid var(--ds-rule); }
+.ds-tab { flex: 0 1 auto; min-width: 0; min-height: var(--ds-tap); padding: 0 var(--ds-space-16); display: inline-flex; align-items: center; background: none; border: 0; border-bottom: var(--ds-line-on) solid transparent; margin-bottom: calc(-1 * var(--ds-line)); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-muted); text-decoration: none; cursor: pointer; }
+.ds-word { white-space: nowrap; }
+.ds-tab-on { color: var(--ds-ink); font-weight: var(--ds-weight-bold); border-bottom-color: var(--ds-navy); }
+
+/* ── EMPTY LINE (rule 10): one line and one action, the only thing centred (rule 4) ─────────── */
+.ds-empty { margin: 0; padding: var(--ds-space-16) 0; text-align: center; font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-muted); }
+
+/* ── BUTTON (rule 8): main is flat navy, second has a hairline, a link is plain; 44px, 8px corners ─ */
+.ds-btn { min-height: var(--ds-tap); padding: 0 var(--ds-space-16); border: 0; border-radius: var(--ds-corner); display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-8); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); font-weight: var(--ds-weight-bold); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.ds-btn-main { background: var(--ds-navy); color: var(--ds-on-ink); }
+.ds-btn-main:hover { background: var(--ds-navy-d); }
+.ds-btn-second { background: var(--ds-surface); color: var(--ds-ink); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-rule2); }
+.ds-btn-second.ds-btn-red { color: var(--ds-con); }
+.ds-btn-link { background: transparent; color: var(--ds-navy); padding: 0; }
+.ds-btn-link:hover { text-decoration: underline; }
+.ds-btn-danger { background: var(--ds-con); color: var(--ds-on-ink); }
+.ds-btn-wide { width: 100%; }
+.ds-btn:disabled, .ds-btn[aria-disabled="true"] { cursor: not-allowed; background: var(--ds-surface); color: var(--ds-muted); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-rule2); }
+.ds-btn-link:disabled { background: transparent; box-shadow: none; }
+
+/* ── PAIR: a label and its value, or a line and the line that belongs to it, 8px apart (rule 2) ─ */
+.ds-pair > * + * { margin-top: var(--ds-space-8); }
+
+/* ── ACTIONS: a page's or a card's actions in one row, the main button first, then links ────── */
+.ds-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-16); }
+/* A few short figures or words on one line that wraps, 16px apart ("21 sold   2 likely   4 possible"). */
+.ds-spread { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-8) var(--ds-space-16); }
+
+/* ── LIST: a few short lines with a bullet, lined up with the text above them ───────────────── */
+.ds-list { margin: 0; padding-left: var(--ds-space-16); }
+.ds-list > li + li { margin-top: var(--ds-space-8); }
+
+/* ── THE CONVERSATION (B3, check-in-start.jpg): the way back above one card, the card holding the header, the ──────
+   messages and the box to type in. Used by the check-in, the page between check-ins and the answer link. FULL WIDTH
+   beside the side rail, like Slack (Hafsah, batch 2, group 5, item 3; confirmed 24 November 2026 over the prototype's
+   560px column). Only the answer link, which has no side rail, keeps the 560px column (.ds-alone below). */
+.ds-ci { width: 100%; margin: 0; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--ds-space-16); }
+.ds-ci-back { align-self: flex-start; }
+/* With the way back above it, the conversation is the whole screen (focus), so it keeps the page's own room above and below. */
+.ds-ci-alone { padding: var(--ds-page-top) 0; box-sizing: border-box; }
+.ds-ci-card { flex: 1 1 auto; min-height: calc(var(--ds-conversation) - var(--ds-space-32) * 4); display: flex; flex-direction: column; background: var(--ds-surface); border: var(--ds-line) solid var(--ds-rule); border-radius: var(--ds-corner); overflow: hidden; }
+.ds-ci-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-16); padding: var(--ds-space-8) var(--ds-space-16); min-height: var(--ds-tap); border-bottom: var(--ds-line) solid var(--ds-rule); }
+.ds-ci-head-words { min-width: 0; padding: var(--ds-space-8) 0; }
+.ds-ci-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--ds-space-16); display: flex; flex-direction: column; gap: var(--ds-space-16); }
+.ds-ci-banner { padding: var(--ds-space-8) var(--ds-space-16); border-bottom: var(--ds-line) solid var(--ds-rule); background: var(--ds-att-soft); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-8) var(--ds-space-16); }
+.ds-ci-foot { padding: var(--ds-space-8) var(--ds-space-16); border-top: var(--ds-line) solid var(--ds-rule); background: var(--ds-paper); display: flex; flex-direction: column; gap: var(--ds-space-8); }
+/* A bubble: Groundwork's on the chat colour at the left, the person's in ink at the right. */
+.ds-bub { max-width: 82%; padding: var(--ds-space-8) var(--ds-space-16); border-radius: var(--ds-corner); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ds-bub-them { align-self: flex-start; background: var(--ds-chat); color: var(--ds-ink); border-bottom-left-radius: 0; }
+.ds-bub-me { align-self: flex-end; background: var(--ds-ink); color: var(--ds-on-ink); border-bottom-right-radius: 0; }
+.ds-bub-waiting { opacity: 0.5; }
+.ds-bub > p { margin: 0; }
+/* A list that shows its bullets (the page's reset takes them off every list). */
+.ds-list-bullets { list-style: disc; }
+/* Text a person wrote, with its own line breaks kept. */
+.ds-keep-lines { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* What the person can press to answer: chips, each a tap tall. */
+.ds-chips-stacked { flex-direction: column; align-items: flex-start; }
+.ds-chip:disabled { cursor: not-allowed; color: var(--ds-muted); }
+/* The box to type in: "+", the field and send on one row, each a tap tall. */
+.ds-composer { position: relative; display: flex; align-items: flex-end; gap: var(--ds-space-8); }
+.ds-composer-field { flex: 1 1 auto; min-width: 0; min-height: var(--ds-tap); max-height: calc(var(--ds-tap) * 3); padding: var(--ds-space-8) var(--ds-space-16); border: var(--ds-line) solid var(--ds-rule2); border-radius: var(--ds-corner); background: var(--ds-surface); color: var(--ds-ink); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); resize: none; box-sizing: border-box; }
+.ds-composer-field:focus { outline: var(--ds-line-on) solid var(--ds-act-b); outline-offset: 0; }
+.ds-btn-square { width: var(--ds-tap); padding: 0; flex: 0 0 auto; }
+.ds-composer-menu { position: absolute; bottom: calc(100% + var(--ds-space-8)); left: 0; z-index: 2; display: flex; flex-direction: column; background: var(--ds-surface); border: var(--ds-line) solid var(--ds-rule); border-radius: var(--ds-corner); padding: var(--ds-space-8) 0; }
+.ds-composer-menu > * { min-height: var(--ds-tap); padding: 0 var(--ds-space-16); display: flex; align-items: center; background: none; border: 0; font-family: var(--ds-font-ui); font-size: var(--ds-text-body); color: var(--ds-ink); text-align: left; cursor: pointer; white-space: nowrap; }
+.ds-composer-menu > *:hover { background: var(--ds-band); }
+/* A mark beside a line in a list of what was written down. */
+.ds-row-marked { grid-template-columns: var(--ds-space-16) minmax(0, 1fr) auto; }
+.ds-row-mark { align-self: start; padding-top: var(--ds-space-8); display: flex; }
+/* A link written as a button, inline in text. */
+.ds-link { background: none; border: 0; padding: 0; font: inherit; color: var(--ds-navy); cursor: pointer; text-decoration: underline; }
+.ds-link:disabled { color: var(--ds-muted); cursor: not-allowed; }
+/* A sheet that comes up from the bottom over the conversation (paste text, say what a document shows). */
+.ds-sheet-over { position: fixed; inset: 0; z-index: 9100; background: color-mix(in srgb, var(--ds-ink) 40%, transparent); display: flex; align-items: flex-end; justify-content: center; }
+.ds-sheet { width: 100%; max-width: var(--ds-conversation); background: var(--ds-surface); border-radius: var(--ds-corner) var(--ds-corner) 0 0; padding: var(--ds-space-16); display: flex; flex-direction: column; gap: var(--ds-space-16); box-sizing: border-box; }
+.ds-sheet .ds-composer-field { width: 100%; }
+.ds-sheet-tall { min-height: calc(var(--ds-tap) * 4); }
+/* Steps across the top of a page a person moves through (the answer link: what it is about, answering, who you are, done). */
+.ds-steps { display: flex; flex-wrap: wrap; gap: var(--ds-space-8); margin: 0; padding: 0; list-style: none; }
+.ds-step { min-height: var(--ds-tap); padding: 0 var(--ds-space-16); border-radius: calc(var(--ds-tap) / 2); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-rule2); display: inline-flex; align-items: center; font-family: var(--ds-font-ui); font-size: var(--ds-text-secondary); line-height: var(--ds-lh-secondary); color: var(--ds-ink); }
+.ds-step-on { background: var(--ds-navy); color: var(--ds-on-ink); box-shadow: none; }
+/* A page that is only the conversation, with nothing around it (a link opened from a phone camera). */
+.ds-alone { height: 100dvh; overflow-y: auto; box-sizing: border-box; padding: var(--ds-page-top) var(--ds-page-side) calc(var(--ds-space-16) + env(safe-area-inset-bottom, 0)); background: var(--ds-paper); display: flex; flex-direction: column; }
+.ds-alone > .ds-ci { gap: var(--ds-space-32); max-width: var(--ds-conversation); margin: 0 auto; }
+/* The box on its own, before a conversation has a card to sit in. */
+.ds-ci-foot-alone { border: var(--ds-line) solid var(--ds-rule); border-radius: var(--ds-corner); }
+/* Something that went wrong, said in the one red (rule: red only for a real problem). */
+.ds-ink-con { color: var(--ds-con); }
+/* ── BAR: a figure against its whole, drawn in SVG units so it needs no size of its own (rule 7) ─ */
+.ds-bar { display: block; width: 100%; height: var(--ds-space-16); }
+.ds-bar .whole { fill: var(--ds-rule); }
+.ds-bar .rec { fill: var(--ds-rec); }
+.ds-bar .act { fill: var(--ds-act); }
+.ds-bar .att { fill: var(--ds-att-b); }
+.ds-bar .said { fill: none; stroke: var(--ds-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* ── SQUARES: one for each of the last ten check-ins, filled when the person checked in ───────── */
+.ds-squares { display: block; height: var(--ds-lh-secondary); width: auto; }
+.ds-squares .on { fill: var(--ds-navy); }
+.ds-squares .off { fill: none; stroke: var(--ds-rule2); stroke-width: 1.5; }
+
+/* ── FOLD: a part of the page the reader opens, its title as a section title ──────────────────── */
+.ds-fold > summary { cursor: pointer; min-height: var(--ds-tap); display: flex; align-items: center; gap: var(--ds-space-8); }
+.ds-fold-body { display: flex; flex-direction: column; gap: var(--ds-space-32); padding-top: var(--ds-space-16); }
+
+/* ── TABS ROW: the tabs, and "Views" beside them on the same rule ─────────────────────────────── */
+.ds-tabs-row { display: flex; align-items: flex-end; gap: var(--ds-space-16); border-bottom: var(--ds-line) solid var(--ds-rule); }
+.ds-tabs-row > .ds-tabs { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+
+/* ── NOTE (rule 5): one line in secondary text; a colour only where something needs seeing ───── */
+.ds-note-con { color: var(--ds-con); }
+.ds-note-att { color: var(--ds-att); }
+.ds-note-rec { color: var(--ds-rec); }
+.ds-note-act { color: var(--ds-act); }
+/* A link inside a sentence keeps the sentence's own line, so the line does not jump (rule 2). */
+.ds-text-body .ds-btn-link, .ds-text-secondary .ds-btn-link { display: inline; min-height: 0; font-size: inherit; line-height: inherit; white-space: normal; }
+
+/* ── WHEN ROW: the day, then what happens, on a thin rule (C1, "Coming up") ─────────────────── */
+.ds-when { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--ds-space-16); padding: var(--ds-space-8) 0; border-top: var(--ds-line) solid var(--ds-rule); }
+.ds-when a { color: var(--ds-ink); text-decoration: none; }
+.ds-when a:hover { text-decoration: underline; }
+
+/* ── THE CHAT (rule 12's chat bar; D1, ask-panel-lead.jpg and ask-on-a-phone.jpg) ───────────────
+   Ask: its name and About at the top, the conversation, then the bar to write in. Beside a page on a
+   computer (the drawer), its own page on a phone. */
+.ds-chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--ds-surface); font-family: var(--ds-font-ui); color: var(--ds-ink); }
+.ds-chat-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: var(--ds-panel); max-width: 100vw; display: flex; flex-direction: column; border-left: var(--ds-line) solid var(--ds-rule2); box-shadow: var(--ds-shadow-panel); }
+.ds-chat-drawer > .ds-chat { flex: 1 1 auto; }
+/* Its own page: the room under the page title, down to the tab bar, so the bar to write in is always on screen. */
+.ds-chat-page { height: calc(100dvh - var(--ds-page-top) - var(--ds-lh-title) - var(--ds-space-32) - var(--ds-page-bottom)); min-height: calc(var(--ds-tap) * 8); border: var(--ds-line) solid var(--ds-rule); border-radius: var(--ds-corner); overflow: hidden; }
+.ds-chat-head { display: flex; flex-direction: column; gap: var(--ds-space-8); padding: var(--ds-space-16); border-bottom: var(--ds-line) solid var(--ds-rule); }
+.ds-chat-name { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-16); }
+.ds-chat-close { flex: none; width: var(--ds-tap); height: var(--ds-tap); margin: calc(-1 * var(--ds-space-8)); display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--ds-corner); background: transparent; color: var(--ds-ink); cursor: pointer; }
+.ds-chat-close:hover { background: var(--ds-band); }
+/* "About" and its choice on one line; on a narrow screen the choice takes its own line rather than being cut. */
+.ds-chat-about { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-8); }
+.ds-chat-select { flex: 0 1 auto; max-width: 100%; min-height: var(--ds-tap); padding: 0 var(--ds-space-8); border: var(--ds-line) solid var(--ds-rule2); border-radius: var(--ds-corner); background: var(--ds-surface); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-ink); text-overflow: ellipsis; }
+.ds-chat-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ds-space-8); padding: var(--ds-space-16); background: var(--ds-paper); }
+.ds-bubble { max-width: var(--ds-bubble); margin: 0; padding: var(--ds-space-8) var(--ds-space-16); border-radius: var(--ds-corner); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ds-bubble-them { align-self: flex-start; background: var(--ds-chat); color: var(--ds-ink); }
+.ds-bubble-me { align-self: flex-end; background: var(--ds-ink); color: var(--ds-on-ink); }
+/* A suggested question, or a step to take: a round-ended outline, 44px tall. */
+.ds-chips { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-8); }
+.ds-chip { min-height: var(--ds-tap); padding: var(--ds-space-8) var(--ds-space-16); display: inline-flex; align-items: center; border: 0; border-radius: var(--ds-pill); background: var(--ds-surface); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-rule2); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-ink); text-align: left; text-decoration: none; cursor: pointer; }
+.ds-chip:hover { box-shadow: inset 0 0 0 var(--ds-line) var(--ds-navy); }
+.ds-chip:disabled { color: var(--ds-muted); cursor: not-allowed; box-shadow: inset 0 0 0 var(--ds-line) var(--ds-rule); }
+/* Something to say yes or no to: the words, then the two answers under them. */
+.ds-chat-ask { align-self: flex-start; max-width: var(--ds-bubble); display: flex; flex-direction: column; gap: var(--ds-space-8); }
+.ds-chat-ask > .ds-bubble { max-width: 100%; }
+.ds-chat-answers { display: flex; gap: var(--ds-space-8); }
+/* The bar to write in: the paperclip, the box, and Send. */
+.ds-chat-foot { border-top: var(--ds-line) solid var(--ds-rule); background: var(--ds-surface); }
+.ds-chat-note { margin: 0; padding: var(--ds-space-8) var(--ds-space-16) 0; }
+.ds-chat-note-wrong { color: var(--ds-con); }
+.ds-chat-bar { display: flex; align-items: flex-end; gap: var(--ds-space-8); padding: var(--ds-space-16); padding-bottom: calc(var(--ds-space-16) + env(safe-area-inset-bottom)); }
+.ds-chat-attach { flex: none; width: var(--ds-tap); height: var(--ds-tap); display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--ds-corner); background: var(--ds-surface); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-rule2); color: var(--ds-ink); cursor: pointer; }
+.ds-chat-attach:hover { box-shadow: inset 0 0 0 var(--ds-line) var(--ds-navy); color: var(--ds-navy); }
+.ds-chat-attach:disabled { color: var(--ds-muted); cursor: not-allowed; }
+.ds-chat-box { flex: 1 1 auto; min-width: 0; min-height: var(--ds-tap); max-height: calc(var(--ds-tap) * 3); box-sizing: border-box; margin: 0; padding: var(--ds-space-8) var(--ds-space-16); border: var(--ds-line) solid var(--ds-rule2); border-radius: var(--ds-corner); background: var(--ds-surface); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-ink); resize: none; overflow-y: auto; }
+.ds-chat-box::placeholder { color: var(--ds-faint); }
+/* An empty box keeps its hint on its one line, as the prototype's does, rather than a second line cut in half. */
+.ds-chat-box:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-chat-box:focus { outline: none; border-color: var(--ds-navy); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-navy); }
+
+/* ── ON A PHONE (rules 1 and 11): one column, 16px at the sides, nothing scrolls sideways ───── */
+@media (max-width: 860px) {
+  .ds-page-split, .ds-grid-2, .ds-grid-3, .ds-grid-4 { grid-template-columns: minmax(0, 1fr); }
+  .ds-row { grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-8); }
+  .ds-row-dotted { grid-template-columns: var(--ds-space-8) minmax(0, 1fr); column-gap: var(--ds-space-16); }
+  .ds-row-dotted > .ds-row-actions { grid-column: 2; }
+  .ds-row-actions { justify-content: flex-start; }
+  /* A tab is never narrower than its longest word, so two tabs never run into each other ("BoardCheck-in" at 375px). */
+  .ds-tab { flex: 1 1 auto; min-width: auto; justify-content: center; text-align: center; padding: 0 var(--ds-space-8); font-size: var(--ds-text-secondary); line-height: var(--ds-lh-secondary); }
+  .ds-btn { white-space: normal; text-align: center; }
+  .ds-table-stack thead { display: none; }
+  .ds-table-stack, .ds-table-stack tbody, .ds-table-stack tfoot, .ds-table-stack tr, .ds-table-stack td, .ds-table-stack th { display: block; }
+  .ds-table-stack tr { padding: var(--ds-space-16) 0; border-top: var(--ds-line) solid var(--ds-rule); }
+  .ds-table.ds-table-stack td, .ds-table.ds-table-stack th.ds-table-rowhead { border: 0; padding: 0; text-align: left; }
+  .ds-table-stack td + td { margin-top: var(--ds-space-8); }
+  .ds-table-stack td[data-label]::before { content: attr(data-label); display: block; font-size: var(--ds-text-meta); line-height: var(--ds-lh-meta); color: var(--ds-muted); }
+  .ds-ci-card { border-radius: 0; border-left: 0; border-right: 0; }
+  .ds-ci-alone { padding-bottom: 0; }
+  .ds-ci-alone > .ds-ci-back { padding: 0 var(--ds-page-side); }
+  .ds-row-marked { grid-template-columns: var(--ds-space-16) minmax(0, 1fr); column-gap: var(--ds-space-16); }
+  .ds-row-marked > .ds-row-actions { grid-column: 2; }
+  .ds-bub { max-width: 92%; }
+  /* On a phone only the step you are on ("2. Answering"), so the question and the conversation keep the screen. */
+  .ds-step:not(.ds-step-on) { display: none; }
+}

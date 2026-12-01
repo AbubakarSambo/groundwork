@@ -542,19 +542,24 @@ export class GroundsController {
    * by side, because a resume route without a pause route is a key to a door nobody can lock.
    */
   @Post(':id/pause')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Put the check-in on hold: nothing is added, nothing moves, until it is resumed (admin only)' })
+  @ApiOperation({ summary: 'Put the check-in on hold: nothing is added, nothing moves, until it is resumed (its lead or an admin)' })
   async pause(@Param('id') id: string, @CurrentUser('id') userId: string, @Body() dto: HoldDto) {
     await this.grounds.pauseGround(id, userId, dto.reason);
     return { groundId: id, status: 'PAUSED' };
   }
 
   @Post(':id/resume')
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Lift the hold and return the check-in to the status it was paused from (admin only)' })
+  @ApiOperation({ summary: 'Lift the hold and return the check-in to the status it was paused from (its lead or an admin)' })
   async resume(@Param('id') id: string, @CurrentUser('id') userId: string, @Body() dto: HoldDto) {
     await this.grounds.resumeGround(id, userId, dto.reason);
     return { groundId: id };
+  }
+
+  /** Take a check-in people have answered off everyone's lists. Its lead or an admin; the record is kept. */
+  @Post(':id/hide')
+  @ApiOperation({ summary: "Take the check-in off everyone's lists; what people said and the reports are kept (its lead or an admin)" })
+  async hide(@Param('id') id: string, @CurrentUser('id') userId: string) {
+    return this.grounds.takeOffEveryList(id, userId);
   }
 
   @Get(':id/participants/:participantId/invite-url')
@@ -743,6 +748,14 @@ export class GroundsController {
   @ApiOperation({ summary: 'Delete a check-in you started, while it is still only yours' })
   async remove(@Param('id') id: string, @CurrentUser('id') userId: string) {
     return this.grounds.deleteWhileItIsStillATest(id, userId);
+  }
+
+  /* Who approving it gives a seat to, and what that adds to the bill, for the admin's approval box (Hafsah, 26 November 2026). */
+  @Get(':id/approving-gives')
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Who approving this check-in gives a seat to, and what it costs' })
+  async approvingGives(@Param('id') id: string, @CurrentUser() user: CurrentUserData) {
+    return { says: await this.grounds.whatApprovingGives(id, user.organizationId) };
   }
 
   @Post(':id/approve')

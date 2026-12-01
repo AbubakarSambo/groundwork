@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { BadRequestException } from '@nestjs/common';
 import { addressesIn, namesIn, planFor } from './putting-a-whole-company-on';
-import { aRoleToInviteAs } from './the-role-an-invitation-gives';
+import { aRoleToInviteAs, HOW_A_NEW_ORG_ADDS_PEOPLE } from './the-role-an-invitation-gives';
 
 /**
  * "INVITE PEOPLE. One per line: a name and an email. Or paste a list from a spreadsheet." with the
@@ -23,14 +23,20 @@ describe('a name and an email, one per line', () => {
 });
 
 describe('the role an invitation gives', () => {
+  /* The rule now also takes who is inviting and the organisation's two settings (Hafsah, 21 November 2026). These are an admin
+     inviting under the defaults, which is what every invitation was before; what each expects is unchanged. */
+  const anAdmin = (role: string | undefined) => aRoleToInviteAs(role, 'ADMIN', HOW_A_NEW_ORG_ADDS_PEOPLE);
   it('is one of the three the page offers, and a member when none is chosen', () => {
-    expect(aRoleToInviteAs('ADMIN')).toBe('ADMIN');
-    expect(aRoleToInviteAs('LEAD')).toBe('LEAD');
-    expect(aRoleToInviteAs(undefined)).toBe('MEMBER');
+    expect(anAdmin('ADMIN')).toBe('ADMIN');
+    expect(anAdmin('LEAD')).toBe('LEAD');
+    expect(anAdmin(undefined)).toBe('MEMBER');
   });
+  /* Updated 23 November 2026: guests may join by default now (Hafsah, 22 November), so the sentence names Guest too, and a
+     guest is refused only where an admin switched guests off. */
   it('anything else is refused in a sentence, never read as a member', () => {
-    expect(() => aRoleToInviteAs('OWNER')).toThrow(new BadRequestException('Choose Admin, Can open check-ins, or Takes part.'));
-    expect(() => aRoleToInviteAs('GUEST')).toThrow(BadRequestException);
+    expect(() => anAdmin('OWNER')).toThrow(new BadRequestException('Choose Admin, Can open check-ins, Takes part, or Guest.'));
+    expect(anAdmin('GUEST')).toBe('GUEST');
+    expect(() => aRoleToInviteAs('GUEST', 'ADMIN', { guestsMayJoin: false, whoMayAddPeople: 'ADMINS' })).toThrow(BadRequestException);
   });
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   it('reaches the account an invitation makes, and the membership of somebody who has one elsewhere', () => {
@@ -39,6 +45,17 @@ describe('the role an invitation gives', () => {
     expect(auth).toMatch(/data: \{ userId: user\.id, organizationId: inviterOrganizationId, role \},/);
     const users = strip(readFileSync(join(__dirname, 'users.service.ts'), 'utf8'));
     expect(users).toMatch(/this\.auth\.teamInvite\(orgName, row\.email, organizationId, \{ role, name: names\.get\(row\.email\) \?\? null \}\)/);
+  });
+});
+
+describe('the box\'s own "name, email, phone", with a first name alone (Hafsah, 26 November 2026)', () => {
+  const pasted = 'Rhea, rhea@x.com, +254 700 100 001\nPerson 01, p01@x.com, +254 700 100 002\nperson 02, p02@x.com';
+  it('keeps every name, and no line comes back as "Not an email address"', () => {
+    expect(planFor(pasted, () => false, null)).toEqual([
+      { email: 'rhea@x.com', result: 'invited', name: 'Rhea', phone: '+254 700 100 001' },
+      { email: 'p01@x.com', result: 'invited', name: 'Person 01', phone: '+254 700 100 002' },
+      { email: 'p02@x.com', result: 'invited', name: 'person 02' },
+    ]);
   });
 });
 

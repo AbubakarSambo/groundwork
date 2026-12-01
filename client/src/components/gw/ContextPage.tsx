@@ -82,6 +82,7 @@ export function ContextPage({
   role,
   viewerUserId,
   only,
+  person,
 }: {
   ground: any
   /** 'lead' is whoever runs this check-in, including an org admin reading with their eyes. */
@@ -105,12 +106,20 @@ export function ContextPage({
   role: 'lead' | 'admin' | 'party'
   viewerUserId?: string | null
   /**
-   * RELEASE 1B (pull request 3 of 3): ONLY THE PARTS THAT MOVE TO MY WORK. With Release 1B's switch on, References and resources
-   * no longer draws the targets, the plan as agreed, each person's card and what people are down as doing ("progress and
-   * promises, which belong on the board and in My work"), so My work draws them, here, by this same code, with the same words,
-   * controls and rules. Left out, the page is exactly as before.
+   * RELEASE 1B (pull request 3 of 3): ONLY THE PARTS THAT MOVED OFF THIS PAGE. With Release 1B's switch on, References and
+   * resources no longer draws the targets, the plan as agreed, each person's card and what people are down as doing, so other
+   * pages draw them, here, by this same code, with the same words, controls and rules. My work draws the targets and the plan
+   * ('what-moved-to-my-work'). Each person's card and what people are down as doing are the lead's, and People and setup draws
+   * them for whoever runs the check-in ('each-person'); a member's own page no longer repeats the team (Hafsah, 24 November 2026:
+   * the board already shows the team). Left out, the page is exactly as before.
    */
-  only?: 'what-moved-to-my-work'
+  only?: 'what-moved-to-my-work' | 'each-person' | 'down-as-doing'
+  /**
+   * PEOPLE AND SETUP'S ONE LIST (page audit, 24 November 2026, row 2): with `only="each-person"`, one person's card on its own,
+   * opened under their row. `only="down-as-doing"` is what nobody is on yet, under the list; what a person is down as doing is on
+   * their own card.
+   */
+  person?: string
 }) {
   const id: string = ground.id
   const qc = useQueryClient()
@@ -668,7 +677,7 @@ export function ContextPage({
                 />
               </>
             ) : (
-              !theBrief && (
+              !only && !theBrief && (
                 <Callout>
                   {/*
                     "IN THE CONVERSATION BELOW" ONLY WHEN THERE IS ONE (real-user walk, Kijani
@@ -827,6 +836,10 @@ export function ContextPage({
               describes. Nothing is expected of them yet, so there is nothing to have delivered
               against, and the honest render is no card at all.
             */}
+    </>
+  )
+  const partDelivered = (
+    <>
             {myParticipant && !(myParticipant as any).managingOnly &&
               ((myParticipant as any)?.objective?.all ?? []).length > 0 && (
               <DeliveredPanel
@@ -1471,14 +1484,60 @@ export function ContextPage({
     </>
   )
 
-  if (only === 'what-moved-to-my-work') {
+  /* Each part is a section of the page it is drawn on, so they sit in its column, 32px apart like every other section there. */
+  if (only === 'what-moved-to-my-work') return <>{partD}{partPlan}</>
+  if (only === 'each-person' && person) {
+    const them = (ground.participants ?? []).filter((p: any) => p.id === person)
     return (
-      <div data-gw-moved-to-my-work>
-        {partD}
-        {partPlan}
-        {partF}
-        {partH}
-      </div>
+      <EachPerson
+        bare
+        groundId={id}
+        people={them}
+        targets={((ground as any).objectives ?? []) as any[]}
+        toDos={commitments as any[]}
+        files={(docs ?? []) as any[]}
+        asks={((ground as any).asks ?? {}) as any}
+        viewerUserId={viewerUserId}
+        isLead={isLead}
+        isTheLead={isTheLead}
+        leadFirstName={theLeadMidSentence}
+        groundLabel={groundLabel}
+        oldChatIsOpen={oldChatIsOpen}
+        askName={askName}
+        onChangeInChat={isTheLead && contextEnabled ? changeThisInTheChat : undefined}
+        onUploadFor={(_pid, ask) => {
+          setAttachingFor(ask?.what ?? null)
+          document.getElementById('ga-doc-upload')?.click()
+        }}
+        onSetToDo={(itemId, status) => setMyToDo.mutate({ itemId, status })}
+      />
+    )
+  }
+  if (only === 'each-person') return <>{partF}{partH}</>
+  if (only === 'down-as-doing') {
+    const nobodysYet = commitments.filter((c: any) => !c.participantId)
+    return (
+      <>
+        {nobodysYet.length > 0 && (
+          <ul className="ds-rows" aria-label="Down as doing, with nobody on it">
+            {nobodysYet.map((c: any) => (
+              <li key={c.id} className="ds-row">
+                <div className="ds-row-main">
+                  <p className="ds-text-body">{c.text}</p>
+                  <p className="ds-text-meta">{['Nobody is on this yet.', c.whenSaid, !c.explicit ? (isTheLead ? 'These are your words.' : `These are ${theLeadMidSentence}’s words.`) : null].filter(Boolean).join(' ')}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {isTheLead && contextEnabled && (
+          <p className="ds-text-secondary">
+            <button type="button" className="gwui-plain-link" onClick={() => changeThisInTheChat('On the call today, ', `Something was agreed on a call today for ${groundLabel}. I want to add it to this check-in.`)}>
+              Add something agreed on a call
+            </button>
+          </p>
+        )}
+      </>
     )
   }
 
@@ -1513,6 +1572,7 @@ export function ContextPage({
                 {partD}
                 {partE}
                 {partF}
+                {partDelivered}
                 {partG}
                 {partH}
                 {partI}
@@ -1531,7 +1591,7 @@ export function ContextPage({
                 {isTheLead && <WaitingForYouToConfirm groundId={id!} heading="Needs you" />}
                 {partC}
                 {partE}
-                {!isLead && partF}
+                {!isLead && <>{partF}{partDelivered}</>}
                 <div>
                 <Section heading="Everything else" note="Tap any line to see more" />
                 <div className="gwui-folds">

@@ -110,18 +110,18 @@ describe('where each person is against their number', () => {
 
   it('puts somebody quietly hitting their number at the bottom, with nothing to do', () => {
     const out = whereEachPersonIs([
-      rep({ participantId: 'p1', who: 'Fatima', count: 30 }),
+      rep({ participantId: 'p1', who: 'Ebele', count: 30 }),
       rep({ participantId: 'p2', who: 'Amina', answeredThisRound: false }),
     ], 12);
-    expect(out[out.length - 1].who).toBe('Fatima');
+    expect(out[out.length - 1].who).toBe('Ebele');
     expect(out[out.length - 1].reason).toBe('nothing to do');
-    expect(out[out.length - 1].says).toBe('Fatima has checked in, and nothing here needs you this week.');
+    expect(out[out.length - 1].says).toBe('Ebele has checked in, and nothing here needs you this week.');
   });
 
   it('decision 53, item 11: a reader who cannot see this target reads only that they checked in', () => {
-    const [row] = whereEachPersonIs([rep({ who: 'Fatima', count: 30, targetHiddenFromReader: true })], 12);
+    const [row] = whereEachPersonIs([rep({ who: 'Ebele', count: 30, targetHiddenFromReader: true })], 12);
     expect(row.reason).toBe('nothing to do');
-    expect(row.says).toBe('Fatima has checked in.');
+    expect(row.says).toBe('Ebele has checked in.');
     expect(row.says).not.toMatch(/needs you/);
   });
 

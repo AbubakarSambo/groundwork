@@ -154,10 +154,14 @@ describe('with Release 1\'s sales board on', () => {
     expect((femi.objectives ?? []).filter((o: any) => o.ownerParticipantId === 'p-femi').map((o: any) => o.target)).toEqual([40]);
   });
 
+  /* "Today" is a daily check-in's word (21 November 2026): a weekly check-in never says "Hasn't checked in today", so point 10, which is
+     about today's check-in, is read on a daily one. The harness's default is weekly. */
+  const daily = (): Setup => ({ ...run(true), clock: { ...run(true).clock, cadence: 'DAILY' } });
   it('point 10: Bisi reads each person\'s line from today\'s check-in, and the kit\'s words for one who has not checked in today', async () => {
-    const b = await boardAs(run(true), ...BISI);
+    const b = await boardAs(daily(), ...BISI);
     const today = new Map((b.eachPersonToday ?? []).map((r: any) => [r.participantId, r]));
     /* Worded as said, by name (Hafsah, 4 November 2026): his word, never a fact the board states. */
+    /* Changed again 24 November (page audit, row 11): a wait is said once, under Blockers, never after the person's line here. */
     expect((today.get('p-kwame') as any).line).toBe('Kwame said, “I met Mr. Kariuki from Juja Hardware.”');
     expect((today.get('p-kwame') as any).checkedInToday).toBe(true);
     expect((today.get('p-ngozi') as any).line).toBe('Hasn’t checked in today.');
@@ -166,8 +170,9 @@ describe('with Release 1\'s sales board on', () => {
   });
 
   it('point 10: Juma, an admin who only reads, reads that they checked in, never their words', async () => {
-    const b = await boardAs(run(true), ...JUMA);
+    const b = await boardAs(daily(), ...JUMA);
     for (const r of (b.eachPersonToday ?? []) as any[]) expect(['Checked in today.', 'Hasn’t checked in today.']).toContain(r.line);
+    expect(JSON.stringify(b.eachPersonToday)).not.toContain('Kariuki');
   });
 
   it('a rep is never served the team today', async () => {
@@ -181,7 +186,7 @@ describe('with Release 1\'s sales board off, every reader reads the board as it 
     const b = await boardAs(run(false), ...BISI);
     expect(deal(b, 'Juja Hardware').value).toBe('KES 4,500');
     expect(deal(b, 'Mama Mboga Mart').buyingDate).toBeUndefined();
-    expect(deal(b, 'Kamau Electricals').stage).toBeNull();
+    expect(deal(b, 'Kamau Electricals').stage).toBe('Contacted');
     expect((b.objectives ?? []).map((o: any) => o.id)).toContain('o-team-again');
     expect(sent(b)).not.toContain('Hasn’t checked in today.');
   });

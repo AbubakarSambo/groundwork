@@ -529,8 +529,18 @@ export const groundsApi = {
    * Deleting a check-in that was only ever a test. Its lead alone, and only while nobody else has
    * given an account - the server refuses with a sentence naming who, which the page shows.
    */
+  /** Put a check-in on hold, and lift it. Its lead or an admin; the reason is kept in the log, never shown to anyone. */
+  pause: (groundId: string) =>
+    apiClient.post<{ groundId: string; status: string }>(`/grounds/${groundId}/pause`, { reason: 'Paused from People and setup.' }).then(r => r.data),
+  resume: (groundId: string) =>
+    apiClient.post<{ groundId: string }>(`/grounds/${groundId}/resume`, { reason: 'Resumed from People and setup.' }).then(r => r.data),
+
   remove: (groundId: string) =>
     apiClient.delete<{ deleted: boolean; label: string }>(`/grounds/${groundId}`).then(r => r.data),
+
+  /** Take a check-in people have answered off everyone's lists. Its lead or an admin; what people said and the reports are kept. */
+  hide: (groundId: string) =>
+    apiClient.post<{ groundId: string; hidden: true }>(`/grounds/${groundId}/hide`).then(r => r.data),
 
   stateBaseline: (groundId: string, body: { successLooksLike?: string; conditions?: string[]; changeReason?: string }) =>
     apiClient.post<{ version: number; successLooksLike: string | null; conditions: string[]; changeReason: string | null; effectiveFrom: string }>(
@@ -608,6 +618,9 @@ export const groundsApi = {
       }[]>('/grounds/awaiting-approval', { skipForbiddenToast: true })
       .then(r => r.data),
 
+  /* Who approving it gives a seat to, and what that adds to the bill (Hafsah, 26 November 2026). */
+  approvingGives: (groundId: string) =>
+    apiClient.get<{ says: string | null }>(`/grounds/${groundId}/approving-gives`).then(r => ((r.data as any)?.data ?? r.data) as { says: string | null }),
   approve: (groundId: string) =>
     apiClient.post<{ id: string; status: string; alreadyDecided: boolean }>(`/grounds/${groundId}/approve`, {}).then(r => r.data),
 
@@ -691,7 +704,7 @@ export type PeopleAndSetup =
   | { on: false }
   | { on: true; view: 'member'; howItRuns: string; yourRole: string; status: string; yourSessionsDone: number; sessionsPlanned: number | null; runsIt: string | null; whoSeesWhat: string }
   | { on: true; view: 'reader'; howItRuns: string; runsIt: string | null }
-  | { on: true; view: 'lead' | 'admin'; howItRuns: string; problems: ASetupProblem[]; sessions: string; yourSessionsDone: number; sessionsPlanned: number | null; joinedWithTheLink: string; kindOfWork: string | null; kindsOffered: string[]; othersWithAccess: string; runsIt: string | null; organisationName: string; roleDescribed: Record<string, boolean>; checkInType?: TheTypeInWhatItIs }
+  | { on: true; view: 'lead' | 'admin'; howItRuns: string; problems: ASetupProblem[]; sessions: string; teamSessionsDone?: number; yourSessionsDone: number; sessionsPlanned: number | null; joinedWithTheLink: string; kindOfWork: string | null; kindsOffered: string[]; othersWithAccess: string; runsIt: string | null; organisationName: string; roleDescribed: Record<string, boolean>; checkInType?: TheTypeInWhatItIs; stillATest?: boolean }
 
 /** References and resources, as the server serves it to this reader (api grounds/references-and-resources.ts). */
 export type AReferenceKind = 'RULE' | 'STAGE_NEEDS' | 'COACHING' | 'RISK' | 'KEY_FACT' | 'PERSON_NOTE' | 'HELP_WITH'
@@ -727,7 +740,8 @@ export type ReferencesAndResources =
 export type ThePersonsRecordServed = {
   heading: string
   note: string
-  parts: { heading: string; says: string; toChange: string | null; evidence: string[] }[]
+  /** `key` says which part it is (api board/the-persons-record-in-words.ts), so a page places it without reading its heading. */
+  parts: { key?: 'claims' | 'promises' | 'figures' | 'time' | 'blockers' | 'check-ins'; heading: string; says: string; toChange: string | null; evidence: string[] }[]
   coaching: { said: string; since: string }[]
   coachingEmpty: string | null
   /** The person's own page alone. */

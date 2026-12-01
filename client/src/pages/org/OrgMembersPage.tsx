@@ -13,7 +13,9 @@ import { WaitingToBeLetIn } from './WaitingToBeLetIn'
 import { EveryoneHere } from './EveryoneHere'
 import { InvitePeople } from './InvitePeople'
 import { WhoCanOpenACheckIn } from './WhoCanOpenACheckIn'
-import { Page, PageTitle, EdgeList, EdgeRow, Button, Section, Panel, Note, Stack, Folded } from '@/components/gw/ui'
+import { TheTeamsHere } from './ATeamPicker'
+import { Page, PageTitle, EdgeList, EdgeRow, Button, Section, Panel, Stack, Folded, Held } from '@/components/gw/ui'
+import { useTheDesignPass } from '@/lib/the-design-pass'
 
 /**
  * THE PEOPLE PAGE (U.4, A4 people.txt), as an admin reads it, in the prototype's order:
@@ -91,11 +93,15 @@ export function whoAddedThem(rows: { addedBy?: string | null; email?: string | n
     + 'Free a seat or move to a larger plan, then send the invitations. They have not been told any of this.'
 }
 
+/* The reads the page's parts make for themselves: who is waiting, everyone here, the teams, and how people join (cause E). */
+const PARTS_OF_THE_PAGE = [['who-is-waiting'], ['org-members'], ['org-teams'], ['org-joining'], ['org-adding-people'], ['how-check-ins-work']] as const
+
 export function OrgMembersPage() {
   const navigate = useNavigate()
   const { user } = useAuthStore()
   const qc = useQueryClient()
   const isAdmin = user?.role === 'ADMIN'
+  const designPass = useTheDesignPass()
   const orgName = user?.organization?.name ?? user?.organizationName ?? 'your organisation'
 
   const ownerQuery = useQuery({
@@ -109,7 +115,7 @@ export function OrgMembersPage() {
   /* The same count query the head count reads, so the no-seat card knows when there is room (U.4 fourth review). */
   const seatCount = useQuery({
     queryKey: ['billing-status-people'],
-    queryFn: () => apiClient.get('/billing/status').then((r: any) => (r.data.data ?? r.data) as { people?: { count: number; cap: number | null } }),
+    queryFn: () => apiClient.get('/billing/status').then((r: any) => (r.data.data ?? r.data) as { people?: { count: number; cap: number | null }; onTheHouse?: { freeTrial?: boolean } | null }),
     enabled: isAdmin,
     retry: false,
   })
@@ -138,10 +144,22 @@ export function OrgMembersPage() {
     onError: () => toast.error('Those could not be sent just now. Nobody has been emailed and they are all still waiting.'),
   })
 
+  /*
+   * A MEMBER WHO MAY ADD PEOPLE (Hafsah, 21 November 2026): the route lets them in only when the organisation's "Who can add
+   * people" is "Anyone here" (`mayAddPeople`, from the server's one rule). They read "Invite a colleague" and the form, which
+   * offers only the role the server lets them give. Everything else on this page is an admin's, and stays so on the server.
+   *
+   * PRIMARY-BUTTONS-NEVER-TOGETHER: this member's "Invite a colleague" and the admin's own below are two returns of one page, so a
+   * reader only ever sees one of them.
+   */
   if (!isAdmin) {
     return (
       <Page>
-        <Note>You need admin access to manage team members.</Note>
+        <PageTitle eyebrow={orgName} title="People" />
+        <div className={designPass ? 'dp-page-action' : undefined} style={designPass ? undefined : { display: 'flex', justifyContent: 'flex-end' }}>
+          <Button kind="primary" onClick={() => setInviting(true)}>Invite a colleague</Button>
+        </div>
+        {inviting && <div id="invite-people"><InvitePeople /></div>}
       </Page>
     )
   }
@@ -160,9 +178,26 @@ export function OrgMembersPage() {
       ? `${people.count} seats are taken. Your plan includes ${people.cap}, and ${people.count - people.cap} ${people.count - people.cap === 1 ? 'is an extra seat' : 'are extra seats'}.`
       : `${people.count} of ${people.cap} seats are taken.`
 
+  const openTheInvitation = () => {
+    setInviting(true)
+    /* The form is not on the page until the state has changed, so the focus waits for it. */
+    setTimeout(() => {
+      scrollToId('invite-list')
+      document.getElementById('invite-list')?.focus()
+    }, 0)
+  }
+
   return (
     <Page>
-      <PageTitle eyebrow={orgName} title="People" />
+      {/* THE DESIGN PASS: inviting is what an admin comes here for, so it is the page's one navy button, on the title's line, and
+          the form opens right under it. Everything else on the page stays, quieter and in order. */}
+      <PageTitle eyebrow={orgName} title="People" action={designPass ? <Button kind="primary" onClick={openTheInvitation}>Invite a colleague</Button> : undefined} />
+
+      {/* DRAWN WHOLE ONCE ITS READS ARE IN (page loads, 22 November 2026, cause E): the seat queue, everyone here and the teams each
+          drew nothing until their own read came back, then pushed "Invite a colleague" and "Help your team get started" down. */}
+      <Held waiting={seatQueue.isLoading || seatCount.isLoading || ownerQuery.isLoading} alsoFor={PARTS_OF_THE_PAGE} what="Getting the people here" count={6}>
+
+      {designPass && inviting && <div id="invite-people"><InvitePeople /></div>}
 
       {(seatQueue.data?.length ?? 0) > 0 && (
         <EdgeList label={noSeatHeading}>
@@ -224,6 +259,36 @@ export function OrgMembersPage() {
 
       <EveryoneHere orgName={orgName} ownerId={ownerId} />
 
+      <TheTeamsHere />
+
+      {designPass && (
+        <>
+          {/* "More about how people join" was the fold these two sat in: now their heading, with both shown. */}
+          <h2 className="t-h2">More about how people join</h2>
+          <WhoCanJoin orgName={orgName} />
+          <WhoCanOpenACheckIn orgName={orgName} />
+          <Section heading="Help your team get started">
+            <ul className="dp-rows" aria-label="Help your team get started">
+              <li className="dp-row">
+                <span className="dp-row-main">
+                  <span className="dp-row-title">Send your team the guide</span>
+                  <span className="dp-row-line">How a check-in works, what happens to what people write, and what you can see as their admin.</span>
+                </span>
+                <span className="dp-row-acts"><Link className="gwui-plain-link" to="/org/guide">Send the guide</Link></span>
+              </li>
+              <li className="dp-row">
+                <span className="dp-row-main">
+                  <span className="dp-row-title">Put your whole team on</span>
+                  <span className="dp-row-line">{wholeTeamSays(orgName, !!seatCount.data?.onTheHouse?.freeTrial)}</span>
+                </span>
+                <span className="dp-row-acts"><Link className="gwui-plain-link" to="/billing">See the plans</Link></span>
+              </li>
+            </ul>
+          </Section>
+        </>
+      )}
+
+      {!designPass && <>
       {/* ONE WAY TO INVITE (design playbook, rule 3): the button is the page's one main action, and it opens the form. The form used to sit
           open under the button as a second way in. It is still on the page for anyone who arrives at "#invite-list". */}
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -263,12 +328,24 @@ export function OrgMembersPage() {
           <Panel>
             <Stack gap={10}>
               <p className="gwui-panel-text"><b>Put your whole team on</b></p>
-              <p className="gwui-panel-text-muted">{`Everyone at ${orgName} on one plan, so nobody waits for a seat.`}</p>
+              <p className="gwui-panel-text-muted">{wholeTeamSays(orgName, !!seatCount.data?.onTheHouse?.freeTrial)}</p>
               <Button kind="quiet" onClick={() => navigate('/billing')}>See the plans</Button>
             </Stack>
           </Panel>
         </div>
       </Section>
+      </>}
+      </Held>
     </Page>
   )
+}
+
+/*
+ * "PUT YOUR WHOLE TEAM ON" SAYS WHAT IS TRUE NOW (Hafsah, 26 November 2026). In the free month nobody waits for a seat, so "so nobody waits
+ * for a seat" promised something already true and read as if somebody did. It says the month has no limit, and what one plan does after it.
+ */
+export function wholeTeamSays(orgName: string, inTheFreeMonth: boolean): string {
+  return inTheFreeMonth
+    ? `During your free month there is no limit on people. After it, putting everyone at ${orgName} on one plan means nobody waits for a seat.`
+    : `Everyone at ${orgName} on one plan, so nobody waits for a seat.`
 }

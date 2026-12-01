@@ -6,6 +6,7 @@ import { whatHappensWhenThisPersonJoins } from '../participants/named-when-an-ad
 import { theEndingSaid, theOutcomeIsThat, TheEndingIsAbout } from '../resolution/end-states';
 import { aPersonNeverReadsAnInternalName } from '../../common/no-internal-name-reaches-a-person';
 import { THE_EMAILS } from '../grounds/what-is-sent-in-simpler-words';
+import { withoutTheSetupAnswers } from '../grounds/what-a-participant-is-told-about-this';
 import { connectWhatsAppFor, youCanAlsoAnswerOnWhatsApp } from '../whatsapp/connect-whatsapp';
 import { askName, isAMadeUpWorkspaceName } from '../assistant/ask-name';
 import { peersAreNamedByDefaultOn } from '../reports/peers-are-named';
@@ -567,7 +568,18 @@ export class EmailService implements OnModuleInit {
       where: { email: { equals: to.trim().toLowerCase(), mode: 'insensitive' } },
       select: { organizationId: true, externalId: true, timezone: true },
     });
-    if (!person) return null;
+    /*
+     * SOMEBODY WITH NO ROSTER ROW HAS THE ORGANISATION'S NIGHT TOO (release test, 21 November 2026, bug 91). Mail to an address with no
+     * roster row was never held, so report-ready mails and a nudge went out at three minutes past midnight while every other message,
+     * WhatsApp included (quiet-hours-are-the-organisations.ts), waited for seven. Their organisation's zone and the default hours are
+     * the rule for them, the same one WhatsApp reads.
+     */
+    if (!person) {
+      const user = await Promise.resolve((this.prisma as any).user?.findFirst?.({ where: { email: { equals: to.trim().toLowerCase(), mode: 'insensitive' } }, select: { organizationId: true } })).catch(() => null);
+      if (!user?.organizationId) return null;
+      const zone = await theOrganisationsZone(this.prisma as any, user.organizationId).catch(() => null);
+      return inQuietHours(now, zone, null) ? nextAllowedMoment(now, zone, null) : null;
+    }
     const prefs = await this.prisma.emailPreference.findUnique({
       where: { organizationId_personExternalId: { organizationId: person.organizationId, personExternalId: person.externalId } },
       select: { quietBeforeHour: true, quietAfterHour: true },
@@ -643,7 +655,7 @@ export class EmailService implements OnModuleInit {
     if (sender === 'sendTheYearEndFiles' && context?.sendKey) return theOutboxKey({ channel: 'email', to: options.to, kind: 'year-end-files', about: context.sendKey });
     /* An introduction goes once for one person on one channel, whatever the day: the key is the send key the caller made (executive-onboarding/the-introduction-delivery.ts). */
     if (sender === 'sendTheIntroduction' && context?.sendKey) return theOutboxKey({ channel: 'email', to: options.to, kind: 'introduction', about: context.sendKey });
-    /* WHAT IS SAID IN ANSWER TO SOMEBODY IS KEYED ON WHAT IT SAYS, NOT ON ITS SUBJECT (Fatima round 1, I-03): the picture of her first forward was dropped because a short thank-you with the same subject had gone that day, and the batch was marked answered. Two different mails with one subject are two mails; the very same words twice within a minute are one. */
+    /* WHAT IS SAID IN ANSWER TO SOMEBODY IS KEYED ON WHAT IT SAYS, NOT ON ITS SUBJECT (Ebele round 1, I-03): the picture of her first forward was dropped because a short thank-you with the same subject had gone that day, and the batch was marked answered. Two different mails with one subject are two mails; the very same words twice within a minute are one. */
     const theWords = `${options.subject}\n${options.text ?? plainTextOf(options.html)}`;
     if (sender && /^(?:sendTheAssistantsReply|sendTheAnswerByEmail|sendTheMessageByEmail)$/.test(sender)) return theOutboxKey({ channel: 'email', to: options.to, kind: 'reply', text: theWords });
     const family = /^(?:sendRoundDigest|sendParticipantCheckedIn)$/.test(sender ?? '') ? 'session-news'
@@ -665,6 +677,8 @@ export class EmailService implements OnModuleInit {
     const key = this.theMailsKey(options, context, sender);
     if (!(await mayItGo(this.prisma, key))) {
       this.logger.log(`Not sending "${options.subject}": the same mail already went today.`);
+      /* Written down like every other mail that did not go, so the ledger says why (release test, 21 November 2026, bug 17: no row said it). */
+      this.writeItDown(options, sender, 'suppressed', 'the same mail already went today');
       if (context) context.outcome = 'suppressed';
       await giveTheAskBack(this.prisma, context?.sendKey);
       return undefined;
@@ -1446,7 +1460,9 @@ export class EmailService implements OnModuleInit {
     if (await this.isAnAnchorCheckIn(theCheckIn as { startedFrom?: string | null; scenario?: unknown }, context)) {
       return this.sendTheAnchorInvitation(email, leadName, theCheckIn.label, this.buildInviteUrl(token), context);
     }
-    const theOneLine = theCheckIn.scenario === 'TEAM_UPDATES' ? theCheckIn.brief?.trim() : '';
+    /* The one line is what the brief says before the lead's own setup answers: a team update set up by talking keeps those answers in its brief, and they
+       reached the team word for word ("When asked why this matters now, the answer was taken to mean this. ..."; Ebele's office, 23 November 2026). */
+    const theOneLine = theCheckIn.scenario === 'TEAM_UPDATES' ? withoutTheSetupAnswers(theCheckIn.brief) : '';
     if (!theOneLine) return this.sendParticipantInvite(email, leadName, theCheckIn.label, token, note, context);
     /* The trial line is carried on the note, which is where the setup form puts her sentence. */
     return this.sendTeamUpdateAsk(
@@ -1670,10 +1686,10 @@ export class EmailService implements OnModuleInit {
     return paragraphs.map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
   }
 
-  async sendTheRoutineMessageByEmail(email: string, subject: string, text: string, linkLabel: string | null, linkUrl: string | null, participantId?: string, replyTo?: string, /** The questions it carries (information-gaps.ts anAskKey): marked asked by this door only when the mail really goes. */ askKey?: string): Promise<'sent' | 'held' | 'suppressed'> {
+  async sendTheRoutineMessageByEmail(email: string, subject: string, text: string, linkLabel: string | null, linkUrl: string | null, participantId?: string, replyTo?: string, /** The questions it carries (information-gaps.ts anAskKey): marked asked by this door only when the mail really goes. */ askKey?: string, /** A file the message carries, such as the weekly brief as a PDF. */ attachments?: AnAttachment[]): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'OTHER', ...(participantId ? { participantId } : {}), ...(askKey ? { sendKey: askKey } : {}) };
-    /* A mail that asks somebody a question carries the assistant's address as its Reply-To, so a plain reply reaches the assistant (Fatima round 1, H5: the team's asks had none and went to noreply). */
-    await this.sendEmail({ to: email, subject, html: this.layout(this.whatWhatsAppCouldNotTake(text) + (linkUrl ? `<p><a href="${linkUrl}">${escapeHtml(linkLabel || 'Open Groundwork')}</a></p>` : '')), ...(replyTo ? { replyTo } : {}) }, context, 'sendTheRoutineMessageByEmail');
+    /* A mail that asks somebody a question carries the assistant's address as its Reply-To, so a plain reply reaches the assistant (Ebele round 1, H5: the team's asks had none and went to noreply). */
+    await this.sendEmail({ to: email, subject, html: this.layout(this.whatWhatsAppCouldNotTake(text) + (linkUrl ? `<p><a href="${linkUrl}">${escapeHtml(linkLabel || 'Open Groundwork')}</a></p>` : '')), ...(replyTo ? { replyTo } : {}), ...(attachments?.length ? { attachments } : {}) }, context, 'sendTheRoutineMessageByEmail');
     return context.outcome ?? 'sent';
   }
 
@@ -1684,7 +1700,7 @@ export class EmailService implements OnModuleInit {
   }
 
   /**
-   * THE YEAR-END FILES, WITH THEIR WORDS (Fatima, increment 4; the-year-end-delivery.ts decides who may get them and writes the states).
+   * THE YEAR-END FILES, WITH THEIR WORDS (Ebele, increment 4; the-year-end-delivery.ts decides who may get them and writes the states).
    * Asked for, so never counted as the day's routine message; held for quiet hours like any mail we decided to send, with its files kept in the
    * held row. The send key is one per job, version and person, so the same files never go twice. Says what became of it, and the one door
    * records "sent" itself, at the moment the mail service takes it.
@@ -2010,20 +2026,18 @@ export class EmailService implements OnModuleInit {
   // --- Billing ---
 
   /**
-   * Payment request. Sent to the org admin when a ground's first (free) session
-   * is complete and the next session requires payment.
+   * Payment request. Sent to the org admin when nothing covers the organisation any more (its free trial and the four
+   * weeks after it are over, or its team started on a plan) and somebody needs a check-in.
    */
   async sendPaymentRequestEmail(adminEmail: string, orgName: string, groundId: string): Promise<void> {
     const billingUrl = `${this.frontendUrl}/billing?groundId=${groundId}`;
     await this.sendEmail({
       to: adminEmail,
       subject: 'Add a card to open more check-ins on Groundwork',
-      /* This used to say a check-in "has used its free session" and, in the next line, that every free
-         check-in runs unlimited sessions - two sentences that cannot both be true. What happened: the
-         free check-ins are used up. What a card buys: more of them, and more people. */
+      /* There is no count of free check-ins (22 November 2026): what happened is that nothing covers the organisation. */
       html: this.layout(
-        `<p>Your workspace (<strong>${escapeHtml(orgName)}</strong>) has used all of its free check-ins.</p>
-         <p>Every check-in you already have keeps running, with unlimited check-ins and reports, and every record stays yours. Adding a card lets your team open more check-ins and add more people.</p>
+        `<p>Your organisation, <strong>${escapeHtml(orgName)}</strong>, has no plan yet, so your team cannot open new check-ins.</p>
+         <p>Every record stays yours. Choosing a plan lets your team open more check-ins and add more people.</p>
          <p><a href="${billingUrl}">Add a card</a></p>`,
       ),
     }, undefined, 'sendPaymentRequestEmail');
@@ -2039,7 +2053,7 @@ export class EmailService implements OnModuleInit {
       to: adminEmail,
       subject: `${name} tried to check in and could not`,
       html: this.layout(
-        `<p><strong>${escapeHtml(name)}</strong> tried to check in on <strong>${escapeHtml(groundLabel)}</strong> but the free check-ins have been used.</p>
+        `<p><strong>${escapeHtml(name)}</strong> tried to check in on <strong>${escapeHtml(groundLabel)}</strong> but your organisation has no plan yet.</p>
          <p>Resubscribe or apply an access code to unblock them. Nothing they have said is lost.</p>
          <p><a href="${groundUrl}">Go to the check-in</a></p>`,
       ),
@@ -2103,16 +2117,10 @@ export class EmailService implements OnModuleInit {
   }
 
   /** Sent when an org cancels their subscription. */
-  async sendSubscriptionCancelled(email: string, plan: string, freePlan: { checkIns: number; people: number } | null = null): Promise<void> {
+  async sendSubscriptionCancelled(email: string, plan: string): Promise<void> {
     const planLabel = plan.replace('_', ' ').toLowerCase();
-    /*
-     * FIX LIST ITEM 6: this said "Your team keeps ten free check-ins" and "buy sessions" to everybody. Sessions are not sold,
-     * and the free plan is only for an organisation that had it before the free month began. So it says what is true for
-     * this one: the free plan with its own numbers, or the light prototype's "Check-ins pause until you subscribe again."
-     */
-    const after = freePlan
-      ? `Your team is back on the free plan, which covers up to ${freePlan.checkIns} check-ins and ${freePlan.people} people. Nothing is deleted, and every record stays readable.`
-      : 'Check-ins pause until you subscribe again. Nothing is deleted, and every record stays readable.';
+    /* The light prototype's words. There is no free plan to go back to: the only free plan is the free trial (22 November 2026). */
+    const after = 'Check-ins pause until you subscribe again. Nothing is deleted, and every record stays readable.';
     await this.sendEmail({
       to: email,
       subject: 'Your Groundwork subscription has been cancelled',
@@ -2157,19 +2165,6 @@ export class EmailService implements OnModuleInit {
          <p><a href="${this.frontendUrl}/billing">View billing</a></p>`,
       ),
     }, undefined, 'sendSubscriptionRenewal');
-  }
-
-  /** Sent when the free session extension is claimed. */
-  async sendFreeExtensionClaimed(email: string, groundLabel: string, groundUrl: string): Promise<void> {
-    await this.sendEmail({
-      to: email,
-      subject: `Free check-in added to ${groundLabel}`,
-      html: this.layout(
-        `<p>Your free check-in extension has been added to <strong>${escapeHtml(groundLabel)}</strong>.</p>
-         <p>Check-ins on the free tier run unlimited check-ins. Subscribe when your team needs more check-ins, or more people.</p>
-         <p><a href="${groundUrl}">Go to your check-in</a></p>`,
-      ),
-    }, undefined, 'sendFreeExtensionClaimed');
   }
 
   /** Sent when a check-in's session balance reaches 1. */
@@ -2290,7 +2285,7 @@ export class EmailService implements OnModuleInit {
       html: this.layout(
         `<p>${greeting(name)}</p>
          <p>Your Groundwork subscription for <strong>${escapeHtml(orgName)}</strong> is now active.</p>
-         <p>Your subscription lifts the limit on free check-ins. Nobody is ever charged per check-in, and participants are never charged at all.</p>
+         <p>Your team can open check-ins and add people as your plan allows. Nobody is ever charged per check-in, and participants are never charged at all.</p>
          <p>Your records are always yours, regardless of plan status.</p>`,
       ),
     }, undefined, 'sendCareFeeConfirmation');
@@ -2308,12 +2303,15 @@ export class EmailService implements OnModuleInit {
    * "SEND ME THAT" FROM THE ASSISTANT (decision 109). The person asked for this email, so it is not a routine message: it is never counted toward
    * the day's one, never held back for it, and never stopped by the opt-out for what we decide to send. Same shape as the digest.
    */
-  async sendMeThat(email: string, subject: string, text: string): Promise<void> {
+  /** What they asked for in Ask, to them alone. It goes now, in quiet hours too, because they have just asked and are waiting; what became of it is returned, so Ask says what happened. */
+  async sendMeThat(email: string, subject: string, text: string): Promise<'sent' | 'held' | 'suppressed'> {
     const html = text
       .split('\n')
       .map((line) => (line.trim() ? `<p>${escapeHtml(line)}</p>` : ''))
       .join('');
-    await this.sendEmail({ to: email, subject, html }, undefined, 'sendMeThat');
+    const context: DeliveryContext = { kind: 'OTHER', answeringNow: true };
+    await this.sendEmail({ to: email, subject, html }, context, 'sendMeThat');
+    return context.outcome ?? 'sent';
   }
 
   async sendRoundDigest(email: string, subject: string, text: string): Promise<void> {

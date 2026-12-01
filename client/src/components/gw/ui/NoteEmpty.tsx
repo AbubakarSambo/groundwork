@@ -1,5 +1,7 @@
 import React from 'react'
 import { Panel } from './Panel'
+import { useTheDesignPass } from '../../../lib/the-design-pass'
+import { useTheDesignSystem } from './the-design-system'
 import './gw-ui.css'
 
 /**
@@ -37,6 +39,12 @@ export function Note({ tone, center, role, children }: {
   role?: 'status' | 'alert'
   children: React.ReactNode
 }) {
+  /* ON A REBUILT PAGE, one line of secondary text (rule 5), coloured only by its tone (blocks.css). */
+  const ds = useTheDesignSystem()
+  if (ds) {
+    const tint = ({ error: 'ds-note-con', amber: 'ds-note-att', green: 'ds-note-rec', navy: 'ds-note-act' } as Record<string, string>)[tone ?? '']
+    return <p className={tint ? `ds-text-secondary ${tint}` : 'ds-text-secondary'} role={role ?? (tone === 'error' ? 'alert' : undefined)}>{children}</p>
+  }
   const className = [
     'gwui-note',
     'gw-line',
@@ -99,8 +107,33 @@ export function Empty({ title, children, action }: {
   children: React.ReactNode
   action?: React.ReactNode
 }) {
+  /* The design pass: an empty state is its title, its line and its one action, with no card round them. */
+  const designPass = useTheDesignPass()
+  /*
+   * ON A REBUILT PAGE, THE EMPTY LINE (rule 10): one line and one action, centred, never a box. A
+   * title, where one is given, leads the same line in bold, so nothing a caller wrote is lost.
+   */
+  const ds = useTheDesignSystem()
+  if (ds) {
+    return (
+      <p className="ds-empty">
+        {title && <><b>{title}</b>{' '}</>}
+        {children}
+        {action && <>{' '}{action}</>}
+      </p>
+    )
+  }
   if (!title) {
     return <p className="gwui-empty-line gw-line">{children}</p>
+  }
+  if (designPass) {
+    return (
+      <div className="dp-empty">
+        <p className="t-body"><b>{title}</b></p>
+        <p className="gwui-panel-text">{children}</p>
+        {action}
+      </div>
+    )
   }
   return (
     <Panel>

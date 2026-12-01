@@ -29,20 +29,19 @@ function people(count: number, cap: number | null | undefined, includingYou = fa
   return `${count} of ${cap} people${includingYou ? ', including you' : ''}.`
 }
 
-export type WhatCovers = 'paid' | 'paused' | 'on the house' | 'free' | 'no plan'
+export type WhatCovers = 'paid' | 'paused' | 'on the house' | 'no plan'
 
 export function whatCoversThem(status: BillingStatus | undefined): WhatCovers {
   const sub = status?.subscription
   if (sub?.plan && sub.status === 'active') return 'paid'
   if (sub?.plan && sub.status === 'paused') return 'paused'
   if (status?.onTheHouse) return 'on the house'
-  /* Only once the free trial's switch is on, for an organisation created after it (U.19). */
-  if (status?.onTheFreePlan === false) return 'no plan'
-  return 'free'
+  /* There is no free plan besides the free trial, which is `onTheHouse` (22 November 2026). */
+  return 'no plan'
 }
 
 /** "Growth, $400 a month. 27 of 100 people." */
-export function thePlanLine(status: BillingStatus | undefined, pricing: LivePricing | undefined, freeGrounds: number): string {
+export function thePlanLine(status: BillingStatus | undefined, pricing: LivePricing | undefined): string {
   const count = status?.people?.count ?? 0
   const cap = status?.people?.cap
   const covers = whatCoversThem(status)
@@ -55,14 +54,7 @@ export function thePlanLine(status: BillingStatus | undefined, pricing: LivePric
     const free = status!.onTheHouse!
     return `${nameOf(free.plan)}, free until ${whenItWas(free.until, 'full')}. ${people(count, cap)}`
   }
-  if (covers === 'no plan') return 'No plan yet. Choose one below to open check-ins and add people.'
-  /* The free plan's people include the person who signed up, and every message says so. */
-  const places = cap == null
-    ? `${count} ${count === 1 ? 'person is' : 'people are'} using it, including you.`
-    : count >= cap
-      ? `All ${cap} places are used, including yours.`
-      : `${count} of ${cap} places are used, including yours.`
-  return `You are on the free plan, which covers up to ${freeGrounds} check-ins${cap == null ? '' : ` and ${cap} people`}. ${places}`
+  return 'No plan yet. Choose one below to open check-ins and add people.'
 }
 
 /** "1 October, $400, by card ending 4417." Or what happens instead of a payment. */
@@ -113,7 +105,7 @@ export function thePlanThatHolds(count: number, pricing: LivePricing | undefined
 }
 
 export interface ATrialNotice {
-  key: 'ending' | 'past the size'
+  key: 'ending'
   heading: string
   body: string
   choose: SubscriptionPlan | null
@@ -124,8 +116,8 @@ export interface ATrialNotice {
  * organisation inside the free trial's months (not a free run given by hand), and only while the
  * trial setting is on, so the size and the length are the setting's.
  *
- *   7 days before: "Your free month ends on 14 October", and the plan that keeps it running.
- *   Past the size: "You now have 20 people", and the plan needed after the end date.
+ *   7 days before: "Your free month ends on 14 October", and the plan that keeps it running. The month is for a team of any
+ *   size (25 November 2026), so nothing is said about its size.
  */
 export function theTrialNotices(status: BillingStatus | undefined, pricing: LivePricing | undefined, now: Date = new Date()): ATrialNotice[] {
   const free = status?.onTheHouse
@@ -140,14 +132,6 @@ export function theTrialNotices(status: BillingStatus | undefined, pricing: Live
   const plan = thePlanThatHolds(count, pricing)
   const planWords = plan ? `${nameOf(plan)}${aMonth(pricing, plan) ? `, ${aMonth(pricing, plan)}` : ''}` : null
 
-  if (count >= trial.teamsUnder) {
-    out.push({
-      key: 'past the size',
-      heading: `You now have ${count} people`,
-      body: `The ${theFree} ${one ? 'is' : 'are'} for teams of fewer than ${trial.teamsUnder}. Your trial carries on until its end date${planWords ? `; after that you’ll need ${planWords}.` : '.'}`,
-      choose: null,
-    })
-  }
   const daysLeft = (until.getTime() - now.getTime()) / (24 * 3600 * 1000)
   if (daysLeft <= 7 && daysLeft > 0) {
     out.push({

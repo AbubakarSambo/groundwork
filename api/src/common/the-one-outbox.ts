@@ -20,8 +20,13 @@ const DAY = 86_400_000;
 const hash = (t: string) => createHash('sha1').update(String(t ?? '')).digest('hex').slice(0, 16);
 const bucket = (at: Date, ms: number) => Math.floor(at.getTime() / ms);
 
-/** Kinds that are an invitation, sent once a day to a person, whatever check-in it is for. */
-const AN_INVITATION = /invite|invitation|your-view-matters|would-like-your-take/i;
+/**
+ * Kinds that are an invitation to a check-in, sent once a day to a person, whatever check-in it is for. Only those: the mail that adds
+ * somebody to the organisation (sendUserInvite) and the notices to a lead about an invitation (bounced, lapsed, about to lapse) are not an
+ * invitation to a check-in, and used to be folded into one. Olu was added to Msingi as a guest at 20:03 and to "Sales team, Q4" at 20:05;
+ * the second mail met the first one's key and never went, while his row said he was invited by email (release test, 21 November 2026, bug 17).
+ */
+const AN_INVITATION = /^(?:sendParticipantInvite|sendLeadInvite|PARTICIPANT_INVITE|LEAD_INVITE)$|your-view-matters|would-like-your-take/i;
 /** Words of an apology that something on our side failed. */
 const AN_APOLOGY = /could not be reached|cannot continue this minute|a problem on my side/i;
 
@@ -33,7 +38,7 @@ export function theOutboxKey(m: { channel: AChannel; to: string; kind?: string |
   if (AN_APOLOGY.test(text)) return `${m.channel}|${to}|apology|${bucket(at, 30 * 60_000)}`;
   const kind = String(m.kind ?? '').trim();
   if (!kind || /^reply$/i.test(kind)) return `${m.channel}|${to}|reply|${hash(`${m.answering ?? ''}|${text}`)}|${bucket(at, 60_000)}`;
-  /* A reply is to something somebody said: two replies to two messages are two replies, even in the same words (Fatima typed her list twice and was told nothing the second time, Fatima round 1, I-16). `answering` is the id of what is being answered. */
+  /* A reply is to something somebody said: two replies to two messages are two replies, even in the same words (Ebele typed her list twice and was told nothing the second time, Ebele round 1, I-16). `answering` is the id of what is being answered. */
   /* The year-end files go once for one job, version and person, however many days later it is asked: the key carries no day. */
   if (kind === 'year-end-files' && m.about) return `${m.channel}|${to}|year-end-files|${m.about}`;
   if (AN_INVITATION.test(kind)) return `${m.channel}|${to}|invitation|${bucket(at, DAY)}`;

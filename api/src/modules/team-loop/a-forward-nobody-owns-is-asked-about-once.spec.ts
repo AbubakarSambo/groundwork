@@ -4,7 +4,7 @@ import { keepWhatWasForwarded } from '../executive-onboarding/the-intake';
 import { answerTheQuietBatches } from '../executive-onboarding/the-first-picture';
 
 /**
- * A FORWARD NOBODY OWNS IS ASKED ABOUT ONCE (Fatima round 2, C5). Zainab, who acts for Fatima, forwarded "Madam said we should sort out the Kano thing before the
+ * A FORWARD NOBODY OWNS IS ASKED ABOUT ONCE (Ebele round 2, C5). Zainab, who acts for Ebele, forwarded "Madam said we should sort out the Kano thing before the
  * visit and tell the Governor's office. Not sure who is doing what." and it was filed for the principal with no question. Now the batch's one answer is one
  * precise question (who should take it, and by which day), and a forward that says who and when is not asked about. Every text she reads is printed.
  */
@@ -18,11 +18,11 @@ const FORWARDS = [
 async function zainabForwards(words: string, mind: any) {
   const x = await aTeamLoopWorld({ mind });
   (x.service as any).mind = mind;
-  await grantADelegate(x.prisma, { organizationId: 'org-1', principalUserId: 'u-fatima', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', delegateUserId: 'u-amina', via: 'chat' });
+  await grantADelegate(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', delegateUserId: 'u-amina', via: 'chat' });
   x.w.sent.length = 0;
   const at = new Date(x.now.getTime());
-  await keepWhatWasForwarded(x.prisma, x.w.intake as any, { organizationId: 'org-1', principalUserId: 'u-fatima', fromUserId: 'u-amina', fromAddress: 'amina@example.com', channel: 'email', providerId: 'm-1', subject: 'Fwd: Madam said', body: words, receivedAt: at, files: [], beyondTheLimit: 0, now: at } as any);
-  await answerTheQuietBatches(x.prisma, { ...(x.w.ports as any), anUnclearMatter: (t: string[]) => x.service.anUnclearMatter(t) }, new Date(at.getTime() + 4 * 60_000), async () => 'assistant+dangote-abuja@myground.work');
+  await keepWhatWasForwarded(x.prisma, x.w.intake as any, { organizationId: 'org-1', principalUserId: 'u-ebele', fromUserId: 'u-amina', fromAddress: 'amina@example.com', channel: 'email', providerId: 'm-1', subject: 'Fwd: Madam said', body: words, receivedAt: at, files: [], beyondTheLimit: 0, now: at } as any);
+  await answerTheQuietBatches(x.prisma, { ...(x.w.ports as any), anUnclearMatter: (t: string[]) => x.service.anUnclearMatter(t) }, new Date(at.getTime() + 4 * 60_000), async () => 'assistant+halden-abuja@myground.work');
   return x.w.sent.filter((m) => m.to === 'amina@example.com').map((m) => m.text);
 }
 

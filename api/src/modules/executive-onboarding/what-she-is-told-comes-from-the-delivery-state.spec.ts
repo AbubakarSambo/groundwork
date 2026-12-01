@@ -1,10 +1,10 @@
 import { WHAT_WAS_DONE_FOR_THE_TEAM } from './the-words';
-import { aWorldForOnboarding, addFatima, ORG } from './a-world-for-onboarding';
+import { aWorldForOnboarding, addEbele, ORG } from './a-world-for-onboarding';
 import { addAnExecutive } from './onboard-an-executive';
 import { hearHer } from './her-words';
 
 /**
- * Fatima round 1, H1: she was told "I have written to Musa" while his only message, a WhatsApp introduction, was held and he has no email.
+ * Ebele round 1, H1: she was told "I have written to Musa" while his only message, a WhatsApp introduction, was held and he has no email.
  * What she is told about a send is read from the delivery state, and "written" is said only of a person something really went to.
  */
 describe('what she is told about the introductions', () => {
@@ -14,7 +14,7 @@ describe('what she is told about the introductions', () => {
       { name: 'Musa Ibrahim', email: null, whatsapp: 'held' },
       { name: 'Grace Ogunleye', email: 'sent', whatsapp: null },
     ]);
-    console.log(`WHAT FATIMA READS\n${told}`);
+    console.log(`WHAT EBELE READS\n${told}`);
     expect(told).toBe('Thank you. I have written to Aminu Sule and Grace Ogunleye, each with their own message. The WhatsApp message to Aminu Sule has to wait. WhatsApp does not let me message a new number first, so it goes when they write to me, and they have the email. The WhatsApp message to Musa Ibrahim has to wait. WhatsApp does not let me message a new number first, so it goes when they write to me. I have no email address for Musa Ibrahim. Nothing has reached Musa Ibrahim yet. I will tell you what they say, and I will not ask you again.');
     expect(told).not.toMatch(/written to[^.]*Musa/);
   });
@@ -25,11 +25,11 @@ describe('what she is told about the introductions', () => {
 
   it('through the real handler: a person with only a number, whose WhatsApp is held, is not said to have been written to', async () => {
     const w = aWorldForOnboarding(new Date('2026-11-11T10:00:00Z'));
-    await addAnExecutive(w.prisma as any, w.ports, addFatima(w));
-    const says = (m: string) => hearHer(w.prisma as any, w.ports, { organizationId: ORG, userId: 'u-fatima', message: m, now: w.now });
+    await addAnExecutive(w.prisma as any, w.ports, addEbele(w));
+    const says = (m: string) => hearHer(w.prisma as any, w.ports, { organizationId: ORG, userId: 'u-ebele', message: m, now: w.now });
     await says('My team is Musa Ibrahim, +234 801 000 0206.');
     const done = await says('Yes please.');
-    console.log(`WHAT FATIMA READS\n${done}`);
+    console.log(`WHAT EBELE READS\n${done}`);
     expect(done).not.toMatch(/I have written to/);
     expect(done).toMatch(/The WhatsApp message to Musa Ibrahim has to wait\. WhatsApp does not let me message a new number first, so it goes when they write to me\./);
     expect(done).toMatch(/Nothing has reached Musa Ibrahim yet\./);

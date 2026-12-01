@@ -1,5 +1,5 @@
 /**
- * THE YEAR-END FILES, WRITTEN FROM THE ONE CONTENT (Fatima, increment 4).
+ * THE YEAR-END FILES, WRITTEN FROM THE ONE CONTENT (Ebele, increment 4).
  *
  *   report            editable DOCX, and a PDF of the same words
  *   presentation      editable PPTX
@@ -28,7 +28,8 @@ export const PDF_TYPE = 'application/pdf';
 
 export interface TheVersion { version: number; status: string }
 
-type Block = { t: 'h1' | 'h2' | 'h3' | 'p' | 'li'; text: string };
+/** A paragraph, a heading, a list item, a small source line, or a table. The report on request writes tables too (reports-on-request/the-report-files.ts). */
+export type Block = { t: 'h1' | 'h2' | 'h3' | 'p' | 'li' | 'small' | 'table'; text: string; columns?: string[]; rows?: string[][] };
 
 const esc = (s: string) => plain(String(s ?? '')).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const oneLine = (s: string) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -44,7 +45,7 @@ const claimsIn = (c: YearEndContent, id: string) => c.sections.find((x) => x.id 
 const monthSections = (c: YearEndContent) => c.sections.filter((x) => x.id.startsWith('month:') && x.claims.length);
 
 /**
- * WHAT MATTERS MOST, IN A PARAGRAPH AT THE TOP (Fatima round 6; Hafsah's judgement: a short first thing to read before the long report). Written by code from the
+ * WHAT MATTERS MOST, IN A PARAGRAPH AT THE TOP (Ebele round 6; Hafsah's judgement: a short first thing to read before the long report). Written by code from the
  * same content the files are made from: only counts and months the content holds, in plain sentences, with her name, and nothing about any person.
  */
 export function whatMattersMost(c: YearEndContent): string {
@@ -63,6 +64,17 @@ export function whatMattersMost(c: YearEndContent): string {
   if (decide) out.push(`${many(decide, 'matter waits', 'matters wait')} for ${first}'s decision.`);
   if (open) out.push(`${many(open, 'matter is', 'matters are')} still open.`);
   return out.join(' ');
+}
+
+/**
+ * WHETHER A DRAFT HAS ANYTHING TO SAY (release test of 21 November, bug 92). Halima was sent her year-end draft one minute after her introduction, and
+ * it said only "Nothing has been promised, paid or approved on Halima's record for 2026 yet" and "Nothing has been forwarded for January, February ...".
+ * A draft says something when the record holds a matter (settled, said, open or waiting for a decision) or a monthly note. The same counts the draft's
+ * own first sentences are written from (theYearInWords), so the two cannot disagree.
+ */
+export function aDraftHasSomethingToSay(c: YearEndContent): boolean {
+  const matters = ['achieved', 'unverified', 'open', 'decision'].some((id) => claimsIn(c, id).length > 0);
+  return matters || (c.noteMonths ?? []).length > 0 || monthSections(c).length > 0;
 }
 
 /** The year in two or three sentences, from what the content holds. Both the report and the presentation say it. */
@@ -109,7 +121,7 @@ const IN_THE_BRIEFING: Record<string, number> = { achieved: 12, disputed: 8, unv
 const A_MONTH_IN_THE_BRIEFING = 3;
 
 /**
- * THE REPORT IS A BRIEFING (Dangote stress test, D9: 68,559 words, every forwarded note month by month). Outcomes first, then each claim by its standing: proven, said
+ * THE REPORT IS A BRIEFING (Halden stress test, D9: 68,559 words, every forwarded note month by month). Outcomes first, then each claim by its standing: proven, said
  * and not shown, disputed, waiting for a decision, still open. Then the year month by month, a few lines each. Each part reads out its first lines and counts the
  * rest; the full evidence, every statement with its source, is the evidence index that goes with it.
  */
@@ -213,8 +225,17 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles
 <w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/></w:style>
 </w:styles>`;
 
-async function docxOf(blocks: Block[], title: string): Promise<Buffer> {
+const tableXml = (columns: string[], rows: string[][]) => {
+  const cell = (t: string, head: boolean) => `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="E7ECF3"/>' : ''}</w:tcPr><w:p><w:r>${head ? '<w:rPr><w:b/></w:rPr>' : ''}<w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p></w:tc>`;
+  const border = '<w:top w:val="single" w:sz="4" w:color="BFC7D2"/><w:left w:val="single" w:sz="4" w:color="BFC7D2"/><w:bottom w:val="single" w:sz="4" w:color="BFC7D2"/><w:right w:val="single" w:sz="4" w:color="BFC7D2"/><w:insideH w:val="single" w:sz="4" w:color="BFC7D2"/><w:insideV w:val="single" w:sz="4" w:color="BFC7D2"/>';
+  const row = (cells: string[], head: boolean) => `<w:tr>${columns.map((_, i) => cell(cells[i] ?? '', head)).join('')}</w:tr>`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${border}</w:tblBorders></w:tblPr>${row(columns, true)}${rows.map((r) => row(r, false)).join('')}</w:tbl><w:p/>`;
+};
+
+export async function docxOf(blocks: Block[], title: string): Promise<Buffer> {
   const para = (b: Block) => {
+    if (b.t === 'table') return tableXml(b.columns ?? [], b.rows ?? []);
+    if (b.t === 'small') return `<w:p><w:r><w:rPr><w:color w:val="5B6472"/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">${esc(b.text)}</w:t></w:r></w:p>`;
     const style = b.t === 'h1' ? '<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>' : b.t === 'h2' ? '<w:pPr><w:pStyle w:val="Heading2"/></w:pPr>' : b.t === 'h3' ? '<w:pPr><w:pStyle w:val="Heading3"/></w:pPr>' : b.t === 'li' ? '<w:pPr><w:pStyle w:val="ListParagraph"/><w:ind w:left="360" w:hanging="260"/></w:pPr>' : '';
     const text = b.t === 'li' ? `• ${b.text}` : b.text;
     return `<w:p>${style}<w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
@@ -231,7 +252,7 @@ async function docxOf(blocks: Block[], title: string): Promise<Buffer> {
 
 /* ------------------------------------------------------------------ PDF */
 
-function pdfOf(blocks: Block[], title: string): Promise<Buffer> {
+export function pdfOf(blocks: Block[], title: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: title, Author: 'Groundwork' } });
     const chunks: Buffer[] = [];
@@ -239,7 +260,9 @@ function pdfOf(blocks: Block[], title: string): Promise<Buffer> {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     for (const b of blocks) {
-      if (b.t === 'h1') doc.font('Helvetica-Bold').fontSize(20).text(b.text, { paragraphGap: 8 });
+      if (b.t === 'table') { const head = b.columns ?? []; for (const r of [head, ...(b.rows ?? [])]) doc.font(r === head ? 'Helvetica-Bold' : 'Helvetica').fontSize(9.5).text(r.join('   |   '), { paragraphGap: 3 }); doc.moveDown(0.4); }
+      else if (b.t === 'small') doc.font('Helvetica').fontSize(8.5).fillColor('#5B6472').text(b.text, { paragraphGap: 6 }).fillColor('black');
+      else if (b.t === 'h1') doc.font('Helvetica-Bold').fontSize(20).text(b.text, { paragraphGap: 8 });
       else if (b.t === 'h2') doc.moveDown(0.6).font('Helvetica-Bold').fontSize(14).text(b.text, { paragraphGap: 4 });
       else if (b.t === 'h3') doc.moveDown(0.3).font('Helvetica-Bold').fontSize(12).text(b.text, { paragraphGap: 2 });
       else if (b.t === 'li') doc.font('Helvetica').fontSize(10.5).text(`• ${b.text}`, { indent: 0, paragraphGap: 4 });
@@ -296,7 +319,7 @@ const slideLine = (c: YearEndContent, cl: Claim): string => {
 };
 
 /**
- * THE LEADERSHIP PRESENTATION, SIZED TO THE MATERIAL (Dangote stress test, D8: seven slides for a whole year, "What was achieved" led by routine tasks, and five small
+ * THE LEADERSHIP PRESENTATION, SIZED TO THE MATERIAL (Halden stress test, D8: seven slides for a whole year, "What was achieved" led by routine tasks, and five small
  * payments as "What needs a decision"). It follows the brief's executive briefing: the year in one slide, the outcomes, the year quarter by quarter, the payments, what
  * is only said or disputed, what the record does not cover, what is open and carried into the next year, and what needs a decision. A part with more than a slide
  * holds goes on over more slides, up to a few, so a full year reads in about 15 to 20 slides and a small record in a few. Only proven outcomes are on "What was
@@ -330,7 +353,9 @@ export function slidesOf(c: YearEndContent, v: TheVersion): ASlide[] {
   /* The year, by quarter: each month in one line, its first sentences, from what its notes and messages say. */
   const noted = c.sections.filter((x) => x.id.startsWith('month:')).flatMap((x) => x.claims.filter((cl) => cl.status === 'noted').map((cl) => ({ key: x.id.slice(6), month: MONTHS[Number(x.id.slice(-2)) - 1], cl })));
   if (noted.length) {
-    const byMonth = [...new Map(noted.map(({ key, month, cl }) => [key, { month, text: cl.id.startsWith('nn:') ? noted.filter((x) => x.key === key && x.cl.id.startsWith('nn:')).slice(0, 2).map((x) => x.cl.text).join(' ') : cl.text }])).entries()].sort(([a], [b]) => a.localeCompare(b));
+    /* The checked narrative's sentences for a month when it has them, else the note's own (D8: the last line used to win, and the last was the raw note). */
+    const forMonth = (key: string) => { const all = noted.filter((x) => x.key === key); const told = all.filter((x) => x.cl.id.startsWith('nn:')); return (told.length ? told.slice(0, 2) : all.slice(0, 1)).map((x) => x.cl.text).join(' '); };
+    const byMonth = [...new Map(noted.map(({ key, month }) => [key, { month, text: forMonth(key) }])).entries()].sort(([a], [b]) => a.localeCompare(b));
     const lineOf = ({ month, text }: { month: string; text: string }) => `${month}: ${clip(text.replace(/^The (?:note|email) for \w+ says: /, '').replace(/ This is what the (?:note|email) says.*$/, ''), 190)}`;
     if (byMonth.length <= LINES_ON_A_SLIDE || shortened) body.push({ title: 'What the monthly notes report, not yet proven', lines: [...byMonth.slice(0, LINES_ON_A_SLIDE).map(([, m]) => lineOf(m)), ...more(Math.min(LINES_ON_A_SLIDE, byMonth.length), byMonth.length)] });
     else for (let q = 0; q < 4; q += 1) {
@@ -354,9 +379,10 @@ export function slidesOf(c: YearEndContent, v: TheVersion): ASlide[] {
   const stillOpen = claimsIn(c, 'open').map((cl) => slideLine(c, cl));
   const openLead = open.length === 0 ? 'Nothing is open on the record.' : `${carried.length ? `${carried.length} of the ${open.length} open ${open.length === 1 ? 'matter is' : 'matters are'} marked to carry into ${c.year + 1}.` : `None of the ${open.length} open ${open.length === 1 ? 'matter is' : 'matters are'} marked yet to carry into ${c.year + 1}.`} ${noOwner ? `${noOwner} ${noOwner === 1 ? 'has' : 'have'} no confirmed owner.` : 'Each has an owner.'}`;
   const openSlides = over(`What is open and carried into ${c.year + 1}`, [openLead, ...stillOpen], 2);
-  const decisions = claimsIn(c, 'decision').map((cl) => slideLine(c, cl));
-  const questions = c.questions.slice(0, 4);
-  const decide: ASlide = { title: 'What needs a decision', lines: decisions.length || questions.length ? [...decisions.slice(0, LINES_ON_A_SLIDE), ...questions.slice(0, Math.max(0, LINES_ON_A_SLIDE - decisions.length)), ...more(Math.min(LINES_ON_A_SLIDE, decisions.length), countIn('decision'))] : [`Nothing is waiting for a decision from ${c.principalFirstName}.`] };
+  /* The decision itself is the line: the matter and the question she must answer, not the matter's first sentence alone (Batch E, N7). */
+  const decisions = claimsIn(c, 'decision').map((cl) => slideLine(c, cl).replace(clip(firstSentence(cl.text), 150), clip(cl.text, 220)));
+  /* Only what the record says waits on her decision (Halden rerun, N7: the slide filled itself with "is X the same thing as Y?" questions for Maryam). */
+  const decide: ASlide = { title: 'What needs a decision', lines: decisions.length ? [...decisions.slice(0, LINES_ON_A_SLIDE), ...more(Math.min(LINES_ON_A_SLIDE, decisions.length), countIn('decision'))] : [`Nothing is waiting for a decision from ${c.principalFirstName}.`] };
   /* The head, then the body as far as it fits, and always what is open and what needs a decision last. */
   const room = MOST_SLIDES - head.length - openSlides.length - 1;
   return [...head, ...body.slice(0, Math.max(0, room)), ...openSlides, decide];

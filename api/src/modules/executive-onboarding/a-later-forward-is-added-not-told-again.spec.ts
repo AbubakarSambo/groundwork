@@ -5,7 +5,7 @@ const picture = (extra: Partial<ThePicture> = {}): ThePicture => ({
   workstreams: ['Payments'], open: 10, awaitingDecision: 3, noOwner: 0, unverified: 0, months: ['January', 'February', 'March'], gapMonths: ['April'], hasTeam: true, team: ['Aminu'], ...extra,
 });
 
-describe('what she sends after her first picture is added, not told again (Fatima round 3)', () => {
+describe('what she sends after her first picture is added, not told again (Ebele round 3)', () => {
   it('tells the whole picture the first time', () => {
     expect(theFirstPicture(picture())).toContain('I will keep following up on the gaps');
   });

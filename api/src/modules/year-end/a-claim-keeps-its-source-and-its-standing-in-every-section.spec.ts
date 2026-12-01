@@ -5,7 +5,7 @@ import { applyTheNarrative, THE_FLAG } from './the-year-end-narrative';
 import { reportBlocks, slidesOf, whatMattersMost } from './the-year-end-files';
 
 /**
- * FATIMA ROUND 4, UNTRUE LINES 3 TO 6 (N24, N25). After "Add March" rewrote the narrative, the report's opening stated "the office held at least 14 meetings with 6 institutions" as
+ * EBELE ROUND 4, UNTRUE LINES 3 TO 6 (N24, N25). After "Add March" rewrote the narrative, the report's opening stated "the office held at least 14 meetings with 6 institutions" as
  * plain fact although Amaka had marked it as not backed up (a lower section still honoured it), said the notes cover 12 months when eleven notes had come, never named the month with
  * no note, and said "from the December note" for an email. The report is read as a person reads it: the text of what matters most, the opening and the months, and the slide.
  */
@@ -21,20 +21,20 @@ const CHAIN = 'From: Ibrahim Danjuma\nTo: Folake\nSubject: Local Content Bill he
 async function theRecord() {
   const w = aYearEndWorld(NOW);
   w.t.principalMaterial = w.aTable([], 'pm');
-  const add = (id: string, fileName: string, text: string) => w.t.principalMaterial.rows.push({ id, organizationId: w.ORG, principalUserId: 'u-fatima', batchId: 'b1', fromUserId: 'u-fatima', fromAddress: 'fatima@example.com', channel: 'email', kind: 'file', fileName, mimeType: 'text/plain', text, state: 'kept', receivedAt: new Date('2026-11-11T09:00:00Z') });
+  const add = (id: string, fileName: string, text: string) => w.t.principalMaterial.rows.push({ id, organizationId: w.ORG, principalUserId: 'u-ebele', batchId: 'b1', fromUserId: 'u-ebele', fromAddress: 'ebele@example.com', channel: 'email', kind: 'file', fileName, mimeType: 'text/plain', text, state: 'kept', receivedAt: new Date('2026-11-11T09:00:00Z') });
   add('pm-jan', 'activity-2026-01-January.txt', JAN);
   add('pm-mar', 'activity-2026-03-March.txt', MAR);
   add('pm-may', 'activity-2026-05-May.txt', MAY);
   add('pm-q3', 'q3-2026-09-September.txt', Q3);
   add('pm-trk', 'payments.txt', TRACKER);
   add('pm-eml', 'chain-2026-12.txt', CHAIN);
-  return loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-fatima', now: NOW });
+  return loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
 }
 
 describe('what matters most counts monthly notes, and names the month with none', () => {
   it('a tracker dated across the year, an email about December and a month she asked to add are not months covered by a note', async () => {
     const record = await theRecord();
-    const c = buildTheContent(record, [{ id: 'e1', kind: 'add_month', month: '2026-02', text: null, by: 'u-fatima', at: NOW.toISOString(), channel: 'email' }]);
+    const c = buildTheContent(record, [{ id: 'e1', kind: 'add_month', month: '2026-02', text: null, by: 'u-ebele', at: NOW.toISOString(), channel: 'email' }]);
     const says = whatMattersMost(c);
     console.log(`SHE READS\n${says}`);
     expect(c.noteMonths).toEqual(['2026-01', '2026-03', '2026-05', '2026-09']);

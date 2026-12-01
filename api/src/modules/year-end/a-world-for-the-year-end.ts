@@ -1,5 +1,5 @@
 /**
- * THE SYNTHETIC WORLD THE YEAR-END TESTS RUN IN (Fatima, increment 4). Fatima's organisation from the outstanding tests, with the tables the year-end
+ * THE SYNTHETIC WORLD THE YEAR-END TESTS RUN IN (Ebele, increment 4). Ebele's organisation from the outstanding tests, with the tables the year-end
  * work writes (drafts, the log, recipients), a mail port and a WhatsApp port that are the local fakes (they keep what was sent, with the files), and a
  * clock the test moves. The mail port does what the one door does: it records "sent" when the mail goes, and "held" when told to hold, so the
  * states are the ones production writes.
@@ -72,9 +72,9 @@ export function aYearEndWorld(now: Date = new Date('2026-11-10T09:00:00Z')) {
   t.yearEndLog = aRichTable([['principalUserId', 'kind', 'subject']], 'yl');
   t.yearEndRecipient = aRichTable([['principalUserId', 'email']], 'yr');
   t.informationGap = t.informationGap ?? aRichTable([['principalUserId', 'gapKey', 'askedOfEmail']], 'ig');
-  /* Fatima has a phone; nobody else on the roster is needed for it. */
-  t.person.rows.find((p: any) => p.linkedUserId === 'u-fatima').phone = '+2348012345678';
-  t.person.rows.find((p: any) => p.linkedUserId === 'u-fatima').timezone = 'Africa/Lagos';
+  /* Ebele has a phone; nobody else on the roster is needed for it. */
+  t.person.rows.find((p: any) => p.linkedUserId === 'u-ebele').phone = '+2348012345678';
+  t.person.rows.find((p: any) => p.linkedUserId === 'u-ebele').timezone = 'Africa/Lagos';
   t.person.rows.forEach((p: any) => { p.timezone = p.timezone ?? 'Africa/Lagos'; });
 
   const clock = { now };

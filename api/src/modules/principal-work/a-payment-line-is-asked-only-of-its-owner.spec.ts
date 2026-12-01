@@ -2,7 +2,7 @@ import { whoCanAnswer, type ThePerson } from './the-payments-work';
 import type { ADiscrepancy } from './the-payments-reconcile';
 
 /** H4, taken conservatively (13 November): a payment line is shown only to the person who owns that payment. Somebody who only forwarded the sheet is not asked about it. */
-const person = (name: string, isPrincipal = false): ThePerson => ({ name, email: `${name.split(' ')[0].toLowerCase()}@fatima.test`, isPrincipal });
+const person = (name: string, isPrincipal = false): ThePerson => ({ name, email: `${name.split(' ')[0].toLowerCase()}@ebele.test`, isPrincipal });
 const aDiscrepancy = (owner: string | null, kind: ADiscrepancy['kind'] = 'two amounts'): ADiscrepancy => ({ id: 'x', kind, paymentKey: 'k', latest: { owner } as any, lines: [], links: {} as any, versions: [] });
 
 describe('who is asked about a payment line', () => {

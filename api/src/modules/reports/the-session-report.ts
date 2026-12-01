@@ -1,5 +1,6 @@
 import { howALineIsKnown, type HowALineIsKnown } from './how-a-line-is-known';
 import { theDifferencesReadAgreesWithTheQuestion } from '../board/the-quick-read-agrees-with-the-report';
+import { theHeaderSays } from '../board/one-count-for-the-sessions';
 import { WHAT_EACH_MARK_SAYS, type AMarkOnALine, type TheMarksOfAReport } from './the-mark-on-every-line';
 import { WHERE_IT_WAS_READ_FROM } from '../conversation/how-checkable-a-session-was';
 import { COUNTS_AS_A_SOURCE } from '../documents/what-kind-of-thing-a-document-is';
@@ -576,6 +577,10 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
      shows as backed, and it does not raise the documented share. */
   const documented = input.entries.filter((e) => !e.recallBased && countsAsASource(e.backedBy)).length;
   const backedPct = input.entries.length ? Math.round((documented / input.entries.length) * 100) : null;
+  /*
+   * EACH THING SAID ONCE (page audit, 24 November, row 6, approved by Hafsah). The difference is named where things stand, with
+   * both sides and what would settle it, so its tile counts it and does not name it again.
+   */
   const atAGlance: AGlanceRead[] = theDifferencesReadAgreesWithTheQuestion(atAGlanceTiles({
     agreed, stillOpen, movedOnTargets: input.movedOnTargets, blocked: input.blocked, waiting: input.waiting ?? 0,
     targetsSet: input.targetsSet ?? 0,
@@ -587,7 +592,6 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
     stillToAnswer: Math.max(0, (input.peopleInAll ?? input.answeredThisSession.length) - input.answeredThisSession.length),
     notJoinedYet: input.notJoinedYet ?? 0,
     /* And so the two that have something to name, name it rather than repeating their own label. */
-    theDifference: openWithReasons[0]?.topic ?? null,
     theBlocker: input.theFirstBlocker ?? null,
     worries: input.worries ?? 0,
     theWorry: input.theFirstWorry ?? null,
@@ -697,9 +701,10 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
     sessionNumber: input.sessionNumber,
     plannedSessions: input.runsUntilEnded ? null : input.plannedSessions ?? null,
     runsUntilEnded: input.runsUntilEnded === true,
+    /* Where the check-in is in its run, in the one sentence the board's header and the check-in page say it in (theHeaderSays). */
     position: input.runsUntilEnded
-      ? `Check-in ${input.sessionNumber}. It runs until ${input.whoEndsIt ? input.whoEndsIt : 'you'} end${input.whoEndsIt ? 's' : ''} it.`
-      : input.plannedSessions ? `Check-in ${input.sessionNumber} of ${input.plannedSessions}.` : `Check-in ${input.sessionNumber}.`,
+      ? `${theHeaderSays(input.sessionNumber, null, false)} It runs until ${input.whoEndsIt ? input.whoEndsIt : 'you'} end${input.whoEndsIt ? 's' : ''} it.`
+      : theHeaderSays(input.sessionNumber, input.plannedSessions ?? null, false),
     state: input.closed ? 'final' : 'forming',
     confidence,
     whereThingsStand: { agreed, stillOpen, saying: standing, settled, ...(settledMarks ? { settledMarks } : {}), open: theOpenListWithWhatTheRecordHolds, differences: openNow, ...(openMarks ? { openMarks } : {}), openWithReasons },

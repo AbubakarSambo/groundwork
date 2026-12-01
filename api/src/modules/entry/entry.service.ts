@@ -1,3 +1,4 @@
+import { theSessionANewcomerStartsIn } from '../grounds/the-session-a-person-is-on';
 import { REFERENCES_AND_RESOURCES, PEOPLE_AND_SETUP } from '../../common/the-tab-names';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { notTheLeadHerself, herSetupWordsAsATurn, howSheDescribesHerself, aLineThatDescribesNothing } from './the-lead-is-you-in-her-report';
@@ -44,8 +45,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { GroundsService, RECOMMENDED_MOMENT, DEFAULT_TIMELINE_DAYS } from '../grounds/grounds.service';
 import { EmailService } from '../email/email.service';
 import { AnthropicService, ChatTurn } from '../conversation/anthropic.service';
-import { THE_KIND_OF_WORK_PROMPT, THE_KIND_OF_WORK_SCHEMA, oneOfTheKinds, theSetupWords } from '../board/the-kind-of-work';
-import { theScenarioAKindImplies } from '../board/the-switchboard';
+import type { KindOfWork } from '../board/the-kind-of-work';
 import { ConversationService } from '../conversation/conversation.service';
 import { GroundworkEvents, CheckInCompletedEvent, SetupReadEvent } from '../../common';
 import {
@@ -87,7 +87,8 @@ import { THE_EXTRACTION_SYSTEM, THE_EXTRACTION_TOOL, THE_CLOSING_REMINDER, allSe
 import { theLeadsReveal } from './the-anchor-reveal';
 import type { TheLeadsReveal, ThePeopleStepRules } from './the-anchor-served-shapes';
 import { draftFromASetUp, type ASetUpToStartFrom } from './a-set-up-can-start-from-a-recommendation';
-import { theClassifierPrompt, readTheClassification } from './which-situation-this-is';
+import { readTheSituationAndTheKind, whatTheReadingSets } from './which-situation-this-is';
+import { keepWhatTheLeadTyped } from '../grounds/what-the-lead-said-at-set-up';
 import { isAReplayRatherThanASecondSetup } from './a-second-setup-is-a-second-check-in';
 import { WHAT_ONE_PERSON_BUILDS } from './what-we-call-the-thing-a-person-builds';
 import { thisAlreadyHappened, LOOK_BACK_INSTEAD } from './this-already-happened';
@@ -261,7 +262,7 @@ Use straight quotes only. Keep questions short. One question at a time.`.trim();
 
 export const FAQ_PROMPT = `${VOCABULARY_RULE}
 
-FAQ MODE. Answer the person's question about how Groundwork works in one or two plain sentences, then stop. Do not start a check-in. Do not ask a follow up unless it is needed for clarity. Do not use dashes of any kind. Use straight quotes. Reference facts only: Everybody answers separately, without seeing what the others said. The lead sees each answer on the board as it comes in. The report shows where people agree, where they differ, and what the gap means. The lead chooses how it is shared: by the lead, at a set time, or by itself once everyone is in. A check-in takes ${ABOUT_HOW_LONG}. A number of check-ins are free, each with unlimited reports, and the pricing page shows the current number. A subscription lifts that cap. Nothing is charged per check-in, and participants are never charged at all. For anything else: hello@myground.work.`;
+FAQ MODE. Answer the person's question about how Groundwork works in one or two plain sentences, then stop. Do not start a check-in. Do not ask a follow up unless it is needed for clarity. Do not use dashes of any kind. Use straight quotes. Reference facts only: Everybody answers separately, without seeing what the others said. The lead sees each answer on the board as it comes in. The report shows where people agree, where they differ, and what the gap means. The lead chooses how it is shared: by the lead, at a set time, or by itself once everyone is in. A check-in takes ${ABOUT_HOW_LONG}. A small team gets a free trial with unlimited check-ins and reports, and the pricing page shows its size and how long it lasts. After the trial, a subscription keeps it going. Nothing is charged per check-in, and participants are never charged at all. For anything else: hello@myground.work.`;
 
 export const ENTRY_REPORT_PROMPT = `${VOCABULARY_RULE}
 
@@ -676,22 +677,12 @@ export class EntryService {
     return theSituationSheChose(picked);
   }
 
-  /** The kind of work the model reads from these words, or none. The same read setup keeps on the check-in (grounds.service readTheKindOfWork). */
-  private async kindFromTheWords(words: string): Promise<string | null> {
-    try {
-      const answer = await this.anthropic.extract<{ kind?: string }>(THE_KIND_OF_WORK_PROMPT, [{ role: 'user', content: theSetupWords({ brief: words }) }], THE_KIND_OF_WORK_SCHEMA);
-      return oneOfTheKinds(answer?.kind);
-    } catch {
-      return null;
-    }
-  }
-
   /**
    * Which situation this is. The prompt, its precedence rule and the reading of the answer live in
    * which-situation-this-is.ts; below the confidence bar the scenario is null and the flow keeps the
    * card the person chose rather than a guess.
    */
-  async classifyIntent(description: string, mode?: string, picked?: string): Promise<{ scenario: GroundScenario | null; confidence: 'high' | 'low' }> {
+  async classifyIntent(description: string, mode?: string, picked?: string): Promise<{ scenario: GroundScenario | null; confidence: 'high' | 'low'; kind?: KindOfWork }> {
     /*
      * A SITUATION THE LEAD CHOSE IS HERS TO CHANGE, NOT THE CLASSIFIER'S (request 35). She picked
      * "Help someone get back on track", said it was about Daniel, and the classifier read "once, in
@@ -699,10 +690,8 @@ export class EntryService {
      * stands, and no model call is spent second-guessing it. Her way out is "It's something else".
      */
     const chosen = await this.chosenSituation(picked);
-    if (chosen) return { scenario: chosen, confidence: 'high' };
     description = withoutBankDetails(description);
     this.anonymousModelCall('classify-intent', description.length);
-    const prompt = theClassifierPrompt(description, mode);
     try {
       /*
        * The marker is the VARIABLE NAME, not a comment. It used to be a comment, and the repo-wide
@@ -712,19 +701,16 @@ export class EntryService {
        * A name survives stripping and reads at the call site, so whoever adds the next direct call
        * still has to say in the open which kind theirs is.
        */
-      const kindInFlight = this.kindFromTheWords(description);
-      const notAReplyToAnybody = await this.anthropic.respond(prompt, [{ role: 'user', content: 'Classify.' }]);
-      const kind = await kindInFlight;
-      const read = readTheClassification(notAReplyToAnybody);
+      const read = await readTheSituationAndTheKind(this.anthropic, description, mode);
       /*
-       * A KIND OF WORK THE MODEL NAMES OVERRIDES THE SITUATION IT READ (Hafsah, 15 November 2026). The kind's switchboard row says which
-       * situation the check-in and its report run as, so the conversation, the board and the report agree: a support desk is never
-       * "discovery" and a sales organisation never a "cohort check", sure read or unsure. A situation the person picked never gets here.
+       * A KIND OF WORK THE MODEL NAMES OVERRIDES THE SITUATION IT READ (Hafsah, 15 November 2026), and THE KIND IS READ FOR A SITUATION
+       * SHE CHOSE TOO, kept with it only where the kind runs as that situation (typed situations, 22 November 2026). One rule, kept with
+       * the reading (whatTheReadingSets), so a check-in set up in the chat is set by the same rule as one set up here.
        */
-      const kindImplies = theScenarioAKindImplies(kind);
-      if (kindImplies) return { scenario: kindImplies, confidence: 'high' };
-      if (read) return read;
+      const set = whatTheReadingSets(read, chosen);
+      if (set) return set;
     } catch { /* fall through */ }
+    if (chosen) return { scenario: chosen, confidence: 'high' };
     /* No answer at all: the broad category the person picked, said with the confidence it deserves. */
     return { scenario: resolveScenario(mode), confidence: 'low' };
   }
@@ -1142,13 +1128,20 @@ Rules:
      * to set the plan. It runs first now, on the first turn only, and costs one call on the turn
      * where getting it right matters most. A low-confidence answer returns nothing and the honest
      * open question stands, exactly as it did.
+     *
+     * AND ON EVERY TURN AFTER IT UNTIL THE SITUATION IS KNOWN (typed situations, 22 November 2026). It ran on the first turn only, so an
+     * unsure first read was never read again: the open question was asked, the person answered it, and nothing read the answer. "We
+     * have to pick a new supplier by end of month" was read as unsure once, and was saved as a new project, the default of the broad
+     * category, instead of the decision it is. Each turn without a situation reads everything the person has said so far; once one is
+     * read, the screen sends it back as the situation and this is not called again.
      */
-    const firstTurn = (messages as { role: string }[]).filter((m) => m.role === 'user').length <= 1;
-    const scenarioForTheQuestion = scenarioInput
-      ? scenarioInput
-      : firstTurn && theirWords.trim().length > 12
-        ? (await this.classifyIntent(theirWords).catch(() => null))?.scenario ?? undefined
-        : undefined;
+    /* And the kind of work, read in the same call, on every turn until one is read: "need to set quarterly goals for my 3 teams" names
+       no kind, and the answer "each team hits its own revenue target, 12m in total" does. The situation already read is kept. */
+    const reading = (!scenarioInput || !soFar?.kindOfWork) && theirWords.trim().length > 12
+      ? await this.classifyIntent(theirWords, undefined, scenarioInput).catch(() => null)
+      : null;
+    const scenarioForTheQuestion = scenarioInput ? scenarioInput : reading?.scenario ?? undefined;
+    const kindReadHere = reading?.kind;
     if (!scenarioInput && scenarioForTheQuestion) {
       this.logger.log(`Setup: read "${theirWords.slice(0, 60)}" as ${scenarioForTheQuestion}, asking that situation's own first question.`);
     }
@@ -1184,7 +1177,7 @@ Rules:
     );
 
     // Second lightweight call to extract structured fields
-    const EXTRACT_SYSTEM = `You are extracting structured data from an onboarding conversation for Groundwork.
+    const EXTRACT_SYSTEM = `You are extracting structured data from an onboarding conversation for Groundwork. Today is ${new Date().toISOString().slice(0, 10)}.
 
 From the conversation history, extract whatever you can. Return only what has been clearly stated.
 
@@ -1220,11 +1213,12 @@ Fields:
   LEAVE IT OUT. An empty field is honest and the screen says so; a paraphrase of another field is
   the product inventing content and it teaches people the summary cannot be trusted.
 - goals: array of what they need from this
-- brief: anything specific to focus on or probe
+- brief: anything specific to focus on or probe. Write who does what in plain words: the person setting this up is "the lead" and the assistant is "Groundwork". Their "you" or "yourself" means Groundwork: "follow up with him yourself, not through me" is "Groundwork follows up with Ibrahim about missing months, not the lead."
 - cadence: how often they check in, IF they said. One of "DAILY", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "ONE_TIME". Map their own words: "daily", "every day", "every working day" or "each day" -> DAILY; "weekly" or "every week" -> WEEKLY; "every two weeks", "fortnightly", "every other week" -> FORTNIGHTLY; "monthly" or "once a month" -> MONTHLY; "just once", "a single check-in" -> ONE_TIME. Only words about how often THIS CHECK-IN happens count: "I own the weekly review" or "our monthly target" names another meeting or a number, not the check-in's rhythm, and never changes a rhythm they already gave. Omit it entirely if they did not say.
 - cadenceDays: ONLY when they said the check-in happens more than once a week on days they named ("twice a week, on Monday and Thursday", "Mondays and Thursdays"): those weekdays as numbers, 0 is Sunday and 6 is Saturday, with cadence "WEEKLY". Omit it for once a week, or when they named no days.
 - runsUntilEnded: true ONLY if they said it runs until they end it themselves ("when I end it", "until I stop it", "no end date"). Then leave timelineDays out.
-- timelineDays: how long the whole period runs, in days, IF they said. "90 days" or "three months" -> 90; "60 days" -> 60; "a quarter" -> 90; "two weeks" -> 14; "three weeks" -> 21; "a month" -> 30. Omit if they did not say.
+- timelineDays: how long the whole period runs, in days, IF they said. "90 days" or "three months" -> 90; "60 days" -> 60; "a quarter" -> 90; "two weeks" -> 14; "three weeks" -> 21; "a month" -> 30. Omit if they did not say. A goal or milestone inside the period is not its length: "by day 30 he should know the routes", "in his first month he shadows Tobi" or "settled in within two weeks" say what should be true by then, not when the check-in ends, so they give no timelineDays.
+- endsOn: the day the whole period ends, as YYYY-MM-DD, IF they named when it ends rather than how long it runs: "200 traders trained by March" -> the last day of March, "until 30 December" -> that day. A milestone inside it ("by day 30") is not when it ends. Omit if they did not say.
 
 Only include a field if it has been clearly communicated. Omit fields that are still unknown.
 Never guess a cadence or a duration. Somebody who did not mention how often, or for how long,
@@ -1279,7 +1273,8 @@ from finishing at all.`;
           // sessions they asked for. Their words were recorded correctly in the
           // brief and then dropped on the way to the enum.
           cadence: { type: 'string', enum: ['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'ONE_TIME'] },
-          timelineDays: { type: 'number' },
+          timelineDays: { type: 'number', description: 'How long the whole period runs, in days, only if they said its length. Never a milestone inside it.' },
+          endsOn: { type: 'string', description: 'The day the whole period ends, YYYY-MM-DD, only if they named when it ends.' },
           cadenceDays: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } },
           runsUntilEnded: { type: 'boolean' },
         },
@@ -1301,7 +1296,7 @@ from finishing at all.`;
       },
     };
 
-    let extracted: { mode?: string; initial?: string; whoInvolved?: string; peopleNamed?: string[]; decision?: string; goals?: string[]; brief?: string; cadence?: string; cadenceDays?: number[]; timelineDays?: number; runsUntilEnded?: boolean; yourRole?: string } = {};
+    let extracted: { mode?: string; initial?: string; whoInvolved?: string; peopleNamed?: string[]; decision?: string; goals?: string[]; brief?: string; cadence?: string; cadenceDays?: number[]; timelineDays?: number; endsOn?: string; runsUntilEnded?: boolean; yourRole?: string } = {};
     /* Kept out of the try so a failed reply still fails the turn; a failed extraction is logged below. */
     const extractionInFlight: Promise<typeof extracted | null | Error> = (async () =>
       this.anthropic.extract<typeof extracted>(
@@ -1402,7 +1397,7 @@ from finishing at all.`;
      * WHAT SETUP KNOWS NOW, THE ONE READING (what-setup-knows): what it knew before this turn with what this turn read, including the
      * kind of check-in it read from their first message. The panel shows it as it is and the screen hands it back with the next message.
      */
-    const known = whatSetupKnowsNow(soFar, { ...(extracted as Partial<WhatSetupKnows>), ...(forThisSituation ? { classifiedScenario: forThisSituation } : {}) });
+    const known = whatSetupKnowsNow(soFar, { ...(extracted as Partial<WhatSetupKnows>), ...(forThisSituation ? { classifiedScenario: forThisSituation } : {}), ...(kindReadHere ? { kindOfWork: kindReadHere } : {}) });
     return { reply: out, extracted: known, ready, needsPeople: !known.peopleNamed?.length };
   }
 
@@ -1835,6 +1830,8 @@ from finishing at all.`;
       setupKey?: string;
       orgName?: string;
       scenario?: string;
+      /** The kind of work the setup read with the situation. */
+      kindOfWork?: string;
       cadence?: string;
       cadenceChosen?: boolean;
       /** Runs until the lead ends it (request 37). */
@@ -2312,6 +2309,8 @@ from finishing at all.`;
     const ground = await this.grounds.create(organizationId, initiatorId, {
       label,
       scenario,
+      /* The kind of work the setup read with the situation, the one reading of it (which-situation-this-is.ts). */
+      kindOfWork: dto.kindOfWork,
       /**
          * WAS HARDCODED STARTING, at both creation paths in this file.
          *
@@ -2407,15 +2406,8 @@ from finishing at all.`;
       .filter((t) => t && !t.startsWith('[Document:') && !t.startsWith('[Situation picked'))
       .join('\n\n')
       .slice(0, 20_000);
-    if (theirOwnWords) {
-      await (this.prisma as any).leadSetupWords
-        ?.upsert?.({
-          where: { groundId: ground.id },
-          create: { groundId: ground.id, authorUserId: initiatorId, text: theirOwnWords },
-          update: { authorUserId: initiatorId, text: theirOwnWords },
-        })
-        ?.catch?.((err: any) => this.logger.warn(`Could not keep the lead's setup words on ${ground.id}: ${err?.message}`));
-    }
+    /* The one writer of her words, which a check-in set up in the chat keeps them by too (what-the-lead-said-at-set-up.ts). */
+    await keepWhatTheLeadTyped(this.prisma, ground.id, initiatorId, theirOwnWords, this.logger);
 
     const checkIn = await this.prisma.checkIn.findFirst({
       where: { groundId: ground.id, participantId: participant.id, sessionNumber: 1 },
@@ -2703,7 +2695,7 @@ from finishing at all.`;
      * still records, because with zero contributors the count is the same either way. The only
      * change is that the question is asked once the party is known.
      */
-    await recordRoundCompletion(this.prisma, this.events, checkIn.groundId, checkIn.sessionNumber);
+    await recordRoundCompletion(this.prisma, this.events, checkIn.groundId, checkIn.sessionNumber, checkIn.participantId);
 
     // Zero contributors = a deliberate solo/broadcast start: the initiator
     // completing session 1 is the whole party, so the ground goes ACTIVE.
@@ -3139,7 +3131,7 @@ from finishing at all.`;
       });
       if (!checkIn) {
         checkIn = await tx.checkIn.create({
-          data: { groundId: ground.id, participantId: participant.id, sessionNumber: 1, status: CheckInStatus.NOT_STARTED },
+          data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(tx, ground.id), status: CheckInStatus.NOT_STARTED },
         });
       }
       return { user, checkIn };

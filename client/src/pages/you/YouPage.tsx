@@ -1,4 +1,5 @@
-import { TheDirectMorning, useTheDirectMorning, isTheDirectMorningOn } from '@/lib/the-direct-morning'
+import { TheDirectMorning, isTheDirectMorningOn } from '@/lib/the-direct-morning'
+import { APersonsDetails } from '@/pages/org/APersonsDetails'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -6,13 +7,18 @@ import { youApi, type YourBoard, type YourCheckIn } from '@/api/you'
 import { myDataApi } from '@/api/my-data'
 import { groundsApi } from '@/api/grounds'
 import { useAuthStore } from '@/stores/auth'
+import { useTheDesignPass } from '@/lib/the-design-pass'
+import { FlatWithThePass } from '@/components/gw/ui/FlatWithThePass'
 import {
-  Page, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, Skeleton
+  Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, Held
 } from '@/components/gw/ui'
-import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { whatTellsItApart } from '@/lib/tell-apart-the-same-name'
 import { WhereYouStandFromSuggestions } from '@/components/gw/Suggestions'
-import { PatternPanel, EdgeList, EdgeRow } from '@/components/gw/ui'
+import { EdgeList, EdgeRow } from '@/components/gw/ui'
+import { EverythingThatIsYours } from './EverythingThatIsYours'
+import { TheYouBoard } from './TheYouBoard'
+import { YourLeave } from './YourLeave'
+import { YourRequests } from './YourRequests'
 
 /**
  * THE YOU BOARD (C2, #/you, group 2 piece 2). The wording is copied from
@@ -63,13 +69,15 @@ import { PatternPanel, EdgeList, EdgeRow } from '@/components/gw/ui'
 /** "What's yours..." varies with how many check-ins this reader has, and whether they run one
  *  (you-board-daniel.txt/kwame.txt vs you-board-miriam.txt/wairimu.txt). One check-in or none reads
  *  as the shorter, plainer sentence; more than one names the scope, as the prototype does. */
-export function theYouSubtitle(checkIns: YourCheckIn[], direct = false): string {
-  /* The direct morning (lib/the-direct-morning.tsx): what the page holds, and no privacy note. Only you may read it either way (the backend's rule). */
-  const only = direct ? '' : ' Only you see this page.'
-  if (checkIns.length <= 1) return `What’s yours, across your check-ins.${only}`
+export function theYouSubtitle(checkIns: YourCheckIn[]): string {
+  /* What the page holds, and no privacy note (the standards forbid them on screens; Halden rerun, N13). Only you may read it: that is the backend's rule. */
+  if (checkIns.length <= 1) return 'What’s yours, across your check-ins.'
   const scope = checkIns.some(c => c.youRunIt) ? `all ${checkIns.length} check-ins` : 'every check-in you’re in'
-  return `What’s yours across ${scope}: what you said you’d do, your own reports, and what keeps coming up about your part.${only}`
+  return `What’s yours across ${scope}: what you said you’d do, your own reports, and what keeps coming up about your part.`
 }
+
+/* The reads your leave and your requests make for themselves, in the middle of the page (cause F). */
+const YOUR_REQUESTS = [['suites-on-for-you'], ['your-leave'], ['your-spending'], ['your-hours']] as const
 
 export function YouPage() {
   const user = useAuthStore(s => s.user)
@@ -85,12 +93,41 @@ export function YouPage() {
   const grounds = useQuery({ queryKey: ['grounds'], queryFn: groundsApi.list, enabled: !!user })
 
   const direct = isTheDirectMorningOn(data)
+  /* DRAWN WHOLE ONCE ITS READS ARE IN (page loads, 22 November 2026, cause F): the board, and the reads its parts make for
+     themselves (your leave, your requests), arrived one after another and pushed "Your details" down. The page is held under one
+     placeholder until they are all in, then drawn together. Your details come last on the page, so nothing moves if they are later. */
+  const waiting = isLoading || grounds.isLoading
+  /* With the design switch on, You is drawn on the design system (TheYouBoard), each part only when the record has something for it. */
+  const designPass = useTheDesignPass()
+  if (designPass && !isError) {
+    return (
+      <Page title="You" lede={data ? theYouSubtitle(data.checkIns ?? []) : 'What’s yours, across your check-ins.'}>
+        <Held waiting={waiting} alsoFor={YOUR_REQUESTS} what="Getting your page" count={5}>
+          {data && (
+            <TheYouBoard
+              b={data}
+              yourData={<YourData />}
+              more={(
+                <>
+                  <YourLeave />
+                  <YourRequests />
+                  {user?.id && <APersonsDetails userId={user.id} own />}
+                </>
+              )}
+            />
+          )}
+        </Held>
+      </Page>
+    )
+  }
   return (
     <TheDirectMorning on={direct}>
     <Page>
-      <PageTitle title="You" subtitle={data ? theYouSubtitle(data.checkIns ?? [], direct) : 'What’s yours, across your check-ins.'} />
+      {/* The design pass: the page's cards become hairline sections (dp-flat, the-design-pass.css). Nothing on it changes. */}
+      <FlatWithThePass>
+      <PageTitle title="You" subtitle={data ? theYouSubtitle(data.checkIns ?? []) : 'What’s yours, across your check-ins.'} />
+      <Held waiting={waiting} alsoFor={YOUR_REQUESTS} what="Getting your page" count={5}>
 
-      {isLoading && <Skeleton what="Getting your page" shape="rows" />}
       {isError && (
         <div>
           <Note tone="error">Your board didn’t load. Try again.</Note>
@@ -98,14 +135,16 @@ export function YouPage() {
         </div>
       )}
       {data && <TheBoard b={data} grounds={grounds.data} />}
+      {/* Your CV and who to call in an emergency (Hafsah, 21 November 2026): yours to add and change. */}
+      {user?.id && <APersonsDetails userId={user.id} own />}
+      </Held>
+      </FlatWithThePass>
     </Page>
     </TheDirectMorning>
   )
 }
 
 function TheBoard({ b, grounds }: { b: YourBoard; grounds?: { id: string; startsAt?: string | null; createdAt?: string | null }[] }) {
-  /* The direct morning (lib/the-direct-morning.tsx), as said for the page. */
-  const direct = useTheDirectMorning()
   const startOf = new Map((grounds ?? []).map(g => [g.id, { startsAt: g.startsAt, createdAt: g.createdAt }]))
   /* "Your work in each" (below) is the one list here that carries each check-in's own id, so it is
      the one list that can reliably be told apart when two share a label - the same check this
@@ -113,13 +152,10 @@ function TheBoard({ b, grounds }: { b: YourBoard; grounds?: { id: string; starts
   const checkIns = b.checkIns ?? []
   const goals = b.goals ?? []
   const todos = b.todos ?? []
-  const saidYoudDo = b.saidYoudDo ?? []
-  const ownReports = b.ownReports ?? []
   const turns = b.turns ?? []
   const askedOfYouItems = b.askedOfYou?.items ?? []
   const checkInsWithDates = checkIns.map(c => ({ id: c.id, label: c.label, ...startOf.get(c.id) }))
   const nothingYet = checkIns.length === 0 && todos.length === 0
-  const myPatterns = (b.patterns ?? []).filter((p) => p.yours !== false)
   /* B-043: an admin who runs check-ins but has never been one's own subject has no goals, no
      to-dos, no reports of their own and nothing Groundwork has noticed about them - so every
      panel this section can hold stays empty, and only "nothingYet" (no check-ins at all) earns
@@ -133,9 +169,7 @@ function TheBoard({ b, grounds }: { b: YourBoard; grounds?: { id: string; starts
     || !!b.noticed?.says
     || !!b.coachingOverTime
     || goals.length > 0
-    || todos.length > 0
     || !!b.contributed?.length
-    || !!b.coaching
     || turns.length > 0
   return (
     <>
@@ -173,7 +207,7 @@ function TheBoard({ b, grounds }: { b: YourBoard; grounds?: { id: string; starts
           </div>
         ) : null}
 
-        {(goals.length > 0 || todos.length > 0 || !!b.contributed?.length) && (
+        {(goals.length > 0 || !!b.contributed?.length) && (
           <div className="gwui-cards-3">
             {goals.length > 0 && (
               <Panel as="section" heading="Your goals">
@@ -187,25 +221,12 @@ function TheBoard({ b, grounds }: { b: YourBoard; grounds?: { id: string; starts
                 </ul>
               </Panel>
             )}
-            {todos.length > 0 && (
-              <Panel as="section" heading="Your to-dos">
-                <ul className="gwui-panel-list">
-                  {todos.map(t => <li key={t.id}>{t.text}{t.when ? <span className="gwui-ink-sub"> {t.when}</span> : null}</li>)}
-                </ul>
-              </Panel>
-            )}
             {!!b.contributed?.length && (
               <Panel as="section" heading="What you contributed">
                 <ul className="gwui-panel-list">{b.contributed.map(c => <li key={c}>{c}</li>)}</ul>
               </Panel>
             )}
           </div>
-        )}
-
-        {b.coaching && (
-          <Panel as="section" heading="Coaching">
-            <p className="gwui-panel-text">{b.coaching.says}</p>
-          </Panel>
         )}
 
         {turns.length > 0 && (
@@ -240,7 +261,7 @@ function TheBoard({ b, grounds }: { b: YourBoard; grounds?: { id: string; starts
       {!!askedOfYouItems.length && (
         <Section
           heading="Everything asked of you this week"
-          note={direct ? 'From every check-in you’re in.' : 'From every check-in you’re in. Only you see this.'}
+          note="From every check-in you’re in."
           foot={b.askedOfYou?.says}
         >
           <RowList label="Everything asked of you this week">
@@ -260,54 +281,10 @@ function TheBoard({ b, grounds }: { b: YourBoard; grounds?: { id: string; starts
       {/* RELEASE 7: your running record, from every check-in you are in (served with Release 7 on, to you alone). */}
       {(b as any).runningRecord && <YourRunningRecord r={(b as any).runningRecord} />}
 
-      {saidYoudDo.length > 0 && (
-        <Section heading="What you said you’d do" note="From every check-in">
-          {/*
-            WIDTH CHECK, ITEM 11: AT 1024 THE DUE-DATE WRAPPED ("Tuesday 29\nSeptember"). The
-            date's own column shared an even `minmax(0, 1fr)` with "which check-in", so once four
-            columns and a gap had to fit the page's narrower 1024px width, a plain date (the
-            longest ordinary value this column ever holds) was the one column forced to wrap.
-            A 150px floor is room enough for that longest date on one line, taken from the row's
-            own shrinking - not from the check-in column beside it, which already holds shorter
-            names.
-          */}
-          <RowList label="What you said you’d do">
-            {saidYoudDo.map(s => (
-              <Row key={s.id} columns="minmax(0, 2fr) minmax(0, 1fr) minmax(150px, 1fr) auto">
-                <b>{s.text}</b>
-                <span>{s.checkIn}</span>
-                <span>{s.when ?? ''}</span>
-                <span><Tag tone={s.state === 'kept' ? 'proven' : 'plain'}>{s.stateSays}</Tag></span>
-              </Row>
-            ))}
-          </RowList>
-        </Section>
-      )}
+      <EverythingThatIsYours b={b} />
 
-      {!!myPatterns.length && (
-        <Section heading="Something that keeps coming up" note="About your part in the work">
-          {myPatterns.map(p => <PatternPanel key={p.id} pattern={p} invalidateKey={['you']} />)}
-        </Section>
-      )}
-
-      {(ownReports.length > 0 || checkIns.length > 0) && (
+      {checkIns.length > 0 && (
         <div className="gwui-cards-2">
-          {ownReports.length > 0 && (
-            <Section heading="Your own reports">
-              <RowList label="Your own reports">
-                {ownReports.map(r => (
-                  <Row key={r.to} columns="minmax(0, 1fr) auto auto">
-                    <b>{r.checkIn}</b>
-                    <span>{whenItWas(r.at, 'dayAndMonthLong')}</span>
-                    {/* SCREEN FAULT 10: 30px tall on a phone, below the 40px tap floor -
-                        `.gwui-tap-44` (gw-ui.css), the same class YourWork.tsx's own "Read"
-                        links already use. */}
-                    <Link to={r.to} className="gwui-tap-44">Read</Link>
-                  </Row>
-                ))}
-              </RowList>
-            </Section>
-          )}
           {checkIns.length > 0 && (
             <Section heading="Your work in each">
               <RowList label="Your work in each">
@@ -336,7 +313,7 @@ function TheBoard({ b, grounds }: { b: YourBoard; grounds?: { id: string; starts
  * it" in your settings: what the product holds about you, read from the server as you, saved to
  * your computer. Nothing else is sent anywhere.
  */
-function YourData() {
+export function YourData() {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   async function download() {
@@ -374,6 +351,19 @@ function YourData() {
 /** RELEASE 7: what you said you would do in every check-in, what became of it, and what shows it; and how you adapted. */
 export function YourRunningRecord({ r }: { r: { heading: string; inShort: string; rows: { id: string; title: string; said: string; became: string; shows: string; tone: string }[]; more: number; adapted: string[] } }) {
   const EDGE: Record<string, 'ready' | 'look' | 'concern' | 'decide'> = { rec: 'ready', att: 'look', con: 'concern', act: 'decide' }
+  /* The design pass: no fold line. Every row is shown; what the server did not send ("more") is said as a sentence. */
+  const designPass = useTheDesignPass()
+  if (designPass) {
+    return (
+      <Section heading={r.heading} note={r.inShort}>
+        <EdgeList label={r.heading}>
+          {r.rows.map((x) => <EdgeRow key={x.id} kind={EDGE[x.tone] ?? 'look'} reason={null} title={x.title} detail={`${x.became} ${x.shows}`} />)}
+        </EdgeList>
+        {r.more > 0 && <p className="t-small">{`There ${r.more === 1 ? 'is 1 more' : `are ${r.more} more`} in your check-ins.`}</p>}
+        {r.adapted.map((a) => <p key={a} className="t-small">{a}</p>)}
+      </Section>
+    )
+  }
   return (
     <Section heading={r.heading} note={r.inShort}>
       <EdgeList label={r.heading}>

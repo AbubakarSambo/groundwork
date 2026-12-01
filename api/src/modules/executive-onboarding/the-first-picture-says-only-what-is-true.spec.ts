@@ -2,34 +2,34 @@ import { addAnExecutive } from './onboard-an-executive';
 import { keepWhatWasForwarded, QUIET_FOR_MS, type AnArrival } from './the-intake';
 import { answerTheQuietBatches } from './the-first-picture';
 import { theFirstPicture, type ThePicture } from './the-words';
-import { aWorldForOnboarding, addFatima, ORG } from './a-world-for-onboarding';
+import { aWorldForOnboarding, addEbele, ORG } from './a-world-for-onboarding';
 
 /**
- * FATIMA ROUND 4, UNTRUE LINES 1 AND 2 (N27, N25). The first picture said "I have already asked Sanusi Kabir and Bashir Lawal" when nothing had reached either of them, and
+ * EBELE ROUND 4, UNTRUE LINES 1 AND 2 (N27, N25). The first picture said "I have already asked Sanusi Kabir and Bashir Lawal" when nothing had reached either of them, and
  * "The record now covers January to December" when no December note had come. "Asked" is said only of a person something reached (the delivery rows), and what the notes cover
  * is read from the monthly notes she forwarded, with the month that has none named. Everything a person reads is printed.
  */
 const b = (s: string) => Buffer.from(s, 'utf8');
 const note = (month: string, line: string) => `Abuja office activity note, ${month} 2026\n\n${line}`;
 
-async function fatimaIsAdded() {
+async function ebeleIsAdded() {
   const w = aWorldForOnboarding(new Date('2026-11-10T09:00:00Z'));
-  await addAnExecutive(w.prisma, w.ports, addFatima(w));
+  await addAnExecutive(w.prisma, w.ports, addEbele(w));
   w.sent.length = 0;
-  const arrival = (over: Partial<AnArrival> = {}): AnArrival => ({ organizationId: ORG, principalUserId: 'u-fatima', fromUserId: 'u-fatima', fromAddress: 'fatimawale@example.com', channel: 'email', providerId: null, subject: null, body: null, receivedAt: w.now, files: [], beyondTheLimit: 0, now: w.now, ...over });
+  const arrival = (over: Partial<AnArrival> = {}): AnArrival => ({ organizationId: ORG, principalUserId: 'u-ebele', fromUserId: 'u-ebele', fromAddress: 'ebeledagogo@example.com', channel: 'email', providerId: null, subject: null, body: null, receivedAt: w.now, files: [], beyondTheLimit: 0, now: w.now, ...over });
   return { w, arrival };
 }
 
 describe('the first picture says "asked" only of people something reached', () => {
   it('names the person who was written to as asked, and the person nothing reached as not asked', async () => {
-    const { w, arrival } = await fatimaIsAdded();
+    const { w, arrival } = await ebeleIsAdded();
     w.t.outreachContact.rows.push(
-      { id: 'oc-a', organizationId: ORG, principalUserId: 'u-fatima', state: 'introduced', kind: 'team', name: 'Amina Yusuf', email: 'amina@example.com', phone: null, contactKey: 'amina@example.com' },
-      { id: 'oc-s', organizationId: ORG, principalUserId: 'u-fatima', state: 'introduced', kind: 'team', name: 'Sanusi Kabir', email: null, phone: '+2348010000841', contactKey: '2348010000841' },
+      { id: 'oc-a', organizationId: ORG, principalUserId: 'u-ebele', state: 'introduced', kind: 'team', name: 'Amina Yusuf', email: 'amina@example.com', phone: null, contactKey: 'amina@example.com' },
+      { id: 'oc-s', organizationId: ORG, principalUserId: 'u-ebele', state: 'introduced', kind: 'team', name: 'Sanusi Kabir', email: null, phone: '+2348010000841', contactKey: '2348010000841' },
     );
     w.t.introductionDelivery.rows.push(
-      { id: 'd1', organizationId: ORG, principalUserId: 'u-fatima', audience: 'team', recipient: 'amina@example.com', channel: 'email', state: 'sent', sendKey: 'k1' },
-      { id: 'd2', organizationId: ORG, principalUserId: 'u-fatima', audience: 'team', recipient: '+2348010000841', channel: 'whatsapp', state: 'held', sendKey: 'k2' },
+      { id: 'd1', organizationId: ORG, principalUserId: 'u-ebele', audience: 'team', recipient: 'amina@example.com', channel: 'email', state: 'sent', sendKey: 'k1' },
+      { id: 'd2', organizationId: ORG, principalUserId: 'u-ebele', audience: 'team', recipient: '+2348010000841', channel: 'whatsapp', state: 'held', sendKey: 'k2' },
     );
     await keepWhatWasForwarded(w.prisma, w.intake, arrival({ providerId: 'm1', subject: 'Fwd: payments', body: 'Payments for the quarter.', files: [{ fileName: 'Payments.csv', mimeType: 'text/csv', bytes: b('payee,amount\nA,100') }] }));
     await answerTheQuietBatches(w.prisma, w.ports, new Date(w.now.getTime() + QUIET_FOR_MS + 1000), async () => 'assistant@myground.work');
@@ -43,7 +43,7 @@ describe('the first picture says "asked" only of people something reached', () =
 
 describe('what the notes cover is read from the monthly notes, and the month with none is named', () => {
   it('a payments tracker dated across the year and an email about December do not make those months covered by a note', async () => {
-    const { w, arrival } = await fatimaIsAdded();
+    const { w, arrival } = await ebeleIsAdded();
     const file = (name: string, text: string) => ({ fileName: name, mimeType: 'text/plain', bytes: b(text) });
     await keepWhatWasForwarded(w.prisma, w.intake, arrival({ providerId: 'm1', subject: 'Fwd: notes', body: 'The notes I have.', files: [
       file('note-jan.txt', note('January', 'The office met the Federal Ministry of Industry about local content guidelines.')),

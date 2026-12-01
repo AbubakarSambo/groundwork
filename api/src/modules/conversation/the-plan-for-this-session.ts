@@ -26,6 +26,7 @@
  */
 import { THE_BRIEF_IS_CONTEXT_ONLY } from './the-leads-brief-is-never-quoted-to-them';
 import type { RoleMap } from '../board/role-maps';
+import { theSituationsGuide } from './prompt-library';
 import { sayWhatHasBeenCovered, whatThisSessionHasCovered, type ATurnInSession } from './what-this-session-has-covered';
 
 export interface ThePlan {
@@ -78,7 +79,7 @@ WHAT TO WRITE
 
 RULES
 - The person's words are quoted as they said them, marked as theirs. Nothing is attributed to them that they did not say.
-- The lead's brief is an instruction to the product. Never treat it as this person's position.
+- The lead's brief is an instruction to the product. Never treat it as this person's position. When it names what the lead wants to hear each time (markets activated, data quality, costs, milestones, sales against target, bills and hearing dates), the questions cover those things for this person's part first, in your own words, before anything about their role.
 - Numbers said about one person stay with that person. A number set for the whole check-in is everybody's together: its count is never this person's standing, never "they are at N71m", never a gap between it and their own number. Only a target with this person's name on it is theirs.
 - Plain, direct English. No jargon, no "record", no "session", no scores, no verdicts on the person.
 - Answer by calling the_plan. Nothing else.`;
@@ -148,7 +149,7 @@ export function theBriefForThePlanner(w: WhatThePlannerGets): string {
   }
   if (w.coachingStep) parts.push(`THE COACHING STEP IN PLAY: ${w.coachingStep}`);
   if (w.howTheyAnswer) parts.push(`HOW THEY HAVE ANSWERED BEFORE: ${w.howTheyAnswer}`);
-  parts.push(`THE SCENARIO'S OWN GUIDANCE:\n${clip(w.pack, 3500)}`);
+  if (w.pack?.trim()) parts.push(theSituationsGuide(clip(w.pack, 3500)));
   return parts.join('\n\n');
 }
 
@@ -228,6 +229,12 @@ export function sayThePlan(plan: ThePlan, turns: ATurnInSession[], forTheOpener:
   });
   const next = covered.notAsked[0];
   if (!forTheOpener) lines.push(next ? `NEXT IN THE PLAN, when the current thread is done: ${next.what}` : 'EVERY PLANNED QUESTION HAS BEEN PUT. Check DONE WHEN, then close.');
+  /*
+   * WHAT THEY SAID DECIDES WHAT IS ANSWERED, NOT THIS LIST (release test, 22 November 2026, bug 9). The marks above are a word match, so an
+   * answer in other words read as not given, and Amani was asked "What specific progress have you made on that main piece?" straight after
+   * "yes I have the signed order form from Mama Njeri", and who and by when straight after she had named Baraka, operations and Friday.
+   */
+  if (!forTheOpener) lines.push('Before you ask any planned question, read what they have said in this session: if it already answers it, in any words, it is answered. Never ask for what they have just told you; ask the next thing it leaves open.');
   if (plan.watchFor.length) lines.push('WATCH FOR, WITH THIS PERSON:', ...plan.watchFor.map((w) => `  - ${w.pattern}${w.ifSeen ? ` -> ${w.ifSeen}` : ''}`));
   if (plan.coachingPath) lines.push(`COACHING PATH: noticed ${plan.coachingPath.noticed}. Toward: ${plan.coachingPath.toward}. This session's move: ${plan.coachingPath.move}`);
   lines.push(`DONE WHEN: ${plan.doneWhen}`);
