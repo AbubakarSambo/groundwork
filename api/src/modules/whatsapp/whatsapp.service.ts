@@ -1002,6 +1002,17 @@ export class WhatsAppService implements OnModuleInit {
     return this.saidStopFrom(to);
   }
 
+  /** Whether this number asked not to be written to first: STOP, or "Not now" today. The same two rules every first message keeps. */
+  async hasOptedOut(to: string): Promise<'said STOP' | 'said "Not now" today' | null> {
+    if (await this.saidStopFrom(to)) return 'said STOP';
+    return (await this.howOftenToday(to, 'checkin-open')) === THEY_SAID_NOT_NOW ? 'said "Not now" today' : null;
+  }
+
+  /** Whether a "your check-in is open" template is approved for the number this organisation's messages go from (Groundwork's, when null). */
+  async aCheckInOpenTemplateIsApproved(organizationId: string | null): Promise<boolean> {
+    return !!theTemplateToUse('checkin-open', await this.approvedFor(organizationId), { params: ['the person', 'the check-in'] });
+  }
+
   /** "stop" or "start" from a number, kept in the send record so the sender can read it whoever the number belongs to. */
   async stopOrResume(organizationId: string | null, phoneNumber: string, word: 'stopped' | 'resumed'): Promise<void> {
     await this.prisma.whatsAppSend
