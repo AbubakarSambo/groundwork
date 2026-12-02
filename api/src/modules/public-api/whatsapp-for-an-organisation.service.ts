@@ -51,7 +51,7 @@ import { AnOpenCheckIn, whatTheFileIsCalled, sessionHeader, whichOneRows, whichO
   isAnAskWord, A_BACK_WORD, A_WISH_TO_CARRY_ON_THE_CHECK_IN, isAGreetingOrARequestToStart, A_SWITCH_WORD, A_YES, A_NO, THE_WORDS, NOW_ASKING, ASKING_NEEDS_A_ROSTER_ENTRY, ASK_READS_WORDS,
   ONLY_ONE_OPEN, NONE_OPEN, BACK_IN, BACK_TO_NOTHING, ASKING, isAsking, wasIn, namedCheckIn, looksLikeARequest, shallITreatThisAs, YES_OR_NO, HELD_WORDS_PUT_IN, heldWordsNotPut, type ARequest, aReportWorthItsTemplate, THANKS_ONLY } from './a-whatsapp-message-is-routed';
 import { A_STOP_WORD, A_START_WORD, STOPPED_SAYING, RESUMED_SAYING, UNKNOWN_NUMBER_SAYING } from '../whatsapp/a-message-outside-the-window';
-import { theFirstTimeThisIsSaidTo, TOLD_THE_NUMBER_IS_NOT_LINKED } from '../whatsapp/said-once-to-a-number';
+import { theFirstTimeThisIsSaidTo, toldTheNumberIsNotLinkedOn } from '../whatsapp/said-once-to-a-number';
 import { keptOffThePhone, answerItInTheApp } from '../whatsapp/a-check-in-kept-off-the-phone';
 import { WhichNumber, anInboundKey } from '../whatsapp/one-number-per-conversation';
 import {
@@ -226,10 +226,10 @@ export class WhatsAppForAnOrganisationService {
       await out.say(asItReadsOnWhatsApp(t), about);
     };
 
-    /* WHO IT IS COMES FIRST: a number nobody has linked gets the one reply, and nothing else is read, written or sent back. */
+    /* WHO IT IS COMES FIRST: a number nobody has linked gets the one reply of the day, and nothing else is read, written or sent back. */
     const who = await this.whatsapp.whoIsWritingTo(organizationId, from);
     if (!who.personId && !who.userId) {
-      if (await theFirstTimeThisIsSaidTo(this.prisma, from, TOLD_THE_NUMBER_IS_NOT_LINKED, organizationId)) await say(UNKNOWN_NUMBER_SAYING);
+      if (await theFirstTimeThisIsSaidTo(this.prisma, from, toldTheNumberIsNotLinkedOn(), organizationId)) await say(UNKNOWN_NUMBER_SAYING);
       return;
     }
     await out.reading?.();

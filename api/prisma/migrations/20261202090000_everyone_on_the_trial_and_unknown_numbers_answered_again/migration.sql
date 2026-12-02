@@ -26,3 +26,12 @@ SET "free_plan" = CASE
     "whatsapp_free_until" = GREATEST(COALESCE(o."whatsapp_free_until", now()), now() + interval '1 month')
 FROM "twenty" t
 WHERE NOT (o."subscription_plan" IS NOT NULL AND o."subscription_status" = 'active');
+
+-- A NUMBER TOLD ONCE THAT GROUNDWORK DOES NOT KNOW IT IS ANSWERED AGAIN (2 December 2026).
+--
+-- A number nobody had linked was told so once, ever, and every later message from it was met with silence; some of those were
+-- Kestrel's people, whose numbers People showed but the inbound lookup could not find. The note is now kept per day
+-- (`told:number-not-linked:<day>`, said-once-to-a-number.ts), and the old once-ever notes are removed, so everyone told once is
+-- answered again the next time they write. Only those notes are removed; nothing that was sent is touched.
+
+DELETE FROM "whatsapp_sends" WHERE "kind" = 'told:number-not-linked';
