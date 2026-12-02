@@ -48,7 +48,7 @@ describe('a number People shows', () => {
       users: [{ id: 'u-tunde', organizationId: OLD.id, email: 'tunde@kestrel.example', phoneNumber: '+2348031234567' }],
       memberships: [{ userId: 'u-tunde', organizationId: KESTREL.id }, { userId: 'u-tunde', organizationId: OLD.id }],
     });
-    expect((await wa.whichOrganisations('2348031234567')).map((o) => o.id).sort()).toEqual([OLD.id, KESTREL.id]);
+    expect((await wa.whichOrganisations('2348031234567')).map((o) => o.id).sort()).toEqual([KESTREL.id, OLD.id]);
   });
 
   it('is not the sign-in\'s number where People shows a roster number instead', async () => {
