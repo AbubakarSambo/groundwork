@@ -40,6 +40,9 @@ export function withinWhatsAppsLimit(text: string): string {
 export function theMessageIdIn(body: string): string | undefined {
   try { const id = JSON.parse(body)?.messages?.[0]?.id; return typeof id === 'string' && id ? id : undefined; } catch { return undefined; }
 }
+/** Who is writing from a number, in one organisation. `onThePhone` is there only when several people share the phone. */
+export type WhoIsWriting = { personId: string | null; userId: string | null; externalId: string | null; onThePhone?: SomebodyOnThePhone[] };
+
 /** What a send was for, so the row can be found later. Both optional: a notice has no check-in. */
 export type SendContext = {
   checkInId?: string | null;
@@ -91,6 +94,7 @@ import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS, whatIsMissingFrom, NOTHING_
 import { WhichNumber, inboundKeysFrom, whichNumberOf } from './one-number-per-conversation';
 import { GroundworksOwnNumber, OurNumber } from './groundworks-own-number';
 import { aSignInsNumberChanged } from './one-number-for-a-person';
+import { type SomebodyOnThePhone, thePersonsKey, theAnswerStillHolds, THIS_MESSAGE_IS_FOR } from './a-phone-several-people-share';
 import { FIRST_CONTACT, FIRST_CONTACT_NOT_APPROVED, theFirstContactLine } from './the-first-message-to-a-number';
 import { aRoutineWhatsApp, theirRoutineMessagesToday } from '../engagement/one-routine-message-a-day';
 import { heldUntilTheMorning, QUIET_HOURS_HELD } from './quiet-hours-are-the-organisations';
@@ -101,9 +105,9 @@ import { ATemplate, insideTheServiceWindow, isBusinessInitiated, WENT_BEFORE_THI
 
 /**
  * Single Groundwork-owned WhatsApp Business number, shared across every org -
- * there is no per-org toggle. A phone number identifies exactly one account
- * (User.phoneNumber is globally unique), so inbound messages are matched to
- * a user by number alone ("it detects your number").
+ * there is no per-org toggle. Inbound messages are matched to a person by number
+ * ("it detects your number"); a phone several people share is asked who is
+ * writing (a-phone-several-people-share.ts).
  *
  * Until WHATSAPP_ACCESS_TOKEN/WHATSAPP_PHONE_NUMBER_ID are set, sends are
  * dev-logged only - mirrors EmailService's [DEV EMAIL] pattern so the rest
@@ -963,17 +967,34 @@ export class WhatsAppService implements OnModuleInit {
    * went as plain words, without "This is Groundwork, writing for Msingi Foods." and "Not you? Reply STOP.", which everybody else's reminder
    * carried; the one person who most needed the organisation named was the one who was not told. A reply to what the person wrote is
    * not started by Groundwork and is left as it is.
+   *
+   * AND, TO A PHONE SEVERAL PEOPLE SHARE, WHO IT IS FOR (Kestrel, 3 December 2026): it starts with their first name, so whoever holds
+   * the phone hands it over. Read from the check-in the message is about. A template's words are Meta's and are not changed here.
    */
   private async namedForSomebodyInTwoOrganisations(organizationId: string | null, to: string, text: string, context: SendContext): Promise<string> {
     if (!isBusinessInitiated(context.kind)) return text;
     try {
       const orgs = await this.whichOrganisations(to);
-      if (orgs.length < 2) return text;
-      const name = orgs.find((o) => o.id === organizationId)?.name ?? (await this.nameOfTheOrganisation(organizationId));
-      return `This is Groundwork, writing for ${name}. ${text} Not you? Reply STOP.`;
+      const name = orgs.length < 2 ? null : orgs.find((o) => o.id === organizationId)?.name ?? (await this.nameOfTheOrganisation(organizationId));
+      const said = name ? `This is Groundwork, writing for ${name}. ${text} Not you? Reply STOP.` : text;
+      const forWhom = await this.theFirstNameOnASharedPhone(organizationId, to, context.checkInId);
+      return forWhom ? THIS_MESSAGE_IS_FOR(forWhom, said) : said;
     } catch {
       return text;
     }
+  }
+
+  /** The first name of the person a check-in's message is for, when the phone it goes to is shared; null otherwise. */
+  private async theFirstNameOnASharedPhone(organizationId: string | null, to: string, checkInId: string | null | undefined): Promise<string | null> {
+    if (!organizationId || !checkInId) return null;
+    const people = await this.everyoneOnThePhone(organizationId, to);
+    if (people.length < 2) return null;
+    const ci: any = await Promise.resolve(this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { participant: { select: { userId: true, email: true } } } })).catch(() => null);
+    const who = ci?.participant;
+    if (!who) return null;
+    const email = String(who.email ?? '').trim().toLowerCase();
+    const it = people.find((p) => (who.userId && p.userId === who.userId) || (!!email && String(p.email ?? '').toLowerCase() === email));
+    return it?.firstName || null;
   }
 
   /** The organisation's name, for "This is Groundwork, writing for ...". */
@@ -1130,12 +1151,48 @@ export class WhatsAppService implements OnModuleInit {
   /**
    * WHO IS WRITING, INSIDE ONE ORGANISATION, as People shows the number for them (whoIsOnTheNumber). Scoped to the organisation
    * whose webhook received it, so a number never crosses organisations.
+   *
+   * A PHONE SEVERAL PEOPLE SHARE IS NEVER GUESSED (Kestrel, 3 December 2026; a-phone-several-people-share.ts). The first person found
+   * was taken, so one person's message could go into another's check-in. With more than one person on the number, the person they
+   * said they are is read from the thread while that still holds (six hours from the phone's last message); otherwise nobody is named,
+   * and `onThePhone` lists who it may be, so the handler asks.
    */
-  async whoIsWritingTo(organizationId: string, rawNumber: string): Promise<{ personId: string | null; userId: string | null; externalId: string | null }> {
+  async whoIsWritingTo(organizationId: string, rawNumber: string): Promise<WhoIsWriting> {
+    const people = await this.everyoneOnThePhone(organizationId, rawNumber);
+    const as = (p: SomebodyOnThePhone) => ({ personId: p.personId, userId: p.userId, externalId: p.externalId });
+    if (people.length < 2) return people[0] ? as(people[0]) : { personId: null, userId: null, externalId: null };
+    const thread: any = await Promise.resolve((this.prisma as any).whatsAppThread?.findUnique?.({
+      where: { organizationId_phone: { organizationId, phone: WhatsAppService.normalize(rawNumber) } }, select: { writerId: true, writerSeenAt: true },
+    })).catch(() => null);
+    const said = theAnswerStillHolds(thread?.writerSeenAt) ? people.find((p) => thePersonsKey(p) === thread?.writerId) : undefined;
+    return said ? { ...as(said), onThePhone: people } : { personId: null, userId: null, externalId: null, onThePhone: people };
+  }
+
+  /**
+   * EVERYBODY ON ONE PHONE IN ONE ORGANISATION, ONCE EACH, WITH THEIR NAMES. Names are read only when there is more than one person,
+   * because only the question uses them. A roster entry with nobody's sign-in and the same full name as somebody who signs in with the
+   * number is the same person, and they are the one kept (as the first person found used to be).
+   */
+  async everyoneOnThePhone(organizationId: string, rawNumber: string): Promise<SomebodyOnThePhone[]> {
     const found = await this.whoIsOnTheNumber(rawNumber, organizationId);
-    /* Somebody who signs in first: a roster row with nobody's sign-in is the person only when nobody here signs in with the number. */
-    const who = found.find((f) => f.userId) ?? found[0];
-    return who ? { personId: who.personId, userId: who.userId, externalId: who.externalId } : { personId: null, userId: null, externalId: null };
+    const once = [...new Map(found.map((f) => [thePersonsKey(f), f])).values()];
+    const blank = (f: SomebodyOnTheNumber): SomebodyOnThePhone => ({ personId: f.personId, userId: f.userId, externalId: f.externalId, email: null, firstName: '', fullName: '' });
+    if (once.length < 2) return once.map(blank);
+    const userIds = once.map((f) => f.userId).filter((x): x is string => !!x);
+    const personIds = once.map((f) => f.personId).filter((x): x is string => !!x);
+    const [users, rows]: [any[], any[]] = await Promise.all([
+      userIds.length ? Promise.resolve((this.prisma as any).user.findMany({ where: { id: { in: userIds } }, select: { id: true, firstName: true, lastName: true, email: true } })).catch(() => []) : [],
+      personIds.length ? Promise.resolve((this.prisma as any).person.findMany({ where: { id: { in: personIds } }, select: { id: true, givenName: true, familyName: true, displayName: true, email: true } })).catch(() => []) : [],
+    ]);
+    const named = once.map((f) => {
+      const u = (users ?? []).find((x) => x.id === f.userId);
+      const r = (rows ?? []).find((x) => x.id === f.personId);
+      const fullName = ((u ? [u.firstName, u.lastName] : [r?.givenName, r?.familyName]).filter(Boolean).join(' ') || r?.displayName || u?.email || r?.email || '').trim();
+      const firstName = ((u?.firstName ?? r?.givenName) || fullName.split(/\s+/)[0] || '').trim();
+      return { ...blank(f), email: u?.email ?? r?.email ?? null, firstName, fullName };
+    });
+    const same = (a: SomebodyOnThePhone, b: SomebodyOnThePhone) => !!a.fullName && a.fullName.toLowerCase() === b.fullName.toLowerCase();
+    return named.filter((p) => p.userId || !named.some((o) => o.userId && same(o, p)));
   }
 
   /** When the server starts with a key, any organisation's keys that were saved as typed are sealed. Nothing already connected stops working. */
