@@ -2,7 +2,7 @@ import { whoExistsTwice, howItReads } from './whose-roster-is-this';
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { tidyANumberFor } from '../whatsapp/the-organisations-country';
-import { aSignInsNumberChanged, aRosterNumberChanged, refuseANumberOnSomebodyElse, aSignInWithNoNumberTakesTheRosters, theSignInOf } from '../whatsapp/one-number-for-a-person';
+import { aSignInsNumberChanged, aRosterNumberChanged, aSignInWithNoNumberTakesTheRosters } from '../whatsapp/one-number-for-a-person';
 import { Prisma } from '@prisma/client';
 
 /** The SCIM 2.0 user shape, as much of it as we take in. */
@@ -173,16 +173,12 @@ export class ScimService {
     }
 
     /*
-     * ONE NUMBER FOR ONE PERSON (decision 106 item 3). A number already on somebody else's sign-in is
-     * refused with a sentence before anything is written; otherwise the sign-in follows the roster below.
+     * The sign-in follows the roster below (decision 106 item 3). A number somebody else also has is saved too: several people can
+     * share one phone (Kestrel, 3 December 2026).
      */
     const phoneChanged = 'phone' in data && (data.phone ?? null) !== (prior?.phone ?? null);
     /* The "last wrote" stamp was about the old number (Drop Access, 21 October; findings 1.4 D). */
     if (phoneChanged && prior) data.whatsappLastInboundAt = null;
-    if (phoneChanged && data.phone) {
-      const own = await theSignInOf(this.prisma, { organizationId, linkedUserId: prior?.linkedUserId ?? null, email: data.email ?? prior?.email ?? null });
-      await refuseANumberOnSomebodyElse(this.prisma, data.phone, own?.id ?? null, organizationId, data.email ?? prior?.email ?? null);
-    }
 
     const row = prior
       ? await this.prisma.person.update({ where: { id: prior.id }, data })

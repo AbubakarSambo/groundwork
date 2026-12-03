@@ -95,14 +95,15 @@ export async function decision106(c: any): Promise<void> {
   const nextLabel = open.some((o: any) => o.groundId === pipeline) ? 'Pipeline review' : 'Store visits';
   check('Finishing one offers the next', !!fin && fin.text.startsWith('Your check-in is complete and on record. Your report follows in a moment.') && fin.text.includes(`You also have "${nextLabel}" open. Reply START when you are ready to begin it.`), fin?.text);
 
-  /* One number for one person: an admin changes Hana's number on her sign-in, and her roster entry follows; a clash is refused. */
+  /* One number for one person: an admin changes Hana's number on her sign-in, and her roster entry follows. A number Chidi also has is saved
+     too, since 3 December 2026 (Kestrel: several people share one phone, and a message from it is asked who is writing). */
   const newNumber = `+25479${String(Date.now()).slice(-7)}`;
   const changed = await api(`/users/${hana.userId}`, { method: 'PATCH', token: grace.token, body: { phoneNumber: newNumber } });
   const roster = await prisma.person.findUnique({ where: { id: hana.personId }, select: { phone: true } });
   check('An admin changes Hana\'s number on her sign-in, and her roster entry follows', !changed?.refused && roster?.phone === newNumber, JSON.stringify({ changed: changed?.refused ?? 'ok', roster: roster?.phone }));
   await prisma.user.update({ where: { id: chidi.userId }, data: { phoneNumber: chidi.phone } }).catch(() => undefined);
   const clash = await api(`/users/${hana.userId}`, { method: 'PATCH', token: grace.token, body: { phoneNumber: chidi.phone } });
-  check('Chidi\'s number cannot be put on Hana\'s sign-in, and the admin is told why in a sentence', clash?.refused === 400 && clash?.message === 'This number is already used by another Groundwork sign-in, so it cannot be saved here. Check the number, or ask that person to remove it from their Settings first.', JSON.stringify(clash));
+  check('Chidi\'s number can be saved on Hana\'s sign-in too, because several people can share one phone', !clash?.refused, JSON.stringify(clash));
   await api(`/users/${hana.userId}`, { method: 'PATCH', token: grace.token, body: { phoneNumber: hana.phone } });
 
   /* STOP from a number reached for the first time. */

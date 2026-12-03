@@ -90,7 +90,7 @@ import { theCountryCodeOf, tidyANumberFor } from './the-organisations-country';
 import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS, whatIsMissingFrom, NOTHING_WAS_SAVED_BECAUSE, THIS_IS_FOR_YOUR_OWN_NUMBER, THAT_IS_A_TEAM_MEMBERS_NUMBER, A_PHONE_NUMBER_IS_NOT_ITS_ID } from './a-connection-that-works';
 import { WhichNumber, inboundKeysFrom, whichNumberOf } from './one-number-per-conversation';
 import { GroundworksOwnNumber, OurNumber } from './groundworks-own-number';
-import { aSignInsNumberChanged, refuseANumberOnSomebodyElse } from './one-number-for-a-person';
+import { aSignInsNumberChanged } from './one-number-for-a-person';
 import { FIRST_CONTACT, FIRST_CONTACT_NOT_APPROVED, theFirstContactLine } from './the-first-message-to-a-number';
 import { aRoutineWhatsApp, theirRoutineMessagesToday } from '../engagement/one-routine-message-a-day';
 import { heldUntilTheMorning, QUIET_HOURS_HELD } from './quiet-hours-are-the-organisations';
@@ -1327,7 +1327,6 @@ export class WhatsAppService implements OnModuleInit {
   async setPhoneNumber(userId: string, rawNumber: string | null): Promise<void> {
     const user = rawNumber?.trim() ? await this.prisma.user.findUnique({ where: { id: userId }, select: { organizationId: true } }) : null;
     const number = rawNumber?.trim() ? await this.tidyFor(user?.organizationId ?? null, rawNumber) : null;
-    await refuseANumberOnSomebodyElse(this.prisma, number, userId, user?.organizationId ?? null);
     await this.prisma.user.update({ where: { id: userId }, data: { phoneNumber: number } });
     await aSignInsNumberChanged(this.prisma, userId, number);
   }

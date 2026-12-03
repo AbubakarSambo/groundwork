@@ -801,11 +801,11 @@ model User {
   /// When this person pressed "Got it" on the new admin's welcome card (U.3), so it does not come back
   /// on another device. Null means they have not.
   welcomeCardSeenAt   DateTime? @map("welcome_card_seen_at")
-  // E.164 format (e.g. "+2348012345678"). Global uniqueness - one Groundwork
-  // WhatsApp number serves everyone, so a phone number identifies exactly one
-  // account, not one per org. Set by the user in Settings, or by an
-  // admin/HR adding it on someone's behalf via the org roster.
-  phoneNumber         String?  @unique @map("phone_number")
+  // E.164 format (e.g. "+2348012345678"). Set by the user in Settings, or by an
+  // admin/HR adding it on someone's behalf via the org roster. Not unique: several
+  // people can share one phone (a family phone, a shop phone, Kestrel, 3 December
+  // 2026), and a message from a shared phone is asked who is writing.
+  phoneNumber         String?  @map("phone_number")
 
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
@@ -826,6 +826,7 @@ model User {
   setupSignOffs    GroundSetupSignOff[]
 
   @@index([organizationId])
+  @@index([phoneNumber])
   @@map("users")
 }
 
@@ -3699,6 +3700,12 @@ model WhatsAppThread {
   /// While `requestKind` is `answer`, it is the question the held words would answer. It stays after
   /// a no, so the same question is asked about once only.
   questionAskedAbout String? @map("question_asked_about")
+  /// WHO IS WRITING, ON A PHONE SEVERAL PEOPLE SHARE (Kestrel, 3 December 2026). The person they said they are
+  /// (their sign-in's id, or their roster entry's when they have no sign-in), and when that phone last wrote while
+  /// it was them. Read for six hours from the last message; after that, or after "switch", they are asked again.
+  /// While they are being asked, the message that came in is held in `requestKind` `who` and `requestWords`.
+  writerId       String?   @map("writer_id")
+  writerSeenAt   DateTime? @map("writer_seen_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
   @@unique([organizationId, phone])

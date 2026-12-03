@@ -1,4 +1,4 @@
-import { refuseANumberOnSomebodyElse, theNumberOnRecord, theSignInFor } from './one-number-for-a-person';
+import { theNumberOnRecord, theSignInFor } from './one-number-for-a-person';
 
 /**
  * SAVING A PERSON'S OWN NUMBER AGAIN IS NEVER REFUSED, AND THEIR ROW SHOWS IT (round 5, the family business admin: "a loop trying to
@@ -46,12 +46,9 @@ describe('Juma, invited on People, not yet opened on the check-in', () => {
     expect(await theNumberOnRecord(aDatabase(), 'org-f', { userId: null, email: 'juma@family.test' })).toBe('+254722111222');
   });
 
-  it('saving his own number again is not refused', async () => {
-    await expect(refuseANumberOnSomebodyElse(aDatabase(), '0722 111 222', null, 'org-f', 'juma@family.test')).resolves.toBeUndefined();
-  });
-
-  it('Karanja’s number is still refused for Juma, naming Karanja', async () => {
-    await expect(refuseANumberOnSomebodyElse(aDatabase(), '+254733444555', null, 'org-f', 'juma@family.test'))
-      .rejects.toThrow('This number is already saved for Karanja Mumbi, so it cannot be saved for somebody else too.');
-  });
+  /*
+   * Two cases were here: saving Juma's own number again was not refused, and Karanja's number was still refused for Juma. Since
+   * 3 December 2026 (Kestrel: several people share one phone) no number is refused because somebody else has it, so there is no
+   * refusal left to test; the two readers above are what keeps Juma's own number found and shown.
+   */
 });
