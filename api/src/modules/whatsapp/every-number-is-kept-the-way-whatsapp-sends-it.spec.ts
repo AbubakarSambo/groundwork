@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { tidyANumber, formsOfTheSameNumber, callingCodeOf, WRITE_THE_FULL_NUMBER, NOT_A_FULL_NUMBER } from './a-number-whatsapp-can-reach';
 import { theCountryCodeOf } from './the-organisations-country';
 import { WhatsAppService } from './whatsapp.service';
+import { aRosterForASpec } from './a-roster-for-a-spec';
 import { AuthService } from '../auth/auth.service';
 import { UsersService } from '../users/users.service';
 
@@ -124,28 +125,29 @@ describe("an admin's roster entry", () => {
 });
 
 describe('a number already stored in a local form', () => {
+  /* Changed 2 December 2026: the lookup reads the roster as People does, so the double is a roster rather than one query's answer.
+     The Nigerian organisation's other numbers say its country, as before. */
+  const roster = (org: { id: string; name: string }, people: any[]) => aRosterForASpec({
+    organisations: [org],
+    people,
+    users: [{ id: 'u-1', email: 'ada@example.ng' }],
+    memberships: [{ userId: 'u-1', organizationId: org.id }],
+  });
+
   it('is found when WhatsApp sends it in international form, in its own country only', async () => {
-    const prisma: any = {
-      person: {
-        findFirst: jest.fn(async (q: any) => (q.where.phone.in.includes('08012345678') ? { id: 'person-1', externalId: 'ext-1', linkedUserId: 'u-1', email: null, phone: '08012345678' } : null)),
-        findMany: jest.fn(async () => [{ phone: '+2348099999999' }]),
-      },
-      whatsAppConnection: { findUnique: jest.fn(async () => null) },
-      user: { findMany: jest.fn(async () => []) },
-    };
+    const prisma: any = roster({ id: 'org-1', name: 'Lagos' }, [
+      { id: 'person-1', organizationId: 'org-1', externalId: 'ext-1', linkedUserId: 'u-1', phone: '08012345678' },
+      { id: 'person-2', organizationId: 'org-1', phone: '+2348099999999' },
+    ]);
     const wa = new WhatsAppService({ get: () => undefined } as any, prisma);
     expect(await wa.whoIsWritingTo('org-1', '2348012345678')).toEqual({ personId: 'person-1', userId: 'u-1', externalId: 'ext-1' });
   });
 
   it('is not somebody else in another country who happens to share the local digits', async () => {
-    const prisma: any = {
-      person: {
-        findFirst: jest.fn(async () => ({ id: 'person-9', externalId: null, linkedUserId: 'u-9', email: null, phone: '0712345678' })),
-        findMany: jest.fn(async () => [{ phone: '+254700000000' }]),
-      },
-      whatsAppConnection: { findUnique: jest.fn(async () => null) },
-      user: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []) },
-    };
+    const prisma: any = roster({ id: 'org-ke', name: 'Nairobi' }, [
+      { id: 'person-9', organizationId: 'org-ke', linkedUserId: 'u-1', phone: '0712345678' },
+      { id: 'person-8', organizationId: 'org-ke', phone: '+254700000000' },
+    ]);
     const wa = new WhatsAppService({ get: () => undefined } as any, prisma);
     /* A Nigerian number whose national part is 712345678, against a Kenyan organisation's local entry. */
     expect((await wa.whoIsWritingTo('org-ke', '234712345678')).personId).toBeNull();

@@ -140,9 +140,16 @@ export class ThreeMonthsOnTheHouseService {
       if (!row || row.revokedAt || row.claimedAt) return null;
       const claimedAt = new Date();
       const endsAt = aFreeRunEndsOn(claimedAt, row.months);
+      /*
+       * A FREE RUN OF ANY KIND IS THE FREE TRIAL (Kestrel, 2 December 2026). A free run given here never said when the trial
+       * started, so every reader of the trial (the seat cap, the four weeks after it, WhatsApp, the emails) read it as some
+       * other free time: Kestrel's pilot on Starter was held to 5 people, and the trial refused itself because "it has a free
+       * run of its own". The start is written here, as the trial writes it, and an earlier start is kept.
+       */
+      const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { freeTrialStartedAt: true } });
       await this.prisma.$transaction([
         this.prisma.freeRun.update({ where: { id: row.id }, data: { claimedAt, endsAt, claimedByOrganizationId: organizationId } }),
-        this.prisma.organization.update({ where: { id: organizationId }, data: { freeUntil: endsAt, freePlan: row.plan } }),
+        this.prisma.organization.update({ where: { id: organizationId }, data: { freeUntil: endsAt, freePlan: row.plan, freeTrialStartedAt: org?.freeTrialStartedAt ?? claimedAt } }),
       ]);
       this.logger.log(`Free run taken up by ${at}: ${row.months} months on ${row.plan}, ending ${endsAt.toISOString().slice(0, 10)}`);
       return { months: row.months, endsAt, plan: row.plan };

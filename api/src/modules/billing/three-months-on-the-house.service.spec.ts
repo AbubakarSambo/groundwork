@@ -18,7 +18,7 @@ function serviceWith(row: any) {
       update: jest.fn(async ({ data }: any) => { state.row = { ...state.row, ...data }; return state.row; }),
       findMany: jest.fn(async () => (state.row ? [state.row] : [])),
     },
-    organization: { update: jest.fn(async ({ data }: any) => { state.org = data; return data; }) },
+    organization: { findUnique: jest.fn(async () => ({ freeTrialStartedAt: null })), update: jest.fn(async ({ data }: any) => { state.org = data; return data; }) },
     $transaction: jest.fn(async (ops: any[]) => Promise.all(ops)),
   };
   return { svc: new ThreeMonthsOnTheHouseService(prisma), prisma, state };
@@ -59,6 +59,8 @@ describe('three months on the house', () => {
     const wrote = prisma.organization.update.mock.calls[0][0].data;
     expect(wrote.freePlan).toBe('GROWTH');
     expect(new Date(wrote.freeUntil).getTime()).toBeGreaterThan(Date.now());
+    /* A free run of any kind is the free trial (2 December 2026). */
+    expect(wrote.freeTrialStartedAt).toBeInstanceOf(Date);
   });
 
   it('gives nothing twice, and nothing to an address that was withdrawn', async () => {
@@ -92,7 +94,7 @@ describe('somebody who has already signed up is not waiting to', () => {
         update: jest.fn(async ({ data }: any) => { state.row = { ...state.row, ...data }; return state.row; }),
       },
       user: { findUnique: jest.fn(async () => user) },
-      organization: { update: jest.fn(async ({ where, data }: any) => { state.org = { where, data }; return data; }) },
+      organization: { findUnique: jest.fn(async () => ({ freeTrialStartedAt: null })), update: jest.fn(async ({ where, data }: any) => { state.org = { where, data }; return data; }) },
       $transaction: jest.fn(async (ops: any[]) => Promise.all(ops)),
     };
     return { svc: new ThreeMonthsOnTheHouseService(prisma), prisma, state };
