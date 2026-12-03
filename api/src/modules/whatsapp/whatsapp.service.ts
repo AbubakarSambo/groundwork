@@ -1170,8 +1170,7 @@ export class WhatsAppService implements OnModuleInit {
 
   /**
    * EVERYBODY ON ONE PHONE IN ONE ORGANISATION, ONCE EACH, WITH THEIR NAMES. Names are read only when there is more than one person,
-   * because only the question uses them. A roster entry with nobody's sign-in and the same full name as somebody who signs in with the
-   * number is the same person, and they are the one kept (as the first person found used to be).
+   * because only the question uses them. Everybody with the same full name on the number is one person, two sign-ins included (below).
    */
   async everyoneOnThePhone(organizationId: string, rawNumber: string): Promise<SomebodyOnThePhone[]> {
     const found = await this.whoIsOnTheNumber(rawNumber, organizationId);
@@ -1191,8 +1190,28 @@ export class WhatsAppService implements OnModuleInit {
       const firstName = ((u?.firstName ?? r?.givenName) || fullName.split(/\s+/)[0] || '').trim();
       return { ...blank(f), email: u?.email ?? r?.email ?? null, firstName, fullName };
     });
-    const same = (a: SomebodyOnThePhone, b: SomebodyOnThePhone) => !!a.fullName && a.fullName.toLowerCase() === b.fullName.toLowerCase();
-    return named.filter((p) => p.userId || !named.some((o) => o.userId && same(o, p)));
+    /*
+     * ONE PERSON, HOWEVER MANY TIMES THEY SIGNED UP (Hafsah, 3 December 2026: "the same person can even have 2 accounts with same number,
+     * that happens, people signing up twice"). Entries on the number with the same full name are one person, and are never asked apart
+     * ("1. Juma Mwangi 2. Juma Mwangi"). The one kept is the sign-in with the most check-ins here, so their messages reach the check-in
+     * they are on; then the sign-in changed most recently; a roster entry with no sign-in only where nobody with the name signs in.
+     */
+    const key = (p: SomebodyOnThePhone) => p.fullName.toLowerCase() || `\u0000${thePersonsKey(p)}`;
+    const groups = new Map<string, SomebodyOnThePhone[]>();
+    for (const p of named) groups.set(key(p), [...(groups.get(key(p)) ?? []), p]);
+    const twice = [...groups.values()].filter((g) => g.filter((p) => p.userId).length > 1).flat().map((p) => p.userId as string).filter(Boolean);
+    const [checkIns, changed]: [any[], any[]] = twice.length ? await Promise.all([
+      Promise.resolve((this.prisma as any).checkIn?.groupBy?.({ by: ['participantId'], where: { participant: { userId: { in: twice }, ground: { organizationId } } }, _count: { _all: true } })).catch(() => []),
+      Promise.resolve((this.prisma as any).user.findMany({ where: { id: { in: twice } }, select: { id: true, updatedAt: true } })).catch(() => []),
+    ]) : [[], []];
+    const participants: any[] = twice.length ? await Promise.resolve((this.prisma as any).groundParticipant?.findMany?.({ where: { userId: { in: twice } }, select: { id: true, userId: true } })).catch(() => []) ?? [] : [];
+    const checkInsOf = (userId: string) => (checkIns ?? []).filter((c) => (participants ?? []).some((gp) => gp.id === c.participantId && gp.userId === userId)).reduce((n, c) => n + (c._count?._all ?? 0), 0);
+    const changedAt = (userId: string) => new Date((changed ?? []).find((u) => u.id === userId)?.updatedAt ?? 0).getTime();
+    return [...groups.values()].map((g) => {
+      const signIns = g.filter((p) => p.userId);
+      if (!signIns.length) return g[0];
+      return [...signIns].sort((a, b) => checkInsOf(b.userId!) - checkInsOf(a.userId!) || changedAt(b.userId!) - changedAt(a.userId!))[0];
+    });
   }
 
   /** When the server starts with a key, any organisation's keys that were saved as typed are sealed. Nothing already connected stops working. */

@@ -145,3 +145,51 @@ describe('the names in the question', () => {
     expect(whoTheySaidTheyAre('Amina.', two)?.personId).toBe('c');
   });
 });
+
+/*
+ * ONE PERSON WHO SIGNED UP TWICE (Hafsah, 3 December 2026: "the same person can even have 2 accounts with same number, that happens,
+ * people signing up twice"). Otieno Kiprop has two sign-ins with his own number; only the second is on a check-in here. Juma signed up a
+ * second time too, with the shop phone. Neither is ever asked apart from himself.
+ */
+describe('somebody who signed up twice with the same number', () => {
+  const OTIENO = '254711000005';
+  function withTwoSignIns() {
+    const t = kestrel();
+    const extra = [
+      { id: 'u-otieno-1', organizationId: KESTREL.id, email: 'otieno@kestrel.example', firstName: 'Otieno', lastName: 'Kiprop', phoneNumber: '+254711000005', updatedAt: new Date('2026-11-02') },
+      { id: 'u-otieno-2', organizationId: KESTREL.id, email: 'otieno.kiprop@kestrel.example', firstName: 'Otieno', lastName: 'Kiprop', phoneNumber: '+254711000005', updatedAt: new Date('2026-11-01') },
+      { id: 'u-juma-2', organizationId: KESTREL.id, email: 'juma.mwangi@kestrel.example', firstName: 'Juma', lastName: 'Mwangi', phoneNumber: '+254711000009', updatedAt: new Date('2026-11-01') },
+    ];
+    const lookup = t.wa as any;
+    const realOnTheNumber = lookup.whoIsOnTheNumber.bind(lookup);
+    /* The two extra sign-ins are found on their numbers, as the lookup finds a sign-in with the number. */
+    lookup.whoIsOnTheNumber = async (raw: string, org: string) => {
+      const found = await realOnTheNumber(raw, org);
+      const digits = raw.replace(/\D/g, '');
+      const more = extra.filter((u) => u.phoneNumber.replace(/\D/g, '') === digits).map((u) => ({ personId: null, userId: u.id, externalId: null, organization: { id: KESTREL.id }, number: u.phoneNumber }));
+      return [...found, ...more];
+    };
+    const realUsers = t.roster.user.findMany?.bind(t.roster.user);
+    t.roster.user.findMany = async (q: any) => {
+      const ids: string[] = q?.where?.id?.in ?? [];
+      const known = realUsers ? await realUsers(q) : [];
+      const added = extra.filter((u) => ids.includes(u.id) && !known.some((k: any) => k.id === u.id));
+      return [...known.map((k: any) => ({ ...k, updatedAt: k.updatedAt ?? new Date('2026-10-01') })), ...added];
+    };
+    t.roster.groundParticipant = { findMany: async () => [{ id: 'gp-otieno-2', userId: 'u-otieno-2' }] };
+    t.roster.checkIn = { ...(t.roster.checkIn ?? {}), groupBy: async () => [{ participantId: 'gp-otieno-2', _count: { _all: 3 } }] };
+    return t;
+  }
+
+  it('his own phone is not asked who is writing, and his message goes to the sign-in that is on a check-in', async () => {
+    const { write, intoTheCheckIn } = withTwoSignIns();
+    const said = await write('Collected KES 12,000 from Toi market.', OTIENO);
+    expect(said.join('\n')).not.toContain('Who is writing?');
+    expect(intoTheCheckIn()).toEqual([{ userId: 'u-otieno-2', words: 'Collected KES 12,000 from Toi market.' }]);
+  });
+
+  it('on the shop phone Juma is listed once, never "Juma Mwangi" twice', async () => {
+    const { write } = withTwoSignIns();
+    expect(await write('Sold 40 bags at Gikomba today.')).toEqual([ASKED]);
+  });
+});
