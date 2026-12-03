@@ -87,7 +87,8 @@ export type WhatCovers = 'paid' | 'on the house' | 'free tier';
  *   - paused: past the four weeks. No check-in opens and nothing Groundwork starts goes out, until it pays. Nothing is deleted.
  *
  * A FREE MONTH is the free trial's (`freeTrialStartedAt`) or the month every organisation already here was given
- * (`freeMonthOfReleaseAt`), the same two the free-month emails write about. A free run staff gave by hand is not a free month.
+ * (`freeMonthOfReleaseAt`), the same two the free-month emails write about. A free run staff gave by hand is the free trial
+ * too: taking it up writes `freeTrialStartedAt` (three-months-on-the-house.service.ts, 2 December 2026).
  *
  * NOBODY IS PAUSED WITHOUT THEIR FOUR WEEKS. The weeks start when the free month ends, or when the rule came in (`notBefore`: the
  * later of the moment the grace setting was written and the moment the free trial's switch went on), whichever is later. So an

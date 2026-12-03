@@ -12,6 +12,7 @@ const A_RECEIPT = Symbol('a read receipt');
 const ALREADY_SENT = 'already sent';
 import * as crypto from 'crypto';
 import { aPersonNeverReadsAnInternalName } from '../../common/no-internal-name-reaches-a-person';
+import { whoIsReachedOnTheNumber, type SomebodyOnTheNumber } from '../../common/the-number-each-person-is-reached-on';
 import { sealTheirKey, theirKey, theServerCanKeepSecrets, THE_SERVER_HAS_NO_KEY, isSealed, THEIR_KEYS_CANNOT_BE_OPENED, KEYS_NEED_TYPING_AGAIN, theKeysCannotBeOpened, whyItCannot } from './an-organisations-own-keys';
 import { OnModuleInit, Injectable, Logger, UnauthorizedException, BadRequestException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -1001,6 +1002,17 @@ export class WhatsAppService implements OnModuleInit {
     return this.saidStopFrom(to);
   }
 
+  /** Whether this number asked not to be written to first: STOP, or "Not now" today. The same two rules every first message keeps. */
+  async hasOptedOut(to: string): Promise<'said STOP' | 'said "Not now" today' | null> {
+    if (await this.saidStopFrom(to)) return 'said STOP';
+    return (await this.howOftenToday(to, 'checkin-open')) === THEY_SAID_NOT_NOW ? 'said "Not now" today' : null;
+  }
+
+  /** Whether a "your check-in is open" template is approved for the number this organisation's messages go from (Groundwork's, when null). */
+  async aCheckInOpenTemplateIsApproved(organizationId: string | null): Promise<boolean> {
+    return !!theTemplateToUse('checkin-open', await this.approvedFor(organizationId), { params: ['the person', 'the check-in'] });
+  }
+
   /** "stop" or "start" from a number, kept in the send record so the sender can read it whoever the number belongs to. */
   async stopOrResume(organizationId: string | null, phoneNumber: string, word: 'stopped' | 'resumed'): Promise<void> {
     await this.prisma.whatsAppSend
@@ -1116,31 +1128,14 @@ export class WhatsAppService implements OnModuleInit {
   }
 
   /**
-   * WHO IS WRITING, INSIDE ONE ORGANISATION. The roster's phone first, then the number a person typed
-   * into Settings. Scoped to the organisation whose webhook received it, so a number never crosses
-   * organisations.
+   * WHO IS WRITING, INSIDE ONE ORGANISATION, as People shows the number for them (whoIsOnTheNumber). Scoped to the organisation
+   * whose webhook received it, so a number never crosses organisations.
    */
   async whoIsWritingTo(organizationId: string, rawNumber: string): Promise<{ personId: string | null; userId: string | null; externalId: string | null }> {
-    const forms = formsOfTheSameNumber(rawNumber);
-    const found = await this.prisma.person.findFirst({
-      where: { organizationId, phone: { in: forms }, active: true },
-      select: { id: true, externalId: true, linkedUserId: true, email: true, phone: true },
-    });
-    const person = found && (await this.theSameNumber(organizationId, found.phone, rawNumber)) ? found : null;
-    if (person) {
-      /* A sign-in that was turned off is nobody's: a removed person's number is on the roster still, and linking it to the dead sign-in answered her as herself (run 7). */
-      const linked = person.linkedUserId
-        ? (await this.prisma.user.findFirst({ where: { id: person.linkedUserId, deletedAt: null }, select: { id: true } }))?.id ?? null
-        : null;
-      const userId = linked
-        ?? (person.email ? (await this.prisma.user.findFirst({ where: { organizationId, email: person.email, deletedAt: null }, select: { id: true } }))?.id ?? null : null);
-      return { personId: person.id, userId, externalId: person.externalId };
-    }
-    const foundUser = await this.prisma.user.findFirst({ where: { organizationId, phoneNumber: { in: forms }, deletedAt: null }, select: { id: true, email: true, phoneNumber: true } });
-    const user = foundUser && (await this.theSameNumber(organizationId, foundUser.phoneNumber, rawNumber)) ? foundUser : null;
-    if (!user) return { personId: null, userId: null, externalId: null };
-    const byEmail = await this.prisma.person.findFirst({ where: { organizationId, email: user.email }, select: { id: true, externalId: true } });
-    return { personId: byEmail?.id ?? null, userId: user.id, externalId: byEmail?.externalId ?? null };
+    const found = await this.whoIsOnTheNumber(rawNumber, organizationId);
+    /* Somebody who signs in first: a roster row with nobody's sign-in is the person only when nobody here signs in with the number. */
+    const who = found.find((f) => f.userId) ?? found[0];
+    return who ? { personId: who.personId, userId: who.userId, externalId: who.externalId } : { personId: null, userId: null, externalId: null };
   }
 
   /** When the server starts with a key, any organisation's keys that were saved as typed are sealed. Nothing already connected stops working. */
@@ -1311,18 +1306,21 @@ export class WhatsAppService implements OnModuleInit {
   }
 
   async whichOrganisations(rawNumber: string): Promise<{ id: string; name: string }[]> {
-    const forms = formsOfTheSameNumber(rawNumber);
-    const [people, users] = await Promise.all([
-      this.prisma.person.findMany({ where: { phone: { in: forms }, active: true }, select: { phone: true, organization: { select: { id: true, name: true } } } }),
-      this.prisma.user.findMany({ where: { phoneNumber: { in: forms }, deletedAt: null }, select: { phoneNumber: true, organization: { select: { id: true, name: true } } } }),
-    ]);
     const seen = new Map<string, { id: string; name: string }>();
-    for (const row of [...people, ...users] as any[]) {
-      if (!row.organization) continue;
-      if (!(await this.theSameNumber(row.organization.id, row.phone ?? row.phoneNumber, rawNumber))) continue;
-      seen.set(row.organization.id, row.organization);
-    }
+    for (const f of await this.whoIsOnTheNumber(rawNumber)) seen.set(f.organization.id, f.organization);
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * WHO A NUMBER REACHES, AS PEOPLE SHOWS IT (common/the-number-each-person-is-reached-on.ts): the one reader for "which
+   * organisations" and "who is writing", so a number People shows is always one a message from it finds. A local form counts only in
+   * its own country.
+   */
+  private async whoIsOnTheNumber(rawNumber: string, organizationId?: string): Promise<SomebodyOnTheNumber[]> {
+    const found = await whoIsReachedOnTheNumber(this.prisma, formsOfTheSameNumber(rawNumber), organizationId);
+    const same: SomebodyOnTheNumber[] = [];
+    for (const f of found) if (await this.theSameNumber(f.organization.id, f.number, rawNumber)) same.push(f);
+    return same;
   }
 
   /** Set (or clear) a user's WhatsApp number. Called from Settings (self) or org roster (admin/HR on someone's behalf). */
