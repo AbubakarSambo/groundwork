@@ -83,7 +83,7 @@ type UserWithOrg = {
 
 import { whereTheyBelong, ROLE_FOR_SOMEBODY_EXPECTED } from './they-are-already-on-somebodys-roster';
 import { connectWhatsAppFor } from '../whatsapp/connect-whatsapp';
-import { aSignInsNumberChanged, aRosterNumberChanged, refuseANumberOnSomebodyElse, aSignInWithNoNumberTakesTheRosters, theSignInOf } from '../whatsapp/one-number-for-a-person';
+import { aSignInsNumberChanged, aRosterNumberChanged, aSignInWithNoNumberTakesTheRosters, theSignInOf } from '../whatsapp/one-number-for-a-person';
 import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS } from '../whatsapp/a-connection-that-works';
 import { theOpeningsGoToANumberJustSaved } from '../grounds/the-lead-adds-a-whatsapp-number';
 
@@ -1674,8 +1674,6 @@ export class AuthService {
     /* One stored form for every number, the way WhatsApp sends it; a local number takes the
        organisation's country, or is refused with a sentence asking for the whole number (survey item 6). */
     if (dto.phoneNumber !== undefined) userUpdate.phoneNumber = dto.phoneNumber?.trim() ? await tidyANumberFor(this.prisma as any, me.organizationId, dto.phoneNumber) : null;
-    /* A number on somebody else's sign-in is refused with a sentence, before anything is written (decision 106 item 3). */
-    if (dto.phoneNumber !== undefined) await refuseANumberOnSomebodyElse(this.prisma, userUpdate.phoneNumber as string | null, userId, me.organizationId);
 
     /* Only the person's own row. The organisation is changed through PATCH /users/organization, by an admin. */
     if (Object.keys(userUpdate).length) {

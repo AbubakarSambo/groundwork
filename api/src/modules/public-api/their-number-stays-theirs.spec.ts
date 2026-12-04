@@ -54,7 +54,11 @@ describe('one route, two doors', () => {
 
   it('the webhook and the relay both go through it', () => {
     expect(SRC).toMatch(/private async route\(/);
-    expect(SRC.match(/this\.route\(organizationId, from,/g)).toHaveLength(2);
+    /* Two doors, each with its own way of answering. Changed 3 December 2026: the route also calls itself once, with the same door, for a
+       message held while a shared phone was asked who is writing (a-phone-several-people-share.ts), so the doors are counted by the
+       answering they bring, not by every call. */
+    expect(SRC.match(/this\.route\(organizationId, from, [^,]+, \{/g)).toHaveLength(2);
+    expect(SRC.match(/this\.route\(organizationId, from, held, out, true\)/g)).toHaveLength(1);
     expect(SRC).toMatch(/who: 'we do',/);
     expect(SRC).toMatch(/who: 'they do',/);
   });
@@ -77,7 +81,9 @@ describe('one route, two doors', () => {
     const stored = fn.indexOf('lastInboundAt');
     expect(asked).toBeGreaterThan(-1);
     expect(asked).toBeLessThan(stored);
-    expect(fn).toMatch(/if \(!who\.personId && !who\.userId\) return NOT_ONE_OF_YOURS;/);
+    /* Changed 3 December 2026: people who share one phone are not strangers, so a shared phone nobody has named yet goes on to be asked
+       who is writing. A number nobody here has is still sent away with nothing written. */
+    expect(fn).toMatch(/if \(!who\.personId && !who\.userId && !who\.onThePhone\) return NOT_ONE_OF_YOURS;/);
   });
 
   /* A redelivery is not a second answer, the same as on the webhook. */

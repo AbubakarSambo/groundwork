@@ -1,5 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
-import { aSignInsNumberChanged, aRosterNumberChanged, refuseANumberOnSomebodyElse, aSignInWithNoNumberTakesTheRosters, A_NUMBER_ON_SOMEBODY_ELSE } from './one-number-for-a-person';
+import { aSignInsNumberChanged, aRosterNumberChanged, aSignInWithNoNumberTakesTheRosters } from './one-number-for-a-person';
 
 /**
  * ONE NUMBER FOR ONE PERSON (decision 106 item 3), read on a small database: Amani's sign-in and her
@@ -46,18 +45,21 @@ describe('one number for one person', () => {
     expect(users[0].phoneNumber).toBe('+254722222222');
   });
 
-  it('a number on Chidi\'s sign-in is refused for Amani, in a sentence, and her own number is not', async () => {
-    const { prisma } = aDatabase();
-    const err: any = await refuseANumberOnSomebodyElse(prisma, '+254700000002', 'u-amani').catch((e) => e);
-    expect(err).toBeInstanceOf(BadRequestException);
-    expect(err.message).toBe(A_NUMBER_ON_SOMEBODY_ELSE);
-    expect(A_NUMBER_ON_SOMEBODY_ELSE).toBe('This number is already used by another Groundwork sign-in, so it cannot be saved here. Check the number, or ask that person to remove it from their Settings first.');
-    await expect(refuseANumberOnSomebodyElse(prisma, '+254700000002', 'u-chidi')).resolves.toBeUndefined();
-  });
-
-  it('a roster number that is on somebody else\'s sign-in is never carried across to hers', async () => {
+  /*
+   * SEVERAL PEOPLE CAN SHARE ONE PHONE (Kestrel, 3 December 2026). The two cases here said the opposite: a number on Chidi's sign-in was
+   * refused for Amani, and never carried across to her sign-in. A shared phone is now saved for each person who uses it, and a message
+   * from it is asked who is writing, so both are now saved.
+   */
+  it('a number Chidi also has is carried across to Amani\'s sign-in too: they share the phone', async () => {
     const { prisma, users } = aDatabase();
     await aRosterNumberChanged(prisma, 'p-amani', '+254700000002');
-    expect(users[0].phoneNumber).toBeNull();
+    expect(users[0].phoneNumber).toBe('+254700000002');
+    expect(users[1].phoneNumber).toBe('+254700000002');
+  });
+
+  it('a sign-in with no number takes the roster\'s even when Chidi has the same one', async () => {
+    const { prisma, users } = aDatabase();
+    await aSignInWithNoNumberTakesTheRosters(prisma, 'u-amani', '+254700000002');
+    expect(users[0].phoneNumber).toBe('+254700000002');
   });
 });

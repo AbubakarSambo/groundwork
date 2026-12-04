@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { tidyANumberFor } from '../whatsapp/the-organisations-country';
 import { theCheckInIsOpen } from '../whatsapp/what-goes-to-a-phone';
 import { whereTheyAreOnWhatsApp, WHERE_ON_WHATSAPP_SAYS, type WhereOnWhatsApp } from '../whatsapp/where-they-are-on-whatsapp';
-import { refuseANumberOnSomebodyElse, aSignInsNumberChanged, everyRosterEntryTakesTheNumber, theNumberOnRecord, theSignInFor } from '../whatsapp/one-number-for-a-person';
+import { aSignInsNumberChanged, everyRosterEntryTakesTheNumber, theNumberOnRecord, theSignInFor } from '../whatsapp/one-number-for-a-person';
 import { formsOfTheSameNumber, WRITE_THE_FULL_NUMBER } from '../whatsapp/a-number-whatsapp-can-reach';
 import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 
@@ -53,11 +53,10 @@ export async function theLeadAddsAWhatsAppNumber(
   if (!p?.email) throw new NotFoundException('That person is not in this check-in, so check the name and try again.');
   const name = (p.user?.firstName || p.nameGiven || 'This person').toString().trim();
 
-  /* Their sign-in, found from their address when they have not opened this invitation yet (theSignInFor): their own number is never
-     somebody else's, and it is kept where every reader looks. */
+  /* Their sign-in, found from their address when they have not opened this invitation yet (theSignInFor), so the number is kept where
+     every reader looks. A number somebody else here also has is saved too: several people can share one phone (Kestrel, 3 December
+     2026), and a message from it is asked who is writing. */
   const signIn = await theSignInFor(prisma, { userId: p.userId ?? null, email: p.email });
-  /* Never a number that is already somebody else's sign-in. Said with the colleague's name when they are in this organisation. */
-  await refuseANumberOnSomebodyElse(prisma, phone, signIn, input.organizationId, p.email);
 
   /* EVERY ROSTER ENTRY THAT IS THIS PERSON takes it, not the first one found (Drop Access, 21 October): with two entries, the number
      was saved on one and the screen and the sender could read the other. */

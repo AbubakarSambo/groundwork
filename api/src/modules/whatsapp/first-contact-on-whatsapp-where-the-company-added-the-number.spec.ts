@@ -20,8 +20,7 @@ describe('the lead adds a WhatsApp number', () => {
       person: {
         /* The organisation's other numbers are Kenyan, so a number typed without a code is read as Kenyan. */
         findMany: jest.fn(async (q: any) => (q?.where?.OR ? (entry ? [entry] : []) : [{ phone: '+254722000201' }])),
-        /* The roster refusal (a number on a colleague's entry) asks with the person's own entries left out; Brian's own entry is his. */
-        findFirst: jest.fn(async (q: any) => (q?.where?.AND?.some?.((c: any) => c.OR?.some?.((o: any) => o.NOT?.email?.equals === 'brian@muchemi.test')) ? null : entry)),
+        findFirst: jest.fn(async () => entry),
         create: jest.fn(async (a: any) => { made.push(a.data); return { id: 'person-brian' }; }),
         update: jest.fn(async (a: any) => { updated.push(a); return {}; }),
       },
@@ -54,11 +53,18 @@ describe('the lead adds a WhatsApp number', () => {
     expect(updated[0]).toMatchObject({ data: { phone: null } });
   });
 
-  it('something that is not a number, and a number already on somebody else\'s sign-in, are refused', async () => {
+  /*
+   * Changed 3 December 2026 (Kestrel: several people share one phone). A number already on somebody else's sign-in was refused here; it
+   * is now saved, because a family phone or a shop phone is the number of everybody who uses it. Something that is not a number is
+   * still refused.
+   */
+  it('something that is not a number is refused, and a number Kevin also has is saved for Brian', async () => {
     const { prisma } = world();
     await expect(theLeadAddsAWhatsAppNumber(prisma, { groundId: 'g-lit', participantId: 'p-brian', organizationId: 'org-1', userId: 'u-njeri', role: 'LEAD', phone: 'call me' })).rejects.toMatchObject({ message: NOT_A_NUMBER });
     const taken = world(null, null, true);
-    await expect(theLeadAddsAWhatsAppNumber(taken.prisma, { groundId: 'g-lit', participantId: 'p-brian', organizationId: 'org-1', userId: 'u-njeri', role: 'LEAD', phone: '+254722000203' })).rejects.toBeTruthy();
+    const r = await theLeadAddsAWhatsAppNumber(taken.prisma, { groundId: 'g-lit', participantId: 'p-brian', organizationId: 'org-1', userId: 'u-njeri', role: 'LEAD', phone: '+254722000203' });
+    expect(r.said).toBe(THE_NUMBER_IS_KEPT('Brian Kiptoo'));
+    expect(taken.made[0]).toMatchObject({ email: 'brian@muchemi.test', phone: '+254722000203' });
   });
 
   it('somebody who does not run the check-in, and is not an admin, cannot add, change or remove one', async () => {
