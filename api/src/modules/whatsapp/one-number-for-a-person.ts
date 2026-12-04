@@ -1,5 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
-import { formsOfTheSameNumber } from './a-number-whatsapp-can-reach';
 
 /**
  * ONE NUMBER FOR ONE PERSON, WHEREVER IT WAS TYPED (decision 106 item 3).
@@ -13,12 +11,11 @@ import { formsOfTheSameNumber } from './a-number-whatsapp-can-reach';
  *  - The sign-in's number changed: every roster entry for that sign-in in that organisation takes it.
  *  - A roster entry's number changed: the sign-in it belongs to takes it.
  *  - The sign-in has none: the roster's number is used.
- * A number belongs to one sign-in across all of Groundwork. A number already on somebody else's sign-in is
- * refused with a sentence, before anything is written.
+ *
+ * SEVERAL PEOPLE CAN SHARE ONE PHONE (Kestrel, 3 December 2026: "We should ask people; duplicate numbers should not create usage
+ * issues"). A family phone or a shop phone is the number of everybody who uses it, so a number is saved for each of them and never
+ * refused because somebody else has it. A message from a shared phone is asked who is writing (a-phone-several-people-share.ts).
  */
-
-export const A_NUMBER_ON_SOMEBODY_ELSE =
-  'This number is already used by another Groundwork sign-in, so it cannot be saved here. Check the number, or ask that person to remove it from their Settings first.';
 
 type Db = any;
 
@@ -38,63 +35,6 @@ export async function theSignInFor(prisma: Db, who: { userId?: string | null; em
   const u = await Promise.resolve(prisma.user?.findFirst?.({ where: { email: { equals: email, mode: 'insensitive' }, deletedAt: null }, select: { id: true } })).catch(() => null);
   return u?.id ?? null;
 }
-
-/** The same refusal, naming the colleague whose number it is when they are in the same organisation: an admin there already sees it on People. */
-export const A_NUMBER_ON_A_COLLEAGUE = (name: string) =>
-  `This number is already saved for ${name}, so it cannot be saved for somebody else too. Check the number, or change ${name}'s number on People first.`;
-
-/**
- * Refuses, with a sentence, a number that is already on a sign-in other than this one.
- *
- * A SIGN-IN THAT WAS DELETED NEVER HOLDS A NUMBER (Drop Access, 21 October). `users.phone_number` is unique across Groundwork, deleted
- * sign-ins included, so a number left on a deleted sign-in was refused by the database with no sentence, or, from a check-in's people
- * list, not saved at all with nothing said. It is taken off the deleted sign-in first: nobody signs in with it, and the record stays.
- */
-export async function refuseANumberOnSomebodyElse(prisma: Db, number: string | null | undefined, ownUserId: string | null | undefined, organizationId?: string | null, ownEmail?: string | null): Promise<void> {
-  if (!number) return;
-  const forms = formsOfTheSameNumber(number);
-  ownUserId = await theSignInFor(prisma, { userId: ownUserId, email: ownEmail });
-  /*
-   * AND A NUMBER ALREADY ON SOMEBODY ELSE'S ROSTER ENTRY IN THIS ORGANISATION (browser test, 21 October 2026). Grace kept
-   * "+254 712 345 678" for Sam on People and setup (Sam has no sign-in yet, so the number is on his roster entry), then typed
-   * "0712345678" for Lucy on People, and it was saved: two people with one number, and every opening for one could go to the other.
-   * An entry that is this person (linked to their sign-in, or with their email) is theirs, and never refuses them.
-   */
-  if (organizationId) {
-    const own = ownUserId && !ownEmail ? await Promise.resolve(prisma.user?.findUnique?.({ where: { id: ownUserId }, select: { email: true } })).catch(() => null) : null;
-    const email = (ownEmail ?? own?.email ?? '').trim();
-    const entry = await Promise.resolve(prisma.person?.findFirst?.({
-      where: {
-        organizationId, phone: { in: forms }, active: true,
-        /* Spelled with the empty case, because NOT on an empty column is never true in SQL: Sam's entry has no sign-in linked. */
-        AND: [
-          ...(ownUserId ? [{ OR: [{ linkedUserId: null }, { NOT: { linkedUserId: ownUserId } }] }] : []),
-          ...(email ? [{ OR: [{ email: null }, { NOT: { email: { equals: email, mode: 'insensitive' } } }] }] : []),
-        ],
-      },
-      select: { displayName: true, givenName: true, familyName: true, email: true, linkedUserId: true },
-    })).catch(() => null);
-    if (entry) {
-      const name = (entry.displayName || [entry.givenName, entry.familyName].filter(Boolean).join(' ') || entry.email || '').trim();
-      throw new BadRequestException(!name ? A_NUMBER_ON_SOMEBODY_ELSE : entry.linkedUserId ? A_NUMBER_ON_A_COLLEAGUE(name) : A_NUMBER_ON_A_COLLEAGUE_WITH_NO_SIGN_IN(name));
-    }
-  }
-  await Promise.resolve(prisma.user?.updateMany?.({ where: { phoneNumber: { in: forms }, deletedAt: { not: null }, ...(ownUserId ? { NOT: { id: ownUserId } } : {}) }, data: { phoneNumber: null } })).catch(() => undefined);
-  const other = await prisma.user?.findFirst?.({
-    where: { phoneNumber: { in: forms }, deletedAt: null, ...(ownUserId ? { NOT: { id: ownUserId } } : {}) },
-    select: { id: true, firstName: true, lastName: true },
-  });
-  if (!other || other.id === ownUserId) return;
-  const colleague = organizationId
-    ? await Promise.resolve(prisma.organizationMembership?.findFirst?.({ where: { userId: other.id, organizationId }, select: { userId: true } })).catch(() => null)
-    : null;
-  const name = [other.firstName, other.lastName].filter(Boolean).join(' ').trim();
-  throw new BadRequestException(colleague && name ? A_NUMBER_ON_A_COLLEAGUE(name) : A_NUMBER_ON_SOMEBODY_ELSE);
-}
-
-/** The same, for a colleague with no sign-in yet: their number is on their check-in's People and setup, not on People. */
-export const A_NUMBER_ON_A_COLLEAGUE_WITH_NO_SIGN_IN = (name: string) =>
-  `This number is already saved for ${name}, so it cannot be saved for somebody else too. Check the number, or change ${name}'s number on People and setup in their check-in first.`;
 
 /**
  * A PERSON'S NUMBER, AS EVERY SCREEN AND EVERY SENDER READS IT (Drop Access, 21 October). The roster first, then the sign-in. A person
@@ -162,8 +102,7 @@ export async function aSignInsNumberChanged(prisma: Db, userId: string, number: 
 }
 
 /**
- * A roster entry's number was set or cleared (an admin, or the HR system): the sign-in follows. Call
- * `refuseANumberOnSomebodyElse` before writing the roster entry; this only carries the number across.
+ * A roster entry's number was set or cleared (an admin, or the HR system): the sign-in follows.
  */
 export async function aRosterNumberChanged(prisma: Db, personId: string, number: string | null): Promise<void> {
   const person = await prisma.person?.findUnique?.({ where: { id: personId }, select: { organizationId: true, linkedUserId: true, email: true } });
@@ -171,9 +110,6 @@ export async function aRosterNumberChanged(prisma: Db, personId: string, number:
   const user = await theSignInOf(prisma, person);
   if (!user || !prisma.user?.update) return;
   if ((user.phoneNumber ?? null) === number) return;
-  /* Somebody else's sign-in already has it: the roster keeps its number, the sign-in keeps its own. Said by the caller beforehand. */
-  const other = number ? await prisma.user.findFirst({ where: { phoneNumber: { in: formsOfTheSameNumber(number) }, deletedAt: null, NOT: { id: user.id } }, select: { id: true } }) : null;
-  if (other && other.id !== user.id) return;
   await prisma.user.update({ where: { id: user.id }, data: { phoneNumber: number } });
 }
 
@@ -187,12 +123,10 @@ export async function theSignInOf(prisma: Db, person: { organizationId: string; 
   return (await prisma.user?.findFirst?.({ where: { organizationId: person.organizationId, email: person.email.toLowerCase(), deletedAt: null }, select: { id: true, phoneNumber: true } })?.catch?.(() => null)) ?? null;
 }
 
-/** A sign-in with no number takes its roster entry's number, when one is there and nobody else has it. */
+/** A sign-in with no number takes its roster entry's number, when one is there. */
 export async function aSignInWithNoNumberTakesTheRosters(prisma: Db, userId: string, rosterNumber: string | null | undefined): Promise<void> {
-  if (!rosterNumber || !prisma.user?.findFirst) return;
+  if (!rosterNumber || !prisma.user?.findUnique) return;
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } });
   if (!user || user.phoneNumber) return;
-  const other = await prisma.user.findFirst({ where: { phoneNumber: { in: formsOfTheSameNumber(rosterNumber) }, deletedAt: null, NOT: { id: userId } }, select: { id: true } });
-  if (other && other.id !== userId) return;
   await prisma.user.update({ where: { id: userId }, data: { phoneNumber: rosterNumber } });
 }

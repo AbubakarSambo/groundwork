@@ -54,6 +54,7 @@ import { A_STOP_WORD, A_START_WORD, STOPPED_SAYING, RESUMED_SAYING, UNKNOWN_NUMB
 import { theFirstTimeThisIsSaidTo, toldTheNumberIsNotLinkedOn } from '../whatsapp/said-once-to-a-number';
 import { keptOffThePhone, answerItInTheApp } from '../whatsapp/a-check-in-kept-off-the-phone';
 import { WhichNumber, anInboundKey } from '../whatsapp/one-number-per-conversation';
+import { WHO_IS_WRITING, thePersonsKey, theNamesOnThePhone, whoIsWritingAsText, whoTheySaidTheyAre, THANK_YOU_FOR_SAYING, asHeld, fromHeld, heldWithTheNext } from '../whatsapp/a-phone-several-people-share';
 import {
   aStrangerHearsNothing, NOT_ONE_OF_YOURS, type WhatCameBack, type WhoHoldsTheNumber,
 } from './their-number-stays-theirs';
@@ -177,7 +178,7 @@ export class WhatsAppForAnOrganisationService {
      * answer at all, and a stranger must leave no trace of having been asked about.
      */
     const who = await this.whatsapp.whoIsWritingTo(organizationId, from).catch(() => ({ personId: null, userId: null } as any));
-    if (!who.personId && !who.userId) return NOT_ONE_OF_YOURS;
+    if (!who.personId && !who.userId && !who.onThePhone) return NOT_ONE_OF_YOURS;
     if (messageId && !(await this.firstTimeWeSeeThis(organizationId, anInboundKey('theirs', WhatsAppService.normalize(from), String(messageId))))) return { mine: true };
     await this.prisma.whatsAppConnection
       .update({ where: { organizationId }, data: { lastInboundAt: new Date() } })
@@ -211,6 +212,8 @@ export class WhatsAppForAnOrganisationService {
       /** Tells the sender their message is being read; only once they are known. */
       reading?: () => Promise<unknown>;
     },
+    /** A message held while a shared phone was asked who is writing, handled now they have said: a held "switch" is theirs, not a new question. */
+    heldUntilTheySaid = false,
   ): Promise<void> {
     /* Everything below is the same routing whoever holds the number - the only difference is where
        the words go, and the one sentence a stranger must never be sent from their business. */
@@ -228,7 +231,7 @@ export class WhatsAppForAnOrganisationService {
 
     /* WHO IT IS COMES FIRST: a number nobody has linked gets the one reply of the day, and nothing else is read, written or sent back. */
     const who = await this.whatsapp.whoIsWritingTo(organizationId, from);
-    if (!who.personId && !who.userId) {
+    if (!who.personId && !who.userId && !who.onThePhone) {
       if (await theFirstTimeThisIsSaidTo(this.prisma, from, toldTheNumberIsNotLinkedOn(), organizationId)) await say(UNKNOWN_NUMBER_SAYING);
       return;
     }
@@ -283,6 +286,29 @@ export class WhatsAppForAnOrganisationService {
     }
     /* While Groundwork is paused for the organisation nothing is open and nothing is taken in, so every message a person writes is answered with the one line, whatever it is and however many they send (run 10: a second and third message in a pause heard nothing). */
     if (await thisOrganisationIsPaused(this.prisma, organizationId)) { await say(CHECK_INS_ARE_PAUSED); return; }
+    /*
+     * A PHONE SEVERAL PEOPLE SHARE (Kestrel, 3 December 2026; a-phone-several-people-share.ts). When nobody has said who is writing, or
+     * they write "switch", Groundwork asks, and holds the message on the thread. Their answer, the number next to their name or their
+     * name, is kept for six hours from the phone's last message, and the held message is then handled as theirs.
+     */
+    if (who.onThePhone) {
+      const phone = WhatsAppService.normalize(from);
+      const asked: any = await this.prisma.whatsAppThread.findUnique({ where: { organizationId_phone: { organizationId, phone } } }).catch(() => null);
+      const held = asked?.requestKind === WHO_IS_WRITING ? fromHeld(asked.requestWords) : null;
+      const said = held && arrived.kind === 'text' ? whoTheySaidTheyAre(arrived.text, who.onThePhone) : null;
+      if (said) {
+        await this.theyHaveSaidWhoIsWriting(organizationId, phone, thePersonsKey(said)!, asked?.writerId ?? null);
+        await say(THANK_YOU_FOR_SAYING(theNamesOnThePhone(who.onThePhone)[who.onThePhone.indexOf(said)]));
+        return this.route(organizationId, from, held, out, true);
+      }
+      if ((!who.personId && !who.userId) || (!heldUntilTheySaid && arrived.kind === 'text' && A_SWITCH_WORD.test(arrived.text))) {
+        const holding = { requestKind: WHO_IS_WRITING, requestWords: asHeld(heldWithTheNext(held, arrived)), requestAskedAt: new Date(), writerSeenAt: null };
+        await this.prisma.whatsAppThread.upsert({ where: { organizationId_phone: { organizationId, phone } }, create: { organizationId, phone, ...holding }, update: holding }).catch(() => undefined);
+        await say(whoIsWritingAsText(who.onThePhone));
+        return;
+      }
+      await this.prisma.whatsAppThread.updateMany({ where: { organizationId, phone }, data: { writerSeenAt: new Date() } }).catch(() => undefined);
+    }
     let userId = who.userId;
     /* A number on somebody's sign-in reaches Ask as their own roster entry, made or claimed as the app does (problem 8). */
     if (!who.personId && userId) {
@@ -1275,7 +1301,8 @@ export class WhatsAppForAnOrganisationService {
   async putAwayWordsHeldTooLong(now: Date = new Date()): Promise<{ putIn: number; cleared: number }> {
     const cutoff = new Date(now.getTime() - WhatsAppForAnOrganisationService.A_REQUEST_WAITS_MS);
     const rows = await this.prisma.whatsAppThread.findMany({
-      where: { requestAskedAt: { lt: cutoff }, requestKind: { not: null } },
+      /* A message held while a shared phone is asked who is writing has nobody's check-in to go to: it waits for their answer. */
+      where: { requestAskedAt: { lt: cutoff }, requestKind: { not: null, notIn: [WHO_IS_WRITING] } },
       select: { id: true, organizationId: true, phone: true, checkInId: true, requestWords: true, requestAskedAt: true },
       take: 500,
     });
@@ -1350,6 +1377,14 @@ export class WhatsAppForAnOrganisationService {
       create: { organizationId, phone, ...asked },
       update: asked,
     }).catch(() => undefined);
+  }
+  /**
+   * The person on a shared phone said who they are: kept, with the held message let go (it is handled next, as theirs). When it is
+   * somebody else than before, what the thread remembered for the person before them (Ask, a check-in list) is theirs, and is let go too.
+   */
+  private async theyHaveSaidWhoIsWriting(organizationId: string, phone: string, writerId: string, before: string | null) {
+    const now = { writerId, writerSeenAt: new Date(), ...WhatsAppForAnOrganisationService.NO_REQUEST, ...(before === writerId ? {} : { checkInId: null, pickPendingAt: null, questionAskedAbout: null }) };
+    await this.prisma.whatsAppThread.upsert({ where: { organizationId_phone: { organizationId, phone } }, create: { organizationId, phone, ...now }, update: now }).catch(() => undefined);
   }
   private async forgetTheRequest(organizationId: string, from: string) {
     const phone = WhatsAppService.normalize(from);
