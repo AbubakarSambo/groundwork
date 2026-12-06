@@ -3532,6 +3532,7 @@ export class ConversationService {
        */
       this.knownForThisTurn.delete(checkIn.id);
       this.theirEarlierWordsForThisTurn.delete(checkIn.id);
+      if (process.env.EVAL_TRACE) this.logger.warn(`TRACE sent ${checkIn.id}: ${JSON.stringify(reply)}`);
       aiTurn = await this.prisma.conversationTurn.create({
         data: {
           checkInId: checkIn.id, role: TurnRole.AI, content: reply,
@@ -4078,6 +4079,7 @@ export class ConversationService {
       if (fresh) { cleanShown = whole; const clean = gate.push(fresh); if (clean) show(clean); }
     }
     const cleanedWhole = forHumans(raw);
+    if (process.env.EVAL_TRACE) this.logger.warn(`TRACE raw ${checkIn.id}: ${JSON.stringify(raw)}`);
     const withheld = whatIsNewSince(cleanShown, cleanedWhole);
     const fromWithheld = withheld ? gate.push(withheld) : '';
     if (fromWithheld) show(fromWithheld);

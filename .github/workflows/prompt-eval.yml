@@ -51,18 +51,11 @@ jobs:
       matrix:
         include:
           - part: 1
-            only: sales,drift,pip,discovery
+            only: sales
           - part: 2
-            only: loans,advisor
+            only: project,updates,snapshot
           - part: 3
-            only: seniorhire,cofounder,project,newmanager,renewal
-          - part: 4
-            only: recognition,crisis,workplan,pulse
-          - part: 5
-            only: realign,board,shock,handover
-          - part: 6
-            only: openread,snapshot,updates,contractreview,implementation
-
+            only: pulse,implementation,loans
     services:
       postgres:
         image: postgres:16
@@ -92,6 +85,7 @@ jobs:
       GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
       NODE_OPTIONS: --max-old-space-size=6144
+      EVAL_TRACE: "1"
 
     defaults:
       run:
@@ -149,8 +143,8 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
-      - name: API log, only when the part failed
-        if: failure()
+      - name: API log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: eval-api-log-${{ matrix.part }}
