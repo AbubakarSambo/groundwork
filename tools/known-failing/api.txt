@@ -52,6 +52,7 @@ src/modules/grounds/free-participant-cap.spec.ts
 src/modules/grounds/organisation-memory-through-the-setup-chat.spec.ts
 src/modules/grounds/somebody-can-try-it-alone.spec.ts
 src/modules/grounds/specificity-belongs-to-the-person.spec.ts
+src/modules/grounds/the-chosen-end-sets-how-long-it-runs.spec.ts
 src/modules/grounds/the-lead-checks-in-when-they-choose.spec.ts
 src/modules/organisation/judgements-of-a-person-are-kept-off.spec.ts
 src/modules/participants/somebody-removed-reads-it-plainly.spec.ts

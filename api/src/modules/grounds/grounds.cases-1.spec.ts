@@ -3,38 +3,29 @@
 describe('a-bar-nobody-set-is-a-bar-nobody-agreed', () => {
   require('./a-bar-nobody-set-is-a-bar-nobody-agreed.case.spec');
 });
-describe('a-brief-is-something-said', () => {
-  require('./a-brief-is-something-said.case.spec');
-});
 describe('a-colleague-added-keeps-their-name', () => {
   require('./a-colleague-added-keeps-their-name.case.spec');
 });
-describe('a-daily-check-in-is-weekdays', () => {
-  require('./a-daily-check-in-is-weekdays.case.spec');
+describe('a-condition-is-about-the-world', () => {
+  require('./a-condition-is-about-the-world.case.spec');
 });
 describe('a-decline-is-an-answer', () => {
   require('./a-decline-is-an-answer.case.spec');
 });
-describe('a-finding-reads-right', () => {
-  require('./a-finding-reads-right.case.spec');
-});
-describe('a-guest-is-not-one-of-your-people', () => {
-  require('./a-guest-is-not-one-of-your-people.case.spec');
-});
 describe('a-handoff-says-when-and-where-it-stands', () => {
   require('./a-handoff-says-when-and-where-it-stands.case.spec');
 });
-describe('a-label-is-a-subject-line', () => {
-  require('./a-label-is-a-subject-line.case.spec');
-});
-describe('a-standard-set-afterwards-is-not-a-standard', () => {
-  require('./a-standard-set-afterwards-is-not-a-standard.case.spec');
-});
-describe('a-step-said-to-you', () => {
-  require('./a-step-said-to-you.case.spec');
+describe('a-round-closes-once', () => {
+  require('./a-round-closes-once.case.spec');
 });
 describe('a-target-for-somebody-is-not-an-opinion-about-them', () => {
   require('./a-target-for-somebody-is-not-an-opinion-about-them.case.spec');
+});
+describe('a-test-check-in-can-be-cleared', () => {
+  require('./a-test-check-in-can-be-cleared.case.spec');
+});
+describe('a-wait-is-the-speakers-account', () => {
+  require('./a-wait-is-the-speakers-account.case.spec');
 });
 describe('a-yes-writes-what-was-said-back', () => {
   require('./a-yes-writes-what-was-said-back.case.spec');
@@ -48,6 +39,12 @@ describe('closing-session', () => {
 describe('deleting-a-check-in-somebody-answered-in-an-earlier-session', () => {
   require('./deleting-a-check-in-somebody-answered-in-an-earlier-session.case.spec');
 });
+describe('evidence-says-what-it-is-and-what-it-is-for', () => {
+  require('./evidence-says-what-it-is-and-what-it-is-for.case.spec');
+});
+describe('four-check-ins-with-the-same-name', () => {
+  require('./four-check-ins-with-the-same-name.case.spec');
+});
 describe('grounds.cron', () => {
   require('./grounds.cron.case.spec');
 });
@@ -60,9 +57,6 @@ describe('joined-means-accepted-round-4', () => {
 describe('kept-in-the-last-four-weeks-is-yours-alone', () => {
   require('./kept-in-the-last-four-weeks-is-yours-alone.case.spec');
 });
-describe('no-read-invents-its-own-answer', () => {
-  require('./no-read-invents-its-own-answer.case.spec');
-});
 describe('nobody-is-written-to-before-the-approval', () => {
   require('./nobody-is-written-to-before-the-approval.case.spec');
 });
@@ -72,14 +66,17 @@ describe('only-whoever-runs-it-can-resend-an-invitation', () => {
 describe('participant-requests.controller', () => {
   require('./participant-requests.controller.case.spec');
 });
-describe('restating-what-good-means', () => {
-  require('./restating-what-good-means.case.spec');
-});
 describe('somebody-not-let-in-is-not-chased-on-today', () => {
   require('./somebody-not-let-in-is-not-chased-on-today.case.spec');
 });
+describe('the-area-of-a-goal-is-worded-once', () => {
+  require('./the-area-of-a-goal-is-worded-once.case.spec');
+});
 describe('the-brief-and-the-standard-are-two-things', () => {
   require('./the-brief-and-the-standard-are-two-things.case.spec');
+});
+describe('the-clock-starts-when-the-work-does', () => {
+  require('./the-clock-starts-when-the-work-does.case.spec');
 });
 describe('the-context-chat-can-close-what-it-opens', () => {
   require('./the-context-chat-can-close-what-it-opens.case.spec');
@@ -87,17 +84,14 @@ describe('the-context-chat-can-close-what-it-opens', () => {
 describe('the-context-chat-reads-them', () => {
   require('./the-context-chat-reads-them.case.spec');
 });
-describe('the-count-says-who', () => {
-  require('./the-count-says-who.case.spec');
-});
 describe('the-day-check-ins-land-on-can-be-changed', () => {
   require('./the-day-check-ins-land-on-can-be-changed.case.spec');
 });
+describe('the-free-trial-on-today', () => {
+  require('./the-free-trial-on-today.case.spec');
+});
 describe('the-goals-on-the-desk-as-each-reader-changes-them', () => {
   require('./the-goals-on-the-desk-as-each-reader-changes-them.case.spec');
-});
-describe('the-lead-can-open-their-own-invitation', () => {
-  require('./the-lead-can-open-their-own-invitation.case.spec');
 });
 describe('the-lead-is-told-which-target-is-not-told-yet', () => {
   require('./the-lead-is-told-which-target-is-not-told-yet.case.spec');
@@ -131,4 +125,13 @@ describe('what-needs-you', () => {
 });
 describe('what-the-lead-said-at-set-up', () => {
   require('./what-the-lead-said-at-set-up.case.spec');
+});
+describe('whatsapp-is-as-well-as-email', () => {
+  require('./whatsapp-is-as-well-as-email.case.spec');
+});
+describe('who-may-confirm-setup', () => {
+  require('./who-may-confirm-setup.case.spec');
+});
+describe('who-may-open-a-check-in', () => {
+  require('./who-may-open-a-check-in.case.spec');
 });

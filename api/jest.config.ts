@@ -1,5 +1,10 @@
 import type { Config } from 'jest';
 
+/* Every run in UTC, the zone GitHub's runners and the servers use. On 6 December a test passed on a Mac in West
+   Africa Time and failed on GitHub, so a local run said less than it seemed to. Set here, before Jest starts its
+   workers, so every worker inherits it. */
+process.env.TZ = 'UTC';
+
 const config: Config = {
   moduleFileExtensions: ['js', 'json', 'ts'],
   rootDir: '.',

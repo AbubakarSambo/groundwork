@@ -35,6 +35,12 @@ Read the message of the commit that broke the file (below).
 
 Start with privacy, money, messages sent and what each reader sees. For example, nothing in #423 asks for quotes to be reworded, so `the-quote-a-person-reads-is-what-they-said` is a code bug.
 
+## Found when the check first ran on GitHub (6 December 2026)
+
+- **Tests now always run in UTC** (`api/jest.config.ts`, `client/vite.config.ts`), as they do on GitHub's runners. `api/src/modules/grounds/the-chosen-end-sets-how-long-it-runs.spec.ts` passed on a Mac in West Africa Time and fails in UTC: the deadline comes out one day minus a millisecond later. It already failed in UTC before this work. Production servers run in UTC, so this may be a real bug there. It is on the list.
+- **A flaky client test:** `client/src/pages/enter/people-already-here-need-no-email.spec.tsx` failed once in three runs on its own. For a moment the page draws two copies of the team box with the same `id`, and under load the test's one-second wait runs out. It is not on the list, because it passes most of the time. Two boxes with one `id` may be a real fault in the page.
+- **The schema check** found two index names in `schema.prisma` that did not match the database. The migrations asked for names longer than Postgres allows, and Postgres cut them at 63 characters. The schema now names them as the database has them, so nothing changes in any database.
+
 ## Which commit broke each file
 
 Found by running each file at every merge into staging after 19 November, then searching inside the guilty merge's branch. A commit named here is the first one where the file fails.

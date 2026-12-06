@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import fs from 'fs'
 
+/* Tests run in UTC, as they do on GitHub's runners, so a local run says what GitHub will (6 December 2026). Only
+   under Vitest: the dev server and the build are left alone. */
+if (process.env.VITEST) process.env.TZ = 'UTC'
+
 /* Where node_modules really is. A second working copy links its node_modules to another copy's, and the dev server refused to serve
    files from there (the fonts, "outside of Vite serving allow list"), so that copy drew every page in fallback fonts. */
 const theModules = (() => { try { return fs.realpathSync(path.resolve(__dirname, 'node_modules')) } catch { return path.resolve(__dirname, 'node_modules') } })()

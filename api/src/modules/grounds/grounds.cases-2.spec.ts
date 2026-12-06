@@ -1,13 +1,22 @@
 /* Written by tools/merge-specs/merge.mjs: run it again rather than editing this file. Each case file keeps its
    own describe, so its hooks and variables stay its own; the code under test is loaded once for all of them. */
-describe('a-fuller-promise-wins', () => {
-  require('./a-fuller-promise-wins.case.spec');
+describe('a-check-in-does-not-open-on-a-day-nobody-works', () => {
+  require('./a-check-in-does-not-open-on-a-day-nobody-works.case.spec');
+});
+describe('a-check-in-waiting-for-an-admin-is-not-listed-to-its-participants', () => {
+  require('./a-check-in-waiting-for-an-admin-is-not-listed-to-its-participants.case.spec');
+});
+describe('a-finding-reads-right', () => {
+  require('./a-finding-reads-right.case.spec');
 });
 describe('a-goal-changed-by-its-lead', () => {
   require('./a-goal-changed-by-its-lead.case.spec');
 });
-describe('a-note-the-team-can-read', () => {
-  require('./a-note-the-team-can-read.case.spec');
+describe('a-leads-description-does-not-reach-a-reader', () => {
+  require('./a-leads-description-does-not-reach-a-reader.case.spec');
+});
+describe('a-person-on-the-list-keeps-their-name-in-a-check-in', () => {
+  require('./a-person-on-the-list-keeps-their-name-in-a-check-in.case.spec');
 });
 describe('a-promise-the-record-says-is-done-is-not-open-in-your-week', () => {
   require('./a-promise-the-record-says-is-done-is-not-open-in-your-week.case.spec');
@@ -20,6 +29,15 @@ describe('a-review-on-today-as-each-reader-reads-it', () => {
 });
 describe('a-round-that-could-be-answered', () => {
   require('./a-round-that-could-be-answered.case.spec');
+});
+describe('a-standard-set-afterwards-is-not-a-standard', () => {
+  require('./a-standard-set-afterwards-is-not-a-standard.case.spec');
+});
+describe('a-step-said-to-you', () => {
+  require('./a-step-said-to-you.case.spec');
+});
+describe('an-admin-of-this-org-runs-the-ground', () => {
+  require('./an-admin-of-this-org-runs-the-ground.case.spec');
 });
 describe('an-admin-who-takes-part-reads-the-check-in-as-a-participant', () => {
   require('./an-admin-who-takes-part-reads-the-check-in-as-a-participant.case.spec');
@@ -39,17 +57,17 @@ describe('getting-started-says-what-each-person-waits-for', () => {
 describe('handover.service', () => {
   require('./handover.service.case.spec');
 });
-describe('lead-confirmation-not-skipped', () => {
-  require('./lead-confirmation-not-skipped.case.spec');
-});
 describe('missed-check-ins', () => {
   require('./missed-check-ins.case.spec');
 });
 describe('no-miss-on-a-day-they-checked-in-on-every-surface', () => {
   require('./no-miss-on-a-day-they-checked-in-on-every-surface.case.spec');
 });
-describe('one-answer-about-whose-numbers-somebody-reads', () => {
-  require('./one-answer-about-whose-numbers-somebody-reads.case.spec');
+describe('no-screening-we-do-not-have', () => {
+  require('./no-screening-we-do-not-have.case.spec');
+});
+describe('one-note-shared-on-purpose', () => {
+  require('./one-note-shared-on-purpose.case.spec');
 });
 describe('one-rule-for-whose-share-is-shown', () => {
   require('./one-rule-for-whose-share-is-shown.case.spec');
@@ -66,17 +84,11 @@ describe('request-122-2-today-gives-the-day-the-board-gives', () => {
 describe('request-125-only-the-untold-goal-itself-is-left-out-on-the-page', () => {
   require('./request-125-only-the-untold-goal-itself-is-left-out-on-the-page.case.spec');
 });
-describe('setup-writes-an-expectation', () => {
-  require('./setup-writes-an-expectation.case.spec');
-});
-describe('still-finding-their-feet', () => {
-  require('./still-finding-their-feet.case.spec');
+describe('restating-what-good-means', () => {
+  require('./restating-what-good-means.case.spec');
 });
 describe('the-admin-asked-to-approve-reads-what-they-approve', () => {
   require('./the-admin-asked-to-approve-reads-what-they-approve.case.spec');
-});
-describe('the-area-of-a-goal-is-worded-once', () => {
-  require('./the-area-of-a-goal-is-worded-once.case.spec');
 });
 describe('the-boards-story-count-agrees-with-the-record', () => {
   require('./the-boards-story-count-agrees-with-the-record.case.spec');
@@ -90,14 +102,8 @@ describe('the-company-page-is-not-read-by-somebody-waiting-to-be-let-in', () => 
 describe('the-desk-as-each-reader-reads-it', () => {
   require('./the-desk-as-each-reader-reads-it.case.spec');
 });
-describe('the-free-trial-on-today', () => {
-  require('./the-free-trial-on-today.case.spec');
-});
 describe('the-kind-is-read-from-the-purpose-not-the-job-titles', () => {
   require('./the-kind-is-read-from-the-purpose-not-the-job-titles.case.spec');
-});
-describe('the-lead-who-only-asks', () => {
-  require('./the-lead-who-only-asks.case.spec');
 });
 describe('the-leads-set-up-is-the-leads-in-the-anchor', () => {
   require('./the-leads-set-up-is-the-leads-in-the-anchor.case.spec');
@@ -108,14 +114,11 @@ describe('the-promises-counted-once', () => {
 describe('the-schema-and-the-migrations-agree', () => {
   require('./the-schema-and-the-migrations-agree.case.spec');
 });
-describe('the-setup-chat-goes-through-the-boundary', () => {
-  require('./the-setup-chat-goes-through-the-boundary.case.spec');
-});
 describe('the-teams-first-session-opens-at-the-start-the-lead-chose', () => {
   require('./the-teams-first-session-opens-at-the-start-the-lead-chose.case.spec');
 });
-describe('what-a-manager-needs-at-a-glance', () => {
-  require('./what-a-manager-needs-at-a-glance.case.spec');
+describe('what-is-sent-in-simpler-words', () => {
+  require('./what-is-sent-in-simpler-words.case.spec');
 });
 describe('what-it-is-the-type-as-each-reader-is-served-it', () => {
   require('./what-it-is-the-type-as-each-reader-is-served-it.case.spec');

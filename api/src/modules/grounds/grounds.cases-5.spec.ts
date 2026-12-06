@@ -1,31 +1,37 @@
 /* Written by tools/merge-specs/merge.mjs: run it again rather than editing this file. Each case file keeps its
    own describe, so its hooks and variables stay its own; the code under test is loaded once for all of them. */
-describe('a-failed-mail-does-not-unadd-somebody', () => {
-  require('./a-failed-mail-does-not-unadd-somebody.case.spec');
-});
 describe('a-goal-not-told-stays-with-the-lead-on-the-check-in-page', () => {
   require('./a-goal-not-told-stays-with-the-lead-on-the-check-in-page.case.spec');
+});
+describe('a-ground-that-has-ended', () => {
+  require('./a-ground-that-has-ended.case.spec');
 });
 describe('a-guest-is-not-told-anybodys-leave', () => {
   require('./a-guest-is-not-told-anybodys-leave.case.spec');
 });
+describe('a-label-is-a-subject-line', () => {
+  require('./a-label-is-a-subject-line.case.spec');
+});
 describe('a-law-firm-matter-is-a-kind-where-release-2-is-on', () => {
   require('./a-law-firm-matter-is-a-kind-where-release-2-is-on.case.spec');
+});
+describe('a-lead-in-the-department-does-not-read-an-evaluation', () => {
+  require('./a-lead-in-the-department-does-not-read-an-evaluation.case.spec');
 });
 describe('a-lead-reads-what-they-run', () => {
   require('./a-lead-reads-what-they-run.case.spec');
 });
-describe('a-leads-description-does-not-reach-a-reader', () => {
-  require('./a-leads-description-does-not-reach-a-reader.case.spec');
-});
 describe('a-pasted-name-and-address-is-an-address', () => {
   require('./a-pasted-name-and-address-is-an-address.case.spec');
 });
-describe('a-person-on-the-list-keeps-their-name-in-a-check-in', () => {
-  require('./a-person-on-the-list-keeps-their-name-in-a-check-in.case.spec');
+describe('a-promise-as-an-action', () => {
+  require('./a-promise-as-an-action.case.spec');
 });
 describe('a-question-asked-word-for-word', () => {
   require('./a-question-asked-word-for-word.case.spec');
+});
+describe('a-reference-is-not-a-copy', () => {
+  require('./a-reference-is-not-a-copy.case.spec');
 });
 describe('a-round-waits-for-everyone-invited', () => {
   require('./a-round-waits-for-everyone-invited.case.spec');
@@ -38,9 +44,6 @@ describe('a-target-nobody-has-defined', () => {
 });
 describe('alignment-read', () => {
   require('./alignment-read.case.spec');
-});
-describe('an-objective-nobody-has-seen', () => {
-  require('./an-objective-nobody-has-seen.case.spec');
 });
 describe('asking-for-more-time', () => {
   require('./asking-for-more-time.case.spec');
@@ -63,20 +66,14 @@ describe('drop-access-run-1-missed-check-ins-one-rule', () => {
 describe('everything-asked-of-you-as-each-reader-reads-it', () => {
   require('./everything-asked-of-you-as-each-reader-reads-it.case.spec');
 });
-describe('four-check-ins-with-the-same-name', () => {
-  require('./four-check-ins-with-the-same-name.case.spec');
-});
-describe('how-checkable-is-yours-alone', () => {
-  require('./how-checkable-is-yours-alone.case.spec');
-});
 describe('jared-missed-two-then-answered', () => {
   require('./jared-missed-two-then-answered.case.spec');
 });
 describe('lead-path-dates', () => {
   require('./lead-path-dates.case.spec');
 });
-describe('one-calendar-for-each-check-in', () => {
-  require('./one-calendar-for-each-check-in.case.spec');
+describe('nobody-is-read-against-a-target-they-never-saw', () => {
+  require('./nobody-is-read-against-a-target-they-never-saw.case.spec');
 });
 describe('request-106-the-kind-of-work-can-be-cleared', () => {
   require('./request-106-the-kind-of-work-can-be-cleared.case.spec');
@@ -89,6 +86,9 @@ describe('setup-can-write-an-expectation', () => {
 });
 describe('started-is-the-first-reply', () => {
   require('./started-is-the-first-reply.case.spec');
+});
+describe('still-finding-their-feet', () => {
+  require('./still-finding-their-feet.case.spec');
 });
 describe('the-chat-can-read-the-page', () => {
   require('./the-chat-can-read-the-page.case.spec');
@@ -111,11 +111,14 @@ describe('the-old-chat-takes-a-short-question-for-a-person', () => {
 describe('the-same-wait-is-not-on-todays-needs-and-risks', () => {
   require('./the-same-wait-is-not-on-todays-needs-and-risks.case.spec');
 });
+describe('the-setup-chat-goes-through-the-boundary', () => {
+  require('./the-setup-chat-goes-through-the-boundary.case.spec');
+});
+describe('what-a-manager-needs-at-a-glance', () => {
+  require('./what-a-manager-needs-at-a-glance.case.spec');
+});
 describe('what-a-target-assumes', () => {
   require('./what-a-target-assumes.case.spec');
-});
-describe('what-is-sent-in-simpler-words', () => {
-  require('./what-is-sent-in-simpler-words.case.spec');
 });
 describe('what-setup-gave-is-kept', () => {
   require('./what-setup-gave-is-kept.case.spec');
@@ -123,14 +126,8 @@ describe('what-setup-gave-is-kept', () => {
 describe('what-the-reader-prompts-say-about-owners', () => {
   require('./what-the-reader-prompts-say-about-owners.case.spec');
 });
-describe('what-they-said-they-would-show', () => {
-  require('./what-they-said-they-would-show.case.spec');
-});
-describe('who-may-confirm-setup', () => {
-  require('./who-may-confirm-setup.case.spec');
-});
-describe('who-may-open-a-check-in', () => {
-  require('./who-may-open-a-check-in.case.spec');
+describe('your-own-file-is-not-behind-a-wall-from-you', () => {
+  require('./your-own-file-is-not-behind-a-wall-from-you.case.spec');
 });
 describe('your-turn-is-the-servers', () => {
   require('./your-turn-is-the-servers.case.spec');
