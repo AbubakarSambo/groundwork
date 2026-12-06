@@ -1,0 +1,196 @@
+name: Prompt eval (PR)
+
+# The 24 scenarios, run through the real API with the real model (Gemini), and scored against
+# docs/baseline.json with tools/score_run.py. It is the check that tells whether a change to the
+# engine or its prompts made what people read worse, which the unit tests (model mocked) cannot.
+#
+# Added 6 December 2026 (Abubakar). Runs only when a pull request into staging changes the engine
+# or its prompts, never for spec files alone, so the Gemini bill follows prompt work, not every
+# pull request. The repository is public, so GitHub's minutes cost nothing.
+#
+# Six parts run side by side, each with its own database and API, as the local runs did in three
+# parts (one line takes about five hours). Each part keeps only the scenarios' JSON, for one day:
+# the persona workflows were paused on 7 September because screenshots kept 14 days filled the
+# repository's artifact storage.
+#
+# Not a required check yet: the model varies from run to run, and the gate must first be shown to
+# stay green on unchanged code before a red result can block a merge.
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - "api/src/modules/conversation/**"
+      - "api/src/modules/reports/**"
+      - "api/src/modules/board/**"
+      - "api/src/modules/grounds/**"
+      - "api/src/modules/patterns/**"
+      - "api/src/modules/prompts/**"
+      - "api/src/modules/memory/**"
+      - "!api/src/**/*.spec.ts"
+      - "api/journey/all-24/**"
+      - "api/journey/the-suite/**"
+      - "tools/score_run.py"
+      - "docs/baseline.json"
+      - ".github/workflows/prompt-eval.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: prompt-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    name: Scenarios (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            only: sales,drift,pip,discovery
+          - part: 2
+            only: loans,advisor
+          - part: 3
+            only: seniorhire,cofounder,project,newmanager,renewal
+          - part: 4
+            only: recognition,crisis,workplan,pulse
+          - part: 5
+            only: realign,board,shock,handover
+          - part: 6
+            only: openread,snapshot,updates,contractreview,implementation
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: groundwork
+          POSTGRES_PASSWORD: groundwork
+          POSTGRES_DB: groundwork_eval
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U groundwork"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/groundwork_eval
+      NODE_ENV: development
+      TZ: UTC
+      PORT: "3000"
+      CORS_ORIGINS: http://127.0.0.1:5173
+      FRONTEND_URL: http://127.0.0.1:5173
+      JWT_SECRET: ci-eval-secret-not-for-production
+      BILLING_ENABLED: "false"
+      # A dev-mode key: no email leaves the run.
+      RESEND_API_KEY: re_test
+      GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      NODE_OPTIONS: --max-old-space-size=6144
+
+    defaults:
+      run:
+        working-directory: api
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+
+      - name: Database
+        run: npx prisma migrate deploy
+
+      - name: Start the API
+        run: |
+          npm run build
+          node dist/main > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:3000/health > /dev/null && exit 0 || sleep 2
+          done
+          echo "::error::The API never became healthy"; tail -80 api.log; exit 1
+
+      - name: Run the scenarios
+        env:
+          ONLY: ${{ matrix.only }}
+          OUT: journey/all-24/out
+        run: |
+          npx ts-node -T journey/all-24/run.ts
+          # Every scenario this part was given must have written its file: a missing one is a
+          # failure, never a smaller run that scores as if it were whole.
+          MISSING=""
+          for k in $(echo "$ONLY" | tr ',' ' '); do
+            [ -f "journey/all-24/out/$k.json" ] || MISSING="$MISSING $k"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::These scenarios did not finish:$MISSING"
+            grep -E "FAILED" journey/all-24/out/run.log | head -20
+            exit 1
+          fi
+
+      - name: Keep the scenario files for scoring
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-part-${{ matrix.part }}
+          path: |
+            api/journey/all-24/out/*.json
+            api/journey/all-24/out/run.log
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: API log, only when the part failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-api-log-${{ matrix.part }}
+          path: api/api.log
+          retention-days: 1
+          if-no-files-found: ignore
+
+  score:
+    name: Score against the baseline
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: eval-part-*
+          path: run/parts
+
+      - name: Score
+        run: |
+          mkdir -p run/raw
+          find run/parts -name '*.json' -exec cp {} run/raw/ \;
+          N=$(ls run/raw/*.json 2>/dev/null | wc -l)
+          echo "$N of 24 scenario files"
+          set +e
+          python3 tools/score_run.py run --against docs/baseline.json > score.md
+          VERDICT=$?
+          set -e
+          cat score.md
+          {
+            echo "## Prompt eval: $N of 24 scenarios"
+            echo
+            cat score.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$N" -ne 24 ]; then
+            echo "::error::Only $N of the 24 scenarios finished, so the score is not a whole run."
+            exit 1
+          fi
+          exit $VERDICT
