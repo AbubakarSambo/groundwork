@@ -60,7 +60,9 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
-    css: true,
+    /* No CSS processing in tests (6 December 2026): no test reads a style from a stylesheet, every test's result was
+       the same with it off on two full runs, and the suite took 146 seconds instead of 232. */
+    css: false,
     /* Vitest's default is 5 seconds a test; on 6 December 18 passing tests took over 4 seconds on a 10-core Mac, and
        GitHub's 2-core runner is slower. A limit changes nothing a test checks. */
     testTimeout: 30_000,
