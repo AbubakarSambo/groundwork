@@ -8,10 +8,12 @@ name: Prompt eval (PR)
 # or its prompts, never for spec files alone, so the Gemini bill follows prompt work, not every
 # pull request. The repository is public, so GitHub's minutes cost nothing.
 #
-# Six parts run side by side, each with its own database and API, as the local runs did in three
-# parts (one line takes about five hours). Each part keeps only the scenarios' JSON, for one day:
-# the persona workflows were paused on 7 September because screenshots kept 14 days filled the
-# repository's artifact storage.
+# Eight parts run side by side, each with its own database and API (one line takes about five
+# hours). The first run, in six parts, took 63 minutes because sales and seniorhire shared parts
+# with others; packed by time, the whole run takes about as long as sales alone.
+#
+# Each part keeps only the scenarios' JSON, for one day: the persona workflows were paused on
+# 7 September because screenshots kept 14 days filled the repository's artifact storage.
 #
 # Not a required check yet: the model varies from run to run, and the gate must first be shown to
 # stay green on unchanged code before a red result can block a merge.
@@ -49,19 +51,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Packed by how long each scenario took on the first run (6 December 2026, minutes in
+        # brackets), so no part waits on another. Sales (three sessions of four people) is the floor.
         include:
           - part: 1
-            only: sales,drift,pip,discovery
+            only: sales                                       # 38.5
           - part: 2
-            only: loans,advisor
+            only: seniorhire,snapshot                         # 24.6 + 9.2
           - part: 3
-            only: seniorhire,cofounder,project,newmanager,renewal
+            only: loans,renewal,pip                           # 16.4 + 10.9 + 9.1
           - part: 4
-            only: recognition,crisis,workplan,pulse
+            only: pulse,openread,handover                     # 8.8 + 8.7 + 8.6
           - part: 5
-            only: realign,board,shock,handover
+            only: board,recognition,newmanager                # 8.1 each
           - part: 6
-            only: openread,snapshot,updates,contractreview,implementation
+            only: discovery,crisis,realign                    # 8.1 + 8.0 + 7.8
+          - part: 7
+            only: implementation,project,workplan,advisor     # 7.5 + 7.1 + 6.9 + 4.2
+          - part: 8
+            only: updates,shock,cofounder,drift,contractreview  # 6.8 + 6.5 + 5.5 + 5.3 + 4.9
 
     services:
       postgres:
