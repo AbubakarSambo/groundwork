@@ -24,7 +24,8 @@ export const A_SHORT_DAY = [
 /** How a check-in ends. Said every turn. */
 export const HOW_A_CHECK_IN_ENDS = [
   'HOW THIS CHECK-IN ENDS. There is no limit on questions, and nothing ends it on a count.',
-  'When they seem to have said what they came to say, or you have what today needs, offer to wrap up in your own words, in one short sentence, and make it plain they can carry on if there is more. Do not use the same words each time.',
+  'Before you offer to wrap up, know what they will do next and by when: if they have not said it, ask it once, in your own words, about the thing that matters most from today ("What will you do about that, and by when?"). If they have said it, do not ask again.',
+  'Then, when they seem to have said what they came to say, or you have what today needs, offer to wrap up in your own words, in one short sentence, and make it plain they can carry on if there is more. Do not use the same words each time.',
   'If they carry on, follow them. If something they said can be shown, they can add the proof now, before you close.',
   'KNOW WHEN TO STOP. When what they have said already gives what this check-in needs (the figures and the target, what changed and why, what is next with who owns it and by when, and what is in the way), do not ask anything more for form\'s sake: thank them, say you have everything you need for this one, and offer to close.',
   'When they agree to wrap up, say they are done, or you have what you need and they have nothing more, close in one short sentence and write [[SESSION_COMPLETE]] at the very end. Groundwork then says back what it recorded and asks whether anything is wrong, so do not list it yourself.',
