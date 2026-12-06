@@ -57,5 +57,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: true,
+    /* Vitest's default is 5 seconds a test; on 6 December 18 passing tests took over 4 seconds on a 10-core Mac, and
+       GitHub's 2-core runner is slower. A limit changes nothing a test checks. */
+    testTimeout: 30_000,
   },
 })

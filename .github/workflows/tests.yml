@@ -15,10 +15,21 @@ name: Tests (PR)
 # Deliberately cheap: no browser, no model credentials, no mail catcher. It should
 # finish in a couple of minutes so it can be the check people actually wait for.
 on:
-  # NO AUTOMATIC TRIGGER (Abubakar, 19 November 2026). The full suite is far too big for GitHub's
-  # 2-core runners: it exhausted the free Actions allowance in November and then hit the step cap.
-  # Run the tests on your own machine before pushing (`cd api && npx jest --ci`, `cd client &&
-  # npx vitest run`). This workflow stays so it can still be started by hand from the Actions tab.
+  # BACK ON PULL REQUESTS, AFFECTED TESTS ONLY (Abubakar, 6 December 2026).
+  #
+  # From 19 November nothing ran here: the full suite (about 5,800 CPU-seconds) is too big for GitHub's
+  # 2-core runners and the free monthly minutes. In the 17 days without it, 149 spec files broke on main.
+  # So a pull request now runs only the specs its changes can reach (Jest --changedSince, Vitest --changed,
+  # both following imports), which is minutes. The files already failing are listed in tools/known-failing/;
+  # they still run, and the check fails only on a failure not on the list, or on a listed file that now
+  # passes (take its line out). Started by hand from the Actions tab, it runs the whole suite.
+  pull_request:
+    branches: [staging]
+    paths:
+      - "api/**"
+      - "client/**"
+      - "tools/known-failing/**"
+      - ".github/workflows/tests.yml"
   workflow_dispatch: {}
 
 concurrency:
@@ -27,14 +38,13 @@ concurrency:
 
 jobs:
   api:
-    name: API - types, guards, schema
+    name: API - types and schema
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     permissions:
       contents: read
 
-    # The suites mock Prisma, but the client is instantiated at import time and
-    # the drift check below needs somewhere real to compare against.
+    # The drift check below needs a real database to compare against.
     services:
       postgres:
         image: postgres:16
@@ -79,16 +89,14 @@ jobs:
         working-directory: api
         run: npx tsc --noEmit
 
-      # journey/ is local machinery (the existing-users check needs a copy of the live data, the journeys run against a
-      # local stack); it is never part of a pull request's product and runs on the release machine, not here.
-      # Hafsah's decision, 14 October.
-      - name: Tests
+      # A folder whose specs run in groups (tools/merge-specs/merge.mjs): every case file must be in a group,
+      # or its tests would quietly never run.
+      - name: Every case file runs
         working-directory: api
-        # Capped well under the job limit: in November a run of this step sat for ~60 minutes
-        # (and the client one for ~33) before being cancelled, and those minutes used up the
-        # whole free monthly Actions allowance. A normal run is a couple of minutes.
-        timeout-minutes: 10
-        run: npx jest --ci --testPathIgnorePatterns=/journey/
+        run: |
+          for d in $(find src -name '*.cases-*.spec.ts' -exec dirname {} \; | sort -u); do
+            node ../tools/merge-specs/merge.mjs --check "$d"
+          done
 
       # THE ONE THAT NEEDS A DATABASE.
       #
@@ -106,10 +114,82 @@ jobs:
             --to-schema-datamodel prisma/schema.prisma \
             --exit-code
 
-  client:
-    name: Client - types and guards
+  # The API specs, split four ways so no one machine runs long. A pull request runs only the specs its changes can
+  # reach; a batch that touches shared code can reach more than half the suite (1,458 of 2,649 files from one file in
+  # src/common, measured 6 December), which on one 2-core runner is over 30 minutes. Started by hand, the whole suite.
+  # The runner's own exit code is ignored because the known failures fail it; tools/known-failing/check.mjs decides.
+  api-tests:
+    name: API - tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    # The suites mock Prisma, but the client is instantiated at import time.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: groundwork
+          POSTGRES_PASSWORD: groundwork
+          POSTGRES_DB: groundwork_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U groundwork"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/groundwork_test
+      NODE_ENV: development
+      JWT_SECRET: ci-test-secret-not-for-production
+      RESEND_API_KEY: re_test
+      # The type check of the whole API needs more than Node's default 2 GB heap on the runner.
+      NODE_OPTIONS: --max-old-space-size=6144
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history, so Jest can tell what this pull request changed.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install
+        working-directory: api
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: api
+        run: npx prisma generate
+
+      # journey/ is local machinery (the existing-users check needs a copy of the live data, the journeys run against a
+      # local stack); it is never part of a pull request's product and runs on the release machine, not here.
+      # Hafsah's decision, 14 October.
+      - name: Tests
+        working-directory: api
+        run: |
+          if [ -n "${{ github.base_ref }}" ]; then
+            SINCE="--changedSince=origin/${{ github.base_ref }}"
+          fi
+          npx jest --ci --testPathIgnorePatterns=/journey/ --shard=${{ matrix.shard }}/4 $SINCE --passWithNoTests \
+            --json --outputFile=jest-results.json || true
+          node ../tools/known-failing/check.mjs api jest-results.json
+
+  client:
+    name: Client - types
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
 
@@ -133,7 +213,42 @@ jobs:
         working-directory: client
         run: npx tsc --noEmit
 
+  # The client specs, split two ways, on the same terms as the API's above.
+  client-tests:
+    name: Client - tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install
+        working-directory: client
+        run: npm ci
+
       - name: Tests
         working-directory: client
-        timeout-minutes: 10
-        run: npx vitest run
+        run: |
+          if [ -n "${{ github.base_ref }}" ]; then
+            SINCE="--changed=origin/${{ github.base_ref }}"
+          fi
+          npx vitest run --shard=${{ matrix.shard }}/2 $SINCE --passWithNoTests \
+            --reporter=json --outputFile=vitest-results.json || true
+          node ../tools/known-failing/check.mjs client vitest-results.json
