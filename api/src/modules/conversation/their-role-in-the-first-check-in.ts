@@ -202,10 +202,14 @@ export function theTurnToAskIt(notAsked: AThingToCover[], turns: { role: 'AI' | 
    * and 14 in the control run: the turn given to the job was the turn the person had just said something was done. So where their
    * latest answer holds a claim that matters, this turn is the proof's, the job question is not named (and no reply is asked for again
    * for it), and the job is asked on a later turn. The words of the ask stay the model's.
+   *
+   * AND SO DOES A BLOCKER OR A LOOSE NUMBER (6 December 2026). The same turn took the follow-up when they had just named what they were
+   * waiting on: "eleven files stuck at the credit committee" was answered "What is your job?". Over the 24 scenarios, blockers checked fell
+   * from 37 to 13 and specific details asked for from 88 to 64. The model reads whether their answer left one open; the job waits.
    */
   const claim = aClaimThatMattersInTheirLastAnswer(turns);
   if (claim) return { text: theProofComesFirst(claim), thing: null };
-  const text = `FOR THIS TURN, ABOUT THEIR JOB. This turn, do not ask your next question about the work. Open with one short sentence that responds to what they just said (if they voiced a worry, acknowledge it) and leads into your question. Then ask ONE friendly question, in your own words, about ${next.what}. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in this turn. Next turn, go back to the work.`;
+  const text = `FOR THIS TURN, ABOUT THEIR JOB, UNLESS THEIR LAST ANSWER LEFT SOMETHING OPEN. If they just named something they are waiting on or stuck on, ask whichever they have not said: who exactly it is waiting on, what they have tried, or by when it has to move. If they just gave a number, a date or an amount loosely, ask for the exact one. Either way that is this turn's question, and the question about their job waits for a later turn. Otherwise, do not ask your next question about the work this turn. Open with one short sentence that responds to what they just said (if they voiced a worry, acknowledge it) and leads into your question. Then ask ONE friendly question, in your own words, about ${next.what}. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in this turn. Next turn, go back to the work.`;
   return { text, thing: next };
 }
 
