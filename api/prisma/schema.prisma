@@ -9306,7 +9306,8 @@ model DelegateAction {
   summary         String   @db.Text
   createdAt       DateTime @default(now()) @map("created_at")
 
-  @@index([organizationId, principalUserId, createdAt])
+  /// The name Postgres gave it: the migration asked for a longer one, which was cut at 63 characters (schema check, 6 December 2026).
+  @@index([organizationId, principalUserId, createdAt], map: "delegate_actions_organization_id_principal_user_id_created_at_i")
   @@map("delegate_actions")
 }
 
@@ -9391,7 +9392,8 @@ model YearEndDraft {
   approvedByUserId String?   @map("approved_by_user_id")
   createdAt        DateTime  @default(now()) @map("created_at")
 
-  @@unique([organizationId, principalUserId, year, version])
+  /// The name Postgres gave it: the migration asked for a longer one, which was cut at 63 characters (schema check, 6 December 2026).
+  @@unique([organizationId, principalUserId, year, version], map: "year_end_drafts_organization_id_principal_user_id_year_version_")
   @@map("year_end_drafts")
 }
 

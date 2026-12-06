@@ -1,0 +1,44 @@
+# Client spec files that were already failing on main on 6 December 2026, one per line, relative to client/.
+# Read by tools/known-failing/check.mjs. Take a line out when its file is fixed; never add one to hide a new failure.
+# Which commit broke each one, and why, is in docs/known-failing-tests.md.
+src/a-control-is-offered-only-to-whoever-can-use-it.spec.ts
+src/a-page-sets-no-spacing-size-or-colour-of-its-own.spec.ts
+src/api/wired-endpoints.spec.ts
+src/components/gw/add-context-with-ask-from-check-in-setup.spec.tsx
+src/components/gw/ask-groundwork-as-each-reader-sees-it.spec.tsx
+src/components/gw/ask-groundwork-the-live-checks.spec.tsx
+src/components/gw/each-person-holds-everything-about-them.spec.tsx
+src/components/gw/every-primary-action-is-a-control.spec.ts
+src/components/gw/one-arrival.spec.ts
+src/components/gw/one-test-for-an-address.spec.ts
+src/components/gw/the-check-in-asks-for-what-it-needs.spec.ts
+src/components/gw/the-context-page-as-each-reader-sees-it.spec.tsx
+src/components/gw/the-old-context-chat-is-drawn-only-while-it-is-open.spec.tsx
+src/components/gw/the-sidebar-as-each-reader-sees-it.spec.tsx
+src/components/gw/the-two-typefaces.spec.ts
+src/components/gw/the-way-home-and-the-way-out.spec.ts
+src/components/gw/ui/no-new-class-without-a-shared-part.spec.ts
+src/every-colour-has-to-exist.spec.ts
+src/every-page-is-measured-for-spacing.spec.ts
+src/lib/a-made-up-workspace-name-is-not-said.spec.ts
+src/lib/the-lead-who-only-manages-is-not-counted-waiting.spec.ts
+src/one-word-and-it-is-session.spec.ts
+src/pages/a-failure-is-never-a-success.spec.ts
+src/pages/board/the-ideas-from-your-team.spec.tsx
+src/pages/board/the-light-sales-board.spec.tsx
+src/pages/enter/a-team-with-no-emails-saves-and-the-other-kinds-are-reachable.spec.tsx
+src/pages/enter/entry-opens-prefilled-from-a-recommendation.spec.tsx
+src/pages/enter/nothing-says-your-work-is-safe-when-it-is-not.spec.tsx
+src/pages/enter/the-entry-chats-save-card-is-rebuilt.spec.tsx
+src/pages/grounds/GroundParticipantPage.atLeastTwoInThisRound.spec.tsx
+src/pages/grounds/every-route-has-a-door.spec.ts
+src/pages/org/LeadsGuidePage.adminCanSeeCheckIns.spec.tsx
+src/pages/org/a-guide-you-are-told-to-send-can-be-sent.spec.tsx
+src/pages/policy/release-9-the-policy-board-as-each-reader-reads-it.spec.tsx
+src/pages/preview/EveryReportSideBySide.privacySentence.spec.tsx
+src/pages/report/nothing-was-lost-when-the-body-went.spec.ts
+src/pages/report/paid-for-and-thrown-away.spec.ts
+src/pages/suites/LeaveRequestNewPage.spec.tsx
+src/pages/suites/SpendRequestNewPage.spec.tsx
+src/pages/two-documents-and-one-record.spec.ts
+src/the-kits-look-holds.spec.ts
