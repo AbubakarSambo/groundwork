@@ -1,7 +1,7 @@
 import { theStreamedRouteRunsThePlainRoute } from './__fixtures__/the-streamed-route-is-the-plain-route';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { oneThingAsked, howManyQuestions, asksMoreThanOneThing, withTheOneMoreLine, wouldLeaveAQuestionOut, asAnExample } from './a-turn-asks-one-thing';
+import { oneThingAsked, howManyQuestions, asksMoreThanOneThing, withTheOneMoreLine, wouldLeaveAQuestionOut, asAnExample, carriesTheCheck } from './a-turn-asks-one-thing';
 import { THE_LEADS_DECISION } from './the-close-is-held-once';
 import { SentenceGate } from './nothing-invented-reaches-them';
 
@@ -155,5 +155,18 @@ describe('and every path a turn is saved by keeps one question', () => {
     expect(src).toMatch(/wouldLeaveAQuestionOut\(screened\.text\)/);
     /* Changed 2 November 2026: every check hands its instruction to one re-ask (ask), which carries every failing instruction at once. */
     expect(src).toMatch(/ask\(ASK_ONE_THING\)/);
+  });
+  /* The job turn never takes these back (decision 132, widened 6 December 2026): the replies the eval of that day showed being
+     rewritten into "What is your job?" or never asked, against the job question itself. */
+  it('a blocker followed up, an exact number or date, or proof carries the check; the job question does not', () => {
+    for (const asks of [
+      'Who exactly is the credit committee waiting on?',
+      'What have you tried since you asked Priti on the 8th?',
+      'By when does the access have to come through?',
+      'In a typical week, how much money does the business bring in?',
+      'When did the tricycle get stolen?',
+      'Can you share the receipt?',
+    ]) expect(carriesTheCheck(asks)).toBe(true);
+    for (const asks of ['What is your job, what are you responsible for in it?', 'What else should I know?']) expect(carriesTheCheck(asks)).toBe(false);
   });
 });

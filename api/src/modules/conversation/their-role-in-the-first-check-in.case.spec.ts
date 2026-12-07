@@ -121,7 +121,7 @@ describe('what the conversation is given', () => {
     expect((await theRoleBlock(world().deps, CHECK_IN, one)).thisTurn).toBe('');
     const two = [...one, ...turns(['AI', 'By when?'], ['PERSON', 'The 30th of November.'])];
     const r = await theRoleBlock(world().deps, CHECK_IN, two);
-    expect(r.thisTurn).toBe('FOR THIS TURN, ABOUT THEIR JOB. This turn, do not ask your next question about the work. Open with one short sentence that responds to what they just said (if they voiced a worry, acknowledge it) and leads into your question. Then ask ONE friendly question, in your own words, about what their job is, what they are responsible for in it, and what doing well looks like in it. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in this turn. Next turn, go back to the work.');
+    expect(r.thisTurn).toBe('FOR THIS TURN, ABOUT THEIR JOB, UNLESS THEIR LAST ANSWER LEFT SOMETHING OPEN. If they just named something they are waiting on or stuck on, ask whichever they have not said: who exactly it is waiting on, what they have tried, or by when it has to move. If they just gave a number, a date or an amount loosely, ask for the exact one. Either way that is this turn\'s question, and the question about their job waits for a later turn. Otherwise, do not ask your next question about the work this turn. Open with one short sentence that responds to what they just said (if they voiced a worry, acknowledge it) and leads into your question. Then ask ONE friendly question, in your own words, about what their job is, what they are responsible for in it, and what doing well looks like in it. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in this turn. Next turn, go back to the work.');
     const asked = [...two, ...turns(['AI', 'What are you responsible for in your job?'], ['PERSON', 'I look after the Nairobi accounts and the monthly number.'])];
     expect((await theRoleBlock(world().deps, CHECK_IN, asked)).thisTurn).toBe('');
   });
@@ -169,7 +169,7 @@ describe('the job question never takes the place of asking for proof (decision 1
   it('without a claim, the job question is named for this turn as before', async () => {
     const t = [...opening, ...turns(['AI', 'What is in the way?'], ['PERSON', 'The depot is slow to confirm stock.'])];
     const { r } = await handed(t);
-    expect(r.thisTurn.startsWith('FOR THIS TURN, ABOUT THEIR JOB.')).toBe(true);
+    expect(r.thisTurn.startsWith('FOR THIS TURN, ABOUT THEIR JOB, UNLESS')).toBe(true);
     expect(r.thing).not.toBeNull();
   });
 
@@ -178,7 +178,7 @@ describe('the job question never takes the place of asking for proof (decision 1
       ...turns(['AI', 'Where is the Mombasa deal now?'], ['PERSON', 'We signed the Mombasa distributor contract on Tuesday.']),
       ...turns(['AI', 'A photo of the signed contract is enough. Then it counts as proven.'], ['PERSON', 'Sure, I will send it after this.'])];
     const { r } = await handed(t);
-    expect(r.thisTurn.startsWith('FOR THIS TURN, ABOUT THEIR JOB.')).toBe(true);
+    expect(r.thisTurn.startsWith('FOR THIS TURN, ABOUT THEIR JOB, UNLESS')).toBe(true);
   });
 
   it('a reply that asks for proof is read as asking for proof, so it is never asked again for the job question', () => {

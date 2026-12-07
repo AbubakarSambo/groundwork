@@ -181,7 +181,10 @@ export function asAnExample(sentence: string, alreadyGaveAnExample = false): str
  * those asks in about one turn in twenty of the ones repaired, measured on runs 8, 9, 10 and 12, and
  * they are the engine's value (docs/engine-value.md): what makes a check-in checkable.
  */
-const CARRIES_THE_CHECK = /\b(?:how many|how much|which|what date|what day|when exactly|by when|what number|who (?:exactly|is it|are you waiting)|what have you tried|what did you try|photo|picture|document|screenshot|receipt|statement|proof|a copy|send (?:me|it|us)|attach|upload)\b/i;
+const CARRIES_THE_CHECK = /\b(?:how many|how much|which|what date|what day|when exactly|by when|what number|who (?:exactly|is it|are you waiting)|what have you tried|what did you try|when (?:did|will|can|is it due)|who (?:has|told|holds)|photo|picture|document|screenshot|receipt|statement|proof|a copy|send (?:me|it|us)|attach|upload)\b/i;
+
+/** Whether a reply asks for the specific detail, checks a blocker or asks for proof: the asks a turn never gives up for another. */
+export const carriesTheCheck = (text: string): boolean => CARRIES_THE_CHECK.test(text ?? '');
 
 /**
  * "Whose records, which system, or who reads it?" Nothing but short asks joined by commas and "or",
