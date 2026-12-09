@@ -88,7 +88,8 @@ describe('the type scale', () => {
 
   it('the greeting and title are Literata; headings and things to act on are bold Atkinson', () => {
     for (const c of ['t-greet', 't-title']) {
-      expect(PROTO).toMatch(new RegExp(`\\.${c}\\{font-family:var\\(--name\\)`))
+      /* Batch S gave .t-title its ink colour first in the rule; the typeface is what this reads, wherever it sits in the rule. */
+      expect(PROTO).toMatch(new RegExp(`\\.${c}\\{[^}]*font-family:var\\(--name\\)`))
     }
     for (const c of ['t-h2', 't-h3']) {
       expect(PROTO).toMatch(new RegExp(`\\.${c}\\{[^}]*font-weight:700`))

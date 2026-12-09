@@ -13,6 +13,7 @@ import { THIS_IS_FOR_YOUR_OWN_NUMBER, WithPeopleAndSetupLinked } from './a-team-
 import {
   Page, PageTitle, Section, Panel, Stack, SubHeading, FieldRows, FieldRow, Button, Tag, TextField, Note, Folded, OpsConsoleExample, WhatsAppConversationExample,
 } from '@/components/gw/ui'
+import { PhoneBox } from '@/components/gw/PhoneNumberField'
 
 /**
  * B-144, HAFSAH, 10 OCTOBER: FEWER, GROUPED BUTTONS, NOT ELEVEN SEPARATE ONES.
@@ -419,7 +420,7 @@ function WhatsAppSection({ orgName, glance }: { orgName: string; glance: { peopl
             {testing && (
               <form onSubmit={e => { e.preventDefault(); if (to.trim()) test.mutate() }}>
                 <div className="gwui-invite-actions">
-                  <TextField placeholder="+2348012345678" value={to} onChange={e => setTo(e.target.value)} aria-label="Number to send a test to" />
+                  <PhoneBox placeholder="+2348012345678" value={to} onChange={e => setTo(e.target.value)} aria-label="Number to send a test to" />
                   <Button kind="primary" size="small" type="submit" disabled={!to.trim() || test.isPending}>{test.isPending ? 'Sending…' : 'Send a test message'}</Button>
                 </div>
               </form>

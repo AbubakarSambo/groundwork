@@ -11,7 +11,8 @@
  * see it differently (divergence), and where this is heading.
  */
 import { Section, Panel, EdgeList, EdgeRow, Tag, Button, Empty, Callout } from '@/components/gw/ui'
-import { WhereThisIsHeading } from '../pictured/ThePicturedSalesBoard'
+import { WhereThisIsHeading, WhatNeedsYou } from '../pictured/ThePicturedSalesBoard'
+import type { ReactNode } from 'react'
 import { firstName } from './the-board-sections'
 
 type Any = any
@@ -20,6 +21,10 @@ export interface TheNewHireBoardAsPicturedProps {
   b: Any
   groundId: string
   onRecordTheDecision: () => void
+  /** The engine's own buttons for one item under "What needs you" (BoardPage's ActionButtons), as every board draws them. */
+  renderActions: (action: Any) => ReactNode
+  /** This check-in's sessions, newest first, as every board reads them for today's report. */
+  sessionRows: Any[]
 }
 
 const lowerFirst = (s: string) => (s ? `${s.charAt(0).toLowerCase()}${s.slice(1)}` : s)
@@ -46,6 +51,9 @@ export function TheNewHireBoardAsPictured(p: TheNewHireBoardAsPicturedProps) {
           <Button to={`/grounds/${groundId}/end`}>Decide how it ends</Button>
         </Callout>
       )}
+      {/* WHAT NEEDS YOU, AND WHAT IS STILL OPEN (R7-d): the same one list every other board draws, Today's share of this check-in, then
+          what is still open and does not need the lead. Nothing is built here. */}
+      <WhatNeedsYou b={b} renderActions={p.renderActions} groundId={groundId} deals={null} sessionRows={p.sessionRows} heading="What needs you" />
       <Section heading="What was agreed at the start" note={agreed.length ? 'Confirmed by both on day 1.' : undefined}>
         {agreed.length ? (
           <div className="ds-grid ds-grid-3">

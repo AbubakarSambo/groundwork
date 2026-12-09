@@ -11,6 +11,8 @@ export interface UserOrganization {
 export interface User {
   /** The organisation's own time zone, the day its dates are said in (B-094). From GET /auth/me. */
   organizationTimeZone?: string | null
+  /** The server's own now when GET /auth/me answered (R6-9). Read once, at the answer, to count today as the server does; never from the store. */
+  serverNow?: string | null
   id: string
   email: string
   firstName: string

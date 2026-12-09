@@ -11,7 +11,6 @@ import { useIsAPhone } from '@/lib/a-phone-is-not-a-narrow-desktop'
 import { scrollToId } from '@/lib/scroll-to'
 import { ShowAFew } from '@/components/gw/a-long-list-is-not-a-page'
 import { EachPerson } from '@/components/gw/EachPerson'
-import { LEAD_HOLDS_MORE } from '@/components/gw/the-lead-holds-more'
 import { ContextChat } from '@/components/gw/ContextChat'
 import { FromAPlan, WaitingForYouToConfirm } from '@/components/gw/ThePlanPage'
 import { TargetsBand } from '@/components/gw/TargetsBand'
@@ -1690,16 +1689,10 @@ export function ContextPage({
                 asking.
               */}
             {/*
-              THE HONESTY LINE SURVIVES THE FLAG BEING OFF, because that is when it matters most.
-
-              It lives inside ContextStrength, which is gated on CONTEXT_ENABLED - so with the flag
-              off it vanished in exactly the state where a participant sees least: every document is
-              private to its uploader whatever its column says, the lead genuinely holds more, and
-              nothing on screen said so.
+              NO LINE SAYS THE LEAD HOLDS MORE (second review of round 8). Hafsah's standards of 2 November, "no privacy notes in messages
+              or screens", are later than G26 and supersede it, so "The lead may hold context for this check-in that is not shown here.
+              That is by design, ..." is gone. What the lead may read does not change.
             */}
-            {!contextEnabled && !isLead && (
-              <Callout>{LEAD_HOLDS_MORE}</Callout>
-            )}
 
             {/*
               THE CHAT IS AT THE TOP NOW, BECAUSE IT IS THE WAY IN.

@@ -14,7 +14,7 @@ import { Section, Panel, EdgeList, EdgeRow, Tag, Table, Empty, Button } from '@/
 import { namesToCallAmong } from '@/lib/names-that-tell-people-apart'
 import { TheNudgeButton } from '../pictured/TheNudgeButton'
 import { CORRECT_IT_HERE } from '../pictured/TheBar'
-import { lastTen, aTagForTheWork, aShortDay, NOTHING_BOOKED, type ANeed } from '../pictured/ThePicturedSalesBoard'
+import { lastTen, aTagForTheWork, aShortDay, NOTHING_BOOKED, StillOpen, type ANeed } from '../pictured/ThePicturedSalesBoard'
 
 type Any = any
 
@@ -50,17 +50,24 @@ export function TenSquares({ squares }: { squares: string[] }) {
   )
 }
 
-/** "What needs you in this check-in": each thing as a row, the engine's own buttons on its right for whoever runs it. */
-export function WhatNeedsYou({ needs, lead, renderActions }: { needs: ANeed[]; lead: boolean; renderActions: (action: Any) => ReactNode }) {
-  if (!needs.length) return null
+/**
+ * "What needs you in this check-in": each thing as a row, the engine's own buttons on its right for whoever runs it. Straight after it,
+ * what is still open and the person handling it can settle (the one StillOpen every board draws), as the server served it.
+ */
+export function WhatNeedsYou({ b, needs, lead, renderActions }: { b: Any; needs: ANeed[]; lead: boolean; renderActions: (action: Any) => ReactNode }) {
   return (
-    <Section heading="What needs you in this check-in">
-      <EdgeList label="What needs you in this check-in">
-        {needs.map((n) => (
-          <EdgeRow key={n.key} kind={n.kind} title={n.title} detail={n.detail} actions={lead && (n.node || n.action) ? (n.node ?? renderActions(n.action)) : undefined} />
-        ))}
-      </EdgeList>
-    </Section>
+    <>
+      {needs.length > 0 && (
+        <Section heading="What needs you in this check-in">
+          <EdgeList label="What needs you in this check-in">
+            {needs.map((n) => (
+              <EdgeRow key={n.key} kind={n.kind} title={n.title} detail={n.detail} actions={lead && (n.node || n.action) ? (n.node ?? renderActions(n.action)) : undefined} />
+            ))}
+          </EdgeList>
+        </Section>
+      )}
+      <StillOpen b={b} />
+    </>
   )
 }
 

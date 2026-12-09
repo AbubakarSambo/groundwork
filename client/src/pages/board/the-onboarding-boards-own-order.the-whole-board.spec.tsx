@@ -5,6 +5,8 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
 import { boardApi } from '@/api/board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 vi.mock('@/api/patterns', () => ({ patternsApi: { answer: vi.fn() } }))
 
 /**
@@ -181,7 +183,7 @@ describe('the onboarding board’s own order (day-30-and-60.txt)', () => {
     me = { id: 'u-tobi', firstName: 'Tobi', role: 'MEMBER' }
     renderBoard(boardAsLead({ myParticipantId: 'p-tobi', canEditFrame: false }))
     await screen.findByRole('heading', { name: 'Engagement Director, first 90 days' })
-    expect(screen.getByText(/^You and Dr\./)).toBeTruthy()
+    expect(await screen.findByText(/^You and Dr\./)).toBeTruthy()
   })
 
   it('does not offer "Start my check-in" to the new hire while no session is open, and reads when the next one opens instead', async () => {

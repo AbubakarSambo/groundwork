@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { apiClient } from '@/api/client'
-import { Button, TextField } from '@/components/gw/ui'
+import { Button } from '@/components/gw/ui'
 import type { OrgMember } from './people-here'
+import { PhoneBox } from '@/components/gw/PhoneNumberField'
 
 /**
  * SOMEBODY'S NUMBER, SAVED ONE WAY (Hafsah, 30 October 2026: "each person must have their phone number shown and editable, in
@@ -27,7 +28,7 @@ export function TheirNumberInTheRow({ m, first, whatsappOn }: { m: OrgMember; fi
   if (editing) {
     return (
       <span className="gwui-edge-acts" data-testid="their-number">
-        <TextField aria-label={`Phone number for ${first}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="+254 712 345 678" maxLength={40} />
+        <PhoneBox aria-label={`Phone number for ${first}`} value={draft} onChange={(e) => setDraft(e.target.value)} />
         <Button kind="quiet" size="small" disabled={save.isPending} onClick={() => { save.mutate(draft); setEditing(false) }}>Save</Button>
         <Button kind="quiet" size="small" onClick={() => setEditing(false)}>Cancel</Button>
       </span>

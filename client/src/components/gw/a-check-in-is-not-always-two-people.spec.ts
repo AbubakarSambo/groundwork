@@ -83,6 +83,8 @@ describe('nothing that describes the mechanism assumes two parties', () => {
     /* The ladder that carried this sentence is gone; what remains must not speak of 'the other party'. */
     expect(report).not.toMatch(/the other (party|person|side)/i)
     const page = strip(readFileSync(join(__dirname, '../../pages/enter/EntryChatPage.tsx'), 'utf8'))
-    expect(page).toMatch(/everyone gets the shared report/)
+    /* Changed 27 November 2026 (Halden quarter test, R70): the setup card says what is true for every kind of check-in. */
+    expect(page).not.toMatch(/everyone gets the shared report/)
+    expect(page).toMatch(/comes to you first/)
   })
 })

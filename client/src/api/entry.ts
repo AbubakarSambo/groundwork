@@ -91,6 +91,8 @@ async function readEntryStream<T>(
   path: string,
   body: unknown,
   onDelta: (text: string) => void,
+  /* Called on every line the server sends, its "still working" line included (R6-1), so a screen waits while the server is on it. */
+  onAlive?: () => void,
 ): Promise<T> {
   /*
    * THE TOKEN, WHEN THERE IS ONE, AND THESE ROUTES STAY OPEN WITHOUT IT.
@@ -126,6 +128,7 @@ async function readEntryStream<T>(
       if (data === '[DONE]') continue
       try {
         const evt = JSON.parse(data)
+        onAlive?.()
         if (evt.type === 'delta') onDelta(evt.text)
         else if (evt.type === 'done') done = evt as T
         else if (evt.type === 'error') failure = evt.message
@@ -255,8 +258,10 @@ export const entryApi = {
        situation off the transcript every time somebody speaks. See
        what-setup-already-knows-travels-with-it on the API side. */
     soFar?: Record<string, unknown>,
+    /* Every line the server sends, so the screen's wait starts again while the server says it is still working (R6-1). */
+    onAlive?: () => void,
   ): Promise<OnboardResult> =>
-    readEntryStream('/entry/onboard/stream', { messages, scenario, moment, soFar }, onDelta),
+    readEntryStream('/entry/onboard/stream', { messages, scenario, moment, soFar }, onDelta, onAlive),
 
   /** chat (old form), streamed. */
   chatStream: (

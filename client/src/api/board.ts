@@ -250,6 +250,12 @@ export type BoardPresent = {
   ninetyDays?: NinetyDays
   quickRead?: { label: string; value: string; sub: string; tone: string }[]
   objectives?: {
+    /**
+     * Where the count comes from the items on record (an-aim-counted-from-its-items.ts, Msingi U5 and U6): what people said and what
+     * proof is in ("3 of the 4 depots are said to be live (Nairobi, Nakuru and Kisumu). Proof is in for none of them."), and who holds
+     * which, as this reader may read it: every share to whoever runs the check-in, only their own to anybody else.
+     */
+    fromTheItems?: { says: string; said: number; proven: number; shares: string[] } | null
     /** What the target assumes, the lead's lines (U.7). */
     assumes?: string[]
     /**
@@ -320,6 +326,8 @@ export type BoardPresent = {
   whatTheRoomIsAboutNote?: string
   whoOwnsWhat?: { participantId: string; name: string | null; role: string | null; items: {
     id: string; type: string; text: string; sessionNumber: number | null
+    /** The day it was said ("9 November"), by the record's one rule on the server (Msingi round 8, U-B). */
+    saidOn?: string | null
     /** Request 117 (8): `text` already says what kind of item this is in its own words (e.g. "You
         have reported progress."), so the record-type sentence below it (`whatThisItemIs` in
         BoardPage.tsx) would repeat it - "You have reported progress. This is progress you
@@ -328,8 +336,6 @@ export type BoardPresent = {
   }[] }[]
   dependencies?: {
     id: string; from: string | null; fromParticipantId?: string | null; what: string; on: string | null; onParticipantId?: string | null; status: 'BLOCKING' | 'WAITING' | 'CLEARED'; then: string | null
-    /** REQUEST 107 (c), part 2: how often this blocker was raised, in check-ins, never a single session counted twice. */
-    raised?: { times: number; firstRaisedAt: string; lastRaisedAt: string; says: string }
   }[]
   checkInGrid?: { sessions: number[]; rows: {
     participantId: string; name: string | null; role: string | null; managingOnly: boolean; cells: Record<string, string>
@@ -456,7 +462,9 @@ export type BoardPresent = {
    */
   patterns?: ServedPattern[]
   /** `action` is sent to the lead alone - see `AnAction`. */
-  decisions?: { question: string; why: string; owner: string; source: 'blocker' | 'divergence'; action?: AnAction }[]
+  decisions?: { question: string; why: string; owner: string; source: 'blocker' | 'divergence' | 'still open'; action?: AnAction }[]
+  /** What is still open that the person handling it can settle: on the board, never under what needs the lead (round 6, A8). */
+  stillOpen?: { question: string; why: string }[]
   poll?: { id: string; question: string; options: { id: string; label: string; who: (string | null)[]; whoIds: string[]; count: number }[] } | null
 
   /**
@@ -904,6 +912,7 @@ export const KIND_OF_WORK_OPTIONS = [
   'leadership',
   'a funded project',
   'client delivery',
+  "an office's open items",
 ] as const
 
 export type KindOfWork = (typeof KIND_OF_WORK_OPTIONS)[number]

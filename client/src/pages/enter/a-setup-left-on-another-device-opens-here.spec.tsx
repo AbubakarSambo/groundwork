@@ -18,6 +18,7 @@ vi.mock('@/api/entry', () => ({
     keepUnfinished: vi.fn().mockResolvedValue({ ok: true }),
     peopleOnLines: vi.fn(async (t: string) => (await import('./a-team-read-in-a-spec')).readLikeTheServer(t)),
     opener: vi.fn().mockResolvedValue({ reply: '' }), chat: vi.fn(), onboard: vi.fn(), classifyIntent: vi.fn(),
+    onboardStream: vi.fn(() => new Promise(() => {})),
     report: vi.fn(() => new Promise(() => {})),
     patchDraft: vi.fn().mockResolvedValue({ ok: true }),
     commit: vi.fn().mockResolvedValue({ groundId: 'g-created' }),
@@ -107,5 +108,27 @@ describe('a signed-in lead with nothing left anywhere', () => {
     open()
     /* Changed in F5: the signed-in way in reads start.txt's question. */
     expect(await screen.findByRole('heading', { name: 'What do you need updates on, or want to track?' })).toBeTruthy()
+  })
+})
+
+describe('a lead who types her first answer before the server has answered', () => {
+  beforeEach(() => { localStorage.clear(); vi.clearAllMocks() })
+
+  /* Halden quarter test, round 1: the web setup's first typed answer was sometimes not taken. The server's older copy came back after
+     she had typed, was written over hers, and opened in its place. What she typed here is newer than anything the server holds. */
+  it('keeps what she typed, and does not open the older copy over it', async () => {
+    let answer!: (v: unknown) => void
+    vi.mocked(entryApi.unfinished).mockReturnValue(new Promise((r) => { answer = r }) as any)
+    open()
+    const box = await screen.findByRole('textbox', { name: 'What do you need updates on, or want to track?' })
+    fireEvent.change(box, { target: { value: 'Customs clearances for the three companies, every week.' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(await screen.findByText('Customs clearances for the three companies, every week.')).toBeTruthy()
+    answer(STILL_TALKING)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByText('Customs clearances for the three companies, every week.')).toBeTruthy()
+    expect(screen.queryByText(/David Mutebi is our lead developer/)).toBeNull()
+    expect(screen.queryByText(/in progress/i)).toBeNull()
+    expect(JSON.parse(localStorage.getItem('gw_entry_session')!).onboardingHistory.some((t: any) => t.content === 'Customs clearances for the three companies, every week.')).toBe(true)
   })
 })

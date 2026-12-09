@@ -130,7 +130,7 @@ const SERVED_TO_GRACE = {
     keep: SERVED_TO_MERCY.coaching.keep, betterEmpty: '', keepEmpty: '',
   },
   checkIns: { ...SERVED_TO_MERCY.checkIns, heading: 'Mercy’s check-ins' },
-  reports: { heading: 'Mercy’s reports', items: [], emptySays: '', private: 'Mercy’s own reports are Mercy’s alone, so they are not shown here.' },
+  reports: { heading: 'Mercy’s reports', items: [], emptySays: '', private: true },
   items: { ...SERVED_TO_MERCY.items, heading: 'Mercy’s deals' },
 }
 
@@ -193,7 +193,9 @@ describe('My work, as each reader reads it', () => {
     expect(screen.getByText('Mercy kept 8 of 9 promises.')).toBeTruthy()
     expect(screen.getByText('Your note for Mercy')).toBeTruthy()
     expect(screen.getByText('Find the decision maker at each school before quoting.')).toBeTruthy()
-    expect(screen.getByText('Mercy’s own reports are Mercy’s alone, so they are not shown here.')).toBeTruthy()
+    /* Changed 6 December (second review of round 8): Mercy's own reports are not drawn for the lead at all, with no note on why. */
+    expect(screen.queryByText('Mercy’s reports')).toBeNull()
+    expect(screen.queryByText(/not shown/)).toBeNull()
     expect(screen.queryByText('“Greenfield signed the order today.”')).toBeNull()
   })
 

@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
 import { boardApi } from '@/api/board'
 import { groundsApi } from '@/api/grounds'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * THE LIGHT SALES BOARD, AS EACH READER READS IT (docs/light-rebuild/sales-first.md, section 1).

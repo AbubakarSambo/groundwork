@@ -58,7 +58,7 @@ function open() {
 }
 
 async function toTheSaveCard() {
-  fireEvent.click(await screen.findByRole('button', { name: 'End session' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'End check-in' }))
   await screen.findByLabelText('Your team, one per line')
 }
 

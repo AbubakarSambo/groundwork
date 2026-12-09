@@ -1,53 +1,31 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'fs'
+import { readFileSync, existsSync } from 'fs'
 import { fileURLToPath } from 'url'
 import path from 'path'
-import { LEAD_HOLDS_MORE } from './the-lead-holds-more'
 
 /**
- * A PARTICIPANT IS TOLD THEY ARE NOT SEEING EVERYTHING.
+ * NO LINE TELLS A PARTICIPANT THE LEAD HOLDS MORE (second review of round 8, 6 December 2026).
  *
- * G26's "visibly absent": somebody should know the lead holds context they cannot read, rather than
- * believing they are looking at all of it. The sentence existed and was rendered inside
- * `ContextStrength`, which was gated on CONTEXT_ENABLED.
- *
- * IT LIVES IN ITS OWN MODULE NOW, because `ContextStrength` - the "what this check-in can tell you"
- * read - was deleted on her instruction, and a promise made to a person must not be deleted as a
- * side effect of removing the panel it happened to be exported from.
- *
- * SO IT VANISHED IN THE STATE WHERE IT IS MOST TRUE. With the flag off, `canSeeDocument` returns
- * `isMine` and ignores the visibility column entirely - every document is private to whoever uploaded
- * it. A participant is definitely looking at less than the lead is, and that was exactly when nothing
- * on screen admitted it.
+ * G26's "visibly absent" put a sentence on a participant's Context page: "The lead may hold context for this check-in that is not
+ * shown here. That is by design, and it never includes anything you have said." Hafsah's standards of 2 November, "no privacy notes
+ * in messages or screens", are later than G26 and supersede it, so the sentence and its module are gone. Nothing about what the lead
+ * may read changes: that is enforced in the backend, never by a line on a screen.
  */
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-/**
- * It used to live in GroundParticipantPage, which had its own copy of the Context tab. There is one
- * Context page now and the difference is a role flag on it, so this reads that file.
- */
 const PARTY = readFileSync(path.join(__dirname, 'ContextPage.tsx'), 'utf8')
+  .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/^\s*\/\/.*$/gm, '')
 
-describe('the lead holds more, and it says so', () => {
-  it('the sentence says what is missing and what is not', () => {
-    expect(LEAD_HOLDS_MORE).toMatch(/may hold context/i)
-    /** The reassurance is load-bearing: a person must not read this as "my words are being kept". */
-    expect(LEAD_HOLDS_MORE).toMatch(/never includes anything you have said/i)
+describe('the lead holds more, and no line on the page says so', () => {
+  it('the Context page draws no such sentence, for anybody', () => {
+    expect(PARTY).not.toMatch(/may hold context/i)
+    expect(PARTY).not.toMatch(/by design/i)
+    expect(PARTY).not.toMatch(/never includes anything you have said/i)
+    expect(PARTY).not.toContain('LEAD_HOLDS_MORE')
   })
 
-  it('and it reaches a participant with the flag off', () => {
-    expect(PARTY).toMatch(/\{!contextEnabled && !isLead && \(/)
-    expect(PARTY).toContain('{LEAD_HOLDS_MORE}')
-  })
-
-  /** One sentence, one definition. Two copies of a promise drift, and this one is a promise. */
-  it('and is not a second copy of the words', () => {
-    expect(PARTY).not.toMatch(/The lead may hold context for this check-in that is not shown here\./)
-  })
-
-  /** A lead is not told they cannot see their own context. */
-  it('and is not shown to the lead', () => {
-    expect(PARTY).toMatch(/!isLead/)
+  it('and the sentence has no home left to come back from', () => {
+    expect(existsSync(path.join(__dirname, 'the-lead-holds-more.ts'))).toBe(false)
   })
 })

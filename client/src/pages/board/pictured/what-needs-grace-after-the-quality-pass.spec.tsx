@@ -3,6 +3,9 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { WhatNeedsYou } from './ThePicturedSalesBoard'
+import { aSpecsToday, todaysShareOfABoard } from '@/test/todays-share-of-a-board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * WHAT NEEDS GRACE, AFTER HAFSAH'S QUALITY PASS OF 18 OCTOBER (Q2, B-7 to B-9). The payload is what the server serves Grace on the
@@ -24,6 +27,7 @@ const GRACE = {
 }
 
 it('Grace reads the price card with its deal and units, the discount she said she would decide, and the stall rule offered for her to set', () => {
+  aSpecsToday.share = todaysShareOfABoard(GRACE, 'g')
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
     <WhatNeedsYou b={GRACE} groundId="g" deals={{ rows: [] }} sessionRows={[]} renderActions={(a: any) => <span>{(a.choices ?? []).map((c: any) => c.label).join(' / ')}</span>} />
   </MemoryRouter></QueryClientProvider>)

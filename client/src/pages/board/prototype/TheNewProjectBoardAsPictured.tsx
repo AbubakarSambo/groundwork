@@ -49,7 +49,7 @@ export function TheNewProjectBoardAsPictured(p: TheNewProjectBoardAsPicturedProp
         </div>
         <WhereEachTargetStands b={b} />
       </div>
-      <WhatNeedsYou needs={needs} lead renderActions={p.renderActions} />
+      <WhatNeedsYou b={b} needs={needs} lead renderActions={p.renderActions} />
       <EveryRecordAndWhatShowsIt b={b} groundId={groundId} rows={rows} one={one} many={many} owner="Owner" said="Their own word" navigate={p.navigate} />
       <TheTeamToday b={b} groundId={groundId} lead today={today} />
       <WhoCheckedIn b={b} />

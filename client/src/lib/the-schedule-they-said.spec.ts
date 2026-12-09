@@ -8,7 +8,7 @@ const TODAY = new Date(2026, 9, 13)
 describe('the schedule the lead said, in her own words', () => {
   it('reads weekdays only and the last day from the walked sentence', () => {
     expect(theScheduleTheySaid(['Esther and Kwesi. Daily, weekdays only, until 30 December. Call it Sales team, Q4.'], TODAY))
-      .toEqual({ workingDays: [1, 2, 3, 4, 5], endsOn: '2026-12-30', cadence: 'DAILY', name: 'Sales team, Q4' })
+      .toEqual({ workingDays: [1, 2, 3, 4, 5], endsOn: '2026-12-30', cadence: 'DAILY' })
   })
 
   it('reads the other ways people say no weekends', () => {
@@ -40,11 +40,11 @@ describe('the schedule the lead said, in her own words', () => {
     expect(theScheduleTheySaid(['We met on 30 December last year and talked to 3 shops.'], TODAY).endsOn).toBeUndefined()
   })
   /* Setup page review, 13 October: Tendai's sentence left the card at "0 of 4 set". */
-  it('reads the rhythm, the name and "with no end" from what Tendai said', () => {
+  /* Changed 27 November 2026 (Halden quarter test, R68): the name is read by the setup reading on the server, not by a pattern here. */
+  it('reads the rhythm and "with no end" from what Tendai said, and leaves the name to the setup reading', () => {
     expect(theScheduleTheySaid(['Weekly, on Thursdays, with no end. Call it New accounts.'], TODAY))
-      .toEqual({ runsUntilEnded: true, cadence: 'WEEKLY', name: 'New accounts' })
+      .toEqual({ runsUntilEnded: true, cadence: 'WEEKLY' })
     expect(theScheduleTheySaid(['every two weeks please'], TODAY).cadence).toBe('FORTNIGHTLY')
     expect(theScheduleTheySaid(['weekly at first', 'actually daily'], TODAY).cadence).toBe('DAILY')
-    expect(theScheduleTheySaid(['We sell to a shop called Tamu.'], TODAY).name).toBeUndefined()
   })
 })

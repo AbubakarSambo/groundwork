@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
 import { boardApi } from '@/api/board'
 import SERVED from './__fixtures__/night-run-2-boards.json'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * THE BOARD, SAID DIRECTLY (the direct morning, Hafsah, 20 October 2026). The boards are what the API served Grace Achieng (she runs

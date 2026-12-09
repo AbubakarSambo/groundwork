@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -10,16 +10,20 @@ import salesOrg from '../../preview/__fixtures__/release-4-sales-org.json'
 import subscriptions from '../../preview/__fixtures__/release-4-subscriptions.json'
 import leadership from '../../preview/__fixtures__/release-4-leadership.json'
 import supportDesk from '../../preview/__fixtures__/release-4-support-desk.json'
+import { aSpecsToday, todaysShareOfABoard } from '@/test/todays-share-of-a-board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * RELEASE 4, EACH TEAM TYPE AS ITS LEAD READS IT, from its hand-written test organisation: the sections in the kit picture's order
  * (ops.jpg, eng.jpg, salesorg.jpg, mvq4.jpg), what needs you in whole sentences with no colon, and the fold where the type has one.
  */
 function draw(b: any) {
+  aSpecsToday.share = todaysShareOfABoard(b, b.groundId)
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <ThePicturedBoard order={RELEASE_4_ORDERS[b.kindOfWork]} b={b} groundId={b.groundId}
+        <ThePicturedBoard runsIt order={RELEASE_4_ORDERS[b.kindOfWork]} b={b} groundId={b.groundId}
           sessionRows={[]} renderActions={() => null} overTime={null} recommendations={[]} onAnswerRecommendation={() => undefined}
           recommendationBusy={false} onRecordTheDecision={() => undefined} navigate={() => undefined} />
       </MemoryRouter>
@@ -75,7 +79,7 @@ describe('Release 4: each team type, as its lead reads it', () => {
     render(
       <QueryClientProvider client={qc}>
         <MemoryRouter>
-          <ThePicturedBoard order={theRelease4Order('leadership', false)!} b={leadership as any} groundId="baridi-leadership" leadFirstName="Amani"
+          <ThePicturedBoard runsIt order={theRelease4Order('leadership', false)!} b={leadership as any} groundId="baridi-leadership" leadFirstName="Amani"
             sessionRows={[]} renderActions={() => null} overTime={null} recommendations={[]} onAnswerRecommendation={() => undefined}
             recommendationBusy={false} onRecordTheDecision={() => undefined} navigate={() => undefined} />
         </MemoryRouter>

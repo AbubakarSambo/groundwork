@@ -112,7 +112,7 @@ describe('an anchor draft at ready', () => {
      * docs/anchor-scenario.md). The reveal just confirmed above is the whole header for this draft.
      */
     expect(screen.queryByText('This is check-in 1.')).toBeNull()
-    expect(screen.queryByText(/Once they check in, everyone gets the shared report/)).toBeNull()
+    expect(screen.queryByText(/Once they check in, what they send comes to you first/)).toBeNull()
 
     // And then the people step, on the same screen.
     await screen.findByText('Who needs to be part of this?')

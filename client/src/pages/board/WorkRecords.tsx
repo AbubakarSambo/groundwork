@@ -43,6 +43,7 @@ const KIND_OF_WORK_SENTENCE: Record<KindOfWork, string> = {
   leadership: 'This check-in is about a leadership team and its priorities.',
   'a funded project': 'This check-in is about a funded or client project, its milestones, money and stakeholders.',
   'client delivery': 'This check-in is about work delivered to a client, with its milestones, money and the client.',
+  "an office's open items": "This check-in is about an office's open items, each with an owner and a day it must be dealt with.",
 }
 
 /**
@@ -72,6 +73,7 @@ export const KIND_OF_WORK_OPTION_LABEL: Record<KindOfWork, string> = {
   leadership: 'A leadership team',
   'a funded project': 'A funded or client project',
   'client delivery': 'Client delivery',
+  "an office's open items": "An office's open items",
 }
 
 /**
@@ -98,6 +100,7 @@ const ITEM_KINDS_FOR_HOLDS: Record<string, { value: string; label: string }[]> =
   'deadlines': [{ value: 'deadline', label: 'Deadline' }],
   'the parties': [{ value: 'party', label: 'Party' }],
   'counties and their projects': [{ value: 'county', label: 'County' }, { value: 'project', label: 'Project' }],
+  'open items': [{ value: 'office item', label: 'Item' }],
 }
 
 /**
@@ -224,6 +227,7 @@ const ITEM_NOUN_FOR_KIND: Record<KindOfWork, string> = {
   leadership: 'Priority',
   'a funded project': 'Milestone',
   'client delivery': 'Milestone',
+  "an office's open items": 'Item',
 }
 
 /** The word for whose it is, at the head of the owner column ("Rep" for sales, "Agent" for support desk...). */
@@ -243,6 +247,7 @@ const OWNER_LABEL_FOR_KIND: Record<KindOfWork, string> = {
   leadership: 'Owner',
   'a funded project': 'Owner',
   'client delivery': 'Owner',
+  "an office's open items": 'Owner',
 }
 
 /**

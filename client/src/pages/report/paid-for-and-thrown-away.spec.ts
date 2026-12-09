@@ -63,12 +63,11 @@ describe('the guide reaches the person it was written for', () => {
     }
   })
 
-  it('and it says plainly that nobody else sees it', () => {
-    /**
-     * It is generated from the other person's account, so a reader will assume it is shared unless
-     * told. The server only ever fills it for the requesting participant.
-     */
-    expect(CODE).toMatch(/Yours alone, and not part of the shared report/)
+  /* UPDATED (Batch E, 21 November 2026; Hafsah's standards, "no privacy notes in messages or screens"): the line "Yours alone, and
+     not part of the shared report" is gone from the screen. That nobody else sees it is the server's rule (it fills the guide only for
+     the requesting participant), not a sentence on the page, so the page must not carry the note. */
+  it('and carries no privacy note, since who sees it is the server\'s rule', () => {
+    expect(CODE).not.toMatch(/Yours alone, and not part of the shared report/)
   })
 
   it('a guide whose fields were all stripped renders nothing rather than an empty card', () => {

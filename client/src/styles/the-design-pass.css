@@ -303,6 +303,8 @@ html.design-pass .gwui-b-tab .sec-h .t-h2 { font-family: var(--gw-font-ui); font
    text, with 13px corners on a tag. Since 24 November every size is one of the six (tokens.css), not the prototype's 14.5, 13.5 and 32. */
 html.design-pass .pb .pb-q { font-size: var(--ds-text-secondary); line-height: var(--ds-lh-secondary); color: var(--muted); }
 html.design-pass .pb .pb-answer { font-size: var(--ds-text-big); line-height: var(--ds-lh-big); }
+/* On a phone the answer is a card heading, so the first items show on the first screen (Halden quarter test, R60). */
+@media (max-width: 640px) { html.design-pass .pb .pb-answer { font-size: var(--ds-text-card); line-height: var(--ds-lh-card); } }
 html.design-pass .pb .pb-below,
 html.design-pass .pb .pb-foot { font-size: var(--ds-text-secondary); }
 html.design-pass .pb .tag { font-size: var(--ds-text-secondary); border-radius: 13px; }

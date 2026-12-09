@@ -64,7 +64,7 @@ export function Tabs({ items, active, onChange, label }: {
   onChange?: (key: string) => void
   label?: string
 }) {
-  /* ON A REBUILT PAGE (rule 11): the design system's tabs, which share the row so every tab fits at 390px without scrolling (blocks.css). */
+  /* ON A REBUILT PAGE (rule 11): the design system's tabs, one line, scrolling sideways within the row on a phone (blocks.css). */
   const ds = useTheDesignSystem()
   const rowRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef(new Map<string, HTMLAnchorElement | HTMLButtonElement>())
@@ -96,8 +96,6 @@ export function Tabs({ items, active, onChange, label }: {
     row.scrollTo({ left: target, behavior: reduce ? 'auto' : 'smooth' })
   }, [active, items])
 
-  /* On a phone a rebuilt tab may wrap between its words, never inside one ("Check-in" stays whole). */
-  const words = (label: string) => (ds ? <span>{label.split(' ').map((w, i) => <React.Fragment key={i}>{i > 0 && ' '}<span className="ds-word">{w}</span></React.Fragment>)}</span> : label)
   return (
     <div className={ds ? 'ds-tabs' : 'gwui-tabs'} role="tablist" aria-label={label} ref={rowRef}>
       {items.map(item => {
@@ -117,7 +115,7 @@ export function Tabs({ items, active, onChange, label }: {
               role="tab"
               aria-selected={isOn}
             >
-              {words(item.label)}
+              {item.label}
             </Link>
           )
         }
@@ -131,7 +129,7 @@ export function Tabs({ items, active, onChange, label }: {
             aria-selected={isOn}
             onClick={() => onChange?.(item.key)}
           >
-            {words(item.label)}
+            {item.label}
           </button>
         )
       })}
