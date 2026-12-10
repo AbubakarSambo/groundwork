@@ -3790,6 +3790,8 @@ model WhatsAppOrganisationPick {
   phone          String    @id
   organizationId String?   @map("organization_id")
   pickPendingAt  DateTime? @map("pick_pending_at")
+  /// The message that was asked about: handled in the organisation they choose, so it is never lost (Hafsah, 10 December 2026).
+  heldMessage    Json?     @map("held_message")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
   @@map("whatsapp_organisation_picks")

@@ -1392,7 +1392,7 @@ export class WhatsAppService implements OnModuleInit {
    * organisations" and "who is writing", so a number People shows is always one a message from it finds. A local form counts only in
    * its own country.
    */
-  private async whoIsOnTheNumber(rawNumber: string, organizationId?: string): Promise<SomebodyOnTheNumber[]> {
+  async whoIsOnTheNumber(rawNumber: string, organizationId?: string): Promise<SomebodyOnTheNumber[]> {
     const found = await whoIsReachedOnTheNumber(this.prisma, formsOfTheSameNumber(rawNumber), organizationId);
     const same: SomebodyOnTheNumber[] = [];
     for (const f of found) if (await this.theSameNumber(f.organization.id, f.number, rawNumber)) same.push(f);

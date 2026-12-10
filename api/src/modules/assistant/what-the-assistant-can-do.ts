@@ -55,7 +55,7 @@ export interface Capability {
 export const WHAT_THE_ASSISTANT_CAN_DO: Capability[] = [
   {
     key: 'what_can_you_do',
-    does: 'Say what this reader can do here, in plain sentences with an example each, read from THE_GUIDE below and fitted to their role, and what waits for them to approve. Other words for the same question reach it through the model\u2019s reading of the message',
+    does: 'Say what is here for this reader: their own check-ins first (which are open for them now, and which they run), then what they can do here, in plain sentences with an example each, read from THE_GUIDE below and fitted to their role, and what waits for them to approve. It is the menu, the start page and the list of my check-ins, asked in any words. Other words for the same question reach it through the model\u2019s reading of the message',
     writes: 'nothing',
     ordered: 'First, because "help" and "what can you do" are whole messages that no other lane should read, and "how do I use this" would otherwise be read as a handbook question. Whole message only, so "help me think through the Q4 target" stays with its own lane.',
     owns: ['What can you help me with?', 'help', 'what can you do', 'what can I ask you?', 'how can you help', 'how do I use this'],
@@ -529,6 +529,8 @@ export interface TheReader {
   mayAddPeople?: boolean;
   /** Somebody reports to them on the role map. Absent reads as no. */
   managesSomebody?: boolean;
+  /** Their own check-ins that have not ended, by name: whether they run it, and whether a session is open for them right now. Absent reads as none known. */
+  theirCheckIns?: { label: string; runs: boolean; openNow: boolean }[];
 }
 
 export interface Guide {

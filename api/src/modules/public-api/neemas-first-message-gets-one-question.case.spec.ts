@@ -12,7 +12,7 @@ const openPath = door.slice(door.indexOf("if (current.status === 'NOT_STARTED') 
 
 describe("Neema's first message gets one question back", () => {
   it('a first message that is an answer opens with "What would you like to add?", kept on the record and not sent', () => {
-    expect(openPath).toContain('const anAnswer = !beginning && !isAGreetingOrARequestToStart(text);');
+    expect(openPath).toContain('const anAnswer = !beginning && !greetsOrStartsHere;');
     expect(openPath).toContain('this.conversation.open(current.id, userId!, anAnswer && !theyAnsweredTheOpening ? WHAT_WOULD_YOU_LIKE_TO_ADD : undefined)');
   });
   it('what is sent before the reply holds no opening question: only the header, the words that switch once, and any missed notice', () => {
@@ -21,6 +21,6 @@ describe("Neema's first message gets one question back", () => {
     expect(sentFirst).not.toContain('first.reply');
   });
   it('a greeting or START still opens with the opening question, as before', () => {
-    expect(openPath).toContain("if (isAGreetingOrARequestToStart(text) || beginning) { await say(reply); return; }");
+    expect(openPath).toContain("if (greetsOrStartsHere || beginning) { await say(reply); return; }");
   });
 });
