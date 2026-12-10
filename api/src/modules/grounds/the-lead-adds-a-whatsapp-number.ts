@@ -5,6 +5,9 @@ import { whereTheyAreOnWhatsApp, WHERE_ON_WHATSAPP_SAYS, type WhereOnWhatsApp } 
 import { aSignInsNumberChanged, everyRosterEntryTakesTheNumber, theNumberOnRecord, theSignInFor } from '../whatsapp/one-number-for-a-person';
 import { formsOfTheSameNumber, WRITE_THE_FULL_NUMBER } from '../whatsapp/a-number-whatsapp-can-reach';
 import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { FIRST_CONTACT_NOT_APPROVED } from '../whatsapp/the-first-message-to-a-number';
+import { OUTSIDE_THE_WINDOW } from '../whatsapp/a-message-outside-the-window';
+import { onceAcrossCopies } from '../prisma/once-across-copies';
 
 /**
  * THE LEAD ADDS SOMEBODY'S WHATSAPP NUMBER (Hafsah, 13 October 2026, evening, D1 and D2: "add your phone number, or your
@@ -140,17 +143,25 @@ export async function theOpeningGoesToTheNumberJustAdded(
   });
   if (!ci || ci.participant?.ground?.overWhatsApp === false) return false;
   /* Told once per number (Drop Access, 21 October; findings 1.4 E): an opening that went to the old number, or failed there, never stops the one to the number just added.
-     Told means it went, or it waits for the morning (quiet hours). A try that failed told nobody, so it never stops the next try (a pilot client, 10 December 2026: openings
-     refused while groundwork_first_contact was not approved stayed refused for good, because the failed row read as "already told"). */
-  const before = await prisma.whatsAppSend?.findFirst?.({
-    where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' }, phone: { in: formsOfTheSameNumber(input.phone) }, OR: [{ sentAt: { not: null } }, { kind: { endsWith: ':quiet-hours' } }] },
-    select: { id: true },
-  });
-  if (before) return false;
+     On this number, an opening that went, or waits for the morning (quiet hours), was told. One refused for a reason that will not change (Meta's own refusal, such
+     as a number not on WhatsApp) is never sent again. Only a refusal that changes once a template is approved goes again, at most TRIES_AT_MOST times (a pilot
+     client, 10 December 2026: openings refused while groundwork_first_contact was not approved stayed refused for good). */
+  const tries: { sentAt: Date | null; kind: string | null; error: string | null }[] = (await prisma.whatsAppSend?.findMany?.({
+    where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' }, phone: { in: formsOfTheSameNumber(input.phone) } },
+    select: { sentAt: true, kind: true, error: true },
+  })) ?? [];
+  if (tries.some((t) => t.sentAt || /:quiet-hours$/.test(t.kind ?? '') || !REFUSED_UNTIL_A_TEMPLATE_IS_APPROVED.has(t.error ?? ''))) return false;
+  if (tries.length >= TRIES_AT_MOST) return false;
   const said = theCheckInIsOpen({ firstName: ci.participant?.user?.firstName ?? ci.participant?.nameGiven ?? null, label: ci.participant.ground.label }, ci.participant.ground.simplerWords);
-  await send.sendFor(input.organizationId, input.phone, said.text, { checkInId: ci.id, kind: said.kind, params: said.params });
-  return true;
+  /* Two saves of the same number a moment apart both read no try above; only the one that claims this try sends it. */
+  return onceAcrossCopies(prisma, `opening-to-a-saved-number.${ci.id}.${input.phone.replace(/\D/g, '')}`, `try ${tries.length + 1}`, () =>
+    send.sendFor(input.organizationId, input.phone, said.text, { checkInId: ci.id, kind: said.kind, params: said.params }));
 }
+
+/** The refusals Groundwork writes itself while the template a message needs is not approved: they change once it is. Every other refusal stands. */
+export const REFUSED_UNTIL_A_TEMPLATE_IS_APPROVED: ReadonlySet<string> = new Set([FIRST_CONTACT_NOT_APPROVED, OUTSIDE_THE_WINDOW]);
+/** How many times an opening goes to a saved number before it is left to the next opening. */
+export const TRIES_AT_MOST = 3;
 
 /**
  * A NUMBER JUST SAVED, BY THE PERSON IN SETTINGS, BY AN ADMIN ON PEOPLE, OR BY A LEAD ON A CHECK-IN'S PEOPLE (Drop Access, 21 October).
