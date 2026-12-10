@@ -29,13 +29,11 @@ src/modules/coaching/the-assessments-small-step-reaches-the-next-check-in.spec.t
 src/modules/conversation/a-failed-open-says-the-right-thing-to-each-reader.spec.ts
 src/modules/conversation/a-leads-private-note-never-reaches-their-session.spec.ts
 src/modules/conversation/each-team-members-opening-from-the-night-run.spec.ts
-src/modules/conversation/the-anchor-nudge.spec.ts
 src/modules/conversation/the-run-is-as-long-as-it-is.spec.ts
 src/modules/conversation/what-they-said-they-did.spec.ts
 src/modules/conversation/words-we-do-not-use.spec.ts
 src/modules/email/a-made-up-workspace-name-is-not-said-as-the-organisations.spec.ts
 src/modules/email/the-invitation-to-an-organisation-says-it-plainly.spec.ts
-src/modules/engagement/a-person-the-opening-never-reached.spec.ts
 src/modules/engagement/missed-check-ins-told-first.spec.ts
 src/modules/entry/a-forwarded-join-link-still-waits-at-the-door.spec.ts
 src/modules/entry/request-166-the-anchor-lead-and-her-team.spec.ts

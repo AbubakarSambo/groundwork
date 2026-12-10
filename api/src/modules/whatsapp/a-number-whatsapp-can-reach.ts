@@ -34,6 +34,9 @@ export function callingCodeOf(international: string | null | undefined): string 
   return d.slice(0, 3);
 }
 
+/** The one country whose own numbers start with 0 after the country code (landlines), so a 0 there is part of the number. */
+const ITALY = '39';
+
 export type ATidiedNumber = { number: string } | { refused: string };
 
 /**
@@ -69,6 +72,13 @@ export function tidyANumber(raw: string, countryCode?: string | null): ATidiedNu
     if (!countryCode) return { refused: WRITE_THE_FULL_NUMBER };
     if (!digits.startsWith(countryCode)) digits = countryCode + digits;
   }
+  /*
+   * THE LOCAL 0 LEFT IN AFTER THE COUNTRY CODE ("+254 0181 349 891", found 10 December 2026): somebody who writes the country code and then the number the way
+   * they dial it at home keeps a 0 that is never dialled from abroad. It was stored as "+2540181349891", a number no phone has, and WhatsApp could not reach the
+   * person. That 0 is dropped, for every country, except Italy (39), whose numbers really do start with 0.
+   */
+  const code = callingCodeOf(digits);
+  if (code && code !== ITALY && digits.slice(code.length).startsWith('0')) digits = code + digits.slice(code.length).replace(/^0+/, '');
   if (digits.length < 8 || digits.length > 15 || digits.startsWith('0')) return { refused: NOT_A_FULL_NUMBER };
   return { number: `+${digits}` };
 }
