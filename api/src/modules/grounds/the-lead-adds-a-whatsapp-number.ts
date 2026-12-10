@@ -139,8 +139,13 @@ export async function theOpeningGoesToTheNumberJustAdded(
     select: { id: true, participant: { select: { user: { select: { firstName: true } }, nameGiven: true, ground: { select: { label: true, overWhatsApp: true, simplerWords: true } } } } },
   });
   if (!ci || ci.participant?.ground?.overWhatsApp === false) return false;
-  /* Told once per number (Drop Access, 21 October; findings 1.4 E): an opening that went to the old number, or failed there, never stops the one to the number just added. */
-  const before = await prisma.whatsAppSend?.findFirst?.({ where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' }, phone: { in: formsOfTheSameNumber(input.phone) } }, select: { id: true } });
+  /* Told once per number (Drop Access, 21 October; findings 1.4 E): an opening that went to the old number, or failed there, never stops the one to the number just added.
+     Told means it went, or it waits for the morning (quiet hours). A try that failed told nobody, so it never stops the next try (a pilot client, 10 December 2026: openings
+     refused while groundwork_first_contact was not approved stayed refused for good, because the failed row read as "already told"). */
+  const before = await prisma.whatsAppSend?.findFirst?.({
+    where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' }, phone: { in: formsOfTheSameNumber(input.phone) }, OR: [{ sentAt: { not: null } }, { kind: { endsWith: ':quiet-hours' } }] },
+    select: { id: true },
+  });
   if (before) return false;
   const said = theCheckInIsOpen({ firstName: ci.participant?.user?.firstName ?? ci.participant?.nameGiven ?? null, label: ci.participant.ground.label }, ci.participant.ground.simplerWords);
   await send.sendFor(input.organizationId, input.phone, said.text, { checkInId: ci.id, kind: said.kind, params: said.params });

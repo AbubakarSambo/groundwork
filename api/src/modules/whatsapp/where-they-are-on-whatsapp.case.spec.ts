@@ -71,3 +71,43 @@ describe('the opening goes to a number just added', () => {
     }
   });
 });
+
+/*
+ * A PILOT CLIENT, 10 DECEMBER 2026: an opening refused while groundwork_first_contact was not approved told nobody, so it never stops the
+ * next try. One that went, or that waits for the morning, still does. The send record here answers the writer's own question, as Postgres would.
+ */
+describe('a refused opening never counts as told', () => {
+  type Row = { checkInId: string; phone: string; kind: string; sentAt: Date | null };
+  const matches = (r: Row, w: any): boolean => {
+    if (w.checkInId && r.checkInId !== w.checkInId) return false;
+    if (w.phone?.in && !w.phone.in.includes(r.phone)) return false;
+    if (w.kind?.startsWith && !r.kind.startsWith(w.kind.startsWith)) return false;
+    if (w.kind?.endsWith && !r.kind.endsWith(w.kind.endsWith)) return false;
+    if (w.sentAt?.not === null && r.sentAt === null) return false;
+    if (w.OR && !w.OR.some((o: any) => matches(r, o))) return false;
+    return true;
+  };
+  const world = (rows: Row[]) => {
+    const send = { sendFor: jest.fn(async () => ({ sent: true })) };
+    const prisma: any = {
+      whatsAppInboundMessage: { findFirst: jest.fn(async () => null) },
+      whatsAppSend: { findFirst: jest.fn(async (q: any) => rows.find((r) => matches(r, q.where)) ?? null) },
+      checkIn: { findFirst: jest.fn(async () => ({ id: 'ci-amani', participant: { user: { firstName: 'Amani' }, nameGiven: null, ground: { label: 'Field team', overWhatsApp: null, simplerWords: false } } })) },
+    };
+    return { send, prisma };
+  };
+  const phone = '+254722000303';
+  const input = { groundId: 'g1', participantId: 'p-amani', organizationId: 'o1', phone };
+  const row = (kind: string, sentAt: Date | null): Row => ({ checkInId: 'ci-amani', phone, kind, sentAt });
+
+  it('goes again after a try that was refused', async () => {
+    const w = world([row('checkin-open', null)]);
+    expect(await theOpeningGoesToTheNumberJustAdded(w.prisma, w.send, input, true)).toBe(true);
+    expect(w.send.sendFor).toHaveBeenCalledTimes(1);
+  });
+  it('not again once it waits for the morning', async () => {
+    const w = world([row('checkin-open:quiet-hours', null)]);
+    expect(await theOpeningGoesToTheNumberJustAdded(w.prisma, w.send, input, true)).toBe(false);
+    expect(w.send.sendFor).not.toHaveBeenCalled();
+  });
+});
