@@ -129,12 +129,16 @@ describe('the same thing for three check-ins, as each reader reads the board', (
     expect(JSON.stringify(b)).not.toMatch(/same promise|same thing in the way/);
   });
 
-  /* Changed by decision 93, row 9. This pinned "an admin who only reads reads none of it", the restriction Hafsah removed. */
-  it('an admin who only reads reads the same sentences the lead does', async () => {
+  /* Changed by decision 93, row 9. This pinned "an admin who only reads reads none of it", the restriction Hafsah removed.
+     Changed again (round 8): Hafsah's decision of 22 November 2026 (d93923d06). Grace is an admin outside the check-in, so she reads
+     the same things to look at, and no sentence that carries Samuel's own line word for word. */
+  it('an admin who only reads reads the same things to look at as the lead, in Groundwork\'s words', async () => {
     const b = await boardFor('u-grace', 'ADMIN').board;
     const lead = await boardFor('u-wairimu').board;
     expect(b.toLookAt.length).toBeGreaterThan(0);
-    expect(b.toLookAt).toEqual(lead.toLookAt);
+    expect(b.toLookAt.map((x: any) => x.says)).toEqual(lead.toLookAt.map((x: any) => x.says));
+    expect(JSON.stringify(lead.toLookAt)).toContain('follow up the same 5 leads');
+    expect(JSON.stringify(b.toLookAt)).not.toContain('follow up the same 5 leads');
   });
 });
 

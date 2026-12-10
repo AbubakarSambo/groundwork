@@ -117,7 +117,9 @@ export async function readTheDesk(prisma: any, organizationId: string): Promise<
   const [cards, rows] = await Promise.all([
     /* Titles only: the list never needs a document's words, and the check-ins read this on every turn. */
     prisma.knowledgeCard.findMany({ where: { organizationId, effectiveTo: null }, select: { key: true, title: true } }),
-    Promise.resolve(prisma.deskDocument?.findMany?.({ where: { organizationId } })).then((r: any) => r ?? []).catch(() => []),
+    /* Only what is on the Desk for everyone. A document kept as the organisation's history and not put on the Desk is read by who sent it, the
+       leads and the admins, through the memory (memory/the-organisations-history.ts), never here. */
+    Promise.resolve(prisma.deskDocument?.findMany?.({ where: { organizationId, forEveryone: true } })).then((r: any) => r ?? []).catch(() => []),
   ]);
   return theDocumentsOnTheDesk(cards ?? [], rows ?? []);
 }

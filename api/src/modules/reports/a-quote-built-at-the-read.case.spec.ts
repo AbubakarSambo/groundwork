@@ -219,7 +219,8 @@ describe('every part built at the read goes through the quote rule, by the code 
   });
 
   it('the session report: its tiles and its worded lines', () => {
-    expect(reports).toMatch(/atAGlance: shape\.atAGlance\.map\(\(t, i\) => \(\{ \.\.\.t, sub: q\(subOf\(i, t\)\) \}\)\)/);
+    /* Msingi round 9: the sub-line is worded on its own (no `subOf` regex any more); it still passes the quote rule. */
+    expect(reports).toMatch(/atAGlance: shape\.atAGlance\.map\(\(t, i\) => \(\{ \.\.\.t, sub: q\(said\[`sub\$\{i\}`\] \?\? t\.sub\) \}\)\)/);
   });
 
   it('the board: the tiles, and every section it builds on open', () => {

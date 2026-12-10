@@ -34,7 +34,9 @@ describe("the lead's weekly letter keeps Jared's missed check-in in the count", 
     expect(w.notYet).toEqual(['Jared']);
     const letter = theLeadsLetter([w])!;
     const text = [letter.subject, ...letter.lines].join(' ');
-    expect(text).toContain('This week, three of four people checked in.');
+    /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+    expect(letter.subject).toBe('This week, three of four people checked in');
+    expect(letter.lines.join(' ')).toContain('Jared did not check in this week.');
     expect(text).toContain('Jared');
     expect(text).not.toContain('all four people checked in');
     expect(text).not.toMatch(/\bEsther\b|\byou\b has not/);

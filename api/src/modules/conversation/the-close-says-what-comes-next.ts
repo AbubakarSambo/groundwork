@@ -23,11 +23,14 @@ export const THE_CLOSE = 'That’s all for today. Below is what I wrote down fro
  *  - WhatsApp: the check-in closes when the person replies "finish" (whatsapp-for-an-organisation),
  *    and the report is then sent to the same chat.
  *  - The developer API: the customer's system closes the check-in, and the report is written from it.
+ *  - Email (Msingi round 7 review): the email carries no card, so nothing points "below". The check-in finishes on its own when it
+ *    closes, so the close says it is finished and what they said is kept, which is true wherever the email is read.
  */
-export type Door = 'web' | 'whatsapp' | 'api';
+export type Door = 'web' | 'whatsapp' | 'email' | 'api';
 export const THE_CLOSE_ON: Record<Door, string> = {
   web: THE_CLOSE,
   whatsapp: 'That’s all for today. Reply "finish" to close this check-in, and your report will come here.',
+  email: 'That’s all for today. Your check-in is finished, and everything you said is kept on your record.',
   api: 'That’s all for today. Thank you for your answers. When this check-in is closed, they go into the report.',
 };
 
@@ -41,6 +44,7 @@ export const THE_CLOSE_ON: Record<Door, string> = {
 export const THE_CLOSE_ON_IN_SIMPLER_WORDS: Record<Door, string> = {
   web: 'That is all for today. Below is what I wrote down from what you said. Is anything wrong?',
   whatsapp: 'That is all for today. Write "finish" to end this check-in. Your report will come to this chat.',
+  email: 'That is all for today. Your check-in is finished. Everything you said is kept on your record.',
   api: 'That is all for today. Thank you for your answers. When this check-in is closed, your answers go into the report.',
 };
 

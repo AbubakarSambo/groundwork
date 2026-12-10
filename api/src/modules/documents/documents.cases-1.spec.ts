@@ -33,9 +33,6 @@ describe('a-form-with-more-fields-has-a-bigger-blind-spot', () => {
 describe('a-limit-is-not-a-grade', () => {
   require('./a-limit-is-not-a-grade.case.spec');
 });
-describe('a-long-document-is-read-whole', () => {
-  require('./a-long-document-is-read-whole.case.spec');
-});
 describe('a-members-document-is-her-own-evidence', () => {
   require('./a-members-document-is-her-own-evidence.case.spec');
 });

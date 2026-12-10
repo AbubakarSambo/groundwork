@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { whoNeedsYou, Need, WHAT_IT_ASKS, NOT_A_RANKING, NOTHING_FLAGGED } from './who-needs-you-this-week';
+import { whoNeedsYou, Need, WHAT_IT_ASKS, NOTHING_FLAGGED } from './who-needs-you-this-week';
 
 const need = (over: Partial<Need> = {}): Need => ({
   kind: 'CYCLE_RAN_OUT', who: 'Dele', says: 'the same thing across three check-ins', waitingDays: 5, ...over,
@@ -62,11 +62,9 @@ describe('a manager\'s week, which must never become a ranking of people', () =>
     expect(WHAT_IT_ASKS.ASKED_TO_BE_SHOWN).toContain('not a conversation about performance');
   });
 
-  it('says what it is not, every time, including when the list is long', () => {
+  it('holds the list and nothing else: no disclaimer is said under it (Halden quarter test, run 2)', () => {
     const w = whoNeedsYou([need(), need({ kind: 'WAITING_ON_YOU' }), need({ kind: 'STUCK_AND_RAISED' })]);
-    expect(w.whatThisIsNot).toEqual(NOT_A_RANKING);
-    expect(w.whatThisIsNot.join(' ')).toContain('not being compared');
-    expect(w.whatThisIsNot.join(' ')).toContain('not a mark against anybody');
+    expect(Object.keys(w)).toEqual(['buckets']);
   });
 
   it('never lets an empty week read as everybody being fine', () => {

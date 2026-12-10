@@ -73,7 +73,8 @@ describe('on every route', () => {
 
   it('WhatsApp sends the reply the plain route returned, and a message WhatsApp cannot carry goes by email with the same words', () => {
     const fromTheConversation = [...WHATSAPP.matchAll(/await this\.conversation\.sendMessage\([^)]*\{ door: 'whatsapp' \}\)/g)];
-    expect(fromTheConversation.length).toBeGreaterThanOrEqual(3);
+    /* One reading of each message (64e659225, fix plan round 2, change A): every WhatsApp message in a check-in reaches it by one road now. */
+    expect(fromTheConversation.length).toBe(1);
     expect(WHATSAPP).not.toMatch(/this\.anthropic\.respondStream/);
     const SEND = strip(readFileSync(join(__dirname, '..', 'whatsapp', 'whatsapp.service.ts'), 'utf8'));
     expect(SEND).toMatch(/await this\.byEmailInstead\(org, to, text, context, gate\.because\)/);

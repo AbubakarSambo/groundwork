@@ -106,7 +106,11 @@ describe('a protocol reaches the conversation it was written for, and no others'
     expect(FAILING_RELATIONSHIP_PROTOCOL.length + RECALL_SESSION_PROTOCOL.length).toBeGreaterThan(7000);
     expect(ENGINE_RULES).not.toContain(FAILING_RELATIONSHIP_PROTOCOL);
     expect(ENGINE_RULES).not.toContain(RECALL_SESSION_PROTOCOL);
-    expect(ENGINE_RULES.length).toBeLessThan(119500);
+    /* 119,600 since staging's release of 6 December 2026 (b60842062): a blocker they name is followed up with who, what was tried and by
+       when, one sentence longer, merged into this batch so its pull requests do not conflict with it. */
+    /* 120,150 since 10 December 2026 (Msingi round 9, R9-17): news written to somebody by name is taken as news, and never answered with an
+       offer to pass it on. It moves by what that rule is long, and no further. */
+    expect(ENGINE_RULES.length).toBeLessThan(120150);
   });
 
   /* And the rulebook is in it, imported rather than retyped, which is the reason it grew. */

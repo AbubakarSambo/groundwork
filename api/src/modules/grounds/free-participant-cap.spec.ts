@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { GroundsService } from './grounds.service';
+import { whilePayingIsPossible } from '../billing/paying-is-possible-for-specs';
 
 /**
  * #5a: freeParticipantCap was written on ground creation (4 normal, 100
@@ -70,6 +71,9 @@ const FREE_GROUND = { id: 'g1', initiatorId: 'admin', label: 'Test', isFreeGroun
 const PAID_GROUND = { ...FREE_GROUND, isFreeGround: false };
 
 describe('#5a free-tier participant cap is enforced', () => {
+  /* The cap applies only where paying is possible (Hafsah, 23 November 2026: nobody is refused for having no plan while there is none to choose). */
+  whilePayingIsPossible();
+
   it('blocks adding a participant to a free ground already at its cap', async () => {
     const service = makeService(FREE_GROUND, 4);
     await expect(

@@ -17,6 +17,11 @@
  * reader, through `canSeeDocument`. An OPEN document is different by definition: it was attached so
  * that everybody on the check-in works from it.
  *
+ * AND WHAT A PERSON'S OWN DOCUMENT STATES, THEY HAVE STATED (Msingi round 5, R5-3). The section called a document "NOT their own
+ * words", so the report told Baraka that Fatuma "has not stated the remaining November budget" and "has not stated whether KES 286,950
+ * is the total so far", when her own sheet, read here as "KES 1,313,050 remaining", states both. A sheet she prepared and sent is part
+ * of her account. It is still what she wrote down, not proof, and still never quoted as her speaking.
+ *
  * AND WHAT IS SAID ABOUT IT IS THE ENGINE'S READING, NOT THE DOCUMENT. The assessment is what was
  * taken from the file when it arrived, and it is labelled as such, so the model weighs it as
  * evidence somebody supplied rather than as a party's own words — the same rule as lead-supplied
@@ -41,11 +46,12 @@ export function documentsSection(docs: readonly AnOpenDocument[]): string {
     return `- "${d.fileName}", attached by ${d.attachedBy}.${read}${said}`;
   });
   return (
-    'DOCUMENTS EVERYBODY ON THIS CHECK-IN CAN SEE (evidence the parties supplied, NOT their own ' +
-    'words. You may refer to a document by name where it bears on what somebody said. Never quote ' +
-    'it as a party speaking, and never treat what a document asserts as established fact - a ' +
-    'document is what somebody wrote down, which is exactly what the accounts are being weighed ' +
-    "against):\n" +
+    'DOCUMENTS EVERYBODY ON THIS CHECK-IN CAN SEE (evidence the parties supplied. You may refer to ' +
+    'a document by name where it bears on what somebody said. Never quote it as a party speaking, ' +
+    'and never treat what a document asserts as established fact - a document is what somebody ' +
+    'wrote down, which is exactly what the accounts are being weighed against. But a document a ' +
+    'person sent is part of what they told us: what their own sheet, log or note states, they have ' +
+    'stated, and it is never something they have not said or not given):\n' +
     lines.join('\n') +
     '\n\n'
   );

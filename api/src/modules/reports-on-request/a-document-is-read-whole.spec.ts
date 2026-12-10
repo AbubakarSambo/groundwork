@@ -30,7 +30,7 @@ describe('a workbook goes to the model as data its code can check', () => {
   it('every sheet as a CSV with its row numbers, and every formula and every number stored as text by sheet and cell', async () => {
     const { files, sheets } = await theWorkbookAsFiles(aWorkbook());
     expect(sheets).toEqual([{ name: 'May', rows: 4 }, { name: 'Summary', rows: 2 }]);
-    expect(files.map((f) => f.name)).toEqual(['sheet 1 May.csv', 'sheet 2 Summary.csv', 'formulas and numbers stored as text.csv']);
+    expect(files.map((f) => f.name)).toEqual(['sheet 1 May.csv', 'sheet 2 Summary.csv', 'formulas, numbers stored as text and coloured cells.csv']);
     expect(files[0].text.split('\n')[0]).toBe('row,A,B');
     expect(files[0].text).toContain('4,Fuel,5000000');
     const cells = files[2].text;
@@ -97,9 +97,12 @@ describe('the report, laid out from one record', () => {
     expect(written.sources.map((s) => s.name)).toEqual(['Report 1.docx', 'Report 2.docx']);
   });
 
-  it('the Excel file holds the register, the gaps, the evidence and the documents read', () => {
+  /* Changed 30 November 2026 (Halden round 2, change C): every table of the report is its own sheet first, so an Excel file asked for on its own carries the report's figures. */
+  it('the Excel file holds every table of the report, the register, the gaps, the evidence and the documents read', () => {
     const book = XLSX.read(theRegisterAsAWorkbook(written), { type: 'buffer' });
-    expect(book.SheetNames).toEqual(['Actions register', 'Gaps', 'Evidence index', 'Documents read']);
+    /* Group 15: the register is counted by priority on a sheet of its own, by formula (the one register layout, R82). */
+    expect(book.SheetNames).toEqual(['Spending against budget', 'Actions register', 'How many, by priority', 'Gaps', 'Evidence index', 'Documents read']);
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Spending against budget'])[0]).toMatchObject({ Line: 'Flights', Budget: '1,000,000', Spent: '1,170,000' });
     const register = XLSX.utils.sheet_to_json<any>(book.Sheets['Actions register']);
     expect(register[0]).toMatchObject({ ID: 'A1', Action: 'Rebuild the summary sheet', Owner: 'Admin and Finance', Documents: 'Report 2.docx' });
     expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Evidence index'])[0]).toMatchObject({ Figure: 'May total', 'How it was worked out': 'SUM of May B2 to B4' });

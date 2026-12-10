@@ -88,8 +88,26 @@ ${a.differenceTopics.length
 Never write a sentence claiming the accounts do not contradict each other. Say what the accounts
 actually do.
 
-ONE PARAGRAPH PER PERSON. Two or three sentences. What they have done, with their own numbers. What
-they are waiting on. Where the record shows two numbers for one thing, or a number set for them they
+WHEN IT WAS SAID, AND WHERE IT STANDS NOW. Where an item stands is given from the record, as "where their
+items stand now". A finding about an item starts from there, and says where it stands now,
+never the stage they gave then. Each thing a person said is given as what they said, with the day they said it: say the
+day with it ("On 9 November, Musa said ..."), and never write an older line as if it were said this week.
+If somebody said an invoice was unpaid on 9 November and the record shows it paid on 28 November, it is paid.
+
+THEIR WORDS AND THEIR DOCUMENTS ARE THE RECORD. You are also given everything each person said, with its
+day, and what each document they sent shows. A stage, a pick of one line, or a number is a reading of
+those. Read them all before you write about the person. When something happened is the day they said it
+happened, or else the day they said it, never the day an item was written down. Where their words or a
+document say more than a stage, or say something else, the words and the document hold. Somebody who said
+"I built the template" said they built it: say that, in their words, and never that they should finish it.
+A cause written on their own photo is a cause on record. Never write that the record does not say something
+that one of their lines or documents says. Their word is still their word: say whether a document backs it.
+
+ONE PARAGRAPH PER PERSON. Two or three sentences, and where THE ITEMS ON THE BOARD are given, one
+more plain sentence for each of their items that is not done, saying where it stands and what they said about it. What they have done, with their own numbers. What
+they are waiting on. It is news about what happened, never a list of steps: never write what anybody should, must
+or needs to do, or what the lead should ask for. What needs the lead is told from the record, apart from this
+paragraph, and a small thing the person handling it can settle is not one of those. Where the record shows two numbers for one thing, or a number set for them they
 have never mentioned, say so as a plain fact about what was and was not said - never as a criticism
 of them.
 
@@ -176,12 +194,18 @@ export function factsAsLines(f: PersonFacts, nameFor: (label: string) => string)
   const who = nameFor(f.label);
   const lines: string[] = [`PERSON id=${f.participantId} name=${who}${f.isLead ? ' (runs this check-in)' : ''}`];
   if (f.whatTheySaidItWasFor) lines.push(`  they said this was for, in their words: "${f.whatTheySaidItWasFor}"`);
-  const inTheWeekOf = (w: string | null | undefined) => (w ? ` in the week of ${w}` : '');
-  if (f.whereTheySayTheyAre) lines.push(`  the latest thing they reported${inTheWeekOf(f.weekOfWhereTheyAre)}, in their words: "${f.whereTheySayTheyAre}"`);
+  /*
+   * WHERE THEIR ITEMS STAND COMES FROM THE ITEMS AND THEIR HISTORY, AND FIRST (R76). The IDEC report said 029 was unpaid on 30 November,
+   * because the finding was written from the latest thing Musa had said. A finding about an item starts from the record's own line for it.
+   */
+  if (f.whereTheirItemsStand?.length) lines.push(`  where their items stand now, from the record: ${f.whereTheirItemsStand.join('; ')}`);
+  /* What they said is only what they said, on the day they said it, else the week (R76: old words were given as this week's). */
+  const when = (day: string | null | undefined, w: string | null | undefined) => (day ? ` on ${day}` : w ? ` in the week of ${w}` : '');
+  if (f.whereTheySayTheyAre) lines.push(`  what they said${when(f.dayOfWhereTheyAre, f.weekOfWhereTheyAre)}, in their words: "${f.whereTheySayTheyAre}"`);
   /* The figure they gave before, where it differs. Kwame's 22 handled and three approved. And the week
      it was said in: two weeks' figures are a change over time, never a contradiction (Hafsah, 12 October). */
-  if (f.anEarlierFigureTheyGave) lines.push(`  earlier they reported${inTheWeekOf(f.weekOfTheEarlierFigure)}, in their words: "${f.anEarlierFigureTheyGave}"`);
-  if (f.whatTheySayIsInTheWay) lines.push(`  what they named as being in the way, in their words: "${f.whatTheySayIsInTheWay}"`);
+  if (f.anEarlierFigureTheyGave) lines.push(`  what they said before that${when(f.dayOfTheEarlierFigure, f.weekOfTheEarlierFigure)}, in their words: "${f.anEarlierFigureTheyGave}"`);
+  if (f.whatTheySayIsInTheWay) lines.push(`  what they named as being in the way${when(f.dayOfWhatIsInTheWay, null)}, in their words: "${f.whatTheySayIsInTheWay}"`);
   /* Why they are on this work rather than something else. See whyTheySayTheyAreOnIt: an INTENT
      line, read by nothing until 26 September, and on the realign scenario it is the whole answer. */
   if (f.whyTheySayTheyAreOnIt) lines.push(`  why they say they are on this work, in their words: "${f.whyTheySayTheyAreOnIt}"`);
@@ -198,7 +222,29 @@ export function factsAsLines(f: PersonFacts, nameFor: (label: string) => string)
     lines.push(`  A NUMBER SET FOR THEM THEY HAVE NEVER MENTIONED: ${f.aNumberSetForThemTheyHaveNeverSaid.what} - ${f.aNumberSetForThemTheyHaveNeverSaid.target}. They have not said this figure once.`);
   }
   for (const d of f.whatDoesNotAddUp) lines.push(`  the record does not add up: ${d}`);
+  lines.push(...theirWholeRecord(f));
   return lines.join('\n');
+}
+
+/** How many of one person's lines are given, the latest kept, so a long check-in is still one readable block. */
+export const THE_LINES_GIVEN = 60;
+
+/**
+ * EVERYTHING THEY SAID AND SENT, AS THE WRITER READS IT (Msingi round 5, R5-7). The picks above say what kind of thing a line is; this is
+ * the record they were picked from, so nothing a person said is lost to the pick. Read by the picture and, through the room, by the judgement.
+ */
+export function theirWholeRecord(f: Pick<PersonFacts, 'everythingTheySaid' | 'whatTheySent'>): string[] {
+  const lines: string[] = [];
+  const said = f.everythingTheySaid ?? [];
+  const given = said.slice(-THE_LINES_GIVEN);
+  if (given.length) {
+    lines.push(`  everything they said, oldest first, each with the day they said it${said.length > given.length ? ` (the latest ${given.length} of ${said.length})` : ''}:`);
+    for (const x of given) lines.push(`    ${x.day ? `on ${x.day}, ` : ''}"${x.text}"`);
+  }
+  for (const d of f.whatTheySent ?? []) {
+    lines.push(`  a document they sent${d.day ? ` on ${d.day}` : ''}, ${d.called}. ${d.reads.length ? `What it shows: ${d.reads.join(' ')}` : 'Nothing was read from it.'}`);
+  }
+  return lines;
 }
 
 /**

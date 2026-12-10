@@ -1,4 +1,6 @@
 import { withoutPressingOrAccusing, withOnePossessive } from './nothing-sent-presses-or-accuses';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
+/* Halden round 3, group 12: the expected fallback changed from the fixed closer "What else should I know?", which is gone, to the plain question about what they said. */
 
 /**
  * Brian Otieno's WhatsApp check-in, Muchemi & Co. (test), Tuesday 13 October, the turns as they were sent (messages test, fourth run).
@@ -18,7 +20,7 @@ describe("Brian's Tuesday check-in, as it is sent", () => {
 
   it('"what you cannot explain" and "For the record, what is preventing you from finding out" are not sent, and a plain question goes in their place', () => {
     const r = withoutPressingOrAccusing("Understood. The critical thing the record needs now is what happened that you cannot explain. For the record, what is preventing you from finding out how the reply was filed without Wanjiru's feedback being incorporated?", ['That is unusual. What in the situation makes it difficult to get that information?']);
-    expect(r.text).toBe('Understood. What else should I know?');
+    expect(r.text).toBe('Understood.');
     expect(r.text).not.toMatch(/cannot explain|preventing you|For the record/);
   });
 
@@ -50,7 +52,7 @@ describe('through the one step every reply is saved by', () => {
     expect(await save("That it was filed today moves it forward from being drafted. What part of Wanjiru's's feedback did you incorporate?")).not.toContain("Wanjiru's's");
     const pressed = await save("Understood. The critical thing the record needs now is what happened that you cannot explain. For the record, what is preventing you from finding out how the reply was filed without Wanjiru's feedback being incorporated?");
     expect(pressed).not.toMatch(/cannot explain|preventing you|For the record/);
-    expect(pressed).toMatch(/\?$/);
+    expect(pressed).toBe('Understood.');
     expect(await save('That is unusual. What in the situation makes it difficult to get that information?')).not.toContain('unusual');
   });
 });

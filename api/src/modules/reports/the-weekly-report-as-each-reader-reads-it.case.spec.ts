@@ -141,6 +141,20 @@ async function served(reader: any, scenario?: string) {
 }
 
 describe('what is kept when a check-in comes in', () => {
+  /* Msingi U5 and U6: the four depots read "0 of 4" in the week while the board counted three said live. A target counted from its items keeps the one count. */
+  it('keeps a target counted from its items at the one count every page reads, not the number stored on it', async () => {
+    const theOneCounter = require('../board/an-aim-is-counted-now');
+    const spy = jest.spyOn(theOneCounter, 'theAimsCountedNow').mockResolvedValue(new Map([['o-visits', { counts: 'items', count: 14 }]]));
+    try {
+      const c = aCheckIn('PROJECT_CHECK');
+      await c.svc.build('g1', AT);
+      const targets = c.stored().eachPerson.targets as any[];
+      expect(targets.find((t) => t.id === 'o-visits').count).toBe(14);
+      expect(targets.find((t) => t.id === 'o-spend').count).toBe(254000);
+      expect(spy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'g1' }), expect.any(Array), AT);
+    } finally { spy.mockRestore(); }
+  });
+
   it('keeps no name of anybody in the check-in, and reads no rating', async () => {
     const { stored, prisma } = await served(LEAD);
     const json = JSON.stringify(stored().eachPerson);
@@ -224,7 +238,8 @@ describe('the lead reads the whole week', () => {
     /* Hafsah, 2 November 2026: the lead reads the assessment's pattern layer, not stored patterns. */
     const { r } = await served(LEAD);
     expect(r.forNextWeek).toEqual([
-      { do: 'Decide whether a price range counts as a budget.', why: 'Aisha is waiting on you for it.', comesFrom: 'This comes from a blocker.' },
+      /* The wait it is about, so Today says it once beside the wait itself (round 8, group E). */
+      { do: 'Decide whether a price range counts as a budget.', why: 'Aisha is waiting on you for it.', comesFrom: 'This comes from a blocker.', aboutIds: ['d-1'] },
       { do: 'Decide whether to hire a second driver.', why: 'You wrote this down as still to decide.', comesFrom: 'Decision needed' },
     ]);
   });

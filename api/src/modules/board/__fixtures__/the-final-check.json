@@ -11240,6 +11240,7 @@
     "workItemId": null,
     "itemName": null,
     "readAs": "A payment",
+    "countsAs": "A payment",
     "countsAsProof": true,
     "shows": "QJK4TL2MX9 Confirmed.",
     "createdAt": "2026-10-12T11:01:18.221Z"

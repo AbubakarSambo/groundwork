@@ -40,12 +40,17 @@ describe('an invitation', () => {
       expect(src).toContain('inviteExpiryFrom()');
     }
   });
-  it('is warned about two days out and its lapse is told to the lead, each once', () => {
+  /* Changed 1 December 2026 (Halden round 3, group 11, R32): the lapse is no longer an email of its own for each invitation. It is one
+     line in the lead's morning, said once (the-direct-morning.ts, theInvitationsThatLapsed), and what she reads is checked in
+     the-risk-writer-reads-her-rules-and-the-date.spec.ts. */
+  it('is warned about two days out, and its lapse is one line in the lead\'s morning, each once', () => {
     expect(cron).toMatch(/@Cron\('0 7 \* \* \*', \{ timeZone: 'UTC' \}\)\s*async tellThemBeforeAnInviteLapses\(\)/);
     expect(cron).toContain('inviteExpiryWarnedAt: null');
-    expect(cron).toContain('inviteLapsedToldAt: null');
     expect(cron).toMatch(/sendInviteAboutToLapse\(p\.email, p\.ground\.label, this\.email\.buildInviteUrl\(p\.inviteToken!\), p\.id\)/);
-    expect(cron).toMatch(/sendInviteLapsed\(p\.ground\.initiator\.email/);
+    expect(cron).not.toMatch(/sendInviteLapsed/);
+    const morning = strip(readFileSync(join(__dirname, '..', 'engagement', 'the-direct-morning.ts'), 'utf8'));
+    expect(morning).toContain('inviteLapsedToldAt: null');
+    expect(morning).toContain('inviteLapsedToldAt: now');
   });
   it('and the preview route is throttled like every other public token route', () => {
     const controller = strip(readFileSync(join(__dirname, '..', 'participants', 'participants.controller.ts'), 'utf8'));

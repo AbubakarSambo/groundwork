@@ -1,3 +1,4 @@
+import { theSentencesAndTheSpacesOf } from '../../common/sentences';
 import { theShortNameOf } from './a-title-is-not-a-first-name';
 
 /**
@@ -69,7 +70,7 @@ export function aNameSaidAgainInOneSentence(text: string, names: Iterable<string
   const people = [...new Set([...names].map((n) => (n ?? '').trim()).filter((n) => n.length > 1))].sort((a, b) => b.length - a.length);
   if (!people.length) return text;
   const formsOf = (full: string) => [...new Set([full, theShortNameOf(full)].filter(Boolean))].sort((a, b) => b.length - a.length).map(escapeRe).join('|');
-  return text.split(/(?<=[.!?])(\s+)/).map((sentence) => {
+  return theSentencesAndTheSpacesOf(text).map((sentence) => {
     for (const full of people) {
       const forms = formsOf(full);
       /*

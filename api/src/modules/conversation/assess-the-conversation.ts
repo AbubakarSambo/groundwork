@@ -20,11 +20,12 @@ import { everybodyMayOpen } from './a-private-documents-numbers-stay-with-it';
 import { GroundworkEvents, type AssessmentReadyEvent } from '../../common/events';
 import {
   ASSESSMENT_PROMPT_KEY, THE_ASSESSMENT_PROMPT, theAssessmentSchemaFor, THE_ASSESSMENT_KIND, THE_ASSESSMENT_VERSION,
-  theFilesPromptVersion, theMaterialAsText, theUnmatchedAsText, thePartsFrom, theUnmatched, withTheSecondRead, withWhatIsLeftKeptWhole, withWhatIsAboutTheLeadSetAside, withWhomEachItemIsAbout, theTwoPartsOfSetup,
-  theItemsToCompareAgainst, thePreviousWithItsCorrections, theAssessmentIn, theColumnWith,
-  type AMessage, type HowItEnded, type TheAssessment, type TheMaterial, type TheReadParts,
+  theFilesPromptVersion, theMaterialAsText, theUnmatchedAsText, thePartsFrom, theUnmatched, withTheSecondRead, withWhatIsLeftKeptWhole, withTheOtherLineOnEachClaim, withWhatIsAboutTheLeadSetAside, withWhomEachItemIsAbout, theTwoPartsOfSetup,
+  theItemsToCompareAgainst, thePreviousWithItsCorrections, theAssessmentIn, theColumnWith, whenItWasSaid,
+  type AMessage, type AnotherPersonsLine, type HowItEnded, type TheAssessment, type TheMaterial, type TheReadParts,
 } from './the-assessment';
 import { oneOfEach } from './what-happened-to-what-they-said';
+import { mayReadTheLine, EVERYBODY } from './who-may-read-a-line';
 import { theRecordAcrossTime, theLeadsViewOf, type AnAssessmentSeen } from '../patterns/patterns-across-the-assessments';
 import { theInterventionsAfter, type AnIntervention } from '../patterns/the-next-step-for-each-pattern';
 import { theIdReadBack, theLeadsMarksOn } from '../patterns/what-the-record-shows-the-lead';
@@ -70,9 +71,9 @@ export async function theAssessmentOf(prisma: any, checkInId: string): Promise<T
  * nobody answered holds nothing to compare against, so "last time" is the last conversation they had, and a missed Thursday between
  * two answered Mondays no longer breaks the run that patterns and next steps are counted across.
  */
-async function theirEarlierAssessments(prisma: any, participantId: string, beforeSession: number): Promise<AnAssessmentSeen[]> {
+async function theirEarlierAssessments(prisma: any, participantId: string, beforeSession?: number): Promise<AnAssessmentSeen[]> {
   const rows = ((await prisma.checkIn.findMany({
-    where: { participantId, sessionNumber: { lt: beforeSession } },
+    where: { participantId, ...(beforeSession != null ? { sessionNumber: { lt: beforeSession } } : {}) },
     orderBy: { sessionNumber: 'asc' },
     select: { id: true, sessionNumber: true, completedAt: true, sessionReport: true },
   }).catch(() => [])) ?? []) as any[];
@@ -134,9 +135,13 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     const priorities = (((await deps.prisma.groundObjective?.findMany?.({ where: { groundId: row.groundId }, select: { name: true, ownerParticipantId: true } })?.catch?.(() => [])) ?? []) as any[])
       .filter((o) => !o.ownerParticipantId || o.ownerParticipantId === row.participantId)
       .map((o) => String(o.name ?? '').trim()).filter(Boolean);
-    /* Their promises open on the record from before this conversation began: the read says what happened to each, and the settling reads that. */
+    /*
+     * Their promises still open on the record: the read says what happened to each, and the settling reads that. Every open one, a promise
+     * written from earlier words of this same session included (Msingi round 2, M18): a finished session takes words again in its period, so
+     * Imani's "486 of 486, file attached" on Friday is read again with the promise of the count she made on Monday, and delivers it.
+     */
     const openPromises = (((await deps.prisma.groundCommitment?.findMany?.({
-      where: { groundId: row.groundId, participantId: row.participantId, status: 'UNKNOWN', createdAt: { lt: row.startedAt ?? how.closedAt } },
+      where: { groundId: row.groundId, participantId: row.participantId, status: 'UNKNOWN' },
       select: { id: true, text: true, whenSaid: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 20,
     })?.catch?.(() => [])) ?? []) as any[]).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), whenSaid: c.whenSaid ?? null, saidOn: isoOf(c.createdAt)?.slice(0, 10) ?? null })).filter((c) => c.text);
     /*
@@ -156,6 +161,40 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
           .filter((d) => everybodyMayOpen(d, deps.contextEnabled !== false) && String(d.content ?? '').trim()))
           .map((d) => ({ name: String(d.fileName ?? 'A document'), content: d.says.trim() }))
       : [];
+    /*
+     * WHAT THE OTHERS IN THIS CHECK-IN HAVE SAID, so a claim is weighed against the record and not against this person's words alone
+     * (Msingi rounds 5 to 7, R5-13). Tobi's "Kisumu live 9 Nov" was counted as unproven work though Lerato said Kisumu is running; Lerato's
+     * "count done and loaded" stood though Imani was still waiting on her for the count file. As everybody in the check-in may read them.
+     */
+    const ground = ((await deps.prisma.ground?.findUnique?.({ where: { id: row.groundId }, select: { whoSeesTargets: true } })?.catch?.(() => null)) ?? null) as any;
+    const othersOnTheRecord: AnotherPersonsLine[] = ((((await deps.prisma.recordEntry?.findMany?.({
+      where: { disputedAt: null, participantId: { not: row.participantId }, participant: { groundId: row.groundId, leftAt: null } },
+      orderBy: { createdAt: 'asc' },
+      take: 120,
+      select: { text: true, type: true, standing: true, aboutParticipantId: true, participantId: true, checkInId: true, createdAt: true, saidWordForWord: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+    })?.catch?.(() => [])) ?? []) as any[])
+      .filter((r) => mayReadTheLine(r, EVERYBODY, ground?.whoSeesTargets ?? null) && String(r.text ?? '').trim())
+      .map((r, i) => ({ id: `o${i + 1}`, who: fullName(r.participant?.user, r.participant?.nameGiven), on: isoOf(r.createdAt)?.slice(0, 10) ?? null, words: String(r.text).trim(), saidWordForWord: r.saidWordForWord === true, participantId: r.participantId, checkInId: r.checkInId ?? null })));
+    /*
+     * AND WHAT THEY SENT (Msingi round 8, R8-6). Imani was told five times that nothing on the record backs what she said, though Kito's
+     * inspection report holds the county certificate for the destruction she reported and Lerato's recount gives her figure. A claim is
+     * backed by the record, not only by a file of the person's own: so the documents somebody else in the check-in shared with everybody are
+     * read beside their lines, and the model judges whether one bears the claim out. Never a document only its sender or the lead may open.
+     */
+    const theirDocuments = theDocumentsInOneRead((((await deps.prisma.groundDocument?.findMany?.({
+      where: { groundId: row.groundId, isConversation: false, participantId: { not: row.participantId } },
+      orderBy: { createdAt: 'asc' },
+      take: 20,
+      select: { fileName: true, content: true, visibility: true, participantId: true, createdAt: true, ...WITH_ITS_READING, participant: { select: { leftAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+    })?.catch?.(() => [])) ?? []) as any[])
+      .filter((d) => d.participantId && !d.participant?.leftAt && everybodyMayOpen(d, deps.contextEnabled !== false) && String(d.content ?? '').trim()), 8_000);
+    for (const d of theirDocuments) {
+      othersOnTheRecord.push({ id: `o${othersOnTheRecord.length + 1}`, who: fullName(d.participant?.user, d.participant?.nameGiven), on: isoOf(d.createdAt)?.slice(0, 10) ?? null, words: `sent "${String(d.fileName ?? 'a document')}", which says: ${d.says.replace(/\s+/g, ' ').trim()}`, saidWordForWord: false, participantId: d.participantId, checkInId: null });
+    }
+    /* The one coaching step put to them and not yet finished, so what they say became of it is read from their words (group H). */
+    const coaching = await deps.prisma.coachingState?.findUnique?.({ where: { participantId: row.participantId }, select: { currentStep: true, history: true } })?.catch?.(() => null);
+    const raised = Array.isArray(coaching?.history) ? (coaching.history as any[])[coaching.history.length - 1] : null;
+    const theirStep = coaching?.currentStep && raised?.step === coaching.currentStep && raised?.outcome == null && raised?.raisedAtSession != null ? String(coaching.currentStep) : null;
     /* The same promise written twice is put once; what is read about it settles both rows. */
     const openOnce = oneOfEach(openPromises);
     const material: TheMaterial = {
@@ -168,6 +207,8 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
       },
       previous: previous ? { checkInId: previous.checkInId, on: previous.on, items: theItemsToCompareAgainst(previous.assessment) } : null,
       openPromises: openOnce,
+      othersOnTheRecord,
+      theirStep,
     };
 
     /* Which instructions run: a stored version wins over the file, as with every prompt, and the one that ran is recorded. */
@@ -201,7 +242,7 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
         }
       }
       keptWhole = unmatched.length;
-      parts = withWhatIsLeftKeptWhole(parts, unmatched, said);
+      parts = withTheOtherLineOnEachClaim(withWhatIsLeftKeptWhole(parts, unmatched, said), othersOnTheRecord);
     }
     /* A complaint about the lead, and all read from the same messages, leaves every section before anything reads them. */
     const setAside = withWhatIsAboutTheLeadSetAside(isTheLead ? withWhomEachItemIsAbout(parts, await theTeamByName(deps.prisma, row.groundId, row.participantId)) : parts);
@@ -244,6 +285,8 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     assessment.interventions = theInterventionsAfter(carried, patterns.filter((p) => !wrong.has(p.key)), { checkInId, sessionNumber: row.sessionNumber });
 
     await deps.prisma.checkIn.update({ where: { id: checkInId }, data: { sessionReport: theColumnWith(assessment, row.sessionReport) as any } });
+    /* What this person said is weighed against the others' claims now, in this same read, not only at their next check-in. */
+    await theirClaimsWeighedAgain(deps.prisma, assessment, othersOnTheRecord).catch((err: any) => log.warn(`Weighing the others' claims after ${checkInId} failed: ${err?.message ?? err}`));
     /* A correction of an earlier item is kept on that item, as its history (once fixed, it stays fixed). */
     if (previous) {
       const corrected = thePreviousWithItsCorrections(previous.assessment, assessment.corrections, checkInId, readyAt);
@@ -302,6 +345,43 @@ async function herFirstCheckIn(prisma: any, checkInId: string, messages: AMessag
  */
 export function theAssessmentIsReady(deps: Pick<AssessmentDeps, 'events'>, e: AssessmentReadyEvent): void {
   deps.events?.emit(GroundworkEvents.ASSESSMENT_READY, e satisfies AssessmentReadyEvent);
+}
+
+/**
+ * THE WEIGHING FOLLOWS THE NEW LINE (Msingi round 7; group H follow-up, 6 December 2026). Lerato said on 9 November that the Kisumu count
+ * was done; Imani said on 11 November that she was still waiting on Lerato for the count file. Lerato's claim was weighed only when Lerato
+ * was read, before Imani spoke, so it stood unweighed until Lerato spoke again. Imani's read is given Lerato's line too, and her own claim
+ * is weighed against it (`theRecord`, `otherLine`); two lines that agree or go against each other do so both ways round, so the same mark
+ * is put on Lerato's claim here, with Imani's words, and Lerato's record across time is read again from her own assessments. No second
+ * read and no second list: it is the one read of the person who has just spoken. Only words everybody in the check-in may read are put on
+ * somebody else's claim.
+ */
+async function theirClaimsWeighedAgain(prisma: any, a: TheAssessment, others: AnotherPersonsLine[]): Promise<void> {
+  const sq = (t: unknown) => String(t ?? '').toLowerCase().replace(/[\s.!?]+$/, '').replace(/\s+/g, ' ').trim();
+  const touched = new Set<string>();
+  for (const w of a.claims ?? []) {
+    const line = w.otherLine as { who?: string; words?: string } | undefined;
+    const o = line && others.find((x) => x.who === line.who && x.words === line.words);
+    if (!o?.checkInId || !o.participantId || w.whoMaySee !== 'the people in this check-in' || (w.theRecord !== 'agrees' && w.theRecord !== 'says otherwise')) continue;
+    const row = await prisma.checkIn.findUnique({ where: { id: o.checkInId }, select: { sessionReport: true } }).catch(() => null);
+    const theirs = theAssessmentIn(row?.sessionReport);
+    const claim = (theirs?.claims ?? []).find((c) => sq(c.words) && (sq(o.words).includes(sq(c.words)) || sq(c.words).includes(sq(o.words))));
+    if (!theirs || !claim) continue;
+    claim.theRecord = w.theRecord;
+    claim.otherLine = { who: a.about.who, on: (whenItWasSaid(a, w, null) ?? a.about.endedAt)?.slice(0, 10) ?? null, words: w.words, saidWordForWord: w.saidWordForWord === true };
+    await prisma.checkIn.update({ where: { id: o.checkInId }, data: { sessionReport: theirs as any } });
+    touched.add(o.participantId);
+  }
+  /* Their record across time, read again from their own assessments, kept on the newest as always. */
+  for (const participantId of touched) {
+    const seen = await theirEarlierAssessments(prisma, participantId);
+    const newest = seen[seen.length - 1];
+    if (!newest) continue;
+    const leadsView = newest.assessment.about?.isTheLead ? null : await theLeadsSetupViewOf(prisma, a.about.groundId, newest.assessment.about?.who ?? '');
+    const row = await prisma.checkIn.findUnique({ where: { id: newest.checkInId }, select: { sessionReport: true } }).catch(() => null);
+    const stored = theAssessmentIn(row?.sessionReport);
+    if (stored) await prisma.checkIn.update({ where: { id: newest.checkInId }, data: { sessionReport: { ...stored, acrossTime: theRecordAcrossTime(participantId, seen, leadsView) } as any } });
+  }
 }
 
 /**

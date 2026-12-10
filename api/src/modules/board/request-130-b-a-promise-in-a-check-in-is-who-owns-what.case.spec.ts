@@ -20,10 +20,16 @@ describe('request 130 (b): a promise made in a check-in is in "Who owns what"', 
   it.each([
     ['Rukia, who runs it', RUKIA_RUNS_IT],
     ['Grace, the admin who set it up', GRACE_SET_IT_UP],
-    ['Juma, an admin who only reads', JUMA_READS],
   ])('%s reads Neema\'s promise in her words, after her name', async (_who, reader) => {
     const b = await boardAs(withPhoto(), reader[0], reader[1]);
     expect(texts(rowOf(b, 'p-neema'))).toContain('Neema Achieng said, "I will send a photo of the delivery sheets on Friday."');
+  });
+
+  /* Changed (round 8): Hafsah's decision of 22 November 2026 (d93923d06). Juma is an admin outside the check-in, so a person's own line
+     under "Who owns what" is not served to him. This used to pin that he read Neema's words. */
+  it('Juma, an admin who only reads, is not served Neema\'s words', async () => {
+    const b = await boardAs(withPhoto(), JUMA_READS[0], JUMA_READS[1]);
+    expect(JSON.stringify(b.whoOwnsWhat ?? [])).not.toContain('delivery sheets');
   });
 
   it('Neema reads it as hers', async () => {
@@ -52,7 +58,8 @@ describe('request 130 (b): a promise made in a check-in is in "Who owns what"', 
 
   it('Amani\'s promise stored in other words than her record line is one line, not two', async () => {
     const commitments = REVIEW_5_COMMITMENTS.map((c: any) => (c.id === 'k-amani' ? { ...c, text: 'Deliver the Tuskys cookers on 9 October.', saidWordForWord: false } : c));
-    for (const reader of [RUKIA_RUNS_IT, GRACE_SET_IT_UP, JUMA_READS]) {
+    /* Juma, an admin outside the check-in, is not served the line at all (Hafsah, 22 November 2026). */
+    for (const reader of [RUKIA_RUNS_IT, GRACE_SET_IT_UP]) {
       const b = await boardAs(review5({ commitments } as any), reader[0], reader[1]);
       const row = texts(rowOf(b, 'p-amani'));
       expect(row.filter((t: string) => /Tuskys cookers|has made a commitment here/.test(t))).toEqual(['Amani Wekesa said, "I will deliver the Tuskys cookers on 9 October."']);

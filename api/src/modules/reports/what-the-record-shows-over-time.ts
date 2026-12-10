@@ -36,6 +36,8 @@ import { anArticleSaidMidSentence } from '../board/a-holder-in-their-own-words';
 import { oldWordingPutPlain } from './a-stored-sentence-reads-right';
 
 export interface ACommitmentOverTime {
+  /** The promise's own row (GroundCommitment.id), so a read when it is served can find what was said of it since (overTimeAsServed). */
+  id?: string | null;
   participantId: string | null;
   who: string;
   what: string;
@@ -142,6 +144,7 @@ export const NOTHING_OF_THIS_KIND = {
  * ---------------------------------------------------------------------------------------------- */
 
 export interface ACommitmentRow {
+  id?: string | null;
   participantId: string | null;
   text: string;
   whenSaid: string | null;
@@ -168,6 +171,7 @@ export function commitmentsOverTime(
     const stated = c.statedInSession ?? null;
     const who = labelOf(c.participantId);
     const row = {
+      id: c.id ?? null,
       participantId: c.participantId,
       who,
       what: c.text,
@@ -377,7 +381,8 @@ export function aCommitmentSaid(
   } else {
     const outcome = status === 'DONE' ? 'done' : status === 'NOT_DONE' ? 'not done' : status === 'DROPPED' ? 'dropped' : status.toLowerCase().replace(/_/g, ' ');
     const by = String(c.settledBy ?? '').toUpperCase();
-    if (by === 'PROVEN' && status === 'DONE') out.push(`A document ${mid} added shows it was done.`);
+    /* Not "a document they added": proof anybody sent closes a promise (Halden round 3, group 8), so the record does not say whose it was. */
+    if (by === 'PROVEN' && status === 'DONE') out.push('A document on record shows it was done.');
     else if (by === 'CONFIRMED' && status === 'DONE') out.push(`The colleague who received it confirmed that it was done.`);
     else if (by === 'SAID') out.push(`${who} said later that it was ${outcome}.`);
     else out.push(`It is marked ${outcome}, and the record does not say who marked it.`);
@@ -951,7 +956,16 @@ export function overTimeAsServed(
    * Tunde read "It has been open for 2 sessions" here and "It has been open for 1 session" in the work plan, about
    * the same commitment. The board passes its own count, the one the work plan uses.
    */
-  opts: { sessionsSoFar?: number | null; meetingsOnRecord?: boolean; /** The one count (grounds/this-sessions-count.ts), so the line about who has not answered is the board's own number and never the one stored with the report. */ answered?: number | null; ofPeople?: number | null } = {},
+  opts: {
+    sessionsSoFar?: number | null; meetingsOnRecord?: boolean; /** The one count (grounds/this-sessions-count.ts), so the line about who has not answered is the board's own number and never the one stored with the report. */ answered?: number | null; ofPeople?: number | null;
+    /*
+     * WHAT WAS SAID OF EACH OPEN PROMISE SINCE, BY THE PROMISE'S ID, READ WHEN IT IS SERVED (Msingi round 8, U-C). The board's "What people
+     * said they would do" read "It has been open for 3 check-ins, and nobody has said whether it happened" about Imani's runs while the
+     * work plan beside it quoted her 0.8 percent: this read was never handed the line kept on the promise (`saidSinceEntryId`). The caller
+     * hands the same line the work plan reads, said for this reader.
+     */
+    saidHappened?: ReadonlyMap<string, { who: string; day: string | null; words: string | null }>;
+  } = {},
 ): WhatTheRecordShowsOverTime | null {
   if (!it) return null;
   /*
@@ -971,7 +985,7 @@ export function overTimeAsServed(
   const sessionsSoFar = opts.sessionsSoFar && opts.sessionsSoFar > 0 ? opts.sessionsSoFar : (it.sessions ?? 0);
   /* The sentence is rebuilt from the row, so a report stored before it was rewritten reads it too. */
   const commitments = (it.commitments ?? []).map((c) => (c && typeof c.what === 'string' && typeof c.who === 'string' && typeof c.theySaidIt === 'boolean'
-    ? { ...c, say: aCommitmentSaid({ ...c, restatedIn: c.restatedIn ?? [] }, sessionsSoFar) }
+    ? { ...c, say: aCommitmentSaid({ ...c, restatedIn: c.restatedIn ?? [], saidHappened: (c.id && opts.saidHappened?.get(c.id)) || null }, sessionsSoFar) }
     : c));
   /*
    * AND WHAT IS STILL OPEN IS BUILT FROM THE SAME ROWS, as it was when the report was written: what

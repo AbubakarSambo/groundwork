@@ -3,8 +3,8 @@ import { PartyType } from '@prisma/client';
 /**
  * THE LEAD CHECKS IN WHEN THEY CHOOSE (decision 133, change 5).
  *
- * The lead does their first check-in straight after setup, in the same conversation. After that
- * their check-ins are optional: they get no participant reminders (only the daily nudge, which
+ * Setting a check-in up is its brief, not the lead's first check-in (Hafsah, 30 November 2026, decision 1 of
+ * fix-plan-round-2): the lead checks in only when they ask to (check-in-yourself.ts). Their check-ins are optional: they get no participant reminders (only the daily nudge, which
  * never asks them to check in), no session is made for them on the schedule, and they count in a
  * session's numbers only when they check in that session. A session they skip is never counted as
  * missed, late or overdue, on any board, count or message.

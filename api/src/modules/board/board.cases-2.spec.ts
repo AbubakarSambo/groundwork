@@ -39,9 +39,6 @@ describe('board-setup-admin', () => {
 describe('drop-access-a-blocker-line-reads-as-a-sentence', () => {
   require('./drop-access-a-blocker-line-reads-as-a-sentence.case.spec');
 });
-describe('function-detection-precision', () => {
-  require('./function-detection-precision.case.spec');
-});
 describe('her-full-report-is-ready-in-a-moment', () => {
   require('./her-full-report-is-ready-in-a-moment.case.spec');
 });

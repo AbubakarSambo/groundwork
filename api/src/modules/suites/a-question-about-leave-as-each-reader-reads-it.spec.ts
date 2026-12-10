@@ -132,7 +132,7 @@ describe('Aisha, who asked for the leave', () => {
     const mine = await svc.mine(as('u-aisha'), TODAY);
     expect(mine.requests[0]).toMatchObject({
       where: 'Your leave from Monday 12 October to Friday 16 October is waiting for Wairimu.',
-      questions: ['Wairimu asked you on 5 October, “Who will cover the Project X milestone?”', 'You have not answered yet. You can answer it here or in Ask Groundwork.'],
+      questions: ['Wairimu asked you on 5 October, “Who will cover the Project X milestone?”', 'You have not answered yet. You can answer it here or in your assistant.'],
       questionWaiting: { question: QUESTION, askedBy: 'Wairimu' },
       declinedBecause: null,
     });

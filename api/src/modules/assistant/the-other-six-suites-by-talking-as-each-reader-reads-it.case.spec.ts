@@ -124,7 +124,9 @@ describe('a check-in set up from one sentence (chat is king, step 2), the same o
     expect(said).toBe('To open it, I still need to know what you want updates on, who should be in it and how often they should check in.');
     expect(said).not.toContain('Nia Chebet');
     expect(l.created[0].kind).toBe('check_in_setup');
-    expect(l.created[0].payload.people).toEqual([]);
+    /* Changed 2 December 2026: since round 3, group 6 one set-up holds several new check-ins and changes (newOnes, changes); nobody is taken in any. */
+    expect((l.created[0].payload.newOnes ?? []).flatMap((n: any) => n.people ?? [])).toEqual([]);
+    expect(l.created[0].payload.changes ?? []).toEqual([]);
   });
 
   it('is the same on WhatsApp: the same people are named and the same yes is waited for', async () => {

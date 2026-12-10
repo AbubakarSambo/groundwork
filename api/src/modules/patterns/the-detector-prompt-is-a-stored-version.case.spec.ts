@@ -73,7 +73,8 @@ describe('the sharper detector prompt (decision 124, item 3)', () => {
 
   it('asks for the quote in the schema ahead of the observation, but does not require it, so the earlier stored version still works', () => {
     const item: any = (PATTERN_DETECTION_SCHEMA as any).input_schema.properties.detections.items;
-    expect(Object.keys(item.properties)).toEqual(['code', 'quote', 'observation']);
+    /* And the cause they stated, after it (Halden round 3, group 13), in the schema so no stored prompt can leave it out. */
+    expect(Object.keys(item.properties)).toEqual(['code', 'quote', 'observation', 'statedCause', 'causeOutsideTheirControl']);
     expect(item.required).toEqual(['code', 'observation']);
   });
 });

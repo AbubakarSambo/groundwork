@@ -7,10 +7,10 @@ import { cleanText } from '../reports/what-the-record-actually-holds';
 import { dedupeDependencies } from './reads';
 import { aWaitSomebodyElseChases } from './a-wait-somebody-else-chases';
 import { notABlockerTheyRaised } from './not-a-blocker-they-raised';
-import { whatTheyTriedFirst } from './what-they-tried-first';
 import { intoSentences } from '../conversation/nothing-invented-reaches-them';
 import { saidWhatTheyTried } from '../grounds/a-wait-is-the-speakers-account';
 import { theCheckInsCounted, theFirstAnswerIn, type ASessionToCount } from './a-day-they-checked-in';
+import { CHECK_INS_BEFORE_A_PATTERN } from '../patterns/patterns-across-the-assessments';
 
 /**
  * A RECORD FOR EACH PERSON, KEPT FROM THE RECORD (Groundwork does the managing, part 1; Hafsah, 21 October 2026: "The lead relies on
@@ -29,7 +29,9 @@ import { theCheckInsCounted, theFirstAnswerIn, type ASessionToCount } from './a-
  *  - FOCUS, on a sales check-in. Which of their open deals the record shows can buy (the deal's own need, decision maker or a quote
  *    accepted) and which cannot buy now (the deal's own facts: no budget, waiting until later, or the customer said no), and the
  *    check-ins they talked about each in, after that fact was on record.
- *  - OWNERSHIP. Each blocker they raised, and whether they said what they had tried first (the same reading as My work).
+ *  - WHAT HELD THEM UP. Each blocker they raised, and what they said they had tried on it, in their own words where they said it. Whether
+ *    that says anything about how they work is layer 2's to say (patterns/patterns-across-the-assessments.ts, the one owner of what is
+ *    said about a person's behaviour), never this record's: silence about what was tried is never a finding there.
  *  - CHECK-IN QUALITY. Each check-in that was due: answered, on time, and specific (the same reading as My work).
  * Every entry carries its evidence: their own words, the day, the session and the ids behind it. Nothing is a score and nothing is a
  * label on the person: the words say what happened, and the coaching says what would change it.
@@ -66,7 +68,7 @@ export interface AnItemOfTheirs {
   mpesaCode?: string | null;
   fields?: Record<string, string> | null;
   /** Proof filed on the item, each with what it was read as. */
-  evidence?: { id: string; readAs: string; countsAsProof: boolean }[];
+  evidence?: { id: string; readAs: string; countsAs?: string | null; countsAsProof: boolean }[];
   /** Other names the item answers to: a fee note's client ("Baraka Hardware" for FN-006). */
   alsoCalled?: string[];
 }
@@ -133,11 +135,14 @@ export interface ThePersonsInputs {
   namesHere?: string[][];
   /** This person runs the check-in. */
   runsIt?: boolean;
+  /** THE CLAIMS LAYER 2 SETTLES (patterns-across-the-assessments.ts, `acrossTime.settled`), by check-in and in their words: the one owner
+   *  of whether something anywhere on the record (a document, another person's line) backs what they said. */
+  settled?: { checkInId: string; words: string }[];
 }
 
 /* ------------------------------------------------------------------------------------------------ the entries */
 
-export type AProofKind = 'a document they added' | 'a reference they typed' | 'a colleague confirmed it' | 'a payment record' | 'a signed order' | 'proof filed on it' | 'an M-Pesa code' | 'nothing';
+export type AProofKind = 'a document they added' | 'a reference they typed' | 'a colleague confirmed it' | 'a payment record' | 'a signed order' | 'proof filed on it' | 'an M-Pesa code' | 'the record bears it out' | 'nothing';
 
 export interface AClaim {
   lineId: string;
@@ -209,10 +214,8 @@ export interface ABlocker {
   sessionNumber: number | null;
   what: string;
   on: string;
-  triedFirst: boolean;
+  /** What they said they had tried on it, in their own words, where they said something was tried. */
   tried: string | null;
-  /** The day they said what they tried, from the line it is in, where that is another day than the blocker (final check, item 18). */
-  triedOn?: string | null;
   cleared: boolean;
 }
 
@@ -251,7 +254,6 @@ export interface TheSummary {
   dealsThatCanBuy: number;
   dealsThatCannotBuyNow: number;
   blockersRaised: number;
-  blockersTriedFirst: number;
   checkInsDue: number;
   checkInsDone: number;
   checkInsOnTime: number;
@@ -443,6 +445,7 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
   };
 
   /* SAID AND PROVED */
+  const settled = new Set((input.settled ?? []).map((c) => `${c.checkInId}\u0000${c.words}`));
   const claims: AClaim[] = [];
   for (const l of lines) {
     if (String(l.type).toUpperCase() !== 'PROGRESS') continue;
@@ -474,8 +477,8 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
       proof = item.paid ? (near ? 'an M-Pesa code' : 'a payment record') : 'a signed order';
       proofSays = item.paid ? (near ? `The M-Pesa code ${near}` : 'A payment record') : 'A signed order';
       proofIds.push(item.id);
-    } else if (item && (item.evidence ?? []).some((e) => e.countsAsProof && (kind === 'sale' || /payment/i.test(e.readAs)))) {
-      const e = (item.evidence ?? []).find((x) => x.countsAsProof && (kind === 'sale' || /payment/i.test(x.readAs)))!;
+    } else if (item && (item.evidence ?? []).some((e) => e.countsAsProof && (kind === 'sale' || e.countsAs === 'A payment'))) {
+      const e = (item.evidence ?? []).find((x) => x.countsAsProof && (kind === 'sale' || x.countsAs === 'A payment'))!;
       proof = 'proof filed on it'; proofSays = e.readAs; proofIds.push(e.id);
     } else if (typedCode && kind === 'sale' || typedCode && kind === 'payment') {
       /* The code typed in the same line as the sale is what shows it (polish round 2: Joseph's Juja Hardware line carried TGH5K2M9QX, and read "Nothing on file shows it"). */
@@ -501,6 +504,14 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
           && (() => { const w = t(whenTheySaidIt(x, [])); return w > saidAt && w < at; })());
       });
       if (answered) { proof = 'an M-Pesa code'; proofSays = `The M-Pesa code ${answered.code}`; }
+    }
+    /*
+     * WHAT LAYER 2 SAYS THE RECORD BACKS (Msingi round 8, group B). Where nothing filed with the line shows it, whether anything else on the
+     * record does (a document somebody sent, another person's line that bears it out) is layer 2's to say, judged from the record and the
+     * words, and this reads it rather than keeping a judgement of its own.
+     */
+    if (proof === 'nothing' && l.checkInId && settled.has(`${l.checkInId}\u0000${cleanText(l.text)}`)) {
+      proof = 'the record bears it out'; proofSays = 'Another line or document on the record';
     }
     /*
      * A WEEKLY COUNT IS NOT A SALE NOBODY CAN SHOW (fix plan 17 November, group 3). "I sold 5 this week" names no deal, so there is nothing
@@ -640,28 +651,27 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
     /* A customer's own budget or approval, asking for a view, or waiting for a check-in is not a blocker they raised (final check, item 2). */
     .filter((d) => !notABlockerTheyRaised(d as any, { sales: input.sales, namesHere: input.namesHere, theLeadOnHerTeam: input.runsIt })) as any[]) as ABlockerOfTheirs[];
   /*
-   * DATES AND QUOTES FROM THE SAME LINE (final real-model check, item 18). Two waits said as one keep the fuller words, and those words are
-   * dated by the row that holds them, not by the first row ("On Monday 12 October Mercy raised a blocker, waiting for ideas ..." was said
-   * on Tuesday). What they said they tried is dated by the turn of theirs that holds those words: Brian's "I did follow up yesterday" was
-   * said on Wednesday about a blocker raised on Monday.
+   * THE WORDS ARE DATED BY THE ROW THAT HOLDS THEM (final real-model check, item 18). Two waits said as one keep the fuller words, and those
+   * words are dated by the row that holds them, not by the first row ("On Monday 12 October Mercy raised a blocker, waiting for ideas ..."
+   * was said on Tuesday).
+   *
+   * WHAT THEY TRIED IS A FACT, NOT A JUDGEMENT (Msingi round 8, R8-6). The record kept its own word-matched reading of whether something was
+   * "tried first", and coached Imani "Try one thing before you raise a blocker" for waiting on a colleague's count file, though layer 2, the
+   * one owner of what is said about a person's behaviour, never counts silence about what was tried against anybody. What they said they
+   * tried is kept in their words; what it says about them is layer 2's.
    */
   const theRowOfTheWords = (d: ABlockerOfTheirs) => input.blockers
     .filter((x) => x.fromParticipantId === d.fromParticipantId && String(x.what ?? '').trim() === String(d.what ?? '').trim())
     .sort((a, b) => t(a.createdAt) - t(b.createdAt))[0] ?? d;
   const blockers: ABlocker[] = raised.map((d) => {
     const at = theRowOfTheWords(d).createdAt;
-    /* What they tried on it, or on their own wait for the same thing, and whether by the day they raised it (what-they-tried-first.ts). */
-    const how = whatTheyTriedFirst({ ...d, createdAt: at }, input.blockers as any, (input.theirTurns ?? []).map((x) => ({ content: x.content, at: x.at })), zone);
-    const triedOn = how.triedAt ? dayIn(how.triedAt, zone) : null;
     return {
       dependencyId: d.id,
       sessionNumber: sessionAt(at),
       what: asTheySaidIt(d.what),
       on: dayIn(at, zone),
-      /* "I haven't done anything about that yet" is not something tried; and something tried after it was raised was not tried first. */
-      triedFirst: how.first,
-      tried: how.tried,
-      triedOn: triedOn && triedOn !== dayIn(at, zone) ? triedOn : null,
+      /* "I haven't done anything about that yet" is not something tried. */
+      tried: saidWhatTheyTried(d.triedSaid) ? String(d.triedSaid).trim() : null,
       cleared: String(d.status ?? '').toUpperCase() === 'CLEARED',
     };
   });
@@ -710,7 +720,6 @@ export function theSummaryOf(r: Omit<ThePersonsRecord, 'summary'>): TheSummary {
     dealsThatCanBuy: focus.filter((f) => f.canBuy === 'yes').length,
     dealsThatCannotBuyNow: focus.filter((f) => f.canBuy === 'not now').length,
     blockersRaised: blockers.length,
-    blockersTriedFirst: blockers.filter((b) => b.triedFirst).length,
     checkInsDue: checkIns.length,
     checkInsDone: checkIns.filter((c) => c.done).length,
     checkInsOnTime: checkIns.filter((c) => c.onTime).length,
@@ -738,7 +747,11 @@ export function theRecordForOneSession(r: ThePersonsRecord, sessionNumber: numbe
 
 /* ------------------------------------------------------------------------------------------------ coaching, and whether it worked */
 
-export type AThingToCoach = 'proof' | 'changes' | 'promises' | 'blockers' | 'focus' | 'check-ins';
+/* NOT BLOCKERS (Msingi round 8, R8-6). "Try one thing before you raise a blocker" was chosen from this record's own word-matched reading of
+   what was tried first, and Imani, waiting on a colleague's count file, was coached on it. Layer 2 owns what is said about a person's
+   behaviour and never counts silence about what was tried against them, so it is not a thing this record coaches. */
+export const THE_THINGS_TO_COACH = ['proof', 'changes', 'promises', 'focus', 'check-ins'] as const;
+export type AThingToCoach = (typeof THE_THINGS_TO_COACH)[number];
 
 export interface ACoaching {
   about: AThingToCoach;
@@ -774,10 +787,6 @@ export function howItWent(r: ThePersonsRecord, about: AThingToCoach, which: (ses
       const ps = r.promises.filter((p) => p.outcome !== 'open' && which(p.sessionNumber));
       return share(ps.filter((p) => p.outcome === 'kept on time').length, ps.length);
     }
-    case 'blockers': {
-      const bs = r.blockers.filter((b) => which(b.sessionNumber));
-      return share(bs.filter((b) => b.triedFirst).length, bs.length);
-    }
     case 'focus': {
       const sessions = r.checkIns.filter((c) => c.done && which(c.sessionNumber));
       const onNotNow = new Set(r.focus.filter((f) => f.canBuy === 'not now').flatMap((f) => f.sessions));
@@ -794,24 +803,37 @@ export function howItWent(r: ThePersonsRecord, about: AThingToCoach, which: (ses
 
 /**
  * WHAT NEEDS WORK, the one thing to coach, most important first: what they said and nothing shows, a figure that changed, promises
- * that slipped, blockers raised with nothing tried, time on deals that cannot buy now, and check-ins late or vague. Only where the
+ * that slipped, time on deals that cannot buy now, and check-ins late or vague. Only where the
  * record holds enough to say so; otherwise nothing. Never more than one at a time.
  */
 export function theOneThingToCoach(r: ThePersonsRecord): AThingToCoach | null {
   const s = r.summary;
-  if (s.claims >= 2 && s.proven / s.claims < 0.5) return 'proof';
-  if (s.changed >= 1) return 'changes';
   /* More of their promises slipped than were kept, over enough of them to say so. */
   const settled = s.keptOnTime + s.keptLate + s.notDone + s.late;
-  if (settled >= 4 && s.late + s.notDone > s.keptOnTime + s.keptLate) return 'promises';
-  if (s.blockersRaised >= 2 && s.blockersTriedFirst / s.blockersRaised < 0.5) return 'blockers';
   const done = r.checkIns.filter((c) => c.done).length;
   const onNotNow = new Set(r.focus.filter((f) => f.canBuy === 'not now').flatMap((f) => f.sessions)).size;
-  if (done >= 3 && onNotNow >= 3 && onNotNow > done / 2) return 'focus';
   /* At least two check-ins that fell short (not done, late or vague), and too few that did not. */
   const short = r.checkIns.filter((c) => !c.done || !c.onTime || !c.specific).length;
-  if (s.checkInsDue >= 3 && short >= 2 && (s.checkInsDone / s.checkInsDue < 0.8 || s.checkInsOnTime / s.checkInsDue < 0.7 || (s.checkInsDone ? s.checkInsSpecific / s.checkInsDone : 0) < 0.7)) return 'check-ins';
-  return null;
+  const needsWork: [AThingToCoach, boolean][] = [
+    ['proof', s.claims > 0 && s.proven / s.claims < 0.5],
+    ['changes', s.changed >= 1],
+    ['promises', settled >= 4 && s.late + s.notDone > s.keptOnTime + s.keptLate],
+    ['focus', done >= 3 && onNotNow >= 3 && onNotNow > done / 2],
+    ['check-ins', s.checkInsDue >= 3 && short >= 2 && (s.checkInsDone / s.checkInsDue < 0.8 || s.checkInsOnTime / s.checkInsDue < 0.7 || (s.checkInsDone ? s.checkInsSpecific / s.checkInsDone : 0) < 0.7)],
+  ];
+  /* A PATTERN, NEVER ONE INSTANCE (Halden round 3, group 14: Zainab was given the blocker line on one wait). A line is offered only when
+     the thing went badly in two or more different check-ins, as layer 2 counts a pattern; the counts each line kept of its own go. */
+  return needsWork.find(([about, needs]) => needs && checkInsItWentBadlyIn(r, about) >= CHECK_INS_BEFORE_A_PATTERN)?.[0] ?? null;
+}
+
+/** How many different check-ins this one thing went badly in at least once. A check-in itself is one per day it was due, so a session
+ *  left open for four working days and never answered is four check-ins missed, as the record counts them. */
+function checkInsItWentBadlyIn(r: ThePersonsRecord, about: AThingToCoach): number {
+  if (about === 'check-ins') return new Set(r.checkIns.filter((c) => !c.done || !c.onTime || !c.specific).map((c) => c.on ?? c.checkInId)).size;
+  const sessions = new Set<number>([
+    ...r.checkIns.map((c) => c.sessionNumber), ...r.claims.map((c) => c.sessionNumber), ...r.promises.map((p) => p.sessionNumber),
+  ].filter((n): n is number => typeof n === 'number'));
+  return [...sessions].filter((n) => { const h = howItWent(r, about, (x) => x === n); return h.of > 0 && h.good < 1; }).length;
 }
 
 /** The coaching line for that one thing, from the behaviour and pattern library's own words, with their own example where there is one. */
@@ -830,8 +852,6 @@ export function theCoachingLine(r: ThePersonsRecord, about: AThingToCoach, sales
     }
     case 'promises':
       return 'Promise less, and say early when a date will move.';
-    case 'blockers':
-      return 'Try one thing before you raise a blocker, and say what you tried.';
     case 'focus': {
       const one = r.focus.filter((f) => f.canBuy === 'not now').sort((a, b) => b.sessions.length - a.sessions.length)[0];
       return `Check each piece of work fits the plan before you spend time on it, and let go of what isn’t moving.${one ? ` ${one.deal} cannot buy now, so put that time into a deal that can.` : ''}`;
@@ -853,13 +873,13 @@ export function theCoachingLine(r: ThePersonsRecord, about: AThingToCoach, sales
  * check-in it was given after, still holds what it was given for.
  */
 export function theCoachingTheRecordStillHolds(before: readonly ACoaching[], r: ThePersonsRecord): ACoaching[] {
-  return before.filter((c) => c.done || itNeededWorkThen(r, c.about, c.afterSession));
+  /* A coaching on something the record no longer coaches (a blocker, kept before R8-6) is not kept, done or not. */
+  return before.filter((c) => (THE_THINGS_TO_COACH as readonly string[]).includes(c.about) && (c.done || itNeededWorkThen(r, c.about, c.afterSession)));
 }
 
 /**
  * Whether the record, read up to that check-in, still holds something of this one thing that went badly: some of it, and fewer than half of
- * it that went well. Aisha was coached on blockers after one wait whose earlier mentions said she had chased it; read again, the one blocker
- * she raised was tried first, so nothing is left for that coaching to be about. One that still went badly is kept, however few.
+ * it that went well. One that still went badly is kept, however few.
  */
 function itNeededWorkThen(r: ThePersonsRecord, about: AThingToCoach, afterSession: number): boolean {
   const h = howItWent(r, about, (n) => typeof n === 'number' && n <= afterSession);

@@ -316,3 +316,23 @@ describe('the warm-up runs once for each new thing, however often it is triggere
     expect(asked().sort()).toEqual([...once].sort());
   });
 });
+
+/*
+ * A DOCUMENT NEWER THAN THE REPORT (Halden round 3, group 15; R75). Something new came in: the hourly catch-up writes the report again, and
+ * opening it, as each reader, writes nothing and asks no model. Added in group 15 beside the answer-count trigger it replaced.
+ */
+describe('a document that came in after the report was written', () => {
+  it.each(READERS)('opening it as %s writes nothing; the hourly catch-up writes it again', async (_who, userId, role) => {
+    const svc = reportsFor(role);
+    const synthesised = jest.spyOn(svc, 'synthesize').mockResolvedValue(undefined as any);
+    const prisma: any = (svc as any).prisma;
+    const builtAt = new Date('2026-09-23T15:02:00Z');
+    prisma.report.findMany = jest.fn(async () => [{ groundId: 'g-sales', builtAt, updatedAt: builtAt }]);
+    prisma.groundDocument.findFirst = jest.fn(async (q: any) => (new Date('2026-09-24T09:00:00Z') > q.where.createdAt.gt ? { id: 'd-cash-book' } : null));
+    await svc.get('g-sales', userId, 'org-1');
+    expect(synthesised).not.toHaveBeenCalled();
+    expect(modelCalls()).toBe(0);
+    await svc.catchUpReportsLeftBehind();
+    expect(synthesised).toHaveBeenCalledWith('g-sales');
+  });
+});

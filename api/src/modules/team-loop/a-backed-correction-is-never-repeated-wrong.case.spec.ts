@@ -13,7 +13,7 @@ const THE_REPLY = 'Thank you. The letter you sent on Monday is in the file you a
 const probe = (verdict: 'backed' | 'needs_proof' | 'contradicted' | 'unclear', reply: string, done = true) => ({
   extract: async (_p: string, history: { content: string }[]) => {
     const id = /- (commitment:[\w-]+):/.exec(history[0].content)?.[1];
-    return { verdict, reply, ...(verdict === 'backed' && done && id ? { promiseId: id, promiseIs: 'DONE' } : {}) };
+    return { verdict, reply, ...(verdict === 'backed' && done && id ? { promises: [{ id, is: 'DONE' }] } : {}) };
   },
 });
 

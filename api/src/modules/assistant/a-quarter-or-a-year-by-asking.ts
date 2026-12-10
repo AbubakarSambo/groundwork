@@ -68,8 +68,8 @@ export function aPeriodReportSaid(f: APeriodReportFacts): string {
   const out: string[] = [`Here is your ${kindWord} report for ${f.period.said}, written from what is on record for the check-ins you can read.`];
   for (const p of f.parts) {
     const lines: string[] = [];
-    if (p.roundsFinished > 0) lines.push(`${plural(p.roundsFinished, 'round was', 'rounds were')} finished in this time, with ${plural(p.peopleTookPart, 'person', 'people')} taking part.`);
-    else lines.push('No round was finished in this time.');
+    if (p.roundsFinished > 0) lines.push(`${plural(p.roundsFinished, 'check-in was', 'check-ins were')} finished in this time, with ${plural(p.peopleTookPart, 'person', 'people')} taking part.`);
+    else lines.push('No check-in was finished in this time.');
     if (p.summary) lines.push(full(p.summary));
     if (p.rulesWritten > 0 || p.decisionsOpen > 0) {
       const bits: string[] = [];

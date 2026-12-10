@@ -55,7 +55,7 @@ describe('the situations are said once, as their cards say them', () => {
 });
 
 describe('reading the one answer', () => {
-  it('keeps a kind only when it is one of the fifteen', () => {
+  it('keeps a kind only when it is one of the sixteen', () => {
     expect(readTheClassification({ scenario: 'PULSE_CHECK', confidence: 'high', kind: "founder's own check-in" })).toEqual({ scenario: 'PULSE_CHECK', confidence: 'high', kind: "founder's own check-in" });
     expect(readTheClassification({ scenario: 'CRISIS_ALIGNMENT', confidence: 'high', kind: 'none' })).toEqual({ scenario: 'CRISIS_ALIGNMENT', confidence: 'high' });
     expect(readTheClassification({ scenario: 'CRISIS_ALIGNMENT', confidence: 'high', kind: 'a supplier review' })).toEqual({ scenario: 'CRISIS_ALIGNMENT', confidence: 'high' });
@@ -151,7 +151,9 @@ describe('the kind travels from the door to the save', () => {
     expect(entry).toMatch(/kindOfWork: dto\.kindOfWork/);
     const grounds = strip(readFileSync(join(__dirname, '..', 'grounds', 'grounds.service.ts'), 'utf8'));
     const create = grounds.slice(grounds.indexOf('  async create('), grounds.indexOf('  async createForLead('));
-    expect(create).not.toMatch(/readTheKindOfWork/);
+    /* Round 3, group 6 (M9): a check-in saved with no kind at all is read once for one, by the same reading. Never a second read of a kind the save carries. */
+    expect(create.match(/readTheKindOfWork/g)).toHaveLength(1);
+    expect(create).toMatch(/if \(!kindOfWork\) void this\.readTheKindOfWork\(ground\.id\)/);
     expect(create).toMatch(/oneOfTheKinds\(dto\.kindOfWork\)/);
   });
 

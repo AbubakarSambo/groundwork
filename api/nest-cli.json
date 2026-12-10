@@ -9,6 +9,11 @@
         "include": "modules/embed/static/**/*",
         "outDir": "dist",
         "watchAssets": true
+      },
+      {
+        "include": "modules/files/fonts/**/*",
+        "outDir": "dist",
+        "watchAssets": true
       }
     ]
   }

@@ -49,3 +49,55 @@ export async function moveACommitmentsDeadline(prisma: PrismaService, id: string
   }
   return moved;
 }
+
+/**
+ * A PROMISE MADE IN A CHECK-IN IS CLOSED HERE, ON ANY PROOF IN THE RECORD, WHOEVER SENT IT (Halden round 3, group 8; scoring-c 1.4, M18).
+ *
+ * Zainab's promise to reply to the MITI invitation was told to Ebele as unmentioned for eleven weeks, though Chinedu had reported on 10
+ * September that she sent it, with the desk officer's reply attached: a promise closed only on its owner's own words. Proof settles it now,
+ * whoever's line carries it (conversation/settled-by-proof.ts reads the whole check-in), and so does a correction that holds. Only DONE:
+ * proof never marks a promise not done. Written only while it is still as it was read: a hand that moved it meanwhile wins.
+ */
+export async function closeAPromiseOnProof(
+  prisma: PrismaService,
+  s: { id: string; settledBy: 'PROVEN' | 'CONFIRMED'; wasOpen: boolean },
+  now: Date = new Date(),
+): Promise<number> {
+  const db = prisma as any;
+  const done = s.wasOpen
+    ? await db.groundCommitment.updateMany({ where: { id: s.id, status: 'UNKNOWN' }, data: { status: 'DONE', settledAt: now, settledInCheckInId: null, settledBy: s.settledBy } })
+    : await db.groundCommitment.updateMany({ where: { id: s.id, status: 'DONE', OR: [{ settledBy: null }, { settledBy: 'SAID' }] }, data: { settledBy: s.settledBy } });
+  return done?.count ?? 0;
+}
+
+/**
+ * A PROMISE THEIR OWN WORDS SETTLE, IN THE CHECK-IN WHERE THEY SAID IT (Msingi round 2, M18).
+ *
+ * The conversation's one reading says what happened to each open promise of theirs (comparedWithLastTime.promisesDue): a message that
+ * delivers it ("486 of 486, file attached") is DONE, one that says it was not done is NOT_DONE. It is written here, as every other change
+ * to a promise's state is, and only while it is still open: a hand that moved it meanwhile wins. A file that came with the delivery is
+ * read against the promise afterwards (settled-by-proof.ts), and moves it up to proven through closeAPromiseOnProof.
+ */
+export async function settleAPromiseFromTheirWords(
+  prisma: PrismaService,
+  s: { id: string; status: 'DONE' | 'NOT_DONE'; checkInId: string },
+  now: Date = new Date(),
+): Promise<number> {
+  const db = prisma as any;
+  const done = await db.groundCommitment.updateMany({ where: { id: s.id, status: 'UNKNOWN' }, data: { status: s.status, settledAt: now, settledInCheckInId: s.checkInId, settledBy: 'SAID' } });
+  return done?.count ?? 0;
+}
+
+/**
+ * WHAT A CORRECTION THAT HOLDS SETTLES ABOUT A PROMISE (Halden round 3, group 8). Its state, as the correction shows it, on the check-in's own
+ * row, or a to-do met. Every promise the correction settles is written here, not only the one the check named.
+ */
+export async function settleAPromiseByACorrection(
+  prisma: PrismaService,
+  p: { id: string; table: 'commitment' | 'todo'; nowIs: 'DONE' | 'NOT_DONE' },
+  now: Date = new Date(),
+): Promise<void> {
+  const db = prisma as any;
+  if (p.table === 'commitment') await db.groundCommitment.update({ where: { id: p.id }, data: { status: p.nowIs, settledBy: 'SAID', settledAt: now } });
+  else if (p.nowIs === 'DONE') await db.personObjective.update({ where: { id: p.id }, data: { status: 'MET', statusChangedAt: now } });
+}

@@ -92,5 +92,19 @@ describe('on a door that shows no end card, the close never says "Below"', () =>
     expect(wa).toContain('theCheckInIsCompleteSaying(current.simplerWords)');
     expect(wa).not.toContain('enoughToCloseSaying(current.simplerWords)');
     expect(api).toContain("content, { door: 'api' })");
+    const mail = readFileSync(join(__dirname, '../public-api/a-forward-from-a-team-member.service.ts'), 'utf8');
+    expect(mail).toContain("this.conversation.sendMessage(sessionId, userId, theirWords, { door: 'email' })");
+  });
+
+  /* Msingi round 7 review: an answer by email closed with "Below is what I wrote down", and nothing was below it in the email. */
+  it('by email, the close says the check-in is finished and kept, and points "below" at nothing, as the person reads it in the email', () => {
+    const { whatWeSayToTheirAnswer } = require('../email/a-forward-from-a-team-member');
+    const closed = endingOnTheClose('Thank you, Tunde. That covers the recount.', 'email');
+    const email = whatWeSayToTheirAnswer('Tunde', closed);
+    console.log(`TUNDE READS IN HIS EMAIL, AT THE CLOSE\n${email}`);
+    expect(email).not.toMatch(/below/i);
+    expect(email).toContain('That’s all for today. Your check-in is finished, and everything you said is kept on your record.');
+    expect(endingOnTheClose('Thank you.', 'email', true)).toBe('Thank you.\n\nThat is all for today. Your check-in is finished. Everything you said is kept on your record.');
+    expect(endsOnTheClose(closed)).toBe(true);
   });
 });

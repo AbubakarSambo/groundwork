@@ -1,6 +1,7 @@
 import { askGroundwork, textOf } from './request-92-harness';
 import { askStartersFor } from './ask-name';
 import { route } from './the-router-is-deterministic';
+import { isAQuestion } from './a-question-is-answered-from-the-documents';
 import { THE_GUIDE } from './what-the-assistant-can-do';
 import { whatTheModelSaid } from './ask-understands-with-the-model';
 import { CHECK_IN_SETUP_PROMPT, saidBack, theModelsTurn, whatIsStillMissing } from './a-check-in-set-up-by-talking';
@@ -96,8 +97,24 @@ describe('the first-open list, for each reader', () => {
     expect(askStartersFor({ ...MEMBER, looksAfterHr: true })[0]).toBe('Set up our leave process.');
   });
 
-  it('every line offered is answered by a lane, never the shrug', () => {
-    for (const g of THE_GUIDE) if (g.starter) expect(route(g.starter).lane === 'unplaced' && !/^Ask (for leave|to spend)/.test(g.starter)).toBe(false);
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): "How is my team doing?" and the other questions the read-only lanes answered have no rule
+   * on the words any more. A question is placed by the one reading and answered from the record, so a line offered is either placed by a rule
+   * that does something, or is a question; neither is the shrug. "Get a quarterly report." lost its rule too: the one reading reads it as a
+   * request for a report, which starts a report on request (checked below).
+   */
+  it('every line offered is answered by a lane or from the record, never the shrug', () => {
+    for (const g of THE_GUIDE) if (g.starter && g.key !== 'quarterly_report') expect(route(g.starter).lane === 'unplaced' && !/^Ask (for leave|to spend)/.test(g.starter) && !isAQuestion(g.starter)).toBe(false);
+  });
+
+  it('"Get a quarterly report.", read as a request for a report, starts a report on request', async () => {
+    const engine = { respond: jest.fn(async () => { throw new Error('no composing here'); }), extract: jest.fn(async (_p: string, _h: any[], tool: any) => (tool?.name === 'what_they_mean' ? { kind: 'report' } : null)) };
+    const l = asReader('MEMBER', true, engine);
+    const start = jest.fn(async () => ({ said: 'I can put a quarterly report together from your check-ins. What should it cover?' }));
+    (l.service as any).reportsOnRequest = { start, hear: jest.fn(async () => null), openRequestOf: jest.fn(async () => null) };
+    const r = await l.say('Get a quarterly report.');
+    expect(start).toHaveBeenCalled();
+    expect(r.text).toBe('I can put a quarterly report together from your check-ins. What should it cover?');
   });
 });
 
@@ -132,24 +149,38 @@ describe('"How do I...?"', () => {
     expect(r.text).toBe('Open People in the menu and press Invite a colleague. Paste their email addresses or upload a list, choose their role, and press Send their invitations. If you are not an admin, there is no role to choose, and they join as “Takes part”.');
   });
 
-  it('a lead asking how to set up a check-in is offered it, and on a yes the setup asks its first question', async () => {
+  /*
+   * Changed 1 December 2026 (Halden round 3, group 6, chat is king): asking how to set up a check-in starts the set-up here, on WhatsApp too, as
+   * asking how to apply for leave starts leave. It used to give the web steps and ask "Shall I do it for you?", which on WhatsApp read "This is
+   * done in Groundwork on the web". Nothing is opened before the say-back and her yes, as before.
+   */
+  it('a lead asking how to set up a check-in is taken straight into it, and nothing is opened', async () => {
     const l = asReader('MEMBER', true, howTo('set_up_a_check_in'));
+    const create = jest.fn();
+    (l.service as any).grounds = { create };
     const r = await l.say('How do I set up a check-in?');
-    expect(r.text).toBe('Press Start a check-in in the menu. Say what you need updates on and press Continue, answer the questions, and press Invite and finish. Shall I do it for you?');
-    /* Changed 24 November 2026: the set-up is led by the model. This fake model reads only "How do I...", so the set-up falls back to saying what it still needs. */
-    const yes = await l.say('yes');
-    expect(yes.text).toBe('To open it, I still need to know what you want updates on, who should be in it and how often they should check in.');
+    /* This fake model reads only "How do I...", so the set-up falls back to saying what it still needs. */
+    expect(r.text).toBe('To open it, I still need to know what you want updates on, who should be in it and how often they should check in.');
+    expect(r.text).not.toMatch(/on the web|Press Start a check-in/);
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it('a no to the offer does nothing', async () => {
-    const l = asReader('MEMBER', true, howTo('set_up_a_check_in'));
-    await l.say('How do I set up a check-in?');
-    expect((await l.say('no')).text).toBe('All right. I have not done anything.');
+  it('asking how to add people to a check-in is taken into the set-up too, never sent to the web', async () => {
+    const l = asReader('MEMBER', true, howTo('add_people_to_a_check_in'));
+    const r = await l.say('How do I add someone to my check-in?');
+    expect(r.text).not.toMatch(/on the web|Setup tab/);
   });
 
-  it('a question about the organisation’s own rules still goes to what the organisation wrote down', async () => {
-    const r = await asReader('MEMBER', false, howTo('')).say('How do we handle expenses?');
-    expect(r.lane).toBe('how_we_work');
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): a question is answered on Ask's one road, which reads what the organisation wrote down (the
+   * Desk) first, before the record. It is checked there, not by the name of the lane that used to answer it.
+   */
+  it('a question about the organisation’s own rules still goes to what the organisation wrote down first', async () => {
+    const l = asReader('MEMBER', false, howTo(''));
+    const r = await l.say('How do we handle expenses?');
+    expect(r.lane).toBe('answer_from_documents');
+    expect((l.service as any).knowledge.retrieve).toHaveBeenCalledWith('org-a', 'u-1', 'How do we handle expenses?');
+    expect(r.text).not.toMatch(/I cannot answer that one yet/);
   });
 
   it('a how-to the model names from outside the guide is read as a question, and help and how-to are never read without the guide', () => {
@@ -161,6 +192,9 @@ describe('"How do I...?"', () => {
   it('every thing Ask says it can do starts its own action on a yes, and never the shrug', async () => {
     for (const g of THE_GUIDE.filter((x) => x.askCanDoIt)) {
       const l = asReader('ADMIN', true);
+      /* CHANGED 1 December 2026 (Halden round 3, group 5): a quarterly report is now a report on request, the one place a report is written, so
+         the service is given one here, as the app gives it. */
+      (l.service as any).reportsOnRequest = { start: jest.fn(async () => ({ said: 'I can put a quarterly report together from your check-ins. What should it cover?' })), hear: jest.fn(async () => null), openRequestOf: jest.fn(async () => null) };
       const r: any = await (l.service as any).doItForYou('org-a', 'p1', 'u-1', 'u-1', g.key).catch((e: any) => ({ blocks: [{ type: 'text', body: `threw ${e?.message}` }] }));
       expect(r).not.toBeNull();
       expect(textOf(r)).not.toMatch(/I cannot answer that one yet|^threw/);
@@ -188,11 +222,11 @@ function aSetUpModel(turns: Record<string, any>) {
 describe('a check-in set up by talking, turn by turn, as Grace the lead reads it', () => {
   const GRACE = aSetUpModel({
     'Set up a check-in': { reply: 'Happy to. What do you want updates on? Mercy Wairimu and Kevin Omondi report to you, if they are the people.' },
-    'Deals, payments and visits': { reply: 'Deals, payments and visits it is. Who should be in it?', updatesOn: 'deals, payments and visits' },
-    'Mercy\nJuma Otieno juma@baridi.co.ke +254 712 345 678': { reply: 'Mercy Wairimu and Juma Otieno, then. How often should they check in?', people: [{ id: 'm', name: 'Mercy' }, { name: 'Juma Otieno', email: 'juma@baridi.co.ke', phone: '+254 712 345 678' }] },
-    'Every week': { reply: '', cadence: 'WEEKLY' },
-    'Deals and visits': { reply: 'Who should be in it?', updatesOn: 'deals and visits' },
-    'Mercy and Kevin, every two weeks': { reply: '', people: [{ id: 'm', name: 'Mercy' }, { id: 'k', name: 'Kevin' }], cadence: 'FORTNIGHTLY' },
+    'Deals, payments and visits': { reply: 'Deals, payments and visits it is. Who should be in it?', newCheckIns: [{ updatesOn: 'deals, payments and visits' }] },
+    'Mercy\nJuma Otieno juma@baridi.co.ke +254 712 345 678': { reply: 'Mercy Wairimu and Juma Otieno, then. How often should they check in?', newCheckIns: [{ people: [{ id: 'm', name: 'Mercy' }, { name: 'Juma Otieno', email: 'juma@baridi.co.ke', phone: '+254 712 345 678' }] }] },
+    'Every week': { reply: '', newCheckIns: [{ cadence: 'WEEKLY' }] },
+    'Deals and visits': { reply: 'Who should be in it?', newCheckIns: [{ updatesOn: 'deals and visits' }] },
+    'Mercy and Kevin, every two weeks': { reply: '', newCheckIns: [{ people: [{ id: 'm', name: 'Mercy' }, { id: 'k', name: 'Kevin' }], cadence: 'FORTNIGHTLY' }] },
   });
 
   it('reads what she says in her own words, says it all back, and opens it only on her yes', async () => {
@@ -228,27 +262,29 @@ describe('a check-in set up by talking, turn by turn, as Grace the lead reads it
     await l.say('Set up a check-in');
     await l.say('Deals and visits');
     expect((await l.say('Mercy and Kevin, every two weeks')).text).toMatch(/Shall I open it\?$/);
-    expect((await l.say('no')).text).toBe('I have stopped setting it up. Nothing was opened and nobody was invited.');
+    /* Changed 1 December 2026 (Halden round 3, group 6): the set-up can change a check-in too, so stopping says nothing was changed either. */
+    expect((await l.say('no')).text).toBe('I have stopped setting it up. Nothing was opened or changed, and nobody was invited.');
     expect(create).not.toHaveBeenCalled();
   });
 
   it('somebody given with only a phone number still needs an email, because the invitation goes by email', () => {
-    const start = { updatesOn: 'visits', people: [], cadence: 'WEEKLY' as const, asked: 'talking' as const, said: [] };
-    const first = theModelsTurn({ reply: 'What is Juma’s email address?', people: [{ name: 'Juma', phone: '+254712345678' }] }, start, [], 'u-1', 'Juma +254712345678')!.so;
+    /* Changed 1 December 2026 (Halden round 3, group 6): the set-up holds a list of new check-ins now, so the people are each check-in's. */
+    const start = { newOnes: [{ updatesOn: 'visits', people: [], cadence: 'WEEKLY' as const }], changes: [], asked: 'talking' as const, said: [] };
+    const first = theModelsTurn({ reply: 'What is Juma’s email address?', newCheckIns: [{ people: [{ name: 'Juma', phone: '+254712345678' }] }] }, start, [], 'u-1', 'Juma +254712345678')!.so;
     expect(whatIsStillMissing(first)).toEqual(['an email address for Juma']);
-    const then = theModelsTurn({ reply: '', people: [{ name: 'Juma', email: 'juma@baridi.co.ke', phone: '+254712345678' }] }, { ...first, said: [{ words: 'Juma +254712345678', asked: null }] }, [], 'u-1', 'juma@baridi.co.ke')!.so;
-    expect(then.people).toEqual([{ name: 'Juma', email: 'juma@baridi.co.ke', phone: '+254712345678' }]);
+    const then = theModelsTurn({ reply: '', newCheckIns: [{ people: [{ name: 'Juma', email: 'juma@baridi.co.ke', phone: '+254712345678' }] }] }, { ...first, said: [{ words: 'Juma +254712345678', asked: null }] }, [], 'u-1', 'juma@baridi.co.ke')!.so;
+    expect(then.newOnes[0].people).toEqual([{ name: 'Juma', email: 'juma@baridi.co.ke', phone: '+254712345678' }]);
   });
 
   it('an address or a number the model gives that she never typed is not taken, so the email is still asked for', () => {
-    const so = theModelsTurn({ reply: 'Got it.', people: [{ name: 'Wanjiku', email: 'wanjiku@baridi.co.ke', phone: '+254700000000' }] }, { updatesOn: 'visits', people: [], asked: 'talking', said: [] }, [], 'u-1', 'Wanjiku')!.so;
-    expect(so.people).toEqual([{ name: 'Wanjiku' }]);
+    const so = theModelsTurn({ reply: 'Got it.', newCheckIns: [{ people: [{ name: 'Wanjiku', email: 'wanjiku@baridi.co.ke', phone: '+254700000000' }] }] }, { newOnes: [{ updatesOn: 'visits', people: [] }], changes: [], asked: 'talking', said: [] }, [], 'u-1', 'Wanjiku')!.so;
+    expect(so.newOnes[0].people).toEqual([{ name: 'Wanjiku' }]);
     expect(whatIsStillMissing(so)).toContain('an email address for Wanjiku');
   });
 
   it('the say-back names every single person, never a count', () => {
     const people = ['A', 'B', 'C', 'D', 'E'].map((n) => ({ name: n, email: `${n.toLowerCase()}@x.co` }));
-    const s = saidBack({ updatesOn: 'visits', people, cadence: 'MONTHLY', asked: 'confirm', said: [] });
+    const s = saidBack({ newOnes: [{ updatesOn: 'visits', people, cadence: 'MONTHLY' }], changes: [], asked: 'confirm', said: [] });
     expect(s).toContain('A (a@x.co), B (b@x.co), C (c@x.co), D (d@x.co) and E (e@x.co)');
     expect(s).not.toMatch(/others/);
   });

@@ -1,3 +1,5 @@
+import { theSentencesOf } from '../../common/sentences';
+import { inWords } from '../../common/how-long-a-check-in-takes';
 import { mayReadTheLine, theReader } from '../conversation/who-may-read-a-line';
 import { THE_READ_IS_STILL_TO_COME } from '../conversation/the-read-is-owed';
 import { notJoinedSaid } from './the-session-report';
@@ -59,8 +61,8 @@ export function theFirstSentenceThatFits(s: string | null | undefined, max = A_T
   const t = (s ?? '').trim().replace(/\s+/g, ' ');
   if (!t) return null;
   /* The end of a sentence, with a closing quotation mark or bracket that belongs to it. */
-  const m = t.match(/^(.+?[.!?]+["'”’)\]]*)(?:\s|$)/);
-  let first = (m ? m[1] : t).trim();
+  const m = theSentencesOf(t)[0];
+  let first = (m ?? t).trim();
   /*
    * A SENTENCE IS NOT CUT INSIDE A QUOTATION. 'You said, "Two shops owe us. I never ask."' was cut at the full stop inside the quote, which left
    * 'You said, "Two shops owe us.' with its quotation mark open and the next sentence running on from it (final check of the anchor, 8 October).
@@ -139,12 +141,6 @@ export interface WhatThisSessionHolds {
    */
   worries: number;
   theFirstWorry: string | null;
-  /**
-   * WHY NO WORRY IS NAMED, where there are worries and none is (request 127 item 7, review). 'walled' where
-   * the ones kept word for word are other people's words this reader may not read; 'not kept' where none
-   * was kept in the words it was said, which is true for the lead as well. Null where one is named.
-   */
-  whyNoWorryIsShown: WhyNoWorryIsShown;
   /**
    * WAITS RAISED IN AN EARLIER SESSION AND STILL OPEN (item 21, the founder's board). The tile said
    * "There is 1 more worry on record, and no wait has been recorded against a named person." to Ada, while Tunde was
@@ -359,29 +355,12 @@ export async function whatThisSessionHolds(prisma: PrismaService, groundId: stri
    * EVERY TARGET THIS READER IS LISTED, and how many of them have a number (request 109 c). The tile read "1
    * target is set" above a list of three, because it counted only the ones with a number. Both are said.
    */
-  /*
-   * THE TRUE REASON WHERE WORRIES EXIST AND NONE IS NAMED (request 127 item 7, second review). Four cases:
-   *  - some this reader may read were kept word for word, and none of them can be quoted whole (its own quotation
-   *    marks, or the quote rule at the read would cut it): 'not whole';
-   *  - every worry was kept word for word and every one is somebody else's this reader may not read: 'walled';
-   *  - some are walled and the rest were never kept word for word: 'some walled, the rest not kept'. The reader's
-   *    own worries are never walled from them, so their own words are never called other people's;
-   *  - otherwise none was kept word for word: 'not kept', which is as true for the lead as for anybody.
-   */
-  const notKept = worried.length - keptWordForWord.length;
-  const walledKept = keptWordForWord.length - mayBeRead.length;
-  const whyNoWorryIsShown: WhyNoWorryIsShown = worries > 0 && !theFirstWorry
-    ? mayBeRead.length > 0 ? 'not whole'
-      : walledKept > 0 && notKept === 0 ? 'walled'
-        : walledKept > 0 ? 'some walled, the rest not kept'
-          : 'not kept'
-    : null;
-  return { movedOnTargets, blocked, waiting, theFirstBlocker, worries, theFirstWorry, whyNoWorryIsShown, waitsFromEarlier, targetsSet: objectives.length, targetsWithANumber: objectives.filter((o) => o.target != null).length, targetsMoved };
+  return { movedOnTargets, blocked, waiting, theFirstBlocker, worries, theFirstWorry, waitsFromEarlier, targetsSet: objectives.length, targetsWithANumber: objectives.filter((o) => o.target != null).length, targetsMoved };
 }
 
-export type WhyNoWorryIsShown = 'walled' | 'not kept' | 'some walled, the rest not kept' | 'not whole' | null;
-
 /** The four tiles, from the counts. The one builder both the report and the board call. */
+const atTheStartOfASentence = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+
 export function atAGlanceTiles(a: {
   agreed: number; stillOpen: number; movedOnTargets: number | null; blocked: number; waiting: number;
   /** How many targets this check-in holds. Nought is "none set"; anything else is "none moved yet". */
@@ -428,7 +407,6 @@ export function atAGlanceTiles(a: {
   worries?: number;
   theWorry?: string | null;
   /** Why no worry is named, from whatThisSessionHolds. Left out, the tile says none was kept in the words it was said. */
-  whyNoWorry?: WhyNoWorryIsShown;
   /** Waits raised before this session and still open, so the tile never says nobody waits while somebody does. */
   waitsFromEarlier?: number;
   /**
@@ -540,19 +518,11 @@ export function atAGlanceTiles(a: {
             ? (theWorry
               ? `${theWorry} ${theRestOfTheWorries(worries - 1)}`
               /*
-               * A COUNT IS NEVER LEFT WITH NOTHING BEHIND IT (request 127 item 7). "13 worries are on record,
-               * and no wait has been recorded against a named person." was read where no worry is shown anywhere. A worry is only
-               * shown in the words it was said, and only to somebody who may read them, so where none is, the
-               * tile says the true reason: other people's words walled from this reader, or none kept word
-               * for word (true for the lead as well, so "cannot be shown to you" was not said to everyone).
+               * A COUNT IS NEVER LEFT WITH NOTHING BEHIND IT (request 127 item 7), AND NEVER WITH A REASON IT IS WITHHELD (second review of
+               * round 8: "They are other people's words, so they are not shown to you." is a privacy note on a screen, which the standards
+               * rule out). Where no worry can be named for this reader, the count is said as the plain fact it is, the same for everybody.
                */
-              : `${a.whyNoWorry === 'walled'
-                ? (worries === 1 ? '1 worry is on record. It is another person\'s words, so it is not shown to you.' : `${worries} worries are on record. They are other people's words, so they are not shown to you.`)
-                : a.whyNoWorry === 'some walled, the rest not kept' && worries > 1
-                  ? `${worries} worries are on record. Some are other people's words, which are not shown to you. The rest were not kept in the words they were said.`
-                  : a.whyNoWorry === 'not whole'
-                    ? (worries === 1 ? '1 worry is on record. It cannot be quoted here whole, so it is not shown.' : `${worries} worries are on record. None can be quoted here whole, so none is shown.`)
-                    : (worries === 1 ? '1 worry is on record. It was not kept in the words it was said, so it is not quoted here.' : `${worries} worries are on record. None was kept in the words it was said, so none is quoted here.`)} ${earlier > 0
+              : `${worries === 1 ? 'One worry is on record.' : `${atTheStartOfASentence(inWords(worries))} worries are on record.`} ${earlier > 0
                 ? `Nobody named a new wait this check-in, and ${earlier === 1 ? '1 wait from an earlier check-in is' : `${earlier} waits from earlier check-ins are`} still open.`
                 : 'No wait has been recorded against a named person.'}`)
             : earlier > 0

@@ -107,11 +107,16 @@ describe('item 14: one item for one decision, from the record\'s ids', () => {
 });
 
 describe('item 15: the risks part says what the record says is at risk', () => {
-  it('on 26 October, Mercy\'s wait on Accounts past its day (23 October) is a risk, and it is in the message beside what needs Grace', async () => {
+  /*
+   * Changed 1 December 2026 (Halden round 3, group 11, rule 2). Mercy's wait on Accounts past its day was counted as a risk by a fixed rule.
+   * A wait is not a risk now: the risk writer reads the deposit, its day and its amount against today, and what it keeps on the deal is what
+   * the morning says, under what needs her (the-risk-writer-reads-her-rules-and-the-date.spec.ts).
+   */
+  it('on 26 October, Mercy\'s wait on Accounts past its day (23 October) is not counted as a risk, and the message says what needs Grace', async () => {
     const now = new Date('2026-10-26T08:00:00Z');
     const o = await whatIsOutstandingFor(theRecord(now), LEAD, { boards: {} as any, release: new Date('2026-01-01') }, now);
-    expect(o.risks.map((r) => r.text.replace('{in}', ''))).toEqual(["Mercy is waiting on Accounts for confirmation of Rose's KES 5,000 deposit for Mama Mboga Mart, which was due on Friday 23 October and is three days late."]);
-    expect(said(o)).toBe("Needs you today: Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware since Wednesday 14 October. You said you would do it by Friday 16 October, so it is ten days late. Your team: Mercy is waiting on Accounts for confirmation of Rose's KES 5,000 deposit for Mama Mboga Mart, which was due on Friday 23 October and is three days late.");
+    expect(o.risks).toEqual([]);
+    expect(said(o)).toBe('Needs you today: Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware since Wednesday 14 October. You said you would do it by Friday 16 October, so it is ten days late.');
   });
   it('when the first part is long, every part still gets its first line before any part gets a second', () => {
     const long = (n: number) => ({ text: `Joseph is waiting on you for thing number ${n}, which has a long description so that it takes up a good part of the room in the message ${'and more words '.repeat(4)}.` });

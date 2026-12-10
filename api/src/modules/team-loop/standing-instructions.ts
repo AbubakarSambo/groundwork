@@ -5,7 +5,9 @@
  *   "Handle this with the team and come back when ready."
  *
  * The model recognises one (the-team-mind.ts readAnInstruction); this file repeats it back in one sentence with who will be asked and when, and acts
- * only on her yes. Only she can give or confirm one. A yes that is not about something asked, or that comes after a newer instruction replaced the
+ * only on her yes. What each person reads from her is written to them by the model and said back to her word for word before her yes. Only she can give or confirm one: an ask of her team is hers. A message for a
+ * named person is not an ask of her team and never comes here: the one reading reads it as `carry`, from anybody, and it is carried on the
+ * sender's own yes (assistant/a-message-is-carried.ts; Halden round 3, group 12). A yes that is not about something asked, or that comes after a newer instruction replaced the
  * question, does nothing.
  *
  * It runs on the job machinery of increment 3: one `persistent_jobs` row of kind `standing:<id>` holds her words and its settings in `details`
@@ -18,11 +20,13 @@
  *   handle with the team The team is asked once, now. She is told when everybody asked has answered, or after three days with who has not.
  * What the email says is from the record only, and each line says where it came from or that it is not verified (the-update-for-her.ts).
  */
+import { whatWasDone } from '../assistant/what-was-done';
 import * as crypto from 'crypto';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { understandHerAnswer } from '../executive-onboarding/her-answer';
 import { whoIsSpeakingForWhom } from '../executive-onboarding/her-words';
-import { route, THE_REGISTER_QUESTIONS } from '../assistant/the-router-is-deterministic';
+import { A_GROUND_IS_OVER, A_GROUND_HAS_STOPPED } from '../grounds/a-ground-that-has-ended';
+import { isAQuestion } from '../assistant/a-question-is-answered-from-the-documents';
 import { hasSheAskedForQuiet } from '../executive-onboarding/her-preferences';
 import { THE_ASK_FOR_AN_UPDATE, THE_INSTRUCTION_BACK, THE_INSTRUCTION_IS_OFF, THE_INSTRUCTION_IS_ON, THE_INSTRUCTION_IS_UNCLEAR, THE_TEAM_WRITTEN_TO, NO_ONE_TO_ASK, ONLY_SHE_CAN_GIVE_ONE } from './the-team-words';
 import { theirWorkNow } from './what-their-reply-says';
@@ -30,6 +34,7 @@ import { whatTheInstructionIs } from './the-plain-reading';
 import { theAsksStillWaiting, theUpdateForHer } from './the-update-for-her';
 import { howTheyCanBeWrittenToToday, whenWereTheyLastAsked } from './has-this-person-been-asked';
 import { anAskKey } from '../executive-onboarding/information-gaps';
+import { whoThisIs } from '../people/who-this-is';
 import type { TheTeamMind } from './the-team-mind';
 
 export const STANDING = 'standing:';
@@ -58,8 +63,41 @@ const addDays = (ymd: string, n: number): string => new Date(Date.parse(`${ymd}T
 
 const firstOf = (name: string) => String(name ?? '').split(/\s+/)[0] || 'there';
 
+/**
+ * THE PEOPLE SHE MAY ASK: the team she introduced Groundwork to (outreach contacts), and the people in the check-ins she runs (Halden quarter test,
+ * round 2, change A). An instruction is anybody's to give about the people they lead, not only a senior person's an admin set up: Ebele's "Tell Musa
+ * to get Ngozi's MD involved" was answered and nothing was sent, because she had no setup row. Each person in her check-ins is read through the one
+ * record of who a person is (people/who-this-is.ts), invited and not yet in included: "ask Musa where every open IDEC application stands" was
+ * answered "you have not given me anybody in your team" while Musa was on her IDEC check-in (round 2, x-w01-off-07). Somebody in both lists is one
+ * person, once.
+ */
 export async function theTeamSheMayAsk(prisma: any, principalUserId: string): Promise<any[]> {
-  return ((await prisma.outreachContact.findMany({ where: { principalUserId, state: 'introduced', kind: 'team' } })) ?? []) as any[];
+  const introduced = ((await prisma.outreachContact.findMany({ where: { principalUserId, state: 'introduced', kind: 'team' } })) ?? []) as any[];
+  const runs: any[] = (await Promise.resolve(prisma.ground?.findMany?.({
+    where: { initiatorId: principalUserId, status: { notIn: [...A_GROUND_IS_OVER, ...A_GROUND_HAS_STOPPED] } },
+    select: { organizationId: true, participants: { where: { leftAt: null, OR: [{ userId: null }, { userId: { not: principalUserId } }] }, select: { id: true, userId: true, email: true } } },
+  })).catch(() => [])) ?? [];
+  const team = [...introduced];
+  for (const g of runs) {
+    for (const p of g.participants ?? []) {
+      if (!p.email) continue;
+      const who = await whoThisIs(prisma, g.organizationId, { email: p.email }).catch(() => null);
+      const email = (who?.email ?? p.email) as string;
+      const contactKey = email.toLowerCase();
+      if (team.some((c) => String(c.contactKey ?? '').toLowerCase() === contactKey)) continue;
+      team.push({ id: `participant:${p.id}`, organizationId: g.organizationId, principalUserId, name: who?.name ?? who?.firstName ?? email, email, phone: who?.phone ?? null, contactKey, kind: 'team', state: 'introduced', personId: who?.personId ?? null, userId: p.userId ?? who?.userId ?? null });
+    }
+  }
+  return team;
+}
+
+/** Who gives an instruction: a senior person an admin set up, or somebody acting for her (her-words.ts); otherwise the person writing, about the people they lead. */
+async function whoGivesIt(prisma: any, a: { organizationId: string; userId: string | null; principalUserId?: string }) {
+  const set = await whoIsSpeakingForWhom(prisma, a.organizationId, a.userId, a.principalUserId);
+  if (set || !a.userId) return set;
+  const me: any = await Promise.resolve(prisma.user?.findUnique?.({ where: { id: a.userId }, select: { firstName: true, lastName: true } })).catch(() => null);
+  if (!me) return null;
+  return { principalUserId: a.userId, principalFirst: me.firstName ?? 'there', speaker: { userId: a.userId, isPrincipal: true, reader: { kind: 'own' as const, principalUserId: a.userId } }, byName: [me.firstName, me.lastName].filter(Boolean).join(' ') || 'Somebody' };
 }
 
 async function theInstructionWaiting(prisma: any, organizationId: string, principalUserId: string): Promise<any | null> {
@@ -69,8 +107,8 @@ async function theInstructionWaiting(prisma: any, organizationId: string, princi
 
 /** Her words, when they are a standing instruction or her answer to one. Null when they are neither, so the caller carries on as it was. */
 /* `principalUserId` is set only for somebody who acts for several senior people and has said which one this is for (executive-onboarding/an-assistant-for-several-principals.ts). */
-export async function hearAStandingInstruction(prisma: any, mind: TheTeamMind | null | undefined, a: { organizationId: string; userId: string | null; message: string; now: Date; principalUserId?: string }): Promise<string | null> {
-  const who = await whoIsSpeakingForWhom(prisma, a.organizationId, a.userId, a.principalUserId);
+export async function hearAStandingInstruction(prisma: any, mind: TheTeamMind | null | undefined, a: { organizationId: string; userId: string | null; message: string; now: Date; principalUserId?: string; readAsAnInstruction?: boolean }): Promise<string | null> {
+  const who = await whoGivesIt(prisma, a);
   if (!who) return null;
   const waiting = await theInstructionWaiting(prisma, a.organizationId, who.principalUserId);
   /* Her yes or no, in any words that mean it, only where an instruction is waiting for it. */
@@ -89,14 +127,16 @@ export async function hearAStandingInstruction(prisma: any, mind: TheTeamMind | 
     if (!who.speaker.isPrincipal) return ONLY_SHE_CAN_GIVE_ONE(who.principalFirst);
     if (answer === 'no') { await prisma.persistentJob.update({ where: { id: waiting.id }, data: { state: 'stopped', nextAction: 'The answer was no.' } }); return THE_INSTRUCTION_IS_OFF; }
     const details = { ...(waiting.details ?? {}), confirmedAt: a.now.toISOString() };
-    await prisma.persistentJob.update({ where: { id: waiting.id }, data: { state: 'active', details, nextAction: details.kind === 'handle_with_team' ? 'Ask the team now, and report when they have answered.' : 'Ask the team the day before, and email the summary on the day asked.' } });
-    return THE_INSTRUCTION_IS_ON;
+    /* Said on only from the instruction the writer hands back, switched on (assistant/what-was-done.ts). */
+    const on: any = await Promise.resolve(prisma.persistentJob.update({ where: { id: waiting.id }, data: { state: 'active', details, nextAction: details.kind === 'handle_with_team' ? 'Ask the team now, and report when they have answered.' : 'Ask the team the day before, and email the summary on the day asked.' } })).catch(() => null);
+    return whatWasDone(on?.state === 'active' ? { kind: 'written', wrote: on.id ?? waiting.id, says: THE_INSTRUCTION_IS_ON } : { kind: 'not written', why: 'I could not start it just now, so nobody has been asked anything. Tell me again in a little while.' });
   }
   /* A message of a few words cannot be an instruction about a team. Beyond that the model reads what she means, in any words. */
   if (a.message.trim().split(/\s+/).length < 4) return null;
-  /* A question the rules place on her register ("What can the team close this week") is hers to have answered by Ask, never an instruction to write to her
-     team (release test 21 November, 81): it is the one reading Ask places it with. */
-  if (THE_REGISTER_QUESTIONS.has(route(a.message).lane)) return null;
+  /* A question ("What can the team close this week?") is hers to have answered by Ask, never an instruction to write to her team (release test 21 November,
+     81). The router's register lanes said which questions those were; they are gone (Halden round 3, group 5). Where the one reading of the message already
+     said it is an instruction ("Can you ask the team for their numbers?"), that stands; where nothing has read it yet, a question's shape says it is one. */
+  if (!a.readAsAnInstruction && isAQuestion(a.message)) return null;
   const said = await whatTheInstructionIs(mind, a.message);
   if (said.kind === 'none') return null;
   /* A matter handed to the team with no owner or no day is asked about once, in one question, and nothing is made until it is clear. */
@@ -108,7 +148,7 @@ export async function hearAStandingInstruction(prisma: any, mind: TheTeamMind | 
  * The instruction said back, and kept waiting for her yes. The people are the ones on her record (D2): she is never asked who her team is. Something for
  * today is asked now and reported the same day; with no day said, it is not put off to a Friday she never named (D18).
  */
-async function proposeIt(prisma: any, a: { organizationId: string; now: Date }, who: NonNullable<Awaited<ReturnType<typeof whoIsSpeakingForWhom>>>, said0: Awaited<ReturnType<typeof whatTheInstructionIs>>, words: string, waiting: any | null): Promise<string> {
+async function proposeIt(prisma: any, a: { organizationId: string; now: Date }, who: NonNullable<Awaited<ReturnType<typeof whoGivesIt>>>, said0: Awaited<ReturnType<typeof whatTheInstructionIs>>, words: string, waiting: any | null): Promise<string> {
   if (!who.speaker.isPrincipal) return ONLY_SHE_CAN_GIVE_ONE(who.principalFirst);
   const team = await theTeamSheMayAsk(prisma, who.principalUserId);
   const named = said0.who.length ? team.filter((c) => said0.who.some((n) => String(c.name).toLowerCase().includes(n.toLowerCase()) || n.toLowerCase().includes(firstOf(c.name).toLowerCase()))) : team;
@@ -128,7 +168,7 @@ async function proposeIt(prisma: any, a: { organizationId: string; now: Date }, 
     data: {
       organizationId: a.organizationId, principalUserId: who.principalUserId, kind: `${STANDING}${id}`, title: words.replace(/\s+/g, ' ').trim().slice(0, 140), state: 'proposed',
       nextAction: 'Waiting for the yes.', authorisedActorUserId: who.principalUserId,
-      details: { kind: said.kind, reportWeekday: day, matter: said.matter, contactIds: said.who.length ? named.map((c) => c.id) : [], words: words.slice(0, 500), proposedAt: a.now.toISOString(), ...(said0.today ? { today: true, dueOn: localParts(a.now, zone).ymd } : {}) },
+      details: { kind: said.kind, reportWeekday: day, matter: said.matter, contactIds: said.who.length ? named.map((c) => c.id) : [], words: words.slice(0, 500), forThem: said.forThem ?? null, proposedAt: a.now.toISOString(), ...(said0.today ? { today: true, dueOn: localParts(a.now, zone).ymd } : {}) },
     },
   });
   let back: string;
@@ -141,11 +181,11 @@ async function proposeIt(prisma: any, a: { organizationId: string; now: Date }, 
       const how = await howTheyCanBeWrittenToToday(prisma, c, a.now);
       people.push({ name: String(c.name ?? '').trim() || 'one person', how: how ?? (c.phone ? 'WhatsApp' : 'email'), about: open[0]?.text ?? null, more: Math.max(0, open.length - 1), tomorrow: !how });
     }
-    back = THE_TEAM_WRITTEN_TO({ first: who.principalFirst, matter: said.matter, today: !!said0.today, people });
+    back = THE_TEAM_WRITTEN_TO({ first: who.principalFirst, matter: said.matter, today: !!said0.today, forThem: said.forThem ?? null, people });
   } else {
     back = THE_INSTRUCTION_BACK({
       first: who.principalFirst, who: named.map((c) => firstOf(c.name)), matter: said.matter,
-      askWhen: day ? `on ${WEEKDAY_NAMES[(day + 5) % 7]} morning` : '', emailWhen: day ? `on ${WEEKDAY_NAMES[day - 1]} morning` : null,
+      askWhen: day ? `on ${WEEKDAY_NAMES[(day + 5) % 7]} morning` : '', emailWhen: day ? `on ${WEEKDAY_NAMES[day - 1]} morning` : null, forThem: said.forThem ?? null,
     });
   }
   /* The question as she read it is kept with the instruction, so her answer is read against the words she was actually asked. */
@@ -172,7 +212,7 @@ async function askTheTeam(prisma: any, ports: TheStandingPorts, job: any, contac
     const earlier = job.details?.matter ? null : await whenWereTheyLastAsked(prisma, { principalUserId: job.principalUserId, contact: c, now, exceptKey: key });
     if (earlier) { await prisma.informationGap.update({ where: { id: claimed.id }, data: { state: 'asked', askedAt: earlier } }); asked += 1; continue; }
     const work = (await theirWorkNow(prisma, c).catch(() => null))?.work;
-    const text = THE_ASK_FOR_AN_UPDATE(firstOf(c.name), principalFirst, job.details?.matter ?? null, { open: (work?.commitments ?? []).map((x) => ({ text: x.text, dueSaid: x.dueSaid })), held: work?.alreadyHeld ?? [], today: !!job.details?.today });
+    const text = THE_ASK_FOR_AN_UPDATE(firstOf(c.name), principalFirst, job.details?.matter ?? null, { open: (work?.commitments ?? []).map((x) => ({ text: x.text, dueSaid: x.dueSaid })), held: work?.alreadyHeld ?? [], today: !!job.details?.today, forThem: job.details?.forThem ?? null });
     const askKey = anAskKey(job.principalUserId, 'team', c.contactKey);
     let went = false;
     /* The way she was told, so what she read is what happened. */
@@ -200,9 +240,11 @@ export async function runTheStandingInstructions(prisma: any, ports: TheStanding
   for (const job of jobs) {
     try {
       const d = { ...(job.details ?? {}) } as any;
+      /* Her setup's address where an admin set her up; otherwise the address she signs in with. */
       const setup: any = await prisma.principalSetup.findFirst({ where: { organizationId: job.organizationId, principalUserId: job.principalUserId } });
-      const principal: any = await prisma.user.findUnique({ where: { id: job.principalUserId }, select: { firstName: true } });
-      if (!setup || !principal) continue;
+      const principal: any = await prisma.user.findUnique({ where: { id: job.principalUserId }, select: { firstName: true, email: true } });
+      const herAddress: string | null = setup?.email ?? principal?.email ?? null;
+      if (!herAddress || !principal) continue;
       const everyone = await theTeamSheMayAsk(prisma, job.principalUserId);
       const contacts = d.contactIds?.length ? everyone.filter((c) => d.contactIds.includes(c.id)) : everyone;
       const zone = await theOrganisationsZone(prisma, job.organizationId).catch(() => null);
@@ -233,7 +275,7 @@ export async function runTheStandingInstructions(prisma: any, ports: TheStanding
         if (waitingStill.length && !overdue) continue;
         if (await hasSheAskedForQuiet(prisma, job.organizationId, job.principalUserId, now)) continue;
         const text = await theUpdateForHer(prisma, ports.mind, { organizationId: job.organizationId, principalUserId: job.principalUserId, first: principal.firstName, contacts, since: new Date(d.askedAt), now, lead: waitingStill.length ? 'partial' : 'ready', matter: d.matter ?? null, asks: gaps });
-        await ports.email.sendOnce({ organizationId: job.organizationId, to: setup.email, subject: d.matter ? `Where things stand on ${d.matter}` : 'Where things stand with the team', text, replyTo: (await ports.replyTo?.(job.organizationId)) ?? '', sendKey: `standing:${job.id}:ready` });
+        await ports.email.sendOnce({ organizationId: job.organizationId, to: herAddress, subject: d.matter ? `Where things stand on ${d.matter}` : 'Where things stand with the team', text, replyTo: (await ports.replyTo?.(job.organizationId)) ?? '', sendKey: `standing:${job.id}:ready` });
         const left = notWrittenToYet(contacts, gaps).length;
         await prisma.persistentJob.update({ where: { id: job.id }, data: left ? { details: { ...d, reportedAt: now.toISOString() }, nextAction: 'Reported. Writing to the people who could not be written to yet.', lastMeaningfulContactAt: now, lastCheckedAt: now } : { state: 'done', details: { ...d, doneAt: now.toISOString() }, nextAction: 'Reported. Nothing more to do.', lastMeaningfulContactAt: now, lastCheckedAt: now } });
         did.push(`told her ${job.id}`);
@@ -257,7 +299,7 @@ export async function runTheStandingInstructions(prisma: any, ports: TheStanding
       if (await hasSheAskedForQuiet(prisma, job.organizationId, job.principalUserId, now)) continue;
       const gaps: any[] = (await prisma.informationGap.findMany({ where: { principalUserId: job.principalUserId, gapKey: `instr:${job.id}:${d.pending.reportDate}` } })) ?? [];
       const text = await theUpdateForHer(prisma, ports.mind, { organizationId: job.organizationId, principalUserId: job.principalUserId, first: principal.firstName, contacts, since: new Date(d.pending.askedAt), now, lead: 'week', forDay: d.pending.reportDate, asks: gaps });
-      await ports.email.sendOnce({ organizationId: job.organizationId, to: setup.email, subject: 'What your team has told me', text, replyTo: (await ports.replyTo?.(job.organizationId)) ?? '', sendKey: `standing:${job.id}:${d.pending.reportDate}` });
+      await ports.email.sendOnce({ organizationId: job.organizationId, to: herAddress, subject: 'What your team has told me', text, replyTo: (await ports.replyTo?.(job.organizationId)) ?? '', sendKey: `standing:${job.id}:${d.pending.reportDate}` });
       await prisma.persistentJob.update({ where: { id: job.id }, data: { details: { ...d, pending: null, lastReport: d.pending.reportDate }, nextAction: `The next update goes on ${WEEKDAY_NAMES[day - 1]}.`, lastMeaningfulContactAt: now, lastCheckedAt: now } });
       did.push(`emailed her for ${d.pending.reportDate}`);
     } catch {

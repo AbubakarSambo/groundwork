@@ -1,8 +1,8 @@
 import { everyoneElseHasAnswered } from './the-last-one-we-are-waiting-for';
 import { Injectable, ForbiddenException, NotFoundException, Logger } from '@nestjs/common';
-import { onceAcrossCopies, theDay } from '../prisma/once-across-copies';
+import { inThisRunsOrganisation, runEachJobAtEachOrganisationsHour } from '../../common/at-each-organisations-own-hour';
 import { awayUntilOn, fallsInLeave, leaveOfThePeopleOn, theirApprovedLeave, whoOnACheckInIsAway } from '../suites/who-is-away';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { CheckInStatus } from '@prisma/client';
@@ -117,7 +117,7 @@ export class RemindService {
         invitedAt: true,
         user: { select: { firstName: true, emailNotifications: true, isActive: true, deletedAt: true, awaitingOrgApproval: true } },
         checkIns: {
-          where: { sessionNumber: checkIn.sessionNumber },
+          where: { sessionNumber: checkIn.sessionNumber, isSetup: false },
           select: { id: true, status: true, createdAt: true },
         },
       },
@@ -130,7 +130,7 @@ export class RemindService {
      */
     const requesterRow = await this.prisma.groundParticipant.findFirst({
       where: { groundId: ground.id, userId: requestingUserId },
-      select: { id: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true, awaitingOrgApproval: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber }, select: { status: true, createdAt: true } } },
+      select: { id: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true, awaitingOrgApproval: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber, isSetup: false }, select: { status: true, createdAt: true } } },
     });
     const theWholeRound = [...allParticipants, ...(requesterRow ? [requesterRow as any] : [])];
 
@@ -241,11 +241,17 @@ export class RemindService {
    * their check-in, includes "The other party has already submitted their
    * version. Your record is the only thing missing." in the nudge body.
    */
-  // timeZone pinned to UTC - previously implicit, same fix as grounds.cron.ts.
-  @Cron(CronExpression.EVERY_DAY_AT_8AM, { timeZone: 'UTC' })
+  /* At nine where each organisation is, not at eight UTC (Msingi round 7, R7-a): the one way a morning job runs, once a day for each
+     organisation across every copy of the API (common/at-each-organisations-own-hour.ts). */
+  @Cron('*/5 * * * *', { timeZone: 'UTC' })
+  async sendScheduledNudgesAtEachOrganisationsHour(now: Date = new Date()): Promise<void> {
+    await runEachJobAtEachOrganisationsHour(this.prisma, [{ name: 'send-scheduled-nudges', at: '09:00', run: () => this.sendScheduledNudgesHere() }], now)
+      .catch((err: any) => this.logger.warn(`The scheduled nudges could not be run: ${err?.message ?? err}`));
+  }
+
+  /** The sweep for every organisation at once, as the journeys call it. */
   async sendScheduledNudges(): Promise<void> {
-    /* Once for its time across every copy of the API (decision 74, item 7). */
-    await onceAcrossCopies(this.prisma, 'send-scheduled-nudges', theDay(), () => this.sendScheduledNudgesHere());
+    await this.sendScheduledNudgesHere();
   }
 
   private async sendScheduledNudgesHere(): Promise<void> {
@@ -259,7 +265,7 @@ export class RemindService {
       /* Never about a check-in that stalled, ended, is held or is waiting to be let in. */
       /* Decision 133: never a lead's own check-in, which is optional (CheckIn.optional): the lead gets
          no participant reminders, only the daily nudge. */
-      where: { status: CheckInStatus.NOT_STARTED, optional: false, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT } } },
+      where: { status: CheckInStatus.NOT_STARTED, optional: false, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, ...inThisRunsOrganisation() } },
       select: {
         id: true,
         createdAt: true,
@@ -394,7 +400,7 @@ export class RemindService {
       /* "Yours is the last one we are waiting for" only when it is true of this person (the-last-one-we-are-waiting-for.ts). */
       const theRound = await this.prisma.groundParticipant.findMany({
         where: { groundId: checkIn.groundId },
-        select: { id: true, userId: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true, awaitingOrgApproval: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber }, select: { status: true, createdAt: true } } },
+        select: { id: true, userId: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true, awaitingOrgApproval: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber, isSetup: false }, select: { status: true, createdAt: true } } },
       });
       const otherPartyCompleted = everyoneElseHasAnswered(participant.id, theRound as any);
 

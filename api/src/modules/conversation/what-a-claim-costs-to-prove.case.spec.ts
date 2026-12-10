@@ -155,7 +155,7 @@ describe('and it is ranked behind what they asked for', () => {
 
   it('and a challenge beats asking a question', () => {
     expect(rank).toMatch(/if \(challenge\) return \{ text: sayThisChallenge\(challenge\)/);
-    expect(rank.indexOf('sayThisChallenge(challenge)')).toBeLessThan(rank.indexOf('whatToAskAbout('));
+    expect(rank.indexOf('sayThisChallenge(challenge)')).toBeLessThan(rank.indexOf('theHoleToAskAbout('));
   });
 
   /* Marked as put after the reply has gone, not while the prompt is being built - a prompt is

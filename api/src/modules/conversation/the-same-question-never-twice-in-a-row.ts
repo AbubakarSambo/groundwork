@@ -1,5 +1,4 @@
 import { insteadOfAFiller } from './the-same-sentence-five-times';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 
 /**
  * THE SAME QUESTION NEVER GOES OUT TWICE IN A ROW (Drop Access run 1, items 26, 27 and 28).
@@ -41,10 +40,10 @@ export function notTheSameQuestionTwiceInARow(reply: string, earlierAiTurns: rea
   const q = theQuestionItAsks(said);
   const before = theQuestionItAsks(last);
   if (!q || !before || bones(q) !== bones(before)) return said;
-  const instead = aQuestionNotYetAsked(WHAT_ELSE, earlier) ?? WHAT_ELSE;
+  /* The repeated question goes, and nothing fixed is put in its place (Halden round 3, group 12): what else the model wrote stands. */
   const at = said.lastIndexOf(q);
-  const rest = `${said.slice(0, at)}${instead}${said.slice(at + q.length)}`.replace(/[ \t]{2,}/g, ' ').trim();
-  return rest;
+  const rest = `${said.slice(0, at)}${said.slice(at + q.length)}`.replace(/[ \t]{2,}/g, ' ').trim();
+  return rest || insteadOfAFiller(earlier.length + 1, earlier);
 }
 
 /*
@@ -90,6 +89,6 @@ export function notAQuestionAlreadyAnswered(reply: string, earlierAiTurns: reado
   });
   if (!asked) return said;
   const kept = sentences.filter((s) => !saysAgain(s, asked)).join('').trim();
-  const instead = aQuestionNotYetAsked(WHAT_ELSE, [...earlierAiTurns]) ?? WHAT_ELSE;
-  return `${kept ? `${kept} ` : ''}${instead}${said.slice(at + q.length)}`.replace(/[ \t]{2,}/g, ' ').trim();
+  /* No fixed question in its place (Halden round 3, group 12): what is kept stands, or a plain acknowledgement. */
+  return (`${kept}${said.slice(at + q.length)}`.replace(/[ \t]{2,}/g, ' ').trim()) || insteadOfAFiller(earlierAiTurns.length + 1, [...earlierAiTurns]);
 }

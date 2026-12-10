@@ -46,6 +46,7 @@ export type TheDirection = {
   outOf: number;
 };
 
+import { theSentenceSpansOf } from '../../common/sentences';
 import { PLAIN_WORDS } from '../conversation/plain-words';
 
 export const THE_LISTS: (keyof Omit<TheDirection, 'outOf'>)[] = [
@@ -303,7 +304,7 @@ export function theTwelveMonthShapeIn(byLabel: Map<string, string[]>): ThingTheR
   const out: ThingTheRoomNamed[] = [];
   for (const [label, texts] of byLabel) {
     for (const text of texts) {
-      for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+      for (const sentence of theSentenceSpansOf(text).map((s) => s.text)) {
         const q = A_QUANTITY.exec(sentence);
         if (!q || !A_WHEN.test(sentence)) continue;
         const name = sentence.trim().replace(/[.]+$/, '').slice(0, 90);

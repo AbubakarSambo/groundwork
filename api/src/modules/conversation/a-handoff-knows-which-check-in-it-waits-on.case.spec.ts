@@ -49,7 +49,8 @@ describe('the handoff the conversation records', () => {
     const created: any[] = [];
     const prisma: any = {
       /* The waits come from the conversation's assessment now (one source, 1 November 2026), not a call of the writer's own. */
-      checkIn: { findUnique: async () => ({ completedAt: new Date('2026-11-16T09:00:00Z'), sessionReport: anAssessmentHolding({ blockers: said.dependencies }) }) },
+      /* Said at 08:30 on Monday 16 November (the message's own time), closed the next morning: the wait is dated by the message (Msingi round 6, R5-8). */
+      checkIn: { findUnique: async () => ({ completedAt: new Date('2026-11-17T09:00:00Z'), sessionReport: { ...anAssessmentHolding({ blockers: said.dependencies }), messages: [{ n: 1, turnId: 't1', where: 'check-in', at: '2026-11-16T08:30:00.000Z' }] } }) },
       ground: {
         findUnique: async () => ({ mode: 'SHARED', scenario: 'OKR_ALIGNMENT', organizationId: 'org-baridi', participants: [{ id: 'p-miriam', email: 'miriam@baridi.test', user: { firstName: 'Miriam', lastName: 'Wanjiku' } }] }),
         findMany: async () => others,
@@ -135,7 +136,7 @@ describe('the handoff the conversation records', () => {
    * "This was raised once, on 30 October". "Raised on" and "waiting since" read the day it was said; the day their words refer to stays
    * in the assessment.
    */
-  it('is dated from the session it was said in, whatever day their words refer to', async () => {
+  it('is dated from the message it was said in, not the close, whatever day their words refer to', async () => {
     const since = scaffold({ dependencies: [{ ...finance18, since: 'on 5 November', sinceDay: '2026-11-05' }] });
     await since.svc.extractDependencies('c1', 'p-miriam', 'sales');
     expect(since.created[0].createdAt.toISOString().slice(0, 10)).toBe('2026-11-16');

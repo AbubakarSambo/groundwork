@@ -3,7 +3,6 @@ import { parseContextLine } from './a-line-or-a-note-typed-in-chat';
 import { readACommitment, readTheDay } from './a-change-said-back-first';
 import { theMail, askBeforeSending, whatBecameOfIt } from './anything-it-can-say-it-can-send';
 import { forSomeoneWithNoScreen } from './a-reply-for-someone-with-no-screen';
-import { WHAT_ASK_CAN_DO } from './a-question-is-answered-from-the-documents';
 import { whatMyCheckInIsFor, isTheStrategyMoving } from './about-your-check-ins-and-the-company';
 import { GUIDE_BY_KEY } from './what-the-assistant-can-do';
 
@@ -104,10 +103,12 @@ describe('a waiting step takes only its answer (Ask #20, #68)', () => {
 });
 
 describe('an update is told where it goes (Ask #27)', () => {
-  it('"sold 12 today", with her check-in open, is sent to that check-in by name', async () => {
+  /* Changed 1 December 2026 (Halden round 3, group 4): Ask no longer looks for a check-in open this minute to decide what to say ("nothing open"
+     was one of three rules). Her check-in for this period always takes it now, by Add something or in the check-in itself, so one sentence
+     is true whether one is open or not, and Ask still never puts it on the record itself. */
+  it('"sold 12 today" is told how to put it on her record, and Ask does not put it there', async () => {
     const w = asWairimu(aModel({ 'sold 12 today': { kind: 'question', guide: 'an_update' } }));
-    w.prisma.checkIn.findFirst = jest.fn(async () => ({ ground: { label: 'Sales team, Q4' } }));
-    expect(await w.say('sold 12 today')).toBe('Thank you. Your check-in for “Sales team, Q4” is open now, so say it there and it goes on your record.');
+    expect(await w.say('sold 12 today')).toBe('Thank you. That is not on your record yet. To put it there, say it in your check-in, or press Add something on your check-in.');
   });
 });
 
@@ -150,9 +151,13 @@ describe('the mail says what became of it, and what it is about (Ask #18)', () =
 });
 
 describe('a phone is never told to choose a file (Ask #41)', () => {
-  it('the model’s own reason for not finding it is rewritten for WhatsApp', async () => {
-    const web = { lane: 'answer_from_documents', composedBy: 'rules', blocks: [{ type: 'text', body: `I looked through the available records, and there is no information about anyone being off next week. ${WHAT_ASK_CAN_DO}` }] } as any;
+  /* Change B: the answer from the record is written for the channel by its own call, so the model's reason reaches the phone as it gave it, and is
+     never replaced by "I could not find that in what you have sent me", which was untrue when the answer call had only run out of time. */
+  it('the model’s own reason for not finding it reaches WhatsApp as it gave it, with no screen named', async () => {
+    const said = 'I looked through the available records, and there is no information about anyone being off next week.';
+    const web = { lane: 'answer_from_documents', composedBy: 'rules', blocks: [{ type: 'text', body: said }] } as any;
     const phone = await forSomeoneWithNoScreen(null, null, web, 'whos off next week');
+    expect(textOf(phone)).toBe(said);
     expect(textOf(phone)).not.toMatch(/Choose a file/);
   });
 });

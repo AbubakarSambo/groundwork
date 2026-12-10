@@ -1,4 +1,6 @@
 import { theSessionANewcomerStartsIn } from './the-session-a-person-is-on';
+import { whenTheirFirstSessionOpens } from './the-session-for-a-day';
+import { whatWasDone } from '../assistant/what-was-done';
 import { yourTurnIn } from './what-needs-you';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { whoARoundWaitsFor } from './who-a-round-waits-for';
@@ -51,10 +53,11 @@ import { theSessionAndItsCount, withWhoHasNotJoinedMarked } from './this-session
 import { peopleSaidDifferentThingsAbout } from '../reports/what-people-said-differently-about';
 import { titleOf } from '../reports/the-session-report';
 import { aNameTypedInLowerCase } from '../../common/a-name-typed-in-lower-case';
-import { openTheLeadsCheckIn } from './check-in-yourself';
+import { openTheLeadsCheckIn, theLeadsPlaceIn } from './check-in-yourself';
 import { theLeadAddsAWhatsAppNumber, whereEachPersonIsOnWhatsApp, theOpeningGoesToTheNumberJustAdded, theOpeningsGoToANumberJustSaved } from './the-lead-adds-a-whatsapp-number';
 import { waitsOnAManagingOnlyLead } from './the-lead-who-only-asks';
 import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException, Optional, GoneException } from '@nestjs/common';
+import { handTheCheckInTo } from './handing-a-check-in-over';
 import { ModuleRef } from '@nestjs/core';
 import { seatsIn } from '../../common/seats';
 import { whetherThereIsRoomForOneMore, type SeatAnswer } from './added-but-waiting-for-a-seat';
@@ -120,7 +123,7 @@ import { screen, ASK_AGAIN } from '../conversation/nothing-invented-reaches-them
 import { mayOpen, HOW_A_NEW_ORG_WORKS } from './who-may-open-a-check-in';
 import { notTheWordParty } from '../reports/not-the-word-party';
 import { theSituationIn, theTellingHolds, THE_TELLING_PROMPT, withoutTheSetupAnswers, theBriefAsTheLeadReadsIt, theirOwnFirstNameAsYour } from './what-a-participant-is-told-about-this';
-import { whatSomeoneWhoDoesNotRunItReads } from './what-someone-who-does-not-run-it-reads';
+import { unlessItIsAboutTheReader, whatSomeoneWhoDoesNotRunItReads } from './what-someone-who-does-not-run-it-reads';
 import { ABOUT_SOMEBODY, mayBeShared, theLinesFor, WHY_A_LINE_ABOUT_SOMEBODY_STAYS_YOURS } from './what-this-check-in-knows';
 import { alreadyHowItIs, theLengthWasChosen } from './nothing-is-offered-that-changes-nothing';
 import { saidUntilIEndIt, nothingToTakeFrom, traceableToWhatTheySaid, aLengthTheyCouldHaveMeant, whatTheModelsReplyShows, withoutTheWordGround, aLengthAndNothingElse } from './nothing-proposed-that-nobody-said';
@@ -673,6 +676,7 @@ export class GroundsService {
    */
   /**
    * WHAT A PARTICIPANT IS TOLD, WRITTEN ONCE FROM THE BRIEF. See what-a-participant-is-told-about-this.
+   * The ceiling was 12 seconds, and the telling took 11.3 to 12.3 on gemini-4-neon (10 December), so setup often waited the 12 and kept nothing (R9-8).
    * Awaited with a ceiling, so a slow model costs a few seconds at setup and never a hang; a failure or
    * an empty rewrite leaves the column null and the read falls back to the filtered brief.
    */
@@ -689,8 +693,26 @@ export class GroundsService {
       const told = await this.composeWhatParticipantsAreTold(groundId, brief);
       await this.prisma.ground.update({ where: { id: groundId }, data: { toldToParticipants: told } as any });
       this.logger.log(`Ground ${groundId}: what participants are told ${told ? 'written' : 'left to the filtered brief'}.`);
+      if (told) return;
     } catch (err: any) {
       this.logger.warn(`Ground ${groundId}: what participants are told could not be written: ${err?.message}`);
+    }
+    if (withoutTheSetupAnswers(brief)) void this.tellThemOnASecondTry(groundId, brief);
+  }
+
+  /**
+   * ONE MORE TRY, WITHOUT HOLDING SETUP UP (Msingi round 9, R9-8). A busy model or a refused rewrite left the telling empty for good, so on a
+   * team update the lead's own line stood in for it. Tried once more with longer to answer, and written only where nobody has since written
+   * one and the brief is still the one it was written from.
+   */
+  private async tellThemOnASecondTry(groundId: string, brief: string | null | undefined): Promise<void> {
+    try {
+      const told = await this.composeWhatParticipantsAreTold(groundId, brief, 60_000);
+      if (!told) return;
+      const kept = await this.prisma.ground.updateMany({ where: { id: groundId, toldToParticipants: null, brief: { in: [brief ?? '', (brief ?? '').trim()] } } as any, data: { toldToParticipants: told } as any });
+      this.logger.log(`Ground ${groundId}: what participants are told ${kept?.count ? 'written on the second try' : 'not written on the second try, because it has changed since'}.`);
+    } catch (err: any) {
+      this.logger.warn(`Ground ${groundId}: what participants are told could not be written on the second try: ${err?.message}`);
     }
   }
 
@@ -699,7 +721,7 @@ export class GroundsService {
    * to tell. Throws where the model fails, which callers treat as "nothing to offer". The paste's
    * say-back shows this sentence before the yes, and the yes writes exactly that one (request 92).
    */
-  async composeWhatParticipantsAreTold(groundId: string, brief: string | null | undefined): Promise<string | null> {
+  async composeWhatParticipantsAreTold(groundId: string, brief: string | null | undefined, ceilingMs = 25_000): Promise<string | null> {
     /* The model is handed the situation only, never the answers setup put together from the lead's
        conversation: those are the lead's instructions about people, not something to retell to them
        (request 41). A brief that is nothing but those answers leaves nothing to tell. */
@@ -714,7 +736,7 @@ export class GroundsService {
     const rounds = thePlannedSessionsOf(named as any) ?? null;
     const raw = await Promise.race([
       this.anthropic.respond(THE_TELLING_PROMPT, [{ role: 'user', content: `What this check-in is called: ${label || 'not named'}\nHow many times these people will be asked: ${rounds == null ? 'not set' : rounds <= 1 ? 'once, and only once' : `${rounds} times`}\n\nWhat the person who set this up wrote:\n\n${text}` }] as any),
-      new Promise<string>((_, reject) => setTimeout(() => reject(new Error('the telling took too long')), 12_000)),
+      new Promise<string>((_, reject) => setTimeout(() => reject(new Error('the telling took too long')), ceilingMs)),
     ]);
     return theTellingHolds(raw, { otherNames, about: `${label} ${text}`, rounds });
   }
@@ -860,73 +882,15 @@ export class GroundsService {
         });
       }
 
-      /**
-       * "I AM SETTING IT UP FOR OTHERS" IS HONOURED HERE, WHICH IS THE ONLY PLACE IT CAN BE.
-       *
-       * The creation wizard has always offered this choice and the client has always sent it, as
-       * `confirmLead({ managingOnly })` right after create. But `confirmLead` refuses unless the
-       * ground is `AWAITING_LEAD`, and an ADMIN creating their own ground leaves it `OPEN` - so the
-       * call threw "This ground has already been confirmed" every time, into a silent catch on the
-       * client. In an 18-ground run the setting was ignored fourteen times out of fourteen.
-       *
-       * The cost was not cosmetic. An admin who said "this is not my ground" was made a full party
-       * with her own check-in every session, and because `isSessionReadyForReport` waits on every
-       * non-managingOnly party, the ground could then never produce a report until she personally
-       * checked in - on a ground she was only administering, with no email ever sent to tell her.
-       *
-       * So the flag is applied at creation, and the initiator's session-1 check-in is simply not
-       * created when it is set. `confirmLead` keeps its own path for the admin-sets-up-for-a-lead
-       * flow, where AWAITING_LEAD genuinely applies.
-       */
-      const managingOnly = dto.managingOnly === true;
-
-      // The initiator is the first party.
-      const participant = await tx.groundParticipant.create({
-        data: {
-          groundId: ground.id,
-          userId: initiatorId,
-          email: initiator.email,
-          partyType: PartyType.INITIATOR,
-          managingOnly,
-        },
-      });
-
-      // Session 1 is created up front and is free. If a start date is set, the
-      // first check-in opens then (availableFrom); otherwise immediately.
-      //
-      // Not created at all for a managing-only lead: they give no account, so a check-in of theirs
-      // would sit NOT_STARTED forever and hold the report open behind a person who was never
-      // supposed to answer.
-      /**
-       * A MANAGING-ONLY LEAD STILL HAS TO SAY WHAT THEY EXPECT. GW-EXP-6.
-       *
-       * They give no account, so they got no check-in - and therefore nothing ever asked them what
-       * this is aiming at or what they expect of each person. Every expectation feature was dead on
-       * exactly the grounds most likely to need it: the ones somebody set up to run rather than to
-       * take part in.
-       *
-       * So the check-in is created either way. What differs is what it IS: a setup conversation, not
-       * a session, which is why it carries `isSetup` and is excluded from every session counter.
-       * Setting up is not testifying, and requiring the first is not requiring the second.
-       */
-      await tx.checkIn.create({
-        data: {
-          groundId: ground.id,
-          participantId: participant.id,
-          sessionNumber: 1,
-          status: CheckInStatus.NOT_STARTED,
-          /* Everyone does a first check-in, managing-only or not. What managingOnly changes is that no later
-             session is created for them (see createNextIfAbsent). */
-          isSetup: false,
-          /* Decision 133: the lead's check-ins are optional, and the data says so. */
-          optional: true,
-          availableFrom: this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays),
-        },
-      });
+      /* The lead runs it and is not one of the people in it (theLeadsPlaceIn, below). */
+      await theLeadsPlaceIn(tx, ground.id, { userId: initiatorId, email: initiator.email });
 
       return ground;
     });
     await this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
+    /* THE KIND OF WORK ON EVERY SAVE PATH (Halden round 3, group 6; M9): a check-in saved with no kind is read for one from its own words, by the
+       same one reading createForLead runs. Not awaited: the check-in is made either way. */
+    if (!kindOfWork) void this.readTheKindOfWork(ground.id);
 
     // GW-19: no-verdict expectation contract - set at creation so the initiator
     // sees this before they invite anyone or pay. "Evidence both of you can stand
@@ -1038,21 +1002,14 @@ export class GroundsService {
         } as any,
       });
 
-      // The lead's own participant row and their first check-in, gated by the start date exactly
-      // as create() gates the initiator's. Their part is asked inside the check-in if it was not sent.
-      const leadRow = await tx.groundParticipant.create({
-        data: {
-          groundId: ground.id, userId: leadUser.id, email: leadEmail, partyType: PartyType.INITIATOR,
-          roleAsDescribed: dto.leadRemit?.trim() || null,
-        },
-      });
-      await tx.checkIn.create({
-        data: { groundId: ground.id, participantId: leadRow.id, sessionNumber: 1, status: CheckInStatus.NOT_STARTED, availableFrom: this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays) },
-      });
+      /* The lead runs it and is not one of the people in it, the same as on create() (theLeadsPlaceIn). */
+      await theLeadsPlaceIn(tx, ground.id, { userId: leadUser.id, email: leadEmail, roleAsDescribed: dto.leadRemit?.trim() || null });
 
       // Pre-added participants (e.g. the whole cohort), created alongside the
       // lead since the admin isn't ground.initiatorId and addParticipant()
       // would otherwise reject this call.
+      /* Their first session opens on the check-in's first set day (Msingi round 5, R5-1), the same day for everybody. */
+      const theFirstRoundOpens = await whenTheirFirstSessionOpens(tx, ground.id);
       for (const p of dto.participants ?? []) {
         const inviteToken = crypto.randomBytes(32).toString('hex');
         /* The admin setting it up is the yes, so each takes a seat now, or is held with no invitation when there is none
@@ -1082,13 +1039,16 @@ export class GroundsService {
             groundId: ground.id, participantId: participant.id, sessionNumber: 1, status: CheckInStatus.NOT_STARTED,
             availableFrom: (dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario]) === Cadence.SEQUENTIAL
               ? new Date('9999-12-31T00:00:00.000Z') // locked until the lead completes theirs - stricter than any startsAt
-              : (dto.startsAt ? new Date(dto.startsAt) : null),
+              : theFirstRoundOpens ?? (dto.startsAt ? new Date(dto.startsAt) : null),
           },
         });
       }
 
       return ground;
     });
+
+    /* What the people in it are told is written before anybody is invited, because the invitation says it to them (R7-e). */
+    await this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
 
     // Send participant invite emails - never silently, matching addParticipant().
     // Best-effort: the ground/participant rows are already committed; a failed
@@ -1133,7 +1093,6 @@ export class GroundsService {
     );
 
     this.usage.emit(UsageEventType.GROUND_CREATED, { organizationId, groundId: ground.id, userId: leadUser.id }).catch(() => undefined);
-    await this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
     /* The kind of work, read once from what the admin wrote, with the one reading the door uses. Not awaited: the check-in is made either way. */
     void this.readTheKindOfWork(ground.id);
 
@@ -1836,7 +1795,7 @@ export class GroundsService {
            * raw in `safe` to every reader of the list, so Aisha was sent the lead's setup answers
            * about her. Whoever runs it gets the brief; anybody else the version everyone reads.
            */
-          brief: runsIt ? ((safe as any).brief ?? null) : whatSomeoneWhoDoesNotRunItReads(safe as any),
+          brief: runsIt ? ((safe as any).brief ?? null) : whatSomeoneWhoDoesNotRunItReads(safe as any, myParticipantHere?.user),
           participants,
           /*
            * WHAT THE ROOM IS ABOUT, AS THIS READER MAY READ IT (decision 121, item 5). It went out raw in `safe`, every place and thing
@@ -3272,7 +3231,8 @@ export class GroundsService {
     /* A goal whose whole sentence carried a number this reader may not read is not left as a goal with no words (it is not served, and what the person's own row says is said plainly). */
     /* In an anchor check-in the lead's own set-up (her aim, what it will cover, what a complete answer holds) is hers alone (decision 96, item 8). */
     /* The reader's own first name, as a possessive, is "your": "Zawadi's first weeks" is "Your first weeks" to Zawadi (privacy sweep, 7 October). */
-    const myFirstName = ((ground.participants ?? []) as any[]).find((p: any) => !!requestingUserId && p.userId === requestingUserId)?.user?.firstName ?? null;
+    const me: { firstName?: string | null; lastName?: string | null } | null = ((ground.participants ?? []) as any[]).find((p: any) => !!requestingUserId && p.userId === requestingUserId)?.user ?? null;
+    const myFirstName = me?.firstName ?? null;
     /*
      * HOW IT ENDED, SAID TO THIS READER (fix plan, pattern 7; quarter test, 8 January). Faith read "This check-in has ended. The person stays
      * in the role." on her own 90 days: the page had only the stored key, and said it of nobody. The ending's own words for this reader
@@ -3287,7 +3247,10 @@ export class GroundsService {
     const asAMemberReadsIt = <P extends Record<string, any>>(page: P): P => {
       const out: any = withoutTheLeadsSetUpForAMember(endStateLabel ? { ...page, endStateLabel } : page, { startedFrom: (ground as any).startedFrom ?? null, scenario: (ground as any).scenario ?? null, runsIt: viewerRunsThisGround });
       if (viewerRunsThisGround || !myFirstName) return out;
-      return { ...out, label: theirOwnFirstNameAsYour(out.label, myFirstName), brief: theirOwnFirstNameAsYour(out.brief, myFirstName), ...(out.briefAsEveryoneReadsIt !== undefined ? { briefAsEveryoneReadsIt: theirOwnFirstNameAsYour(out.briefAsEveryoneReadsIt, myFirstName) } : {}) };
+      /* Where the lead's own line stands in for the telling, a line about the reader is not served to them (R9-8). */
+      const standsIn = !((ground as any).toldToParticipants ?? '').trim();
+      const aboutIt = (t: any) => (standsIn && typeof t === 'string' ? unlessItIsAboutTheReader(t, me) : theirOwnFirstNameAsYour(t, myFirstName));
+      return { ...out, label: theirOwnFirstNameAsYour(out.label, myFirstName), brief: aboutIt(out.brief), ...(out.briefAsEveryoneReadsIt !== undefined ? { briefAsEveryoneReadsIt: aboutIt(out.briefAsEveryoneReadsIt) } : {}) };
     };
     if (heldButAnswered && requestingUserId) return whatSomeoneHeldForASeatReads(asAMemberReadsIt(thePage), requestingUserId, heldButAnswered) as any;
     if (!Array.isArray((thePage as any).participants)) return asAMemberReadsIt(thePage);
@@ -3979,7 +3942,7 @@ export class GroundsService {
       const waiting: { name: string; target: number; ownerParticipantId: string | null }[] = Array.isArray(holds.waiting) ? holds.waiting : [];
       if (holds.takenAt || !waiting.length) continue;
       /* Only where the thing agreed to is this document's own line, read from its one field, not a pattern of its words. */
-      if (!lastAsked.includes(theDocumentLine(holds.fileName ?? d.fileName, holds.whatItIs))) continue;
+      if (!lastAsked.includes(theDocumentLine({ ...holds, fileName: holds.fileName ?? d.fileName }, { participantId: me.id }))) continue;
       return writeADocumentsNumbers(this.prisma, {
         groundId,
         documentId: d.id,
@@ -4560,7 +4523,7 @@ export class GroundsService {
     if (dto.leave) {
       const dates = readLeaveDates(dto.said);
       if (!dates) throw new BadRequestException(LEAVE_NOTHING_WAITING);
-      return { changed: 'leave request', say: await sendLeave(this.leaveSuite(), this.prisma, { userId: requestingUserId, organizationId: ground.organizationId }, dates) };
+      return { changed: 'leave request', say: whatWasDone(await sendLeave(this.leaveSuite(), this.prisma, { userId: requestingUserId, organizationId: ground.organizationId }, dates)) };
     }
 
     const openDocumentCount = await this.prisma.groundDocument.count({ where: { groundId, visibility: 'OPEN' } });
@@ -6449,8 +6412,10 @@ export class GroundsService {
      * choice ("Now", "Tomorrow" or a date) only held the invitation back; the session itself had no
      * gate, so anybody holding the link could answer session 1 before the check-in started. A start
      * still to come now opens session 1 on that day. "Now", or a start already passed, stays null.
+     * And never before the check-in's first set day (Msingi round 5, R5-1): a weekly Friday check-in
+     * set up on Sunday opens everybody's first session on Friday.
      */
-    const theStartChosen = [startsAt, (ground as any).startsAt ? new Date((ground as any).startsAt) : null]
+    const theStartChosen = [startsAt, (ground as any).startsAt ? new Date((ground as any).startsAt) : null, await whenTheirFirstSessionOpens(this.prisma, groundId)]
       .filter((d): d is Date => !!d && d.getTime() > Date.now())
       .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
     let session1AvailableFrom: Date | null = theStartChosen;
@@ -7519,12 +7484,7 @@ export class GroundsService {
      * in on the 15th, or the reverse. Only sessions nobody has started, which is all of them here:
      * the guard above refuses a change once anything is answered.
      */
-    if (dto.startsAt !== undefined) {
-      await this.prisma.checkIn.updateMany({
-        where: { groundId, sessionNumber: 1, status: CheckInStatus.NOT_STARTED },
-        data: { availableFrom: this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays ?? (ground as any)?.workingDays) },
-      });
-    }
+    const theFirstGate = dto.startsAt !== undefined ? this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays ?? (ground as any)?.workingDays) : undefined;
 
     /*
      * AND A GATE ALREADY ON A SUNDAY MOVES OFF IT.
@@ -7632,6 +7592,12 @@ export class GroundsService {
         groundAuditLog: auditData,
       },
     });
+    /* Read once the check-in's new schedule is saved: on a schedule with set days, the first session opens on the first set day on or after
+       the start (Msingi round 5, R5-1), however the start, the rhythm, the day or the working days changed. Otherwise the start day, as before. */
+    if (theFirstGate !== undefined || changesTheSchedule) {
+      const gate = (await whenTheirFirstSessionOpens(this.prisma, groundId)) ?? theFirstGate;
+      if (gate !== undefined) await this.prisma.checkIn.updateMany({ where: { groundId, sessionNumber: 1, status: CheckInStatus.NOT_STARTED }, data: { availableFrom: gate } });
+    }
     if (dto.brief !== undefined) await this.tellParticipantsAboutThis(groundId, dto.brief);
     /* A changed brief can change the kind of work (request 76); a lead's own choice is kept. */
     if (dto.brief !== undefined) void this.readTheKindOfWork(groundId);
@@ -8719,6 +8685,11 @@ export class GroundsService {
     return readWhereEachPersonIsGettingStarted(this.prisma as any, input);
   }
 
+  /** The lead hands the check-in to somebody in it, and stays on it as the person it reports to (handing-a-check-in-over.ts, D3). */
+  async handTheCheckInTo(input: { groundId: string; organizationId: string; userId: string; participantId: string }) {
+    return handTheCheckInTo(this.prisma as any, input);
+  }
+
   async whereEachPersonIsOnWhatsApp(input: { groundId: string; organizationId: string; userId: string; role: string }) {
     return whereEachPersonIsOnWhatsApp(this.prisma as any, input);
   }
@@ -8806,9 +8777,10 @@ export class GroundsService {
       return rows.filter((p) => !notLetIn.has(p.id) || spoke.has(p.id));
     });
     /* The lead is still one of the people in it, for the rule that a shared report needs two, even in
-       a round they chose not to check in (decision 133): a lead and one colleague still get a report. */
+       a round they chose not to check in (decision 133): a lead and one colleague still get a report. Her setup is not an answer
+       (whoASessionCounts), so in round 1 she is counted here, not as somebody who answered. */
     const theLeadSatThisOneOut = await (this.prisma.groundParticipant.count?.({
-      where: { groundId, partyType: PartyType.INITIATOR, NOT: { checkIns: { some: { sessionNumber, status: { in: AN_ANSWER } } } } },
+      where: { groundId, partyType: PartyType.INITIATOR, NOT: { checkIns: { some: { sessionNumber, status: { in: AN_ANSWER }, isSetup: false } } } },
     }) ?? Promise.resolve(0)).catch(() => 0);
     if (active.length + (theLeadSatThisOneOut > 0 ? 1 : 0) < 2) return false;
 

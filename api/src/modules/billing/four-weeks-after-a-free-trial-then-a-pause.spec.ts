@@ -198,14 +198,16 @@ describe('the doors, for an organisation in its four weeks, paused, and then pay
       ]);
     });
 
-    it(`${stand}: a check-in opening on WhatsApp is ${stops ? 'held, silently' : 'let through'}; a reply to somebody who wrote is let through`, async () => {
+    /* Batch S (e35c4cbdb, run 9): in a pause, somebody who writes is answered with the pause sentence itself, since nothing else is going
+       to answer them; the reply the check-in would have sent is held with it. Outside a pause both go. */
+    it(`${stand}: a check-in opening on WhatsApp is ${stops ? 'held, silently' : 'let through'}; a reply to somebody who wrote is ${stops ? 'held, and they are told it is paused' : 'let through'}`, async () => {
       const w = baridi(stand);
       jest.setSystemTime(w.now);
       const opening = await (w.whatsapp as any).heldFor('org-baridi', '+254700000001', { kind: 'checkin-open' });
       const reply = await (w.whatsapp as any).heldFor('org-baridi', '+254700000001', { kind: 'reply' });
       expect(opening).toEqual(stops ? { sent: false, error: 'Nothing about the work goes out while Groundwork is paused here. It stays paused until the organisation chooses a plan.' } : null);
-      expect(reply).toBeNull();
-      expect(w.whatsappRows.map((r) => r.kind)).toEqual(stops ? ['checkin-open:paused'] : []);
+      expect(reply).toEqual(stops ? { sent: false, error: 'Nothing about the work goes out while Groundwork is paused here. It stays paused until the organisation chooses a plan.' } : null);
+      expect(w.whatsappRows.map((r) => r.kind)).toEqual(stops ? ['checkin-open:paused', 'reply:paused'] : []);
     });
 
     it(`${stand}: a check-in ${stops ? 'does not open, and no new one can be made' : 'opens, and a new one can be made'}`, async () => {

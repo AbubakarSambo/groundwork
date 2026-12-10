@@ -35,7 +35,8 @@ describe('what the record shows over time', () => {
       }], () => 'You', 1, 'Hafsah')[0].say;
       expect(row()).toBe('In check-in 1, you committed to call the client. The time you gave for it was on Wednesday 30 September. Nobody has said yet whether it happened.');
       expect(row({ source: 'PASTE', statedInSession: null })).toBe('In what Hafsah pasted in, you committed to call the client. The time you gave for it was on Wednesday 30 September. Nobody has said yet whether it happened.');
-      expect(row({ status: 'DONE', settledBy: 'PROVEN' })).toContain('A document you added shows it was done.');
+      /* Not "you added": proof anybody sent closes a promise now (Halden round 3, group 8). */
+      expect(row({ status: 'DONE', settledBy: 'PROVEN' })).toContain('A document on record shows it was done.');
       expect(row({ explicit: false, saidWordForWord: false })).toContain('Hafsah committed you to call the client');
     });
 
@@ -72,7 +73,7 @@ describe('what the record shows over time', () => {
         saidWordForWord: true, whenSaidWordForWord: true,
       }], labelOf, 3)[0].say;
       expect(row('SAID')).toBe('In check-in 1, Marcus Oyelaran said, "I will continue to monitor client health closely." The time Marcus Oyelaran gave for it was "next". Marcus Oyelaran said later that it was done.');
-      expect(row('PROVEN')).toMatch(/A document Marcus Oyelaran added shows it was done\.$/);
+      expect(row('PROVEN')).toMatch(/A document on record shows it was done\.$/);
       expect(row('CONFIRMED')).toMatch(/The colleague who received it confirmed that it was done\.$/);
       expect(row('SAID', 'NOT_DONE')).toMatch(/Marcus Oyelaran said later that it was not done\.$/);
       expect(row(null)).toMatch(/It is marked done, and the record does not say who marked it\.$/);

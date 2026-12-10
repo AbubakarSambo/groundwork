@@ -93,7 +93,6 @@ export async function theSessionsNobodyOpened(prisma: any, now: Date, releaseMom
         days: (g as any).cadenceDays ?? null,
         workingDays: g.workingDays ?? [],
         startedAt: g.startsAt ?? g.createdAt ?? openedAt,
-        startsNow: !g.startsAt,
         zone: orgId ? zones.get(orgId) ?? null : null,
       },
       new Date(openedAt),

@@ -1,5 +1,6 @@
 import { theTargetForEveryone, theirTarget } from './a-target-named-target';
 import { aboutTheNoteBeforeTheYes } from './the-note-about-where-numbers-came-from';
+import { aDocumentsName, type ADocumentToName } from './a-documents-name';
 /**
  * WHAT A DOCUMENT HOLDS, READ ONCE, AND SAID BACK IN THE PRODUCT'S OWN WORDS.
  *
@@ -52,10 +53,18 @@ export interface ANumberForEverybody {
 export interface WhatADocumentHolds {
   /** One line: what this document is. "A quarterly sales target sheet, by rep." */
   whatItIs: string;
+  /** What a person would call it, in a few words: "photo of the 029 certificate". Its readable name is made from this (a-documents-name). */
+  called?: string | null;
   forOnePerson: ANumberForOnePerson[];
   forEverybody: ANumberForEverybody[];
   /** Dates the document sets, in its own words, where they belong to no single number. */
   dates: { what: string; when: string }[];
+  /**
+   * WHAT KIND OF RECORD IT IS, where it is a bank statement or a cash book, and the period it covers (Halden round 3, group 10). A check-in
+   * that holds both for overlapping periods is reconciled (alignment/the-reconciliation-runs.ts). A sheet of amounts that states its own
+   * total, or a bill, has its own figures checked by the same path (round 3b). Absent on every other document.
+   */
+  ledger?: { kind: 'bank statement' | 'cash book' | 'a sheet with a total' | 'a bill'; from: string; to: string } | null;
 }
 
 /* How much of a document is read for this is one read, the same as every reader (what-a-document-says: ONE_READ). */
@@ -82,6 +91,10 @@ DATES. Where the document says something is due, give it in the document's own w
 
 WHAT IT IS. One full plain sentence, starting "It is" or "This is", saying what kind of document this is, for somebody choosing between files in a list. Never a label or a noun phrase on its own, such as "A Q4 sales target sheet" - write "It is a Q4 sales target sheet."
 
+WHAT TO CALL IT. A few words a colleague would call it by, starting with the kind of thing it is and saying what it is about: "photo of the 029 certificate", "IDEC tracker for week 10", "letter from the Ministry of Finance about HB 1423". Never the file's own name, and never a number the file was stored under.
+
+WHAT KIND OF RECORD IT IS. Where the document is a bank statement or a cash book, give ledger: its kind ("bank statement" or "cash book") and the period it covers, from and to, as YYYY-MM-DD, from its own heading ("Week 3: 14/09/2026 to 20/09/2026" is 2026-09-14 to 2026-09-20). Where it is any other list of amounts that states its own total (a spend sheet, an expense claim, a stock valuation), give ledger with the kind "a sheet with a total". Where it is a bill (an invoice, a quote, a fee note), give ledger with the kind "a bill". For those two, give the period it covers, or the day it is dated as both from and to, where it says one. Leave ledger out for any other document.
+
 TWO RULES OVER EVERYTHING. Give names and wording exactly as the document writes them - do not correct, expand, translate or match them to anybody. And an empty answer is a correct answer: a document with no numbers in it is an ordinary document, and a wrong number is worse than none.`;
 
 export const WHAT_A_DOCUMENT_HOLDS_SCHEMA = {
@@ -91,6 +104,7 @@ export const WHAT_A_DOCUMENT_HOLDS_SCHEMA = {
     type: 'object',
     properties: {
       whatItIs: { type: 'string', description: 'One full plain sentence, starting "It is" or "This is", saying what kind of document this is. Never a bare noun phrase.' },
+      called: { type: 'string', description: 'A few words a colleague would call it by, starting with the kind of thing it is: "photo of the 029 certificate". Never the file name.' },
       forOnePerson: {
         type: 'array',
         items: {
@@ -125,6 +139,16 @@ export const WHAT_A_DOCUMENT_HOLDS_SCHEMA = {
           required: ['what', 'when'],
         },
       },
+      ledger: {
+        type: 'object',
+        description: 'Only for a bank statement, a cash book, a list of amounts that states its own total, or a bill: its kind and the period it covers. Leave it out for any other document.',
+        properties: {
+          kind: { type: 'string', enum: ['bank statement', 'cash book', 'a sheet with a total', 'a bill'] },
+          from: { type: 'string', description: 'The first day it covers, as YYYY-MM-DD.' },
+          to: { type: 'string', description: 'The last day it covers, as YYYY-MM-DD.' },
+        },
+        required: ['kind', 'from', 'to'],
+      },
     },
     required: ['whatItIs', 'forOnePerson', 'forEverybody', 'dates'],
   },
@@ -133,7 +157,8 @@ export const WHAT_A_DOCUMENT_HOLDS_SCHEMA = {
 const fmt = (n: number): string =>
   Math.abs(n) >= 1e6 ? `${+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}m` : Math.abs(n) >= 1e3 ? n.toLocaleString('en-GB') : String(n);
 
-export interface WhatLanded {
+export interface WhatLanded extends ADocumentToName {
+  /** The stored file name: for downloading only, never said to a person (a-documents-name). */
   fileName: string;
   whatItIs?: string | null;
   /** Per-person rows that reached the record, with the person named as this reader may see them. */
@@ -162,12 +187,7 @@ export interface WhatLanded {
 /** The prototype's words, on its upload screen, under "What it left out". */
 export const BANK_DETAILS_LEFT_OUT = { what: 'Bank account details', why: 'Never kept, in any document.' } as const;
 
-/**
- * THE CONTEXT WE HAVE, IN ONE BLOCK, THE SAME WORDS EVERYWHERE.
- *
- * `asking` adds the question at the end, which the chat wants and a page does not: a page is a
- * statement of what is on record, and a question on a page is a question nobody can answer.
- */
+/** THE CONTEXT WE HAVE, IN ONE BLOCK, THE SAME WORDS EVERYWHERE. */
 /**
  * WHO IS READING IT. The reader is "you" in a sentence the product writes, so a number that is the
  * reader's own reads "Your target for cookers delivered is 3." and never "Amani Wekesa's target" to
@@ -186,22 +206,32 @@ export const isTheReader = (row: { who: string; ownerParticipantId?: string | nu
  * THE LINE THAT SAYS WHERE IT CAME FROM, ONE FIELD (fix plan, release batch 1, group 6; Hafsah's one voice, 3 November 2026). It read
  * "Here is the context we have from team-plan.txt", Groundwork calling itself "we", and two places cut it off the front of the block with
  * a pattern of its words. It is written here once, served beside the block, and read by whatever needs the block without it.
+ *
+ * BY ITS READABLE NAME, NEVER ITS FILE NAME (Halden round 3, group 8; R20): "Here is what I took from image-wamid.in.f377295b3b194180.jpeg."
+ * is now "Here is what I took from your photo of the 029 certificate, 3 November."
  */
-export function theDocumentLine(fileName: string, whatItIs?: string | null): string {
-  const what = aSentence(whatItIs ?? null);
-  return `Here is what I took from ${fileName}.${what ? ` ${what}` : ''}`;
+export function theDocumentLine(held: WhatLanded, reader?: { participantId?: string | null } | null): string {
+  const what = aSentence(held.whatItIs ?? null);
+  return `Here is what I took from ${aDocumentsName(held, reader)}.${what ? ` ${what}` : ''}`;
 }
 
 /** The block without its first line, for a page that already names the document. */
 export function whatTheDocumentHolds(held: WhatLanded, opts: { reader?: WhoIsReading | null } = {}): string | null {
   const all = theContextWeHave(held, opts);
   if (!all) return null;
-  const line = theDocumentLine(held.fileName, held.whatItIs);
+  const line = theDocumentLine(held, opts.reader);
   return all.startsWith(line) ? all.slice(line.length).trim() : all;
 }
 
-export function theContextWeHave(held: WhatLanded, opts: { asking?: boolean; willNoteIt?: { visibility?: string | null }; reader?: WhoIsReading | null } = {}): string | null {
-  const something = held.forOnePerson.length || held.forEverybody.length || held.dates.length || held.unmatched.length;
+/**
+ * WHAT A DOCUMENT GIVES THAT WAITS ON A YES, AND NOTHING ELSE (Halden round 3, group 8; R5, R31). This read back every date in a tracker,
+ * one by one ("The date it sets for Request date is 01/09/2026. The date it sets for Form M expiry is 31/12/2026." six to ten times, 150
+ * sends), and closed with a fixed "Is that right?". What a file is and what it means is now the model's own one or two sentences, in that
+ * file's own reply (conversation.service documentReceived). This block is only what is approved: the numbers a yes will put on the record,
+ * the names it has that the check-in does not, and what it left out.
+ */
+export function theContextWeHave(held: WhatLanded, opts: { willNoteIt?: { visibility?: string | null }; reader?: WhoIsReading | null } = {}): string | null {
+  const something = held.forOnePerson.length || held.forEverybody.length || held.unmatched.length;
   if (!something) return null;
   /*
    * EACH LINE A SENTENCE, NOT A HEADING, A COLON AND A DASH (request 40). This read "For the whole
@@ -209,7 +239,7 @@ export function theContextWeHave(held: WhatLanded, opts: { asking?: boolean; wil
    * "cookers delivered, 3, by by 9 October" because the document's own "by 9 October" was given a
    * second "by". The document's words for what a number is of stay exactly as it wrote them.
    */
-  const lines: string[] = [theDocumentLine(held.fileName, held.whatItIs)];
+  const lines: string[] = [theDocumentLine(held, opts.reader)];
   if (held.forEverybody.length) {
     lines.push('');
     for (const t of held.forEverybody) {
@@ -221,11 +251,6 @@ export function theContextWeHave(held: WhatLanded, opts: { asking?: boolean; wil
   if (held.forOnePerson.length) {
     lines.push('');
     for (const t of held.forOnePerson) lines.push(`${atTheStartOf(theirTarget(isTheReader(t, opts.reader) ? 'Your' : `${t.who}'s`, t.what, t.asWritten || fmt(t.target)))}${byWhen(t.by)}.`);
-  }
-  if (held.dates.length) {
-    lines.push('');
-    /* "The date it sets for Date of draft is 22 October 2026." (pilots, problem 13): a name that is itself a date says it plainly. */
-    for (const d of held.dates) lines.push(dateSentence(d));
   }
   if (held.unmatched.length) {
     lines.push(
@@ -240,9 +265,8 @@ export function theContextWeHave(held: WhatLanded, opts: { asking?: boolean; wil
   }
   /* The yes also writes a note everyone reads. Said here, before the yes, where it will be written. */
   if (opts.willNoteIt && held.forEverybody.length + held.forOnePerson.length) {
-    lines.push('', aboutTheNoteBeforeTheYes(held.fileName, opts.willNoteIt.visibility));
+    lines.push('', aboutTheNoteBeforeTheYes(aDocumentsName(held), opts.willNoteIt.visibility));
   }
-  if (opts.asking) lines.push('', 'Is that right?');
   return lines.join('\n');
 }
 
@@ -385,12 +409,5 @@ const NOT_A_PERSON = new Set([
   'info', 'hello', 'admin', 'sales', 'support', 'contact', 'team', 'office', 'accounts', 'finance',
   'hr', 'billing', 'help', 'enquiries', 'inquiries', 'noreply', 'no reply', 'mail', 'post',
 ]);
-
-/* "The date it sets for Date of draft is 22 October 2026." (pilots, problem 13): a name that is itself a date says it plainly. */
-export function dateSentence(d: { what: string; when: string }): string {
-  const what = d.what.trim();
-  const when = d.when.trim().replace(/\.$/, '');
-  return /^date\b/i.test(what) ? `It gives the ${what.charAt(0).toLowerCase()}${what.slice(1)} as ${when}.` : `The date it sets for ${inTheMiddle(what)} is ${when}.`;
-}
 
 const atTheStartOf = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);

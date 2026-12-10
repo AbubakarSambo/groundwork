@@ -108,7 +108,9 @@ describe('and it is the last guard, so it reads what actually ships', () => {
 
   it('and nothing reads the reply after it except the line that sends it', () => {
     const banAt = src.indexOf('const notOurWords = wordsWeDoNotUse(screened.text');
-    const shipsAt = src.indexOf('reply = screened.text || (isAnAcknowledgement(message) ?');
+    /* Changed (round 3, whole suite): the line that sends it no longer puts fixed words in for an empty reply (7eb6b9e62, group 12 review:
+       an empty turn is asked of the model once more, after the reply is saved). It is still one line, and still after the ban check. */
+    const shipsAt = src.indexOf('reply = screened.text;');
     expect(shipsAt).toBeGreaterThan(banAt);
     const between = src.slice(banAt, shipsAt);
     expect(between).not.toMatch(/screened = second;[\s\S]*screened = second;[\s\S]*screened = second;/);

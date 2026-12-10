@@ -36,10 +36,19 @@ const people = {
 type Who = keyof typeof people;
 
 const GROUNDS = [
-  { id: 'g-sales', organizationId: ORG, label: SALES, scenario: 'REALIGN_TEAM', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', createdAt: new Date(3), participants: [{ userId: 'u-wairimu' }, { userId: 'u-miriam' }, { userId: 'u-femi' }] },
-  { id: 'g-pip', organizationId: ORG, label: 'Performance plan, Femi', scenario: 'PIP', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', createdAt: new Date(2), participants: [{ userId: 'u-femi' }] },
-  { id: 'g-open', organizationId: ORG, label: 'Kilimani launch', scenario: 'REALIGN_TEAM', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', createdAt: new Date(1), participants: [{ userId: 'u-wairimu' }, { userId: 'u-miriam' }, { userId: 'u-yemi' }] },
+  { id: 'g-sales', organizationId: ORG, label: SALES, scenario: 'REALIGN_TEAM', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', createdAt: new Date(3), participants: [{ userId: 'u-wairimu' }, { userId: 'u-miriam' }, { userId: 'u-femi' }], report: { releasedAt: new Date('2026-09-25T10:00:00Z'), releasedSessions: null } },
+  { id: 'g-pip', organizationId: ORG, label: 'Performance plan, Femi', scenario: 'PIP', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', createdAt: new Date(2), participants: [{ userId: 'u-femi' }], report: { releasedAt: new Date('2026-09-29T10:00:00Z'), releasedSessions: null } },
+  { id: 'g-open', organizationId: ORG, label: 'Kilimani launch', scenario: 'REALIGN_TEAM', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', createdAt: new Date(1), participants: [{ userId: 'u-wairimu' }, { userId: 'u-miriam' }, { userId: 'u-yemi' }], report: { releasedAt: new Date('2026-09-30T12:00:00Z'), releasedSessions: null } },
 ];
+
+/** A where clause on check-ins, read the way the database would for the reads these answers make: by id, by who runs it or is in it, and NOT. */
+function theGroundsWhere(where: any): typeof GROUNDS {
+  const byOr = (or: any[], g: (typeof GROUNDS)[number]) => or.some((o: any) => (o.initiatorId && o.initiatorId === g.initiatorId)
+    || (o.participants?.some?.userId && g.participants.some((p) => p.userId === o.participants.some.userId)));
+  return GROUNDS.filter((g) => (!where?.id || (typeof where.id === 'string' ? g.id === where.id : !where.id.in || where.id.in.includes(g.id)))
+    && (!where?.OR || byOr(where.OR, g))
+    && (!where?.NOT?.OR || !byOr(where.NOT.OR, g)));
+}
 
 /** The rounds finished on each check-in, and the day. */
 const ROUNDS: Record<string, { sessionNumber: number; completedAt: Date }[]> = {
@@ -90,7 +99,7 @@ const report = {
   }),
 };
 
-function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: any[]; model?: string } = {}) {
+function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: any[]; model?: string; reading?: 'unclear'; answer?: any } = {}) {
   const tables: string[] = [];
   const turns: any[] = [];
   const me = people[as];
@@ -107,7 +116,7 @@ function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: 
       const p = Object.values(people).find((x) => x.linkedUserId === where.userId_organizationId.userId);
       return p ? { role: p.role } : null;
     }) },
-    ground: { findMany: jest.fn(async () => GROUNDS) },
+    ground: { findMany: jest.fn(async (a: any) => theGroundsWhere(a?.where)) },
     checkIn: { findMany: jest.fn(async ({ where }: any) => ROUNDS[where.groundId] ?? []) },
     assistantProposal: { findFirst: jest.fn(async () => null) },
     /* Added 22 November 2026: Ask now looks for a goal draft still asking before any lane (continueTheDraft); none is open here. */
@@ -120,6 +129,11 @@ function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: 
     groundParticipant: { findMany: jest.fn(async ({ where }: any) => (where.userId === me.linkedUserId ? [] : [{ id: 'SOMEBODY-ELSES-PLACE', ground: { label: 'x' } }])) },
     personObjective: { findMany: jest.fn(async () => [{ text: 'SOMEBODY-ELSES-OBJECTIVE', dueSaid: null, participantId: 'SOMEBODY-ELSES-PLACE' }]) },
     todo: { findMany: jest.fn(async ({ where }: any) => (where.personExternalId === me.externalId ? opts.toDos ?? [] : [{ text: 'SOMEBODY-ELSES-TODO', dueAt: null, dueSaid: null, createdAt: new Date(0) }])) },
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): what they said they would do now reaches the one road as "what is due" says it, which first asks whether the asker is still waiting to be let in (row 5, decision 93). Only that field is answered. */
+    user: { findUnique: jest.fn(async ({ select }: any) => (select?.awaitingOrgApproval ? { awaitingOrgApproval: false } : null)) },
+    /* Added 1 December 2026 (Halden round 3, group 5): Ask's one road also reads the files the reader may open, through the one rule every
+       document read uses. None are on these check-ins. No table of questions, private reports or notes is added. */
+    groundDocument: { findMany: jest.fn(async () => []) },
   }, {
     get(target: any, name: string) {
       if (typeof name === 'string' && !(name in target) && !name.startsWith('$') && name !== 'then') {
@@ -131,14 +145,31 @@ function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: 
     },
   });
   void allowed;
-  const engine: any = { respond: jest.fn(async () => { if (opts.model) return opts.model; throw new Error('model off for these tests'); }) };
-  const board: any = { whoNeedsYouThisWeek: jest.fn(async () => ({ buckets: opts.waiting?.length ? [{ kind: 'WAITING_ON_YOU', asks: 'x', needs: opts.waiting }] : [], whatThisIsNot: ['Nobody is scored here.'] })) };
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): the what_did_they_say and what_next lanes are gone. The stand-in model reads each message as a
+   * question (or, with `reading: 'unclear'`, gives no reading, so the rules place it as before) and answers on Ask's one road. What it is given for
+   * each reader is kept in `given`, and that is what the privacy checks read, with what the reader reads.
+   */
+  const given: string[] = [];
+  const engine: any = {
+    respond: jest.fn(async () => { if (opts.model) return opts.model; throw new Error('model off for these tests'); }),
+    extract: jest.fn(async (_system: string, messages: any[], tool: any) => {
+      if (tool?.name === 'what_the_message_is') return opts.reading === 'unclear' ? null : { is: 'question' };
+      if (tool?.name === 'which_to_open') return { open: [] };
+      if (tool?.name !== 'answer_from_the_documents') return null;
+      given.push(String(messages[0].content));
+      return opts.answer ?? { found: true, lead: 'Here is what the record shows.' };
+    }),
+  };
+  const board: any = { whoNeedsYouThisWeek: jest.fn(async () => ({ buckets: opts.waiting?.length ? [{ kind: 'WAITING_ON_YOU', asks: 'x', needs: opts.waiting }] : [] })) };
   const service = new AssistantService(
     prisma, engine, { retrieve: jest.fn() } as any, board, {} as any, { pendingFor: async () => [] } as any,
     {} as any, {} as any, {} as any, {} as any, {} as any, report as any,
   );
   const ask = async (message: string) => service.respond(ORG, me.id, message);
-  return { ask, prisma, turns, tables, board };
+  /** Everything the model was given for the last question, as one text. */
+  const read = () => given[given.length - 1] ?? '';
+  return { ask, prisma, turns, tables, board, given, read };
 }
 
 const bodyOf = (r: any) => (r.blocks[0] as { body: string }).body;
@@ -152,13 +183,12 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('the router', () => {
-  it('sends the two new questions to their own lanes and leaves the old ones where they were', () => {
-    expect(route('What should I do next?').lane).toBe('what_next');
-    expect(route('What did Femi say last week?')).toEqual({ lane: 'what_did_they_say', subject: 'Femi' });
-    expect(route('what did I say about pricing').lane).toBe('what_did_i_say');
-    expect(route('what did we agree').lane).toBe('what_came_of_it');
-    expect(route('what should I do this week').lane).toBe('where_am_i_needed');
-    expect(route('what did the team say').lane).toBe('unplaced');
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): no rule on the words places these questions any more; the one reading does, and Ask's one
+     road answers them from the record. */
+  it('no longer places the questions the deleted lanes answered: the one reading does', () => {
+    for (const q of ['What should I do next?', 'What did Femi say last week?', 'what did I say about pricing', 'what did we agree', 'what should I do this week', 'what did the team say']) {
+      expect(route(q).lane).toBe('unplaced');
+    }
   });
   it('reads the name and the time out of the sentence', () => {
     expect(theNameAsked('Femi Adeyemi last week')).toBe('Femi Adeyemi');
@@ -168,83 +198,64 @@ describe('the router', () => {
   });
 });
 
+/* CHANGED 1 December 2026 (Halden round 3, group 5): every test below asks on Ask's one road. The words each reader may read reach the model as the
+   latest report of each check-in, served as that reader (THE LATEST REPORT OF ...), and the checks read what the model is given and what the reader
+   reads. The deleted lane's own sentences ("Here is what Femi said ...", "This is from ...") are gone; who may read whose words is unchanged. */
 describe('as the lead who runs the check-in (Wairimu)', () => {
-  it('reads Femi\'s words word for word from every check-in of theirs she runs, newest first, each with where it came from', async () => {
-    const { ask } = harness('wairimu');
-    const r = await ask('What did Femi say last week?');
-    expect(bodyOf(r)).toBe([
-      'Here is what Femi said in their check-in of 28 September on Performance plan, Femi.',
-      '- "PIP-FEMI-LINE: I missed the July target."',
-      "This is from Femi's check-in of 28 September on Performance plan, Femi.",
-      '',
-      `Here is what Femi said in their check-in of 24 September on ${SALES}.`,
-      '- "Shipped the price list to Harbor Foods."',
-      '- "Still waiting on finance for the Green Mart terms."',
-      `This is from Femi's check-in of 24 September on ${SALES}.`,
-    ].join('\n'));
-    const sources = r.blocks.filter((b: any) => b.type === 'source');
-    expect(sources).toEqual([
-      { type: 'source', label: "Femi's check-in of 28 September on Performance plan, Femi", says: "This is from Femi's check-in of 28 September on Performance plan, Femi.", href: '/grounds/g-pip/session/1', kind: 'check_in', id: 'g-pip' },
-      { type: 'source', label: `Femi's check-in of 24 September on ${SALES}`, says: `This is from Femi's check-in of 24 September on ${SALES}.`, href: '/grounds/g-sales/session/2', kind: 'check_in', id: 'g-sales' },
-    ]);
+  it('is given Femi\'s words word for word from every check-in of hers he spoke in, each under its own check-in', async () => {
+    const { ask, read } = harness('wairimu');
+    await ask('What did Femi say last week?');
+    expect(read()).toContain('DOCUMENT "THE LATEST REPORT OF Performance plan, Femi, session 1"');
+    expect(read()).toContain(`DOCUMENT "THE LATEST REPORT OF ${SALES}, session 2"`);
+    for (const l of [...FEMI_LINES, ...PIP_LINES]) expect(read()).toContain(l);
   });
 
-  it('is told plainly when nothing fits the time she named, and given the most recent, dated', async () => {
-    const { ask } = harness('wairimu');
-    const r = await ask('What did Femi say today?');
-    expect(bodyOf(r)).toContain('I cannot find anything Femi said today in a check-in you can read. The most recent I can show you is below.');
-    expect(bodyOf(r)).toContain('28 September');
+  it('is given the question as she asked it, with the time she named', async () => {
+    const { ask, read } = harness('wairimu');
+    await ask('What did Femi say today?');
+    expect(read()).toContain('QUESTION: What did Femi say today?');
   });
 });
 
 describe('as a participant asking about a colleague (Miriam)', () => {
-  it('reads what the round serves her of Femi, in the check-in they are both in', async () => {
-    const { ask } = harness('miriam');
+  it('is given what the round serves her of Femi, in the check-in they are both in, and nothing of his performance plan', async () => {
+    const { ask, read } = harness('miriam');
     const r = await ask('What did Femi say last week?');
-    expect(bodyOf(r)).toContain('"Shipped the price list to Harbor Foods."');
-    expect(bodyOf(r)).toContain(`This is from Femi's check-in of 24 September on ${SALES}.`);
+    expect(read()).toContain('Shipped the price list to Harbor Foods.');
     /* Femi's performance plan is one she is not in: nothing from it, not even that it exists. */
-    expect(bodyOf(r)).not.toContain('PIP');
-    expect(bodyOf(r)).not.toContain('Performance plan');
+    for (const text of [read(), bodyOf(r)]) {
+      expect(text).not.toContain('PIP');
+      expect(text).not.toContain('Performance plan');
+    }
     expect(readsMadeFor.filter((x) => x.groundId === 'g-pip')).toHaveLength(0);
   });
 
-  it('is told the wall, not the words, while the colleague\'s round is still open', async () => {
-    const { ask } = harness('miriam');
+  it('is given the wall, not the words, while the colleague\'s round is still open', async () => {
+    const { ask, read } = harness('miriam');
     const r = await ask('What did Yemi say?');
-    expect(bodyOf(r)).not.toContain('YEMI-OPEN-LINE');
-    /* Said once, by first name, as the thing it is: the words open when the team's report is shared (user journeys, F-12). Never "nothing specific enough to record", and never the check-in named twice. */
-    expect(bodyOf(r)).toContain("Yemi's words open to you when the team's report is shared.");
-    expect(bodyOf(r)).not.toContain('nothing specific enough to record');
-    expect(bodyOf(r).split("words open to you").length - 1).toBe(1);
-    expect(bodyOf(r).split('Kilimani launch').length - 1).toBe(1);
-    expect(sourceOf(r).href).toBe('/grounds/g-open/session/1');
-    /* B-168: no "This is from" under words that were not shown. */
-    expect(bodyOf(r)).toMatch(/This is about .*Kilimani launch\./);
-    expect(bodyOf(r)).not.toMatch(/This is from/);
+    for (const text of [read(), bodyOf(r)]) expect(text).not.toContain('YEMI-OPEN-LINE');
+    expect(read()).toContain(`Yemi said: ${WALL}`);
   });
 
-  it('is told "I cannot show you that" about somebody she shares no check-in with', async () => {
-    const { ask } = harness('miriam');
-    const r = await ask('What did Kofi say last week?');
-    expect(bodyOf(r)).toContain(I_CANNOT_SHOW_YOU_THAT);
-    expect(sourceOf(r)).toBeUndefined();
+  it('is given nothing of somebody she shares no check-in with', async () => {
+    const { ask, read } = harness('miriam');
+    await ask('What did Kofi say last week?');
+    expect(read().split('Kofi').length - 1).toBe(1);
+    expect(read()).toContain('QUESTION: What did Kofi say last week?');
   });
 
   it('reads her own words as "you"', async () => {
-    const { ask } = harness('miriam');
-    const r = await ask('What did Miriam say last week?');
-    expect(bodyOf(r)).toContain(`Here is what you said in your check-in of 24 September on ${SALES}.`);
-    expect(sourceOf(r).label).toBe(`your check-in of 24 September on ${SALES}`);
+    const { ask, read } = harness('miriam');
+    await ask('What did Miriam say last week?');
+    expect(read()).toContain(`You said: ${MIRIAM_LINES[0]}`);
   });
 });
 
 describe('as a colleague who is in no check-in with Femi (Tom)', () => {
-  it('gets the same plain refusal, which says nothing about whether Femi said anything', async () => {
-    const { ask } = harness('tom');
+  it('is given nothing of Femi, and no report is read at all', async () => {
+    const { ask, given } = harness('tom');
     const r = await ask('What did Femi say last week?');
-    expect(bodyOf(r)).toBe(`${I_CANNOT_SHOW_YOU_THAT} I have nothing from Femi in the check-ins you can read.`);
-    expect(bodyOf(r)).not.toContain('Shipped');
+    for (const text of [...given, bodyOf(r)]) expect(text).not.toContain('Shipped');
     expect(report.sessionReport).not.toHaveBeenCalled();
   });
 });
@@ -255,27 +266,32 @@ describe('as an admin', () => {
    * check-in. This test used to expect Grace, an admin in none of these check-ins, to read Miriam's exact line, which is the leak
    * the release test of 21 November found (case #45, Grace given three of Amani's exact quotes). She now reads Groundwork's words.
    */
-  it('reads an ordinary check-in she is not in only in Groundwork\'s own words, never Miriam\'s exact words', async () => {
-    const { ask } = harness('grace');
+  it('is given an ordinary check-in she is not in only in Groundwork\'s own words, never Miriam\'s exact words', async () => {
+    const { ask, read } = harness('grace');
     const r = await ask('What did Miriam say?');
-    expect(bodyOf(r)).not.toContain('Called Westgate Deli and they want January.');
-    expect(bodyOf(r)).toContain(`Here is what Miriam said in their check-in of 24 September on ${SALES}, in my own words.\n${MIRIAM_IN_OUR_WORDS}`);
+    for (const text of [read(), bodyOf(r)]) expect(text).not.toContain('Called Westgate Deli and they want January.');
+    expect(read()).toContain(`Miriam said: ${MIRIAM_IN_OUR_WORDS}`);
   });
 
-  it('never reads Femi\'s exact words either, from any check-in she is not in', async () => {
-    const { ask } = harness('grace');
+  it('is never given Femi\'s exact words either, from any check-in she is not in', async () => {
+    const { ask, given } = harness('grace');
     const r = await ask('What did Femi say last week?');
-    for (const l of [...FEMI_LINES, ...PIP_LINES]) expect(JSON.stringify(r)).not.toContain(l);
+    for (const l of [...FEMI_LINES, ...PIP_LINES]) {
+      expect(JSON.stringify(r)).not.toContain(l);
+      for (const text of given) expect(text).not.toContain(l);
+    }
   });
 
   it('gets nothing at all from an evaluation check-in she was not given access to, and the report is never even asked', async () => {
-    const { ask } = harness('lola');
+    const { ask, read } = harness('lola');
     const r = await ask('What did Femi say this week?');
-    expect(bodyOf(r)).not.toContain('PIP-FEMI-LINE');
-    expect(bodyOf(r)).not.toContain('Performance plan');
+    for (const text of [read(), bodyOf(r)]) {
+      expect(text).not.toContain('PIP-FEMI-LINE');
+      expect(text).not.toContain('Performance plan');
+    }
     expect(readsMadeFor.filter((x) => x.groundId === 'g-pip')).toHaveLength(0);
     /* What she does read of Femi is the ordinary check-in, which an admin may read. */
-    expect(bodyOf(r)).toContain(SALES);
+    expect(read()).toContain(SALES);
   });
 });
 
@@ -308,14 +324,13 @@ describe('what is never opened, and whose questions these are', () => {
     expect(new Set(turns.map((t) => t.personExternalId))).toEqual(new Set(['x-miriam']));
   });
 
-  it('without the served report it says it cannot show that, and guesses nothing', async () => {
+  it('without the served report nobody\'s words are read, and nothing is guessed', async () => {
     const { prisma } = harness('wairimu');
     const bare = new AssistantService(prisma, { respond: jest.fn() } as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
     const r = await bare.respond(ORG, people.wairimu.id, 'What did Femi say last week?');
-    expect(bodyOf(r)).toContain(I_CANNOT_SHOW_YOU_THAT);
+    for (const l of [...FEMI_LINES, ...PIP_LINES]) expect(JSON.stringify(r)).not.toContain(l);
   });
 });
-
 describe('as a guest from another organisation (Kofi)', () => {
   it('is answered only about his own check-in: a question about a colleague says so, and nothing is read', () => {
     expect(whichQuestion('What did Femi say last week?')).toBe('help');
@@ -341,49 +356,45 @@ describe('as a guest from another organisation (Kofi)', () => {
   });
 });
 
+/* CHANGED 1 December 2026 (Halden round 3, group 5): the what_next lane and its fixed sentences ("Start with ...") are gone. "What should I do next?"
+   is answered on Ask's one road from what the model is given for this reader: their own commitments, their to-dos and who waits on them. */
 describe('"What should I do next?", as each person reads it', () => {
   const day = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
 
-  it('puts a commitment whose date has passed first, says why, and says where it came from', async () => {
-    const { ask } = harness('miriam', {
+  it('is given their own commitment whose date has passed, and their own to-do', async () => {
+    const { ask, read } = harness('miriam', {
       commitments: [{ id: 'c1', text: 'Send the Westgate price list', dueSaid: 'Friday', dueAt: day(-3), state: 'OPEN', statedAt: day(-20), lastFollowedUpAt: null }],
       toDos: [{ id: 't1', text: 'Book the room', dueSaid: null, dueAt: null, createdAt: day(-5) }],
     });
-    const r = await ask('What should I do next?');
-    expect(bodyOf(r)).toBe([
-      'Start with "Send the Westgate price list". You said you would do it by Friday, and the date you gave has passed, so whoever is counting on it is still waiting. Either do it, or tell them when it will happen. After that, one more thing is open. Ask me what is on your list, or where you are needed, to see them.',
-      '',
-      'This is from the commitments you have made in your check-ins.',
-    ].join('\n'));
-    expect(sourceOf(r)).toMatchObject({ kind: 'commitments', href: '/you' });
+    await ask('What should I do next?');
+    expect(read()).toContain('Send the Westgate price list');
+    expect(read()).toContain('Book the room');
   });
 
-  it('puts somebody waiting on you first when nothing of yours has slipped', async () => {
-    const { ask } = harness('wairimu', { waiting: [{ kind: 'WAITING_ON_YOU', who: 'Femi', says: 'waiting on you for the discount approval', waitingDays: 6, sinceSays: 'since 27 September' }] });
-    const r = await ask('what do I do next');
-    /* The day the wait began, not a count of days from the asking (request 117, part 9; 3 October). */
-    expect(bodyOf(r)).toContain('Start with Femi. Femi has been waiting on you for the discount approval since 27 September. Nobody else can clear this one.');
-    expect(sourceOf(r)).toMatchObject({ kind: 'today', href: '/today' });
+  it('is given somebody waiting on them', async () => {
+    const { ask, read } = harness('wairimu', { waiting: [{ kind: 'WAITING_ON_YOU', who: 'Femi', says: 'waiting on you for the discount approval', waitingDays: 6, sinceSays: 'since 27 September' }] });
+    await ask('what do I do next');
+    expect(read()).toContain('DOCUMENT "WHERE YOU ARE NEEDED THIS WEEK"');
+    expect(read()).toContain('Femi is waiting on you for the discount approval.');
   });
 
-  it('falls to your to-do list, and says so', async () => {
-    const { ask } = harness('tom', { toDos: [{ id: 't1', text: 'Renew the domain', dueSaid: null, dueAt: null, createdAt: day(-5) }] });
-    const r = await ask('What should I do next?');
-    expect(bodyOf(r)).toContain('Start with "Renew the domain". It is the oldest thing on your to-do list.');
-    expect(bodyOf(r)).toContain('This is from your to-do list.');
+  it('is given their own to-do list', async () => {
+    const { ask, read } = harness('tom', { toDos: [{ id: 't1', text: 'Renew the domain', dueSaid: null, dueAt: null, createdAt: day(-5) }] });
+    await ask('What should I do next?');
+    expect(read()).toContain('Renew the domain');
   });
 
-  it('says so plainly when nothing supports an answer', async () => {
-    const { ask } = harness('tom');
-    const r = await ask('What should I do next?');
-    expect(bodyOf(r)).toBe(NOTHING_TO_PUT_FIRST);
-    expect(sourceOf(r)).toBeUndefined();
+  it('is given nothing to put first when nothing supports an answer', async () => {
+    const { ask, read } = harness('tom');
+    await ask('What should I do next?');
+    expect(read()).not.toContain('WHERE YOU ARE NEEDED THIS WEEK');
+    expect(read()).not.toContain('WHO IS WAITING ON WHOM');
   });
 
   it('reads nobody else\'s commitments, to-dos or queue', async () => {
-    const { ask, prisma } = harness('miriam', { toDos: [{ id: 't1', text: 'Book the room', dueSaid: null, dueAt: null, createdAt: day(-5) }] });
+    const { ask, prisma, given } = harness('miriam', { toDos: [{ id: 't1', text: 'Book the room', dueSaid: null, dueAt: null, createdAt: day(-5) }] });
     const r = await ask('What should I do next?');
-    expect(bodyOf(r)).not.toContain('SOMEBODY-ELSES');
+    for (const text of [...given, bodyOf(r)]) expect(text).not.toContain('SOMEBODY-ELSES');
     for (const call of [...prisma.commitment.findMany.mock.calls, ...prisma.todo.findMany.mock.calls]) {
       expect(call[0].where.personExternalId).toBe('x-miriam');
     }
@@ -409,35 +420,35 @@ describe('the wording may change, but the record may not', () => {
     const fine = 'In their check-in of 24 September on Sales team, Q3, Femi said:\n- "Shipped the price list to Harbor Foods."\nThis is from Femi\'s check-in of 24 September on Sales team, Q3.';
     expect(safeToUse(draft, fine, ['"Shipped the price list to Harbor Foods."'.slice(1, -1)])).toBe(true);
   });
-  it('keeps the quoted lines and the source sentence when a model has reworded the answer', async () => {
-    const reworded = 'In their check-in of 24 September on Sales team, Q3, Femi said:\n- "Shipped the price list to Harbor Foods."\n- "Still waiting on finance for the Green Mart terms."\nThis is from Femi\'s check-in of 24 September on Sales team, Q3.';
-    const r = await harness('miriam', { model: reworded }).ask('What did Femi say last week?');
-    expect(r.composedBy).toBe('model');
-    expect(bodyOf(r)).toBe(reworded);
-    expect(sourceOf(r)).toBeDefined();
-  });
-  it('never rewords a refusal: nothing was said about the subject, and a model that turns it into another claim is not heard (B-125)', async () => {
-    const claim = 'You did not mention holiday cover from Femi in your check-ins.';
-    const r = await harness('miriam', { model: claim }).ask('What did Femi say about holiday cover?');
-    expect(r.composedBy).toBe('rules');
-    expect(bodyOf(r)).toBe('I cannot show you that. I have nothing from Femi about holiday cover in the check-ins you can read.');
-  });
-  it('ships the record\'s own words when a model has changed a quote', async () => {
-    const changed = 'Femi said:\n- "Shipped the pricing sheet to Harbor Foods."\n- "Still waiting on finance for the Green Mart terms."\nThis is from Femi\'s check-in of 24 September on Sales team, Q3.';
-    const r = await harness('miriam', { model: changed }).ask('What did Femi say last week?');
-    expect(r.composedBy).toBe('rules');
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): the what_did_they_say composer is gone. On Ask's one road the model writes the answer, and
+     only words found word for word in what the reader may read stay in quotation marks (everyQuoteFromTheRecord). */
+  it('keeps a quoted line that is word for word in what the reader may read', async () => {
+    const r = await harness('miriam', { answer: { found: true, lead: 'Femi said "Shipped the price list to Harbor Foods." in his check-in.' } }).ask('What did Femi say last week?');
     expect(bodyOf(r)).toContain('"Shipped the price list to Harbor Foods."');
+  });
+  it('never says an answer the model could not find as a claim (B-125)', async () => {
+    const claim = 'You did not mention holiday cover from Femi in your check-ins.';
+    const r = await harness('miriam', { answer: { found: false, lead: claim, whyNot: 'I have nothing from Femi about holiday cover in what you can read.' } }).ask('What did Femi say about holiday cover?');
+    expect(bodyOf(r)).not.toContain(claim);
+    expect(bodyOf(r)).toContain('I have nothing from Femi about holiday cover in what you can read.');
+  });
+  it('takes the quotation marks off a quote the model changed', async () => {
+    const r = await harness('miriam', { answer: { found: true, lead: 'Femi said "Shipped the pricing sheet to Harbor Foods." in his check-in.' } }).ask('What did Femi say last week?');
+    expect(bodyOf(r)).not.toContain('"Shipped the pricing sheet to Harbor Foods."');
   });
 });
 
 describe('the older lanes that read a record now say where it came from too', () => {
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): with no reading from the model, the to-do and commitment lanes still answer as before.
+     "Where am I needed" has no lane now: it is answered on Ask's one road, with the week in what the model is given. */
   it('your to-do list, your commitments and what needs you', async () => {
     const day = new Date(NOW.getTime() - 86_400_000);
-    const h = harness('wairimu', {
+    const opts = {
       toDos: [{ id: 't1', text: 'Renew the domain', dueSaid: null, dueAt: null, createdAt: day }],
       commitments: [{ id: 'c1', text: 'Send the rota', dueSaid: null, dueAt: null, state: 'OPEN', statedAt: day, lastFollowedUpAt: null }],
       waiting: [{ kind: 'WAITING_ON_YOU', who: 'Femi', says: 'waiting on you for the discount approval', waitingDays: 6 }],
-    });
+    };
+    const h = harness('wairimu', { ...opts, reading: 'unclear' });
     const todos = await h.ask('what is on my list?');
     expect(bodyOf(todos)).toMatch(/This is from your to-do list\.$/);
     expect(sourceOf(todos)).toMatchObject({ kind: 'to_dos', href: '/suite/todos' });
@@ -445,9 +456,8 @@ describe('the older lanes that read a record now say where it came from too', ()
     const commitments = await h.ask('what did I commit to');
     expect(bodyOf(commitments)).toMatch(/This is from the commitments you have made in your check-ins\.$/);
 
-    const needed = await h.ask('where am I needed');
-    expect(bodyOf(needed)).toMatch(/This is from what needs you on Today\.$/);
-    expect(sourceOf(needed)).toMatchObject({ kind: 'today', href: '/today' });
+    const q = harness('wairimu', opts);
+    await q.ask('where am I needed');
+    expect(q.read()).toContain('Femi is waiting on you for the discount approval.');
   });
 });
-

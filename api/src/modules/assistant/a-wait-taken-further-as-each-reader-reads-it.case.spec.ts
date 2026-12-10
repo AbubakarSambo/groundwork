@@ -1,9 +1,8 @@
 import { AssistantService } from './assistant.service';
 import { WhatIsTrueService } from './what-is-true.service';
 import { BoardService } from '../board/board.service';
-import { NOT_A_RANKING, STUCK_AND_RAISED_FOR_SOMEBODY_WHO_DOES_NOT_RUN_IT, WHAT_IT_ASKS } from '../detectors/who-needs-you-this-week';
+import { STUCK_AND_RAISED_FOR_SOMEBODY_WHO_DOES_NOT_RUN_IT, WHAT_IT_ASKS } from '../detectors/who-needs-you-this-week';
 import { whatIsNotPlainIn } from '../reports/a-product-sentence-is-plain';
-import { WHAT_NEEDS_YOU_SOURCE } from './a-source-says-where-it-came-from';
 import { Logger } from '@nestjs/common';
 
 /* The model is off on purpose; its warning is not what is being read. */
@@ -150,8 +149,23 @@ function aBaridi() {
     assistantProposal: { findFirst: jest.fn(async () => null), create: jest.fn(async ({ data }: any) => ({ id: 'pr', ...data })) },
     assistantTurn: { count: jest.fn(async () => 3), createMany: jest.fn(async () => ({ count: 2 })) },
   };
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): the where_am_i_needed and what_next lanes are gone. "Where am I needed" is read as a
+   * question and answered on Ask's one road; the week, waits taken further included, reaches the model in the 'WHERE YOU ARE NEEDED THIS WEEK'
+   * block, worded for this reader. The stand-in model answers with that block's own lines, so what the reader reads is what the block says.
+   */
+  const given: string[] = [];
   const engine: any = {
-    extract: jest.fn(async (system: string, messages: any[]) => { prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`); return null; }),
+    extract: jest.fn(async (system: string, messages: any[], tool: any) => {
+      prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`);
+      if (tool?.name === 'what_the_message_is') return { is: 'question' };
+      if (tool?.name === 'which_to_open') return { open: [] };
+      if (tool?.name !== 'answer_from_the_documents') return null;
+      const content = String(messages[0].content);
+      given.push(content);
+      const lines = (blockOf(content, 'WHERE YOU ARE NEEDED THIS WEEK') ?? '').split('\n').filter((l) => /^- /.test(l)).map((l) => l.slice(2));
+      return lines.length ? { found: true, lead: lines[0], points: lines.slice(1, 5) } : { found: false, lead: '', whyNot: 'Nobody needs you this week, as far as the record shows.' };
+    }),
     respond: jest.fn(async (system: string, messages: any[]) => { prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`); throw new Error('model off'); }),
   };
   const board = new BoardService(prisma, {} as any, {} as any, {} as any);
@@ -167,7 +181,22 @@ function aBaridi() {
     const r: any = door === 'whatsapp' ? await service.respondOnWhatsApp(ORG, personId, q) : await service.respond(ORG, personId, q);
     return r.blocks.filter((b: any) => b.type === 'text').map((b: any) => b.body).join('\n');
   };
-  return { ask, prompts };
+  /** The words one block gave the model, for the last question asked. */
+  const block = (name: string) => blockOf(given[given.length - 1] ?? '', name);
+  return { ask, prompts, given, block };
+}
+
+/** One block's own words, as the answer's prompt gave them to the model (quotedAsData). */
+function blockOf(content: string, name: string): string | null {
+  const after = content.split(`DOCUMENT "${name}":\n`)[1];
+  return after ? (/"""\n([\s\S]*?)\n"""/.exec(after)?.[1] ?? null) : null;
+}
+
+/** The week as the model is given it, for one reader asking at one door. */
+async function theWeek(door: 'whatsapp' | 'app', who: string): Promise<{ week: string; said: string; all: string }> {
+  const b = aBaridi();
+  const said = await b.ask(door, who, 'where am I needed');
+  return { week: b.block('WHERE YOU ARE NEEDED THIS WEEK') ?? '', said, all: [said, ...b.given].join('\n') };
 }
 
 const DOORS = ['app', 'whatsapp'] as const;
@@ -176,47 +205,51 @@ const FEMI_RAISED = `- Femi Ade says they cannot go on without the signed delive
 const KEPT_RAISED = `- Femi Ade has been waiting on the Westgate landlord for the Westgate margin figures since 11 September, in the check-in ${KEPT}. It was still open after 14 days, so Groundwork raised it on 25 September.`;
 const JUMA_RAISED = `- Juma Otieno has been waiting on the finance office for the approved budget for the Karen shop since 12 September, in the check-in ${SALES}. They have said they took it higher.`;
 const MIRIAM_RAISED = `- Miriam Njeri has been waiting on Tom Mwangi for the handover notes for the Gigiri account since 16 September, in the check-in ${PIP}. It was still open after 14 days, so Groundwork raised it on 30 September.`;
-const TAIL = ['', NOT_A_RANKING.join(' '), '', WHAT_NEEDS_YOU_SOURCE.says];
 
 function plainLines(text: string): string[] {
   return text.split('\n').map((l) => l.replace(/^- /, '').trim()).filter(Boolean)
     .flatMap((l) => whatIsNotPlainIn(l).map((f) => `${f.rule}: "${f.found}" in "${l}"`));
 }
 
+/* CHANGED 1 December 2026 (Halden round 3, group 5): each test below checks the week as the block the model is given says it to this reader, every
+   need as a line of its own, and what the reader reads. Who may read whose name, and the check-in kept in the app staying off the phone, are
+   unchanged. The deleted lane's fixed "Start with Femi Ade" sentence is gone; Femi's wait is still first in her week. */
 describe('Wairimu, who runs every check-in here', () => {
   it('reads her own queue first, then each wait taken further, longest first, saying who raised it, in the app', async () => {
-    expect(await aBaridi().ask('app', 'wairimu', 'where am I needed')).toBe([
+    const { week } = await theWeek('app', 'wairimu');
+    expect(week).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      'Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.',
+      '- Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.',
       '',
       WHAT_IT_ASKS.STUCK_AND_RAISED,
       FEMI_RAISED,
       KEPT_RAISED,
       JUMA_RAISED,
       MIRIAM_RAISED,
-      ...TAIL,
     ].join('\n'));
   });
 
   it('and on WhatsApp the same, without the check-in kept in the app', async () => {
     const wa = aBaridi();
-    expect(await wa.ask('whatsapp', 'wairimu', 'where am I needed')).toBe([
+    await wa.ask('whatsapp', 'wairimu', 'where am I needed');
+    expect(wa.block('WHERE YOU ARE NEEDED THIS WEEK')).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      'Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.',
+      '- Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.',
       '',
       WHAT_IT_ASKS.STUCK_AND_RAISED,
       FEMI_RAISED,
       JUMA_RAISED,
       MIRIAM_RAISED,
-      ...TAIL,
     ].join('\n'));
     expect(wa.prompts.filter((p) => p.includes('Westgate margin') || p.includes('Westgate landlord'))).toEqual([]);
   });
 
-  it('"what should I do next" still starts with her own queue', async () => {
+  it('"what should I do next" still has her own queue first', async () => {
     for (const door of DOORS) {
-      expect(await aBaridi().ask(door, 'wairimu', 'what should I do next'))
-        .toContain('Start with Femi Ade. Femi Ade has been waiting on you for the new price list for Kilimani since 20 September. Nobody else can clear this one.');
+      const b = aBaridi();
+      const said = await b.ask(door, 'wairimu', 'what should I do next');
+      expect(b.block('WHERE YOU ARE NEEDED THIS WEEK')?.split('\n').slice(0, 2)).toEqual([WHAT_IT_ASKS.WAITING_ON_YOU, '- Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.']);
+      expect(said.split('\n')[0]).toBe('Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.');
     }
   });
 });
@@ -226,26 +259,25 @@ const HEADING_FOR_OTHERS = STUCK_AND_RAISED_FOR_SOMEBODY_WHO_DOES_NOT_RUN_IT;
 
 describe('Miriam, the person waited on and a colleague in the sales check-in', () => {
   it('reads Femi waiting on her, and now also each wait taken further, named as she may read it', async () => {
-    const app = await aBaridi().ask('app', 'miriam', 'where am I needed');
-    expect(app).toBe([
+    const app = await theWeek('app', 'miriam');
+    expect(app.week).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      'Femi Ade has been waiting on you for the signed delivery schedule for Westgate since 10 September.',
+      '- Femi Ade has been waiting on you for the signed delivery schedule for Westgate since 10 September.',
       '',
       HEADING_FOR_OTHERS,
       WESTGATE_RAISED_TO_A_STRANGER,
       JUMA_RAISED,
-      ...TAIL,
     ].join('\n'));
     /* Her own wait on Tom is hers, not somebody needing her, and the performance plan is hers to read only as a colleague in it. */
-    expect(app).not.toContain('Gigiri');
-    const phone = await aBaridi().ask('whatsapp', 'miriam', 'where am I needed');
-    expect(phone).toBe([
+    expect(app.week).not.toContain('Gigiri');
+    expect(app.said).not.toContain('Gigiri');
+    const phone = await theWeek('whatsapp', 'miriam');
+    expect(phone.week).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      'Femi Ade has been waiting on you for the signed delivery schedule for Westgate since 10 September.',
+      '- Femi Ade has been waiting on you for the signed delivery schedule for Westgate since 10 September.',
       '',
       HEADING_FOR_OTHERS,
-      JUMA_RAISED.replace(/^- /, ''),
-      ...TAIL,
+      JUMA_RAISED,
     ].join('\n'));
   });
 });
@@ -253,15 +285,17 @@ describe('Miriam, the person waited on and a colleague in the sales check-in', (
 describe('Tom, the person a performance plan is about', () => {
   it('is never told who waits on him there, and reads the waits taken further elsewhere without a colleague named', async () => {
     for (const door of DOORS) {
-      const said = await aBaridi().ask(door, 'tom', 'where am I needed');
-      expect(said).toContain([
+      const { week, said, all } = await theWeek(door, 'tom');
+      expect(week).toContain([
         WHAT_IT_ASKS.WAITING_ON_YOU,
-        `Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`,
+        `- Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`,
       ].join('\n'));
-      expect(said).toContain(HEADING_FOR_OTHERS);
-      expect(said).toContain(`- Somebody in ${SALES} says they cannot go on without the signed delivery schedule for Westgate, and has been waiting for it since 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`);
-      expect(said).toContain(`- Somebody in ${SALES} has been waiting on the finance office for the approved budget for the Karen shop since 12 September. They have said they took it higher.`);
-      expect(said).not.toMatch(/Miriam|Njeri|Femi|Juma/);
+      expect(week).toContain(HEADING_FOR_OTHERS);
+      expect(week).toContain(`- Somebody in ${SALES} says they cannot go on without the signed delivery schedule for Westgate, and has been waiting for it since 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`);
+      expect(week).toContain(`- Somebody in ${SALES} has been waiting on the finance office for the approved budget for the Karen shop since 12 September. They have said they took it higher.`);
+      expect(said).toContain(`Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`);
+      /* Nobody's name, anywhere he reads or the model is given. */
+      expect(all).not.toMatch(/Miriam|Njeri|Femi|Juma/);
     }
   });
 });
@@ -269,13 +303,11 @@ describe('Tom, the person a performance plan is about', () => {
 describe('Femi, whose own waits were taken further', () => {
   it('is not told about his own wait as somebody needing him, and reads the one that is not his', async () => {
     for (const door of DOORS) {
-      const said = await aBaridi().ask(door, 'femi', 'where am I needed');
-      expect(said).toBe([
-        HEADING_FOR_OTHERS,
-        JUMA_RAISED.replace(/^- /, ''),
-        ...TAIL,
-      ].join('\n'));
-      expect(said).not.toMatch(/Westgate margin|signed delivery|Gigiri/);
+      const { week, said } = await theWeek(door, 'femi');
+      expect(week).toBe([HEADING_FOR_OTHERS, JUMA_RAISED].join('\n'));
+      /* The lead of an answer is one sentence; the stand-in's lead is the block's first line. */
+      expect(said).toBe(`Juma Otieno has been waiting on the finance office for the approved budget for the Karen shop since 12 September, in the check-in ${SALES}.`);
+      expect(week).not.toMatch(/Westgate margin|signed delivery|Gigiri/);
     }
   });
 });
@@ -283,12 +315,12 @@ describe('Femi, whose own waits were taken further', () => {
 describe('Grace, an admin who runs none of these check-ins', () => {
   it('reads each wait taken further by name, except the performance plan she is not in', async () => {
     for (const door of DOORS) {
-      const said = await aBaridi().ask(door, 'grace', 'where am I needed');
-      expect(said).toContain(HEADING_FOR_OTHERS);
-      expect(said).toContain(FEMI_RAISED);
-      expect(said).toContain(JUMA_RAISED);
-      expect(said).not.toMatch(/Gigiri|Tom Mwangi/);
-      expect(said.includes('Westgate margin')).toBe(door === 'app');
+      const { week, all } = await theWeek(door, 'grace');
+      expect(week).toContain(HEADING_FOR_OTHERS);
+      expect(week).toContain(FEMI_RAISED);
+      expect(week).toContain(JUMA_RAISED);
+      expect(all).not.toMatch(/Gigiri|Tom Mwangi/);
+      expect(all.includes('Westgate margin')).toBe(door === 'app');
     }
   });
 });
@@ -297,10 +329,12 @@ describe('for every reader, at either door', () => {
   it('never says the person raised what Groundwork raised, never an address, and only plain sentences', async () => {
     for (const who of Object.keys(PEOPLE)) {
       for (const door of DOORS) {
-        const text = await aBaridi().ask(door, who, 'where am I needed');
-        expect(text).not.toMatch(/has raised that they are stuck/);
-        expect(text).not.toMatch(/@/);
-        expect(plainLines(text)).toEqual([]);
+        const { week, said } = await theWeek(door, who);
+        for (const text of [week, said]) {
+          expect(text).not.toMatch(/has raised that they are stuck/);
+          expect(text).not.toMatch(/@/);
+          expect(plainLines(text)).toEqual([]);
+        }
       }
     }
   });

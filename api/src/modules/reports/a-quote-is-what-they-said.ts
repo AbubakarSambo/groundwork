@@ -54,6 +54,7 @@
  *
  * Pure, and handed the record by the caller. Nothing here reads the database.
  */
+import { theSentenceSpansOf, theSentencesWithTheSpaceAfter } from '../../common/sentences';
 
 export interface ALabelAndAName {
   label: string;
@@ -246,9 +247,8 @@ const ANNOUNCES_THEIR_WORDS = /(?:\bin\s+(?:[\p{L}'’.-]+\s+){0,3}words\b|\bput
 
 /** Where the sentence holding position `at` begins. */
 function sentenceStart(text: string, at: number): number {
-  const before = text.slice(0, at);
   let from = 0;
-  for (const m of before.matchAll(/[.!?]["”’)\]]*\s+|\n+/g)) from = m.index! + m[0].length;
+  for (const s of theSentenceSpansOf(text)) if (s.start <= at) from = s.start;
   return from;
 }
 
@@ -282,13 +282,7 @@ export function isSuggestedWording(text: string, q: AQuotation): boolean {
 
 /** Every sentence holding the marker, taken out; what is left joined up as it was. */
 function withoutTheSentencesMarked(text: string, dropped: string[]): string {
-  const pieces: string[] = [];
-  let at = 0;
-  for (const m of text.matchAll(/[.!?]["”’)\]]*(?:\s+|$)|\n+/g)) {
-    pieces.push(text.slice(at, m.index! + m[0].length));
-    at = m.index! + m[0].length;
-  }
-  if (at < text.length) pieces.push(text.slice(at));
+  const pieces = theSentencesWithTheSpaceAfter(text);
   const kept = pieces.filter((p) => {
     if (!p.includes(DROP)) return true;
     dropped.push(p.trim());

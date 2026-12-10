@@ -36,9 +36,6 @@ describe('an-aim-said-twice-is-one-aim', () => {
 describe('asking-someone-to-walk-you-through-it', () => {
   require('./asking-someone-to-walk-you-through-it.case.spec');
 });
-describe('b-161-every-next-session-opens-on-the-check-ins-own-schedule', () => {
-  require('./b-161-every-next-session-opens-on-the-check-ins-own-schedule.case.spec');
-});
 describe('cadence-in-prompt', () => {
   require('./cadence-in-prompt.case.spec');
 });

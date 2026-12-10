@@ -102,6 +102,10 @@ describe('the line, by email and in a WhatsApp template\'s shape', () => {
 
 /* Hafsah, 5 October: the WhatsApp nudge actually sends, through the same sender, gates and count as every first message. */
 describe('the nudge on WhatsApp, as the morning job sends it', () => {
+  /* The reminders go on working days, so the clock is set to a Monday morning, as the other engagement specs set theirs, and this passes
+     whatever day it is run. */
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-07T09:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] }));
+  afterEach(() => jest.useRealTimers());
   const DAY = 86_400_000;
   const aCron = (rows: any[], opts: { on?: boolean; onLeave?: boolean; promise?: string | null; before?: any[] } = {}) => {
     const sendFor = jest.fn(async (..._a: any[]) => ({ sent: true }));

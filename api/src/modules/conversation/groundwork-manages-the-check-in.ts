@@ -1,5 +1,4 @@
 import { intoSentences } from './nothing-invented-reaches-them';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 import { aClaimIn, aSentenceNames } from '../board/the-persons-record';
 import type { ThePersonsRecord, ACoaching } from '../board/the-persons-record';
 import { readThePersonsRecord } from '../board/the-persons-record-store';
@@ -118,8 +117,7 @@ export function withProofAskedOnce(
   });
   if (!cut.length) return { text: reply, cut };
   let text = kept.join('').replace(/[ \t]{2,}/g, ' ').trim();
-  if (cut.some((c) => /\?\s*$/.test(c)) && !/\?/.test(text)) text = `${text ? `${text} ` : ''}${aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE}`;
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }
 
 /* Never a label on a person in what is sent: "you are at risk", "a poor performer", a performance improvement plan. */
@@ -136,8 +134,7 @@ export function withNoLabelOnThem(reply: string, alreadyAsked: string[] = []): {
   });
   if (!cut.length) return { text: reply, cut };
   let text = kept.join('').replace(/[ \t]{2,}/g, ' ').trim();
-  if (cut.some((c) => /\?\s*$/.test(c)) && !/\?/.test(text)) text = `${text ? `${text} ` : ''}${aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE}`;
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }
 
 /**

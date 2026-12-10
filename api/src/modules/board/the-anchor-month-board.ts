@@ -126,7 +126,7 @@ export function whatIsMoving(r: TheMonthRecord): string[] {
 
 export function whatGroundworkIsWorkingOn(r: TheMonthRecord): string[] {
   const out: string[] = [];
-  if (r.notYetThisRound > 0) out.push(`${capital(aNumber(r.notYetThisRound))} ${plural(r.notYetThisRound, 'person has', 'people have')} not answered this round yet. They’re being asked.`);
+  if (r.notYetThisRound > 0) out.push(`${capital(aNumber(r.notYetThisRound))} ${plural(r.notYetThisRound, 'person has', 'people have')} not answered this check-in yet. They’re being asked.`);
   if (r.commitmentsOpen > 0) out.push(`${capital(aNumber(r.commitmentsOpen))} ${plural(r.commitmentsOpen, 'thing', 'things')} people said they’d do ${plural(r.commitmentsOpen, 'is', 'are')} still open.`);
   if (r.waiting.length > 0) out.push(stillWaiting(r.waiting.length));
   return out.length ? out : ['No check-ins yet.'];
@@ -139,14 +139,13 @@ export function whatGroundworkIsWorkingOn(r: TheMonthRecord): string[] {
 export function aContributionSaid(name: string | null, clause: string, settledBy?: string | null): string {
   const what = clause.trim().replace(/[.!?]+$/, '');
   const who = name ?? 'You';
-  const mid = name ?? 'you';
   /*
    * AND HOW IT IS KNOWN, as the commitment line over time says it (review of piece 22). SAID, or not said: their own
-   * word. PROVEN: a document they added. CONFIRMED: the colleague who was waiting on it, who is not named, because the
+   * word. PROVEN: a document on record, whoever sent it. CONFIRMED: the colleague who was waiting on it, who is not named, because the
    * record keeps that it was confirmed and not by whom.
    */
   const how = String(settledBy ?? '').toUpperCase();
-  const known = how === 'PROVEN' ? `a document ${mid} added shows it is done`
+  const known = how === 'PROVEN' ? 'a document on record shows it is done'
     : how === 'CONFIRMED' ? 'the colleague who was waiting on it confirmed it is done'
       : name ? `${name} says it is done` : 'you say it is done';
   return `${who} committed to ${what}, and ${known}.`;

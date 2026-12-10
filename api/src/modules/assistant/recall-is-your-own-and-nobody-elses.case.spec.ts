@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { howLongAgo, splitBySession, isSameSession, SESSION_GAP_MINUTES } from './what-you-told-me-before';
 import { route } from './the-router-is-deterministic';
-import { STOPWORDS } from '../knowledge/knowledge.service';
+import { ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
 
 /**
  * RECALL REACHES ONE PERSON'S OWN TURNS AND NOBODY ELSE'S.
@@ -15,6 +15,8 @@ const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\
 const SRC = strip(readFileSync(join(__dirname, 'assistant.service.ts'), 'utf8'));
 /* The recall query moved into the one reader of Ask questions (15 November 2026); the same assertions now read it there. */
 const RECALL = strip(readFileSync(join(__dirname, 'a-persons-own-ask-turns.ts'), 'utf8'));
+/* The one road's read of the record (Halden round 3, group 5). */
+const ROAD = strip(readFileSync(join(__dirname, 'a-question-is-answered-from-the-documents.ts'), 'utf8'));
 
 describe('recall is your own and nobody else’s', () => {
   it('scopes the query by person in the where clause, not afterwards', () => {
@@ -39,47 +41,31 @@ describe('recall is your own and nobody else’s', () => {
 });
 
 describe('and what they said in their own check-ins is found only through their own place in each', () => {
-  /* User journeys, F-13. The words of a check-in are searched too, and the boundary is again where the rows are chosen. */
-  const q = SRC.slice(SRC.indexOf('FROM conversation_turns'), SRC.indexOf('ORDER BY t.created_at DESC'));
-  it('the rows are chosen by the asker\'s own participant ids, found from their own sign-in', () => {
-    expect(q).toContain('c.participant_id = ANY(');
-    expect(SRC).toMatch(/groundParticipant\?\.findMany\?\.\(\{\s*where: \{ userId, ground: \{ organizationId, \.\.\.notAKeptCheckIn\(kept\) \} \}/);
+  /*
+   * User journeys, F-13. CHANGED 1 December 2026 (Halden round 3, group 5): the what_did_i_say lane and its own query of conversation_turns are
+   * gone. What a person said in their check-ins reaches Ask through the one road's read of the record (theRecordTheyMayRead), and the boundary is
+   * still where the rows are chosen: somebody who does not run a check-in is given only their own place in it.
+   */
+  it('the rows are chosen by the asker\'s own place, found from their own sign-in, unless they run the check-in', () => {
+    expect(ROAD).toMatch(/OR: \[\{ initiatorId: input\.userId \}, \{ participants: \{ some: \{ userId: input\.userId \} \} \}\]/);
+    expect(ROAD).toMatch(/where: \{ groundId: g\.id, \.\.\.\(isLead \? \{\} : \{ userId: input\.userId \}\) \}/);
   });
-  it('only what the person said, never the assistant, and there is one such query', () => {
-    expect(q).toContain("t.role = 'PERSON'");
-    expect([...SRC.matchAll(/FROM conversation_turns/g)]).toHaveLength(1);
-  });
-});
-
-describe('a search word has to carry meaning', () => {
-  it('drops stopwords, because "the" is in every sentence anybody writes', () => {
-    /*
-     * FORGETTING THIS MADE RECALL ABSURD. Filtering on length alone left "the" as a search word, so
-     * "did I mention the pricing model" came back with every turn the person had ever written - a
-     * table scan with a confident sentence on top.
-     */
-    expect(STOPWORDS.has('the')).toBe(true);
-    expect(SRC).toMatch(/!STOPWORDS\.has\(w\)/);
-  });
-
-  it('and answers honestly when nothing meaningful is left', () => {
-    expect(SRC).toMatch(/About what, specifically\?/);
+  it('and no other query of conversation_turns is left in Ask', () => {
+    expect([...SRC.matchAll(/FROM conversation_turns/g)]).toHaveLength(0);
   });
 });
 
 describe('their own questions are not things they told me', () => {
-  it('drops any recalled turn that is itself a question to the assistant', () => {
-    /* Asking twice recalled the first asking, which is noise dressed as memory. */
-    expect(SRC).toMatch(/route\(h\.content\)\.lane === 'unplaced'/);
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): the recall lane's word search and its router check are gone. Their earlier Ask turns reach
+     the one road as one block, and the model is told never to take a fact from it. */
+  it('their earlier turns are only there to read a follow-up as meant, never as a fact', () => {
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('"WHAT YOU ASKED BEFORE, AND WHAT GROUNDWORK SAID" is only there so a short follow-up');
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('Never take a fact from it');
   });
-
-  it('and the router is what decides that, rather than a second list of patterns', () => {
-    for (const q of ['did I mention the vendor comparison', 'what am I on?', 'how do we do expenses']) {
-      expect(route(q).lane).not.toBe('unplaced');
-    }
-    for (const s of ['The vendor comparison is stuck waiting on legal.', 'I picked the migration back up.']) {
-      expect(route(s).lane).toBe('unplaced');
-    }
+  it('and no rule on the words places "did I mention" any more', () => {
+    expect(route('did I mention the vendor comparison').lane).not.toBe('what_did_i_say');
+    expect(route('what am I on?').lane).toBe('what_am_i_on');
+    expect(route('how do we do expenses').lane).not.toBe('unplaced');
   });
 });
 

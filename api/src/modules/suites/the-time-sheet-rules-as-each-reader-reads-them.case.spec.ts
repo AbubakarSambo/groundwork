@@ -274,7 +274,10 @@ describe('the billing file of approved billable hours', () => {
     expect(XLSX.utils.sheet_to_json(sheet, { header: 1 })).toEqual([
       ['Client or project', 'Person', 'Day', 'Hours', 'Week of', 'Approved by', 'Approved on'],
       ['Naivas', 'Aisha Otieno', '2026-09-30', 6, '2026-09-28', 'Wairimu Kamau', '2026-10-02'],
+      /* Added 30 November 2026 (Halden round 2, change C): the hours are totalled by a formula over the rows above. */
+      ['Total', undefined, undefined, 6],
     ]);
+    expect(XLSX.read(f.body, { type: 'buffer', cellFormula: true }).Sheets['Billable hours'].D3.f).toBe('SUM(D2:D2)');
   });
 
   it('an entry Aisha said was billable follows what she said, against the rule for Internal', async () => {

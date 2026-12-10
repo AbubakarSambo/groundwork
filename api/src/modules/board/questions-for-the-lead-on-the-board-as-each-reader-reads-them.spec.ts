@@ -30,16 +30,23 @@ describe('Questions for the lead, as each person reads them', () => {
     const b = await boardAs(RECORD, ...BISI);
     expect(questions(b)).toEqual(THE_FOUR);
     expect(b.questionsForTheLead.map((q: any) => q.because)).toEqual([
-      'Femi Okonkwo said it in sessions 1, 2 and 3, and nobody has said whether it happened.',
-      'Kwame Mensah\'s commitment, "I\'ll be following up with each client directly over the next week to chase down the missing documents", was marked done in session 1, and in session 2 Kwame Mensah said it again as something still to do.',
+      'Femi Okonkwo said it in check-ins 1, 2 and 3, and nobody has said whether it happened.',
+      'Kwame Mensah\'s commitment, "I\'ll be following up with each client directly over the next week to chase down the missing documents", was marked done in check-in 1, and in check-in 2 Kwame Mensah said it again as something still to do.',
       'Nothing on record says anybody has, so only you can find out whether it was raised outside the check-in.',
       'Nothing on record says anybody has chased it, so only you can find out what was done outside the check-in.',
     ]);
   });
 
   it('the admin who set it up, and an admin who only reads an ordinary check-in, read the same questions, with Bisi named as the one who can find out', async () => {
-    for (const b of [await boardAs({ ...RECORD, createdByUserId: 'u-setup' }, ...SETUP_ADMIN), await boardAs(RECORD, ...JUMA)]) {
-      expect(questions(b)).toEqual(THE_FOUR);
+    /* Changed 6 December (second review, group D item 1): Hafsah's decision of 22 November, an admin outside the check-in reads the same
+       questions in Groundwork's own words, so Juma reads each commitment without the words Femi and Kwame said it in. */
+    const outside = [
+      "Has Femi Okonkwo's commitment happened, or is it still wanted?",
+      "Is Kwame Mensah's commitment done, or still to do?",
+      ...THE_FOUR.slice(2),
+    ];
+    for (const [b, four] of [[await boardAs({ ...RECORD, createdByUserId: 'u-setup' }, ...SETUP_ADMIN), THE_FOUR], [await boardAs(RECORD, ...JUMA), outside]] as const) {
+      expect(questions(b)).toEqual(four);
       expect(b.questionsForTheLead[2].because).toBe('Nothing on record says anybody has, so only Bisi Adeyemi can find out whether it was raised outside the check-in.');
     }
   });

@@ -1,5 +1,5 @@
 import { route } from './the-router-is-deterministic';
-import { NOTHING_FLAGGED, NOT_A_RANKING } from '../detectors/who-needs-you-this-week';
+import { NOTHING_FLAGGED, whoNeedsYou } from '../detectors/who-needs-you-this-week';
 
 /**
  * TWO QUESTIONS ABOUT THE SAME HANDOFFS, WANTING DIFFERENT ANSWERS.
@@ -13,6 +13,11 @@ import { NOTHING_FLAGGED, NOT_A_RANKING } from '../detectors/who-needs-you-this-
  * people. Driving the assembled router is what said so; with this lane removed, every other phrasing
  * simply falls through unplaced. Which is why this file calls `route` rather than testing patterns.
  */
+/*
+ * CHANGED 1 December 2026 (Halden round 3, group 5): the where_am_i_needed and what_is_stuck lanes are gone. No rule on the words places these
+ * questions any more: the one reading reads them as questions, and Ask's one road answers them from the record, with the week in its
+ * 'WHERE YOU ARE NEEDED THIS WEEK' block. What stays true is that none of them is mistaken for a lane that does something else.
+ */
 describe('a manager asking where they are needed', () => {
   for (const asked of [
     'where am I needed?',
@@ -21,36 +26,15 @@ describe('a manager asking where they are needed', () => {
     'what should I focus on this week',
     'where do I start?',
     'how is my week looking',
+    'what am I waiting on?',
+    'who is waiting on me',
+    "what's blocked",
+    'how am I doing?',
   ]) {
-    it(`routes "${asked}" to the week`, () => {
-      expect(route(asked).lane).toBe('where_am_i_needed');
+    it(`no rule on the words places "${asked}": the one reading does`, () => {
+      expect(['unplaced', 'who_is']).toContain(route(asked).lane);
     });
   }
-});
-
-describe('and the questions it must not swallow', () => {
-  for (const [asked, lane] of [
-    ['what am I waiting on?', 'what_is_stuck'],
-    ['who is waiting on me', 'what_is_stuck'],
-    ["what's blocked", 'what_is_stuck'],
-  ] as const) {
-    it(`leaves "${asked}" with ${lane}`, () => {
-      expect(route(asked).lane).toBe(lane);
-    });
-  }
-
-  it('does not take a question about how somebody is doing', () => {
-    expect(route('how am I doing?').lane).not.toBe('where_am_i_needed');
-  });
-
-  it('but does take the one phrasing that lane would otherwise swallow', () => {
-    /*
-     * The real boundary. "What should I focus on this week" reads to `how_am_i_doing` as a question
-     * about the asker and to this lane as a question about their team, and the team answer is the
-     * one somebody wants when they say "this week".
-     */
-    expect(route('what should I focus on this week').lane).toBe('where_am_i_needed');
-  });
 });
 
 describe('what the answer refuses to mean', () => {
@@ -58,8 +42,7 @@ describe('what the answer refuses to mean', () => {
     expect(NOTHING_FLAGGED).toContain('does not tell you how anybody is');
   });
 
-  it('and the caveat is three separate things, because one sentence gets skimmed', () => {
-    expect(NOT_A_RANKING).toHaveLength(3);
-    expect(NOT_A_RANKING.join(' ')).toContain('not being compared');
+  it('and the list carries no disclaimer: the standards forbid one in a message (Halden quarter test, run 2)', () => {
+    expect(whoNeedsYou([])).toEqual({ buckets: [] });
   });
 });

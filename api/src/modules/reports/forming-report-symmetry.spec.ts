@@ -91,8 +91,8 @@ describe('forming report: the initiator gets the same pre-release content a part
     expect(res.sharedPicture).toBeUndefined();
     expect(res.agreements).toBeUndefined();
     expect(res.withheldUntilYouAnswer).toBeUndefined();
-    expect(res.saying).toBe("The team's picture of session 1 is not shared yet.");
-    expect(res.teamPicture).toEqual({ shared: false, sessionNumber: 1, says: "The team's picture of session 1 is not shared yet." });
+    expect(res.saying).toBe("The team's picture of check-in 1 is not shared yet.");
+    expect(res.teamPicture).toEqual({ shared: false, sessionNumber: 1, says: "The team's picture of check-in 1 is not shared yet." });
     expect(res).toHaveProperty('soloArtifact');
   });
 

@@ -42,8 +42,13 @@ function world(asker: 'rukia' | 'baraka' | 'grace', model: (system: string, prom
     }),
   };
   const calls: { system: string; prompt: string }[] = [];
-  const extract = jest.fn(async (system: string, history: any[]) => {
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): every message is now read once by the model before it is answered (the one reading). Those
+     reads are kept apart from the thinking-through call, and are checked for private things too. The stand-in reads it as no reading, so the
+     rules place it as before. */
+  const readings: string[] = [];
+  const extract = jest.fn(async (system: string, history: any[], tool?: any) => {
     const prompt = history[0].content as string;
+    if (tool?.name === 'what_the_message_is') { readings.push(prompt); return null; }
     calls.push({ system, prompt });
     return model(system, prompt);
   });
@@ -85,7 +90,7 @@ function world(asker: 'rukia' | 'baraka' | 'grace', model: (system: string, prom
     prompts as any,
   );
   const say = (message: string) => service.respond('org-a', me.id, message);
-  return { say, calls, writes, served, reports, prompts };
+  return { say, calls, readings, writes, served, reports, prompts };
 }
 
 const words = (r: any) => r.blocks.filter((b: any) => b.type === 'text').map((b: any) => b.body).join('\n');
@@ -180,6 +185,7 @@ describe('as a lead', () => {
     const r = await w.say('what are my options for the Q4 target');
     for (const secret of PRIVATE) {
       expect(w.calls[0].prompt).not.toContain(secret);
+      for (const read of w.readings) expect(read).not.toContain(secret);
       expect(words(r)).not.toContain(secret);
     }
   });

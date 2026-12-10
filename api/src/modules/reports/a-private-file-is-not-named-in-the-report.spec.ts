@@ -16,14 +16,17 @@ describe('a private file is not named in the report, the board or anybody else\'
 
   it('the synthesis reads every record line with private file names taken out', () => {
     expect(REPORTS).toMatch(/const privateFileNames = namesNotEverybodyMayOpen\(/);
-    expect(REPORTS).toMatch(/\(\$\{r\.type\}\) \$\{withoutPrivateFileNames\(r\.text, privateFileNames\)\}/);
+    /* Batch S added how the line stands (proven, or their word) after its type. */
+    expect(REPORTS).toMatch(/\(\$\{r\.type\}\$\{stands\}\) \$\{withoutPrivateFileNames\(r\.text, privateFileNames\)\}/);
   });
 
   it('the note that reaches everybody\'s check-in names a file only when everybody may open it', () => {
     /* The write moved into one shared place on 30 September (58960b6d), called by the setup chat,
        the check-in and Ask Groundwork, so the note is checked where it is now written. */
     const WRITER = read('documents/write-a-documents-numbers.ts');
-    expect(WRITER).toContain('text: theNoteAboutWhereTheNumbersCameFrom(input.fileName, input.documentVisibility)');
+    /* Changed in Halden round 3, group 8 (R20): the note names the file by its readable name, never its stored file name, and the
+       document's visibility still decides whether it is named at all; the wall below is unchanged. */
+    expect(WRITER).toContain('text: theNoteAboutWhereTheNumbersCameFrom(aDocumentsName(input.holds as any), input.documentVisibility)');
     /* Changed 30 September (request 92): the private wording said "attached when it was set up",
        untrue for a document added later. The sentence is now one function, read as a person reads it. */
     const { theNoteAboutWhereTheNumbersCameFrom } = jest.requireActual('../documents/the-note-about-where-numbers-came-from');

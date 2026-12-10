@@ -9,6 +9,14 @@ export const GroundworkEvents = {
      ends, once its one assessment is ready (or could not be written), on every path that ends one. The readers that moved onto
      the assessment wait for this rather than for the completion, so they never read a conversation before it is assessed. */
   ASSESSMENT_READY: 'assessment.ready',
+  /* THE PATTERN LIBRARY HAS READ A CHECK-IN (patterns/patterns.listener.ts), after ASSESSMENT_READY, whether it found anything, found
+     nothing, or failed. Payload: the same AssessmentReadyEvent. The coach waits for this, so the patterns it reads have this check-in's
+     period counted on them (Msingi Foods test month: the coach read the library one period late, so a weekly person was never coached
+     inside a month). */
+  PATTERNS_READ: 'patterns.read',
+  /* A DOCUMENT WAS KEPT AS THE ORGANISATION'S HISTORY, or put on the Desk from it (memory/the-organisations-history.ts). The memory writer
+     listens and builds history.md again, so Ask and the risk writer read it from the next question on. Payload: { organizationId }. */
+  HISTORY_KEPT: 'history.kept',
   /** SOMETHING SETUP GAVE WAS READ, after the save had answered (3 November 2026): the aims and targets it named, then the lead's full
       report. The board listens and is warmed with each as it lands. */
   SETUP_READ: 'ground.setupRead',

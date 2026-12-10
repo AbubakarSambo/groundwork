@@ -1,5 +1,5 @@
 import type { AnItem, TheAssessment } from '../conversation/the-assessment';
-import { THE_LEAD_AND_WHOM_IT_IS_ABOUT } from '../conversation/the-assessment';
+import { THE_LEAD_AND_WHOM_IT_IS_ABOUT, aPromiseOfTheirOwn } from '../conversation/the-assessment';
 import type { TheRecordAcrossTime } from '../patterns/patterns-across-the-assessments';
 import { NOW_PARTS, WHAT_CHANGED_PARTS, type ADirectionNow, type AWhatChanged } from '../direction/the-direction';
 import { pathOf, theDay, type AFileToWrite, type ASection, type AStatement, type Cite } from './the-memory-format';
@@ -74,7 +74,7 @@ export function buildPersonFile(i: PersonInput): AFileToWrite {
       const what = str(b.what) || str(b.words);
       if (what) work.push({ text: sentence(`${name} is waiting for ${what}${str(b.onName) ? ` from ${str(b.onName)}` : ''}${str(b.since) ? `, since ${str(b.since)}` : ''}`), cites: cited([mine(newest)]), asOf });
     }
-    for (const p of inTheCheckIn(a.promises).filter((x) => x.byThePerson === true)) {
+    for (const p of inTheCheckIn(a.promises).filter(aPromiseOfTheirOwn)) {
       const what = str(p.clear) || str(p.action) || str(p.words);
       if (what) work.push({ text: sentence(`${name} promised to ${lower(what).replace(/^(i will |i'll |will |to )/i, '')}${str(p.when) ? `, ${str(p.when)}` : ''}`), cites: cited([mine(newest)]), asOf });
     }

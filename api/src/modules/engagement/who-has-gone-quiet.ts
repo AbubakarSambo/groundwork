@@ -9,6 +9,7 @@ import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { whoOnACheckInIsAway } from '../suites/who-is-away';
 import { aNumberInWords } from './a-number-in-words';
 import { hasBeenToldOnce, nowToldOnce, isAlreadyHeld } from './a-message-sent-once';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * WHO HAS GONE QUIET, SAID TO THE LEAD AS AN INSIGHT AND NOT AS A REMINDER (decision 109; spec sections 15 to 17 and 36, journeys 7 and 9).
@@ -165,7 +166,7 @@ export async function sendWhoHasGoneQuiet(
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
     /* Gated by the check-in's own date, as this file says: nothing about a check-in made before the engagement messages began. */
-    where: { status: { notIn: TERMINAL }, createdAt: { gte: release } },
+    where: { status: { notIn: TERMINAL }, createdAt: { gte: release }, ...inThisRunsOrganisation() },
     select: { id: true, label: true, initiatorId: true },
     orderBy: { id: 'asc' },
     ...page,

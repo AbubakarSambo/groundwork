@@ -5,7 +5,7 @@ describe('following up with whoever has not answered', () => {
   const prisma = {
     ground: { findMany: jest.fn(async () => [
       { id: 'g-fin', label: '2026 report: Finance', status: 'AWAITING_PARTIES', participants: [
-        { id: 'p-lead', userId: 'u-ebele', partyType: 'INITIATOR', user: { firstName: 'Ebele', lastName: 'Wali' } },
+        { id: 'p-lead', userId: 'u-ebele', partyType: 'INITIATOR', user: { firstName: 'Ebele', lastName: 'Dagogo' } },
         { id: 'p-halima', userId: 'u-h', partyType: 'PARTICIPANT', user: { firstName: 'Halima', lastName: 'Yusuf' } },
         { id: 'p-emeka', userId: 'u-e', partyType: 'PARTICIPANT', user: { firstName: 'Emeka', lastName: 'Nwosu' } },
         { id: 'p-left', userId: 'u-l', partyType: 'PARTICIPANT', leftAt: new Date(), user: { firstName: 'Gone', lastName: 'Away' } },

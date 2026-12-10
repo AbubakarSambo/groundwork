@@ -55,7 +55,8 @@ function aBaridi() {
     },
     organizationMembership: { findUnique: jest.fn(async ({ where }: any) => ({ role: Object.values(PEOPLE).find((p) => p.linkedUserId === where.userId_organizationId.userId)?.role ?? null })) },
     ground: {
-      findMany: jest.fn(async ({ where }: any) => GROUNDS.filter((g) => g.organizationId === where.organizationId
+      /* CHANGED 1 December 2026 (Halden round 3, group 5): Ask's one road also reads check-ins by id, with the report each has released. */
+      findMany: jest.fn(async ({ where }: any) => GROUNDS.map((g) => ({ ...g, report: { releasedAt: REPORTS[g.id].releasedAt, releasedSessions: [1] } })).filter((g) => (where.organizationId === undefined || g.organizationId === where.organizationId)
         && (where.overWhatsApp === undefined || g.overWhatsApp === where.overWhatsApp)
         && (where.status === undefined || g.status === where.status)
         && (where.initiatorId === undefined || g.initiatorId === where.initiatorId)
@@ -118,31 +119,42 @@ const PIP = [PIP_WORDS, PIP_QUESTION, PIP_PROMISE, 'Performance plan, Femi', 'We
 const noneOf = (text: string) => PIP.filter((p) => text.includes(p));
 
 describe('a check-in kept in the app, asked about on WhatsApp', () => {
-  it('the questions go to the lanes that read the record', () => {
-    expect(route('what did Femi say').lane).toBe('what_did_they_say');
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): "what did Femi say", "what came of it" and "how am I doing" have no lane of their own any
+   * more. They are questions, answered on Ask's one road from the record, the latest reports and where the person stands. The privacy rule is the
+   * same, and is now checked on everything that road gives the model: on WhatsApp nothing from the plan reaches it, and the plan's report is never
+   * read; in the app it is, which proves the test feeds it.
+   */
+  it('the questions that read the record are answered on the one road, not by a rule on their words', () => {
+    expect(route('what did Femi say').lane).toBe('unplaced');
+    expect(route('what came of our last check-in').lane).toBe('unplaced');
+    expect(route('how am I doing').lane).toBe('unplaced');
     expect(route('help me think through how to support Femi').lane).toBe('think_it_through');
-    expect(route('what came of our last check-in').lane).toBe('what_came_of_it');
     expect(route('what did I commit to').lane).toBe('what_did_i_commit_to');
-    expect(route('how am I doing').lane).toBe('how_am_i_doing');
   });
 
   it('"how am I doing": the coaching step from the plan is not given on WhatsApp', async () => {
-    const onThePhone = await aBaridi().ask('whatsapp', 'pe-femi', 'how am I doing');
+    const wa = aBaridi();
+    const onThePhone = await wa.ask('whatsapp', 'pe-femi', 'how am I doing');
     expect(noneOf(onThePhone)).toEqual([]);
-    expect(onThePhone).toContain('Ask the Kilimani shops for a reorder date.');
-    expect(await aBaridi().ask('app', 'pe-femi', 'how am I doing')).toContain('visit Westgate');
+    expect(wa.prompts.filter((p) => noneOf(p).length)).toEqual([]);
+    expect(wa.prompts.some((p) => p.includes('Ask the Kilimani shops for a reorder date.'))).toBe(true);
+    const app = aBaridi();
+    await app.ask('app', 'pe-femi', 'how am I doing');
+    expect(app.prompts.some((p) => p.includes('Tell Wairimu by Monday when you can next visit Westgate.'))).toBe(true);
   });
 
   it('"what did Femi say": Wairimu reads only the sales team on WhatsApp, and the plan is never read', async () => {
     const wa = aBaridi();
     const onThePhone = await wa.ask('whatsapp', 'pe-wairimu', 'what did Femi say');
     expect(noneOf(onThePhone)).toEqual([]);
-    expect(onThePhone).toContain(SALES_WORDS);
+    expect(wa.prompts.some((p) => p.includes(SALES_WORDS))).toBe(true);
     expect(wa.reportsRead).not.toContain('g-pip');
     expect(wa.prompts.filter((p) => noneOf(p).length)).toEqual([]);
 
     const app = aBaridi();
-    expect(await app.ask('app', 'pe-wairimu', 'what did Femi say')).toContain(SALES_WORDS);
+    await app.ask('app', 'pe-wairimu', 'what did Femi say');
+    expect(app.prompts.some((p) => p.includes(SALES_WORDS))).toBe(true);
     expect(app.reportsRead).toContain('g-pip');
   });
 
@@ -160,12 +172,17 @@ describe('a check-in kept in the app, asked about on WhatsApp', () => {
     expect(app.prompts.some((p) => p.includes(PIP_WORDS))).toBe(true);
   });
 
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): checked on what the one road gives the model, since the recall lane is gone. */
   it('"what came of it": Femi is never recalled the plan\'s report on WhatsApp', async () => {
     const wa = aBaridi();
     const onThePhone = await wa.ask('whatsapp', 'pe-femi', 'what came of our last check-in');
     expect(noneOf(onThePhone)).toEqual([]);
-    expect(onThePhone).toContain('Kilimani');
-    expect(noneOf((await aBaridi().ask('app', 'pe-femi', 'what came of our last check-in')))).not.toEqual([]);
+    expect(wa.reportsRead).not.toContain('g-pip');
+    expect(wa.prompts.filter((p) => noneOf(p).length)).toEqual([]);
+    expect(wa.prompts.some((p) => p.includes(SALES_WORDS))).toBe(true);
+    const app = aBaridi();
+    await app.ask('app', 'pe-femi', 'what came of our last check-in');
+    expect(app.reportsRead).toContain('g-pip');
   });
 
   it('"what did I commit to": a promise made in the plan is not listed on WhatsApp', async () => {

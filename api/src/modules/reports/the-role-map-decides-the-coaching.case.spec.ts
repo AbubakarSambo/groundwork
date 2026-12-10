@@ -35,7 +35,7 @@ describe('which map applies', () => {
   });
 
   it('a function detected below the coaching threshold selects none, and says which it looked like', () => {
-    /* `priorFunctionFromRole` returns 0.4 for a title alone, deliberately: somebody titled product
+    /* A read the model called probable is 0.45, deliberately: somebody titled product
        manager whose record is all coordination reads as project management, and coaching them out
        of the wrong map is worse than not coaching them. */
     const { map, why } = whichRoleMap('SALES', MIN_COACHING_CONFIDENCE - 0.1);

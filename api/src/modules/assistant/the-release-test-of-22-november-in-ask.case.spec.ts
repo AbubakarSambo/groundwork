@@ -3,7 +3,7 @@ import { withNothing } from '../board/the-persons-record-bed';
 import { thePromisesOf } from '../grounds/the-promises-counted-once';
 import { whyItWentOn } from '../suites/a-request-is-recorded';
 import { aLeaveRequest } from '../suites/a-request-in-words';
-import { NOT_A_PERSON_YOU_LEAD } from './a-persons-history-by-asking';
+import { thePeopleTheAskerIsResponsibleFor, sayThePeopleTheyLead, isOneOfThem } from './the-people-the-asker-is-responsible-for';
 
 /**
  * WHAT ASK TOLD AMANI, WAIRIMU AND GRACE IN THE RELEASE TEST OF 22 NOVEMBER 2026, as each of them reads it now. The model is not called, except where
@@ -35,7 +35,7 @@ function anAssistant(extra: Record<string, any> = {}, prismaExtra: Record<string
   Object.assign(svc, {
     prisma,
     board: {
-      whoNeedsYouThisWeek: async () => ({ buckets: [], whatThisIsNot: [] }),
+      whoNeedsYouThisWeek: async () => ({ buckets: [] }),
       waitingAcrossTheOrg: async () => ({
         waiting: [{ fromPersonKey: AMANI.email, what: 'the delivery schedule for Kilimani Fresh', onLabel: 'Baraka', status: 'BLOCKING', createdAt: new Date('2026-11-22T05:01:44Z'), groundLabel: 'Sales team, Q4', groundId: 'g-sales' }],
         waitedOn: [],
@@ -74,29 +74,36 @@ describe('what Amani said she would do is read where My work reads it (#9, #10)'
   });
 });
 
+/*
+ * CHANGED 2 December 2026 (Halden round 3, group 5): the what_is_stuck and where_am_i_needed lanes and their composers (whatNeedsYouNow,
+ * whereAmINeeded) are gone. Every question now reaches Ask's one road, which is given where the asker stands as blocks beside the record
+ * (whereYouStand): what waits on her Today page, who waits on whom, where she is needed this week. So these read what the model is given for
+ * Amani, which is where #44 and #13 failed: it must hold her report and her wait on Baraka, and never say she waits for her own report.
+ */
 describe('what is stuck, and where Amani is needed, say what Today holds and who waits on whom (#44, #13)', () => {
-  it('"whats stuck" says her report is ready and that she is waiting on Baraka', async () => {
-    const r = said(await anAssistant().whatNeedsYouNow(ORG, AMANI.externalId, AMANI.linkedUserId, 'stuck'));
-    console.log(`AMANI ASKS "whats stuck" AND READS\n${r}`);
-    expect(r).toBe([
-      'One thing is waiting for you.',
-      '- Your own report for Sales team, Q4 is ready.',
-      '',
-      'You said you cannot go on without the delivery schedule for Kilimani Fresh from Baraka, and you have been waiting for it since 22 November, in the check-in Sales team, Q4.',
-    ].join('\n'));
+  const given = async (svc: any) => (await svc.whereYouStand(ORG, AMANI.externalId, AMANI.linkedUserId, 'whats stuck'))
+    .map((d: any) => `${d.fileName}\n${d.content}`).join('\n\n');
+
+  it('"whats stuck" is read with her report being ready and her wait on Baraka', async () => {
+    const r = await given(anAssistant({ onboarding: { statusFor: async () => ({ roleName: null }) } }));
+    console.log(`AMANI ASKS "whats stuck", AND THE MODEL IS GIVEN\n${r}`);
+    expect(r).toContain('WHAT WAITS FOR YOU ON YOUR TODAY PAGE');
+    expect(r).toContain('Your own report for Sales team, Q4 is ready');
+    expect(r).toContain('WHO IS WAITING ON WHOM');
+    expect(r).toContain('the delivery schedule for Kilimani Fresh');
+    expect(r).toContain('Baraka');
   });
 
-  it('"where am I needed" says the same two things, and never that she waits for her own report', async () => {
-    const r = said(await anAssistant().whereAmINeeded(ORG, AMANI.externalId, AMANI.linkedUserId));
-    console.log(`AMANI ASKS "where am i needed" AND READS\n${r}`);
-    expect(r).toContain('- Your own report for Sales team, Q4 is ready.');
-    expect(r).toContain('the delivery schedule for Kilimani Fresh from Baraka');
+  it('"where am I needed" is read from the same two, and never that she waits for her own report', async () => {
+    const r = await given(anAssistant({ onboarding: { statusFor: async () => ({ roleName: null }) } }));
     expect(r).not.toMatch(/waiting for your own/i);
   });
 
-  it('with nothing either way, she is told so in one sentence', async () => {
-    const svc = anAssistant({ whatNeedsYou: { forReader: async () => ({ needs: [] }) }, board: { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }) } });
-    expect(said(await svc.whatNeedsYouNow(ORG, AMANI.externalId, AMANI.linkedUserId, 'stuck'))).toBe('Nothing is recorded as waiting on you, and you have not named anything you are waiting on.');
+  it('with nothing either way, neither block is given, so nothing is invented', async () => {
+    const svc = anAssistant({ onboarding: { statusFor: async () => ({ roleName: null }) }, whatNeedsYou: { forReader: async () => ({ needs: [] }) }, board: { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }), whoNeedsYouThisWeek: async () => ({ buckets: [] }) } });
+    const r = await given(svc);
+    expect(r).not.toContain('WHAT WAITS FOR YOU ON YOUR TODAY PAGE');
+    expect(r).not.toContain('Kilimani Fresh');
   });
 });
 
@@ -151,36 +158,34 @@ describe('"cancel" during a goal draft stops the draft, whatever else the model 
   });
 });
 
+/*
+ * CHANGED 2 December 2026 (Halden round 3, group 5): the performance_history lane and its composer (aPersonsHistory) are gone. A question about
+ * how somebody is doing reaches Ask's one road, and whom the asker may hear a view of is read in the backend, by
+ * thePeopleTheAskerIsResponsibleFor, given to the model as "THE PEOPLE YOU ARE RESPONSIBLE FOR", and held below whatever it says. So O-15 is
+ * read there: Grace, Wairimu's manager, is responsible for Wairimu, and Amani, in a check-in Wairimu runs, is not hers.
+ */
 describe('a manager reads the history of somebody who reports to her (O-15, Hafsah, 21 November 2026)', () => {
-  const SALES = {
-    id: 'g-sales', label: 'Sales team, Q4', initiatorId: 'u-wairimu',
-    participants: [
-      { id: 'p-wairimu', userId: 'u-wairimu', nameGiven: null, managingOnly: false, user: { firstName: 'Wairimu', lastName: 'Njoroge' } },
-      { id: 'p-amani', userId: 'u-amani', nameGiven: null, managingOnly: false, user: { firstName: 'Amani', lastName: 'Wekesa' } },
-    ],
-  };
-  const grace = (reportsToGrace: string[]) => anAssistant({}, {
-    ground: { findMany: jest.fn(async () => [SALES]) },
-    organizationMembership: { findMany: jest.fn(async ({ where }: any) => (where.reportsToUserId === 'u-grace' ? reportsToGrace.map((userId) => ({ userId })) : [])), findUnique: jest.fn(async () => ({ role: 'ADMIN' })) },
+  const SALES = { id: 'g-sales', label: 'Sales team, Q4', initiatorId: 'u-wairimu' };
+  const grace = (reportsToGrace: string[]) => ({
+    organizationMembership: { findMany: jest.fn(async ({ where }: any) => (where.reportsToUserId === 'u-grace' ? reportsToGrace.map((userId) => ({ userId })) : [])) },
+    person: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []) },
+    /* Grace runs no check-in; Wairimu runs Sales team, Q4, with Amani in it. */
+    ground: { findMany: jest.fn(async ({ where }: any) => (where.initiatorId === SALES.initiatorId ? [SALES] : [])) },
+    groundParticipant: { findMany: jest.fn(async () => [{ groundId: 'g-sales', userId: 'u-amani', nameGiven: null }]) },
+    user: { findMany: jest.fn(async ({ where }: any) => [{ id: 'u-wairimu', firstName: 'Wairimu', lastName: 'Njoroge' }, { id: 'u-amani', firstName: 'Amani', lastName: 'Wekesa' }].filter((u) => where.id.in.includes(u.id))) },
+    executiveIntroduction: { findMany: jest.fn(async () => []) },
   });
 
-  it('Grace is looked up in the check-in Wairimu runs, as Wairimu\'s manager, and Amani there is not hers to read', async () => {
-    const svc = grace(['u-wairimu']);
-    const pages: any[] = [];
-    const readMyWork = jest.spyOn(require('../board/my-work'), 'readMyWork').mockImplementation(async (_p: any, _b: any, input: any) => {
-      pages.push(input);
-      return { on: true, view: 'lead', checkInName: 'Sales team, Q4', person: { participantId: input.personId, name: 'Wairimu Njoroge', firstName: 'Wairimu' }, checkIns: { due: 3, done: 3, onTime: 3, specific: 1 }, numbers: [], performing: { behaviours: [] }, coaching: { better: [] } };
-    });
-    const r = said(await svc.aPersonsHistory(ORG, 'u-grace', 'Wairimu'));
-    console.log(`GRACE ASKS "how has Wairimu been doing" AND READS\n${r}`);
-    expect(pages).toEqual([{ groundId: 'g-sales', userId: 'u-grace', personId: 'p-wairimu', asTheirManager: true }]);
-    expect(r).toContain('This is Wairimu’s history in "Sales team, Q4", read from their check-ins.');
-    expect(r).toContain('Wairimu has done 3 of 3 check-ins, 3 on time and 1 with specific answers.');
-    expect(said(await svc.aPersonsHistory(ORG, 'u-grace', 'Amani'))).toBe(NOT_A_PERSON_YOU_LEAD('Amani'));
-    readMyWork.mockRestore();
+  it('Grace is responsible for Wairimu, as Wairimu\'s manager, and Amani in Wairimu\'s check-in is not hers', async () => {
+    const theirs = await thePeopleTheAskerIsResponsibleFor(grace(['u-wairimu']), { organizationId: ORG, userId: 'u-grace' });
+    console.log(`GRACE ASKS "how has Wairimu been doing", AND THE MODEL IS TOLD\n${sayThePeopleTheyLead(theirs)}`);
+    expect(isOneOfThem('Wairimu', theirs.names)).toBe(true);
+    expect(isOneOfThem('Amani', theirs.names)).toBe(false);
   });
 
-  it('nobody reports to her: nobody in a check-in she does not run is read', async () => {
-    expect(said(await grace([]).aPersonsHistory(ORG, 'u-grace', 'Wairimu'))).toBe(NOT_A_PERSON_YOU_LEAD('Wairimu'));
+  it('nobody reports to her: nobody in a check-in she does not run is hers', async () => {
+    const theirs = await thePeopleTheAskerIsResponsibleFor(grace([]), { organizationId: ORG, userId: 'u-grace' });
+    expect(isOneOfThem('Wairimu', theirs.names)).toBe(false);
+    expect(sayThePeopleTheyLead(theirs)).toBe('Nobody reports to you, and you run no check-in.');
   });
 });

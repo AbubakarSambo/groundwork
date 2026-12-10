@@ -204,6 +204,15 @@ describe('every surface that hands out whose number it is', () => {
        it was in the check-in's log. It serves nobody itself; who may read what the goal was is decided by its callers (theChangeAsASentence's whatItWas). */
     'modules/grounds/a-goal-changed-by-its-lead.ts': "writes a goal changed by its lead to the one goal row and keeps whose it was in the log; serves nobody itself, and its callers decide who reads what it was",
     'modules/board/your-team-person-by-person.ts': "reads each person's own records (work items) by their own id, for the lead who runs the check-in alone; never a target or a number",
+    /* Halden quarter test, R49 and R50 (27 November 2026): the patterns across an office's open items are the model's reading, and it is told whose
+       each item is. Added here 2 December, when the spec was found failing on it. */
+    'modules/board/the-patterns-in-an-offices-items.ts': "reads each office item's owner (a work item) to tell the model whose it is when it reads the patterns across the items, and writes the patterns back on the items; serves nobody itself, never a target or a number",
+    /* Round 3 whole suite, 2 December: the reconciliation's differences (eb3fb733e). A difference's owner is whoever sent the cash book it is
+       about, and every reader is walled by that owner (theDifferencesThisReaderMaySee, theDifferencesThisReaderMayRead). Never a target. */
+    'modules/alignment/the-reconciliation-runs.ts': "reads who sent the cash book a difference is about, so the difference and its amount go only to that person and whoever runs the check-in; never a target",
+    /* Round 3 whole suite, 2 December: a message carried from Ask (7eb6b9e62). It reads a work item's owner, and each line goes only where
+       the board's one rule for a record says the sender may read it (who-may-read-a-record.ts). Never a target. */
+    'modules/assistant/a-message-is-carried.ts': "reads a work item's owner and who said its line, to carry only lines the board's record rule lets the sender read; never a target or a number on one",
   };
 
   it('goes through the one rule, or says why it is not a reader', () => {

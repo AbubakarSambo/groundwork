@@ -282,9 +282,12 @@ describe('when they finish', () => {
     expect(prisma.conversationTurn.count.mock.calls[0][0].where).toMatchObject({ checkInId: 'ci1', role: TurnRole.PERSON });
   });
 
-  /* Night quality run 2: every deal read "On 12 October", the day the rows were written, for sessions held from 19 October. */
-  it('dates every line the record writer writes as the session it was said in, not the moment it is written', async () => {
+  /* Night quality run 2: every deal read "On 12 October", the day the rows were written, for sessions held from 19 October. Since Msingi
+     round 6 (R5-8) a line is dated by the message it came from, not by the session's close: Kito's 11 November words, closed by the clock
+     on 12 November, read "12 November". */
+  it('dates every line the record writer writes by the message it was said in, not the close and not the moment it is written', async () => {
     const finished = new Date('2026-10-19T15:00:00Z');
+    const said = new Date('2026-10-19T09:40:00Z');
     const prisma: any = {
       conversationTurn: { findMany: jest.fn(async () => [{ content: 'Green Mart will buy in January, they told me on the phone.' }]) },
       checkIn: { findUnique: jest.fn(async () => ({ completedAt: finished })) },
@@ -294,10 +297,12 @@ describe('when they finish', () => {
     };
     const service = aService(prisma);
     const a: any = anAssessmentHolding();
+    a.messages = [{ n: 1, turnId: 't1', where: 'check-in', at: said.toISOString() }];
     a.claims = [{ id: 'r1.claims.0', words: 'Green Mart will buy in January', from: [1], whoMaySee: 'the people in this check-in', saidWordForWord: true }];
     await service.writeTheRecordFromTheAssessment({ id: 'ci1', participantId: 'p1', groundId: 'g1' }, a);
     const written = prisma.recordEntry.createMany.mock.calls[0][0].data;
-    expect(written.map((r: any) => r.createdAt.toISOString())).toEqual([finished.toISOString()]);
+    expect(written.map((r: any) => r.createdAt.toISOString())).toEqual([said.toISOString()]);
+    expect(said.getTime()).not.toBe(finished.getTime());
   });
 
   it('reads the lines again when they said more after the card, and the card then says what they said last, writing nothing to the record', async () => {

@@ -1,3 +1,4 @@
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 import { theAnchorScenarioIsOn, theRequestOfferIsShown } from '../admin/what-is-hidden-at-release';
 import { STARTED_FROM_THE_ANCHOR } from './the-anchor-weekly-check-in';
 import { looksLikeARequest, shallITreatThisAs } from '../public-api/a-whatsapp-message-is-routed';
@@ -180,7 +181,7 @@ const SENT_ELSEWHERE = /\b(?:that(?:'|’)s|that is|this is|it(?:'|’)s|it is)\
 export function withoutACannotApprove(reply: string): { text: string; cut: string[] } {
   const cut: string[] = [];
   const paragraphs = String(reply ?? '').split(/\n{2,}/).map((p) => {
-    const sentences = p.match(/[^.!?]+(?:[.!?]+["'”’)]*|$)/g) ?? [p];
+    const sentences = theSentencesWithTheSpaceAfter(p);
     const kept = sentences.filter((s) => {
       const hit = CANNOT_APPROVE.test(s) || CANNOT_HELP_WITH_IT.test(s) || SENT_ELSEWHERE.test(s);
       if (hit) cut.push(s.trim());
@@ -203,7 +204,7 @@ const A_PROMISE_TO_PASS_IT_ON = /\b(?:I(?:'|’)ll|I will|I(?:'|’)m going to|I
 export function withoutAPromiseToPassItOn(reply: string): { text: string; cut: string[] } {
   const cut: string[] = [];
   const paragraphs = String(reply ?? '').split(/\n{2,}/).map((p) => {
-    const sentences = p.match(/[^.!?]+(?:[.!?]+["'”’)]*|$)/g) ?? [p];
+    const sentences = theSentencesWithTheSpaceAfter(p);
     return sentences.filter((s) => { const hit = A_PROMISE_TO_PASS_IT_ON.test(s); if (hit) cut.push(s.trim()); return !hit; }).join('').trim();
   });
   return { text: paragraphs.filter(Boolean).join('\n\n'), cut };

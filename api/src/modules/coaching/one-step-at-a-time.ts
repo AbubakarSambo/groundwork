@@ -41,12 +41,24 @@ export type StepOutcome =
   /** They went further than the step. */
   | 'did more'
   /** They did something else that addressed the same thing. */
-  | 'sideways';
+  | 'sideways'
+  /** They tried it and it did not help. */
+  | 'did not work'
+  /** Things changed, so it is not needed. */
+  | 'no longer applies';
 
 export interface StepRecord {
   step: string;
   givenAtSession: number;
   outcome: StepOutcome | null;
+  /** What they said became of it, in their own words, when they said it. */
+  said?: string | null;
+  /** The pattern the step rests on: a library code, or the assessment's pattern key. Never its name or its instances. */
+  pattern?: string | null;
+  /** The check-in it was first put to them in. A step chosen after one check-in is raised in the next, and asked about after that. */
+  raisedAtSession?: number | null;
+  /** For a library pattern, how many periods it had been seen in when it was raised, so a later period shows whether it came back. */
+  seenWhenRaised?: number | null;
 }
 
 export interface CoachingStateShape {
@@ -73,10 +85,25 @@ export const EMPTY: CoachingStateShape = {
  * guess the person has to carry.
  */
 export type NextMove =
-  | { move: 'offer'; step: string; because: string }
+  | { move: 'offer'; step: string; because: string; named?: APatternNamed | null }
   | { move: 'ask about the last one'; step: string }
   | { move: 'shrink'; step: string; because: string }
   | { move: 'wait'; because: string };
+
+/**
+ * THE PATTERN A STEP RESTS ON, NAMED TO THE PERSON IT IS ABOUT (Hafsah's D4, 1 December 2026). Built only when their own check-in
+ * starts, from what they alone may read (a-pattern-named-to-the-person.ts), and never stored: so it reaches no other reader.
+ */
+export interface APatternNamed {
+  /** The plain name, what the record shows happening, never a label. */
+  name: string;
+  /** When it came up, as words ("on 3 September", "in the week of 1 September"). Two or more. */
+  days: string[];
+  /** The latest time, what happened, in the engine's own plain sentence, when there is one. */
+  whatHappened: string | null;
+  /** The library's question, asked first, before anything is named. */
+  askFirst: string | null;
+}
 
 export interface SessionRead {
   /** The behaviour the signal read noticed, if any. */
@@ -165,14 +192,46 @@ export function afterOffering(
   step: string,
   sessionNumber: number,
   staircase?: string | null,
+  pattern?: string | null,
 ): CoachingStateShape {
   return {
     currentStep: step,
     stepGivenAt: sessionNumber,
     staircase: staircase ?? state.staircase,
     staircasePosition: state.staircasePosition,
-    history: [...state.history, { step, givenAtSession: sessionNumber, outcome: null }],
+    history: [...state.history, { step, givenAtSession: sessionNumber, outcome: null, ...(pattern ? { pattern } : {}) }],
   };
+}
+
+/** The record of the step outstanding now, or null. */
+export function theOutstandingStep(state: CoachingStateShape): StepRecord | null {
+  const last = state.history[state.history.length - 1];
+  return last && state.currentStep && last.step === state.currentStep && last.outcome === null ? last : null;
+}
+
+/**
+ * WHETHER THE OUTSTANDING STEP IS PUT TO THEM IN THIS CHECK-IN. A step is chosen after a check-in, so it has never been said when the
+ * next one starts: that check-in raises it, and only the ones after it ask what happened. Before, the next check-in asked about a step
+ * nobody had said (Halden round 3: no coaching step reached anyone all quarter).
+ */
+export function isRaisedIn(state: CoachingStateShape, sessionNumber: number): boolean {
+  const s = theOutstandingStep(state);
+  return !!s && (s.raisedAtSession == null || s.raisedAtSession === sessionNumber);
+}
+
+/** Whether the outstanding step was put to them in an earlier check-in than this one, so there is something to follow up. */
+export function wasRaisedBefore(state: CoachingStateShape, sessionNumber: number): boolean {
+  const s = theOutstandingStep(state);
+  return !!s && s.raisedAtSession != null && s.raisedAtSession < sessionNumber;
+}
+
+/** The state once the outstanding step is put to them in this check-in. */
+export function afterRaising(state: CoachingStateShape, sessionNumber: number, seenWhenRaised?: number | null): CoachingStateShape {
+  const s = theOutstandingStep(state);
+  if (!s || s.raisedAtSession != null) return state;
+  const history = [...state.history];
+  history[history.length - 1] = { ...s, raisedAtSession: sessionNumber, ...(seenWhenRaised != null ? { seenWhenRaised } : {}) };
+  return { ...state, history };
 }
 
 /**
@@ -183,10 +242,10 @@ export function afterOffering(
  * holds position - they addressed it, differently, and the next step should still
  * build on where they are.
  */
-export function afterOutcome(state: CoachingStateShape, outcome: StepOutcome): CoachingStateShape {
+export function afterOutcome(state: CoachingStateShape, outcome: StepOutcome, said?: string | null): CoachingStateShape {
   const history = [...state.history];
   const last = history[history.length - 1];
-  if (last && last.outcome === null) history[history.length - 1] = { ...last, outcome };
+  if (last && last.outcome === null) history[history.length - 1] = { ...last, outcome, ...(said ? { said } : {}) };
 
   const advance = outcome === 'done' || outcome === 'did more' ? 1 : 0;
   return {
@@ -238,6 +297,29 @@ export function coachingBlockFor(move: NextMove, run?: { sessionNumber: number; 
     case 'shrink':
       return `# The step is not landing\n\n"${move.step}" has not happened twice. That is information about the step rather than about them: it is probably too big, badly timed, or not actually theirs to do. Ask what would make it possible, and if there is a smaller version of it, offer that instead. Do not repeat the original.`;
     case 'offer':
-      return `# One thing to try\n\nIf a natural moment comes, offer exactly ONE thing to try before the next session: "${move.step}". Say what you noticed that prompted it - ${move.because} - so it does not arrive as a judgement. Offer it, do not require it, and never offer a second one. If no natural moment comes, say nothing.`;
+      return move.named ? aPatternToNameBlock(move.named) : `# One thing to try\n\nIf a natural moment comes, offer exactly ONE thing to try before the next session: "${move.step}". First ask them what is behind it, and let them answer fully. Then say what you noticed that prompted it - ${move.because} - with the days, so it does not arrive as a judgement. Offer it, do not require it, and never offer a second one. If no natural moment comes, say nothing.`;
   }
+}
+
+/** "on 3 September, on 17 September and on 1 October". */
+const andList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/**
+ * THE ONE PATTERN NAMED TO THEM, IN THEIR OWN CHECK-IN (Hafsah's D4, 1 December 2026). Said only here, in the person's own check-in,
+ * privately; with its days; after they have answered first; never as a label; and once, with one dated step agreed, which later
+ * check-ins follow up. Instructions about how to raise it, not a script, so it sounds like the rest of the conversation.
+ */
+function aPatternToNameBlock(p: APatternNamed): string {
+  const ask = p.askFirst ? `"${p.askFirst}"` : 'what was behind it.';
+  return [
+    '# One thing that keeps coming up, to raise with them once',
+    '',
+    `Their own record shows one thing that has come up more than once: "${p.name}". It came up ${andList(p.days)}.${p.whatHappened ? ` The latest time, this is what happened. ${p.whatHappened}` : ''}`,
+    '',
+    'This is for them alone, in this check-in. Raise it once, when a natural moment comes after they have told you about their week.',
+    `First ask them ${ask} Let them answer fully before you say anything about it.`,
+    'Then tell them plainly what you have noticed, with the days above, as something that happened in the work. Never say what kind of person they are, and never use a label for them.',
+    'Then agree ONE small step with them, with a day, that fits their own work and what they told you, and say it back in one sentence. The next check-in asks how it went.',
+    'If they show the record is wrong, accept it, say it will be put right, and do not press. Never raise a second pattern.',
+  ].join('\n');
 }

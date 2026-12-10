@@ -1,4 +1,7 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConversationService } from '../conversation/conversation.service';
+import { PatternsListener } from '../patterns/patterns.listener';
+import { theAssessmentIsReady } from '../conversation/assess-the-conversation';
 import type { AnIntervention } from '../patterns/the-next-step-for-each-pattern';
 
 /**
@@ -61,7 +64,8 @@ function makeService({
 }
 
 const observe = (s: any) => (s as any).observeForCoaching('ci1', 'p1', 4);
-const OUTSTANDING = { currentStep: 'a step', stepGivenAt: 3, staircase: null, staircasePosition: 0, history: [{ step: 'a step', givenAtSession: 3, outcome: null }] };
+/* Chosen after check-in 2 and said in check-in 3, so check-in 4 reads what became of it (round 3, group 14: a step is said before it is followed up). */
+const OUTSTANDING = { currentStep: 'a step', stepGivenAt: 2, staircase: null, staircasePosition: 0, history: [{ step: 'a step', givenAtSession: 2, raisedAtSession: 3, outcome: null }] };
 
 describe('what the coach offers', () => {
   it('the assessment\'s small step for the person, as the one step, with no model call of its own', async () => {
@@ -96,6 +100,13 @@ describe('what the coach offers', () => {
     const { service, upserts } = makeService({ prior: OUTSTANDING, interventions: [aStep({ step: 'a clear expectation', rung: 1, startedIn: { checkInId: 'ci0', sessionNumber: 3 }, followedUp: [{ checkInId: 'ci1', sessionNumber: 4, worked: false }] })] });
     await observe(service);
     expect(upserts[0].update.history[0].outcome).toBe('not done');
+  });
+
+  it('and reads nothing of a step that has not yet been said to them', async () => {
+    const notYetSaid = { ...OUTSTANDING, stepGivenAt: 3, history: [{ step: 'a step', givenAtSession: 3, outcome: null }] };
+    const { service, upserts } = makeService({ prior: notYetSaid, interventions: [aStep({ state: 'worked', startedIn: { checkInId: 'ci0', sessionNumber: 3 }, followedUp: [{ checkInId: 'ci1', sessionNumber: 4, worked: true }] })] });
+    await observe(service);
+    expect(upserts[0].update.history[0].outcome).toBeNull();
   });
 
   it('and leaves it unsaid when no step of theirs was followed up in this check-in', async () => {
@@ -162,24 +173,39 @@ describe('and complete() calls it, which is the part that was missing', () => {
         create: jest.fn(async ({ data }: any) => ({ content: data.content })),
       },
     };
+    /* A real emitter: the coach is reached through the events the close sends (Msingi Foods test month, see below). */
+    const events = new EventEmitter2();
     const service = new ConversationService(
       prisma, {} as any, { respond: jest.fn(async () => 'x') } as any, {} as any,
-      { emit: jest.fn() } as any, {} as any, { canStartSession: jest.fn() } as any, {} as any,
+      events as any, {} as any, { canStartSession: jest.fn() } as any, {} as any,
       { emit: jest.fn(() => Promise.resolve()) } as any, { get: jest.fn(() => true) } as any,
     );
     /* (1 November 2026: the coach now also waits for the conversation's assessment, stubbed here like the other readers.) */
-    for (const m of ['theEndCardAtTheEnd', 'buildSoloArtifact', 'ensureNextSession', 'extractDependencies', 'extractWorkMentions', 'assessAndThenRead', 'reviseDetectedFunction']) {
+    for (const m of ['theEndCardAtTheEnd', 'buildSoloArtifact', 'ensureNextSession', 'extractDependencies', 'extractWorkMentions', 'reviseDetectedFunction']) {
       jest.spyOn(service as any, m).mockResolvedValue(undefined);
     }
+    /*
+     * Changed for the Msingi Foods test month: the coach no longer runs straight after the assessment, beside the pattern library's read of
+     * the same check-in (it read every pattern one period short). It runs once the library has read the check-in. So the stand-in
+     * assessment says it is ready, the real patterns listener (with a stand-in detector) reads it, and the coach follows.
+     */
+    jest.spyOn(service as any, 'assessAndThenRead').mockImplementation(async (c: any, how: any) => {
+      theAssessmentIsReady({ events }, { checkInId: c.id, groundId: c.groundId, participantId: c.participantId, sessionNumber: c.sessionNumber, howItEnded: how.howItEnded });
+    });
+    const library = new PatternsListener({ analyzeCheckIn: jest.fn(async () => undefined) } as any, events);
+    events.on('assessment.ready', (e: any) => library.onCheckInCompleted(e));
+    events.on('patterns.read', (e: any) => (service as any).coachOnceThePatternsAreRead(e));
     const spy = jest.spyOn(service as any, 'observeForCoaching').mockResolvedValue(undefined);
     return { service, spy };
   }
+  const settled = () => new Promise((r) => setTimeout(r, 20));
 
   it('with the participant and the session it just finished', async () => {
     // THE ASSERTION THAT WAS ABSENT. Everything else about coaching passed while
     // no session on earth would have produced a row.
     const { service, spy } = completable();
     await service.complete('ci1', 'user1');
+    await settled();
     expect(spy).toHaveBeenCalledWith('ci1', 'p1', 2);
   });
 
@@ -187,5 +213,7 @@ describe('and complete() calls it, which is the part that was missing', () => {
     const { service, spy } = completable();
     spy.mockRejectedValue(new Error('the model was unreachable'));
     await expect(service.complete('ci1', 'user1')).resolves.toBeTruthy();
+    await settled();
+    expect(spy).toHaveBeenCalled();
   });
 });

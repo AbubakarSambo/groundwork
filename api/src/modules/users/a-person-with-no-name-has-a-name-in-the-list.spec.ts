@@ -8,7 +8,8 @@ import { UsersService } from './users.service';
 function aService(members: any[], held: any[] = []) {
   const prisma: any = {
     organizationMembership: { findMany: jest.fn(async ({ where }: any) => (where.user ? members : [])), count: jest.fn(async () => members.length) },
-    groundParticipant: { findMany: jest.fn(async ({ where }: any) => (where.awaitingSeat ? held : [])) },
+    groundParticipant: { /* Since Batch S (e35c4cbdb) the held rows are read with one OR: waiting for a seat, or invited by address with no account. */
+      findMany: jest.fn(async ({ where }: any) => (where.awaitingSeat || where.OR?.some((o: any) => o.awaitingSeat) ? held : [])) },
     membershipRequest: { findMany: jest.fn(async () => []) },
     user: { findMany: jest.fn(async () => []) },
     ground: { findMany: jest.fn(async () => []) },

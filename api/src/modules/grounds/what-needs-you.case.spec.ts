@@ -227,7 +227,7 @@ describe('a turn of your own while you are on leave', () => {
     const r = whatNeedsYou([first], { userId: MIRIAM, role: 'MEMBER', organizationId: 'org', awayUntil: '2026-10-02' }, [], NOW);
     expect(r.needs[0]).toMatchObject({
       title: 'Your first check-in for Sales team, Q3',
-      detail: 'You are on leave until Friday 2 October, so this round does not wait for you. You can still answer it if you want to.',
+      detail: 'You are on leave until Friday 2 October, so this check-in does not wait for you. You can still answer it if you want to.',
       action: { label: 'Start it', to: '/checkin/m1' },
     });
   });

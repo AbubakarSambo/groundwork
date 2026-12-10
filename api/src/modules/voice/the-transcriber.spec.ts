@@ -35,14 +35,14 @@ describe('the transcriber is given the organisation\'s own names (Batch D, D16)'
     const { theNamesThisOrganisationUses } = await import('./the-transcriber');
     const prisma: any = {
       organization: { findUnique: async () => ({ name: 'Halden Group (test)' }) },
-      person: { findMany: async () => [{ displayName: 'Ebele Wali Abdulrahman' }, { givenName: 'Ahmed', familyName: 'Bako' }, { displayName: '' }] },
+      person: { findMany: async () => [{ displayName: 'Ebele Dagogo Tamuno' }, { givenName: 'Ahmed', familyName: 'Bako' }, { displayName: '' }] },
     };
     const names = await theNamesThisOrganisationUses(prisma, 'org-1');
-    expect(names).toEqual(['Halden Group', 'Ebele Wali Abdulrahman', 'Ahmed Bako']);
+    expect(names).toEqual(['Halden Group', 'Ebele Dagogo Tamuno', 'Ahmed Bako']);
     let asked = '';
     const t = new GeminiTranscriber({ respondWithMedia: async (system: string) => { asked = system; return '{"text":"I need what I need Halden to decide.","unclear":[]}'; } } as any);
     const heard = await t.transcribe({ buffer: Buffer.from('x'), mimeType: 'audio/ogg', fileName: 'ebele-voice-hour0.ogg', names });
-    expect(asked).toMatch(/They are a spelling list only, not words that were said: Halden Group; Ebele Wali Abdulrahman; Ahmed Bako\.$/);
+    expect(asked).toMatch(/They are a spelling list only, not words that were said: Halden Group; Ebele Dagogo Tamuno; Ahmed Bako\.$/);
     expect(heard).toEqual({ ok: true, text: 'I need what I need Halden to decide.', unclear: [] });
     expect(await theNamesThisOrganisationUses(prisma, null)).toEqual([]);
   });

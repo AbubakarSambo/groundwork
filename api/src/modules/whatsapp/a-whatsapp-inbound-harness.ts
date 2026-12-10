@@ -1,4 +1,5 @@
 import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
+import { looksLikeARequest } from '../public-api/a-whatsapp-message-is-routed';
 
 /**
  * ONE PERSON WRITING ON WHATSAPP, WITH EVERYTHING AROUND THEM MOCKED, so a spec can read what the
@@ -39,7 +40,8 @@ export function anInboundHarness(opts: {
     whatsAppInboundMessage: { create: jest.fn(async () => ({})), findFirst: jest.fn(async () => null) },
     whatsAppConnection: { update: jest.fn(async () => ({})), findUnique: jest.fn(async () => null) },
     person: { update: jest.fn(async () => ({})), findUnique: jest.fn(async () => ({ whatsappStoppedAt: null })), findFirst: jest.fn(async () => (opts.personPhone === null ? null : { phone: opts.personPhone ?? '+2348012345678', email: 'amina@example.com' })) },
-    groundParticipant: { findFirst: jest.fn(async () => null), update: jest.fn(async () => ({})) },
+    groundParticipant: { findFirst: jest.fn(async () => null), update: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: 0 })) },
+    conversationTurn: { create: jest.fn(async (q: any) => ({ id: 't-1', ...q.data })) },
     checkIn: {
       findMany: jest.fn(async () => (opts.open ?? []).map((r) => ({
         id: r.id, status: r.status ?? 'IN_PROGRESS', sessionNumber: r.sessionNumber ?? 1,
@@ -110,7 +112,27 @@ export function anInboundHarness(opts: {
     answerAQuestionOnWhatsApp: jest.fn(async () => `I have sent your answer to ${opts.questionWaiting?.askedBy ?? 'them'}. Your leave request is still waiting for ${opts.questionWaiting?.askedBy ?? 'them'} to decide.`),
   };
   /* On WhatsApp the router asks through this door (decision 82, item 7); it is the same answer, so it is counted as `respond`. */
-  assistant.respondOnWhatsApp = jest.fn((...args: any[]) => assistant.respond(...args));
+  /* Ask is waiting for this person's answer once it has said something back for a yes, as assistant.askIsWaitingFor reads the proposal it parked. */
+  let askIsWaiting = false;
+  /* respondOnWhatsApp also takes the way to say something meanwhile and the message's reading (Halden round 3, group 5); `respond` is the
+     answer to the person's own words, so it is counted with those three. */
+  assistant.respondOnWhatsApp = jest.fn(async (organizationId: string, personId: string, message: string) => {
+    const reply = await assistant.respond(organizationId, personId, message);
+    askIsWaiting = !!reply?.blocks?.some((b: any) => b?.type === 'proposal');
+    return reply;
+  });
+  /*
+   * THE ONE READING (assistant/who-a-message-is-for.ts), standing in for the model: Ask's while Ask waits for their answer, for a plain leave, hours
+   * or spending request, and for an approver's decision while one waits for her; otherwise an answer, in the check-in the message they replied
+   * to, or the last message sent to them, was about, as the model is told and reads it. A spec that needs another reading sets its own.
+   */
+  assistant.whatTheMessageIs = jest.fn(async (_org: string, _person: string | null, input: any) => {
+    const words = String(input?.message ?? '');
+    if (askIsWaiting || looksLikeARequest(words) || (opts.decisionWaiting && /\b(?:approve|decline)/i.test(words))) return { is: 'request', checkInId: null, stops: false };
+    const named = [...(input?.recent ?? [])].reverse().map((r: any) => /check-in "([^"]+)"/.exec(String(r.said))?.[1]).find(Boolean);
+    return { is: 'answer', checkInId: (input?.open ?? []).find((c: any) => c.label === named)?.id ?? null, stops: false };
+  });
+  assistant.aNoteForTheRecord = jest.fn(async () => ({ blocks: [{ type: 'text', body: 'Ask Groundwork kept a note.' }] }));
   const reports: any = { sessionReport: jest.fn(async () => ({ whereThingsStand: { saying: 'Amina met two of the three goals.' } })) };
   const anthropic: any = { extract: jest.fn(async () => ({ language: 'en' })), respond: jest.fn(async (_s: string, m: any[]) => m[0].content) };
   const aCopy = () => {

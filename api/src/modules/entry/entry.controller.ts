@@ -381,6 +381,9 @@ export class PeopleOnLinesDto {
   pasted!: string;
 }
 
+/** How often a reply that is still being written says so: well inside the setup screen's own wait. */
+export const STILL_WORKING_EVERY = 10_000;
+
 @Controller('entry')
 export class EntryController {
   private readonly logger = new Logger(EntryController.name);
@@ -447,7 +450,7 @@ export class EntryController {
   @Post('onboard/stream')
   @Throttle({ global: { limit: 30, ttl: 60000 } })
   async onboardStream(@Body() dto: EntryOnboardDto, @Res() res: Response, @Req() req: any) {
-    this.openStream(res);
+    const stillWorking = this.openStream(res);
     const write = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     try {
       const out = await this.service.onboard(dto.messages, dto.scenario, dto.moment, (text) => write({ type: 'delta', text }), dto.soFar as any, whoIsAsking(req));
@@ -456,6 +459,7 @@ export class EntryController {
       this.logger.warn(`Entry stream failed: ${err?.message}`);
       write({ type: 'error', code: 'stream_failed', message: A_STREAM_FAILED });
     } finally {
+      clearInterval(stillWorking);
       res.write('data: [DONE]\n\n');
       res.end();
     }
@@ -465,7 +469,7 @@ export class EntryController {
   @Post('chat/stream')
   @Throttle({ global: { limit: 30, ttl: 60000 } })
   async chatStream(@Body() dto: EntryChatDto, @Res() res: Response) {
-    this.openStream(res);
+    const stillWorking = this.openStream(res);
     const write = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     try {
       const { reply, closed, promptVersionId } = await this.service.chat(dto.messages, dto.scenario, dto.groundLabel, (text) => write({ type: 'delta', text }), dto.peopleNamed, dto.alreadySaid);
@@ -475,6 +479,7 @@ export class EntryController {
       this.logger.warn(`Entry stream failed: ${err?.message}`);
       write({ type: 'error', code: 'stream_failed', message: A_STREAM_FAILED });
     } finally {
+      clearInterval(stillWorking);
       res.write('data: [DONE]\n\n');
       res.end();
     }
@@ -502,11 +507,18 @@ export class EntryController {
     return { reply, sessionComplete };
   }
 
-  private openStream(res: Response) {
+  /*
+   * THE SERVER SAYS IT IS STILL WORKING (Msingi round 6, R6-1). The setup screen gave up on a reply after 45 seconds without a word, while
+   * the server was still allowed to ask the model again (respondStream asks again until the first word comes); Baraka was told "The
+   * conversation could not be reached just now" for a reply that was on its way. A line every ten seconds says the server is still on it,
+   * so the screen gives up only when the server has gone quiet. The server's own clocks end every reply with an answer or a failure.
+   */
+  private openStream(res: Response): ReturnType<typeof setInterval> {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
+    return setInterval(() => { if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'working' })}\n\n`); }, STILL_WORKING_EVERY);
   }
 
   @Public()

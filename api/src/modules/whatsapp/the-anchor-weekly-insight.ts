@@ -14,6 +14,7 @@ import { readTheMonthRecord, type TheMonthRecord } from '../board/the-anchor-mon
 import { aContributionSaid, aWaitInAWords, aNumber, capital } from '../board/the-anchor-month-board';
 import { whichRoundIsOpen } from '../board/which-round-is-open';
 import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * THE WEEKLY LEAD WHATSAPP INSIGHT (anchor piece 28; section 23; decision 105 item 2).
@@ -81,7 +82,7 @@ export async function sendTheAnchorWeeklyInsights(
   const { prisma } = deps;
   if (!(await theAnchorScenarioIsOn(prisma))) return { tried: 0 };
   const grounds: any[] = await (prisma as any).ground.findMany({
-    where: { ...WHERE_A_GROUND_IS_THE_ANCHORS, status: { notIn: TERMINAL } },
+    where: { ...WHERE_A_GROUND_IS_THE_ANCHORS, status: { notIn: TERMINAL }, ...inThisRunsOrganisation() },
     select: { id: true, organizationId: true, overWhatsApp: true, initiatorId: true, startedFrom: true, scenario: true },
   });
   const anchor = grounds.filter((g) => aGroundIsTheAnchors(g) && !keptOffThePhone(g));

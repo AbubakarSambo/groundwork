@@ -1,6 +1,7 @@
 import { PLAN_LABELS } from '../billing/pricing.service';
 import { readTheRows, theCountedRecord, TheCountedRecord } from './who-the-usage-counts';
 import { theBackOfficeRoster, recipients } from './the-team-is-told';
+import { ACTIVE, theStatusInWords } from '../../common/subscription';
 
 /**
  * THE DAILY USAGE SUMMARY (Hafsah, 2 November 2026: "lets just have the tool email daily use summaries to hjumare@gmail.com, it already
@@ -117,12 +118,7 @@ export interface TheUsage {
 export function itsPlan(o: TheCountedRecord['organisations'][number], now: Date): string {
   const label = (p: string | null) => (p && (PLAN_LABELS as Record<string, string>)[p]) || p || 'a';
   if (o.subscriptionStatus) {
-    const plan = `the ${label(o.subscriptionPlan)} plan`;
-    if (o.subscriptionStatus === 'active') return `pays for ${plan}`;
-    if (o.subscriptionStatus === 'trialing') return `is on a paid trial of ${plan}`;
-    if (o.subscriptionStatus === 'past_due' || o.subscriptionStatus === 'unpaid') return `has a payment for ${plan} that did not go through`;
-    if (o.subscriptionStatus === 'canceled') return `cancelled ${plan}`;
-    return `has ${plan}, which Stripe marks as ${o.subscriptionStatus.replace(/_/g, ' ')}`;
+    return theStatusInWords(o.subscriptionStatus, `the ${label(o.subscriptionPlan)} plan`);
   }
   const free = o.freeTrialStartedAt ? 'a free trial' : 'free time';
   if (o.freeUntil && o.freeUntil > now) return `has ${free} on the ${label(o.freePlan)} plan until ${theDate(o.freeUntil)}`;
@@ -198,7 +194,7 @@ function theTotals(record: TheCountedRecord, now: Date): Omit<TheUsage, 'change'
     started: organisations.filter((o) => o.completed > 0).length,
     fifth: organisations.filter((o) => o.reachedAFifthSession).length,
     billing: {
-      paying: record.organisations.filter((o) => (o.subscriptionStatus === 'active' && o.subscriptionStripeId) || paidOrgs.has(o.id)).length,
+      paying: record.organisations.filter((o) => (o.subscriptionStatus === ACTIVE && o.subscriptionStripeId) || paidOrgs.has(o.id)).length,
       freeNow: record.organisations.filter((o) => !o.subscriptionStatus && o.freeUntil && o.freeUntil > now).length,
       paidSaid: cents.size ? andList([...cents].map(([cur, c]) => money(c, cur))) : null,
     },

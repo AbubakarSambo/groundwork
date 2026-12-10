@@ -1,4 +1,5 @@
 import { AssistantService } from './assistant.service';
+import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
 
 /**
  * A real `AssistantService` over a fake prisma, for the tests of request 92 (the live checks of Ask
@@ -58,7 +59,7 @@ export function askGroundwork(opts: {
   const truth: any = {
     forPerson: async () => ({ sessions: { value: opts.sessions ?? [] } }),
   };
-  const engine: any = opts.engine ?? { respond: jest.fn(async () => { throw new Error('model off for these tests'); }) };
+  const engine: any = theOneReadingAsTheOldFakeMeantIt(opts.engine ?? { respond: jest.fn(async () => { throw new Error('model off for these tests'); }) });
   const service = new AssistantService(
     prisma, engine, { retrieve: jest.fn(async () => ({ cards: [], truncated: false })) } as any,
     { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }) } as any,

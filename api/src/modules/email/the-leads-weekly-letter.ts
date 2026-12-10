@@ -1,3 +1,4 @@
+import { theOrganisationsZone, inTheOrganisationsDay } from '../../common/the-organisations-own-day';
 import { theSessionAndItsCount } from '../grounds/this-sessions-count';
 import { inTheTeamsNumbering } from '../board/which-round-is-open';
 import { theSessionClock } from '../board/one-count-for-the-sessions';
@@ -5,7 +6,7 @@ import { whenACheckInBegan } from '../grounds/a-round-that-could-be-answered';
 import { whenTheseOrganisationsPaused, thePausesThatAreOver } from '../billing/the-trial-grace';
 import { rebuildThePersonsRecords } from '../board/the-persons-record-store';
 import { theFeeNotesThatFellDueOnAnEvent } from '../board/a-fee-note-that-fell-due-said-to-the-lead';
-import { NOT_A_QUIET_CLOSE } from '../grounds/an-answer-includes-a-refusal';
+import { NOT_A_QUIET_CLOSE, theyHaveReplied } from '../grounds/an-answer-includes-a-refusal';
 import { CheckInStatus, GroundStatus } from '@prisma/client';
 import { owesThisSession } from '../grounds/the-lead-checks-in-when-they-choose';
 import { theConfirmedWaits, whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
@@ -29,6 +30,9 @@ import { theDirectMorningFor, theStoredRecords } from '../engagement/the-direct-
 import { whatMovedWithProof, whoNeedsYouThisWeek, type AKindOfCheckIn } from '../board/what-the-lead-reads-about-each-person';
 import { isASalesKind, oneOfTheKinds } from '../board/the-kind-of-work';
 import { theCollectionsTypeFor } from '../board/the-collections-record';
+import { theRisksAsThisReaderReadsThem } from '../board/the-risk-writer';
+import type { Need } from '../grounds/what-needs-you';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * THE LEAD'S WEEKLY LETTER (docs/anchor-scenario-plan.md, piece 29; the prototype's "one weekly letter",
@@ -36,14 +40,19 @@ import { theCollectionsTypeFor } from '../board/the-collections-record';
  * summary").
  *
  * Friday afternoon, short, and only what is the lead's. For each check-in the lead started from the
- * anchor link, it says what the record of the past seven days shows: how many people checked in, how
- * many said what they will do next, how many of the things people said they would do were done, how
- * many handoffs are still waiting, and who did not check in. It is built only from counts and from the
- * first names of people who did not check in, as the lead's morning WhatsApp already names them. It
- * never holds anything anybody said, nothing from Ask Groundwork, and no one person's load across
- * check-ins: each check-in is counted on its own and never added to another.
+ * anchor link, it says what her report found, what is at risk, and who did not check in, by the first
+ * names her morning WhatsApp already uses (theWeekInSentences). Its subject still says the week's two
+ * facts (theSubjectFor, decision 109 item 3). What it says is only what she already reads in her own
+ * check-in: her report's findings and its risks (below). It never holds anything from Ask Groundwork, and no one person's load across check-ins:
+ * each check-in is counted on its own and never added to another.
  *
  * The weekly WhatsApp insight is not this: it waits on Needs Hafsah, item 2.
+ *
+ * FIRST, WHAT THE REPORT FOUND AND WHAT IS AT RISK (Halden round 3, group 15; R12). Ebele's weekly email was counts and nothing else: who
+ * checked in, how many things were done. Each check-in's part now opens with the first findings of its report, as she reads the report
+ * herself (served through the one wrapper that puts names in), and the risks open on it, from the risk writer's one store, said for her.
+ * Who did not check in follows them, and no other count. A risk open on a check-in is reason enough to write, even in a week nobody
+ * checked in.
  */
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -70,8 +79,13 @@ export interface AWeekInOneCheckIn {
   /** People who can answer: not managing only, and let in. */
   ofHowMany: number;
   checkedIn: number;
-  /** First names of those who did not check in; the lead herself is 'you'. */
+  /** First names of those who did not check in and said nothing in this session; the lead herself is 'you'. */
   notYet: string[];
+  /**
+   * First names of those who have started and not finished: they said something in their session and it is still open (the one rule,
+   * whoSaid in grounds/this-sessions-count.ts). Never "did not check in" (Msingi round 8, R8-7).
+   */
+  started?: string[];
   /** People who said what they will do next this week. */
   saidWhatNext: number;
   /** Things people said they would do that were settled as done this week. */
@@ -99,7 +113,7 @@ export interface AWeekInOneCheckIn {
    */
   moved?: string[];
   /** What to do this week, from the same report's "for you to do next week" (what only the lead can settle), at most three. */
-  toDo?: { do: string; why: string }[];
+  toDo?: { do: string; why: string; aboutIds?: string[] }[];
   /**
    * People who did not check in and were really sent a reminder to check in this week by Groundwork: the record of messages holds one to their
    * address in the week (a-reminder-really-sent.ts), and this check-in's own row was stamped. The stamp alone is not enough, because the "your
@@ -129,6 +143,10 @@ export interface AWeekInOneCheckIn {
   movedWithProof?: string[];
   /** Who needs her, with the evidence: the person Groundwork could not move, then their lines with the days. */
   needsYou?: { says: string; evidence: string[] }[];
+  /** The first findings of the check-in's report, as she is served it, at most two (R12). */
+  findings?: string[];
+  /** The risks open on the check-in, each in full sentences for her, the earliest latest useful day first, at most three (R12). */
+  risks?: string[];
 }
 
 const aName = (n: string) => n;
@@ -187,37 +205,35 @@ export function theSubjectFor(weeks: AWeekInOneCheckIn[]): string {
   return w.checkedIn > 0 ? `This week, ${n(w.checkedIn)} of ${n(w.ofHowMany)} people checked in` : THE_SUBJECT;
 }
 
-/** The sentences for one check-in, in order. Nothing is said that the count does not hold. */
+/**
+ * WHO DID NOT CHECK IN, AND NO OTHER COUNT (Halden round 3, group 15 review; R12). The letter carries the report's first findings and the
+ * open risks, and after them only who did not check in: a fact about named people, in one plain sentence. "Two of three people checked in",
+ * "Two people said what they will do next" and "One thing people said they would do was done" are gone from the body; the report's findings
+ * say what was done, in full sentences. Who missed which of their check-ins (item 17) and who did not check in at all are said together.
+ */
 export function theWeekInSentences(w: AWeekInOneCheckIn): string[] {
-  const out: string[] = [];
-  const someMissed = (w.checkInsDue ?? 0) > 0 && (w.checkInsMade ?? 0) < (w.checkInsDue ?? 0) && w.checkedIn > 0;
-  if (w.checkedIn <= 0) out.push('Nobody has checked in this week.');
-  else if (someMissed) {
-    /* Counted by the check-ins made, and who missed which, said as facts (item 17). */
-    const said = theCountsOf(w.checkInsMade ?? 0, w.checkInsDue ?? 0);
-    out.push(`This week, ${said(w.checkInsMade ?? 0)} of the ${said(w.checkInsDue ?? 0)} check-ins were made.`);
-    for (const m of (w.missedBy ?? []).filter((x) => aNameToList(x.name) && x.missed > 0).slice(0, 3)) {
-      const each = theCountsOf(m.missed, m.of);
-      out.push(`${capital(m.name)} missed ${each(m.missed)} of ${each(m.of)}.`);
-    }
-  }
-  else if (w.checkedIn >= w.ofHowMany) out.push(w.ofHowMany === 1 ? 'This week, the one person who can answer checked in.' : `This week, all ${aNumber(w.ofHowMany)} people checked in.`);
-  else out.push(`This week, ${countsFor(w.releaseOne, w.checkedIn, w.ofHowMany)(w.checkedIn)} of ${countsFor(w.releaseOne, w.checkedIn, w.ofHowMany)(w.ofHowMany)} people checked in.`);
-  if (w.saidWhatNext > 0) out.push(`${capital(aNumber(w.saidWhatNext))} ${w.saidWhatNext === 1 ? 'person' : 'people'} said what they will do next.`);
-  const done = theDoneSentence(w);
-  if (done) out.push(`${done}.`);
-  const waiting = theWaitingSentence(w);
-  if (waiting) out.push(`${waiting}.`);
-  if (w.checkedIn > 0 && w.notYet.length) {
+  if (w.checkedIn <= 0 && !(w.started ?? []).length) return ['Nobody has checked in this week.'];
+  const parts: string[] = [];
+  if (w.notYet.length) {
     /* Somebody with no name is counted with the others, never listed as "Someone". */
     const named = w.notYet.filter(aNameToList).slice(0, w.notYet.length > 3 ? 2 : 3);
     const others = w.notYet.length - named.length;
     const who = !named.length
       ? (others === 1 ? 'someone' : `${aNumber(others)} people`)
       : listed(others > 0 ? [...named, others === 1 ? 'one other person' : `${aNumber(others)} others`] : named);
-    out.push(`${capital(who)} did not check in.`);
+    parts.push(`${who} did not check in`);
   }
-  return out;
+  const started = (w.started ?? []).filter(aNameToList);
+  if (started.length) parts.push(`${listed(started)} ${started.length === 1 && started[0] !== 'you' ? 'has' : 'have'} started and not finished yet`);
+  const someMissed = (w.checkInsDue ?? 0) > 0 && (w.checkInsMade ?? 0) < (w.checkInsDue ?? 0);
+  if (someMissed) {
+    /* Somebody who did not check in at all is said once, above, not again with a count. */
+    for (const m of (w.missedBy ?? []).filter((x) => aNameToList(x.name) && x.missed > 0 && !w.notYet.includes(x.name)).slice(0, 3)) {
+      const each = theCountsOf(m.missed, m.of);
+      parts.push(`${m.name} missed ${each(m.missed)} of ${each(m.of)} check-ins`);
+    }
+  }
+  return parts.length ? [`${capital(listed(parts))} this week.`] : [];
 }
 
 export interface TheLetter {
@@ -232,7 +248,17 @@ export interface TheLetter {
 
 /** Something happened this week that a lead would want to read: somebody checked in, or something was settled. */
 /* A lead alone in her own check-in has no team to write to about. */
-export const somethingUsefulHappened = (w: AWeekInOneCheckIn): boolean => w.ofHowMany >= 2 && (w.checkedIn > 0 || w.done > 0 || (w.moved?.length ?? 0) > 0);
+export const somethingUsefulHappened = (w: AWeekInOneCheckIn): boolean => w.ofHowMany >= 2 && (w.checkedIn > 0 || w.done > 0 || (w.moved?.length ?? 0) > 0 || (w.risks?.length ?? 0) > 0);
+
+/** What the report found and what is at risk, first in each check-in's part (R12). Nothing where the report and the risks hold nothing. */
+export function whatTheReportFoundAndWhatIsAtRisk(w: AWeekInOneCheckIn): string[] {
+  const out: string[] = [];
+  const findings = (w.findings ?? []).map((f) => String(f ?? '').trim()).filter(Boolean).slice(0, 2);
+  if (findings.length) out.push(`Here is what the report found. ${findings.join(' ')}`);
+  const risks = (w.risks ?? []).map((r) => String(r ?? '').trim()).filter(Boolean).slice(0, 3);
+  for (const [i, r] of risks.entries()) out.push(`${i === 0 ? (risks.length === 1 ? 'Here is what is at risk. ' : 'Here is what is at risk, the most urgent first. ') : ''}${r}`);
+  return out;
+}
 
 /** The sentences after the week's counts, for one check-in: what moved, what Groundwork is already doing, what to do, and what to start next. */
 export function theRestOfTheWeekIn(w: AWeekInOneCheckIn, roomForToDo: number): string[] {
@@ -250,7 +276,7 @@ export function theRestOfTheWeekIn(w: AWeekInOneCheckIn, roomForToDo: number): s
   /* A thing to do that only says again what moved is not said a second time (a-sentence-said-twice.ts). */
   const todo = (w.toDo ?? []).filter((t) => !moved.some((m) => saysTheSame(m, `${t.do} ${t.why ?? ''}`))).slice(0, Math.max(0, roomForToDo));
   if (todo.length) {
-    out.push('Here is what I would do this week.');
+    out.push('Here is what needs you this week.');
     /* Each thing to do is a sentence of its own, before its reason (messages test, 19 October, finding 5: "... or a signed order Kevin Omondi counted ..."). */
     const asASentence = (x: string) => (/[.!?]["\u201d]?$/.test(x.trim()) ? x.trim() : `${x.trim()}.`);
     for (const t of todo) out.push(`${asASentence(t.do)}${t.why?.trim() ? ` ${asASentence(t.why)}` : ''}`);
@@ -275,7 +301,9 @@ export function theLeadsLetter(weeks: AWeekInOneCheckIn[], opts: { onlyWhenSomet
   let nextAlreadyShown = false;
   for (let w of counted) {
     if (counted.length > 1) lines.push(`"${w.label}"`);
-    lines.push(theWeekInSentences(w).join(' '));
+    lines.push(...whatTheReportFoundAndWhatIsAtRisk(w));
+    const who = theWeekInSentences(w).join(' ');
+    if (who) lines.push(who);
     /* ONE DECISION ONCE (Drop Access run 1, item 19): a claim the letter's own to-do already says ("Sort out a decision on the KES 4,500
        price for Juja Hardware") is not said again above it, and to-dos that are the same thing in other words are said once. */
     /* Where Release 1's switch is on for the check-in's organisation; off, as before. */
@@ -336,6 +364,39 @@ export async function theWeekForTheLead(
   return { ...(theTarget ? { theTarget } : {}), ...(movedWithProof.length ? { movedWithProof } : {}), ...(needsYou.length ? { needsYou } : {}) };
 }
 
+/**
+ * The first findings of the check-in's report and its open risks, as the lead reads them. The report is read as she opens it, through the one
+ * wrapper (reports.service get, which builds nothing and asks no model); the risks from the one store, walled for whoever runs the check-in.
+ */
+export async function theFindingsAndTheRisksFor(
+  prisma: any, g: { id: string; initiatorId: string }, now: Date, report?: { get(groundId: string, userId: string): Promise<any> },
+): Promise<Pick<AWeekInOneCheckIn, 'findings' | 'risks'>> {
+  const served = report ? await report.get(g.id, g.initiatorId).catch(() => null) : null;
+  const stored = Array.isArray(served?.findings) ? served.findings : Array.isArray(served?.report?.findings) ? served.report.findings : [];
+  const findings = (stored as any[]).map((f) => String(typeof f === 'string' ? f : f?.text ?? '').trim()).filter(Boolean).slice(0, 2);
+  const leadsRow: any = await Promise.resolve(prisma.groundParticipant?.findFirst?.({ where: { groundId: g.id, userId: g.initiatorId }, select: { id: true } })).catch(() => null);
+  const risks = (await theRisksAsThisReaderReadsThem(prisma, g.id, { runsIt: true, participantId: leadsRow?.id ?? null }, now).catch(() => [])).map((r) => r.text).slice(0, 3);
+  return { ...(findings.length ? { findings } : {}), ...(risks.length ? { risks } : {}) };
+}
+
+/**
+ * WHAT NEEDS THE LEAD, IN THE LETTER, IS TODAY'S SHARE OF IT (Msingi round 7, R7-8). The letter of 6 November told Baraka that Kito
+ * "should have the slow morning receiving screen checked", a small thing the report says the person handling it can settle, which
+ * Today and the board no longer list. The letter built what is at risk and what to do from its own reads. It now reads the one list
+ * Today and the board read (grounds/what-needs-you-said-once.ts), for this check-in: the risks on it under what is at risk, and
+ * everything else on it under what I would do this week, in the same order and words. A thing that is not on that list is never an
+ * action in the letter.
+ */
+export function whatNeedsYouInTheLetter(share: readonly Need[]): Partial<Pick<AWeekInOneCheckIn, 'risks'>> & Pick<AWeekInOneCheckIn, 'toDo'> {
+  const said = (n: Need) => [n.title, n.detail].map((x) => String(x ?? '').trim()).filter(Boolean).join(' ');
+  /* A share with no risk on it leaves the report's risks as they are (reviewer finding 11): an empty share never wipes what is at risk. */
+  const risks = share.filter((n) => n.aRisk).map(said).filter(Boolean);
+  return {
+    ...(risks.length ? { risks } : {}),
+    toDo: share.filter((n) => !n.aRisk && n.title.trim()).map((n) => ({ do: n.title.trim(), why: String(n.detail ?? '').trim() })),
+  };
+}
+
 const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
 const WEEK = 7 * 86_400_000;
 
@@ -385,8 +446,17 @@ export async function theWeekOf(prisma: any, g: { id: string; label: string; ini
   const finishedIds = theSession
     ? new Set(theSession.answered.filter((id) => countedIds.has(id)))
     : new Set((finished as any[]).map((r) => r.participantId).filter((id: string) => countedIds.has(id)));
+  /*
+   * SOMEBODY WHO SPOKE IS NEVER "DID NOT CHECK IN" (Msingi round 8, R8-7 and U-I). Baraka's letter of 20 November said "Tobi did not check in
+   * this week" though Tobi had written to Groundwork on 16 November that the cold room compressor had failed. The letter read only who had
+   * finished. Somebody whose session holds their words and is still open has started and not finished, by the one rule the check-in's page,
+   * the board and Ask read (whoSaid, this-sessions-count.ts: an open session they have replied in).
+   */
+  const startedIt = (id: string) => (sessions as any[]).some((c) => !c.isSetup && c.participantId === id && c.status === 'IN_PROGRESS' && theyHaveReplied(c));
+  const callThem = (p: any) => (p.userId && p.userId === g.initiatorId ? 'you' : nameToCall(p));
+  const started = counted.filter((p) => !finishedIds.has(p.id) && startedIt(p.id)).map(callThem).filter((n: string) => !!n);
   const notYet = counted
-    .filter((p) => !finishedIds.has(p.id))
+    .filter((p) => !finishedIds.has(p.id) && !startedIt(p.id))
     .map((p) => (p.userId && p.userId === g.initiatorId ? 'you' : nameToCall(p)))
     .filter((n: string) => !!n)
     .sort((a: string, b: string) => (a === 'you' ? -1 : b === 'you' ? 1 : 0));
@@ -463,7 +533,7 @@ export async function theWeekOf(prisma: any, g: { id: string; label: string; ini
   const notJoinedButOnIt = theSession
     ? (people as any[]).filter((p) => notJoined.has(p.id) && theSession.onTheCheckIn.includes(p.id) && !theSession.answered.includes(p.id))
     : (people as any[]).filter((p) => notJoined.has(p.id) && !checkedInThisWeek.has(p.id) && !p.managingOnly && owesThisSession(p) && !isNotLetInYet(p));
-  return { groundId: g.id, label: g.label, ofHowMany: counted.length + notJoinedButOnIt.length, checkedIn: finishedIds.size, answerableIds: [...counted, ...notJoinedButOnIt].map((p) => p.userId ?? p.id), checkedInIds: counted.filter((p) => finishedIds.has(p.id)).map((p) => p.userId ?? p.id), notYet, saidWhatNext: saidNextBy.size, done: done as number, waiting: waiting as number, closedBy, waitingOn, checkInsDue, checkInsMade, ...(missedBy.length ? { missedBy } : {}), ...(releaseOne ? { releaseOne: true } : {}), ...(claims.length ? { claims } : {}), ...(reminded.length ? { reminded } : {}) };
+  return { groundId: g.id, label: g.label, ofHowMany: counted.length + notJoinedButOnIt.length, checkedIn: finishedIds.size, answerableIds: [...counted, ...notJoinedButOnIt].map((p) => p.userId ?? p.id), checkedInIds: counted.filter((p) => finishedIds.has(p.id)).map((p) => p.userId ?? p.id), notYet, ...(started.length ? { started } : {}), saidWhatNext: saidNextBy.size, done: done as number, waiting: waiting as number, closedBy, waitingOn, checkInsDue, checkInsMade, ...(missedBy.length ? { missedBy } : {}), ...(releaseOne ? { releaseOne: true } : {}), ...(claims.length ? { claims } : {}), ...(reminded.length ? { reminded } : {}) };
 }
 
 /**
@@ -481,6 +551,10 @@ export async function sendTheLeadsWeeklyLetters(
     everyCheckIn?: { anchorIsOn: boolean; weeklyReport?: (g: { id: string; initiatorId: string }, now: Date) => Promise<{ moved: string[]; toDo: { do: string; why: string }[] } | null> };
     /** The lead's own board, as she opens it, so the letter's target is the one her board and her morning summary say. Optional. */
     board?: { get(groundId: string, userId: string): Promise<any> };
+    /** The check-in's report as she opens it (names put in by the one wrapper; opening it builds nothing), for its first findings. Optional. */
+    report?: { get(groundId: string, userId: string): Promise<any> };
+    /** What needs the lead in this check-in: her Today's share of it, the one list Today and the board read (R7-8). Given, it is what is at risk and what to do. */
+    needsYou?: (g: { id: string; initiatorId: string; organizationId?: string }, now: Date) => Promise<Need[]>;
   },
   now: Date = new Date(),
 ): Promise<{ tried: number }> {
@@ -488,7 +562,7 @@ export async function sendTheLeadsWeeklyLetters(
   const every = deps.everyCheckIn;
   const kind = every ? (every.anchorIsOn ? {} : WHERE_A_GROUND_IS_NOT_THE_ANCHORS) : WHERE_A_GROUND_IS_THE_ANCHORS;
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
-    where: { ...kind, status: { notIn: TERMINAL } },
+    where: { ...kind, status: { notIn: TERMINAL }, ...inThisRunsOrganisation() },
     select: { id: true, label: true, initiatorId: true, organizationId: true, cadence: true, cadenceDays: true, ...(every ? { scenario: true } : {}) },
     ...page,
   }), 1000);
@@ -499,8 +573,24 @@ export async function sendTheLeadsWeeklyLetters(
   let tried = 0;
   for (const [leadId, theirs] of byLead) {
     try {
+      /*
+       * IN THE ORGANISATION'S OWN DAY (round 7 re-review, R7-a). The letter is built by a timer, outside any request, so every day it said
+       * was counted in Lagos: a Nairobi team's letter could put a line said at half past midnight on the day before. It is built and sent
+       * inside her organisation's day, the one zone the board, Today and her morning use.
+       */
+      const zone = theirs[0]?.organizationId ? await theOrganisationsZone(prisma, theirs[0].organizationId).catch(() => null) : null;
+      if (await inTheOrganisationsDay(zone, () => theLetterOfOneLead(leadId, theirs))) tried++;
+    } catch {
+      /* One lead's letter that could not be put together never stops the others. */
+    }
+  }
+  return { tried };
+
+  /** One lead's letter, built and sent. True when it was sent. */
+  async function theLetterOfOneLead(leadId: string, theirs: { id: string; label: string; initiatorId: string; organizationId?: string; scenario?: string | null }[]): Promise<boolean> {
+    {
       const user = await prisma.user.findUnique({ where: { id: leadId }, select: { email: true, deletedAt: true } });
-      if (!user?.email || user.deletedAt) continue;
+      if (!user?.email || user.deletedAt) return false;
       const weeks: AWeekInOneCheckIn[] = [];
       for (const g of theirs) {
         const w = await theWeekOf(prisma, g, now);
@@ -525,16 +615,17 @@ export async function sendTheLeadsWeeklyLetters(
         if (fromTheRecord.movedWithProof?.length) w.moved = [];
         Object.assign(w, fromTheRecord);
         if (fellDue.length) w.moved = [...fellDue.map((f) => f.text), ...(w.moved ?? [])];
+        Object.assign(w, await theFindingsAndTheRisksFor(prisma, g, now, deps.report));
+        /* What is at risk and what to do, from the one list (R7-8): never a thing Today and the board do not say needs her. */
+        const share = deps.needsYou ? await deps.needsYou(g, now).catch(() => null) : null;
+        if (share) Object.assign(w, whatNeedsYouInTheLetter(share));
         weeks.push(w);
       }
       const letter = theLeadsLetter(weeks, every ? { onlyWhenSomethingHappened: true } : {});
-      if (!letter) continue;
+      if (!letter) return false;
       const linkUrl = letter.linkPath === 'board' ? `${base}/grounds/${letter.groundId}/board` : `${base}/grounds`;
       await deps.email.sendTheLeadsWeeklyLetter(user.email, letter.subject, letter.lines, letter.linkLabel, linkUrl);
-      tried++;
-    } catch {
-      /* One lead's letter that could not be put together never stops the others. */
+      return true;
     }
   }
-  return { tried };
 }

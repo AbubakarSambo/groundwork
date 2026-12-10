@@ -107,6 +107,19 @@ export function whatNeedsTheDecisionSaid(register: TheRegister, v: TheView): str
   return parts.join('\n');
 }
 
+/**
+ * THE WHOLE REGISTER, FOR ASK TO READ (Halden quarter test, round 2, change B). "What needs my decision?" is answered by the model from the
+ * register and the record together, so it is given every matter as it stands, each decision with its options, and how each was said.
+ */
+export function theRegisterInFull(register: TheRegister, v: TheView): string {
+  if (!register.rows.length) return NOTHING_IN_THE_REGISTER(v);
+  return register.rows.map((r) => {
+    const d = r.decision ? ` The decision asked is "${r.decision.question.trim()}"${r.decision.options.length ? `, and the options are ${r.decision.options.join(', ')}` : ''}.` : '';
+    const settled = r.settledBy ? ` It was settled as ${r.settledBy.toLowerCase()}.` : '';
+    return `- ${oneItem(r, v)} Its status is ${r.status}.${d}${settled}${r.disputed ? ' Somebody said it is not backed up.' : ''}`;
+  }).join('\n');
+}
+
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 
 /** Whether one person can finish or prove it within the week: an owner, nothing in the way, and a date that is close or past, or a "done" that needs one proof. */

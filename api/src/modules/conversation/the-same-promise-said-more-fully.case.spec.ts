@@ -21,6 +21,8 @@ async function run(stored: any[], extracted: any[], said: string[]) {
     },
     anthropic: { extract: async () => { throw new Error('the promises are read from the assessment, never a call of their own'); } },
     logger: { log() {}, warn() {} },
+    /* The service's own dating of a line (whenItWasSaid), which the writer calls since lines are dated by the message they came from. */
+    whenItWasSaid: (ConversationService.prototype as any).whenItWasSaid,
   };
   await (ConversationService.prototype as any).writeWhatTheyPromised.call(fake, 'ci');
   return { created, updated };

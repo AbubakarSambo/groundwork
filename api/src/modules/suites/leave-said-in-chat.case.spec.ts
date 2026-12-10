@@ -1,3 +1,4 @@
+import { whatWasDone } from '../assistant/what-was-done';
 import { readLeaveDates, soundsLikeLeave, sayBackLeave, sendLeave, theDaysAsRead, LEAVE_SUITE_OFF, plainlyAsksForLeave } from './leave-said-in-chat';
 
 /**
@@ -90,7 +91,7 @@ describe('what is said back, and what is sent', () => {
 
   it('after the yes, sends it through the leave suite and says to whom', async () => {
     const { prisma, leave, ask } = world();
-    const say = await sendLeave(leave, prisma, reader, dates);
+    const say = whatWasDone(await sendLeave(leave, prisma, reader, dates));
     expect(ask).toHaveBeenCalledWith('o1', 'u-me', dates);
     expect(say).toBe('I have sent your leave request from Thursday 8 October to Friday 9 October to Wairimu. It is not approved until they decide, and you will see it under your leave.');
   });

@@ -31,7 +31,7 @@ export const SHARE_WITH_THE_ROLE_MAP_KIND = 'role_share_from_check_in';
 
 /** What the person is asked in Ask Groundwork after their first check-in, in plain sentences. Their words are quoted, never reworded. */
 export const theRoleMapQuestion = (roleName: string, owns: string): string =>
-  `In your first check-in you told me about your job as ${roleName}. You said you are responsible for "${owns.replace(/["\u201c\u201d]/g, "'").replace(/[.!?\s]+$/, '')}". Shall I let the role map show this under ${roleName}? It is about the job and not about you. Everything else you said about your job stays private to you.`;
+  `In your first check-in you told me about your job as ${roleName}. You said you are responsible for "${owns.replace(/["\u201c\u201d]/g, "'").replace(/[.!?\s]+$/, '')}". Shall I let the role map show this under ${roleName}? It is about the job and not about you.`;
 
 /** The things the conversation learns about the job, in the words used about them. Never questions to be read out. */
 /** How each thing is asked in a conversation. Only these words count as having asked it, so a turn about something else is never taken for one of these. */
@@ -209,7 +209,13 @@ export function theTurnToAskIt(notAsked: AThingToCover[], turns: { role: 'AI' | 
    */
   const claim = aClaimThatMattersInTheirLastAnswer(turns);
   if (claim) return { text: theProofComesFirst(claim), thing: null };
-  const text = `FOR THIS TURN, ABOUT THEIR JOB, UNLESS THEIR LAST ANSWER LEFT SOMETHING OPEN. If they just named something they are waiting on or stuck on, ask whichever they have not said: who exactly it is waiting on, what they have tried, or by when it has to move. If they just gave a number, a date or an amount loosely, ask for the exact one. Either way that is this turn's question, and the question about their job waits for a later turn. Otherwise, do not ask your next question about the work this turn. Open with one short sentence that responds to what they just said (if they voiced a worry, acknowledge it) and leads into your question. Then ask ONE friendly question, in your own words, about ${next.what}. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in this turn. Next turn, go back to the work.`;
+  /*
+   * IT WAITS BEHIND WHAT THEY JUST SAID (Msingi R5-12 and R7-5, rounds 5 to 7: "Kisumu stock count done and loaded into Ledgerline on
+   * Saturday" was answered with a job question three rounds running, because no word list above saw "done and loaded" as a claim, and the
+   * reply that asked for the count sheet instead was sent back to ask about the job). The model reads what they said against the check-in's
+   * work and decides; the job keeps its turn only when nothing they said is waiting, and nothing asks the reply again for it.
+   */
+  const text = `FOR THIS TURN, ABOUT THEIR JOB, IF NOTHING THEY JUST SAID IS WAITING. First read what they just said against the work of this check-in. If it needs a question of its own (something said to be done, a date, a number, a change to where the work stands, or proof the record does not hold yet), ask that instead and leave their job for a later turn. Otherwise open with one short sentence that responds to what they just said (if they voiced a worry, acknowledge it) and leads into your question. Then ask ONE friendly question, in your own words, about ${next.what}. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in this turn. Next turn, go back to the work.`;
   return { text, thing: next };
 }
 
@@ -219,10 +225,6 @@ export const theProofComesFirst = (claim: string): string =>
 
 /** Whether a reply asks about this thing, in the words used to ask it. */
 export const asksAboutTheirJob = (thing: AThingToCover, reply: string): boolean => !!ASKED_AS[thing.id]?.test(reply ?? '');
-
-/** The one line a reply is given again with, when a turn was meant to ask about the job and the reply did not. */
-export const THE_REPLY_DID_NOT_ASK_ABOUT_THEIR_JOB = (what: string): string =>
-  `YOUR REPLY DID NOT ASK ABOUT THEIR JOB, AND THIS TURN IS THE ONE FOR IT. Write the reply again: one short sentence that responds to what they just said (if they voiced a worry, acknowledge it), then ONE friendly question, in your own words, about ${what}. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in the reply.`;
 
 /** A reply that tells a person what kind of check-in this is, or that it is their first, is saying our instructions out loud. */
 export const SAYS_WHICH_CHECK_IN_THIS_IS = /\b(?:this is|it is|it's)\s+(?:your|the|a)\s+first\s+(?:check-?in|session|time)\b|\bfirst\s+check-?in\s+for\s+this\b|\b(?:part of|as part of)\s+(?:your|a|the)\s+first\b/i;
@@ -394,6 +396,9 @@ export async function theirJobAsTheyToldUs(deps: Deps, checkIn: { id: string; pa
  * Only a question about their own job or role counts here.
  */
 const THE_JOB_QUESTION_ITSELF = /\b(?:(?:what|how) about your (?:job|role)|what (?:is|'s) your (?:job|role)|what (?:are|were) you responsible for|what do you own\b|what (?:does|would) (?:doing (?:it |your job |your role )?well|good|success) (?:look like )?(?:in|for) your (?:job|role)|doing well in your (?:job|role)|your (?:job|role) (?:title|cover|involve|include)|what do you do (?:here|for work)|in your (?:job|role)\b[^.?!]*\?|(?:most|much|all) of your (?:work|job|role) is\b[^.?!]*[.,]?\s*(?:is that (?:right|so|true)|right)\?)/i;
+
+/** Whether a turn asked about their job at all, in any check-in: the job is asked once per person. */
+export const askedAboutTheirJob = (turn: string): boolean => THE_JOB_QUESTION_ITSELF.test(turn ?? '');
 
 export function asksAboutTheirJobAgain(reply: string, earlierAiTurns: string[]): boolean {
   const re = THE_JOB_QUESTION_ITSELF;

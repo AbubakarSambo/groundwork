@@ -137,6 +137,10 @@ export function whatToDoAboutADecision(
     }
     return { label: 'Name who provides it', says: 'Nobody has been named to provide it. Say in your check-in who can, so they can be asked.', goesTo: 'check-in' };
   }
+  /* Open without a disagreement (L8): nobody said different things, so it is not said that they did. */
+  if (d.source === 'still open') {
+    return { label: 'Open your check-in', says: 'Say in your check-in who takes this on, or what you decided about it.', goesTo: 'check-in' };
+  }
   return { label: 'Open your check-in', says: 'People said different things about this. Talk it through with them, and say in your check-in what you settled.', goesTo: 'check-in' };
 }
 

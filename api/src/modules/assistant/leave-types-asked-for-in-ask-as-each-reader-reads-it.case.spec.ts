@@ -2,6 +2,8 @@ import { AssistantService } from './assistant.service';
 import { aLeaveOrganisation, TODAY } from '../suites/a-leave-organisation-for-specs';
 import { textOf } from './request-92-harness';
 import { sendLeave } from '../suites/leave-said-in-chat';
+import { whatWasDone } from './what-was-done';
+import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
 
 /**
  * TYPES OF LEAVE ASKED FOR IN ASK (Hafsah, 20 November 2026). The model reads which type is meant; the leave rules count the days by
@@ -62,7 +64,9 @@ function asAisha() {
     subject: { findMany: jest.fn(async () => []), count: jest.fn(async () => 0) },
     detectionQuietPeriod: { findMany: jest.fn(async () => []) },
   });
-  const engine = {
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): what they mean is now part of the one reading of the message, so the stand-in's reading of
+     each message is handed to it through the spec adapter. The replies Aisha reads are unchanged. */
+  const engine = theOneReadingAsTheOldFakeMeantIt({
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
     extract: jest.fn(async (_prompt: string, h: any[], tool: any) => {
       const content = String(h[0]?.content ?? '');
@@ -72,7 +76,7 @@ function asAisha() {
       if (tool?.name === 'what_they_mean') return READ[said].means ?? { kind: 'other' };
       return null;
     }),
-  };
+  });
   const service = new AssistantService(
     p, engine as any, { retrieve: jest.fn(async () => ({ cards: [], truncated: false })) } as any,
     { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }) } as any,
@@ -137,7 +141,7 @@ describe('notice that is too short, as Aisha and then as Wairimu read it', () =>
     const said = await o.ask('u-aisha', '2026-10-08', '2026-10-08');
     expect(said.say).toBe('You asked for annual leave on Thursday 8 October, which is 1 working day. You have 21 days of annual leave left this year, and nobody else in Sales is off then. Annual leave needs two weeks’ notice, and this starts in three days. Shall I still send it to Wairimu?');
     /* The yes sends it with the type the say-back named, as Ask does with the parked say-back. */
-    const told = await sendLeave(o.leave, o.prisma, o.as('u-aisha'), { startsOn: '2026-10-08', endsOn: '2026-10-08', kind: 'annual' });
+    const told = whatWasDone(await sendLeave(o.leave, o.prisma, o.as('u-aisha'), { startsOn: '2026-10-08', endsOn: '2026-10-08', kind: 'annual' }));
     const row = o.rows[o.rows.length - 1];
     expect(told).toBe('I have sent your request for annual leave on Thursday 8 October to Wairimu. It is not approved until they decide, and you will see it under your leave.');
     expect(row).toMatchObject({ kind: 'annual', status: 'waiting' });

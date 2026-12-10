@@ -8,6 +8,7 @@ import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { theSessionAndItsCount, withWhoHasNotJoinedMarked, theCountSaid } from '../grounds/this-sessions-count';
 import { aNumberInWords } from './a-number-in-words';
 import { nameToCall, aNameToList } from './a-name-to-call-them';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * "HERE IS WHAT IS NEW", ONCE, TO A LEAD WHO WAS ALREADY HERE (decision 109 item 2).
@@ -138,7 +139,7 @@ export async function sendHeresWhatIsNew(
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
     /* Made before the release, and still going: stalled, ended and held ones are never mentioned. */
-    where: { status: { notIn: TERMINAL }, createdAt: { lt: release } },
+    where: { status: { notIn: TERMINAL }, createdAt: { lt: release }, ...inThisRunsOrganisation() },
     select: { id: true, label: true, initiatorId: true, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true },
     ...page,
   }), 1000);

@@ -8,13 +8,14 @@
  * served it, after every wall: a fact never says more than the part it sums up, and a part this
  * reader is not served gets no fact. A fact the report cannot say is left out, never made up.
  */
+import { theSentencesOf } from '../../common/sentences';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The first sentence of a paragraph, without its full stop, for a one-line fact. */
 export function firstSentence(text: unknown): string | null {
   if (typeof text !== 'string' || !text.trim()) return null;
-  const first = text.trim().split(/(?<=[.!?])\s+/)[0];
+  const first = theSentencesOf(text)[0] ?? text.trim();
   return first.replace(/\.$/, '');
 }
 

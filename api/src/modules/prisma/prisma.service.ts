@@ -2,17 +2,14 @@ import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/commo
 import { PrismaClient } from '@prisma/client';
 import { aNameHasNoSpaceAtItsEnds } from './a-name-has-no-space-at-its-ends';
 import { aHiddenCheckInIsOnNoList } from './a-hidden-check-in-is-on-no-list';
+import { aFoldedItemIsOnNoList } from './a-folded-item-is-on-no-list';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
-    super({
-      log: process.env.NODE_ENV === 'development' 
-        ? ['query', 'info', 'warn', 'error']
-        : ['error'],
-    });
+    super({ log: theLevelsToLog(process.env.PRISMA_LOG, process.env.NODE_ENV) });
   }
 
   /**
@@ -40,6 +37,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.$use(async (params, next) => next(theMembershipFollowsTheUser(params)));
     this.$use(async (params, next) => next(aNameHasNoSpaceAtItsEnds(params)));
     this.$use(async (params, next) => next(aHiddenCheckInIsOnNoList(params)));
+    this.$use(async (params, next) => next(aFoldedItemIsOnNoList(params)));
   }
 
   async onModuleInit() {
@@ -102,6 +100,18 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 /** How long one scheduled job may hold its lock before Postgres takes it back: one hour. */
 export const A_JOB_MAY_HOLD_ITS_LOCK_FOR_MS = 60 * 60 * 1000;
 
+/**
+ * WHAT THE DATABASE CLIENT PRINTS. PRISMA_LOG names the quietest level to print (query, info, warn or error);
+ * without it, development prints every query and anything else prints errors only. The test bed sets warn, because
+ * every query in its log came to about 150 MB an hour (R78).
+ */
+export function theLevelsToLog(named: string | undefined, nodeEnv: string | undefined): ('query' | 'info' | 'warn' | 'error')[] {
+  const levels = ['query', 'info', 'warn', 'error'] as const;
+  const from = levels.indexOf((named ?? '') as (typeof levels)[number]);
+  if (from >= 0) return levels.slice(from);
+  return nodeEnv === 'development' ? [...levels] : ['error'];
+}
+
 /** Stable advisory-lock keys, one per scheduled job. Arbitrary but distinct. */
 export const CronLock = {
   SCENARIO_FEES: 920_001,
@@ -124,8 +134,6 @@ export const CronLock = {
   OAUTH_CODES: 920_012,
   /** The reminder to carry on, for somebody who stopped halfway on WhatsApp. See grounds.cron.ts remindThoseWhoStoppedHalfway. */
   HALFWAY_REMINDERS: 920_013,
-  /** The nightly clean-up of words held on WhatsApp for a yes or no past their ten minutes. See public-api/a-held-request-does-not-outlive-its-ten-minutes.cron.ts. */
-  HELD_REQUESTS: 920_014,
   /** WhatsApp messages held for quiet hours, sent at seven in the organisation's morning. See whatsapp/held-for-the-night.cron.ts. */
   HELD_WHATSAPP: 920_015,
   /** The daily delivery alert to Groundwork's own address. See email/the-daily-delivery-alert.cron.ts. */

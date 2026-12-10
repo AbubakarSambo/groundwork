@@ -54,6 +54,12 @@ export enum RoleFunction {
    * the people this product is for.
    */
   SUPPORT = 'SUPPORT',
+  /**
+   * REGULATORY AND GOVERNMENT LIAISON (Halden round 3, group 13, R100). A government-affairs office's liaison officers write to ministries,
+   * file for exemptions and licences, attend hearings and chase agencies for answers. With no map for that work they were read as finance
+   * or engineering from the words their accounts happened to share with those lists.
+   */
+  GOVERNMENT_LIAISON = 'GOVERNMENT_LIAISON',
 }
 
 /**
@@ -571,6 +577,45 @@ export const ROLE_MAPS: Record<RoleFunction, RoleMap> = {
       'Says plainly when a week was survived rather than worked',
     ],
   },
+
+  [RoleFunction.GOVERNMENT_LIAISON]: {
+    fn: RoleFunction.GOVERNMENT_LIAISON,
+    label: 'Regulatory and government liaison',
+    rootFailure: 'Waiting on the other side. A letter is sent, an office goes quiet, and the date it mattered for arrives before anybody acts.',
+    rootSuccess: 'Works back from the date. Knows when each answer is needed, who can give it, and raises it while there is still time to act.',
+    onTrackMeans:
+      'Each filing, letter, licence and hearing has a named person at the agency, a date it is needed by, and the next step dated, with proof of what was sent and received.',
+    goingWrongLooksLike: 'Items that say "awaiting response" week after week, with no date they are needed by and nobody above told.',
+    neutralProbes: [
+      'By what date does that answer have to come, and what happens if it does not?',
+      'Who at the agency has it now, by name?',
+      'When did you last hear from them, and what did you do after that?',
+      'Who above you knows it is waiting, and since when?',
+    ],
+    protectAgainst:
+      'Agencies, ministries and committees keep their own time. A hearing adjourned for lack of quorum or a ministry that has not replied is not the officer\'s doing. What is theirs is knowing the date and raising it in time.',
+    commonModes: [UniversalMode.UNDER_PERSISTENCE, UniversalMode.INVISIBILITY],
+    failureSignals: [
+      'Sends the letter and waits, with no date the answer is needed by',
+      'Raises a problem only once its date is close or has passed',
+      'Reports the same item as awaiting response every week without a new step',
+      'Keeps the contact at the agency to themselves',
+      'Files without keeping proof of what was sent and when it was received',
+      'Says an item is waiting on the agency without telling anyone above them',
+      'Treats an adjourned hearing or a missed reply as the end of the step',
+      'Counts a letter as done once it is sent, not once it is answered',
+    ],
+    successSignals: [
+      'Says the date the answer is needed by, and works back from it',
+      'Raises it to someone who can act while there is still time to act',
+      'Takes a new step each time an item is still waiting, and says what it was',
+      'Names the person at the agency so somebody else could pick it up',
+      'Keeps the acknowledgement or the stamped copy with the item',
+      'Tells someone above them it is waiting, and since when',
+      'Books the next date as soon as one is missed, and says what it is',
+      'Counts an item done only when the answer, the licence or the decision is in hand',
+    ],
+  },
 };
 
 /**
@@ -595,78 +640,6 @@ export const MIN_COACHING_CONFIDENCE = 0.5;
 export function roleMapFor(fn: string | null | undefined): RoleMap | null {
   if (!fn) return null;
   return ROLE_MAPS[fn as RoleFunction] ?? null;
-}
-
-/**
- * Maps a stated role/remit to the closest function as a STARTING PRIOR only.
- * Detection is continuous: the engine revises this from what the person's work
- * is actually made of over sessions, and a title is weak evidence. Someone
- * titled "product manager" whose account is all coordination and unblocking
- * reads as functionally PROJECT_MANAGEMENT, and the revision is what catches it.
- *
- * Returns a low confidence deliberately: a title alone should never be enough
- * to coach from.
- */
-export function priorFunctionFromRole(
-  roleText: string | null | undefined,
-): { fn: RoleFunction; confidence: number } | null {
-  if (!roleText?.trim()) return null;
-  const t = roleText.toLowerCase();
-
-  // ORDER MATTERS. Specific compound titles are matched BEFORE the generic
-  // manager/lead pattern, or "project manager" and "product manager" both get
-  // swallowed by \bmanager\b and read as people-management, which is wrong for
-  // both of them.
-  if (/\b(project manager|programme manager|program manager|pmo|delivery manager|delivery lead|scrum master)\b/.test(t)) {
-    return { fn: RoleFunction.PROJECT_MANAGEMENT, confidence: 0.4 };
-  }
-  if (/\b(product manager|product owner|product lead|head of product|product)\b/.test(t)) {
-    return { fn: RoleFunction.PRODUCT, confidence: 0.4 };
-  }
-  /**
-   * SUPPORT TITLES GO FIRST, and a probe is why rather than a theory.
-   *
-   * With this branch after the engineer one, "Support engineer, new hire" matched
-   * \bengineer\b and resolved to ENGINEERING - so on the very record that prompted
-   * this map, the stated role DISAGREED with the account and knocked 0.1 off the
-   * confidence. The title was right, the account was right, and the ordering made
-   * them argue.
-   *
-   * Same trap the file already warns about for "project manager" and "product
-   * manager". Support titles are nearly all compounds that another branch claims:
-   * support engineer, customer success manager, service desk analyst, technical
-   * support lead, account manager.
-   */
-  if (/\b(support|customer success|customer service|service desk|help ?desk|technical support|csm|customer experience|account manager)\b/.test(t)) {
-    return { fn: RoleFunction.SUPPORT, confidence: 0.4 };
-  }
-  if (/\b(engineer|engineering|developer|dev|technical lead|tech lead|cto|architect)\b/.test(t)) {
-    return { fn: RoleFunction.ENGINEERING, confidence: 0.4 };
-  }
-  if (/\b(sales|account exec|account executive|business development|revenue|growth|partnerships)\b/.test(t)) {
-    return { fn: RoleFunction.SALES, confidence: 0.4 };
-  }
-  if (/\b(marketing|brand|content|comms|communications|demand gen)\b/.test(t)) {
-    return { fn: RoleFunction.MARKETING, confidence: 0.4 };
-  }
-  if (/\b(finance|financial|cfo|accountant|accounting|controller|treasury)\b/.test(t)) {
-    return { fn: RoleFunction.FINANCE, confidence: 0.4 };
-  }
-  // CEO/founder before the generic leadership pattern: a founder leads people
-  // too, but the founder map is the more useful primary lens for them.
-  if (/\b(ceo|founder|co-?founder|managing director|md)\b/.test(t)) {
-    return { fn: RoleFunction.CEO, confidence: 0.4 };
-  }
-  if (/\b(ops|operations|people|hr|human resources|chief of staff)\b/.test(t)) {
-    return { fn: RoleFunction.OPS, confidence: 0.4 };
-  }
-  // Generic people-leadership LAST. Management sits on top of a functional map
-  // rather than replacing it, so this is the fallback when the title says
-  // "leads people" without naming the craft.
-  if (/\b(head of|vp|chief|director|manager|people lead|team lead|line manager)\b/.test(t)) {
-    return { fn: RoleFunction.MANAGEMENT, confidence: 0.35 };
-  }
-  return null;
 }
 
 /**

@@ -20,10 +20,13 @@ describe('one voice, "I"', () => {
   });
 
   it('a document is introduced as what I took from it, one field, and a page shows the block without it', () => {
-    const held = { fileName: 'Q4 targets.xlsx', whatItIs: 'It is the sales targets for each dealer.', forOnePerson: [], forEverybody: [{ what: 'units sold', target: 120 }], dates: [], unmatched: [] } as any;
+    /* By its readable name, never its stored file name (Halden round 3, group 8, R20). */
+    const held = { fileName: 'Q4 targets.xlsx', called: 'Q4 targets sheet', sentBy: { participantId: 'p-ada', name: 'Ada Nwosu' }, sentOn: '2026-10-02T09:00:00Z', whatItIs: 'It is the sales targets for each dealer.', forOnePerson: [], forEverybody: [{ what: 'units sold', target: 120 }], dates: [], unmatched: [] } as any;
     const all = theContextWeHave(held)!;
-    expect(theDocumentLine('Q4 targets.xlsx', held.whatItIs)).toBe('Here is what I took from Q4 targets.xlsx. It is the sales targets for each dealer.');
-    expect(all.startsWith('Here is what I took from Q4 targets.xlsx. It is the sales targets for each dealer.')).toBe(true);
+    expect(theDocumentLine(held)).toBe("Here is what I took from Ada's Q4 targets sheet, 2 October. It is the sales targets for each dealer.");
+    expect(theDocumentLine(held, { participantId: 'p-ada' })).toBe('Here is what I took from your Q4 targets sheet, 2 October. It is the sales targets for each dealer.');
+    expect(all.startsWith("Here is what I took from Ada's Q4 targets sheet, 2 October. It is the sales targets for each dealer.")).toBe(true);
+    expect(all).not.toContain('Q4 targets.xlsx');
     expect(all).not.toMatch(/context we have/);
     const rest = whatTheDocumentHolds(held)!;
     expect(rest.startsWith('Here is')).toBe(false);

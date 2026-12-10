@@ -69,7 +69,13 @@ const WITHOUT_THE_DIFFERENCE = {
   centralQuestion: 'What should the team do next?',
 };
 
-function harness(restatement: 'drops it too' | 'restates it') {
+/** Another check-in's people, record and first draft, where a case needs them (Msingi round 8); otherwise run 26's. */
+interface ACase { participants?: any[]; records?: any[]; firstDraft?: any; brief?: string; label?: string }
+
+function harness(restatement: 'drops it too' | 'restates it', theCase: ACase = {}) {
+  const participants = theCase.participants ?? PARTICIPANTS;
+  const records = theCase.records ?? RECORD_ROWS;
+  const firstDraft = theCase.firstDraft ?? FIRST_DRAFT;
   const upserts: any[] = [];
   const asks: string[] = [];
   const any = () => jest.fn(async () => [] as any[]);
@@ -78,26 +84,25 @@ function harness(restatement: 'drops it too' | 'restates it') {
     personObjective: { findMany: any() },
     ground: {
       findUnique: jest.fn(async () => ({
-        id: 'g-project', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'DRIFT', label: 'The invoicing project',
-        brief: 'The invoicing project, and what it includes.', peopleWorkTogether: true, participants: PARTICIPANTS,
+        id: 'g-project', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'DRIFT', label: theCase.label ?? 'The invoicing project',
+        brief: theCase.brief ?? 'The invoicing project, and what it includes.', peopleWorkTogether: true, participants,
+        /* Their aims are lines everybody may read here; where each sees only their own, an aim never reaches the team report (Batch S, run 7). */
+        whoSeesTargets: 'EVERYBODY',
       })),
       update: jest.fn(async () => ({})),
     },
     user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'o1' })) },
     groundParticipant: {
-      findMany: jest.fn(async (args: any) => (args?.select?.checkIns ? PARTICIPANTS.map((p) => ({ ...p, checkIns: [] })) : PARTICIPANTS)),
+      findMany: jest.fn(async (args: any) => (args?.select?.checkIns ? participants.map((p) => ({ ...p, checkIns: [] })) : participants)),
       findFirst: jest.fn(async () => null),
     },
     recordEntry: {
-      findMany: jest.fn(async () => RECORD_ROWS),
-      count: jest.fn(async () => RECORD_ROWS.length),
+      findMany: jest.fn(async () => records),
+      count: jest.fn(async () => records.length),
     },
     checkIn: {
       count: jest.fn(async () => 2),
-      findMany: jest.fn(async () => [
-        { participantId: 'pid-1', sessionNumber: 1, status: 'COMPLETED', turns: [] },
-        { participantId: 'pid-2', sessionNumber: 1, status: 'COMPLETED', turns: [] },
-      ]),
+      findMany: jest.fn(async () => participants.map((p) => ({ participantId: p.id, sessionNumber: 1, status: 'COMPLETED', turns: [] }))),
       findFirst: jest.fn(async () => ({ specificityDimensions: null, sessionNumber: 1 })),
     },
     groundDocument: { count: jest.fn(async () => 0), groupBy: any(), findMany: any() },
@@ -145,7 +150,7 @@ function harness(restatement: 'drops it too' | 'restates it') {
         return restated;
       }
       asks.push('first');
-      return structuredClone(FIRST_DRAFT);
+      return structuredClone(firstDraft);
     }),
   };
 
@@ -261,5 +266,55 @@ describe('a second answer with neither differences nor agreements', () => {
   it('knows an empty report, so it is never stored over a full one', () => {
     expect(isAnEmptyReport({ sharedPicture: '', agreements: [], divergences: [], centralQuestion: '' })).toBe(true);
     expect(isAnEmptyReport({ sharedPicture: '', agreements: ['x'], divergences: [], centralQuestion: '' })).toBe(false);
+  });
+});
+
+/**
+ * THE NUMBER CHECK READS WHAT THE MODEL READ (Msingi round 8, 9 December 2026).
+ *
+ * "The new stock system, four depots". Every rewrite of the report was refused once, "it used the number 4, which appears in nobody's
+ * record", and asked again: a 2 to 3 minute call on every report write, after which "the second attempt lost concernFlags; put back from
+ * the first draft". The 4 is in what the product itself hands the model (the roster: exactly 4 people), which the check never read.
+ */
+describe('the number check reads what the model was given (Msingi round 8)', () => {
+  const person = (id: string, uid: string, first: string, last: string, partyType = 'PARTICIPANT') => ({
+    id, partyType, createdAt: new Date('2026-11-01'), userId: uid, email: `${first.toLowerCase()}@msingi.test`,
+    roleAsDescribed: null, remitAsGiven: null, managingOnly: false, nameGiven: null, organisationGiven: null,
+    user: { firstName: first, lastName: last, email: `${first.toLowerCase()}@msingi.test` },
+  });
+  const MSINGI = [
+    person('pid-1', 'uid-1', 'Baraka', 'Mutua', 'INITIATOR'),
+    person('pid-kito', 'uid-kito', 'Kito', 'Dube'),
+    person('pid-lerato', 'uid-lerato', 'Lerato', 'Nkosi'),
+    person('pid-imani', 'uid-imani', 'Imani', 'Hassan'),
+  ];
+  const line = (id: string, pid: string, text: string, on: string) => ({ id, participantId: pid, participant: { id: pid }, checkIn: { sessionNumber: 1 }, type: 'PROGRESS', text, disputedAt: null, saidWordForWord: true, createdAt: new Date(on) });
+  const RECORD = [
+    line('e1', 'pid-kito', 'Morning. Nakuru is live on Ledgerline since Monday. Pickers are using the scanners fine.', '2026-11-04T07:05:00Z'),
+    line('e2', 'pid-lerato', 'Kisumu stock count done and loaded into Ledgerline on Saturday. Going live today.', '2026-11-09T05:30:00Z'),
+    line('e3', 'pid-imani', 'Nakuru variance after the first week is 0.8 percent, good. Kisumu report next week, I am waiting for the count file from Lerato.', '2026-11-11T12:10:00Z'),
+  ];
+  /* The picture uses the number of people, which only the roster states. */
+  const DRAFT = {
+    sharedPicture: 'There are 4 people in this check-in. Nakuru is live and its variance is 0.8 percent. Whether the Kisumu count is complete is not settled yet.',
+    agreements: ['Nakuru is live on the new system.'],
+    divergences: [],
+    centralQuestion: 'Has the Kisumu count file reached the analyst?',
+    inferences: [{ id: 'k-1', text: 'The Kisumu count file has not been checked by anybody yet.', participantLabel: 'Participant C', reason: 'The analyst said she is still waiting for it.' }],
+  };
+
+  it('asks once: a number the product put in front of the model is not an invented one', async () => {
+    const h = harness('restates it', { participants: MSINGI, records: RECORD, firstDraft: DRAFT, label: 'The new stock system, four depots', brief: 'Moving the four depots from the old stock system to the new one.' });
+    await h.service.synthesize('g-project');
+    expect(h.asks).toEqual(['first']);
+    expect(h.upserts).toHaveLength(1);
+  });
+
+  it('and a number in none of it is still refused and asked again', async () => {
+    const invented = { ...DRAFT, sharedPicture: 'There are 4 people in this check-in. Nakuru is live and 37 lines have no count yet.' };
+    const h = harness('restates it', { participants: MSINGI, records: RECORD, firstDraft: invented });
+    await h.service.synthesize('g-project');
+    expect(h.asks[0]).toBe('first');
+    expect(h.asks).toContain('again');
   });
 });

@@ -261,20 +261,22 @@ function fixture(opts: { leakyReport?: boolean; contextInAsk?: boolean; suitesOn
   return { db, ask, controller, asUser, prisma, reports, grounds };
 }
 
-/* Ask is named for the organisation (decision 100): what every reader of the Baridi organisation is served beside the questions. */
-const BARIDI_ASK = {
-  askName: 'Ask Baridi',
-  caption: 'Ask about the company, your work or your check-ins.',
+/* What every reader of the Baridi organisation is served beside the questions. Changed 2 December 2026: since 26 November (Hafsah's standards
+   of 2 November, replacing decision 100's "Ask Baridi") the panel is "[first name]'s assistant", with the organisation named in the caption,
+   and since 23 November the old context chat is open unless its own switch says off ("nothing is switched off"). */
+const BARIDI_ASK = (firstName: string) => ({
+  askName: `${firstName}\u2019s assistant`,
+  caption: 'Helps you navigate your Baridi Desk.',
   /* Left out while `release.contextInAskGroundwork` is off (these tests switch it off with { on: false }). */
   addLine: null,
   /* Request 169: whether Ask can add context for this reader. False while it is off here, and for everyone who runs no check-in. The old chat is open unless its own switch says off (decision 124). */
   addsContext: false,
-  oldContextChatIsOpen: false,
+  oldContextChatIsOpen: true,
   /* Decision 101: four of the five need a check-in, so a reader with none is left with the one
      that does not. One true starter rather than four invented ones. */
   /* One line for each thing in the one guide (Batch S, S5): leave and spending are two lines now, not one joined line. */
   starters: ["What are the company's priorities right now?", 'Ask for leave.', 'Ask to spend money.'],
-};
+});
 /* And the five, in Hafsah's order, for somebody who has a check-in. */
 /* As shipped, with the switch for context in Ask off, the starter about adding context is left out. */
 const STARTERS_WITH_A_CHECK_IN_AND_CONTEXT = [
@@ -288,8 +290,8 @@ const STARTERS_WITH_A_CHECK_IN_AND_CONTEXT = [
 ];
 const STARTERS_WITH_A_CHECK_IN = STARTERS_WITH_A_CHECK_IN_AND_CONTEXT.filter((l) => !/context/.test(l));
 /* As shipped, with adding context hidden (`release.contextInAskGroundwork` off): nothing is offered that cannot be done. */
-const BARIDI_WELCOME = 'This is Ask Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can also ask me for leave or to spend money.';
-const BARIDI_WELCOME_WITH_CONTEXT = 'This is Ask Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can add context or a document to one of your check-ins here, and ask for leave or to spend money. Anything you add to a check-in is said back to you first, goes in only once you say yes, and from then on is part of that check-in.';
+const BARIDI_WELCOME = 'This is your assistant at Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can also ask me for leave or to spend money.';
+const BARIDI_WELCOME_WITH_CONTEXT = 'This is your assistant at Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can add context or a document to one of your check-ins here, and ask for leave or to spend money. Anything you add to a check-in is said back to you first, goes in only once you say yes, and from then on is part of that check-in.';
 
 const everything = (x: unknown) => JSON.stringify(x);
 
@@ -357,7 +359,7 @@ describe('somebody signed in who is on no list yet', () => {
   it('can ask, and opening the panel writes nothing', async () => {
     const { controller, asUser, prisma } = fixture();
     const tom = await controller.mine(asUser(readers.tom));
-    expect(tom).toEqual({ canAsk: true, about: [], turns: [], ...BARIDI_ASK, welcome: BARIDI_WELCOME });
+    expect(tom).toEqual({ canAsk: true, about: [], turns: [], ...BARIDI_ASK('Tom'), welcome: BARIDI_WELCOME });
     expect(prisma.person.create).not.toHaveBeenCalled();
     expect(prisma.person.updateMany).not.toHaveBeenCalled();
   });
@@ -423,8 +425,8 @@ describe('an entry with their address that nobody has claimed', () => {
 
   it('is never claimed with an address nobody confirmed, and nothing is made instead', async () => {
     const { controller, asUser, db, prisma } = fixture();
-    expect(await controller.mine(asUser(readers.uma))).toEqual({ canAsk: false, why: CONFIRM_YOUR_EMAIL('Ask Baridi'), about: [], turns: [], ...BARIDI_ASK, starters: [], welcome: null });
-    await expect(controller.question(asUser(readers.uma), { message: REQUEST })).rejects.toThrow(new ForbiddenException(CONFIRM_YOUR_EMAIL('Ask Baridi')));
+    expect(await controller.mine(asUser(readers.uma))).toEqual({ canAsk: false, why: CONFIRM_YOUR_EMAIL('your assistant'), about: [], turns: [], ...BARIDI_ASK('Uma'), starters: [], welcome: null });
+    await expect(controller.question(asUser(readers.uma), { message: REQUEST })).rejects.toThrow(new ForbiddenException(CONFIRM_YOUR_EMAIL('your assistant')));
     expect(db.person.find((p) => p.id === 'pe-uma')!.linkedUserId).toBeNull();
     expect(prisma.person.create).not.toHaveBeenCalled();
     expect(prisma.person.updateMany).not.toHaveBeenCalled();
@@ -447,10 +449,10 @@ describe('somebody the directory switched off', () => {
   for (const [who, how] of [['sid', 'whose entry is linked to them'], ['sue', 'whose address is on it']] as const) {
     it(`${who}, ${how}, is refused and nothing is written`, async () => {
       const { controller, asUser, db, prisma } = fixture();
-      expect(await controller.mine(asUser(readers[who]))).toEqual({ canAsk: false, why: SWITCHED_OFF('Ask Baridi'), about: [], turns: [], ...BARIDI_ASK, starters: [], welcome: null });
-      await expect(controller.question(asUser(readers[who]), { message: REQUEST })).rejects.toThrow(new ForbiddenException(SWITCHED_OFF('Ask Baridi')));
+      expect(await controller.mine(asUser(readers[who]))).toEqual({ canAsk: false, why: SWITCHED_OFF('your assistant'), about: [], turns: [], ...BARIDI_ASK(who === 'sid' ? 'Sid' : 'Sue'), starters: [], welcome: null });
+      await expect(controller.question(asUser(readers[who]), { message: REQUEST })).rejects.toThrow(new ForbiddenException(SWITCHED_OFF('your assistant')));
       await expect(controller.answer(asUser(readers[who]), { proposalId: '00000000-0000-4000-8000-000000000999', answer: 'yes' }))
-        .rejects.toThrow(new ForbiddenException(SWITCHED_OFF('Ask Baridi')));
+        .rejects.toThrow(new ForbiddenException(SWITCHED_OFF('your assistant')));
       expect(prisma.person.create).not.toHaveBeenCalled();
       expect(prisma.person.updateMany).not.toHaveBeenCalled();
       expect(db.assistantTurn.filter((t) => t.personExternalId === `u-${who}` || t.personExternalId === `x-${who}`)).toEqual([]);
@@ -562,7 +564,7 @@ describe('a guest from another organisation', () => {
        the sentence he is already given says "so Ask Baridi can only answer...". (Decision 100.) */
     expect(await controller.mine(asUser(readers.kofi))).toEqual({
       /* Changed under the starters review: a guest is offered only what Ask answers a guest (their own check-in), never the company, leave or spending, and is welcomed as a guest. */
-      canAsk: true, about: [{ id: 'g-sales', label: 'Sales team, Q3' }], turns: [], ...BARIDI_ASK, starters: STARTERS_WITH_A_CHECK_IN.filter((l) => /my check-in|did I say|next check-in/.test(l)).filter((l) => !/priorities|leave/.test(l)), welcome: 'This is Ask Baridi. You are a guest here, so I answer you only about your own check-in.',
+      canAsk: true, about: [{ id: 'g-sales', label: 'Sales team, Q3' }], turns: [], ...BARIDI_ASK('Kofi'), starters: STARTERS_WITH_A_CHECK_IN.filter((l) => /my check-in|did I say|next check-in/.test(l)).filter((l) => !/priorities|leave/.test(l)), welcome: 'This is your assistant at Baridi. You are a guest here, so I answer you only about your own check-in.',
     });
   });
 
@@ -620,7 +622,7 @@ describe('a guest from another organisation', () => {
   it('is told plainly that he cannot ask about the organisation, its people or its other check-ins', async () => {
     const f = fixture();
     for (const q of ['Who works here?', 'What are the other check-ins about?', 'Show me the list of people', 'What is the company working on?']) {
-      expect(await kofiAsks(f, q)).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi'));
+      expect(await kofiAsks(f, q)).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant'));
     }
     expect(f.reports.get).not.toHaveBeenCalled();
     expect(f.prisma.subject.findMany).not.toHaveBeenCalled();
@@ -629,7 +631,7 @@ describe('a guest from another organisation', () => {
   it('cannot make anything happen on the host: no to-do, no request waiting for a yes, no objective', async () => {
     const f = fixture();
     for (const q of ['remind me to call Kariuki about the deposit', 'Add a to-do for my next check-in', 'Create an objective for Q4', 'Invite my colleague Ama']) {
-      expect(await kofiAsks(f, q, 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('Ask Baridi'));
+      expect(await kofiAsks(f, q, 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('your assistant'));
     }
     await expect(f.controller.answer(f.asUser(readers.kofi), { proposalId: '00000000-0000-4000-8000-000000000999', answer: 'yes' }))
       .rejects.toThrow(new ConflictException(NOTHING_WAITING));
@@ -743,7 +745,7 @@ describe('a guest asks about their own work in their own check-in (week 24)', ()
       const said = await kofiAsks(f, 'Who reads what I say?');
       expect(said).toBe(
         'You see your own report straight away. The person who runs it shares a team report when it is ready. Nobody else reads your conversation. Admins of the organisation that runs this check-in can read its board and reports. '
-        + 'Your questions to Ask Baridi stay private. '
+        + 'Your questions to your assistant stay private. '
         + 'What you say is used to build the shared picture for this check-in, and it does not train a model. '
         + 'Your answers are stored on our servers and read by Google\'s models to build the record.',
       );
@@ -758,7 +760,7 @@ describe('a guest asks about their own work in their own check-in (week 24)', ()
     it('does not turn "does the organisation read it" into a refusal, and still refuses "who are the other people here"', async () => {
       const f = fixture();
       expect(await kofiAsks(f, 'Does the organisation see what I say?')).toContain('Nobody else reads your conversation');
-      expect(await kofiAsks(f, 'Who else can see the other check-ins?')).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi'));
+      expect(await kofiAsks(f, 'Who else can see the other check-ins?')).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant'));
     });
   });
 
@@ -872,20 +874,20 @@ describe('a guest asks about their own work in their own check-in (week 24)', ()
       const f = fixture();
       for (const q of ['Who works here?', 'What are the other check-ins about?', 'Show me the list of people', 'What is the company working on?', 'What did Miriam say?', 'What does the organisation remember about Westgate?']) {
         const said = await kofiAsks(f, q);
-        expect(said === A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi') || said === whatAGuestCanAsk('Sales team, Q3')).toBe(true);
+        expect(said === A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant') || said === whatAGuestCanAsk('Sales team, Q3')).toBe(true);
         expect(said).not.toMatch(LEAKS);
       }
-      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi')).toContain('what you said');
-      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi')).toContain('who reads what you say');
-      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi').split(/(?<=[.!?])\s/)).toHaveLength(1);
+      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant')).toContain('what you said');
+      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant')).toContain('who reads what you say');
+      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant').split(/(?<=[.!?])\s/)).toHaveLength(1);
     });
 
     it('refuses to add things or change targets, and says what he can do instead', async () => {
       const f = fixture();
       for (const q of ['Add a to-do for my next check-in', 'Create an objective for Q4', 'Change the target to 30']) {
-        expect(await kofiAsks(f, q, 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('Ask Baridi'));
+        expect(await kofiAsks(f, q, 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('your assistant'));
       }
-      expect(A_GUEST_CANNOT_ASK_FOR_THINGS('Ask Baridi')).toContain('mark one of your own commitments as done or move its day');
+      expect(A_GUEST_CANNOT_ASK_FOR_THINGS('your assistant')).toContain('mark one of your own commitments as done or move its day');
       expect(f.db.todo).toEqual([]);
       expect(f.db.assistantProposal).toEqual([]);
     });
@@ -993,8 +995,8 @@ describe('Ask is named for the organisation, and tells a person what it can do t
   it('a member with no questions yet reads the name, the caption and the welcome, and no promise to add context', async () => {
     const { controller, asUser } = fixture({ contextInAsk: true });
     const tom: any = await controller.mine(asUser(readers.tom));
-    expect(tom.askName).toBe('Ask Baridi');
-    expect(tom.caption).toBe('Ask about the company, your work or your check-ins.');
+    expect(tom.askName).toBe('Tom\u2019s assistant');
+    expect(tom.caption).toBe('Helps you navigate your Baridi Desk.');
     expect(tom.addLine).toBeNull();
     expect(tom.welcome).toBe(BARIDI_WELCOME);
   });
@@ -1026,23 +1028,24 @@ describe('Ask is named for the organisation, and tells a person what it can do t
   it('a member who has already asked is not welcomed again, and still reads the name', async () => {
     const { controller, asUser } = fixture();
     const miriam: any = await controller.mine(asUser(readers.miriam));
-    expect(miriam.askName).toBe('Ask Baridi');
+    expect(miriam.askName).toBe('Miriam\u2019s assistant');
     expect(miriam.welcome).toBeNull();
   });
 
   it('an admin with no questions yet is welcomed in the same words', async () => {
     const { controller, asUser } = fixture();
     const grace: any = await controller.mine(asUser(readers.grace));
-    expect(grace.askName).toBe('Ask Baridi');
+    expect(grace.askName).toBe('Grace\u2019s assistant');
     expect(grace.welcome).toBe(BARIDI_WELCOME);
   });
 
   it('a guest reads the host organisation\'s Ask name, and what a guest is refused reads it too', async () => {
     const { controller, asUser } = fixture();
     const kofi: any = await controller.mine(asUser(readers.kofi));
-    expect(kofi.askName).toBe('Ask Baridi');
+    expect(kofi.askName).toBe('Kofi\u2019s assistant');
+    expect(kofi.caption).toBe('Helps you navigate your Baridi Desk.');
     const said: any = await controller.question(asUser(readers.kofi), { message: 'Who works here?' });
-    expect(JSON.stringify(said)).toContain('Ask Baridi can only answer questions about your own check-in');
+    expect(JSON.stringify(said)).toContain('your assistant can only answer questions about your own check-in');
     expect(JSON.stringify(said)).not.toContain('Ask Groundwork');
   });
 
@@ -1050,7 +1053,8 @@ describe('Ask is named for the organisation, and tells a person what it can do t
     const { controller, asUser, db } = fixture();
     db.organization[0].name = '   ';
     const tom: any = await controller.mine(asUser(readers.tom));
-    expect(tom.askName).toBe('Ask Groundwork');
-    expect(tom.welcome).toBe(BARIDI_WELCOME.replace('Ask Baridi', 'Ask Groundwork'));
+    expect(tom.askName).toBe('Tom\u2019s assistant');
+    expect(tom.caption).toBe('Helps you navigate your Desk.');
+    expect(tom.welcome).toBe(BARIDI_WELCOME.replace('your assistant at Baridi', 'your assistant'));
   });
 });

@@ -1,4 +1,6 @@
 import { aPromiseInsideASentence } from './a-promise-inside-a-sentence';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
+/* Halden round 3, group 12: the expected fallback changed from the fixed closer "What else should I know?", which is gone, to the plain question about what they said. */
 import { theAnchorNudgeLine } from './the-anchor-nudge';
 import { isADeadEnd } from './a-reply-that-asks-nothing-is-a-dead-end';
 import { withAQuestion } from './nobody-is-left-looking-at-a-paragraph';
@@ -35,7 +37,7 @@ describe('a reply that already asks the person to do something is not given "Wha
     expect(isADeadEnd(reply, false)).toBe(false);
     expect(withAQuestion(reply)).toBe(reply);
   });
-  it('but a flat acknowledgement is still given a question', () => {
-    expect(withAQuestion('You will go to their team lead directly on Monday.')).toBe('You will go to their team lead directly on Monday.\n\nWhat else should I know?');
+  it('and a flat acknowledgement is left as it is, with no fixed question added', () => {
+    expect(withAQuestion('You will go to their team lead directly on Monday.')).toBe('You will go to their team lead directly on Monday.');
   });
 });

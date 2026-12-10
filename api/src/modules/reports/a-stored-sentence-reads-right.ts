@@ -15,6 +15,7 @@
  *
  * Words inside quotation marks are a person's own and are never touched (see a-quote-is-what-they-said).
  */
+import { theSentencesAndTheSpacesOf } from '../../common/sentences';
 import { theQuotesKept } from './a-quote-is-what-they-said';
 import { aNameSaidAgainInOneSentence } from './a-name-said-twice-in-a-row';
 
@@ -75,7 +76,7 @@ const OLD_WORDING: Array<[RegExp, string | ((...m: string[]) => string)]> = [
  */
 function aSentenceAboutTheReaderSaysYou(text: string): string {
   /* The spaces and new lines between sentences are kept as they are: the pieces are the even places, the gaps the odd. */
-  return text.split(/(?<=[.!?])(\s+)/).map((sentence, at) => {
+  return theSentencesAndTheSpacesOf(text).map((sentence, at) => {
     if (at % 2 === 1) return sentence;
     if (!/^You\b/.test(sentence) && !/^Your\b/.test(sentence)) return sentence;
     const beforeThem = sentence.split(/\bthey\b|\btheir\b/i)[0];

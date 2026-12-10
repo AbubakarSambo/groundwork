@@ -1,5 +1,4 @@
-import { detectFunction } from './function-detection';
-import { ROLE_MAPS, RoleFunction, MIN_COACHING_CONFIDENCE, priorFunctionFromRole, signalRead } from './role-maps';
+import { ROLE_MAPS, RoleFunction, signalRead } from './role-maps';
 
 /**
  * THE MOST COMMON JUNIOR HIRE, WHOM THE PRODUCT COULD NOT SEE.
@@ -33,76 +32,12 @@ const THE_RECORD = [
   'A client was waiting three days before I got to them.',
 ];
 
-describe('the record that scored nothing', () => {
-  it('now reads as support, confidently enough to coach from', () => {
-    const read = detectFunction(null, THE_RECORD);
-    expect(read.fn).toBe(RoleFunction.SUPPORT);
-    expect(read.confidence).toBeGreaterThanOrEqual(MIN_COACHING_CONFIDENCE);
-  });
-
-  it('and the stated role agrees rather than arguing with it', () => {
-    /**
-     * FOUND BY PROBING, NOT BY READING. With the support branch placed after the
-     * engineer one, "Support engineer, new hire" matched \\bengineer\\b and resolved
-     * to ENGINEERING - so on the very record that prompted this map, the title
-     * DISAGREED with the account and knocked 0.1 off the confidence. The title was
-     * right, the account was right, and the ordering made them argue.
-     *
-     * The same trap the file already warns about for "project manager" and "product
-     * manager": support titles are nearly all compounds another branch claims.
-     */
-    expect(priorFunctionFromRole('Support engineer, new hire')?.fn).toBe(RoleFunction.SUPPORT);
-    expect(priorFunctionFromRole('Customer success manager')?.fn).toBe(RoleFunction.SUPPORT);
-    expect(priorFunctionFromRole('Service desk analyst')?.fn).toBe(RoleFunction.SUPPORT);
-
-    const agreeing = detectFunction('Support engineer, new hire', THE_RECORD);
-    const silent = detectFunction(null, THE_RECORD);
-    expect(agreeing.confidence).toBeGreaterThan(silent.confidence);
-  });
-
-  it('and the stated role stands when the title and the account disagree, held provisional', () => {
-    // Reversed 21 Sep 2026 (see GW-ROLEDETECT-02): somebody titled account executive whose week
-    // is all queue work is still answerable as sales; the support read is kept in the basis and
-    // the confidence sits below the coaching line, so nobody is coached against either map.
-    const read = detectFunction('Account executive', THE_RECORD);
-    expect(read.fn).toBe(RoleFunction.SALES);
-    expect(read.basis).toMatch(/reads more like support work/);
-    expect(read.confidence).toBeLessThan(0.5);
-  });
-});
-
-describe('the new signals stay as strict as the ones they sit beside', () => {
-  it('does not read a software team as support', () => {
-    // THE REGRESSION THAT MADE THESE LISTS STRICT, checked from the other side. If
-    // "ticket" or "customer" were bare, engineering work about a ticket tracker
-    // would come out support.
-    const engineering = [
-      'Shipped the migration behind a flag and merged the refactor.',
-      'Fixed a regression in staging before the release.',
-      'Closed out three of the open questions with Priya on the API.',
-      'Wrote the tests for the new endpoint.',
-    ];
-    expect(detectFunction(null, engineering).fn).toBe(RoleFunction.ENGINEERING);
-  });
-
-  it('does not read sales as support because a customer appears', () => {
-    const sales = [
-      'Got to the budget holder at Anvil and sent the proposal.',
-      'The deal is with procurement now.',
-      'Two qualified leads from the event, both named.',
-    ];
-    expect(detectFunction(null, sales).fn).toBe(RoleFunction.SALES);
-  });
-
-  it('and does not read an ordinary use of "account" as support', () => {
-    // `account` is a bank account, an account of events, and half the sentences in
-    // this product. It is not in the support list for exactly that reason.
-    const finance = [
-      'Reconciled the accounts and closed the month.',
-      'The runway is about nine months on current burn.',
-      'Sent the board the cash position.',
-    ];
-    expect(detectFunction(null, finance).fn).not.toBe(RoleFunction.SUPPORT);
+/* The keyword reading this record went through is gone (Halden round 3, group 13): the function is the role as described, mapped by the
+   model onto these maps (a-job-is-read-from-what-they-do.ts), so the support map is offered to that reader like every other. */
+describe('the support map is one the role reader can choose', () => {
+  it('is among the functions offered', () => {
+    expect(Object.keys(ROLE_MAPS)).toContain(RoleFunction.SUPPORT);
+    expect(THE_RECORD.length).toBeGreaterThan(0);
   });
 });
 

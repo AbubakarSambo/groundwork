@@ -71,6 +71,7 @@ describe('the lead\'s letter says somebody was reminded only when a reminder to 
     delete w.prisma.notification;
     await send(w);
     expect(w.sent[0].lines.join(' ')).not.toMatch(/reminder/i);
-    expect(w.sent[0].lines.join(' ')).toContain('Brian and Amani did not check in.');
+    /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+    expect(w.sent[0].lines.join(' ')).toContain('Brian and Amani did not check in this week.');
   });
 });

@@ -10,12 +10,15 @@ import { NOTHING_MOVED } from '../reports/the-weekly-report';
 export interface TheWeeklyReportAsServed {
   weekStart: string | null;
   whatChanged?: { moved: string[] };
-  forNextWeek?: { do: string; why: string }[];
+  forNextWeek?: { do: string; why: string; aboutIds?: string[]; comesFrom?: string }[];
 }
+
+/** One thing for the lead to do, and the records it is about where it is about one (the weekly report's `aboutIds`). */
+export interface AThingForTheLeadToDo { do: string; why: string; aboutIds?: string[] }
 
 const DAY = 86_400_000;
 
-export function whatTheLeadsWeeklyReportSays(read: TheWeeklyReportAsServed | null | undefined, now: Date): { moved: string[]; toDo: { do: string; why: string }[] } | null {
+export function whatTheLeadsWeeklyReportSays(read: TheWeeklyReportAsServed | null | undefined, now: Date): { moved: string[]; toDo: AThingForTheLeadToDo[] } | null {
   if (!read?.weekStart) return null;
   const started = new Date(`${read.weekStart}T00:00:00Z`).getTime();
   if (!Number.isFinite(started) || now.getTime() - started >= 7 * DAY) return null;
@@ -24,6 +27,8 @@ export function whatTheLeadsWeeklyReportSays(read: TheWeeklyReportAsServed | nul
      the person's voice, and in a letter where "I" is Groundwork it would read as Groundwork's. The first sentence is the reason, in the report's voice. */
   /* Never at the full stop of a title or "v." (messages test, fourth run: "it is waiting on Mr." in Wanjiru's letter, for Mr. Baraka). */
   const firstSentence = (t: string) => (t.match(/^.*?(?<!\b(?:Mr|Mrs|Ms|Dr|Prof|St|v|vs|No))[.!?](?=\s|$)/)?.[0] ?? t).trim();
-  const toDo = (read.forNextWeek ?? []).map((t) => ({ do: String(t.do ?? '').trim(), why: firstSentence(String(t.why ?? '').trim()) })).filter((t) => t.do);
+  const toDo: AThingForTheLeadToDo[] = (read.forNextWeek ?? [])
+    .map((t) => ({ do: String(t.do ?? '').trim(), why: firstSentence(String(t.why ?? '').trim()), ...(t.aboutIds?.length ? { aboutIds: t.aboutIds } : {}) }))
+    .filter((t) => t.do);
   return moved.length || toDo.length ? { moved, toDo } : null;
 }

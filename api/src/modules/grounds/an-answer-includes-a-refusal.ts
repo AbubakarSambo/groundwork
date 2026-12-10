@@ -59,8 +59,10 @@ export function theyHaveReplied(c: { status?: string | null; turns?: unknown[] |
 }
 
 /** The same, over a row already read with `closedReason` and a person-turn count (or the first person turn). */
-export function wasAQuietClose(c: { closedReason?: string | null; turns?: unknown[] | null; personTurns?: number | null }): boolean {
+export function wasAQuietClose(c: { closedReason?: string | null; turns?: unknown[] | null; personTurns?: number | null; sentInItsWindowAt?: Date | string | null }): boolean {
   if (c.closedReason !== CLOSED_BY_THE_CLOCK) return false;
+  /* Something they sent to the check-in in this session's window (a file, a forward, a turn on another session of theirs) is not quiet (board/did-they-say-anything.ts). */
+  if (c.sentInItsWindowAt) return false;
   if (typeof c.personTurns === 'number') return c.personTurns === 0;
   return Array.isArray(c.turns) ? c.turns.length === 0 : false;
 }

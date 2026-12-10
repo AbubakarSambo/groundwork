@@ -1,4 +1,5 @@
 import { leaveDaysInWords, overTheAllowanceSaid } from './a-leave-request-as-the-approver-reads-it';
+import { type AWrite } from '../assistant/what-was-done';
 import { readLeaveCalendars, leaveDaysUsed, theLastDayAfter } from './the-leave-calendar';
 import type { PrismaService } from '../prisma/prisma.service';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -360,7 +361,8 @@ export async function sayBackLeave(
 
 /**
  * After the yes: sent through the leave suite, and nowhere else. `saidBack` is the parked say-back the
- * person said yes to, kept as a reference in the record of who did what (decision 85, build step 5).
+ * person said yes to, kept as a reference in the record of who did what (decision 85, build step 5). It hands back what the suite wrote,
+ * and the caller says it through whatWasDone, so a request the suite did not write is never said sent.
  */
 export async function sendLeave(
   leave: LeaveLike | undefined,
@@ -368,17 +370,19 @@ export async function sendLeave(
   reader: { userId: string; organizationId: string },
   dates: LeaveAsked,
   saidBack?: { proposalId: string },
-): Promise<string> {
-  if (!leave) return LEAVE_SUITE_OFF;
+): Promise<AWrite> {
+  if (!leave) return { kind: 'not written', why: LEAVE_SUITE_OFF };
   const asked: { startsOn: Day; endsOn: Day; proposalId?: string; kind?: string } = { startsOn: dates.startsOn, endsOn: dates.endsOn };
   if (saidBack?.proposalId) asked.proposalId = saidBack.proposalId;
   if (dates.kind) asked.kind = dates.kind;
+  let request: any;
   try {
-    await leave.ask(reader.organizationId, reader.userId, asked);
+    request = await leave.ask(reader.organizationId, reader.userId, asked);
   } catch (err: any) {
-    return typeof err?.message === 'string' && err.message ? `I could not send it. ${err.message}` : 'I could not send it.';
+    return { kind: 'not written', why: typeof err?.message === 'string' && err.message ? `I could not send it. ${err.message}` : 'I could not send it.' };
   }
-  return theLeaveRequestSent(prisma, reader, dates);
+  /* Said sent only from the request the leave suite hands back (assistant/what-was-done.ts). */
+  return { kind: 'written', wrote: request?.id ?? null, says: await theLeaveRequestSent(prisma, reader, dates) };
 }
 
 /**

@@ -34,6 +34,16 @@ export function inTheOrganisationsDay<T>(zone: string | null | undefined, work: 
   return isAZone(zone) ? zoneOfTheRequest.run(zone, work) : work();
 }
 
+/**
+ * Runs `work` in this organisation's own day, found the one way (`theOrganisationsZone`). A signed-in request is run so by the
+ * interceptor below; a writer with no request (the clock closing a check-in, the hourly catch-up) is run so by its own entry, so a
+ * Nairobi line said at 00:30 is never put on the day before in Lagos (Msingi round 6, R5-8).
+ */
+export async function inTheOrganisationsOwnDay<T>(prisma: Reader, organizationId: string | null | undefined, work: () => T): Promise<Awaited<T>> {
+  const zone = organizationId ? await theOrganisationsZone(prisma, organizationId) : null;
+  return await inTheOrganisationsDay(zone, work);
+}
+
 type Reader = {
   organization: { findUnique: (a: any) => Promise<any> };
   user?: { findMany: (a: any) => Promise<any[]> };
@@ -93,8 +103,7 @@ export class TheOrganisationsOwnDay implements NestInterceptor {
     const organizationId: string | undefined = req?.user?.organizationId;
     if (!organizationId) return next.handle();
     return new Observable((subscriber) => {
-      theOrganisationsZone(this.prisma as any, organizationId)
-        .then((zone) => inTheOrganisationsDay(zone, () => next.handle().subscribe(subscriber)))
+      inTheOrganisationsOwnDay(this.prisma as any, organizationId, () => next.handle().subscribe(subscriber))
         .catch(() => next.handle().subscribe(subscriber));
     });
   }

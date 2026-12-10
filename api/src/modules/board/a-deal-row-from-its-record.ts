@@ -1,3 +1,4 @@
+import { theSentenceSpansOf } from '../../common/sentences';
 import { aLineIsAbout } from './a-deals-value-and-buying-date';
 import { aContactWithProof } from './a-deals-proof-is-about-that-deal';
 import { theDayInWords } from './the-day-in-words';
@@ -73,11 +74,6 @@ export function theContactHistory(name: string, lines: ALineAboutDeals[], now: D
     }));
 }
 
-/** The sentences of a turn, exactly as typed. */
-function sentencesOf(turn: string): string[] {
-  return (turn ?? '').split(/\n+/).flatMap((line) => line.match(/[^.!?]+(?:[.!?]+|$)/g) ?? []).map((s) => s.trim()).filter(Boolean);
-}
-
 /**
  * The latest sentence the owner typed that names the deal, word for word. Null where none does.
  *
@@ -92,7 +88,7 @@ export function theirReadInTheirWords(name: string, theirTurns: string[], otherD
   const others = otherDeals.map(squash).filter((o) => o && o !== key && !o.includes(key) && !key.includes(o));
   const namesAnother = (s: string) => others.some((o) => squash(s).includes(o));
   for (let i = theirTurns.length - 1; i >= 0; i--) {
-    const found = sentencesOf(theirTurns[i]).filter((s) => squash(s).includes(key));
+    const found = theSentenceSpansOf(theirTurns[i] ?? '').map((x) => x.text).filter((s) => squash(s).includes(key));
     for (let j = found.length - 1; j >= 0; j--) {
       const s = found[j];
       if (!namesAnother(s)) return s;

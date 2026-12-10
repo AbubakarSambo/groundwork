@@ -1,20 +1,19 @@
 /**
  * WHAT THE LEAD ASKED FOR IN SO MANY WORDS, READ FROM THEIR OWN MESSAGES (user journeys, F-2 and F-3).
  *
- * Setup reads how often people check in, how long it runs and the check-in's name with the model, best effort, and a miss is silent. The
- * check-in then ran on the situation's own default: a lead who said "weekly for twelve weeks" read "Every month. 12 sessions in total" and
- * 360 days, and a lead who said "Call it New starter onboarding" read "A name" still empty and the card's own title on every list.
+ * Setup reads how often people check in and how long it runs with the model, best effort, and a miss is silent. The check-in then ran
+ * on the situation's own default: a lead who said "weekly for twelve weeks" read "Every month. 12 sessions in total" and 360 days.
  *
- * Only words that leave no room are read here: a rhythm said beside "check in" or "check-ins", a length said as "for twelve weeks", and a
- * name said as "Call it ...". Anything looser is left to the model, and what the lead did not say is never filled in. When they say it
- * more than once, the last time stands, which is how a person correcting themselves means it.
+ * Only words that leave no room are read here: a rhythm said beside "check in" or "check-ins" and a length said as "for twelve weeks".
+ * Anything looser is left to the model, and what the lead did not say is never filled in. When they say it more than once, the last time
+ * stands, which is how a person correcting themselves means it. The check-in's name is not read here: the setup reading takes it, however
+ * she said it (Halden quarter test, R68: "The check-in is called ..." passed the "Call it ..." pattern that used to be here).
  */
 export type TheRhythm = 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY';
 
 export interface WhatTheyAskedFor {
   cadence?: TheRhythm;
   timelineDays?: number;
-  name?: string;
 }
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -57,8 +56,6 @@ const LENGTH = new RegExp(`\\b(?:for|over|across|during|lasting|runs for|running
 const LENGTH_AS_AN_ADJECTIVE = new RegExp(`\\b${HOW_MANY}[- ](week|month|day)\\s+(?:check-?in|run|period|plan|pilot|programme|program|onboarding|sprint)\\b`, 'gi');
 const THE_QUARTER = /\b(?:for|over|across)\s+(?:the|a|this|one)\s+quarter\b/gi;
 
-const NAME = /\b(?:call it|call this one|call this|name it|let'?s call it|let us call it)\s+["“'‘]?([^\n.!?"”]{2,80})/gi;
-
 const inDays = (n: number, unit: string): number | null => {
   const u = unit.toLowerCase();
   const days = u.startsWith('week') ? n * 7 : u.startsWith('month') ? n * 30 : n;
@@ -88,18 +85,6 @@ export function whatTheyAskedFor(theirMessages: readonly string[]): WhatTheyAske
     }
     if (THE_QUARTER.test(text)) out.timelineDays = 90;
     THE_QUARTER.lastIndex = 0;
-    for (const m of text.matchAll(NAME)) {
-      /* "Call it New starter onboarding and start it now" is the name and then an instruction. */
-      const name = m[1].replace(/\s+(?:and|then)\s+(?:start|begin|run|set|check|invite|add|make|send)\b.*$/i, '')
-        /*
-         * And the schedule said after a comma is not part of the name (reviewer, 14 October): "Call it Litigation daily,
-         * start now, every day, no end" was saved as that whole sentence. A comma followed by when it starts, how often
-         * or how long ends the name; "Sales team, Q4" keeps its comma.
-         */
-        .replace(/\s*[,;:\u2013\u2014-]\s*(?:and\s+)?(?:start|starting|begin|beginning|run|running|open|opens|from|today|now|tomorrow|tonight|next|this\s+(?:week|month|monday|tuesday|wednesday|thursday|friday)|every|each|daily|weekly|monthly|fortnightly|once|twice|until|till|for\s+(?:\w+\s+)?(?:days?|weeks?|months?)|no\s+end|never\s+ends?|with\s+no\s+end|on\s+(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|weekdays))\b.*$/i, '')
-        .replace(/[,;:\s]+$/, '').trim();
-      if (name.length >= 2) out.name = name;
-    }
   }
   return out;
 }

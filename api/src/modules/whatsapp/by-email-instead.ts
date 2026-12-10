@@ -83,8 +83,12 @@ export function theSubjectFor(text: string): string {
   return `${firstSentence.slice(0, 109).replace(/\s+\S*$/, '')}…`;
 }
 
-/** The key that says this message went by email once. */
-export function theOnceKey(kind: string, checkInId: string | null | undefined, to: string, now: Date): string {
+/**
+ * The key that says this message went by email once. A message that names what makes it one message (a carried message, by its own id) is
+ * once for that, so a second carry to the same person on the same day is its own message and goes (Halden round 3, group 12 review).
+ */
+export function theOnceKey(kind: string, checkInId: string | null | undefined, to: string, now: Date, oneMessageKey?: string | null): string {
+  if (oneMessageKey) return `whatsapp-by-email.${oneMessage(kind)}.${oneMessageKey}`;
   const day = now.toISOString().slice(0, 10);
   return checkInId ? `whatsapp-by-email.${checkInId}.${oneMessage(kind)}` : `whatsapp-by-email.${to}.${oneMessage(kind)}.${day}`;
 }

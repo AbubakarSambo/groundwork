@@ -40,7 +40,7 @@ describe('Brian, invited to two check-ins, replies START after the Fee notes ope
     await h.service.handle('org-mu', h.message('START', '254722000002'), 'ours');
 
     expect(accepted).toEqual(['tok-lit', 'tok-fees']);
-    expect(h.conversation.open).toHaveBeenCalledWith('ci-fees', 'u-brian');
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-fees', 'u-brian', undefined); /* START opens it with no words of theirs to take in (round 3, group 4). */
     expect(h.conversation.open).not.toHaveBeenCalledWith('ci-lit', expect.anything());
     /* Updated 29 October (a reply belongs to what it answers): START answers the last opening sent to him, with no sentence about the other. */
     expect(h.said[0].startsWith('Fee notes, session 1.')).toBe(true);
@@ -59,7 +59,7 @@ describe('Brian, with both open, replies START after the litigation opening (Mon
       ],
     });
     await h.service.handle('org-mu', h.message('START', '254722000002'), 'ours');
-    expect(h.conversation.open).toHaveBeenCalledWith('ci-lit', 'u-brian');
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-lit', 'u-brian', undefined); /* START opens it with no words of theirs to take in (round 3, group 4). */
     expect(h.said[0].startsWith('Litigation team daily, session 1.')).toBe(true);
   });
 
@@ -73,7 +73,7 @@ describe('Brian, with both open, replies START after the litigation opening (Mon
       ],
     });
     await h.service.handle('org-mu', h.message('START', '254722000002', undefined, 'wamid.fees-open'), 'ours');
-    expect(h.conversation.open).toHaveBeenCalledWith('ci-fees', 'u-brian');
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-fees', 'u-brian', undefined); /* START opens it with no words of theirs to take in (round 3, group 4). */
     expect(h.said[0].startsWith('Fee notes, session 1.')).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { askGroundwork, textOf } from './request-92-harness';
 import { ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
-import { boardAs, SALES_RUN, answered, type Setup } from '../board/the-switchboards-sections-harness';
+import { SALES_RUN, SALES_PEOPLE, answered, type Setup } from '../board/the-switchboards-sections-harness';
 
 /**
  * ASK ANSWERS ABOUT THE TEAM FROM THE RECORD, FOR EVERY READER (release test, 22 November evening, R-8 and R-9).
@@ -109,37 +109,71 @@ const THE_THIRD_DAY: Setup = {
   objectives: [{ id: 'o-team', groundId: 'g-1', name: 'Credit sales closed this quarter', target: 40, count: 12, prevCount: 7, ownerParticipantId: null, setByParticipantId: 'p-bisi', sortOrder: 0, addedAtSession: null }],
 };
 
+/*
+ * CHANGED 1 December 2026 (Halden round 3, group 5): the how_is_the_team lane and its fixed sentences are gone. "How is my sales team doing?" is a
+ * question answered on Ask's one road, from the record. What N5 asked for is now checked in what the model is given: this round is said as still
+ * open, the two rounds already answered are on record, and the team's target is counted as the board counts it. Femi, who only checks in, is
+ * given nobody else's record; an admin who runs it not is given who has not answered as her boards count it.
+ */
+const SALES_USERS = SALES_PEOPLE.map((p: any) => ({ id: p.userId, firstName: p.user?.firstName ?? p.firstName, lastName: p.user?.lastName ?? p.lastName }));
 function asksHowTheTeamIs(userId: string, role: 'MEMBER' | 'ADMIN') {
-  const h = askGroundwork({ userId, role, participants: [{ groundId: 'g-1', partyType: userId === 'u-bisi' ? 'INITIATOR' : 'PARTICIPANT' }] });
-  h.prisma.person.findFirst = jest.fn(async () => ({ id: 'p1', externalId: userId, displayName: userId, active: true, linkedUserId: userId }));
-  const theGround = { id: 'g-1', label: THE_THIRD_DAY.label, initiatorId: 'u-bisi', organizationId: 'org-a' };
-  h.prisma.ground.findMany = jest.fn(async ({ where }: any) => (role === 'ADMIN' || where?.initiatorId === theGround.initiatorId ? [theGround] : []));
-  (h.service as any).board = { get: (_g: string, uid: string) => boardAs(THE_THIRD_DAY, uid, role) };
+  const given: string[] = [];
+  const engine = {
+    respond: jest.fn(async () => { throw new Error('no composing here'); }),
+    extract: jest.fn(async (prompt: string, history: any[]) => {
+      if (/You read one message/.test(prompt)) return { kind: 'question' };
+      if (prompt === ANSWER_FROM_THE_DOCUMENTS_PROMPT) { given.push(String(history[0].content)); return { found: true, lead: 'Nobody has answered this round yet.' }; }
+      return null;
+    }),
+  };
+  const h = askGroundwork({ userId, role, engine, participants: [{ groundId: 'g-1', partyType: userId === 'u-bisi' ? 'INITIATOR' : 'PARTICIPANT' }] });
+  h.prisma.person.findFirst = jest.fn(async () => ({ id: 'p1', externalId: userId, displayName: userId, active: true, linkedUserId: userId, email: `${userId}@sales.test` }));
+  const theGround = { id: 'g-1', label: THE_THIRD_DAY.label, initiatorId: 'u-bisi', organizationId: 'org-a', kindOfWork: 'sales team', cadence: 'FORTNIGHTLY' };
+  const inIt = (uid: string) => SALES_PEOPLE.some((p: any) => p.userId === uid);
+  h.prisma.ground.findMany = jest.fn(async ({ where }: any = {}) => {
+    if (where?.NOT) return [];
+    if (where?.initiatorId !== undefined) return where.initiatorId === theGround.initiatorId ? [theGround] : [];
+    if (where?.OR) return inIt(userId) ? [theGround] : [];
+    return role === 'ADMIN' ? [theGround] : [];
+  });
+  h.prisma.ground.findUnique = jest.fn(async () => ({ organizationId: 'org-a', timelineDays: 84, cadence: 'FORTNIGHTLY' }));
+  h.prisma.groundParticipant.findMany = jest.fn(async ({ where }: any = {}) => SALES_PEOPLE.filter((p: any) => !where?.userId || p.userId === where.userId).map((p: any) => ({ id: p.id, groundId: 'g-1', userId: p.userId, email: `${p.userId}@sales.test`, nameGiven: null, partyType: p.partyType })));
+  h.prisma.user.findMany = jest.fn(async ({ where }: any) => SALES_USERS.filter((u) => where?.id?.in?.includes(u.id)));
+  const rows = (THE_THIRD_DAY.checkIns ?? []).map((c: any) => ({ ...c, groundId: 'g-1', availableFrom: c.availableFrom ?? null, createdAt: c.completedAt ?? new Date('2026-09-30T06:00:00Z'), turns: [], participant: SALES_PEOPLE.find((p: any) => p.id === c.participantId) }));
+  h.prisma.checkIn.findMany = jest.fn(async () => rows.map((r: any) => ({ ...r })));
+  h.prisma.groundObjective = { findMany: jest.fn(async () => (THE_THIRD_DAY.objectives ?? []).map((o: any) => ({ ...o, createdAt: new Date('2026-09-01T08:00:00Z') }))) };
+  h.prisma.personObjective = { findMany: jest.fn(async () => []) };
+  h.prisma.workItem = { findMany: jest.fn(async () => []) };
+  h.prisma.organization.findUnique = jest.fn(async () => ({ name: 'Sales org', personJudgementsOn: true }));
   (h.service as any).truth = { forPerson: async () => ({ person: { externalId: userId }, sessions: { value: [] } }) };
   return async () => {
     const r: any = await h.service.respond('org-a', 'p1', 'How is my sales team doing?');
-    return { lane: r.lane, text: textOf(r) };
+    return { lane: r.lane, text: textOf(r), given: given.join('\n') };
   };
 }
 
 describe('R-9: "How is my sales team doing?" the day a new round opens', () => {
-  it('Bisi, who leads it, reads that this round has no answers yet, where the check-in is, and the team’s target as her board counts it', async () => {
-    const board = await boardAs(THE_THIRD_DAY, 'u-bisi', 'MEMBER');
-    const target = (board.objectives as any[]).find((o) => o.id === 'o-team');
+  it('Bisi, who leads it, is answered from a record that says this round is open, the two before were answered, and the target as the board counts it', async () => {
     const r = await asksHowTheTeamIs('u-bisi', 'MEMBER')();
-    expect(r.lane).toBe('how_is_the_team');
+    console.log(`WHAT BISI'S ANSWER IS WRITTEN FROM\n${r.given}`);
+    expect(r.lane).toBe('answer_from_documents');
+    expect(r.given).toMatch(/session 1 answered on .*session 2 answered on .*session 3 still open since/);
+    expect(r.given).not.toMatch(/session 3 not answered/);
+    expect(r.given).toContain('“Credit sales closed this quarter”');
+    expect(r.given).toContain('Its target is 40, and 12 is counted against it so far.');
     expect(r.text).not.toMatch(/^Nobody has answered yet\./);
-    expect(r.text).toContain('Nobody has answered this round yet.');
-    expect(r.text).toContain('Nobody has answered this round yet. Two of the six check-ins are done.');
-    expect(r.text).toContain(`${target.name.replace(/[.!?\s]+$/, '')}. So far it is at ${target.count} of 40.`);
-    expect(r.text).toMatch(/This is what your board and your latest report say\.$/);
   });
 
-  it('an admin reads the same, and Femi, who only checks in, is told it is not a team he leads', async () => {
+  it('an admin who runs it not, and is not in it, is given who has not answered this round, as her boards count it', async () => {
     const admin = await asksHowTheTeamIs('u-admin', 'ADMIN')();
-    expect(admin.text).toContain('Nobody has answered this round yet.');
-    expect(admin.text).toContain('credit sales closed this quarter. So far it is at 12 of 40.');
+    console.log(`WHAT THE ADMIN'S ANSWER IS WRITTEN FROM\n${admin.given}`);
+    expect(admin.given).toContain('WHO HAS NOT ANSWERED, IN THE CHECK-INS YOU READ AS AN ADMIN');
+    expect(admin.given).toMatch(/In .*Credit sales against this quarter target.*Femi, Ngozi and Kwame/);
+  });
+
+  it('Femi, who only checks in, is given nobody else’s record', async () => {
     const femi = await asksHowTheTeamIs('u-femi', 'MEMBER')();
-    expect(femi.text).toBe('You do not run a check-in yet, so there is no team for me to tell you about. You can ask me how you are doing, or what you are waiting on.');
+    expect(femi.given).not.toMatch(/Ngozi|Kwame/);
+    expect(femi.given).not.toContain('WHO HAS NOT ANSWERED WHAT IS OPEN NOW');
   });
 });

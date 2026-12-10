@@ -48,7 +48,13 @@ describe('both paths repair what the model invented', () => {
     const b = body(sig);
     expect(b).toMatch(/SentenceGate|screen\(/);
     /* And the person is asked again rather than shown an empty bubble when nothing survives (changed 16 November 2026: asked again through whatIsSaidWhenNothingIsLeft, which says a thank-you on the turn that closes). */
-    expect(b).toMatch(/whatIsSaidWhenNothingIsLeft/);
+    /* Changed (round 3, whole suite): 7eb6b9e62 (group 12 review) took the fixed words of whatIsSaidWhenNothingIsLeft off this path on purpose.
+       A turn a guard left with nothing to answer is now asked of the model once more, with the guards' reasons, where the turn is decided
+       (a-turn-that-neither-asks-nor-closes-is-never-sent.spec.ts reads what the person gets). So the guarantee is the same: never an empty
+       bubble, and now never fixed words either. */
+    expect(b).toMatch(/!aTurnTheyCanAnswer\(aiTurn\.content \?\? ''\)/);
+    expect(b).toMatch(/askOnceMore\(askedOnceMoreBecause\(whyTheGuardsCut,/);
+    expect(b).not.toMatch(/whatIsSaidWhenNothingIsLeft\(/);
   });
 
   it.each(paths)('%s records what it dropped', (_name, sig) => {

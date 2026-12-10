@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
 
 /**
  * IT WAS ALL COMPUTED AND NO SCREEN SHOWED ANY OF IT.
@@ -74,7 +75,14 @@ describe('the judgement, written at synthesis', () => {
      */
     expect(fn).toMatch(/const grounded = asARoom \? namesSomebody : everySentenceCarriesANumber;/);
     expect(fn).toMatch(/\.filter\(\(x: any\) => grounded\(x\?\.says\)\)/);
-    expect(fn).toMatch(/whatToDo: \(judgement\.whatToDo \?\? \[\]\)\.filter\(\(x: any\) => grounded\(/);
+    /* Changed 2 December (round 3 whole suite): since group 15 (8ed786479, R67) a move is held by its one owner, the judgement's schema,
+       where it must say something (minLength 1, sent to Gemini), and the filter after the model is gone: it let an empty move through on
+       the strength of its reason. The findings above are still held to the grounded rule. See a-move-is-never-empty.spec.ts. */
+    expect(fn).toMatch(/whatToDo: \(judgement\.whatToDo \?\? \[\]\)\s*\.map\(/);
+    expect(fn).not.toMatch(/whatToDo: \(judgement\.whatToDo \?\? \[\]\)\.filter\(/);
+    for (const schema of [THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA] as any[]) {
+      expect(schema.input_schema.properties.whatToDo.items.properties.move.minLength).toBe(1);
+    }
     expect(fn).toMatch(/talksLikeAPerson\(/);
   });
 

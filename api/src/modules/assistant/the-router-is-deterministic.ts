@@ -11,13 +11,12 @@
  */
 import { quotedThenEnding } from './a-quote-takes-no-second-mark';
 import { askedOnWhatsApp } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
+import { NOT_IN_A_RUNNING_CHECK_IN } from '../grounds/the-session-for-a-day';
 import { parseAskAPerson } from './a-line-or-a-note-typed-in-chat';
 import { SET_UP_A_SUITE_PATTERNS } from './a-suite-set-up-by-talking';
 import { WHAT_YOU_CAN_HELP_WITH_PATTERNS } from './what-you-can-ask-here';
 import { ASKS_FOR_A_NEW_ONE_BY_SAYING_SO } from './what-a-new-check-in-would-be';
 import { SWITCH_A_SUITE_PATTERNS } from './a-suite-switched-by-talking';
-import { A_PERSONS_HISTORY_PATTERNS } from './a-persons-history-by-asking';
-import { A_PERIOD_REPORT_PATTERNS } from './a-quarter-or-a-year-by-asking';
 import { CONNECT_A_PLATFORM_PATTERNS } from './connecting-a-platform-by-asking';
 import { THE_ROLE_MAP_PATTERNS } from './the-role-map-by-asking';
 import { SET_UP_A_DELEGATE_PATTERNS, STOP_A_DELEGATE_PATTERNS } from '../outstanding/a-delegate-acts-for-a-principal';
@@ -26,8 +25,6 @@ import { WHAT_IS_DUE_PATTERNS, WHO_APPROVES_PATTERNS, WHO_IS_AWAY_PATTERNS, YOUR
 /** A sentence that asks one named person something. Shares its reading with the lane that acts on it. */
 const ASKS_A_PERSON = { exec: (m: string): RegExpExecArray | null => (parseAskAPerson(m) ? (['ask'] as unknown as RegExpExecArray) : null) } as unknown as RegExp;
 
-/** The three questions asked of a senior person's outstanding register (below), which are hers to have answered and never an instruction to her team. */
-export const THE_REGISTER_QUESTIONS: ReadonlySet<string> = new Set(['what_can_the_team_close', 'what_needs_my_decision', 'what_is_outstanding']);
 
 export type Lane =
   | 'what_you_can_see'
@@ -35,22 +32,13 @@ export type Lane =
   | 'who_is'
   | 'what_did_i_commit_to'
   | 'how_we_work'
-  | 'what_did_i_say'
-  | 'what_did_they_say'
-  | 'what_next'
-  | 'how_am_i_doing'
-  /** A lead asking how their team is doing: the board and the latest report of the check-ins they run, read to them alone. */
-  | 'how_is_the_team'
-  /** A lead asking who has not checked in yet, on a check-in they run: the people, by name (B-134). */
-  | 'who_has_not_checked_in'
-  | 'where_am_i_needed'
-  | 'what_is_stuck'
-  | 'where_am_i_up_to'
   | 'what_should_we_talk_about'
-  | 'what_came_of_it'
   | 'set_an_objective'
   | 'start_a_check_in'
+  /** "Email me that": what Ask just said, emailed to them alone on their yes. Reached by the one reading, never by a rule on the words (Halden round 3, group 5). */
   | 'send_me_that'
+  /** A report asked for by talking ("Get me a quarterly report"): started in reports on request. Reached by the one reading, never by a rule on the words (Halden round 3, group 5). */
+  | 'quarterly_report'
   | 'add_a_document'
   | 'add_a_to_do'
   | 'my_to_dos'
@@ -82,10 +70,6 @@ export type Lane =
   | 'who_is_away'
   /** Onboarding, leaving, the role map, to-dos, customers or equipment switched on or off by saying so (chat is king). */
   | 'switch_a_suite'
-  /** A person's history from their check-ins and the lead's notes, for the lead of a check-in they are in (chat is king, section 8). */
-  | 'performance_history'
-  /** A quarterly or annual report from the check-ins, the Desk and References and resources, as the asker may read them. */
-  | 'period_report'
   /** Being guided through connecting Slack, Teams or WhatsApp, for an admin. */
   | 'connect_a_platform'
   /** The role map, read by an admin. */
@@ -104,12 +88,6 @@ export type Lane =
   | 'set_up_a_delegate'
   /** Taking that right away from them. Said back first, and written only on a yes. */
   | 'stop_a_delegate'
-  /** "What is outstanding?": the principal's outstanding register, read to her or to the person she let act for her. */
-  | 'what_is_outstanding'
-  /** "What needs my decision?": the questions waiting for the principal, with their options. */
-  | 'what_needs_my_decision'
-  /** "Which items can the team close this week?": what one person can finish or prove within seven days. */
-  | 'what_can_the_team_close'
   | 'unplaced';
 
 export interface Routed {
@@ -148,8 +126,6 @@ const RULES = [
    * ("how is the team", "who is ...", "what came of it") never reads its words first.
    */
   rule('switch_a_suite', SWITCH_A_SUITE_PATTERNS),
-  rule('performance_history', A_PERSONS_HISTORY_PATTERNS),
-  rule('period_report', A_PERIOD_REPORT_PATTERNS),
   rule('connect_a_platform', CONNECT_A_PLATFORM_PATTERNS),
   rule('role_map', THE_ROLE_MAP_PATTERNS),
   /*
@@ -159,26 +135,6 @@ const RULES = [
    */
   rule('stop_a_delegate', STOP_A_DELEGATE_PATTERNS),
   rule('set_up_a_delegate', SET_UP_A_DELEGATE_PATTERNS),
-  /*
-   * THE THREE QUESTIONS ASKED OF THE OUTSTANDING REGISTER. Above `where_am_i_up_to`, whose "what is
-   * outstanding" is the onboarding checklist, and above `what_should_we_talk_about`, which reads "what needs
-   * my decision" as a suggestion. A reader with no register falls back to those lanes in the service, so
-   * nobody who is not a principal or a delegate loses the answer they had.
-   */
-  rule('what_can_the_team_close', [
-    /\bwhich\s+items?\s+can\s+(?:the\s+team|we|they)\s+close\b/i,
-    /\bwhat\s+can\s+(?:the\s+team|we)\s+close\s+(?:this\s+week|now|soon)\b/i,
-  ]),
-  rule('what_needs_my_decision', [
-    /\bwhat\s+needs\s+(?:my|her|his|[\w'’]+'s)\s+decisions?\b/i,
-    /\bwhat\s+needs\s+(?:a|an|the)\s+decision\b/i,
-    /\bwhich\s+decisions?\s+(?:are\s+waiting|need\s+me|do\s+i\s+(?:need|have)\s+to\s+make)\b/i,
-  ]),
-  rule('what_is_outstanding', [
-    /\bwhat(?:'s|\s+is|\s+are)\s+(?:still\s+)?outstanding\b/i,
-    /\bwhat\s+(?:matters|items)\s+(?:are\s+)?(?:still\s+)?outstanding\b/i,
-    /\bthe\s+outstanding\s+(?:list|matters|register|items)\b/i,
-  ]),
   /*
    * TO-DOS, FIRST, AND ON THE WORD "TO-DO" OR A SHAPE THAT IS ONLY A NOTE TO SELF.
    *
@@ -259,19 +215,6 @@ const RULES = [
     /https?:\/\/\S+/i,
   ]),
 
-  rule('send_me_that', [
-    /*
-     * FIRST, AND ONLY ON SHAPES THAT NAME SENDING.
-     *
-     * First because "email me what I am on" reads to `what_am_i_on` as a question about their work,
-     * and answering it in the box is answering half of what was asked. Narrow because the cost of
-     * being wrong is a confirmation somebody did not want, which is small, in exchange for never
-     * missing the request, which is the point.
-     */
-    /\b(?:email|send|mail)\s+(?:that|this|it|me)\b/i,
-    /\b(?:can|could)\s+you\s+(?:email|send|mail)\b/i,
-    /\bin\s+my\s+inbox\b/i,
-  ]),
 
   rule('start_a_check_in', [
     /*
@@ -343,64 +286,6 @@ const RULES = [
     /\bis\s+(?:the|our)\s+strategy\s+(?:moving|working|on\s+track|going\s+anywhere)\b/i,
     /\bhow\s+is\s+(?:the|our)\s+strategy\s+(?:doing|going|moving)\b/i,
   ]),
-  rule('what_next', [
-    /*
-     * "WHAT SHOULD I DO NEXT" (week 17): one thing, from the reader's own commitments, to-dos and
-     * what is waiting on them. Above `where_am_i_needed`, whose "what should I do this week" is a
-     * question about where to spend attention across people; this one is a single next action.
-     * Narrow: it needs the word next, now or first beside "what should I do".
-     */
-    /\bwhat\s+(?:should|shall|do|can)\s+i\s+do\s+(?:next|now|first)\b/i,
-    /\bwhat(?:'s| is)\s+next\s+for\s+me\b/i,
-    /\bwhat(?:'s| is)\s+my\s+next\s+(?:step|move|thing)\b/i,
-    /^\s*what\s+next\s*\??\s*$/i,
-  ]),
-  rule('where_am_i_up_to', [
-    /*
-     * Above the handoff and coaching lanes. "What am I meant to be doing" from somebody in their
-     * first fortnight is a question about their onboarding, not about a stuck handoff or a coaching
-     * step - and answering it with either would be answering a question they did not ask at the
-     * moment they are least able to tell.
-     */
-    /\bwhat(?:'?s| is| are)?\s+(?:still\s+)?(?:left|outstanding)\b/i,
-    /\bam\s+i\s+(?:set\s+up|onboarded|done\s+setting\s+up)\b/i,
-    /\bwhere\s+am\s+i\s+up\s+to\b/i,
-    /\bmy\s+onboarding\b/i,
-    /\bwhat\s+is\s+my\s+role\b/i,
-    /*
-     * THE CHECK-IN TAB OFFERS "What am I missing?" (B-168), and it was answered "I cannot answer that one yet." What is still missing for a person
-     * is what is still left for them, so it is the same lane.
-     */
-    /^\s*what\s+am\s+i\s+missing\s*\??\s*$/i,
-    /\bwhat\s+is\s+missing\s+from\s+my\s+record\b/i,
-  ]),
-  rule('what_came_of_it', [
-    /*
-     * ABOVE `what_did_i_commit_to`, and the distinction it turns on is "we" against "I". That lane
-     * owns "what did I agree to" - a question about this person's own commitments - and this one
-     * owns "what did we agree", which is a question about what a check-in produced. The two read
-     * almost identically and mean different things, so the narrower pronoun wins and both patterns
-     * are pinned in tests next to each other.
-     */
-    /\bwhat\s+came\s+(?:out\s+)?of\s+(?:the|our|that|my|it)\b/i,
-    /\bwhat\s+did\s+we\s+(?:agree|decide|conclude|settle)\b/i,
-    /\bwhat\s+(?:happened|came\s+out)\s+(?:in|of|from)\s+(?:the\s+|our\s+)?last\b/i,
-    /\bour\s+last\s+check-?in\b/i,
-    /\bwhat\s+did\s+(?:the\s+)?last\s+(?:check-?in|round|report)\b/i,
-    /\bwhat\s+(?:has|have)\s+(?:we|the\s+team)\s+(?:agreed|decided)\b/i,
-  ]),
-  rule('how_is_the_team', [
-    /*
-     * "HOW IS THE TEAM DOING" (4 October 2026, the user journeys). A lead who asked it was given the fallback with
-     * options. The words are narrow on purpose: the team, my team, everyone or the quarter, with "how" in front, so
-     * "how am I doing" stays with the coaching lane. Above `what_should_we_talk_about`, whose "how am I doing" is the
-     * first person.
-     */
-    /\bhow(?:'s|\s+is|\s+are)\s+(?:the|my|our)\s+(?:([\w'-]+(?:\s+[\w'-]+)?)\s+)?team(?:\s+(?:doing|going|getting\s+on|looking))?\b/i,
-    /\bhow(?:'s|\s+is|\s+are)\s+(?:everyone|everybody)\s+(?:doing|going|getting\s+on)\b/i,
-    /\bhow\s+are\s+(?:the\s+|my\s+|our\s+)?people\s+(?:doing|going)\b/i,
-    /\bwhere\s+(?:are|do)\s+we\s+(?:stand\s+)?on\s+the\s+quarter\b/i,
-  ]),
   rule('what_should_we_talk_about', [
     /*
      * ABOVE `what_is_stuck` AND `how_am_i_doing`, and the reason is the overlap rather than the
@@ -419,97 +304,10 @@ const RULES = [
     /\bwhat\s+(?:do\s+)?you\s+(?:suggest|recommend)\b/i,
     /\bwhat\s+needs\s+(?:my\s+)?deciding\b/i,
   ]),
-  rule('where_am_i_needed', [
-    /*
-     * ABOVE `how_am_i_doing`, WHICH IS THE ONE IT ACTUALLY COLLIDES WITH.
-     *
-     * I first wrote that the collision was with `what_is_stuck` - both being about handoffs - and
-     * driving the assembled router said otherwise: with this lane removed, five of its six phrasings
-     * fall through unplaced and only "what should I focus on this week" is claimed by anything, by
-     * `how_am_i_doing`. Which makes sense read aloud. It is the same words as somebody asking after
-     * their own standing, and the two want opposite answers: one is a person's own record, the other
-     * is four lists of other people. So the order between THOSE two is what matters, and the note
-     * saying otherwise would have sent the next person to defend the wrong boundary.
-     *
-     * Narrow on purpose: it owns the shapes that ask where the ASKER should spend their attention,
-     * and nothing that merely asks about somebody's state.
-     */
-    /\bwhere\s+(?:am\s+i|should\s+i\s+be)\s+needed\b/i,
-    /\bwho\s+needs\s+(?:me|my\s+(?:help|attention|time))\b/i,
-    /\bwhat\s+(?:should|do)\s+i\s+(?:focus\s+on|do)\s+this\s+week\b/i,
-    /\bwhere\s+(?:do\s+i|should\s+i)\s+(?:start|spend\s+my\s+time)\b/i,
-    /\bmy\s+week\b/i,
-  ]),
-  rule('who_has_not_checked_in', [
-    /*
-     * "WHO HAS NOT CHECKED IN" (B-134). Above `what_is_stuck` and `who_is`, which read "who is waiting" and "who is ..." as other questions. The
-     * check-in is named after "on", "in" or "for", and group one carries it. It needs "checked in", "answered" or "started" beside "not", so a
-     * question about a handoff or a person stays with its lane.
-     */
-    /\bwho\s+(?:has|have)(?:\s+not|n'?t)\s+(?:yet\s+)?(?:checked[\s-]*in|answered|replied|responded|started)(?:\s+yet)?(?:\s+(?:on|in|for|to)\s+(.+?))?\s*[?.!]*\s*$/i,
-    /\bwho\s+(?:is|are)\s+(?:yet\s+|still\s+)?(?:to|waiting\s+to|due\s+to)\s+check[\s-]*in(?:\s+(?:on|in|for)\s+(.+?))?\s*[?.!]*\s*$/i,
-    /\bwho\s+(?:still\s+)?needs\s+to\s+check[\s-]*in(?:\s+(?:on|in|for)\s+(.+?))?\s*[?.!]*\s*$/i,
-  ]),
-  rule('what_is_stuck', [
-    /*
-     * ABOVE BOTH `who_is` AND THE COACHING LANE, and driving it is how that was found. "Who is
-     * waiting on me" begins with "who is", so the directory lane matched it first and answered a
-     * question about a handoff by looking somebody up. Unit tests did not catch it because each
-     * lane's own patterns were right - only the order between them was wrong, which is a thing
-     * only the assembled router can be asked about.
-     *
-     * It also sits above coaching, because "I'm stuck" and "what am I waiting on" want different
-     * answers - the first a step, the second a name and a number of days.
-     */
-    /\bwhat\s+(?:am\s+i|are\s+we)\s+waiting\s+on\b/i,
-    /\bwho\s+is\s+waiting\s+on\s+me\b/i,
-    /\bwhat'?s?\s+(?:blocked|stuck|held\s+up)\b/i,
-    /\bwhat\s+is\s+(?:blocked|stuck)\b/i,
-    /* "Who is blocked right now?" is about handoffs, not a person called "blocked right now" (B-135). */
-    /\bwho(?:'s|\s+is|\s+are)\s+(?:blocked|stuck|held\s+up|waiting)\b/i,
-  ]),
   rule('who_is', [
     /\bwho(?:'s| is)\s+(.+?)\s*\??$/i,
     /\bwho\s+does\s+(.+?)\s+report\s+to\s*\??$/i,
     /\bwho\s+reports\s+to\s+(.+?)\s*\??$/i,
-  ]),
-  /*
-   * LAST OF THE MATCHERS, ON PURPOSE. "How do we..." is the broadest shape here and would otherwise
-   * swallow questions the specific lanes own. Its own rules stay narrow for the same reason.
-   */
-  rule('how_am_i_doing', [
-    /* "How are things going for me" went nowhere. Found by declaring what this
-       capability owns and running it through the router — which is the registry
-       doing the one job it exists for. */
-    /\bhow\s+(?:are\s+)?things\s+going\s+for\s+me\b/i,
-    /*
-     * Above the recall lane, because "how am I doing" is not a question about what they said. Both
-     * shapes go here - the flat question and the stuck one - since the coach's answer to either is
-     * the same single step.
-     */
-    /\bhow\s+am\s+i\s+doing\b/i,
-    /\bi'?m\s+stuck\b/i,
-    /\bhow\s+do\s+i\s+get\s+better\b/i,
-    /\bwhat\s+should\s+i\s+(?:work on|focus on)\b/i,
-  ]),
-  rule('what_did_they_say', [
-    /*
-     * WHAT SOMEBODY ELSE SAID (week 17). Above `what_did_i_say`, which owns the first person; the
-     * name is refused the pronouns so "what did I say" and "what did we agree" never land here. The
-     * name is one or two words. It is answered only from what the asker may already read.
-     */
-    /\bwhat\s+(?:did|has|have|does)\s+(?!(?:i|we|you|they|he|she|it|the|our|my|everyone|everybody|anyone|anybody|people|someone|somebody)\b)([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*)?)\s+(?:say|said|tell|told|mention(?:ed)?|write|wrote|report(?:ed)?)\b/i,
-  ]),
-  rule('what_did_i_say', [
-    /*
-     * Above the commitment lane, because "what did I say about the vendor" is a question about the
-     * conversation and "what did I say I would do" is a question about commitments - and the second
-     * rule would take both if it went first.
-     */
-    /\bwhat\s+did\s+i\s+say\s+about\s+(.+)/i,
-    /\bdid\s+i\s+(?:mention|tell you about|say anything about)\s+(.+)/i,
-    /\bhave\s+we\s+(?:talked|spoken)\s+about\s+(.+)/i,
-    /\bremind\s+me\s+(?:what|about)\s+(.+)/i,
   ]),
   rule('what_did_i_commit_to', [
     /* Ordered above `what_am_i_on` because "what did I commit to" contains "what did I" and the
@@ -692,12 +490,25 @@ export const OPTIONS_THE_SHRUG_OFFERS: { key: Lane; label: string }[] = [
   { key: 'what_can_you_do', label: 'What can you help me with?' },
 ];
 
-export function whatICanDoWith(input: string): { line: string; options: { key: string; label: string }[] } {
+/**
+ * What a hello on WhatsApp is told about their check-ins, from their sessions for this period (grounds/the-session-for-a-day.ts, theirSessionsNow):
+ * "You have no check-in open right now, and I will message you here when the next one opens" was said to people whose session for the period was
+ * taking their words (Halden round 3, the thank-you and hello replies). `running` is the names of those check-ins; null when they were not read.
+ */
+export function aHelloOnWhatsApp(running: string[] | null): string {
+  if (running === null) return 'Hello. You can ask me something, or tell me about your work.';
+  if (!running.length) return `Hello. ${NOT_IN_A_RUNNING_CHECK_IN}, so there is nothing for you to answer. You can ask me something.`;
+  const named = running.map((l) => `“${l}”`);
+  const which = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
+  return `Hello. Your check-in ${which} ${named.length === 1 ? 'is' : 'are'} open to you for this period, so what you tell me about your work goes into ${named.length === 1 ? 'it' : 'the one it is about'}. You can also ask me something.`;
+}
+
+export function whatICanDoWith(input: string, running: string[] | null = null): { line: string; options: { key: string; label: string }[] } {
   const trimmed = (input ?? '').trim();
   /* A greeting is not a failed question (B-106). */
   if (/^\s*((hi|hello|hey|hiya|yo)(\s+there)?|good\s+(morning|afternoon|evening))\s*[.!]*\s*$/i.test(trimmed)) {
-    /* On WhatsApp this is only reached with nothing open, and the person is told so rather than only invited to ask (run 9). */
-    return { line: askedOnWhatsApp() ? 'Hello. You have no check-in open right now, and I will message you here when the next one opens. You can ask me something in the meantime.' : 'Hello. Ask me something, or pick one of these.', options: OPTIONS_THE_SHRUG_OFFERS.map((o) => ({ key: o.key as string, label: o.label })) };
+    /* On WhatsApp the person is told what is theirs to answer now, rather than only invited to ask (run 9). */
+    return { line: askedOnWhatsApp() ? aHelloOnWhatsApp(running) : 'Hello. Ask me something, or pick one of these.', options: OPTIONS_THE_SHRUG_OFFERS.map((o) => ({ key: o.key as string, label: o.label })) };
   }
   const short = trimmed.length <= 60 ? trimmed : `${trimmed.slice(0, 57)}…`;
   return {

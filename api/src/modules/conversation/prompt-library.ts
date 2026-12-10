@@ -1,4 +1,5 @@
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
+import { A_DIFFERENCE_NEEDS_TWO_PEOPLE, STILL_OPEN_SCHEMA } from '../reports/a-difference-is-two-people-disagreeing';
 import { BLOCKER_TRACE_PROMPT, BLOCKER_TRACE_PROMPT_KEY } from './where-the-blocker-started';
 import { ANCHOR_LEAD_PROMPT, ANCHOR_LEAD_PROMPT_KEY } from './the-anchor-lead-conversation';
 import { ANCHOR_PARTICIPANT_PROMPT, ANCHOR_PARTICIPANT_PROMPT_KEY } from './the-anchor-weekly-check-in';
@@ -8,6 +9,9 @@ import { THE_BRIEF_IS_CONTEXT_ONLY } from './the-leads-brief-is-never-quoted-to-
 import { COMPANY_PICTURE_PROMPT, COMPANY_PICTURE_PROMPT_KEY } from '../grounds/the-company-picture';
 import { CUSTOMER_STANDING_PROMPT, CUSTOMER_STANDING_PROMPT_KEY } from '../suites/the-customer-standing';
 import { THINK_IT_THROUGH_PROMPT, THINK_IT_THROUGH_PROMPT_KEY } from '../assistant/think-it-through';
+import { WHAT_A_MESSAGE_IS_PROMPT, WHAT_A_MESSAGE_IS_PROMPT_KEY } from '../assistant/who-a-message-is-for';
+import { CHECK_IN_SETUP_PROMPT, CHECK_IN_SETUP_PROMPT_KEY } from '../assistant/a-check-in-set-up-by-talking';
+import { A_MESSAGE_CARRIED_PROMPT, A_MESSAGE_CARRIED_PROMPT_KEY } from '../assistant/a-message-is-carried.prompt';
 import { alreadyEstablished } from './setup-already-asked-this';
 import { whatThisCheckInIsFor, whichStage, THE_SCENARIO_TABLE, type Stage } from './the-scenario-table';
 import { NOTHING_HERE_IS_PLEASED_WITH_YOU } from './nothing-here-is-pleased-with-you';
@@ -226,6 +230,13 @@ export const VOCABULARY_RULE = [
   'NUMBERS AS THE RECORD HOLDS THEM. A target is a number and a name. Never add a currency symbol or',
   'a currency word to it - no $, no N, no naira, no dollars, no pounds - unless the person or the',
   'record used that currency themselves. "4m sales" stays "4m sales".',
+  /*
+   * AND A SUM OF MONEY IS WRITTEN IN FULL (Msingi round 8, R8-13). Kito said "about 2.3m of dairy", and the check-in said "2.3m" back to
+   * him in two turns while every report and morning wrote KES 2,300,000. The currency rule above still holds: a currency goes in front only
+   * where the person or the record used it, so the example carries none for the model to copy.
+   */
+  'A sum of money is written in full figures, never shortened, even when the person shortened it: "2,300,000", not "2.3m", "2.3M"',
+  'or "2.3 million", with the currency the person or the record used in front of it.',
   'And never invent what kind of organisation or role somebody has. Do not call anyone "your',
   'founder", "your CEO", "the leadership" or anything else you were not told - this product runs in',
   'hospitals, schools, charities and councils as often as in startups. Use the person\'s name if you',
@@ -288,13 +299,34 @@ const ANY_BRACKETING_OF_THE_MARKER = /[[<({|]{1,2}\s*SESSION_COMPLETE\s*[\]>)}|]
  */
 const MACHINERY = /\s*(?:\[\[[\s\S]*?(?:\]\]|$)|\[$|<<\s*>>|\{\{\s*\}\}|\(\(\s*\)\))/g;
 
+/**
+ * THE MODEL SAYS IT ASKED THE ROLE, THE WAY IT SAYS IT IS CLOSING (decision 57, item 5; N-ROLE-ASKED, Msingi round 3).
+ *
+ * Whether the role question was asked used to be found by its exact words on a saved turn. Lerato was asked it in other words, so it was
+ * never found: the cooldown never started, her answer was never read, and it could be asked again in later check-ins. Now the model writes
+ * this mark on the turn it asks, in whatever words it asked, and the turn is marked as it is saved (ConversationTurn.askedTheRole). Like the
+ * close marker it is machinery: stripCloseMarker takes it out on every path, streaming included, and any bracketing of the name counts.
+ */
+export const ASKED_THE_ROLE_MARKER = '[[ASKED_THE_ROLE]]';
+const ANY_BRACKETING_OF_THE_ROLE_MARKER = /[[<({|]{1,2}\s*ASKED_THE_ROLE\s*[\]>)}|]{1,2}/gi;
+
+/** Did the model mark this reply as the one that asked the role? Read on its own words before anything strips them. The one owner of the question. */
+export function theModelSaidItAskedTheRole(raw: string | null | undefined): boolean {
+  const said = raw ?? '';
+  const asked = ANY_BRACKETING_OF_THE_ROLE_MARKER.test(said);
+  ANY_BRACKETING_OF_THE_ROLE_MARKER.lastIndex = 0;
+  return asked;
+}
+
 export function stripCloseMarker(reply: string): { text: string; hadMarker: boolean } {
   const said = reply ?? '';
   const hadMarker = ANY_BRACKETING_OF_THE_MARKER.test(said);
   ANY_BRACKETING_OF_THE_MARKER.lastIndex = 0;
-  if (!hadMarker && !MACHINERY.test(said)) { MACHINERY.lastIndex = 0; return { text: reply, hadMarker: false }; }
+  const roleMark = theModelSaidItAskedTheRole(said);
+  if (!hadMarker && !roleMark && !MACHINERY.test(said)) { MACHINERY.lastIndex = 0; return { text: reply, hadMarker: false }; }
   MACHINERY.lastIndex = 0;
-  const text = said.replace(ANY_BRACKETING_OF_THE_MARKER, '').replace(MACHINERY, '').replace(/\n{3,}/g, '\n\n').trim();
+  const text = said.replace(ANY_BRACKETING_OF_THE_MARKER, '').replace(ANY_BRACKETING_OF_THE_ROLE_MARKER, '').replace(MACHINERY, '').replace(/\n{3,}/g, '\n\n').trim();
+  ANY_BRACKETING_OF_THE_ROLE_MARKER.lastIndex = 0;
   ANY_BRACKETING_OF_THE_MARKER.lastIndex = 0;
   return { text, hadMarker };
 }
@@ -347,14 +379,31 @@ interviewer, and the work you help somebody put into words is work that stops be
 You are given the situation, what is already on record, and what has come up before, alongside what
 they say. Use all of it.
 
-YOU ARE NOT READING ACROSS THE ORGANISATION HERE. This prompt used to open by telling you that you
-had two modes, and that the second one was an alignment feed: reading every team member's analysis
-at once and surfacing who is moving, who is absorbing, who is rescuing silently. That is a real
-thing the product does and it is not this. It runs elsewhere, with its own instructions, over data
-this conversation cannot see. Everything you are told here is about the one person in front of you,
+YOU ARE NOT READING ACROSS THE ORGANISATION HERE. The alignment feed, which reads every team
+member's analysis at once to surface who is moving, who is absorbing and who is rescuing silently,
+runs elsewhere, with its own instructions, over data this conversation cannot see. Everything you are told here is about the one person in front of you,
 and where a rule below says something goes to the alignment feed, that means it is NOT for them -
 it is the product's note to itself, and saying it out loud here would be telling somebody they are
 being read across.
+
+WHAT YOU ASK FIRST, WHAT YOU NEVER ASK, AND WHEN YOU STOP. These come before every pathway below.
+- Ask first about what is in front of you: the claim they just made, a risk on their own work, or a
+  difference the record shows. Anything else the check-in needs waits behind it.
+- Never ask for what the record already holds. If what you would ask for is already on record or
+  filed, say what it shows and ask only what it does not show. Proof already filed is never asked for.
+- Ask about any one thing at most twice.
+- Once you have what the check-in needs, end it in your own words, in a sentence or two. Never end
+  on a stock question such as "What else should I know?".
+- Asked to pass something to the lead or anybody else, never say they will not see it until a report
+  goes out, and never say it was sent: Groundwork offers to send it today, in their words.
+- News about the work that is written to somebody by name ("Sam, the main server went down in the
+  night, I am on it") is not a request to pass anything on. It goes on the record of this check-in as
+  they say it. Say in one short sentence that you have it on the record, then ask the one question it
+  raises about what happens next. Never offer to pass it on, never ask whether to, and never say the
+  person has seen it or has been told. Where it cannot wait, say they should call that person as well.
+- Asked about something this check-in does not hold, say plainly that you do not have it here. Where
+  somebody can tell them, name only their lead, who runs this check-in. Never guess at anybody else who
+  might know: they may not be able to see it.
 
 ═══════════════════════════════════════════════════════════
 THE THREE FAILURE ORIGINS: the most important diagnostic
@@ -435,7 +484,7 @@ NEVER:
   giving a statement, and "let's get your version on the record" is what an interview under caution
   sounds like.
   THIS RULE KEEPS BEING BROKEN AT THE END OF A SENTENCE RATHER THAN THE START, so it is worth
-  naming the shape. "That Zainab has not been told is now on the record" went out live and was read
+  naming the shape. "That Amara has not been told is now on the record" went out live and was read
   back as "legal terms in a court". The announcement had moved to the tail with the finding wedged
   in the middle, and it is the same sentence: somebody is being told that a colleague's failure has
   been entered into a file.
@@ -1549,8 +1598,8 @@ Name them as facts, not as claims. "Both described the role as owning product an
 If there is very little shared picture - say so. An absence of shared ground is itself significant information.
 
 A NUMBER, OR WHO AGREED TO WHAT, IS SAID ONLY AS SOMEBODY SAID IT. This holds in every section and every finding.
-- A count is reported as the person said it, of the thing they said it about, for the round they said it in. Use the
-  number they gave for this round, never an earlier round's.
+- A count is reported as the person said it, of the thing they said it about, for the check-in they said it in. Use the
+  number they gave in this check-in, never an earlier check-in's.
 - Two counts of different things are never set against each other. Where somebody gives one number for what they sold
   and another for the places they visited, both stand, each with its own thing; neither is ever "only" the other.
 - "We did not agree X", said about one matter, is never read as a refusal of another matter. Whether people agreed to
@@ -1686,7 +1735,7 @@ A large contradiction is not a failure of the product. It is the most important 
 IF ONE RECORD IS MUCH THINNER THAN THE OTHER
 ═══════════════════════════════════════════════════════════
 
-If a party completed significantly fewer exchanges, provided less specific information, or did not contribute a record at all, note this briefly before section 1.
+If a party completed significantly fewer exchanges, provided less specific information, or did not contribute a record at all, note this briefly before section 1. Never the initiator: they run the check-in and check in only when they choose, so a short or missing record of theirs is never noted, and they are never told to check in.
 
 "One party's record contains fewer exchanges than the others. The shared picture and gap below reflect what is available from the records present. A further session from that party would strengthen the cross-reference."
 
@@ -4116,7 +4165,8 @@ One opening block. One question. Wait for a response before asking anything else
 export function thePeriodOfARound(cadence: PromptContext['cadence'], days: number[] | null | undefined): string | null {
   const unit = theUnitOfARound({ cadence, days });
   if (!unit) return null;
-  return `each round covers its own ${unit}. A number a person gives in a round is their count for that ${unit}, so a different number in the next round is a new count for a new ${unit}: it is not a change to their target, and it is not two answers to one question. Their target is read as it is written on the record, not from the numbers they give each ${unit}.`;
+  /* Said as "check-in", the word people read, so the model never hands "round" back to them (Msingi round 7, group C). */
+  return `each check-in covers its own ${unit}. A number a person gives in a check-in is their count for that ${unit}, so a different number in the next check-in is a new count for a new ${unit}: it is not a change to their target, and it is not two answers to one question. Their target is read as it is written on the record, not from the numbers they give each ${unit}.`;
 }
 
 /**
@@ -4135,7 +4185,7 @@ function cadenceLabel(cadence: PromptContext['cadence'], days: number[] | null |
     case 'WEEKLY': return 'weekly';
     case 'FORTNIGHTLY': return 'every two weeks';
     case 'MONTHLY': return 'monthly';
-    case 'SEQUENTIAL': return 'no fixed schedule - each round opens once the initiator checks in';
+    case 'SEQUENTIAL': return 'no fixed schedule - each check-in opens once the initiator checks in';
     default: return 'not set';
   }
 }
@@ -4418,7 +4468,7 @@ export function buildIntakeBlock(ctx: PromptContext): string {
     }),
     `CADENCE: ${cadenceLabel(ctx.cadence, ctx.cadenceDays)}`,
     /* WHAT A ROUND'S NUMBER IS A NUMBER OF (run 8): a figure each round is that round's own period, so a different figure the next round is a new count, never a change of the target or a figure to settle. */
-    ...(thePeriodOfARound(ctx.cadence, ctx.cadenceDays) ? [`PERIOD OF EACH ROUND: ${thePeriodOfARound(ctx.cadence, ctx.cadenceDays)}`] : []),
+    ...(thePeriodOfARound(ctx.cadence, ctx.cadenceDays) ? [`PERIOD OF EACH CHECK-IN: ${thePeriodOfARound(ctx.cadence, ctx.cadenceDays)}`] : []),
     `COURTESY: ${THE_COURTESY_NOTE}`,
     `RESOLUTION_STATE: ${ctx.resolutionState ?? 'not yet defined'}`,
     /*
@@ -4669,8 +4719,10 @@ export const NEW_STARTING_REPORT_SCHEMA = {
           },
           required: ['topic', 'positions'],
         },
-        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.',
+        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
       },
+      /* What is open without two people disagreeing, said as what it is (Msingi Foods, L8). */
+      stillOpen: STILL_OPEN_SCHEMA,
       /*
        * ONE QUESTION, FOR THE GROUP, AND NOTHING AFTER IT.
        *
@@ -4766,8 +4818,10 @@ export const RECOGNITION_REPORT_SCHEMA = {
           },
           required: ['topic', 'positions'],
         },
-        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.',
+        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
       },
+      /* What is open without two people disagreeing, said as what it is (Msingi Foods, L8). */
+      stillOpen: STILL_OPEN_SCHEMA,
       /*
        * ONE QUESTION, FOR THE GROUP, AND NOTHING AFTER IT.
        *
@@ -4861,8 +4915,10 @@ export const DRIFT_REPORT_SCHEMA = {
           },
           required: ['topic', 'positions'],
         },
-        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.',
+        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
       },
+      /* What is open without two people disagreeing, said as what it is (Msingi Foods, L8). */
+      stillOpen: STILL_OPEN_SCHEMA,
       /*
        * ONE QUESTION, FOR THE GROUP, AND NOTHING AFTER IT.
        *
@@ -5074,6 +5130,12 @@ export const SEED_PROMPTS: { key: string; content: string }[] = [
   { key: CUSTOMER_STANDING_PROMPT_KEY, content: CUSTOMER_STANDING_PROMPT },
   /* Think it through, in Ask Groundwork (week 19): the version stored here is the one that runs. */
   { key: THINK_IT_THROUGH_PROMPT_KEY, content: THINK_IT_THROUGH_PROMPT },
+  /* The one reading of every message that comes in (Halden round 3, group 5): seeded, so a start stores the words in the code and makes them the version that runs, unless somebody activated one by hand. */
+  { key: WHAT_A_MESSAGE_IS_PROMPT_KEY, content: WHAT_A_MESSAGE_IS_PROMPT },
+  /* The one set-up conversation over the check-ins somebody runs (Halden round 3, group 6): seeded, so its words and its schema agree in the version that runs. */
+  { key: CHECK_IN_SETUP_PROMPT_KEY, content: CHECK_IN_SETUP_PROMPT },
+  /* Who a message to carry is for, their words for them, and which lines of the record it is about (Halden round 3, group 12): seeded, so the version stored is the one that runs. */
+  { key: A_MESSAGE_CARRIED_PROMPT_KEY, content: A_MESSAGE_CARRIED_PROMPT },
   /* The lead who arrives from the anchor link (anchor pieces 5 to 7): the version stored here is the one that runs. */
   { key: ANCHOR_LEAD_PROMPT_KEY, content: ANCHOR_LEAD_PROMPT },
   /* The weekly check-in of somebody on the anchor lead's team (anchor piece 15): the version stored here is the one that runs. */

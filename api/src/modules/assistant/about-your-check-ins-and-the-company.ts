@@ -7,6 +7,7 @@ import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { whoCanReadWhatYouSay } from '../grounds/who-may-read-this-check-in';
 import { whatSomeoneWhoDoesNotRunItReads } from '../grounds/what-someone-who-does-not-run-it-reads';
 import { readTheCompanyPage, NOT_YOUR_COMPANY } from '../grounds/company.service';
+import { keptInTheApp, mayBeRead } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
 
 /**
  * THE QUESTIONS ASK ITSELF SUGGESTS (requests 179 and 180 item 1, 7 October 2026).
@@ -22,6 +23,8 @@ import { readTheCompanyPage, NOT_YOUR_COMPANY } from '../grounds/company.service
 const inWords = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 async function theirCheckIns(prisma: any, organizationId: string, userId: string) {
+  /* On WhatsApp, never a check-in its lead keeps in the app (decision 82, item 7): Ask now reads this with every question (Halden round 3, group 5). */
+  const kept = await keptInTheApp(prisma, organizationId).catch(() => new Set<string>(['*']));
   const grounds: any[] = await prisma.ground.findMany({
     where: { organizationId, status: { notIn: [...A_GROUND_IS_OVER, 'AWAITING_APPROVAL'] as any }, OR: [{ initiatorId: userId }, { participants: { some: { userId } } }] },
     select: { id: true, label: true, initiatorId: true, brief: true, toldToParticipants: true, scenario: true, peersVisibleToEachOther: true, organization: { select: { name: true } }, initiator: { select: { firstName: true } } },
@@ -34,7 +37,7 @@ async function theirCheckIns(prisma: any, organizationId: string, userId: string
       ? ((await prisma.groundParticipant?.findMany?.({ where: { userId, awaitingSeat: true, groundId: { in: [...held] } }, select: { groundId: true } })?.catch?.(() => [])) ?? []).map((r: any) => r.groundId)
       : [],
   );
-  return grounds.filter((g) => !held.has(g.id) || noSeat.has(g.id)).map((g) => ({ ...g, noSeatYet: noSeat.has(g.id) }));
+  return grounds.filter((g) => mayBeRead(kept, g.id) && (!held.has(g.id) || noSeat.has(g.id))).map((g) => ({ ...g, noSeatYet: noSeat.has(g.id) }));
 }
 
 /** Said of a check-in the person is in but holds no seat for yet. No part of the check-in itself is told. */
@@ -96,7 +99,8 @@ export async function whatMyCheckInIsFor(prisma: any, organizationId: string, us
   const mine = await theirCheckIns(prisma, organizationId, userId);
   if (!mine.length) return none;
   /* "Zawadi's first weeks" is "your first weeks" to Zawadi here too, as on her check-in page (6ae83da4): only the possessive of her own first name. */
-  const myFirstName: string | null = (await prisma.user?.findUnique?.({ where: { id: userId }, select: { firstName: true } })?.catch?.(() => null))?.firstName ?? null;
+  const meHere: { firstName?: string | null; lastName?: string | null } | null = (await prisma.user?.findUnique?.({ where: { id: userId }, select: { firstName: true, lastName: true } })?.catch?.(() => null)) ?? null;
+  const myFirstName: string | null = meHere?.firstName ?? null;
   const goals = new Map<string, string[]>();
   for (const g of mine.slice(0, 3)) if (!g.noSeatYet && theTeamsGoals) goals.set(g.id, await theTeamsGoals(g.id).catch(() => [] as string[]));
   const lines = mine.slice(0, 3).map((g: any) => {
@@ -105,7 +109,7 @@ export async function whatMyCheckInIsFor(prisma: any, organizationId: string, us
     const leads = (g.initiator?.firstName ?? '').trim();
     /* What the lead wrote is the lead's; a person taking part is told what the product wrote for them. */
     /* What somebody who does not run it reads is the one rule every route serves (what-someone-who-does-not-run-it-reads.ts), so Ask says what their check-in page says. */
-    const forWhat = ((runsIt ? theBriefAsTheLeadReadsIt(g.brief) : theirOwnFirstNameAsYour(whatSomeoneWhoDoesNotRunItReads(g), myFirstName)) ?? '').trim();
+    const forWhat = ((runsIt ? theBriefAsTheLeadReadsIt(g.brief) : theirOwnFirstNameAsYour(whatSomeoneWhoDoesNotRunItReads(g, meHere), myFirstName)) ?? '').trim();
     const what = forWhat ? `This is what "${g.label}" is for. ${forWhat.replace(/[.!?]*$/, '.')}` : `"${g.label}" has no description of what it is for yet.`;
     const aims = (goals.get(g.id) ?? []).map((n) => String(n ?? '').trim().replace(/[.!?\s]*$/, '.')).filter((n) => n.length > 1);
     const aimingFor = aims.length ? ` ${aims.length === 1 ? 'The team’s goal now, as your board shows it, is this.' : 'The team’s goals now, as your board shows them, are these.'} ${aims.join(' ')}` : '';

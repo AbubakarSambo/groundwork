@@ -53,10 +53,18 @@ export interface Need {
   /** Whose organisation it belongs to, so "Choose an organisation" can count each one's. */
   organizationId: string;
   /**
-   * Set when this item is also on the check-in's own board, under "What needs you in this check-in" (request 122).
-   * The board page draws Today's items for its check-in, so it leaves these out rather than say each one twice.
+   * What the lead presses on the check-in's board for this item, as the board serves it to her: a decision's "Yes" and "No",
+   * or the one named button to where it is settled (request 112 b). The board draws Today's items for its own check-in
+   * (R7-4), so this is how a decision keeps its buttons there. Only on an item from a check-in the reader runs.
    */
-  onTheBoardToo?: true;
+  boardAction?: unknown;
+  /**
+   * Where a decision from the board's own rows comes from, in the prototype's words, said after its why on the board: "You", "This comes
+   * from Amani Wekesa.", "This comes from a blocker that keeps coming back." or "Decision needed" (second board review, wording).
+   */
+  from?: string;
+  /** Set on an item that is one of the risk store's risks, so the lead's weekly letter, which reads this list, says it under what is at risk (R7-8). */
+  aRisk?: true;
   /**
    * MISSED CHECK-INS, told to the person first (decision 136). Only on the person's own item about their own missed check-ins: the check-in where
    * the reason they give is kept, and the reason they already gave. Never on anybody else's Today.
@@ -64,6 +72,8 @@ export interface Need {
   missedReason?: { checkInId: string; given: string | null };
   /** The check-in this item belongs to, in its own words (request 152, 2), so a reader in several can see which one. Empty where the item is not about one check-in. */
   checkInLabel?: string;
+  /** The ids of the records it is about (a wait, a promise, a risk's item, a request, a fee note), so Today says each thing once (what-needs-you-said-once.ts). */
+  about?: string[];
 }
 
 export interface ComingUp {

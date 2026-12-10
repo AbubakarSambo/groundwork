@@ -28,22 +28,23 @@ describe('a correction said in Ask is checked against what they wrote', () => {
 });
 
 describe('a change said in Ask is put on record next to what it changes (Aisha, polish round 1)', () => {
-  const { aChangeOfTheirs, theChangePutOnRecord, whatTheyMean: mean } = require('./a-correction-said-in-ask');
+  const { theChangePutOnRecord, whatTheyMean: mean } = require('./a-correction-said-in-ask');
   const theirs = [
     { text: 'I will reach out to Jamii Clinics for the signed engagement letter on Tuesday.', at: new Date('2026-10-14T09:00:00+03:00'), label: 'Fee notes', checkInId: 'c1', participantId: 'p1' },
     { text: 'Fee note FN-007 is paid.', at: new Date('2026-10-13T09:00:00+03:00'), label: 'Fee notes', checkInId: 'c0', participantId: 'p1' },
   ];
   it('a statement about a line of theirs is their update, and says where it went', () => {
     const said = "I actually don't need to reach out to Jamii Clinics for the letter, the partner has it.";
-    expect(aChangeOfTheirs(said)).toBe(true);
     const found = mean(said, theirs, 2);
     expect(found).toMatchObject({ checkInId: 'c1', participantId: 'p1' });
     /* Changed 26 October 2026 (polish round 3): nothing said in Ask is written to the record; Ask shows the line and says how to add the change. */
     expect(theChangePutOnRecord(found, said)).toBe('I checked. On Wednesday 14 October, in “Fee notes”, you wrote: “I will reach out to Jamii Clinics for the signed engagement letter on Tuesday.” What you have just told me is not on your record yet. To put it there, press Add something on your check-in, or say it in your next check-in.');
   });
-  it('a question, or a few words, is never taken for an update', () => {
-    expect(aChangeOfTheirs('Is FN-007 paid?')).toBe(false);
-    expect(aChangeOfTheirs('Jamii Clinics')).toBe(false);
+  /* Changed 30 November 2026 (Halden round 2, change A): the model reads whether it is an update, not a count of four words; Ask shows the line only for what it read as an update. */
+  it('whether it is an update is the model\'s reading, not a count of words', () => {
+    const ask = require('fs').readFileSync(require('path').join(__dirname, 'assistant.service.ts'), 'utf8');
+    expect(ask).toContain("understood?.kind === 'update' && !askedOnWhatsApp()) {");
+    expect(require('./a-correction-said-in-ask').aChangeOfTheirs).toBeUndefined();
   });
   it('one shared word is not enough to say which line they mean', () => {
     expect(mean('The partner has the letter now.', theirs, 2)).toBeNull();

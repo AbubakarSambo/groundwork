@@ -1,4 +1,7 @@
-import { nothingYet, withThisTurn, whatIsMissing, theGapWorthRaising, whatToAskAbout, type Claim, type WhatWeHave } from './what-we-have-so-far';
+import { nothingYet, withThisTurn, whatIsMissing, theGapWorthRaising, theHoleToAskAbout, type Claim, type WhatWeHave } from './what-we-have-so-far';
+
+/* The words the turn is told; theHoleToAskAbout also hands back the hole, so the ask can be counted (M23). */
+const whatToAskAbout = (s: WhatWeHave | null | undefined) => theHoleToAskAbout(s)?.text ?? '';
 
 const claim = (c: Partial<Claim> & { id: string; kind: Claim['kind']; said: string }): Claim =>
   ({ session: 1, ...c } as Claim);

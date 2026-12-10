@@ -2,7 +2,9 @@ import { anOrganisationForAnExecutive } from '../outstanding/an-organisation-for
 import { readAnAnswerAsAPersonWould } from '../team-loop/a-mind-that-reads-meaning';
 import { askGroundwork, textOf } from './request-92-harness';
 import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
-import { forSomeoneWithNoScreen, NOT_FOUND_IN_WHAT_YOU_SENT, NOT_SURE_WHAT_YOU_MEAN, NO_SCREEN_PROMPT } from './a-reply-for-someone-with-no-screen';
+import { forSomeoneWithNoScreen, NOT_SURE_WHAT_YOU_MEAN, NO_SCREEN_PROMPT } from './a-reply-for-someone-with-no-screen';
+import { COULD_NOT_ANSWER_JUST_NOW } from './a-question-is-answered-from-the-documents';
+import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
 
 /**
  * EBELE ROUND 1, GROUPS A AND B (issues I-01, I-02 and I-07). Everything a person reads is printed.
@@ -15,9 +17,13 @@ const NOW = new Date('2026-11-10T09:00:00Z');
 const ORG = 'org-a';
 const GROUNDS = [{ id: 'g1', label: 'Sales team, Q3', initiatorId: 'lead-1', organizationId: 'org-a', participants: [] } as any];
 
-/** The model as a person would read: who is named as the one who acts for her, and whether a reply is a yes. */
+/**
+ * The model as a person would read: who is named as the one who acts for her, and whether a reply is a yes.
+ * CHANGED 1 December 2026 (Halden round 3, group 5): what they mean is now part of the one reading of the message (what_the_message_is, `means`),
+ * so this stand-in for the old second reading is handed that reading's question through theOneReadingAsTheOldFakeMeantIt.
+ */
 function theModelAsAPersonWould() {
-  return {
+  return theOneReadingAsTheOldFakeMeantIt({
     respond: async () => { throw new Error('the model is off for the plain answers in this test'); },
     extract: async (_system: string, history: { content: string }[], schema: { name: string }) => {
       const said = history[history.length - 1].content;
@@ -31,7 +37,7 @@ function theModelAsAPersonWould() {
       }
       return null;
     },
-  };
+  });
 }
 
 const ASSISTANT_SAID: string[] = [
@@ -111,11 +117,18 @@ describe('on a phone chat, Ask never sends anyone to a screen', () => {
     console.log(`SHE SAYS "${said}" ON WHATSAPP AND READS\n${text}`);
     expect(text).not.toMatch(BANNED);
     expect(text).not.toContain('\n- ');
-    expect([NOT_SURE_WHAT_YOU_MEAN, NOT_FOUND_IN_WHAT_YOU_SENT]).toContain(text);
+    /* A question with the model off was told "I could not find that in what you have sent me", which was untrue: it was not looked for. Now it is
+       told plainly the answer could not be worked out just now (change B). */
+    expect([NOT_SURE_WHAT_YOU_MEAN, COULD_NOT_ANSWER_JUST_NOW]).toContain(text);
   });
 
-  it('where the model can be asked, it writes the reply from what was said, and the same web question is still the web answer', async () => {
-    const said = 'Hello, I got your email. Is this you?';
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): a question now always reaches Ask's one road, which reads where the person stands (their next
+   * check-in) as well as the record, so "Is this you?" is answered from there and no longer reaches the shrug this test is about. The words that
+   * reach the shrug are now ones that ask nothing.
+   */
+  it('where the model can be asked, it writes the reply from what was said, and the same web words are still the web answer', async () => {
+    const said = 'Hello, I got your email. This is Ebele from the Abuja office.';
     const respond = jest.fn(async (..._a: any[]) => 'Yes, this is me. I am your Groundwork assistant, and I put your work together from what you forward to me. What would you like to send me first?');
     const { service } = askGroundwork({ grounds: GROUNDS, engine: { respond, extract: async () => null } });
     const onThePhone: any = await service.respondOnWhatsApp(ORG, 'p1', said);

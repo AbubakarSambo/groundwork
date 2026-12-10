@@ -72,7 +72,7 @@ export const THE_REMINDERS_IN_SIMPLER_WORDS: Record<string, string> = {
 export const THE_REMINDERS_IN_OUR_OWN_WORDS: Record<string, string> = {
   'checkin-open': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}, and you can answer right here. Reply START to begin.`,
   'checkin-catch-up': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}, and you can answer right here. Reply START to begin.`,
-  'closes-soon': `Hi {{1}}, your check-in for {{2}} closes in an hour, at {{3}}. ${A_CHECK_IN_TAKES} now means your view is part of this round.`,
+  'closes-soon': `Hi {{1}}, your check-in for {{2}} closes in an hour, at {{3}}. ${A_CHECK_IN_TAKES} now means your view is part of this check-in.`,
   'your-view-matters': `Hi {{1}}, your check-in for {{2}} is still waiting. Your answers help {{3}} understand what's in your way, and where they can help. It takes ${ABOUT_HOW_LONG}, and you can answer here.`,
 };
 

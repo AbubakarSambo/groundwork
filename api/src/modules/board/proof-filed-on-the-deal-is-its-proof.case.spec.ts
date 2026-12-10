@@ -33,7 +33,7 @@ const lines = [
   { id: 'l2', participantId: KEVIN, type: 'PROGRESS', text: 'Savannah Cafe is a go! Jane said yes to 6 units.', createdAt: new Date('2026-10-14T11:03:56.408Z'), checkInId: 'c3', anchoredDocumentId: null },
 ];
 const evidence = [
-  { id: 'd111faf2', groundId: GROUND, documentId: 'e497a2f1', participantId: KEVIN, workItemId: SAVANNAH, itemName: 'Savannah Cafe', readAs: 'A payment', countsAsProof: true, shows: 'RBT7Y3KQ2P Confirmed.', createdAt: new Date('2026-10-16T11:01:16.452Z') },
+  { id: 'd111faf2', groundId: GROUND, documentId: 'e497a2f1', participantId: KEVIN, workItemId: SAVANNAH, itemName: 'Savannah Cafe', readAs: 'A payment', countsAs: 'A payment', countsAsProof: true, shows: 'RBT7Y3KQ2P Confirmed.', createdAt: new Date('2026-10-16T11:01:16.452Z') },
 ];
 
 const prismaWith = (filed: any[]) => ({

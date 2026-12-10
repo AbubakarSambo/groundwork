@@ -70,7 +70,8 @@ describe('item 17: the week counts the check-ins made', () => {
     expect([w.checkInsMade, w.checkInsDue]).toEqual([13, 15]);
     expect(w.missedBy).toEqual([{ name: 'Joseph', missed: 2, of: 5 }]);
     const letter = theLeadsLetter([{ ...w, toDo: THE_REPORTS_TO_DO }])!;
-    expect(letter.lines[1]).toBe('This week, 13 of the 15 check-ins were made. Joseph missed two of five. Four people said what they will do next. Five things people said they would do were done. People are still waiting on 25 things.');
+    /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+    expect(letter.lines[1]).toBe('Joseph missed two of five check-ins this week.');
     expect(letter.lines.join(' ')).not.toContain('all four people checked in');
   });
 });
@@ -90,8 +91,8 @@ describe('item 19: the letter says one decision once', () => {
     expect(all.match(/KES 4,500/g)).toHaveLength(1);
     expect(letter.lines).toEqual([
       'Your team is starting to move.',
-      'This week, 13 of the 15 check-ins were made. Joseph missed two of five. Four people said what they will do next. Five things people said they would do were done. People are still waiting on 25 things.',
-      'Here is what I would do this week.',
+      'Joseph missed two of five check-ins this week.',
+      'Here is what needs you this week.',
       'Sort out a decision on the KES 4,500 price for Juja Hardware. Joseph Kariuki is waiting on you for it.',
     ]);
     expect(all).not.toMatch(/Not backed|could have messaged/);
@@ -113,7 +114,8 @@ describe('with Release 1\'s switch off for the organisation, the letter reads as
     const w = await theWeekOf(theRecord(false), G, NOW);
     expect(w.releaseOne).toBeUndefined();
     const letter = theLeadsLetter([{ ...w, toDo: THE_REPORTS_TO_DO }])!;
-    expect(letter.lines[1]).toBe('This week, 13 of the 15 check-ins were made. Joseph missed two of five. Four people said what they will do next. Five things people said they would do were done. People are still waiting on 25 things.');
+    /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+    expect(letter.lines[1]).toBe('Joseph missed two of five check-ins this week.');
     /* Changed 3 November (Hafsah, F2: silence is never a finding): "Not backed: no attempt to unblock mentioned" is gone everywhere, switch on or off. */
     expect(letter.lines.join('\n')).not.toMatch(/Not backed|could have messaged/);
   });

@@ -214,6 +214,8 @@ describe('"That\'s all." after a real answer is never told it is not enough', ()
   it('the "not enough" sentence is used only when nothing was said, and otherwise the conversation carries on as before', () => {
     const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
     expect(src).toMatch(/if \(nothingRealWasSaid\(theirTurns\.length \? theirTurns : \[message\]\)\)/);
-    expect(src).toMatch(/if \(!sessionComplete && !leavingEarlyHandled && isADeadEnd\(/);
+    /* Changed in the Halden round 3, group 12 review: the check after the close is "a turn they can answer" (nobody-is-left-looking-at-a-paragraph),
+       which holds isADeadEnd and an empty turn too, since a guard can now leave a turn empty; the early leaver is still never reached by it. */
+    expect(src).toMatch(/if \(!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer\(/);
   });
 });

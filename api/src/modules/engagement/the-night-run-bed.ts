@@ -109,3 +109,19 @@ export async function theNightRunsDatabaseWithRecords(g: AGroundOfTheRun, opts: 
   db.personRecord = table;
   return db;
 }
+
+/**
+ * AND WHERE THE COACHING WAS SEEN NOT TO WORK. Since Halden round 3, group 14, a coaching line is given only once the thing is a pattern
+ * (two different check-ins), so in this run Joseph is coached on Wednesday 14 October and Aisha on Monday 19 October, and no check-in
+ * before Tuesday's morning shows whether it worked. The morning's "Your team:" part is about the people Groundwork could not move, so the
+ * tests of that part mark each open coaching on proof as followed up and unchanged, as the next rebuild would after one more claim with
+ * nothing on file. Everything else in the record is as the run kept it.
+ */
+export function whereTheCoachingWasSeenNotToWork<T extends { personRecord: any }>(db: T): T {
+  for (const row of db.personRecord.rows ?? []) {
+    row.coaching = (row.coaching ?? []).map((c: any) => (c.about === 'proof' && !c.done && !c.outcome
+      ? { ...c, since: { good: 0, of: 1, sessions: [c.afterSession + 1] }, outcome: 'the same' }
+      : c));
+  }
+  return db;
+}

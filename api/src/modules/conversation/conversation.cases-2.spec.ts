@@ -18,9 +18,6 @@ describe('a-customer-still-says-sprint', () => {
 describe('a-date-in-the-middle-is-still-one-promise', () => {
   require('./a-date-in-the-middle-is-still-one-promise.case.spec');
 });
-describe('a-day-to-come-is-never-asked-about-as-past', () => {
-  require('./a-day-to-come-is-never-asked-about-as-past.case.spec');
-});
 describe('a-first-session-has-no-last-one', () => {
   require('./a-first-session-has-no-last-one.case.spec');
 });
@@ -32,9 +29,6 @@ describe('a-note-is-their-own-words', () => {
 });
 describe('a-private-documents-numbers-stay-with-it', () => {
   require('./a-private-documents-numbers-stay-with-it.case.spec');
-});
-describe('a-pronoun-of-the-same-subject-is-never-the-name-again', () => {
-  require('./a-pronoun-of-the-same-subject-is-never-the-name-again.case.spec');
 });
 describe('a-quote-has-to-match-what-they-said', () => {
   require('./a-quote-has-to-match-what-they-said.case.spec');

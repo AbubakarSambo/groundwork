@@ -89,8 +89,12 @@ describe('the Blockers tile, with three waits from an earlier session still open
   it('Ada, who runs it, reads that three earlier waits are still open', async () => {
     expect(await theTileAs('u-ada')).toEqual({ value: '2 worries', sub: READS });
   });
-  it('an admin outside the check-in reads the same, with Ada named', async () => {
-    expect((await theTileAs('u-grace', 'ADMIN')).sub).toBe(READS.replace('You said,', 'Ada Nwosu said,'));
+  /* Changed 6 December (second review, group D item 1): Hafsah's decision of 22 November, an admin outside the check-in reads no member's
+     exact words, so Grace reads the same waits without Ada's line. */
+  it('an admin outside the check-in reads the same waits, without Ada\'s words', async () => {
+    const sub = (await theTileAs('u-grace', 'ADMIN')).sub;
+    /* And with no note on why Ada's words are not there (6 December: no privacy notes on a screen). */
+    expect(sub).toBe('Two worries are on record. Nobody named a new wait this check-in, and 3 waits from earlier check-ins are still open.');
   });
   it('Tunde, who checks in, is served no tile before the team picture is shared, as before', async () => {
     expect(await theTileAs('u-tunde')).toEqual({ value: undefined, sub: undefined });
@@ -107,7 +111,7 @@ describe('the tile itself', () => {
   it('with nothing waiting anywhere, nobody waits, as before', () => {
     expect(atAGlanceTiles({ ...base, worries: 1, theWorry: null }).find((t) => t.label === 'Blockers')!.sub)
       /* Changed 5 Oct 2026 (request 127 item 7): the count says why no worry is shown. */
-      .toBe('1 worry is on record. It was not kept in the words it was said, so it is not quoted here. No wait has been recorded against a named person.');
+      .toBe('One worry is on record. No wait has been recorded against a named person.');
   });
   it('with one earlier wait and no worry, it says so', () => {
     expect(atAGlanceTiles({ ...base, waitsFromEarlier: 1 }).find((t) => t.label === 'Blockers')!.sub)

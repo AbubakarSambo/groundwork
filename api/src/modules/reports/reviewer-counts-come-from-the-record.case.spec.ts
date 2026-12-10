@@ -43,7 +43,9 @@ describe('the session digest email counts accounts given, not sessions closed', 
   it('says how many of how many checked in when only the lead did', () => {
     const body = digestBody({ ...facts, accountsGiven: 1 });
     expect(body).toContain('Check-in 2 of Sales daily has closed.');
-    expect(body).toContain('1 of 3 people checked in. Nothing is flagged for attention.');
+    /* Changed 1 December 2026 (Halden round 3, group 11): with no risk on it, nothing is said about attention ("Nothing is flagged for attention" went to Ebele 56 times while risks were missed). */
+    expect(body).toContain('1 of 3 people checked in.\n');
+    expect(body).not.toMatch(/Nothing is flagged/);
     expect(body).not.toMatch(/Everyone has checked in|took part/);
   });
 

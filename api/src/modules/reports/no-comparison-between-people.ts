@@ -8,6 +8,7 @@
  *
  * Only the product's and the model's own sentences are read. What a person said, word for word, is never touched.
  */
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 const THAN_THE_OTHERS = '(?:the\\s+)?(?:others?|rest(?:\\s+of\\s+(?:the\\s+)?(?:team|group|people))?|other\\s+(?:people|parties|party|participants|members)|everyone\\s+else|everybody\\s+else|colleagues|(?:their|his|her)\\s+(?:peers|colleagues)|(?:the\\s+)?(?:team|group)(?:\\s+average)?|any\\s+other\\s+\\w+|the\\s+other\\s+\\w+)';
 
 export const A_COMPARISON_BETWEEN_PEOPLE: RegExp[] = [
@@ -19,7 +20,6 @@ export const A_COMPARISON_BETWEEN_PEOPLE: RegExp[] = [
   /\b(?:significantly|noticeably|markedly)\s+(?:fewer|less|more|thinner)\b[^.!?\n]{0,60}\b(?:entries|exchanges|detail|specific|records?)\b/i,
 ];
 
-const SENTENCE = /[^.!?\n]+(?:[.!?]+(?=\s|$)|$)|\n+/g;
 
 /** The sentence kept, or null when it ranks somebody against others. */
 export function aSentenceWithoutComparison(sentence: string): string | null {
@@ -30,7 +30,7 @@ export function aSentenceWithoutComparison(sentence: string): string | null {
 export function withoutComparisons(text: string): string {
   if (typeof text !== 'string' || !text) return text;
   if (!A_COMPARISON_BETWEEN_PEOPLE.some((r) => r.test(text))) return text;
-  const kept = (text.match(SENTENCE) ?? [text]).filter((s) => /^\n+$/.test(s) || aSentenceWithoutComparison(s) !== null);
+  const kept = theSentencesWithTheSpaceAfter(text, { linesOnTheirOwn: true }).filter((s) => /^\s+$/.test(s) || aSentenceWithoutComparison(s) !== null);
   return kept.join('').replace(/[ \t]{2,}/g, ' ').replace(/^\s+|\s+$/g, '');
 }
 

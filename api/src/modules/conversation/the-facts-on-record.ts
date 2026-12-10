@@ -27,7 +27,7 @@
  * (10,000 freezers sold in a day, a delivery promised for a day already past) is read by the lead alone, as what was said, and by nobody
  * else: it is never offered back to the person, or shared, as fact or as something still open (Hafsah, 4 November 2026).
  */
-import { theAssessmentIn, theStandingOf, theWordsThatCannotBeTrue, THE_ITEM_SECTIONS, THE_SETUP_SECTIONS, THE_COMPARED_SECTIONS, KEPT_FROM_THE_LEAD, THE_LEAD_AND_WHOM_IT_IS_ABOUT, type AnItem, type TheAssessment, type TheStanding } from './the-assessment';
+import { theAssessmentIn, whenItWasSaid, theStandingOf, theWordsThatCannotBeTrue, THE_ITEM_SECTIONS, THE_SETUP_SECTIONS, THE_COMPARED_SECTIONS, KEPT_FROM_THE_LEAD, THE_LEAD_AND_WHOM_IT_IS_ABOUT, type AnItem, type TheAssessment, type TheStanding } from './the-assessment';
 
 export type TheReader =
   | { kind: 'the lead'; judgements: boolean }
@@ -47,7 +47,7 @@ export interface AFact {
   who: string;
   isTheLead: boolean;
   sessionNumber: number;
-  /** When the conversation ended. */
+  /** The day it was said: the earliest of the messages it came from, else when the conversation ended (the-assessment.ts, whenItWasSaid). */
   on: string | null;
   /** Where in the assessment it sits: 'numbers', 'promises', 'targets', 'compared.promisesDue' and so on. */
   section: string;
@@ -172,7 +172,7 @@ export function theFactsIn(a: TheAssessment, reader: TheReader, whoSeesTargets: 
       groundId: a.about.groundId, checkInId: a.about.checkInId, itemId: item.id, participantId: a.about.participantId,
       aboutParticipantId: item.whoMaySee === THE_LEAD_AND_WHOM_IT_IS_ABOUT && typeof item.aboutParticipantId === 'string' ? item.aboutParticipantId : null,
       who: a.about.who,
-      isTheLead: a.about.isTheLead, sessionNumber: a.about.sessionNumber, on: a.about.endedAt, section, words, detail,
+      isTheLead: a.about.isTheLead, sessionNumber: a.about.sessionNumber, on: whenItWasSaid(a, item, a.about.endedAt), section, words, detail,
       proved: standing === 'proved',
       standing,
       saidWordForWord: !corrected && item.saidWordForWord === true,

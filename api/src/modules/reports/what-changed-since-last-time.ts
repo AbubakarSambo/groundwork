@@ -61,13 +61,13 @@ export function whatChangedSinceLastTime(now: ARound, before: ARound | null): st
     parts.push(`${sentences(gone)} ${gone.length === 1 ? 'That was' : 'Those were'} a difference last time, and ${gone.length === 1 ? 'it is' : 'they are'} no longer showing as one.`);
   }
   if (fresh.length) {
-    parts.push(`${sentences(fresh)} ${fresh.length === 1 ? 'This is' : 'These are'} new this round.`);
+    parts.push(`${sentences(fresh)} ${fresh.length === 1 ? 'This is' : 'These are'} new in this check-in.`);
   }
   if (now.answered !== before.answered) {
-    parts.push(`${now.answered} ${now.answered === 1 ? 'person' : 'people'} answered this round, against ${before.answered} last time.`);
+    parts.push(`${now.answered} ${now.answered === 1 ? 'person' : 'people'} answered this check-in, against ${before.answered} in the last one.`);
   }
 
   if (!parts.length) return null;
   /* Full sentences, never a label and a colon (28 Sep 2026). */
-  return `This is what changed since the last round. ${parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ')}`;
+  return `This is what changed since the last check-in. ${parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ')}`;
 }

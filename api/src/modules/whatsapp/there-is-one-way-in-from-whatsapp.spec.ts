@@ -37,7 +37,8 @@ describe('the organisation handler', () => {
   it('matches finish before the status and answers honestly on a session not yet opened', () => {
     const finishOnNotStarted = org.indexOf("A_FINISH_WORD.test(text) && current.status === 'NOT_STARTED'");
     const finishOnInProgress = org.indexOf("A_FINISH_WORD.test(text) && current.status === 'IN_PROGRESS'");
-    const answerPath = org.indexOf("if (current.status === 'NOT_STARTED') {\n        const first = await this.conversation.open(");
+    /* The answer path opens the session with what they wrote; since round 3, group 4, a comment explains it between the test and the open. */
+    const answerPath = org.indexOf('const first = await this.conversation.open(current.id, userId!');
     expect(finishOnNotStarted).toBeGreaterThan(-1);
     expect(finishOnNotStarted).toBeLessThan(finishOnInProgress);
     expect(finishOnInProgress).toBeLessThan(answerPath);

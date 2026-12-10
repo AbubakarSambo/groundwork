@@ -49,7 +49,7 @@ function aCheckInOver(g: AGroundOfTheRun, first: string) {
   jest.spyOn(service as any, 'loadOwnedCheckIn').mockResolvedValue(theCheckIn);
   jest.spyOn(service as any, 'closeAsMissed').mockResolvedValue(false);
   jest.spyOn(service as any, 'composeSystemPrompt').mockResolvedValue('SYSTEM');
-  jest.spyOn(service as any, 'theContextNotYetSaid').mockResolvedValue('');
+  jest.spyOn(service as any, 'theNumbersThatFoundTheirPerson').mockResolvedValue('');
   jest.spyOn(service as any, 'provisionalFunctionFromTheStatedRole').mockResolvedValue(undefined);
   jest.spyOn(service as any, 'theSubjectsToCover').mockResolvedValue(null);
   jest.spyOn(service as any, 'theFrameFor').mockResolvedValue(null);
