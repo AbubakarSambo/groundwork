@@ -6,12 +6,14 @@ import type { Request, Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppService } from './whatsapp.service';
 import { UNKNOWN_NUMBER_SAYING } from './a-message-outside-the-window';
 import { theFirstTimeThisIsSaidTo, toldTheNumberIsNotLinkedOn } from './said-once-to-a-number';
 import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
-import { pickWasAsked, pickedOrganisation, whichOrganisationAsText, A_SWITCH_WORD } from '../public-api/a-whatsapp-message-is-routed';
+import { pickWasAsked, pickedOrganisation, whichOrganisationAsText, anOrganisationSaid, A_SWITCH_WORD, type AnOrganisationTheyAreIn } from '../public-api/a-whatsapp-message-is-routed';
+import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 
 /**
  * Inbound WhatsApp webhook. Meta calls GET once to verify the endpoint, then POSTs every inbound
@@ -120,9 +122,12 @@ export class WhatsAppController {
   }
 
   /**
-   * WHICH ORGANISATION THE SENDER MEANS. On one roster: that one. On none: told how to be added. On
-   * more than one: asked, as a numbered list, and the answer kept - a bare number is read as the
-   * answer only while the question is fresh, the same rule the check-in list uses.
+   * WHICH ORGANISATION THE SENDER MEANS, READ BY THE MODEL FIRST (Hafsah, 10 December 2026: "It should be model first"). On one roster: that
+   * one. On none: told how to be added. On more than one, the model reads the message beside the organisations, each told apart by when
+   * they joined it, how many people are in it and what is open for them there (what-a-message-means-at-the-door.ts): "switch to Kestrel",
+   * "try 1" and "the second one" move them; anything else goes to the one their messages go to. With none chosen yet, the one that has a
+   * check-in open for them is used without asking; only when that does not settle it are they asked, and what they wrote is kept and
+   * answered in the one they choose. With no model, a bare number answers the list and a bare "switch" asks again, as before.
    */
   private async whichOrganisation(fromNumber: string, message: any): Promise<string | null> {
     const orgs = await (this.whatsapp.whichOrganisationsWhereItWorks?.(fromNumber) ?? this.whatsapp.whichOrganisations(fromNumber));
@@ -132,36 +137,80 @@ export class WhatsAppController {
     }
     if (orgs.length === 1) return orgs[0].id;
     const phone = WhatsAppService.normalize(fromNumber);
-    const kept = await this.prisma.whatsAppOrganisationPick.findUnique({ where: { phone } }).catch(() => null);
+    const kept: any = await this.prisma.whatsAppOrganisationPick.findUnique({ where: { phone } }).catch(() => null);
     const text: string = message?.type === 'text' ? (message.text?.body ?? '') : '';
-    if (kept && pickWasAsked(kept.pickPendingAt)) {
-      const picked = pickedOrganisation(text, orgs);
-      if (picked) {
-        await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { organizationId: picked.id, pickPendingAt: null } });
-        await this.whatsapp.sendMessage(fromNumber, `${picked.name}. Carry on. What you write here goes to your check-in there. Write "switch" to choose again.`);
-        /* Chosen again after "switch": the check-ins open there follow, as "switch" gives inside one organisation. */
-        if (kept.organizationId) {
-          await this.inbound.handle(picked.id, { entry: [{ changes: [{ value: { messages: [{ from: fromNumber, type: 'text', text: { body: 'switch' } }] } }] }] }, 'ours');
-        }
+    const listOffered = !!kept && pickWasAsked(kept.pickPendingAt);
+    const current = kept?.organizationId && orgs.some((o) => o.id === kept.organizationId) ? kept.organizationId as string : null;
+    const described = await this.whatEachIsLike(fromNumber, orgs);
+    /* Each reply answers the message it is about, so the same words said again (the list asked for twice) are sent again. */
+    const reply = (words: string, kind?: string) => this.whatsapp.sendMessage(fromNumber, words, { ...(kind ? { kind } : {}), ...(message?.id ? { answering: String(message.id) } : {}) } as any);
+    const askWhich = async (held: any) => {
+      const data = { pickPendingAt: new Date(), heldMessage: held ?? Prisma.DbNull };
+      await this.prisma.whatsAppOrganisationPick.upsert({ where: { phone }, create: { phone, ...data }, update: data });
+      /* A reply to what they just wrote, keyed by it, so asking again after another message is sent again (W11). */
+      await reply(whichOrganisationAsText(described));
+    };
+    /* Their messages go there from now, and what they wrote before they were asked is answered there, or else a "Hi" is. Two of the same name: which one is said by when they joined it. */
+    const moveTo = async (to: AnOrganisationTheyAreIn, held: any) => {
+      const data = { organizationId: to.id, pickPendingAt: null, heldMessage: Prisma.DbNull };
+      await this.prisma.whatsAppOrganisationPick.upsert({ where: { phone }, create: { phone, ...data }, update: data });
+      const sameName = orgs.filter((o) => o.name.trim().toLowerCase() === to.name.trim().toLowerCase()).length > 1;
+      await reply(`Thank you. Your messages now go to ${to.name}${sameName && to.joinedOn ? `, the one you joined on ${to.joinedOn}` : ''}. To change it, write "switch".`);
+      const next = held?.from ? held : { from: fromNumber, type: 'text', text: { body: 'Hi' } };
+      await this.inbound.handle(to.id, { entry: [{ changes: [{ value: { messages: [next] } }] }] }, 'ours');
+    };
+
+    const read = text && typeof (this.inbound as any).whatItMeans === 'function' ? await this.inbound.whatItMeans(text, {
+      channel: 'whatsapp',
+      organisations: described.map((o) => ({ id: o.id, said: anOrganisationSaid(o) })),
+      currentOrganisationId: current,
+      listOffered: listOffered ? 'organisations' : null,
+    }).catch(() => null) : null;
+    const held = listOffered ? kept?.heldMessage : null;
+    if (read) {
+      if (read.means === 'switch_organisation') {
+        const to = described.find((o) => o.id === read.organisationId);
+        if (!to) { await askWhich(listOffered ? held : null); return null; }
+        if (to.id === current && !listOffered) { await reply(`Your messages already go to ${to.name}.`); return null; }
+        await moveTo(to, held);
         return null;
       }
+    } else {
+      /* No model: a bare number answers a fresh list, and a bare "switch" asks again. */
+      const picked = listOffered ? pickedOrganisation(text, described) : null;
+      if (picked) { await moveTo(picked, held); return null; }
+      if (current && A_SWITCH_WORD.test(text)) { await askWhich(null); return null; }
     }
-    /*
-     * "SWITCH" CHOOSES AGAIN (survey item 12). A number on two rosters kept its first pick for good.
-     * Now "switch" asks again which organisation, and the answer replaces the pick.
-     */
-    if (kept?.organizationId && A_SWITCH_WORD.test(text)) {
-      await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { pickPendingAt: new Date() } });
-      await this.whatsapp.sendMessage(fromNumber, whichOrganisationAsText(orgs), { kind: 'which-one' });
-      return null;
-    }
-    if (kept?.organizationId && orgs.some((o) => o.id === kept.organizationId)) return kept.organizationId;
-    await this.prisma.whatsAppOrganisationPick.upsert({
-      where: { phone },
-      create: { phone, pickPendingAt: new Date() },
-      update: { pickPendingAt: new Date() },
-    });
-    await this.whatsapp.sendMessage(fromNumber, whichOrganisationAsText(orgs), { kind: 'which-one' });
+    if (current) return current;
+    const withSomethingOpen = described.filter((o) => (o.open ?? []).length > 0);
+    if (withSomethingOpen.length === 1) return withSomethingOpen[0].id;
+    /* What they wrote is kept, and answered in the organisation they choose. */
+    await askWhich(message?.from ? message : null);
     return null;
+  }
+
+  /** For each organisation the number is in: when they joined it, how many people are in it, and the check-ins open for them there. Read from the record; a read that fails is left out, never guessed. */
+  private async whatEachIsLike(fromNumber: string, orgs: { id: string; name: string }[]): Promise<AnOrganisationTheyAreIn[]> {
+    /* Every read is its own, and one that fails is left out of the sentence, never guessed. */
+    const read = <T>(f: () => Promise<T> | T, otherwise: T): Promise<T> => Promise.resolve().then(f).catch(() => otherwise);
+    const places = await read(() => this.whatsapp.whoIsOnTheNumber(fromNumber), [] as Awaited<ReturnType<WhatsAppService['whoIsOnTheNumber']>>);
+    return Promise.all(orgs.map(async (o) => {
+      const here = places.find((p) => p.organization.id === o.id);
+      const userId = here?.userId ?? null;
+      const [membership, person, people, zone] = await Promise.all([
+        userId ? read(() => this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId: o.id } }, select: { createdAt: true } }), null) : null,
+        here?.personId ? read(() => this.prisma.person.findUnique({ where: { id: here.personId! }, select: { createdAt: true } }), null) : null,
+        read(() => this.prisma.organizationMembership.count({ where: { organizationId: o.id } }), null as number | null),
+        read(() => theOrganisationsZone(this.prisma as any, o.id), null as string | null),
+      ]);
+      const joined = membership?.createdAt ?? person?.createdAt ?? null;
+      const open = userId ? (await read(() => this.inbound.openCheckInsFor(o.id, userId), [] as any[])).filter((c: any) => !c.keptOffThePhone).map((c: any) => String(c.label)) : undefined;
+      return {
+        ...o,
+        joinedOn: joined ? new Date(joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone ?? 'Africa/Lagos' }) : null,
+        people: typeof people === 'number' && people > 0 ? people : null,
+        open,
+      };
+    }));
   }
 }

@@ -1,4 +1,5 @@
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
+import type { WhereTheyStand, WhatTheyMeanAtTheDoor, ItMeans } from '../assistant/what-a-message-means-at-the-door';
 import { thisOrganisationIsPaused, CHECK_INS_ARE_PAUSED } from '../billing/the-trial-grace';
 import { aPersonWhoWasRemoved, REMOVED_FROM_THE_CHECK_IN } from '../participants/held-for-a-seat';
 import { setsSpendingSteps } from '../assistant/spending-steps-said-in-ask';
@@ -48,7 +49,7 @@ import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { theCheckInIsCompleteSaying } from '../grounds/what-is-sent-in-simpler-words';
 import { WHAT_WOULD_YOU_LIKE_TO_ADD } from '../conversation/add-something';
 import { AnOpenCheckIn, whatTheFileIsCalled, sessionHeader, whichOneRows, whichOneAsText, pickedOne, pickedFromText, whatArrived, reportAsText, nothingToReadYet, THANKS_YOUR_ANSWER_IS_IN, reportAsTemplateBlanks, LANGUAGES_WE_CONVERSE_IN, A_FINISH_WORD, A_GREETING_ALONE, A_NOT_NOW, NOT_NOW_SAYING,
-  isAnAskWord, A_BACK_WORD, A_WISH_TO_CARRY_ON_THE_CHECK_IN, isAGreetingOrARequestToStart, A_SWITCH_WORD, A_YES, A_NO, THE_WORDS, NOW_ASKING, ASKING_NEEDS_A_ROSTER_ENTRY, ASK_READS_WORDS,
+  isAnAskWord, A_BACK_WORD, A_WISH_TO_CARRY_ON_THE_CHECK_IN, pickWasAsked, isAGreetingOrARequestToStart, A_SWITCH_WORD, A_YES, A_NO, THE_WORDS, NOW_ASKING, ASKING_NEEDS_A_ROSTER_ENTRY, ASK_READS_WORDS,
   ONLY_ONE_OPEN, NONE_OPEN, BACK_IN, BACK_TO_NOTHING, ASKING, isAsking, wasIn, namedCheckIn, looksLikeARequest, shallITreatThisAs, YES_OR_NO, HELD_WORDS_PUT_IN, heldWordsNotPut, type ARequest, aReportWorthItsTemplate, THANKS_ONLY } from './a-whatsapp-message-is-routed';
 import { A_STOP_WORD, A_START_WORD, STOPPED_SAYING, RESUMED_SAYING, UNKNOWN_NUMBER_SAYING } from '../whatsapp/a-message-outside-the-window';
 import { theFirstTimeThisIsSaidTo, toldTheNumberIsNotLinkedOn } from '../whatsapp/said-once-to-a-number';
@@ -231,6 +232,28 @@ export class WhatsAppForAnOrganisationService {
 
     /* WHO IT IS COMES FIRST: a number nobody has linked gets the one reply of the day, and nothing else is read, written or sent back. */
     const who = await this.whatsapp.whoIsWritingTo(organizationId, from);
+    /*
+     * WHAT THEY MEAN, READ BY THE MODEL BEFORE ANY RULE (Hafsah, 10 December 2026: "It should be model first"; what-a-message-means-at-the-door.ts).
+     * Read once for the words they sent (after a voice note is turned into words), beside the check-ins open for them and the question
+     * waiting. Every decision below asks it first; the old word rule decides only where there is no reading. STOP, START after STOP, and
+     * the yes or no to a request held for leave, money or a message stay fixed, because those must be predictable.
+     */
+    let theReading: { words: string; read: Promise<WhatTheyMeanAtTheDoor | null> } | null = null;
+    const meant = (): Promise<WhatTheyMeanAtTheDoor | null> => {
+      const words = arrived.kind === 'text' ? arrived.text : '';
+      /* Only where there is a model to read it, and reading changes nothing: no sign-in is made or claimed for it. */
+      if (!words.trim() || typeof (this.assistant as any)?.whatItMeans !== 'function') return Promise.resolve(null);
+      if (theReading?.words === words) return theReading.read;
+      const read = this.whatTheyMeanHere(organizationId, from, who.userId ?? null, words);
+      theReading = { words, read };
+      return read;
+    };
+    /** The model's reading says this, or, with no reading, the old rule does. */
+    const means = async (kinds: ItMeans[], withNoReading: () => boolean): Promise<boolean> => {
+      const r = await meant();
+      return r ? kinds.includes(r.means) : withNoReading();
+    };
+    const greetsOrStarts = (words: string) => means(['greeting', 'start'], () => isAGreetingOrARequestToStart(words));
     if (!who.personId && !who.userId && !who.onThePhone) {
       if (await theFirstTimeThisIsSaidTo(this.prisma, from, toldTheNumberIsNotLinkedOn(), organizationId)) await say(UNKNOWN_NUMBER_SAYING);
       return;
@@ -279,7 +302,7 @@ export class WhatsAppForAnOrganisationService {
       beginning = !!who.personId || !!who.userId;
     }
     /* "Not now" always works (decision 83): nothing more is written first to this person today. */
-    if (arrived.kind === 'text' && A_NOT_NOW.test(arrived.text)) {
+    if (arrived.kind === 'text' && (await means(['not_now'], () => A_NOT_NOW.test(arrived.kind === 'text' ? arrived.text : '')))) {
       await this.whatsapp.notNow(organizationId, from);
       await say(NOT_NOW_SAYING);
       return;
@@ -341,7 +364,7 @@ export class WhatsAppForAnOrganisationService {
        * and was told nothing was open, because he had not opened the email. The number on the roster is the company's
        * word for who he is, so writing from it accepts his invitation, as opening the email would.
        */
-      if (userId && arrived.kind === 'text' && isAGreetingOrARequestToStart(arrived.text)) beginning = true;
+      if (userId && arrived.kind === 'text' && (await greetsOrStarts(arrived.text))) beginning = true;
       if (!userId) {
         /* Somebody who was removed is told so, not that her number is waiting to be linked (run 5, 19 November). */
         const onTheRoster: any = await this.prisma.person.findUnique({ where: { id: who.personId }, select: { email: true } }).catch(() => null);
@@ -432,7 +455,7 @@ export class WhatsAppForAnOrganisationService {
      * nothing open opens it with "What would you like to add?" and goes in as her first answer, as Add something does for her team.
      */
     const theLeadsUpdate = arrived.kind === 'text' && anUpdate && !looksLikeARequest(arrived.text) && !aDecisionIn(arrived.text) && !/\?\s*$/.test(arrived.text.trim()) && !setsSpendingSteps(arrived.text) && !asksToSetUpASuite(arrived.text);
-    if (!everyOpen.length && userId && arrived.kind === 'text' && (beginning || theLeadsUpdate || isAGreetingOrARequestToStart(arrived.text) || /\bcheck[\s-]?in\b[^?]*\b(myself|my own)\b/i.test(arrived.text))) {
+    if (!everyOpen.length && userId && arrived.kind === 'text' && (beginning || theLeadsUpdate || (await means(['greeting', 'start'], () => isAGreetingOrARequestToStart((arrived as any).text) || /\bcheck[\s-]?in\b[^?]*\b(myself|my own)\b/i.test((arrived as any).text))))) {
       const runs: { id: string; label?: string | null }[] = await Promise.resolve((this.prisma as any).ground?.findMany?.({
         where: { organizationId, initiatorId: userId, status: { notIn: [...A_GROUND_IS_OVER, ...A_GROUND_HAS_STOPPED, ...A_GROUND_IS_HELD] } },
         select: { id: true, label: true },
@@ -468,7 +491,7 @@ export class WhatsAppForAnOrganisationService {
         const again = await this.openCheckInsFor(organizationId, joined);
         open.push(...again.filter((c) => !c.keptOffThePhone));
         inTheApp.push(...again.filter((c) => c.keptOffThePhone));
-        if (isAGreetingOrARequestToStart(arrived.text)) beginning = true;
+        if (await greetsOrStarts(arrived.text)) beginning = true;
       }
     }
     const thread = await this.prisma.whatsAppThread.findUnique({ where: { organizationId_phone: { organizationId, phone: WhatsAppService.normalize(from) } } }).catch(() => null);
@@ -511,8 +534,11 @@ export class WhatsAppForAnOrganisationService {
       return;
     }
     if (isAsking(thread?.checkInId) && who.personId) {
-      const named = arrived.kind === 'pick' ? pickedOne(arrived.id, open) : arrived.kind === 'text' ? namedCheckIn(said, open) : null;
-      if (named || (arrived.kind === 'text' && (A_BACK_WORD.test(said) || A_WISH_TO_CARRY_ON_THE_CHECK_IN.test(said)))) {
+      const r = arrived.kind === 'text' ? await meant() : null;
+      const named = arrived.kind === 'pick' ? pickedOne(arrived.id, open)
+        : r ? (['start', 'switch_check_in', 'the_check_in'].includes(r.means) ? open.find((c) => c.id === r.checkInId) ?? null : null)
+          : arrived.kind === 'text' ? namedCheckIn(said, open) : null;
+      if (named || (arrived.kind === 'text' && (await means(['start', 'switch_check_in'], () => A_BACK_WORD.test(said) || A_WISH_TO_CARRY_ON_THE_CHECK_IN.test(said))))) {
         const target = named ?? open.find((c) => c.id === wasIn(thread?.checkInId)) ?? (open.length === 1 ? open[0] : null);
         if (target) {
           await this.notAsking(organizationId, from);
@@ -537,8 +563,9 @@ export class WhatsAppForAnOrganisationService {
       return;
     }
 
-    /* "SWITCH": the list of open check-ins again (survey item 2). */
-    if (arrived.kind === 'text' && A_SWITCH_WORD.test(said)) {
+    /* "SWITCH": the list of open check-ins again (survey item 2). The model reads it in any words; one it names is picked below. */
+    const reading = arrived.kind === 'text' ? await meant() : null;
+    if (arrived.kind === 'text' && (reading ? reading.means === 'switch_check_in' && !reading.checkInId : A_SWITCH_WORD.test(said))) {
       if (open.length > 1) {
         await this.askWhichOne(organizationId, from);
         await out.list('You have more than one check-in open. Which is this for?', whichOneRows(open), whichOneAsText(open));
@@ -568,7 +595,7 @@ export class WhatsAppForAnOrganisationService {
     /* Nothing open: an invitation waiting, or the assistant. */
     if (!open.length) {
       /* "back" with nothing to go back to is not a question for Ask Groundwork ("I cannot answer that one yet. Here is what I can do with "back"."). */
-      if (arrived.kind === 'text' && A_BACK_WORD.test(said)) { await say(BACK_TO_NOTHING(ask)); return; }
+      if (arrived.kind === 'text' && (reading ? reading.means === 'start' : A_BACK_WORD.test(said))) { await say(BACK_TO_NOTHING(ask)); return; }
       const waiting = await this.invitationWaitingFor(organizationId, who.personId);
       if (waiting) { await say(`You are invited to "${waiting}" and the invitation has not been accepted yet. Open the email, accept it, then reply here and your answers go straight in.`); return; }
       /*
@@ -605,12 +632,15 @@ export class WhatsAppForAnOrganisationService {
      */
     let current: AnOpenCheckIn | null = null;
     /* A typed number is a pick only while the question is fresh (a-whatsapp-message-is-routed.ts). */
-    const picked = arrived.kind === 'pick' ? pickedOne(arrived.id, open) : arrived.kind === 'text' && open.length > 1 ? pickedFromText(arrived.text, open, thread?.pickPendingAt) : null;
+    /* The model's reading names the check-in when they asked to move to it or answered the list ("the second one", "Sales"); with no reading, a number while the list is fresh. */
+    const picked = arrived.kind === 'pick' ? pickedOne(arrived.id, open)
+      : reading ? (reading.means === 'switch_check_in' || reading.means === 'start' ? open.find((c) => c.id === reading.checkInId) ?? null : null)
+        : arrived.kind === 'text' && open.length > 1 ? pickedFromText(arrived.text, open, thread?.pickPendingAt) : null;
     if (picked) {
       current = picked;
       about = current.id;
       await this.notAsking(organizationId, from);
-      if (arrived.kind === 'pick' || /^\s*\d{1,2}\s*$/.test(arrived.kind === 'text' ? arrived.text : '')) {
+      if (arrived.kind === 'pick' || (reading ? reading.means === 'switch_check_in' || reading.means === 'start' : /^\s*\d{1,2}\s*$/.test(arrived.kind === 'text' ? arrived.text : ''))) {
         /* The pick itself is not an answer. Open it if it is waiting, and say where they are. */
         const opened = await this.openIfWaiting(current, userId!);
         await say(`${sessionHeader(current)}${opened ? `${await this.theWordsOnce(ask, organizationId, from)}\n\n${opened}` : ' Carry on where you left off.'}`);
@@ -669,6 +699,9 @@ export class WhatsAppForAnOrganisationService {
 
     if (arrived.kind !== 'text') return;
     let text = arrived.text;
+    /* Finishing, and a greeting or a request to start, as the model reads them; the old words only with no reading. */
+    const finishing = await means(['finish'], () => A_FINISH_WORD.test(text));
+    const greetsOrStartsHere = await greetsOrStarts(text);
 
     /*
      * A LEAVE, HOURS OR SPENDING REQUEST SAID DURING A CHECK-IN (decision 82, item 2). "I want leave on
@@ -698,8 +731,8 @@ export class WhatsAppForAnOrganisationService {
         await say(YES_OR_NO_TO_AN_ANSWER(q ?? { askedBy: '', about: 'your request' }));
         return;
       }
-    } else if (!pending && who.personId && !A_FINISH_WORD.test(text) && !(beginning && isAGreetingOrARequestToStart(text))
-      && (await this.whoIsItFor(organizationId, who.personId, text, current.id, userId)) === 'ask') {
+    } else if (!pending && who.personId && !finishing && !(beginning && greetsOrStartsHere)
+      && (await this.isItForAsk(organizationId, who.personId, text, current.id, userId, reading))) {
       /*
        * WHO THE MESSAGE IS FOR, DECIDED ONCE (Batch S round 2, T2; assistant/who-a-message-is-for.ts). Ask waiting for this person's answer
        * comes first, so a "yes" to what Ask said back is Ask's (polish round 2: Mercy's yes opened her check-in and her leave was never
@@ -746,7 +779,7 @@ export class WhatsAppForAnOrganisationService {
        * Whoever decides it asked them, and their reply here would have gone into the check-in. Asked
        * once for each question, never for a greeting, "finish" or the first word that starts a check-in.
        */
-      if (!beginning && !A_FINISH_WORD.test(text) && !isAGreetingOrARequestToStart(text)) {
+      if (!beginning && !finishing && !greetsOrStartsHere) {
         const q = await this.aQuestionWaitsFor(organizationId, who.personId);
         if (q && thread?.questionAskedAbout !== q.id) {
           await this.askAboutTheAnswer(organizationId, from, text, q.id);
@@ -761,11 +794,11 @@ export class WhatsAppForAnOrganisationService {
      * discarded by the twelve-character guard below; with that guard gone it would have been written
      * into the record as the first answer. Neither is right. Say what is true.
      */
-    if (A_FINISH_WORD.test(text) && current.status === 'NOT_STARTED') {
+    if (finishing && current.status === 'NOT_STARTED') {
       await say('There is nothing to finish yet - this check-in has not started. Say something and I will open it.');
       return;
     }
-    if (A_FINISH_WORD.test(text) && current.status === 'IN_PROGRESS') {
+    if (finishing && current.status === 'IN_PROGRESS') {
       try {
         /* Not waiting for the end card: Meta's webhook will not hold a reply for fifty seconds. */
         await this.conversation.complete(current.id, userId!, { waitForTheCard: false, theyAskedToFinish: true });
@@ -797,7 +830,7 @@ export class WhatsAppForAnOrganisationService {
      * their first question written there; their first "Hi" on WhatsApp was taken as the answer to it ("Understood. For those
      * deals..."). The question waiting is sent here first, and the next message is the answer.
      */
-    if (current.status === 'IN_PROGRESS' && arrived.kind === 'text' && (beginning || isAGreetingOrARequestToStart(text))) {
+    if (current.status === 'IN_PROGRESS' && arrived.kind === 'text' && (beginning || greetsOrStartsHere)) {
       const waiting = await this.theQuestionStillWaiting(current.id, userId!);
       if (waiting) { await say(`${sessionHeader(current)}${await this.theWordsOnce(ask, organizationId, from)}\n\n${waiting}`); return; }
     }
@@ -813,7 +846,7 @@ export class WhatsAppForAnOrganisationService {
          * on the record and not sent), and only the reply to what they wrote is sent. An opening they already read as a message, and answered,
          * stays the opening.
          */
-        const anAnswer = !beginning && !isAGreetingOrARequestToStart(text);
+        const anAnswer = !beginning && !greetsOrStartsHere;
         const theyAnsweredTheOpening = anAnswer && await this.thePersonalOpeningWentAsAMessage(current.id);
         const first = await this.conversation.open(current.id, userId!, anAnswer && !theyAnsweredTheOpening ? WHAT_WOULD_YOU_LIKE_TO_ADD : undefined);
         /* The missed-check-ins notice, first, before the first question, for somebody on WhatsApp (Hafsah, 14 October). */
@@ -838,8 +871,8 @@ export class WhatsAppForAnOrganisationService {
         /* A short first answer is still an answer. "Not much yet", "It's blocked", "Behind again" are
            twelve characters or fewer and were thrown away. Only a greeting and nothing else is not
            handed in - matched by a list, not by a length. */
-        if (isAGreetingOrARequestToStart(text) || beginning) reply = await this.withTheCourtesyOfAFirstMessage(text, reply);
-        if (isAGreetingOrARequestToStart(text) || beginning) { await say(reply); return; }
+        if (greetsOrStartsHere || beginning) reply = await this.withTheCourtesyOfAFirstMessage(text, reply);
+        if (greetsOrStartsHere || beginning) { await say(reply); return; }
       }
       const r = await this.conversation.sendMessage(current.id, userId!, text, { door: 'whatsapp' });
       /*
@@ -867,6 +900,16 @@ export class WhatsAppForAnOrganisationService {
   }
 
   /** Whether anything waits for this person to approve or decline (decision 82, item 1). Never throws. */
+  /**
+   * WHETHER A MESSAGE DURING A CHECK-IN IS FOR ASK. Ask waiting for their yes comes first; then the model's reading at the door; with no
+   * reading, Ask's own resolver (assistant/who-a-message-is-for.ts). Never throws: a failure keeps it with the check-in.
+   */
+  private async isItForAsk(organizationId: string, personId: string, text: string, checkInId: string, userId: string | null | undefined, reading: WhatTheyMeanAtTheDoor | null): Promise<boolean> {
+    if (!reading) return (await this.whoIsItFor(organizationId, personId, text, checkInId, userId)) === 'ask';
+    if (await Promise.resolve((this.assistant as any).askIsWaitingFor?.(organizationId, personId)).catch(() => false)) return true;
+    return reading.means === 'ask';
+  }
+
   /** Who the message is for while a check-in is open, decided by Ask's one resolver (assistant/who-a-message-is-for.ts). Never throws: a failure keeps it with the check-in. */
   private async whoIsItFor(organizationId: string, personId: string, text: string, checkInId: string, userId: string | null | undefined): Promise<'ask' | 'the_check_in'> {
     try {
@@ -1080,6 +1123,31 @@ export class WhatsAppForAnOrganisationService {
   }
 
   /** Public so mail to the assistant asks the same question WhatsApp does, rather than a second copy of it. */
+  /** The model's reading of their words on WhatsApp, beside the check-ins open for them, the question waiting, and whether the list was just sent. Reads only; null with no reading. */
+  private async whatTheyMeanHere(organizationId: string, from: string, uid: string | null, words: string): Promise<WhatTheyMeanAtTheDoor | null> {
+    try {
+      const openNow = uid ? (await this.openCheckInsFor(organizationId, uid).catch(() => [] as AnOpenCheckIn[])).filter((c) => !c.keptOffThePhone) : [];
+      const t: any = await this.prisma.whatsAppThread.findUnique({ where: { organizationId_phone: { organizationId, phone: WhatsAppService.normalize(from) } } }).catch(() => null);
+      const inIt = openNow.find((c) => c.id === t?.checkInId) ?? (openNow.length === 1 ? openNow[0] : null);
+      const lastAsked = inIt && uid ? await this.theQuestionStillWaiting(inIt.id, uid).catch(() => null) : null;
+      return await this.whatItMeans(words, {
+        channel: 'whatsapp',
+        openCheckIns: openNow.map((c) => ({ id: c.id, label: c.label })),
+        lastAsked,
+        listOffered: t?.pickPendingAt && pickWasAsked(t.pickPendingAt) ? 'check_ins' : null,
+        talkingToTheAssistant: isAsking(t?.checkInId),
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /** What a message means, read by the model first (what-a-message-means-at-the-door.ts). Null when there is no reading: the old rules decide. */
+  async whatItMeans(message: string, where: WhereTheyStand): Promise<WhatTheyMeanAtTheDoor | null> {
+    if (!message?.trim() || typeof (this.assistant as any)?.whatItMeans !== 'function') return null;
+    return (this.assistant as any).whatItMeans(message, where).catch(() => null);
+  }
+
   async openCheckInsFor(organizationId: string, userId: string): Promise<AnOpenCheckIn[]> {
     /* A session Groundwork has closed is COMPLETED from that moment (one state, 29 October), so it is not here. */
     const rows = (await this.prisma.checkIn.findMany({

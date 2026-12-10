@@ -42,7 +42,7 @@ describe('a redelivery', () => {
   });
 
   it('and the finish branch no longer holds the webhook open for the report', () => {
-    const finish = handler.slice(handler.indexOf("A_FINISH_WORD.test(text) && current.status === 'IN_PROGRESS'"), handler.indexOf('OPEN IF WAITING') > 0 ? handler.indexOf('OPEN IF WAITING') : handler.indexOf('let reply = '));
+    const finish = handler.slice(handler.indexOf("finishing && current.status === 'IN_PROGRESS'"), handler.indexOf('OPEN IF WAITING') > 0 ? handler.indexOf('OPEN IF WAITING') : handler.indexOf('let reply = '));
     expect(finish).not.toContain('await this.sendTheReport(');
   });
 });

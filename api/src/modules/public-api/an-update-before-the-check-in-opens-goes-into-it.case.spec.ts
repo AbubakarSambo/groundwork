@@ -32,7 +32,7 @@ describe('a yes or no to what Ask just said back is Ask\'s', () => {
   const door = fs.readFileSync(path.join(__dirname, 'whatsapp-for-an-organisation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const assistant = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'assistant.service.ts'), 'utf8');
   it('is sent to Ask before anything in the check-in reads it', () => {
-    const toAsk = door.indexOf('(await this.whoIsItFor(organizationId, who.personId, text, current.id, userId))');
+    const toAsk = door.indexOf('(await this.isItForAsk(organizationId, who.personId, text, current.id, userId, reading))');
     expect(toAsk).toBeGreaterThan(-1);
     expect(toAsk).toBeLessThan(door.indexOf('} else if (pending) {'));
   });

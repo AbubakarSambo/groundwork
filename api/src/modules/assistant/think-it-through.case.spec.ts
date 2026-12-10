@@ -42,7 +42,9 @@ function world(asker: 'rukia' | 'baraka' | 'grace', model: (system: string, prom
     }),
   };
   const calls: { system: string; prompt: string }[] = [];
-  const extract = jest.fn(async (system: string, history: any[]) => {
+  const extract = jest.fn(async (system: string, history: any[], schema?: any) => {
+    /* Ask reads every message with the model first (10 December 2026); this test is about the thinking, so that reading gives nothing here. */
+    if (schema?.name === 'what_they_mean') return null;
     const prompt = history[0].content as string;
     calls.push({ system, prompt });
     return model(system, prompt);

@@ -246,15 +246,44 @@ export const NOT_NOW_SAYING = 'All right. I will not write to you first again to
 /* "end" and "end session" too, as the opening line says on the phone (26 October). Never "stop", which is WhatsApp's own opt-out. */
 export const A_FINISH_WORD = /^\s*(finish|complete|done|close|end|end session|end check-?in|end it)\s*[.!]?\s*$/i;
 
-/** Which organisation, when a number is on more than one roster. Same shape as the check-in list. */
-export function whichOrganisationAsText(orgs: { id: string; name: string }[]): string {
-  return ['This number is on more than one organisation\'s roster. Which is this for? Reply with the number.', ...orgs.map((o, i) => `${i + 1}. ${o.name}`)].join('\n');
+/** What tells one organisation from another for the person writing: when they joined it, how many people are in it, and what is open for them there. */
+export interface AnOrganisationTheyAreIn {
+  id: string;
+  name: string;
+  /** The day they joined it, already written for reading ("3 November 2026"). */
+  joinedOn?: string | null;
+  people?: number | null;
+  /** The check-ins open for them there right now, by name. */
+  open?: string[];
 }
 
-export function pickedOrganisation(text: string, orgs: { id: string; name: string }[]): { id: string; name: string } | null {
+const andJoined = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const howMany = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/**
+ * WHICH ORGANISATION, WHEN A NUMBER IS ON MORE THAN ONE (Hafsah, 10 December 2026). Ebele was asked "1. Halden 2. Halden" and could not
+ * answer it. Each is told apart by what she knows about it: when she joined, how many people are in it, and what is open for her there.
+ */
+/** One organisation, told apart from the others by when they joined it, how many people are in it, and what is open for them there. */
+export function anOrganisationSaid(o: AnOrganisationTheyAreIn): string {
+  const first = [o.name, o.joinedOn ? `which you joined on ${o.joinedOn}` : ''].filter(Boolean).join(', ');
+  const people = typeof o.people === 'number' ? `It has ${o.people} ${o.people === 1 ? 'person' : 'people'}` : '';
+  const open = o.open === undefined ? '' : o.open.length ? `your check-in for ${andJoined(o.open)} is open there` : 'nothing is open for you there right now';
+  const second = people && open ? `${people}, and ${open}.` : people ? `${people}.` : open ? `${open.charAt(0).toUpperCase()}${open.slice(1)}.` : '';
+  return `${first}.${second ? ` ${second}` : ''}`;
+}
+
+export function whichOrganisationAsText(orgs: AnOrganisationTheyAreIn[]): string {
+  const n = orgs.length;
+  return [`Your number is in ${howMany[n] ?? n} organisations on Groundwork. Which one is this message for? Reply with its number.`, ...orgs.map((o, i) => `${i + 1}. ${anOrganisationSaid(o)}`)].join('\n');
+}
+
+/** The answer to the list when no model reads it: a bare number, while the list is fresh. The model reads every other way of saying it (what-a-message-means-at-the-door.ts). */
+export function pickedOrganisation<T extends { id: string; name: string }>(text: string, orgs: T[]): T | null {
   const n = /^\s*\d{1,2}\s*$/.test(text ?? '') ? Number(text.trim()) : NaN;
   return Number.isInteger(n) && n >= 1 && n <= orgs.length ? orgs[n - 1] : null;
 }
+
 
 /* ---------------- switching between a check-in and Ask Groundwork (survey items 2 and 12) ---------------- */
 

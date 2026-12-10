@@ -81,18 +81,51 @@ describe('"switch"', () => {
     const prisma: any = { whatsAppOrganisationPick: {
       findUnique: jest.fn(async () => kept),
       update: jest.fn(async (q: any) => { kept = { ...kept, ...q.data }; return kept; }),
-      upsert: jest.fn(async () => kept),
+      upsert: jest.fn(async (q: any) => { kept = { ...kept, ...q.update }; return kept; }),
     } };
     const inbound: any = { handle: jest.fn(async () => undefined) };
     const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inbound);
     const body = (text: string) => ({ rawBody: Buffer.from('{}'), headers: {}, body: { entry: [{ changes: [{ value: { messages: [{ type: 'text', from: '2348012345678', text: { body: text } }] } }] }] } });
     await c.receive(body('switch') as any);
-    expect(sent).toEqual(["This number is on more than one organisation's roster. Which is this for? Reply with the number.\n1. Acme\n2. Baridi Appliances"]);
+    expect(sent).toEqual(['Your number is in two organisations on Groundwork. Which one is this message for? Reply with its number.\n1. Acme.\n2. Baridi Appliances.']);
     expect(inbound.handle).not.toHaveBeenCalled();
     await c.receive(body('2') as any);
     expect(kept.organizationId).toBe('b');
-    expect(sent[1]).toBe('Baridi Appliances. Carry on. What you write here goes to your check-in there. Write "switch" to choose again.');
-    expect(inbound.handle).toHaveBeenCalledWith('b', expect.objectContaining({ entry: expect.any(Array) }), 'ours');
+    expect(sent[1]).toBe('Thank you. Your messages now go to Baridi Appliances. To change it, write "switch".');
+    /* Then answered there as a "Hi" is: the check-in open for them, or their assistant. */
+    expect(inbound.handle).toHaveBeenCalledWith('b', expect.objectContaining({ entry: [{ changes: [{ value: { messages: [expect.objectContaining({ text: { body: 'Hi' } })] } }] }] }), 'ours');
+  });
+
+  it('is not asked which organisation when only one of them has a check-in open for her, and is asked with each told apart when both do (Ebele, 10 December 2026)', async () => {
+    const sent: string[] = [];
+    let openIn: Record<string, string[]> = { a: [], b: ['County expansion'] };
+    const whatsapp: any = {
+      isEnabled: jest.fn(async () => true), verifySignature: jest.fn(),
+      whichOrganisations: jest.fn(async () => [{ id: 'a', name: 'Halden' }, { id: 'b', name: 'Halden' }]),
+      whoIsOnTheNumber: jest.fn(async () => [{ organization: { id: 'a', name: 'Halden' }, userId: 'u-a', personId: null }, { organization: { id: 'b', name: 'Halden' }, userId: 'u-b', personId: null }]),
+      sendMessage: jest.fn(async (_to: string, text: string) => { sent.push(text); return { sent: true }; }),
+    };
+    const prisma: any = {
+      whatsAppOrganisationPick: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
+      organizationMembership: {
+        findUnique: jest.fn(async (q: any) => ({ createdAt: q.where.userId_organizationId.organizationId === 'a' ? new Date('2026-11-03T09:00:00Z') : new Date('2026-12-09T09:00:00Z') })),
+        count: jest.fn(async (q: any) => (q.where.organizationId === 'a' ? 2 : 14)),
+      },
+    };
+    const inbound: any = { handle: jest.fn(async () => undefined), openCheckInsFor: jest.fn(async (org: string) => openIn[org].map((label) => ({ id: `c-${org}`, label }))) };
+    const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inbound);
+    const body = (text: string) => ({ rawBody: Buffer.from('{}'), headers: {}, body: { entry: [{ changes: [{ value: { messages: [{ type: 'text', from: '254712345678', text: { body: text } }] } }] }] } });
+    await c.receive(body('Hi') as any);
+    expect(sent).toEqual([]);
+    expect(inbound.handle).toHaveBeenCalledWith('b', expect.anything(), 'ours');
+
+    openIn = { a: ['Agent activation'], b: ['County expansion'] };
+    await c.receive(body('Hi') as any);
+    expect(sent).toEqual([[
+      'Your number is in two organisations on Groundwork. Which one is this message for? Reply with its number.',
+      '1. Halden, which you joined on 3 November 2026. It has 2 people, and your check-in for Agent activation is open there.',
+      '2. Halden, which you joined on 9 December 2026. It has 14 people, and your check-in for County expansion is open there.',
+    ].join('\n')]);
   });
 });
 
