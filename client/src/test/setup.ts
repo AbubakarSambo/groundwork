@@ -19,3 +19,8 @@ if (typeof window !== 'undefined' && !window.localStorage) {
   Object.defineProperty(window, 'localStorage', { value: new MemoryStorage(), configurable: true })
   Object.defineProperty(window, 'sessionStorage', { value: new MemoryStorage(), configurable: true })
 }
+
+// Today's rows a spec set for the board it serves (todays-share-of-a-board.ts) never carry into the next test.
+import { afterEach } from 'vitest'
+import { aSpecsToday } from './todays-share-of-a-board'
+afterEach(() => { aSpecsToday.share = null })

@@ -68,7 +68,8 @@ describe('the Report tab, on a check-in that hides everyone else from each other
   it('says nothing about needing a second person once atLeastTwoInThisRound is true, whatever participants holds', async () => {
     renderReportTab(amanisHiddenGround(true))
     // Wait for the tab's own content to settle before asserting an absence.
-    await screen.findByText(/No report yet\.|Only you/i)
+    /* Batch S: with no report yet, the tab says "The team’s report is not ready yet." (SharedReportForAParty.tsx). */
+    await screen.findByText(/The team’s report is not ready yet\./)
     expect(screen.queryByText(/The shared report compares two accounts/)).toBeNull()
   })
 

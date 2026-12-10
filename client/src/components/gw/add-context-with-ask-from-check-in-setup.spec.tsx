@@ -10,7 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 import type { AskPage as AskPageData } from '@/api/ask'
 
 /**
- * "ADD CONTEXT WITH ASK <ORGANISATION NAME>" (decision 65, request 169).
+ * "ADD CONTEXT WITH YOUR ASSISTANT" (decision 65, request 169; the assistant is "your assistant" in a sentence since Hafsah's standards of 2 November 2026).
  *
  * Opening Ask Groundwork from a check-in's own Context and resources page used to need the lead to
  * type "context" first. This button removes that step: it tells Ask which check-in it was opened
@@ -122,23 +122,23 @@ describe('the button is hidden without the flag', () => {
     ;(askApi.mine as any).mockResolvedValue(askPageData(undefined))
     renderContextPage('lead', 'u-lead')
     await waitFor(() => expect(askApi.mine).toHaveBeenCalled())
-    expect(screen.queryByText(/Add context with Ask/)).toBeNull()
+    expect(screen.queryByText(/Add context with/)).toBeNull()
   })
 
   it('says nothing while the engine serves addsContext: false', async () => {
     ;(askApi.mine as any).mockResolvedValue(askPageData(false))
     renderContextPage('lead', 'u-lead')
     await waitFor(() => expect(askApi.mine).toHaveBeenCalled())
-    expect(screen.queryByText(/Add context with Ask/)).toBeNull()
+    expect(screen.queryByText(/Add context with/)).toBeNull()
   })
 })
 
 describe('with addsContext true', () => {
-  it('shows "Add context with Ask Baridi" to the lead, and opens Ask sending exactly the one message', async () => {
+  it('shows "Add context with your assistant" to the lead, and opens Ask sending exactly the one message', async () => {
     ;(askApi.mine as any).mockResolvedValue(askPageData(true))
     ;(askApi.ask as any).mockResolvedValue({ blocks: [{ type: 'text', body: 'What is this check-in for?' }], composedBy: 'rules', lane: 'add_context' })
     renderPageAndPanel('lead', 'u-lead')
-    const button = await screen.findByText('Add context with Ask Baridi')
+    const button = await screen.findByText('Add context with your assistant')
     fireEvent.click(button)
     await waitFor(() => expect(askApi.ask).toHaveBeenCalled())
     expect(askApi.ask).toHaveBeenCalledWith('', 'g-tobi', 'check_in_setup')
@@ -148,13 +148,13 @@ describe('with addsContext true', () => {
     ;(askApi.mine as any).mockResolvedValue(askPageData(true))
     renderContextPage('party', 'u-rukia')
     await waitFor(() => expect(askApi.mine).toHaveBeenCalled())
-    expect(screen.queryByText(/Add context with Ask/)).toBeNull()
+    expect(screen.queryByText(/Add context with/)).toBeNull()
   })
 
   it('shows for an admin who may confirm setup here (mayChangeSetup true)', async () => {
     ;(askApi.mine as any).mockResolvedValue(askPageData(true))
     renderContextPage('admin', 'u-other', { mayChangeSetup: true })
-    expect(await screen.findByText('Add context with Ask Baridi')).toBeTruthy()
+    expect(await screen.findByText('Add context with your assistant')).toBeTruthy()
   })
 })
 

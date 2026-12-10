@@ -197,4 +197,27 @@ describe('MagicVerifyPage - Bug A (wrong-flow routing)', () => {
     expect(screen.getByText('noname@anchor.test')).toBeInTheDocument()
     expect(screen.queryByText('musa@anchor.test', { exact: true })).not.toBeInTheDocument()
   })
+
+  /*
+   * R62, Halden quarter test: the page after the link said a shared picture of where people agree and differ is built and released,
+   * for every kind of check-in, which is wrong for an office's reconciliation the lead receives first. It says what is true of all.
+   */
+  it('says what happens next in words true for every kind of check-in, with no shared picture and no release', async () => {
+    localStorage.setItem('gw_commit_payload', JSON.stringify({
+      groundLabel: 'Finance and admin reconciliation', scenario: 'TEAM_UPDATES', kindOfWork: "an office's open items",
+      history: [{ role: 'user', content: 'Finance and admin reconciliation for my Abuja office.' }],
+      contributors: [{ email: 'patience@halden-abuja.test', displayName: 'Patience Okoro' }],
+    }))
+    vi.mocked(authApi.verifyEmail).mockResolvedValue({ user: { id: 'u7', email: 'ebele@halden-abuja.test', role: 'ADMIN', jobTitle: null } as any, accessToken: 'tok' })
+    vi.mocked(entryApi.commit).mockResolvedValue({ groundId: 'g7', joinToken: null, contributors: [{ email: 'patience@halden-abuja.test' }], failedInvites: [] } as any)
+
+    renderPage('tok-what-next')
+
+    await waitFor(() => expect(screen.getByText(/your check-in is set up/i)).toBeInTheDocument())
+    expect(screen.getByText('The people you added get their invitation')).toBeInTheDocument()
+    expect(screen.getByText('Anyone you added gets an email with a private link.')).toBeInTheDocument()
+    expect(screen.getByText('What they send comes to you first')).toBeInTheDocument()
+    expect(screen.getByText('You read it on your check-in’s page.')).toBeInTheDocument()
+    expect(screen.queryByText(/builds a picture|where people agree|release the report/i)).not.toBeInTheDocument()
+  })
 })

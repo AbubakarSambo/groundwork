@@ -61,9 +61,10 @@ describe('two documents and one record', () => {
      * reader needed from the old precedence paragraph was that there is no second document to go
      * and find, and that this one is rebuilt rather than fixed. Both survive in fewer words.
      */
-    expect(BOARD).toContain('This is the shared picture from this round of check-ins')
-    expect(BOARD).toContain('It can change as the picture changes')
-    expect(BOARD).toContain('The board updates as people share more')
+    /* UPDATED (Batch S, 20 November 2026; the board follows the prototype word for word, 21 November): the three explaining
+       sentences are gone, as the prototype's board has none. That it moves is now said by the line the prototype draws at the
+       top of the board, "Updated ..." with when it last changed, and there is still no second document to send anybody to. */
+    expect(BOARD).toMatch(/<UpdatedLine short=\{whenTheBoardLastChangedInShort\(b\.lastChangedAt\)\}/)
   })
 
   it('the prompt tools live under /admin', () => {

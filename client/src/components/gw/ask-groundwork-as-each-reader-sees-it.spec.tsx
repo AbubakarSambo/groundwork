@@ -23,9 +23,12 @@ import { askApi } from '@/api/ask'
 import { groundsApi } from '@/api/grounds'
 
 const PRIVATE = 'Your questions and the answers are private. Only you see them. They are never part of your check-in or a report.'
-const CAPTION = 'Ask about the company, your work or your check-ins.'
+/* What GET /ask serves since Hafsah's standards of 2 November 2026: "[first name]'s assistant", "Helps you navigate your [organisation] Desk". */
+const CAPTION = 'Helps you navigate your Baridi Desk.'
+const MIRIAMS_ASSISTANT = 'Miriam’s assistant'
+const WAIRIMUS_ASSISTANT = 'Wairimu’s assistant'
 const ADD_LINE = 'You can also add context or documents to your check-ins here.'
-const WELCOME = 'This is Ask Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can add context or a document to one of your check-ins here, and ask for leave or to spend money. What you ask me stays private. Anything you choose to add to a check-in is different: I say it back to you first, it goes in only once you say yes, and from then on it is part of that check-in.'
+const WELCOME = 'This is your assistant at Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can add context or a document to one of your check-ins here, and ask for leave or to spend money. What you ask me stays private. Anything you choose to add to a check-in is different: I say it back to you first, it goes in only once you say yes, and from then on it is part of that check-in.'
 const STARTERS_WITH_A_CHECK_IN = [
   'What did I say I would do?',
   'What is my check-in for, and who reads it?',
@@ -43,7 +46,7 @@ const MIRIAMS: AskPageData = {
     { from: 'you', says: 'Why is Green Mart next quarter?', at: '2026-09-23T15:00:00Z' },
     { from: 'groundwork', says: 'Green Mart said January, in writing.', at: '2026-09-23T15:00:01Z' },
   ],
-  askName: 'Ask Baridi',
+  askName: MIRIAMS_ASSISTANT,
   caption: CAPTION,
   addLine: ADD_LINE,
   welcome: null,
@@ -57,7 +60,7 @@ const WAIRIMUS: AskPageData = {
     { id: 'g-lead', label: 'Leadership, Q3' },
   ],
   turns: [],
-  askName: 'Ask Baridi',
+  askName: WAIRIMUS_ASSISTANT,
   caption: CAPTION,
   addLine: ADD_LINE,
   welcome: WELCOME,
@@ -68,7 +71,7 @@ const TOMS: AskPageData = {
   why: 'Ask Groundwork can answer you once your organisation has connected its list of people to Groundwork.',
   about: [],
   turns: [],
-  askName: 'Ask Groundwork',
+  askName: 'Tom’s assistant',
   caption: CAPTION,
   addLine: ADD_LINE,
   welcome: null,
@@ -95,11 +98,11 @@ describe('Miriam, taking part in the sales team, opens Ask Groundwork on its boa
   it('reads the prototype’s panel, named for her organisation, about her check-in, with the one line under its name and no line explaining how to use it', async () => {
     panel(MIRIAMS)
     /* SCREEN FAULT 5d: the heading alone is no longer a safe "the real data has landed" wait -
-       its fallback (askNameFor the signed-in person's own organisation) reads "Ask Baridi" too,
+       its fallback (theAssistantsTitle of the signed-in person's first name) reads the same name too,
        before GET /ask has answered. The composer's placeholder still only takes this text from the
        real response, so that is what the rest of this test waits on. */
     await askIsReady()
-    expect(screen.getByRole('heading', { name: 'Ask Baridi' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: MIRIAMS_ASSISTANT })).toBeInTheDocument()
     /* No privacy note on the panel (standards: no privacy notes in messages or screens; Batch S round 2, T11). */
     expect(screen.queryByText(PRIVATE)).toBeNull()
     expect(screen.getByText(CAPTION)).toBeInTheDocument()
@@ -202,7 +205,7 @@ describe('two check-ins on "About" share one label', () => {
         { id: 'g-b', label: 'Help a new hire get started' },
       ],
       turns: [],
-      askName: 'Ask Baridi',
+      askName: WAIRIMUS_ASSISTANT,
       caption: CAPTION,
       addLine: ADD_LINE,
       welcome: null,
@@ -287,12 +290,12 @@ describe('what nobody reads here', () => {
 })
 
 describe('where it opens', () => {
-  /* "Baridi", matching MIRIAMS's own served `askName` ("Ask Baridi") - the sidebar's own button names
-     Ask from the signed-in person's organisation name (AppShell.tsx, `askNameFor`) the same way
+  /* Miriam, matching MIRIAMS's own served `askName` ("Miriam's assistant") - the sidebar's own button names
+     the assistant from the signed-in person's first name (AppShell.tsx, `theAssistantsTitle`) the same way
      `GET /ask` does, so the two must agree in this test too. */
   const USER = { id: 'u-m', email: 'm@baridi.test', firstName: 'Miriam', lastName: 'Wanjiku', role: 'MEMBER', organizationId: 'o1', organizationName: 'Baridi' }
 
-  it('on a computer, the speech bubble beside the mark opens the panel beside the page, named for the organisation', async () => {
+  it('on a computer, the speech bubble beside the mark opens the panel beside the page, named as her assistant', async () => {
     ;vi.mocked(askApi.mine).mockResolvedValue(MIRIAMS)
     useAuthStore.setState({ user: USER, token: "t", isAuthenticated: true } as unknown as Parameters<typeof useAuthStore.setState>[0])
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -306,16 +309,16 @@ describe('where it opens', () => {
       <QueryClientProvider client={qc}><MemoryRouter initialEntries={['/today']}><AppShell><div>page</div></AppShell></MemoryRouter></QueryClientProvider>,
     )
     const rail = container.querySelector('.gw-sidebar-desktop') as HTMLElement
-    expect(screen.queryByRole('heading', { name: 'Ask Baridi' })).toBeNull()
-    fireEvent.click(within(rail).getByRole('button', { name: 'Ask Baridi' }))
-    expect(await screen.findByRole('heading', { name: 'Ask Baridi' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: MIRIAMS_ASSISTANT })).toBeNull()
+    fireEvent.click(within(rail).getByRole('button', { name: MIRIAMS_ASSISTANT }))
+    expect(await screen.findByRole('heading', { name: MIRIAMS_ASSISTANT })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Ask Baridi' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('heading', { name: MIRIAMS_ASSISTANT })).toBeNull())
   })
 
   /* UPDATED FOR B-163: the page's own heading used to say "Chat", a different name from the Ask
-     panel it opens right underneath - now both read "Ask Baridi", the organisation's own name. */
-  it('on a phone, #/chat is its own page named for the organisation', async () => {
+     panel it opens right underneath - now both read the assistant's own name, "Miriam's assistant". */
+  it('on a phone, #/chat is its own page with her assistant on it', async () => {
     ;vi.mocked(askApi.mine).mockResolvedValue(MIRIAMS)
     useAuthStore.setState({ user: USER, token: 't', isAuthenticated: true } as unknown as Parameters<typeof useAuthStore.setState>[0])
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -324,9 +327,9 @@ describe('where it opens', () => {
     authApi.myWaiting (not mocked in this file) would be asked for real. */
     qc.setQueryData(['my-waiting'], { waiting: false })
     render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/chat']}><AskPage /></MemoryRouter></QueryClientProvider>)
-    /* UPDATED 24 October: the prototype's #/chat is titled "Chat"; the panel under it is named for the organisation. */
+    /* UPDATED 24 October: the prototype's #/chat is titled "Chat"; the panel under it is named as her assistant. */
     expect(screen.getByRole('heading', { level: 1, name: 'Chat' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Ask Baridi' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: MIRIAMS_ASSISTANT })).toBeInTheDocument()
     expect(await screen.findByText('Why is Green Mart next quarter?')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
   })
@@ -346,7 +349,7 @@ describe('where it opens', () => {
     authApi.myWaiting (not mocked in this file) would be asked for real. */
     qc.setQueryData(['my-waiting'], { waiting: false })
     render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/today']}><AskGroundwork onClose={() => {}} /></MemoryRouter></QueryClientProvider>)
-    expect(await screen.findByRole('heading', { name: 'Ask Baridi' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: MIRIAMS_ASSISTANT })).toBeInTheDocument()
     expect(screen.getByText(CAPTION)).toBeInTheDocument()
   })
 
@@ -359,7 +362,7 @@ describe('where it opens', () => {
     authApi.myWaiting (not mocked in this file) would be asked for real. */
     qc.setQueryData(['my-waiting'], { waiting: false })
     render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/today']}><AskGroundwork onClose={() => {}} /></MemoryRouter></QueryClientProvider>)
-    expect(await screen.findByRole('heading', { name: 'Ask Baridi' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: MIRIAMS_ASSISTANT })).toBeInTheDocument()
     expect(screen.getByText(CAPTION)).toBeInTheDocument()
   })
 })
@@ -376,7 +379,7 @@ describe('journey 6: the panel each reader reads, on the design system', () => {
   it('Wairimu, the lead, reads the name, About and the one line, has one main button, and the paperclip to add a document', async () => {
     const { container } = panel({ ...WAIRIMUS, addsContext: true })
     expect((await askIsReady()).placeholder).toBe('Ask about this check-in')
-    expect(headOf(container)).toEqual(['Ask Baridi', 'About', CAPTION])
+    expect(headOf(container)).toEqual([WAIRIMUS_ASSISTANT, 'About', CAPTION])
     expect(screen.queryByText(ADD_LINE)).toBeNull()
     expect(mainButtons(container)).toEqual(['Send'])
     expect(screen.getByRole('button', { name: 'Add a photo or a document' })).toBeInTheDocument()
@@ -388,7 +391,7 @@ describe('journey 6: the panel each reader reads, on the design system', () => {
   it('Miriam, taking part, reads the same top, her earlier question on the right and the answer on the left, and no paperclip', async () => {
     const { container } = panel(MIRIAMS)
     expect((await askIsReady()).placeholder).toBe('Ask about this check-in')
-    expect(headOf(container)).toEqual(['Ask Baridi', 'About', CAPTION])
+    expect(headOf(container)).toEqual([MIRIAMS_ASSISTANT, 'About', CAPTION])
     expect(screen.getByText('Why is Green Mart next quarter?').className).toContain('ds-bubble-me')
     expect(screen.getByText('Green Mart said January, in writing.').className).toContain('ds-bubble-them')
     expect(mainButtons(container)).toEqual(['Send'])

@@ -54,9 +54,9 @@
     },
     "whereTheyStand": {
      "standing": "needs coaching",
-     "says": "Peter needs coaching on trying something before raising a blocker.",
+     "says": "Peter raised two blockers and said what had been tried first on none of them.",
      "evidence": [
-      "Peter raised two blockers and said what had been tried first on none of them.",
+      "Trying one thing before raising a blocker, and saying what was tried, would change this.",
       "After Peter’s check-in on Monday 19 October, Groundwork told Peter “Try one thing before you raise a blocker, and say what you tried.”",
       "No check-in since then shows whether it has changed yet."
      ],
@@ -184,9 +184,8 @@
     },
     "whereTheyStand": {
      "standing": "doing well",
-     "says": "Kevin is doing well.",
+     "says": "Kevin said four times that something was sold, paid or signed. Three of them have proof on file.",
      "evidence": [
-      "Kevin said four times that something was sold, paid or signed. Three of them have proof on file.",
       "Kevin kept one of the two promises that came due. One was not done.",
       "Kevin did six of six check-ins, all on time. Six of them named the item, what changed and the day."
      ]
@@ -335,9 +334,9 @@
     },
     "whereTheyStand": {
      "standing": "needs a hard conversation",
-     "says": "Joseph needs a hard conversation about saying things were done with nothing on file to show it.",
+     "says": "Joseph said three times that something was sold, paid or signed. None of them has proof on file, and Joseph took two back later.",
      "evidence": [
-      "Joseph said three times that something was sold, paid or signed. None of them has proof on file, and Joseph took two back later.",
+      "Adding the photo, slip or link when Joseph says something is done would change this.",
       "After Joseph’s check-in on Monday 12 October, Groundwork told Joseph “Add the photo, slip or link when you say something is done.”",
       "Backing what Joseph says with proof has stayed the same since then."
      ],
@@ -480,9 +479,8 @@
     },
     "whereTheyStand": {
      "standing": "doing well",
-     "says": "Mercy is doing well.",
+     "says": "Mercy said five times that something was sold, paid or signed, and every one has proof on file.",
      "evidence": [
-      "Mercy said five times that something was sold, paid or signed, and every one has proof on file.",
       "Mercy kept five of the seven promises that came due, one of them late. Two were not done.",
       "Mercy did six of six check-ins, five of them on time. Six of them named the item, what changed and the day."
      ]
@@ -582,9 +580,8 @@
     },
     "whereTheyStand": {
      "standing": "doing well",
-     "says": "Njeri is doing well.",
+     "says": "Njeri said once that something was sold, paid or signed, and it has proof on file.",
      "evidence": [
-      "Njeri said once that something was sold, paid or signed, and it has proof on file.",
       "Njeri did two of two check-ins, all on time. Two of them named the item, what changed and the day."
      ]
     },
@@ -682,9 +679,8 @@
     },
     "whereTheyStand": {
      "standing": "needs a hard conversation",
-     "says": "Aisha needs a hard conversation about saying things were done with nothing on file to show it.",
+     "says": "Aisha said four times that something was sold, paid or signed. None of them has proof on file, and Aisha took one back later.",
      "evidence": [
-      "Aisha said four times that something was sold, paid or signed. None of them has proof on file, and Aisha took one back later.",
       "After Aisha’s check-in on Monday 12 October, Groundwork told Aisha “Add the photo, slip or link when you say something is done. For FN-009, that would be the payment slip, the bank statement or the M-Pesa message.”",
       "Backing what Aisha says with proof has stayed the same since then."
      ],
@@ -787,9 +783,8 @@
     },
     "whereTheyStand": {
      "standing": "needs coaching",
-     "says": "Brian needs coaching on trying something before raising a blocker.",
+     "says": "Brian raised one blocker, and did not say what had been tried first.",
      "evidence": [
-      "Brian raised one blocker, and did not say what had been tried first.",
       "After Brian’s check-in on Monday 12 October, Groundwork told Brian “Try one thing before you raise a blocker, and say what you tried.”",
       "No check-in since then shows whether it has changed yet."
      ],

@@ -24,7 +24,7 @@ export const HOW_TO_STEPS = [
      * does that. `resolutionState` is still on the ground and its schema comment still calls it a
      * "pre-agreed intended outcome set at creation", but the set-up step that offered the end
      * states is gone - the stale numbering comment in CreateGroundPage still listed it as step 4 -
-     * and `END_STATES` is now imported by nothing except the spec that mirrors it. End states are
+     * and the client's copy of the end states, imported by nothing, is gone (6 December 2026); the server's is the one. End states are
      * chosen at the CLOSE, on the report.
      *
      * What actually happens is better than what it claimed, and it happens per person: the brief

@@ -775,7 +775,7 @@ export type MyWork =
       performing: { note: string; behaviours: ABehaviourRead[]; libraryNote: string }
       coaching: { better: { text: string; from: string }[]; keep: string[]; betterEmpty: string; keepEmpty: string }
       checkIns: { heading: string; due: number; done: number; onTime: number; specific: number; emptySays: string | null }
-      reports: { heading: string; items: { checkInId: string; when: string; line: string }[]; emptySays: string; private?: string }
+      reports: { heading: string; items: { checkInId: string; when: string; line: string }[]; emptySays: string; private?: boolean }
       items: { heading: string; note: string; itemWord: string; rows: { id: string; name: string; stage: string | null; next: string; nextBooked: boolean; proof: string; proven: boolean }[]; emptySays: string }
       /** Only where the organisation's direct morning and judgements of a person are on. */
       record?: ThePersonsRecordServed

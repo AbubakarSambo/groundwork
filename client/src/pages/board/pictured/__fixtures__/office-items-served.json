@@ -1,0 +1,425 @@
+{
+ "ebele": {
+  "type": "office items",
+  "billWord": "item",
+  "question": "Is each item being dealt with by the day it is due, and why not where it isn’t?",
+  "answer": "Five items are on record. Two are done, and documents show one of them. Two are overdue. Nobody has spoken of one of them for 3 weeks.",
+  "answerFrom": "An item counts as done with proof where a document that shows it, such as the letter sent or the certificate received, is filed on it. Everything else is from what people said in their check-ins.",
+  "bar": {
+   "proven": 25,
+   "said": 25
+  },
+  "needsYou": {
+   "heading": "What needs you",
+   "rows": [
+    {
+     "title": "Nobody has spoken of FMITI phone request for 3 weeks",
+     "says": "It was due on 30 October, 28 days ago. Amina has it. Nobody has said where it stands since 20 October."
+    },
+    {
+     "title": "IDEC-2026-030 girth gear is overdue",
+     "says": "It was due on 20 November, 7 days ago. Amina has it. It is waiting on someone else."
+    },
+    {
+     "title": "October cash-book gap is said to be done, and nothing shows it yet",
+     "says": "Amina said it is done. A document that shows it, such as the letter sent or the certificate received, would show it here."
+    }
+   ],
+   "refs": [
+    "item-w-1",
+    "item-w-2",
+    "item-w-5"
+   ],
+   "empty": null
+  },
+  "stand": {
+   "heading": "Where the items stand",
+   "total": "5 items",
+   "groups": [
+    {
+     "group": "paid",
+     "label": "Done",
+     "count": 2,
+     "says": "One shown by a document, and one on somebody’s word only."
+    },
+    {
+     "group": "on-track",
+     "label": "Due and on track",
+     "count": 1,
+     "says": "The day it is due has not passed, or no day is set yet."
+    },
+    {
+     "group": "behind-in-touch",
+     "label": "Overdue",
+     "count": 1,
+     "says": "Past the day it was due, and somebody has spoken of it in the last three weeks."
+    },
+    {
+     "group": "on-event",
+     "label": "Waiting on someone else",
+     "count": 0,
+     "says": "None at the moment."
+    },
+    {
+     "group": "not-heard",
+     "label": "Not heard from",
+     "count": 1,
+     "says": "Past the day it was due, and nobody has spoken of it for 3 weeks."
+    }
+   ]
+  },
+  "every": {
+   "heading": "Every item, and what shows it",
+   "note": "Filled is proven; ringed is their word",
+   "columns": [
+    "Item",
+    "Owner",
+    "From",
+    "Due",
+    "Where it stands",
+    "Raised by"
+   ],
+   "rows": [
+    {
+     "id": "w-1",
+     "group": "not-heard",
+     "who": "FMITI phone request",
+     "matter": null,
+     "number": null,
+     "amount": null,
+     "followsUp": "Amina",
+     "fallsDue": "30 October, 28 days ago",
+     "payment": {
+      "says": "Logged, and overdue",
+      "mark": "none"
+     },
+     "inTheWay": "Nothing said.",
+     "next": "Nothing booked yet.",
+     "proof": [],
+     "from": "Federal Ministry of Industry, Trade and Investment",
+     "raisedBy": "Not said",
+     "details": [
+      {
+       "label": "What is asked",
+       "value": "Our import figures"
+      }
+     ]
+    },
+    {
+     "id": "w-2",
+     "group": "behind-in-touch",
+     "who": "IDEC-2026-030 girth gear",
+     "matter": null,
+     "number": null,
+     "amount": "₦45 million",
+     "followsUp": "Amina",
+     "fallsDue": "20 November, 7 days ago",
+     "payment": {
+      "says": "Waiting on someone else, and overdue",
+      "mark": "none"
+     },
+     "inTheWay": "Nothing said.",
+     "next": "Nothing booked yet.",
+     "proof": [],
+     "from": "Ministry of Finance",
+     "raisedBy": "Amina",
+     "details": [
+      {
+       "label": "Business unit",
+       "value": "Halden Cement"
+      }
+     ]
+    },
+    {
+     "id": "w-4",
+     "group": "on-track",
+     "who": "HB. 1423 levy bill",
+     "matter": null,
+     "number": null,
+     "amount": null,
+     "followsUp": "Tunde",
+     "fallsDue": "10 December",
+     "payment": {
+      "says": "In progress",
+      "mark": "none"
+     },
+     "inTheWay": "Nothing said.",
+     "next": "Nothing booked yet.",
+     "proof": [],
+     "from": "House of Representatives",
+     "raisedBy": "Groundwork",
+     "details": [
+      {
+       "label": "Bill number",
+       "value": "HB. 1423"
+      },
+      {
+       "label": "Stage in the house",
+       "value": "Second reading"
+      },
+      {
+       "label": "Committee",
+       "value": "Finance Committee"
+      },
+      {
+       "label": "How",
+       "value": "A memorandum"
+      }
+     ]
+    },
+    {
+     "id": "w-3",
+     "group": "paid",
+     "who": "MITI invitation",
+     "matter": null,
+     "number": null,
+     "amount": null,
+     "followsUp": "Tunde",
+     "fallsDue": "Not said yet",
+     "payment": {
+      "says": "Done on 26 November, with proof",
+      "mark": "proven"
+     },
+     "inTheWay": "Nothing said.",
+     "next": "Nothing more.",
+     "proof": [
+      "A letter sent was added on 19 November. It reads, “Halden confirms attendance at the Sugar Master Plan meeting on 15 September.”"
+     ],
+     "from": "Ministry of Industry, Trade and Investment",
+     "raisedBy": "Not said",
+     "details": []
+    },
+    {
+     "id": "w-5",
+     "group": "paid",
+     "who": "October cash-book gap",
+     "matter": null,
+     "number": null,
+     "amount": "₦2.3 million",
+     "followsUp": "Amina",
+     "fallsDue": "Not said yet",
+     "payment": {
+      "says": "Done, as Amina said, and nothing shows it yet",
+      "mark": "said"
+     },
+     "inTheWay": "Nothing said.",
+     "next": "Nothing more.",
+     "proof": [],
+     "from": "Not said",
+     "raisedBy": "Not said",
+     "details": []
+    }
+   ],
+   "empty": null,
+   "foot": "All five are shown. What shows each one is filed on it, from the documents people added."
+  },
+  "patterns": {
+   "heading": "One sender, one business unit, or how the office works?",
+   "note": "Patterns named after three check-ins in a row",
+   "rows": [],
+   "empty": "Nothing has come up in three check-ins in a row yet.",
+   "foot": "Whether each is about one sender, one business unit or how the office works is yours to judge."
+  },
+  "followUp": {
+   "heading": "Follow-up given, and whether it helped",
+   "rows": [
+    {
+     "what": "Somebody started work on it",
+     "howMany": "One item",
+     "whatFollowed": "None of them is done yet."
+    },
+    {
+     "what": "It was passed to someone else to act or answer",
+     "howMany": "One item",
+     "whatFollowed": "None of them is done yet."
+    }
+   ],
+   "empty": null
+  },
+  "systems": {
+   "heading": "What the systems show",
+   "says": "Nothing is connected yet. When a system that holds these items is connected, such as the bank or the customs system, what it shows will be here, beside what people said."
+  },
+  "heading": {
+   "heading": "Where this is heading",
+   "outcomes": [
+    {
+     "says": "Deal with the items that are overdue",
+     "more": "One item."
+    },
+    {
+     "says": "Find out where the items nobody has spoken of stand",
+     "more": "One item."
+    },
+    {
+     "says": "Ask for what shows the items said to be done",
+     "more": "One item."
+    }
+   ],
+   "outcomesSays": null,
+   "signals": [
+    {
+     "says": "25% of the items due are done with proof",
+     "from": "From the documents filed on each one",
+     "tone": "watch"
+    },
+    {
+     "says": "Two items are overdue",
+     "from": "From the due dates people gave in their check-ins",
+     "tone": "concern"
+    }
+   ],
+   "signalsSays": null,
+   "whatWouldSettleIt": "A day from whoever has each overdue item, and a document for each item said to be done.",
+   "whoDecides": "You decide."
+  }
+ },
+ "amina": {
+  "type": "office items",
+  "billWord": "item",
+  "question": "Are your items being dealt with by the day they are due?",
+  "answer": "Three items are on record. One is done, and nothing shows it yet. Two are overdue. Nobody has spoken of one of them for 3 weeks.",
+  "answerFrom": "An item counts as done with proof where a document that shows it, such as the letter sent or the certificate received, is filed on it. Everything else is from what people said in their check-ins.",
+  "bar": {
+   "proven": 0,
+   "said": 33
+  },
+  "needsYou": {
+   "heading": "What needs you",
+   "rows": [],
+   "empty": null
+  },
+  "stand": {
+   "heading": "Where your items stand",
+   "total": "3 items",
+   "groups": [
+    {
+     "group": "paid",
+     "label": "Done",
+     "count": 1,
+     "says": "Said to be done, and nothing shows it yet."
+    },
+    {
+     "group": "on-track",
+     "label": "Due and on track",
+     "count": 0,
+     "says": "None at the moment."
+    },
+    {
+     "group": "behind-in-touch",
+     "label": "Overdue",
+     "count": 1,
+     "says": "Past the day it was due, and somebody has spoken of it in the last three weeks."
+    },
+    {
+     "group": "on-event",
+     "label": "Waiting on someone else",
+     "count": 0,
+     "says": "None at the moment."
+    },
+    {
+     "group": "not-heard",
+     "label": "Not heard from",
+     "count": 1,
+     "says": "Past the day it was due, and nobody has spoken of it for 3 weeks."
+    }
+   ]
+  },
+  "every": {
+   "heading": "Your items, and what shows them",
+   "note": "Filled is proven; ringed is their word",
+   "columns": [
+    "Item",
+    "Owner",
+    "From",
+    "Due",
+    "Where it stands",
+    "Raised by"
+   ],
+   "rows": [
+    {
+     "id": "w-1",
+     "group": "not-heard",
+     "who": "FMITI phone request",
+     "matter": null,
+     "number": null,
+     "amount": null,
+     "followsUp": "You",
+     "fallsDue": "30 October, 28 days ago",
+     "payment": {
+      "says": "Logged, and overdue",
+      "mark": "none"
+     },
+     "inTheWay": "Nothing said.",
+     "next": "Nothing booked yet.",
+     "proof": [],
+     "from": "Federal Ministry of Industry, Trade and Investment",
+     "raisedBy": "Not said",
+     "details": [
+      {
+       "label": "What is asked",
+       "value": "Our import figures"
+      }
+     ]
+    },
+    {
+     "id": "w-2",
+     "group": "behind-in-touch",
+     "who": "IDEC-2026-030 girth gear",
+     "matter": null,
+     "number": null,
+     "amount": "₦45 million",
+     "followsUp": "You",
+     "fallsDue": "20 November, 7 days ago",
+     "payment": {
+      "says": "Waiting on someone else, and overdue",
+      "mark": "none"
+     },
+     "inTheWay": "Nothing said.",
+     "next": "Nothing booked yet.",
+     "proof": [],
+     "from": "Ministry of Finance",
+     "raisedBy": "Amina",
+     "details": [
+      {
+       "label": "Business unit",
+       "value": "Halden Cement"
+      }
+     ]
+    },
+    {
+     "id": "w-5",
+     "group": "paid",
+     "who": "October cash-book gap",
+     "matter": null,
+     "number": null,
+     "amount": "₦2.3 million",
+     "followsUp": "You",
+     "fallsDue": "Not said yet",
+     "payment": {
+      "says": "Done, as you said, and nothing shows it yet",
+      "mark": "said"
+     },
+     "inTheWay": "Nothing said.",
+     "next": "Nothing more.",
+     "proof": [],
+     "from": "Not said",
+     "raisedBy": "Not said",
+     "details": []
+    }
+   ],
+   "empty": null,
+   "foot": "All three are shown. What shows each one is filed on it, from the documents people added."
+  },
+  "patterns": {
+   "heading": "One sender, one business unit, or how the office works?",
+   "note": "Patterns named after three check-ins in a row",
+   "rows": [],
+   "empty": "Nothing has come up in three check-ins in a row yet.",
+   "foot": null
+  },
+  "followUp": null,
+  "systems": null,
+  "heading": null
+ }
+}

@@ -186,7 +186,7 @@ describe('each person holds everything about them', () => {
     render(<EachPerson groundId="g1" people={[people[1]] as any} targets={[]} toDos={[]} files={[]} asks={{}} viewerUserId="u-wanjiru" isLead isTheLead leadFirstName="Wanjiru" oldChatIsOpen={false} />)
     fireEvent.click(screen.getByText('Miriam'))
     expect(screen.queryByText(/the conversation on this page/)).toBeNull()
-    expect(screen.getByText('Nothing yet. It comes from your own check-in, or from telling Ask Groundwork.')).toBeTruthy()
+    expect(screen.getByText('Nothing yet. It comes from your own check-in, or from telling your assistant.')).toBeTruthy()
     expect(screen.queryByText('Change this in the chat')).toBeNull()
   })
 })

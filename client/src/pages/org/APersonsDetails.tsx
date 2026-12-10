@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import { Section, Button, Note, TextField, Stack, FieldRows, FieldRow, FlexRow } from '@/components/gw/ui'
+import { PhoneBox } from '@/components/gw/PhoneNumberField'
 
 /**
  * A PERSON'S CV AND EMERGENCY CONTACT (Hafsah, 21 November 2026), on the one-person page and on the person's own You page.
@@ -125,7 +126,7 @@ export function APersonsDetails({ userId, own = false }: { userId: string; own?:
               <Stack gap={10}>
                 <label>Their name<TextField value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
                 <label>How they are related, for example sister or husband<TextField value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })} /></label>
-                <label>Their phone number, with the country code<TextField type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+                <label>Their phone number, with the country code<PhoneBox value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
                 <FlexRow gap={10}>
                   <Button size="small" onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
                   <Button size="small" kind="secondary" onClick={() => setEditing(false)} disabled={save.isPending}>Cancel</Button>

@@ -632,26 +632,19 @@ export function MagicVerifyPage() {
 
           <Panel heading="What happens next">
             <div className="gwui-subheading-list">
+              {/*
+                TRUE FOR EVERY KIND OF CHECK-IN (Halden quarter test, R62). This said a shared picture of where
+                people agree and differ is built and released, which is the alignment check-in's story and wrong
+                for an office's reconciliation the lead reads first. What is true of all of them is said instead.
+              */}
               <div>
                 <SubHeading>The people you added get their invitation</SubHeading>
-                <p className="gwui-panel-text">Anyone you added will receive an email with a private link. They check in independently.</p>
+                <p className="gwui-panel-text">Anyone you added gets an email with a private link.</p>
               </div>
               <div>
-                <SubHeading>Their answers come in</SubHeading>
-                <p className="gwui-panel-text">Once they submit, Groundwork builds a picture from what everyone said. The report shows where people agree and where they differ.</p>
+                <SubHeading>What they send comes to you first</SubHeading>
+                <p className="gwui-panel-text">You read it on your check-in’s page.</p>
               </div>
-              {/*
-                SCREEN FAULT 1: NO RELEASE STEP FOR AN ANCHOR DRAFT. There is no shared report
-                nobody but the lead has ever held back - each person in `HELP_TEAM_UNDERSTAND` reads
-                their own account (see the reveal on the setup screen, and docs/anchor-scenario.md).
-                "You release it" describes a step this situation does not have.
-              */}
-              {!isAnchorCheckIn && (
-              <div>
-                <SubHeading>You release the report</SubHeading>
-                <p className="gwui-panel-text">When you are ready, you release the report to everybody in it.</p>
-              </div>
-              )}
             </div>
           </Panel>
 

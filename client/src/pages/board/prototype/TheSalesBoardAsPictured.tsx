@@ -260,7 +260,7 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
           <p className="ds-text-secondary">If one of these stops being true, the target needs a second look.</p>
         </Panel>
       )}
-      <WhatNeedsYou needs={needs} lead={lead} renderActions={p.renderActions} />
+      <WhatNeedsYou b={b} needs={needs} lead={lead} renderActions={p.renderActions} />
       {deals && (
         <Section heading="Every deal, day by day" note="Grouped by what the proof says about closing this quarter." foot={inOrder.length ? CORRECT_IT_HERE : undefined}>
           {inOrder.length === 0 ? <Empty>No deals have come up yet.</Empty> : (

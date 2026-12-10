@@ -39,3 +39,9 @@ export function theAssistantsTitle(firstName?: string | null): string {
   const first = (firstName ?? '').trim().split(/\s+/)[0]
   return first ? `${first}\u2019s assistant` : 'Your assistant'
 }
+
+/** "Helps you navigate your Msingi Foods Desk.", or the Desk alone with no real organisation name: the server's theAssistantsCaption. */
+export function theAssistantsCaption(organisationName?: string | null): string {
+  const name = aRealOrganisationName(organisationName)
+  return name ? `Helps you navigate your ${name} Desk.` : 'Helps you navigate your Desk.'
+}

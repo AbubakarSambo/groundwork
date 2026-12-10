@@ -269,12 +269,12 @@ export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven,
         </ul>
       )}
       {needEmail.length > 0 && (
-        <Note tone="muted">{`Add an email for ${andList(needEmail)}, then press Add everyone again.`}</Note>
+        <Note tone="muted">{`Add an email for ${andList(needEmail)}, then press Add these people again.`}</Note>
       )}
       {said && <Note tone="muted">{said}</Note>}
       {onAdd && (
         <div>
-          <Button kind="secondary" onClick={addEveryone} disabled={busy || !text.trim()}>{busy ? 'Adding…' : 'Add everyone'}</Button>
+          <Button kind="secondary" onClick={addEveryone} disabled={busy || !text.trim()}>{busy ? 'Adding…' : 'Add these people'}</Button>
         </div>
       )}
     </div>

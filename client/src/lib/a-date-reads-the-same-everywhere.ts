@@ -48,6 +48,35 @@ export function setDisplayTimezone(tz: string | null | undefined): void {
   }
 }
 
+/**
+ * TODAY, AS THE ORGANISATION COUNTS IT (Halden quarter test, R94). The setup card worked out "today", "tomorrow" and the dates its
+ * check-ins open on from the browser's own day, so a lead whose computer is in another zone, or near midnight, read a preview a
+ * day out from the check-in the server makes. Today is the day in the organisation's own zone, which the server names
+ * (`organizationTimeZone`, set by who-the-server-says-you-are; before sign-in, the product's own zone, as the server uses), given as
+ * the start of that day so every preview counts whole days from it.
+ */
+/*
+ * AND COUNTED FROM THE SERVER'S CLOCK, NOT THE BROWSER'S (Msingi round 6, R6-9). The setup card said the first check-in opens on "Friday 11
+ * December" for one the server opens on 6 November: the browser's own date was used. The server says its now with who you are (GET
+ * /auth/me), and the difference from this browser's clock is kept, so today is the server's today, in the organisation's zone.
+ */
+let theServersClockIsAhead = 0
+
+export function theServerSaysNowIs(serverNow: string | null | undefined, heardAt: number = Date.now()): void {
+  const t = serverNow ? Date.parse(serverNow) : NaN
+  if (Number.isFinite(t)) theServersClockIsAhead = t - heardAt
+}
+
+/** Now, by the server's clock. */
+export function theServersNow(): Date {
+  return new Date(Date.now() + theServersClockIsAhead)
+}
+
+export function theOrganisationsToday(now: Date = theServersNow()): Date {
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: theZoneDatesAreIn(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
 export function whenItWas(d: Date | string | number | null | undefined, purpose: DatePurpose, timeZone?: string): string {
   if (d === null || d === undefined || d === '') return ''
   const date = d instanceof Date ? d : new Date(d)

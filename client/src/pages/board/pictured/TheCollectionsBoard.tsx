@@ -4,7 +4,8 @@ import { Section, Panel, Tag, ProofMark, Table } from '@/components/gw/ui'
 import type { TheCollectionsBoard as TheBoard, TheCollectionsTeamReport, TheCollectionsOwnReport } from '@/lib/collect-whats-owed'
 import './pictured-board.css'
 import { TheBar } from './TheBar'
-import { theMorningNeedsNotOnTheBoard, WhatIsClosing, YourTeamToday } from './TheMorningOnTheBoard'
+import { WhatIsClosing, YourTeamToday } from './TheMorningOnTheBoard'
+import type { Need } from '@/api/today'
 
 /**
  * THE COLLECTIONS BOARD, AS PICTURED (Release 2, pull request 2 of 3). The loans type is the kit's loans board
@@ -22,33 +23,46 @@ const GROUP_TONE: Record<string, 'proven' | 'attention' | 'concern' | 'plain'> =
 /* The width of each column of the table (the loans' six, the bills' eight), so a date such as '15 September' keeps its word whole instead of breaking in the middle of it. */
 const LOAN_WIDTHS = ['17%', '13%', '13%', '19%', '19%', '19%']
 const FEE_NOTE_WIDTHS = ['13%', '8%', '9%', '8%', '13%', '17%', '16%', '16%']
+const OFFICE_ITEM_WIDTHS = ['26%', '11%', '17%', '14%', '20%', '12%']
+
+/**
+ * THE SHARE, LESS WHAT THIS BOARD ALREADY DRAWS IN A ROW OF ITS OWN (its bills to chase and lines to confirm, which are not on Today).
+ * A row of the share is that row where every record it is about is one of the board's rows: a bill, which the board's row names
+ * "bill-<id>", or a line to confirm, by its id. By the record, never by the words.
+ */
+export function theShareLessTheBoardsOwnRows(share: readonly Need[], refs: readonly string[]): Need[] {
+  const drawn = new Set(refs)
+  return share.filter((n) => !(n.about?.length && n.about.every((r) => drawn.has(r) || drawn.has(`bill-${r}`))))
+}
 
 type ARoute = { method: 'POST'; path: string; body: Record<string, unknown> }
 
-export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, onAnswer, answering }: { board: TheBoard; /** The whole board as served, for the lead's morning (`theMorning`), served to her alone. */ b?: unknown; onRecordTheDecision?: () => void; onAnswer?: (route: ARoute) => void; answering?: boolean }) {
+export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTheDecision, onAnswer, answering }: { board: TheBoard; /** The whole board as served, for the lead's morning (`theMorning`), served to her alone. */ b?: unknown; /** Today's share for this check-in, for whoever runs it (R7-4, reviewer finding 7); empty for anybody else. */ share?: readonly Need[]; onRecordTheDecision?: () => void; onAnswer?: (route: ARoute) => void; answering?: boolean }) {
   const loans = c.type === 'loans'
-  /* Her morning's needs lines that are not already a row here: a wait on her, never a bill the rows already say (boards audit C1). */
-  const morningNeeds = theMorningNeedsNotOnTheBoard(b, new Set([...(c.needsYou.refs ?? []), ...(c.needsYou.toConfirm ?? []).map((q) => q.id)]))
+  const office = c.type === 'office items'
+  /* What else needs her here, from Today's share: everything on it but the bills and lines this panel already draws as its own rows (boards audit C1). */
+  const fromToday = theShareLessTheBoardsOwnRows(share, [...(c.needsYou.refs ?? []), ...(c.needsYou.toConfirm ?? []).map((q) => q.id)])
   return (
     <div className="pb" data-collections-board={c.type}>
       <section className="pb-head" aria-label={c.question}>
         <div>
           <p className="pb-q">{c.question}</p>
           <p className="pb-answer">{c.answer}</p>
-          {c.bar && <TheBar of={100} shown={c.bar.proven} said={c.bar.said} label={`${c.bar.proven}% paid with proof, and ${c.bar.said}% on somebody’s word only.`} />}
+          {c.bar && <TheBar of={100} shown={c.bar.proven} said={c.bar.said} label={`${c.bar.proven}% ${office ? 'done' : 'paid'} with proof, and ${c.bar.said}% on somebody’s word only.`} />}
           <p className="pb-note">{c.answerFrom}</p>
         </div>
-        <Panel heading={c.needsYou.heading}>
+        {/* An office's "What needs you" is served to whoever runs it only: served empty with no sentence, it is not drawn. */}
+        {(c.needsYou.rows.length > 0 || !!c.needsYou.empty || fromToday.length > 0 || (c.needsYou.toConfirm ?? []).length > 0) && <Panel heading={c.needsYou.heading}>
           {c.needsYou.rows.length ? c.needsYou.rows.map((r) => (
             <div className="pb-kv-list" key={r.title}>
               <p className="pb-card-h">{r.title}</p>
               <p className="gwui-panel-text">{r.says}</p>
             </div>
-          )) : (c.needsYou.empty && !morningNeeds.length ? <p className="gwui-panel-text">{c.needsYou.empty}</p> : null)}
-          {morningNeeds.map((l) => (
-            <div className="pb-kv-list" key={l.text}>
-              <p className="pb-card-h">{l.row?.title ?? l.text}</p>
-              {l.row?.detail && <p className="gwui-panel-text">{l.row.detail}</p>}
+          )) : (c.needsYou.empty && !fromToday.length ? <p className="gwui-panel-text">{c.needsYou.empty}</p> : null)}
+          {fromToday.map((n) => (
+            <div className="pb-kv-list" key={n.key}>
+              <p className="pb-card-h">{n.title}</p>
+              {n.detail && <p className="gwui-panel-text">{n.detail}</p>}
             </div>
           ))}
           {(c.needsYou.toConfirm ?? []).map((q) => (
@@ -72,7 +86,7 @@ export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, o
               )}
             </div>
           ))}
-        </Panel>
+        </Panel>}
       </section>
 
       {/* Who to chase, and the team's check-ins with a nudge for each, from her morning, served to her alone (boards audit C1). */}
@@ -98,10 +112,26 @@ export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, o
           <Table
             caption={c.every.heading}
             phone="stack"
-            minWidth={loans ? 720 : 960}
-            columns={c.every.columns.map((h, i) => ({ key: `c${i}`, header: h, rowHeader: i === 0, width: (loans ? LOAN_WIDTHS : FEE_NOTE_WIDTHS)[i] }))}
+            minWidth={loans || office ? 720 : 960}
+            columns={c.every.columns.map((h, i) => ({ key: `c${i}`, header: h, rowHeader: i === 0, width: (loans ? LOAN_WIDTHS : office ? OFFICE_ITEM_WIDTHS : FEE_NOTE_WIDTHS)[i] }))}
             rows={c.every.rows.map((r) => {
-              const cells: React.ReactNode[] = loans
+              const cells: React.ReactNode[] = office
+                ? [
+                  <>
+                    <b>{r.who}</b>
+                    {r.amount && <div className="pb-sub">{r.amount}</div>}
+                    {(r.details ?? []).map((d) => <div className="pb-sub" key={d.label}>{d.label} <b>{d.value}</b></div>)}
+                  </>,
+                  r.followsUp,
+                  r.from,
+                  r.fallsDue,
+                  <>
+                    {r.payment.mark !== 'none' && <ProofMark mark={r.payment.mark} />} {r.payment.says}
+                    {r.proof.map((p) => <div className="pb-sub" key={p}>{p}</div>)}
+                  </>,
+                  r.raisedBy,
+                ]
+                : loans
                 ? [
                   <><b>{r.who}</b>{r.amount && <div className="pb-sub">{r.amount}</div>}</>,
                   r.business,

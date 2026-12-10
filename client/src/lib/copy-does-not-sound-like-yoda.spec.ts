@@ -115,6 +115,8 @@ const NOT_COPY = [
    * separate guard with its own tests.
    */
   'what-a-participant-is-told-about-this.ts',
+  /* The office's patterns prompt (8 December 2026): the model's instructions, never read by a person. */
+  'the-patterns-in-an-offices-items.ts',
 ]
 
 const blankComments = (src: string) =>

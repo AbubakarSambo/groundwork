@@ -25,8 +25,6 @@ export interface TheScheduleTheySaid {
   runsUntilEnded?: boolean
   /** The rhythm she said in so many words ("daily", "weekly"), the last one said. */
   cadence?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY'
-  /** The name she gave in so many words ("Call it New accounts."), the last one given. */
-  name?: string
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -59,8 +57,6 @@ export function theScheduleTheySaid(texts: (string | null | undefined)[], today:
     else if (/\bmonthly\b|\bevery month\b|\bonce a month\b/.test(r)) out.cadence = 'MONTHLY'
     else if (/\bweekly\b|\bevery week\b|\bonce a week\b|\bevery (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(r)) out.cadence = 'WEEKLY'
     else if (/\bdaily\b|\bevery day\b|\beach day\b/.test(r)) out.cadence = 'DAILY'
-    const named = (raw ?? '').match(/\b(?:call it|call this|name it|name this)\s+["“']?([^"”\n.!?]+(?:\.\d+[^"”\n.!?]*)?)/i)
-    if (named && named[1].trim()) out.name = named[1].trim().replace(/[,;:]$/, '')
     const re = new RegExp(`\\b(?:until|till|til|to|ends?|ending|end on|finish(?:es|ing)? on|through)\\s+(?:the\\s+)?(?:(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}|${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?)(?:,?\\s+(\\d{4}))?\\b`, 'g')
     for (const m of t.matchAll(re)) {
       const day = Number(m[1] ?? m[4])

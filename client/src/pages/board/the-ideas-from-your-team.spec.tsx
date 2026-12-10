@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
@@ -122,9 +122,9 @@ describe('"Ideas from your team", for a participant, not the lead', () => {
     ;(groundsApi.get as any).mockResolvedValue({ initiatorId: 'u1', participants: [] })
     renderBoard()
     expect(await screen.findByText('Ideas from your team')).toBeTruthy()
-    const fold = document.getElementById('the-whole-check-in') as HTMLElement
-    expect(fold).toBeTruthy()
-    expect(within(fold).queryByText('Ideas from your team')).toBeNull()
+    /* UPDATED (Batch S, 20 November 2026; "nothing folded", 21 November): the board has no "whole check-in" fold any more, so the
+       section is open by construction. What this checks is unchanged: it is inside no closed fold. */
+    expect(screen.getByText('Ideas from your team').closest('details:not([open])')).toBeNull()
   })
 
   it('for a sales-org participant WITH the anchor scenario, sits outside the fold entirely - open, with no fold to find it in', async () => {
@@ -132,8 +132,8 @@ describe('"Ideas from your team", for a participant, not the lead', () => {
     ;(groundsApi.get as any).mockResolvedValue({ initiatorId: 'u1', participants: [] })
     renderBoard()
     expect(await screen.findByText('Ideas from your team')).toBeTruthy()
-    const fold = document.getElementById('the-whole-check-in') as HTMLElement
-    expect(fold).toBeTruthy()
-    expect(within(fold).queryByText('Ideas from your team')).toBeNull()
+    /* UPDATED (Batch S, 20 November 2026; "nothing folded", 21 November): the board has no "whole check-in" fold any more, so the
+       section is open by construction. What this checks is unchanged: it is inside no closed fold. */
+    expect(screen.getByText('Ideas from your team').closest('details:not([open])')).toBeNull()
   })
 })

@@ -37,7 +37,8 @@ const PARTY = strip(read('../../components/gw/SharedReportForAParty.tsx'))
 describe('the three things that had nowhere else to be', () => {
   it('the private lines for the conversation ahead are on My record', () => {
     expect(GUIDE).toContain('Before you talk to them')
-    expect(GUIDE).toContain('Yours alone, and not part of the shared report')
+    /* Batch E (21 November 2026, no privacy notes on screens): the heading stays and the note under it is gone; the server serves it to its owner only. */
+    expect(GUIDE).not.toContain('Yours alone, and not part of the shared report')
     /* Rendered by the page rather than inside WhatYouAreCarryingForward now: her order puts it last, after
        sign-off, because it is private prep for a conversation rather than part of reading your
        record. Having it third pushed the reading down the page.

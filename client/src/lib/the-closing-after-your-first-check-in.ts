@@ -9,6 +9,7 @@
 import { whenTheCheckInsLand, type Cadence } from '../components/gw/when-the-check-ins-land'
 import { everyDayThatTheyWork } from './the-days-in-words'
 import { timesAWeek } from './cadence'
+import { theOrganisationsToday } from './a-date-reads-the-same-everywhere'
 
 export type TheSchedule = {
   cadence?: string | null
@@ -75,52 +76,33 @@ export type TheClosing = { before: string; link: string; after: string }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /**
- * ITEM 5 (Hafsah, 11 October 2026): the start the lead chose in setup, when it is still to come.
- * "Tomorrow" or a date means the team's first check-in opens on that day, not on the set day, so
- * "Your team will check in every Monday" alone would contradict a Wednesday start. Read as the
- * calendar day it was saved as. "Now", or a start that has come, gives null and the sentence is unchanged.
+ * THE DAY THE TEAM'S FIRST CHECK-IN OPENS, when it is still to come, in words ("Friday 6 November"). It is the first day the check-in
+ * lands on from its start (the start the lead chose, else the day it was made), the same rule as the server and the setup's date list:
+ * the first set day on or after the start (Msingi round 5, R5-1), so "every Friday" set up on Sunday 1 November opens on Friday 6
+ * November, and a Wednesday start for "every Monday" opens on the Monday. A chosen start is read as the calendar day it was saved as.
+ * Null when it has come, or cannot be known.
  */
-function aStartStillToCome(s: TheSchedule, today: Date): string | null {
-  if (!s.startsAt) return null
-  const d = new Date(s.startsAt)
-  if (Number.isNaN(d.getTime())) return null
-  const day = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
-  const todayIs = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-  if (day <= todayIs) return null
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
-}
-
-/**
- * "NOW" (Hafsah, 11 October 2026): with no start chosen, the team's first check-in opens at once and
- * stays open until the next set day at least half a cycle away, the same rule as the server and the
- * setup's date list. This is that day, said in words ("Monday 19 October"), for a weekly, fortnightly
- * or monthly check-in. Null when it cannot be known (no day it was made), or when it has already come.
- */
-function staysOpenUntil(s: TheSchedule, today: Date): string | null {
-  if (s.startsAt) return null
-  const c = (s.cadence ?? '').toUpperCase()
-  if (c !== 'WEEKLY' && c !== 'FORTNIGHTLY' && c !== 'MONTHLY') return null
-  /* Never guessed: without the day the check-in was made, the day it stays open until is not known. */
-  if (!s.createdAt) return null
-  const from = new Date(s.createdAt)
-  if (Number.isNaN(from.getTime())) return null
+function theFirstCheckInStillToCome(s: TheSchedule, today: Date): string | null {
+  const c = (s.cadence ?? '').toUpperCase() as Cadence
+  const saved = s.startsAt ? new Date(s.startsAt) : null
+  const made = s.createdAt ? new Date(s.createdAt) : null
+  const from = saved && !Number.isNaN(saved.getTime())
+    ? new Date(saved.getUTCFullYear(), saved.getUTCMonth(), saved.getUTCDate())
+    : made && !Number.isNaN(made.getTime()) ? made : null
+  if (!from || !c) return null
   const anchor = typeof s.cadenceAnchorDay === 'number' ? s.cadenceAnchorDay : null
-  const [, next] = whenTheCheckInsLand({ cadence: c as Cadence, anchorDay: anchor, startsAt: null, workingDays: s.workingDays ?? [], today: from, howMany: 2 })
-  if (!next) return null
+  const [first] = whenTheCheckInsLand({ cadence: c, anchorDay: anchor, startsAt: from, workingDays: s.workingDays ?? [], howMany: 1 })
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  if (next <= startOfToday) return null
-  return `${DAYS[next.getDay()]} ${next.getDate()} ${MONTHS[next.getMonth()]}`
+  if (!first || first <= startOfToday) return null
+  return `${DAYS[first.getDay()]} ${first.getDate()} ${MONTHS[first.getMonth()]}`
 }
 
 /** The closing message in three parts, so "in setup" can be a link and the rest plain text. */
-export function theClosingAfterYourFirstCheckIn(s: TheSchedule, today: Date = new Date()): TheClosing {
+export function theClosingAfterYourFirstCheckIn(s: TheSchedule, today: Date = theOrganisationsToday()): TheClosing {
   const often = howOftenTheTeamChecksIn(s)
-  const starts = aStartStillToCome(s, today)
-  const until = often ? staysOpenUntil(s, today) : null
+  const starts = theFirstCheckInStillToCome(s, today)
   /* Short, and never saying the schedule twice: the header line above already carries the rhythm. "As you set it" was filler (audit of the check-in pages, 15 November 2026, row 21). */
-  const team = until
-    ? ` Your team's first check-in is open now, then ${often}.`
-    : starts
+  const team = starts
     ? often === 'once'
       ? ` Your team checks in once, on ${starts}.`
       : often
@@ -134,7 +116,7 @@ export function theClosingAfterYourFirstCheckIn(s: TheSchedule, today: Date = ne
   }
 }
 
-export function theClosingAsOneSentence(s: TheSchedule, today: Date = new Date()): string {
+export function theClosingAsOneSentence(s: TheSchedule, today: Date = theOrganisationsToday()): string {
   const c = theClosingAfterYourFirstCheckIn(s, today)
   return `${c.before}${c.link}${c.after}`
 }

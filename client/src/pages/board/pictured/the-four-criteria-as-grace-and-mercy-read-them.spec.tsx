@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TheOpenDeal, ReportedAgainstCriteria, WhatNeedsYou } from './ThePicturedSalesBoard'
+import { aSpecsToday, todaysShareOfABoard } from '@/test/todays-share-of-a-board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * THE FOUR CRITERIA, "REPORTED VS CRITERIA MET" AND THE PRICE-RANGE QUESTION, AS GRACE AND MERCY READ THEM ON THE PAGE
@@ -61,12 +64,14 @@ it('Grace reads "Decide whether a price range counts as a budget" with who raise
     action: { label: 'Decide it', says: '', goesTo: null, choices: [{ label: 'Yes, it counts', route: route(true) }, { label: 'No', route: route(false) }] },
   }] }
   const renderActions = (a: any) => (a?.choices ?? []).map((c: any) => <button key={c.label}>{c.label}</button>)
+  aSpecsToday.share = todaysShareOfABoard(grace, 'g')
   const { unmount } = wrap(<WhatNeedsYou b={grace} renderActions={renderActions} groundId="g1" deals={null} sessionRows={[]} />)
   expect(screen.getByText('Decide whether a price range counts as a budget')).toBeTruthy()
   expect(screen.getByText('Mercy raised it. It decides whether 1 deal counts as qualified.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Yes, it counts' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'No' })).toBeTruthy()
   unmount()
+  aSpecsToday.share = todaysShareOfABoard({ decisions: [] }, 'g')
   wrap(<WhatNeedsYou b={{ decisions: [] }} renderActions={renderActions} groundId="g1" deals={null} sessionRows={[]} />)
   expect(document.body.textContent).not.toContain('price range')
 })

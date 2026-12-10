@@ -142,9 +142,9 @@ export function Table({ caption, columns: allColumns, rows: allRows, totals, hid
                   <th key={c.key} scope="row" className={k.rowhead} {...r('rowheader')}>{cell(row[c.key])}</th>
                 ) : (
                   <td key={c.key} className={[c.numeric && k.num, stack && isMissing(row[c.key]) && k.missing].filter(Boolean).join(' ') || undefined} data-label={label(c)} {...r('cell')}>{
-                    /* Said once a row: the first gap in a row says "Not said yet", the others are a quiet dash under their own column's name. */
+                    /* Said once a row: the first gap in a row says "Not said yet", the others are a quiet hyphen (never an en dash: a-dash-is-not-a-comma) under their own column's name. */
                     isMissing(row[c.key]) && columns.find((k) => !k.rowHeader && isMissing(row[k.key])) !== c
-                      ? <span aria-label={MISSING}>–</span>
+                      ? <span aria-label={MISSING}>-</span>
                       : cell(row[c.key])
                   }</td>
                 ),

@@ -15,6 +15,7 @@ import {
   Page, PageTitle, Section, Panel, Stack, FieldRows, FieldRow, SwitchRow, Steps, Step,
   Button, TextField, FieldLabel, SubHeading,
 } from '@/components/gw/ui'
+import { PhoneBox } from '@/components/gw/PhoneNumberField'
 
 /**
  * SETTINGS (A4, #/settings, group 1 of the screens rebuilt from the shared parts). Wording copied
@@ -408,7 +409,7 @@ export function SettingsPage() {
                 </span>
               ) : (
                 <Stack gap={10}>
-                  <TextField value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} placeholder="+254 712 345 678" aria-label="Your phone number" />
+                  <PhoneBox value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} autoComplete="tel" aria-label="Your phone number" />
                   <div className="gwui-invite-actions">
                     <Button kind="secondary" size="small" onClick={() => savePhone.mutate(phoneNumber || null)} disabled={savePhone.isPending}>
                       {savePhone.isPending ? 'Saving…' : 'Save'}

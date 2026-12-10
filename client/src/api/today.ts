@@ -14,10 +14,14 @@ export interface Need {
   action: { label: string; to: string }
   groundId: string
   organizationId: string
-  /** True for an item the board of that check-in already lists itself (request 122). The board leaves it out of its own "needs you" rows. */
-  onTheBoardToo?: true
+  /** What the lead presses on the check-in's board for this item (a decision's Yes and No), where it came from the board's own rows. The board draws Today's items for its check-in (R7-4). */
+  boardAction?: unknown
+  /** Where a decision from the board's own rows comes from, in words ("This comes from Amani Wekesa."), said after its why on the board. */
+  from?: string
   /** Only on your own item about your own missed check-ins (decision 136): where your reason is kept, and the reason you already gave. */
   missedReason?: { checkInId: string; given: string | null }
+  /** The ids of the records it is about (a wait, a bill, a risk's item), so a board that draws the same thing in a row of its own does not draw it twice. */
+  about?: string[]
 }
 
 export interface ComingUp {
@@ -31,33 +35,9 @@ export interface ComingUp {
 }
 
 /**
- * REQUEST 198 (b), DONE (docs/answers-from-engine.md, 8 October (late night)). Built from the same
- * functions the mail uses, so Today and the mail cannot disagree. Absent for anybody but a lead
- * with something to add - a participant, an admin who does not run the check-in, and a lead with
- * nothing new all get no key at all.
+ * WHAT NEEDS YOU, AS THE SERVER SERVES IT: one list, each thing said once, most important first, and `count`, its length. For a lead
+ * it already holds what the daily summary and the mail add (what-needs-you-said-once.ts on the server). Today and the side menu draw it.
  */
-export interface NobodyHasStarted {
-  groundId: string
-  label: string
-  /** The same subject the first-reminder mail has, e.g. "Nobody has started "Distributor review" yet, and Groundwork is following up". */
-  subject: string
-  lines: string[]
-  linkLabel: string
-  to: string
-}
-
-export interface WhatIWouldDoThisWeek {
-  groundId: string
-  label: string
-  /** "Here is what I would do this week." first, then each thing with its reason. */
-  lines: string[]
-}
-
-export interface ForTheLead {
-  nobodyHasStarted: NobodyHasStarted[]
-  whatIWouldDoThisWeek: WhatIWouldDoThisWeek[]
-}
-
 export interface WhatNeedsYou {
   /** The day Today is read on, from the server's one clock. The screen says the same day the server does. */
   now?: string
@@ -69,8 +49,6 @@ export interface WhatNeedsYou {
   freeTrial?: string | null
   /** "You can also check in on WhatsApp.", with "Connect WhatsApp", when one of your own check-ins is there to answer and WhatsApp is on (fix list, item 5). */
   checkInOnWhatsApp?: { says: string; link: string; label: string } | null
-  /** Absent for everybody but a lead with something here to add (request 198 (b)). */
-  forTheLead?: ForTheLead
   /** The one person the line names as not checked in yet, for the lead: the board's own nudge, beside the line. */
   lineNudge?: { groundId: string; participantId: string; firstName: string } | null
   /** Who the line says has not joined yet, for the lead: "Send it to them again" sends each their invitation again. */
@@ -81,32 +59,6 @@ export interface WhatNeedsYou {
   sinceYesterday?: { heading: string; says: string; also: string | null } | null
 }
 
-/**
- * WHAT IS OUTSTANDING FOR A LEAD (decision 120, GET /today/outstanding). The page the lead's daily
- * nudge links to, "to see everything". Each array holds whole sentences, already worded by the
- * server, in the order they should be read. `null` for anybody who is not a lead, or who has
- * nothing outstanding.
- */
-/** Request 205: what each `Outstanding` sentence is about, matched against `Need` rows by id
-    instead of by wording (`outstanding-not-already-shown.ts`). */
-export interface OutstandingAbout {
-  kind: 'requests' | 'wait' | 'decision' | 'promise' | 'plan-decision' | 'target' | 'quiet' | 'missed'
-  ids: string[]
-  groundId?: string
-}
-
-export interface Outstanding {
-  needsYou: string[]
-  overdueOnYourTeam: string[]
-  risks: string[]
-  /** One entry per sentence in each list above, in the same order. Absent on an older server. */
-  about?: {
-    needsYou: OutstandingAbout[]
-    overdueOnYourTeam: OutstandingAbout[]
-    risks: OutstandingAbout[]
-  }
-}
-
 export const todayApi = {
   get: (): Promise<WhatNeedsYou> => apiClient.get<WhatNeedsYou>('/today').then(r => r.data),
   /** How many things need you in each organisation you belong to: "3 new" on "Choose an organisation". */
@@ -115,6 +67,4 @@ export const todayApi = {
   /** Give the reason you missed your check-ins. Only you can give it; the person who runs the check-in reads it beside the line about it. */
   giveMissedReason: (checkInId: string, reason: string): Promise<{ kept: true }> =>
     apiClient.post<{ kept: true }>('/today/missed-reason', { checkInId, reason }).then(r => r.data),
-  outstanding: (): Promise<Outstanding | null> =>
-    apiClient.get<{ outstanding: Outstanding | null }>('/today/outstanding').then(r => r.data.outstanding ?? null),
 }

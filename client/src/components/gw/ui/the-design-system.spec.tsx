@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -124,6 +126,20 @@ describe('the tabs and the empty line', () => {
     rebuilt(<Tabs label="Sales team, Q3" items={[{ key: 'board', label: 'Board' }, { key: 'people', label: 'People and setup' }]} active="board" />)
     expect(screen.getByRole('tab', { name: 'Board' })).toHaveClass('ds-tab', 'ds-tab-on')
     expect(screen.getByRole('tab', { name: 'People and setup' })).not.toHaveClass('ds-tab-on')
+  })
+
+  it('at phone width the tab row stays one line and scrolls within itself, each name whole, and "Views" is never squeezed (Halden quarter test, R60)', () => {
+    rebuilt(<Tabs label="Office items" items={[{ key: 'board', label: 'Board' }, { key: 'refs', label: 'References and resources' }, { key: 'people', label: 'People and setup' }]} active="board" />)
+    /* Each label is one piece of text in its tab, not broken into words that can wrap. */
+    expect(screen.getByRole('tab', { name: 'References and resources' }).textContent).toBe('References and resources')
+    const css = readFileSync(join(__dirname, 'blocks.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = (sel: string) => { const at = css.indexOf(`${sel} {`); return at < 0 ? '' : css.slice(at, css.indexOf('}', at) + 1) }
+    expect(rule('.ds-tabs')).toMatch(/overflow-x: auto/)
+    expect(rule('.ds-tab')).toMatch(/flex: none; white-space: nowrap/)
+    expect(rule('.ds-tabs-row > :not(.ds-tabs)')).toMatch(/flex: none/)
+    /* No phone rule lets a tab grow or shrink back into wrapping. */
+    const phone = css.slice(css.indexOf('@media (max-width: 860px)'))
+    expect(phone).not.toMatch(/\.ds-tab \{[^}]*(flex|white-space|min-width)/)
   })
 
   it('an empty state is one line and one action, never a box', () => {
