@@ -1112,7 +1112,7 @@ export class WhatsAppService implements OnModuleInit {
    * everything Groundwork starts outside the 24 hours recorded as not sent (Drop Access, October).
    * A message on our number, for an organisation that has its own, is ours too.
    */
-  private async approvedFor(organizationId: string | null, via: WhichNumber = 'theirs'): Promise<readonly string[]> {
+  async approvedFor(organizationId: string | null, via: WhichNumber = 'theirs'): Promise<readonly string[]> {
     if (organizationId && via === 'theirs') {
       const own = await this.prisma.whatsAppConnection
         .findUnique({ where: { organizationId }, select: { approvedTemplates: true, ...WHAT_SAYS_IT_WORKS } })

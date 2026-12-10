@@ -153,3 +153,23 @@ describe('a number already stored in a local form', () => {
     expect((await wa.whoIsWritingTo('org-ke', '234712345678')).personId).toBeNull();
   });
 });
+
+/* A PILOT CLIENT, 10 DECEMBER 2026: "+254 0181 349 891" was kept with its 0, a number Meta delivers nowhere and WhatsApp never sends from. */
+describe('the 0 typed after the country code', () => {
+  it('is dropped however the number is written', () => {
+    for (const typed of ['+254 0181 349 891', '+2540181349891', '2540181349891', '00254 0181 349 891', '+234 0801 234 5678', '+44 07700 900123', '+44 (0)7700 900123']) {
+      const t = tidyANumber(typed, '254');
+      expect('number' in t && t.number).toBe(typed.includes('254') ? '+254181349891' : typed.includes('234') ? '+2348012345678' : '+447700900123');
+    }
+  });
+  it('is kept where it is part of the number', () => {
+    expect(tidyANumber('+39 06 6982 1234')).toEqual({ number: '+390669821234' });
+    expect(tidyANumber('+225 07 07 07 07 07')).toEqual({ number: '+2250707070707' });
+    expect(tidyANumber('+229 01 97 00 00 00')).toEqual({ number: '+2290197000000' });
+  });
+  it('leaves a number without it alone, and is the same twice', () => {
+    expect(tidyANumber('+254181349891')).toEqual({ number: '+254181349891' });
+    expect(tidyANumber('0181 349 891', '254')).toEqual({ number: '+254181349891' });
+    expect(tidyANumber(String((tidyANumber('+2540181349891') as any).number))).toEqual({ number: '+254181349891' });
+  });
+});

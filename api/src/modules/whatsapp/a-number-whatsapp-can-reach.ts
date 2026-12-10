@@ -69,8 +69,26 @@ export function tidyANumber(raw: string, countryCode?: string | null): ATidiedNu
     if (!countryCode) return { refused: WRITE_THE_FULL_NUMBER };
     if (!digits.startsWith(countryCode)) digits = countryCode + digits;
   }
+  digits = withoutTheLocal0(digits);
   if (digits.length < 8 || digits.length > 15 || digits.startsWith('0')) return { refused: NOT_A_FULL_NUMBER };
   return { number: `+${digits}` };
+}
+
+/*
+ * THE COUNTRIES WHERE THE 0 IS PART OF THE NUMBER, dialled after the country code too: Italy and San Marino, and since their
+ * renumbering Côte d'Ivoire (+225 07…), Benin (+229 01…) and Gabon (+241 06…). Everywhere else a 0 is only dialled at home.
+ */
+const THE_0_IS_DIALLED = new Set(['39', '378', '225', '229', '241']);
+
+/**
+ * THE 0 PEOPLE TYPE AFTER THEIR COUNTRY CODE IS NEVER DIALLED FROM ABROAD (a pilot client, 10 December 2026). "+254 0181 349 891"
+ * was kept as "+2540181349891": Meta delivers nowhere, and WhatsApp's own form of the number, "254181349891", never matched it, so
+ * nothing went and nothing that came back was recognised. Dropped here, every number saved and every number sent to is the real one.
+ */
+function withoutTheLocal0(digits: string): string {
+  const code = callingCodeOf(digits);
+  if (!code || digits[code.length] !== '0' || THE_0_IS_DIALLED.has(code)) return digits;
+  return code + digits.slice(code.length).replace(/^0+/, '');
 }
 
 /**
