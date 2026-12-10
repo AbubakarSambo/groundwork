@@ -1112,6 +1112,11 @@ export class WhatsAppService implements OnModuleInit {
    * everything Groundwork starts outside the 24 hours recorded as not sent (Drop Access, October).
    * A message on our number, for an organisation that has its own, is ours too.
    */
+  /** Whether Groundwork may write first to a new number for this organisation: its first-contact template is approved and listed for the number it sends from. */
+  async canSendFirstContact(organizationId: string): Promise<boolean> {
+    return !!templateFor(FIRST_CONTACT, await this.approvedFor(organizationId));
+  }
+
   private async approvedFor(organizationId: string | null, via: WhichNumber = 'theirs'): Promise<readonly string[]> {
     if (organizationId && via === 'theirs') {
       const own = await this.prisma.whatsAppConnection
