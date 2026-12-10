@@ -134,14 +134,28 @@ export async function theOpeningGoesToTheNumberJustAdded(
   whatsAppIsOnHere: boolean,
   now: Date = new Date(),
 ): Promise<boolean> {
-  if (!whatsAppIsOnHere || !input.phone) return false;
-  if ((await whereTheyAreOnWhatsApp(prisma, input.phone)) !== 'not-connected') return false;
+  const o = await theOpeningThatWouldGo(prisma, input, whatsAppIsOnHere, now);
+  if (!o) return false;
+  /* Two saves of the same number a moment apart both read no try; only the one that claims this try sends it. */
+  return onceAcrossCopies(prisma, `opening-to-a-saved-number.${o.checkInId}.${input.phone.replace(/\D/g, '')}`, `try ${o.tries + 1}`, () =>
+    send.sendFor(input.organizationId, input.phone, o.said.text, { checkInId: o.checkInId, kind: o.said.kind, params: o.said.params }));
+}
+
+/** The opening that would go to the number just saved, and how many times it was tried there; null when none would. Reads only. */
+export async function theOpeningThatWouldGo(
+  prisma: any,
+  input: { participantId: string; phone: string },
+  whatsAppIsOnHere: boolean,
+  now: Date = new Date(),
+): Promise<{ checkInId: string; said: ReturnType<typeof theCheckInIsOpen>; tries: number } | null> {
+  if (!whatsAppIsOnHere || !input.phone) return null;
+  if ((await whereTheyAreOnWhatsApp(prisma, input.phone)) !== 'not-connected') return null;
   const ci = await prisma.checkIn.findFirst({
     where: { participantId: input.participantId, status: 'NOT_STARTED', OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] },
     orderBy: { sessionNumber: 'desc' },
     select: { id: true, participant: { select: { user: { select: { firstName: true } }, nameGiven: true, ground: { select: { label: true, overWhatsApp: true, simplerWords: true } } } } },
   });
-  if (!ci || ci.participant?.ground?.overWhatsApp === false) return false;
+  if (!ci || ci.participant?.ground?.overWhatsApp === false) return null;
   /* Told once per number (Drop Access, 21 October; findings 1.4 E): an opening that went to the old number, or failed there, never stops the one to the number just added.
      On this number, an opening that went, or waits for the morning (quiet hours), was told. One refused for a reason that will not change (Meta's own refusal, such
      as a number not on WhatsApp) is never sent again. Only a refusal that changes once a template is approved goes again, at most TRIES_AT_MOST times (a pilot
@@ -150,12 +164,10 @@ export async function theOpeningGoesToTheNumberJustAdded(
     where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' }, phone: { in: formsOfTheSameNumber(input.phone) } },
     select: { sentAt: true, kind: true, error: true },
   })) ?? [];
-  if (tries.some((t) => t.sentAt || /:quiet-hours$/.test(t.kind ?? '') || !REFUSED_UNTIL_A_TEMPLATE_IS_APPROVED.has(t.error ?? ''))) return false;
-  if (tries.length >= TRIES_AT_MOST) return false;
+  if (tries.some((t) => t.sentAt || /:quiet-hours$/.test(t.kind ?? '') || !REFUSED_UNTIL_A_TEMPLATE_IS_APPROVED.has(t.error ?? ''))) return null;
+  if (tries.length >= TRIES_AT_MOST) return null;
   const said = theCheckInIsOpen({ firstName: ci.participant?.user?.firstName ?? ci.participant?.nameGiven ?? null, label: ci.participant.ground.label }, ci.participant.ground.simplerWords);
-  /* Two saves of the same number a moment apart both read no try above; only the one that claims this try sends it. */
-  return onceAcrossCopies(prisma, `opening-to-a-saved-number.${ci.id}.${input.phone.replace(/\D/g, '')}`, `try ${tries.length + 1}`, () =>
-    send.sendFor(input.organizationId, input.phone, said.text, { checkInId: ci.id, kind: said.kind, params: said.params }));
+  return { checkInId: ci.id, said, tries: tries.length };
 }
 
 /** The refusals Groundwork writes itself while the template a message needs is not approved: they change once it is. Every other refusal stands. */
@@ -172,6 +184,8 @@ export async function theOpeningsGoToANumberJustSaved(
   prisma: any,
   whatsapp: { sendFor: (organizationId: string, phone: string, text: string, ctx: any) => Promise<any>; isEnabled(): Promise<boolean> },
   input: { organizationId: string; phone: string; userId?: string | null; participantIds?: string[] },
+  /* Only count what would go, sending and claiming nothing: a dry run. */
+  onlyLook = false,
 ): Promise<number> {
   const on = (await organisationsThatTurnedWhatsAppOn(prisma, whatsapp as any, [input.organizationId])).has(input.organizationId);
   if (!on) return 0;
@@ -180,7 +194,8 @@ export async function theOpeningsGoToANumberJustSaved(
   const theirs: any[] = (await prisma.groundParticipant.findMany({ where: { OR: or, leftAt: null, ground: { organizationId: input.organizationId } }, select: { id: true, groundId: true } })) ?? [];
   let went = 0;
   for (const p of theirs) {
-    if (await theOpeningGoesToTheNumberJustAdded(prisma, whatsapp, { groundId: p.groundId, participantId: p.id, organizationId: input.organizationId, phone: input.phone }, true)) went += 1;
+    const one = { groundId: p.groundId, participantId: p.id, organizationId: input.organizationId, phone: input.phone };
+    if (onlyLook ? await theOpeningThatWouldGo(prisma, one, true) : await theOpeningGoesToTheNumberJustAdded(prisma, whatsapp, one, true)) went += 1;
   }
   return went;
 }

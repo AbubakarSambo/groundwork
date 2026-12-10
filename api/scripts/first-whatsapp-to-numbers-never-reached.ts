@@ -52,26 +52,35 @@ async function main() {
 
   /* Loaded only after the checks above, so a refused run never opens the database. */
   const { NestFactory } = await import('@nestjs/core');
-  const { AppModule } = await import('../src/app.module');
+  const { ConfigService } = await import('@nestjs/config');
+  const { ConfigModule } = await import('../src/config/config.module');
   const { PrismaService } = await import('../src/modules/prisma/prisma.service');
+  const { StripeService } = await import('../src/modules/billing/stripe.service');
+  const { PricingService } = await import('../src/modules/billing/pricing.service');
+  const { WhatsAppAddOnService } = await import('../src/modules/billing/whatsapp-add-on.service');
   const { WhatsAppService } = await import('../src/modules/whatsapp/whatsapp.service');
   const { theOpeningsGoToANumberJustSaved } = await import('../src/modules/grounds/the-lead-adds-a-whatsapp-number');
   const { organisationsThatTurnedWhatsAppOn } = await import('../src/modules/whatsapp/only-where-whatsapp-is-turned-on');
   const { theNumberOnRecord } = await import('../src/modules/whatsapp/one-number-for-a-person');
   const { whereTheyAreOnWhatsApp } = await import('../src/modules/whatsapp/where-they-are-on-whatsapp');
   const { formsOfTheSameNumber } = await import('../src/modules/whatsapp/a-number-whatsapp-can-reach');
+  const { QUIET_HOURS_HELD } = await import('../src/modules/whatsapp/quiet-hours-are-the-organisations');
+  /* How the sender begins the reason a message waits for the morning, as the sender itself reads it. */
+  const QUIET_HOURS_WORDS = QUIET_HOURS_HELD(new Date(0)).split(';')[0];
 
-  const { SchedulerRegistry } = await import('@nestjs/schedule');
-
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
-  /* The server's timed sweeps start with the app. This run is not a second server, so they stop before anything is read or sent. */
-  const timers = app.get(SchedulerRegistry);
-  for (const job of timers.getCronJobs().values()) job.stop();
-  for (const name of timers.getIntervals()) timers.deleteInterval(name);
-  for (const name of timers.getTimeouts()) timers.deleteTimeout(name);
+  /*
+   * NOT THE SERVER (review of PR #474, 10 December). Booting the whole app ran every module's start-up hooks, some of which write, before
+   * anything could stop them, so even a dry run on a hosted database could change it. Only the configuration is loaded the server's way
+   * (its module has no start-up hooks); the database and the sender are built here by hand, so no hook and no timer runs. The sender is
+   * built without the email service: a message WhatsApp refuses here is not emailed, because its opening already went by email when it opened.
+   */
+  const settings = await NestFactory.createApplicationContext(ConfigModule, { logger: ['error', 'warn'] });
+  const config = settings.get(ConfigService);
+  const prisma = new PrismaService() as any;
+  await prisma.$connect();
   try {
-    const prisma = app.get(PrismaService) as any;
-    const whatsapp = app.get(WhatsAppService);
+    const stripe = new StripeService(config);
+    const whatsapp = new WhatsAppService(config, prisma, new WhatsAppAddOnService(prisma, new PricingService(prisma, stripe), stripe));
     if (!(await whatsapp.isEnabled())) { console.log('WhatsApp is not set up on this server (its number, its keys or its switch), so nothing can go. Nothing was sent.'); return; }
 
     const orgs: { id: string; name: string }[] = await prisma.organization.findMany({ where: only ? { id: only } : {}, select: { id: true, name: true }, orderBy: { createdAt: 'asc' } });
@@ -81,8 +90,7 @@ async function main() {
 
     for (const org of orgs) {
       if (!on.has(org.id)) { if (only) console.log(`WhatsApp is off for ${org.name}: its add-on is off and its free WhatsApp month has ended. Nothing goes until an admin turns it on at Settings, Billing.`); continue; }
-      const approved = await whatsapp.approvedFor(org.id, 'theirs');
-      const canWriteFirst = approved.includes(FIRST_CONTACT_TEMPLATE);
+      const canWriteFirst = await whatsapp.canSendFirstContact(org.id);
 
       const participants: any[] = await prisma.groundParticipant.findMany({
         where: { leftAt: null, ground: { organizationId: org.id } },
@@ -104,22 +112,22 @@ async function main() {
         const lastTry = await prisma.whatsAppSend.findFirst({ where: { phone: { in: formsOfTheSameNumber(phone) }, failedAt: { not: null } }, orderBy: { createdAt: 'desc' }, select: { error: true, createdAt: true } });
         const why = lastTry ? `The last try, on ${new Date(lastTry.createdAt).toISOString().slice(0, 10)}, was not sent: "${lastTry.error ?? 'no reason written'}".` : 'Nothing was ever tried.';
 
-        /* What would go, from the writer itself: a dry run hands it a sender that only notes the call. */
-        const noted: string[] = [];
-        const dry = { isEnabled: async () => true, sendFor: async (_o: string, _to: string, _t: string, ctx: any) => { noted.push(ctx?.checkInId ?? ''); return { sent: false }; } };
-        await theOpeningsGoToANumberJustSaved(prisma, dry, { organizationId: org.id, phone, userId: p.userId ?? null, participantIds: places.map((x) => x.id) });
-        if (!noted.length) { lines.push(`- ${name}, number ${theEndOf(phone)}. ${why} No check-in of theirs is open now on WhatsApp, so nothing goes; their next opening goes as usual.`); continue; }
-        would += noted.length;
-        if (!may.writes) { lines.push(`- ${name}, number ${theEndOf(phone)}. ${why} The opening of ${noted.length} open check-in${noted.length === 1 ? '' : 's'} would go now.`); continue; }
+        /* What would go, from the writer itself, which only looks: it sends nothing and claims nothing. */
+        const would1 = await theOpeningsGoToANumberJustSaved(prisma, whatsapp, { organizationId: org.id, phone, userId: p.userId ?? null, participantIds: places.map((x) => x.id) }, true);
+        if (!would1) { lines.push(`- ${name}, number ${theEndOf(phone)}. ${why} Nothing goes now: no check-in of theirs is open on WhatsApp, or its opening was refused for a reason that trying again will not change, or it was tried as often as it may be. Their next opening goes as usual.`); continue; }
+        would += would1;
+        if (!may.writes) { lines.push(`- ${name}, number ${theEndOf(phone)}. ${why} The opening of ${would1} open check-in${would1 === 1 ? '' : 's'} would go now.`); continue; }
         if (!canWriteFirst) { waiting++; lines.push(`- ${name}, number ${theEndOf(phone)}. Not sent: ${FIRST_CONTACT_TEMPLATE} is not approved for this number yet.`); continue; }
 
-        const startedAt = new Date();
-        await theOpeningsGoToANumberJustSaved(prisma, whatsapp, { organizationId: org.id, phone, userId: p.userId ?? null, participantIds: places.map((x) => x.id) });
-        const row = await prisma.whatsAppSend.findFirst({ where: { phone: { in: formsOfTheSameNumber(phone) }, createdAt: { gte: startedAt } }, orderBy: { createdAt: 'desc' }, select: { sentAt: true, error: true, kind: true } });
-        if (row?.sentAt) { went++; lines.push(`- ${name}, number ${theEndOf(phone)}. Sent.`); }
-        else if (row && String(row.kind ?? '').endsWith(':quiet-hours')) { held++; lines.push(`- ${name}, number ${theEndOf(phone)}. Held for quiet hours; it goes at 7am where the organisation is.`); }
-        else if (row) { failed++; lines.push(`- ${name}, number ${theEndOf(phone)}. Not sent: "${row.error ?? 'no reason written'}".`); }
-        else { held++; lines.push(`- ${name}, number ${theEndOf(phone)}. Held back today (Groundwork already wrote to them first today, or they said "Not now"). Run this again tomorrow.`); }
+        /* What became of each opening, from the sender's own answer, never from the clock: the writer is handed a sender that keeps it. */
+        const results: { sent: boolean; error?: string }[] = [];
+        const keeping = { isEnabled: () => whatsapp.isEnabled(), sendFor: async (o: string, to: string, t: string, ctx: any) => { const r = await whatsapp.sendFor(o, to, t, ctx); results.push(r as any); return r; } };
+        await theOpeningsGoToANumberJustSaved(prisma, keeping, { organizationId: org.id, phone, userId: p.userId ?? null, participantIds: places.map((x) => x.id) });
+        const r = results[0];
+        if (!r) { held++; lines.push(`- ${name}, number ${theEndOf(phone)}. Nothing went: it was held back today (Groundwork already wrote to them first today, or they said "Not now"), or another copy is sending it now. Run this again tomorrow.`); }
+        else if (r.sent) { went++; lines.push(`- ${name}, number ${theEndOf(phone)}. Sent.`); }
+        else if (String(r.error ?? '').startsWith(QUIET_HOURS_WORDS)) { held++; lines.push(`- ${name}, number ${theEndOf(phone)}. Held for quiet hours; it goes at 7am where the organisation is.`); }
+        else { failed++; lines.push(`- ${name}, number ${theEndOf(phone)}. Not sent: "${r.error ?? 'no reason written'}".`); }
       }
       if (!lines.length) continue;
       console.log(`\n${org.name} (${org.id})${canWriteFirst ? '' : `. Its number cannot send ${FIRST_CONTACT_TEMPLATE} yet, so nothing will be sent here until it is approved and listed`}:`);
@@ -128,7 +136,8 @@ async function main() {
     if (!may.writes) { console.log(`\n${would} opening${would === 1 ? '' : 's'} would go. This was a dry run. Nothing was sent. Add --write to send.`); return; }
     console.log(`\n${went} sent, ${held} held, ${failed} not sent, and ${waiting} waiting for ${FIRST_CONTACT_TEMPLATE} to be approved.`);
   } finally {
-    await app.close();
+    await prisma.$disconnect();
+    await settings.close();
   }
 }
 
