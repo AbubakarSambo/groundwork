@@ -94,12 +94,13 @@ describe('an associate reads only the matters they spoke of, their own lines, an
 });
 
 describe('the paralegal, in the litigation daily only, never reads a fee amount', () => {
-  it('David: the two matters he spoke of, his own lines and deadline, and that the fees are not shown to him; no amount, no fee note number, nobody else', async () => {
+  /* Changed 6 December (second review of round 8): his fees cell is empty, with no note on why (no privacy notes on a screen). */
+  it('David: the two matters he spoke of, his own lines and deadline, and nothing in the fees cell; no amount, no fee note number, nobody else', async () => {
     const b = await matterBoard(LIT_DAVID);
     expect(b.intro).toBe('You have spoken about two matters in this check-in, Kasarani Foods v. Tumaini Traders and Jamii Clinics employment claim.');
     expect(b.matters.map((m: any) => [m.name, m.stands, m.fees])).toEqual([
-      ['Kasarani Foods v. Tumaini Traders', 'The hearing in Kasarani Foods v. Tumaini Traders is due on Thursday 12 November, and you have it. Nothing is in your way on this matter that has not been cleared.', 'You do not follow up a fee note on this matter, so its fees are not shown to you.'],
-      ['Jamii Clinics employment claim', 'No deadline of yours is on record for this matter yet. Nothing is in your way on this matter that has not been cleared.', 'You do not follow up a fee note on this matter, so its fees are not shown to you.'],
+      ['Kasarani Foods v. Tumaini Traders', 'The hearing in Kasarani Foods v. Tumaini Traders is due on Thursday 12 November, and you have it. Nothing is in your way on this matter that has not been cleared.', ''],
+      ['Jamii Clinics employment claim', 'No deadline of yours is on record for this matter yet. Nothing is in your way on this matter that has not been cleared.', ''],
     ]);
     expect(b.changed.rows.every((r: any) => r.who === 'You')).toBe(true);
     expect(b.changed.rows.every((r: any) => r.itChanged === null)).toBe(true);

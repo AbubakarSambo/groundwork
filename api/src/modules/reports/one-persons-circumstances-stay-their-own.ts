@@ -18,6 +18,7 @@
  * what the naming rule calls somebody the reader may not name ("a colleague", "a sixth colleague", "the same
  * colleague"), or names one of them outright. "Colleagues", plural, is people across the group, and stays.
  */
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 
 /** "a colleague", "the sixth colleague", "a colleague's": one person the reader may not name. Never "colleagues". */
 const ONE_COLLEAGUE = /\bcolleague\b(?!s)/i;
@@ -50,17 +51,8 @@ const ONE_OF_THEM_UNNAMED = new RegExp(
    not one that puts them beside somebody: "You and a colleague both said ...". */
 const THE_READERS_OWN = /^\s*(?:you|your)\b(?!\s+and\b)/i;
 
-function sentencesKeepingSpace(text: string): string[] {
-  const out: string[] = [];
-  let at = 0;
-  for (const m of text.matchAll(/[.!?]+["”’)\]]*(?:[ \t]+|(?=\n)|$)|\n+/g)) {
-    const end = m.index! + m[0].length;
-    if (end > at) out.push(text.slice(at, end));
-    at = end;
-  }
-  if (at < text.length) out.push(text.slice(at));
-  return out;
-}
+/* The one splitter (common/sentences.ts), with each paragraph break a piece of its own. */
+const sentencesKeepingSpace = (text: string): string[] => theSentencesWithTheSpaceAfter(text, { linesOnTheirOwn: true });
 
 export interface TheOthers {
   /** Names of the other people in it, other than the reader and the lead, as they might appear in served text. */

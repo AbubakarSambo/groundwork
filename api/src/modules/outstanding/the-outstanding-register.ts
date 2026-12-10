@@ -539,13 +539,11 @@ async function theFlagsOnTheRecord(prisma: any, a: { organizationId: string; pri
   for (const f of [...all].sort((x, y) => Number(y.due) - Number(x.due) || y.days - x.days)) {
     if (out.has(f.rowKey)) continue;
     const gap = gaps.filter((g) => String(g.gapKey).startsWith(`row:${rowKeyId(f.rowKey)}:`) && g.state !== 'queued').sort((x, y) => new Date(y.askedAt ?? 0).getTime() - new Date(x.askedAt ?? 0).getTime())[0];
-    const from = /^material:(.+)$/.exec(String(gap?.answeredFrom ?? ''))?.[1];
-    const material: any = from ? await Promise.resolve(prisma.principalMaterial?.findUnique?.({ where: { id: from }, select: { text: true } })).catch(() => null) : null;
     out.set(f.rowKey, {
       kind: f.kind, says: f.says, where: f.where, days: f.days, due: f.due,
       askedOf: gap?.askedOfName ?? gap?.askedOfEmail ?? null, askedOn: gap?.askedAt ? new Date(gap.askedAt) : null,
       answeredOn: gap?.answeredAt ? new Date(gap.answeredAt) : null,
-      answer: material?.text ? String(material.text).replace(/\s+/g, ' ').trim().slice(0, 400) : null,
+      answer: gap?.answer ? gap.answer.slice(0, 400) : null,
       ...((setup?.preferences?.quietKinds ?? []).includes(f.kind) ? { standing: true } : {}),
     });
   }

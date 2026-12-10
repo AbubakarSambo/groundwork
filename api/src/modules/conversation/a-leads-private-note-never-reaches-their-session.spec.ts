@@ -122,6 +122,8 @@ function theDatabaseFor(whose: typeof NGOZI | typeof TUNDE) {
     adminProfile: { findUnique: jest.fn(async () => null) },
     groundDocument: { findMany: jest.fn(async () => []) },
     patternDetection: { findMany: jest.fn(async () => []), count: jest.fn(async () => 0) },
+    /* What the coach writes for her: the step it records is what reaches her next session. */
+    coachingState: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
   };
 }
 
@@ -176,10 +178,14 @@ describe("a lead's private note never reaches the model in that person's own ses
   });
 
   it('the coach that reads her finished session is not handed the lead’s notes about her either', async () => {
-    const { service, handed } = aServiceFor(NGOZI);
-    jest.spyOn(service as any, 'coachingEnabled').mockReturnValue(true);
+    const { service, handed, prisma } = aServiceFor(NGOZI);
+    /* Coaching is always on (6f08a476f), so there is no switch to turn on here. What the coach writes for her is read too: the step it
+       records is what reaches her next session, so it must not carry the note either. */
     await (service as any).observeForCoaching('ci1', 'p-ngozi', 2);
-    for (const prompt of handed) expect(whatOfItIsIn(prompt)).toEqual([]);
+    /* The coach ran: it wrote her coaching state, so the checks below are about something it did. */
+    expect(prisma.coachingState.upsert).toHaveBeenCalled();
+    const written = (prisma.coachingState.upsert as jest.Mock).mock.calls.map((c: any[]) => JSON.stringify(c));
+    for (const said of [...handed, ...written]) expect(whatOfItIsIn(said)).toEqual([]);
     for (const prompt of handed) expect(prompt).not.toContain('HAS SAID MATTERS');
   });
 

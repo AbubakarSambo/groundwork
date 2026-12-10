@@ -15,7 +15,6 @@
  * Friday 16 October"), so nobody reads it as a day gone by. Only from their own words on record; a weekday nobody said is left alone.
  */
 import { intoSentences } from './nothing-invented-reaches-them';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import type { AnEarlierWord } from './earlier-words-keep-their-own-day';
 
@@ -100,7 +99,8 @@ export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readon
   let text = out.join('').replace(/[ \t]{2,}/g, ' ').trim();
   if (cut.length && !/\?/.test(text)) {
     const asked = (opts.alreadyAsked ?? []).some((t) => t.includes(SINCE_THEN));
-    text = `${text ? `${text} ` : ''}${asked ? (aQuestionNotYetAsked(WHAT_ELSE, opts.alreadyAsked ?? []) ?? WHAT_ELSE) : SINCE_THEN}`;
+    /* Asked already, nothing fixed is added in its place (Halden round 3, group 12). */
+    if (!asked) text = `${text ? `${text} ` : ''}${SINCE_THEN}`;
   }
   return { text, cut };
 }

@@ -45,7 +45,7 @@ export const PLAIN_PATTERN_NAMES: Readonly<Record<string, APlainName>> = {
   A2: { kind: 'carrying', name: 'Steps in to stop things failing' },
   A3: { kind: 'carrying', name: 'Doing less than they used to, after a change' },
 
-  /* Worth the lead's attention (36) */
+  /* Worth the lead's attention (37) */
   D1: { kind: 'attention', name: 'Said it was finished, the next team says it was not' },
   D2: { kind: 'attention', name: 'Works in a walkthrough, not in real use' },
   D3: { kind: 'attention', name: 'What counts as success changed part-way through' },
@@ -71,6 +71,7 @@ export const PLAIN_PATTERN_NAMES: Readonly<Record<string, APlainName>> = {
   K3: { kind: 'attention', name: 'The same problem is raised again and never fixed' },
   K4: { kind: 'attention', name: 'The inbox wins over the important work' },
   K5: { kind: 'attention', name: 'Tasks are described without saying what they are for' },
+  K6: { kind: 'attention', name: 'A problem is raised only once its date is close or has passed' },
   E1: { kind: 'attention', name: 'Holds equity, and the record shows little delivered recently' },
   E2: { kind: 'attention', name: 'The introductions are always about to happen' },
   E3: { kind: 'attention', name: 'Present for the big moments, less so for the day-to-day work' },

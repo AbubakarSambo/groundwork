@@ -19,6 +19,7 @@
  */
 import { createHash } from 'crypto';
 import { theWordsThatMatter } from '../outstanding/the-outstanding-register';
+import { withTheSlides } from './the-year-end-deck';
 import { isAMessageLabel, saidAsAMessage, applyOneEdit, buildTheContent, dayWords, monthWords, plain, refFor, theSourceName, whatANoteSays, type AnEdit, type Claim, type TheRecordForTheYear, type YearEndContent } from './the-year-end-content';
 
 export const YEAR_END_NARRATIVE_PROMPT_KEY = 'year-end.write-the-narrative';
@@ -88,6 +89,8 @@ export interface TheNarrator {
   outcomes?(a: { lines: { id: string; text: string }[]; principalName: string; year: number }): Promise<{ ids: string[]; promptVersionId: string | null } | null>;
   /** The record read whole: what only she can decide, and which said claims a proven line settles (outstanding/the-record-read-whole.ts). Null when it cannot be had. */
   readTheRecordWhole?(a: { record: unknown; principalName: string }): Promise<{ raw: unknown; promptVersionId: string | null } | null>;
+  /** Each line the deck may show, as one short, full sentence, by its id (the-year-end-deck.ts). Null when it cannot be had; then the deck says each line whole. */
+  slides?(a: { lines: { id: string; text: string; month?: string }[]; principalName: string; year: number }): Promise<{ lines: { id: string; slide: string }[]; promptVersionId: string | null } | null>;
 }
 
 /**
@@ -291,9 +294,11 @@ const hashOf = (sources: ASourceToRead[], principalName: string, year: number) =
  * The content for the year, written as a report when a narrator is given and can write, and otherwise exactly the plain content (`buildTheContent`).
  * `previous` is the narrative of the version before: the same sources are not written again, so the versions agree and an edit never rewrites the report.
  */
-export async function buildTheContentWithTheNarrative(record: TheRecordForTheYear, edits: AnEdit[], a: { narrator?: TheNarrator | null; previous?: TheNarrative | null; /** "Shorten this" is not a request to read the notes again: the narrative already written is kept as it is, and the model is not called. */ reusePrevious?: boolean; /** The outcomes the version before picked, reused when its proven lines are the same. */ previousOutcomes?: YearEndContent['outcomes']} = {}): Promise<YearEndContent> {
+export async function buildTheContentWithTheNarrative(record: TheRecordForTheYear, edits: AnEdit[], a: { narrator?: TheNarrator | null; previous?: TheNarrative | null; /** "Shorten this" is not a request to read the notes again: the narrative already written is kept as it is, and the model is not called. */ reusePrevious?: boolean; /** The outcomes the version before picked, reused when its proven lines are the same. */ previousOutcomes?: YearEndContent['outcomes']; /** The slide lines the version before had written, reused when the deck's lines are the same. */ previousSlides?: YearEndContent['slides'] } = {}): Promise<YearEndContent> {
   const c = await theContentAndItsNarrative(record, edits, a);
-  return withTheOutcomes(c, a.narrator === undefined ? theOneRunning : a.narrator, a.previousOutcomes ?? null);
+  const narrator = a.narrator === undefined ? theOneRunning : a.narrator;
+  /* The deck's lines are written short last, from the content as it will be laid out, the outcomes first (the-year-end-deck.ts). */
+  return withTheSlides(await withTheOutcomes(c, narrator, a.previousOutcomes ?? null), narrator, a.previousSlides ?? null);
 }
 
 /**

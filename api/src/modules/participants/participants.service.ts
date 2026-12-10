@@ -1,4 +1,5 @@
 import { theSessionANewcomerStartsIn } from '../grounds/the-session-a-person-is-on';
+import { whenTheirFirstSessionOpens } from '../grounds/the-session-for-a-day';
 import { hashed } from '../auth/a-token-is-stored-as-its-hash';
 import { sessionClaims } from '../auth/a-session-token';
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
@@ -125,10 +126,12 @@ export class ParticipantsService {
       endsAt: ground.endsAt ? ground.endsAt.toISOString() : null,
       /* U.6 review: when their first check-in opens, if that is later than now, so the page does not
          offer "Answer today's check-in now" for a check-in that opens on 5 October. */
-      opensOn: (() => {
-        const at = (participant as any).startsAt ?? (ground as any).startsAt ?? null;
-        return at && new Date(at).getTime() > Date.now() ? new Date(at).toISOString() : null;
-      })(),
+      /* The latest of their own start, the check-in's start and its first set day (Msingi round 5, R5-1), the same day their first
+         session is written with, so "every Friday" set up on a Sunday says Friday. */
+      opensOn: [(participant as any).startsAt, (ground as any).startsAt, await whenTheirFirstSessionOpens(this.prisma, participant.groundId)]
+        .filter((at): at is Date => !!at && new Date(at).getTime() > Date.now())
+        .map((at) => new Date(at))
+        .sort((a, b) => b.getTime() - a.getTime())[0]?.toISOString() ?? null,
       /* "What it asks": the rhythm, in one sentence (when-it-asks.ts). */
       schedule: whenItAsks({
         cadence: ground.cadence,
@@ -531,7 +534,7 @@ export class ParticipantsService {
       if (!everCompleted) {
         this.logger.warn(`accept: participant ${participant.id} had no session-1 check-in on ground ${ground.id}; creating one`);
         checkIn = await this.prisma.checkIn.create({
-          data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(this.prisma, ground.id), status: CheckInStatus.NOT_STARTED },
+          data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(this.prisma, ground.id), status: CheckInStatus.NOT_STARTED, availableFrom: await whenTheirFirstSessionOpens(this.prisma, ground.id) },
         });
       }
     }

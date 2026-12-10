@@ -15,7 +15,8 @@ function aService({ members = [] as any[], held = [] as any[] } = {}) {
       count: jest.fn(async () => members.length),
     },
     groundParticipant: {
-      findMany: jest.fn(async ({ where }: any) => (where.awaitingSeat ? held : [])),
+      /* Since Batch S (e35c4cbdb) the held rows are read with one OR: waiting for a seat, or invited by address with no account. */
+      findMany: jest.fn(async ({ where }: any) => (where.awaitingSeat || where.OR?.some((o: any) => o.awaitingSeat) ? held : [])),
     },
     membershipRequest: { findMany: jest.fn(async () => []) },
     user: { findMany: jest.fn(async () => []) },
@@ -36,7 +37,7 @@ const AMANI = {
 };
 
 const ZAWADI_HELD = {
-  id: 'gp-zawadi', email: 'zawadi.u8@example.test', createdAt: new Date('2026-09-27'),
+  id: 'gp-zawadi', email: 'zawadi.u8@example.test', createdAt: new Date('2026-09-27'), awaitingSeat: true,
   ground: { id: 'ground-sales', label: 'Sales team, Q3' },
 };
 

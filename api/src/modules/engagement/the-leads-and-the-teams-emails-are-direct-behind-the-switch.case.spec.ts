@@ -24,9 +24,10 @@ describe('nobody has started yet (to Grace)', () => {
     const said = theWaitingWords('Grace', w);
     expect(said.subject).toBe('Nobody has started "Sales team, Q4" yet');
     expect(said.lines).toEqual([
-      'Hello Grace. Kevin, Joseph, Peter and Mercy were invited to "Sales team, Q4" on 12 Oct 2026, and nobody has started yet.',
-      'Kevin has had a reminder.',
-      'The next reminder goes on 13 Oct 2026.',
+      /* Changed 6 December 2026 (Msingi round 8, group E): full days with their weekday and plain sentences, never "12 Oct 2026". */
+      'Hello Grace. Kevin, Joseph, Peter and Mercy were invited to "Sales team, Q4" on Monday 12 October, and none of them has started yet.',
+      'Groundwork has already sent Kevin a reminder.',
+      'The next reminder goes on Tuesday 13 October.',
       'You could write to them yourself, "I would value your view on Sales team, Q4. It takes about ten minutes."',
     ]);
   });

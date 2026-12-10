@@ -22,12 +22,26 @@
  * never throws and never returns something smaller than session 1.
  */
 
+import { thePeriodOf, type AScheduledCheckIn } from '../grounds/the-session-for-a-day';
+
+/** What a reader selects of a check-in to say which period a session is in: the schedule, the one source. */
+export const THE_SCHEDULE_FOR_A_PERIOD = {
+  cadence: true, cadenceDays: true, cadenceAnchorDay: true, workingDays: true,
+  startsAt: true, createdAt: true, endsAt: true, runsUntilEnded: true, timelineDays: true,
+} as const;
+
+/** The day a session belongs to: the day it opened, which is how the schedule places it (grounds/the-session-for-a-day.ts). */
+export function theDayASessionOpened(c: { availableFrom?: Date | null; createdAt?: Date | null; startedAt?: Date | null; completedAt?: Date | null }): Date | null {
+  return c.availableFrom ?? c.createdAt ?? c.startedAt ?? c.completedAt ?? null;
+}
+
 export interface SessionForPeriod {
   sessionNumber: number;
   when?: Date | string | null;
 }
 
-export interface GroundForPeriod {
+/** The cadence, and, where the caller has it, the rest of the check-in's schedule (its start, rhythm, days and end). */
+export interface GroundForPeriod extends Omit<AScheduledCheckIn, 'cadence'> {
   cadence?: string | null;
 }
 
@@ -39,7 +53,7 @@ const PERIOD_IS_NARROWER_THAN_A_SESSION = new Set(['DAILY']);
  * everywhere they matter to this rule). Combined with the year so weeks never collide across a
  * ground that runs past December: week 1 of 2027 is a bigger number than week 52 of 2026.
  */
-function calendarWeekNumber(when: Date): number {
+export function calendarWeekNumber(when: Date): number {
   const d = new Date(Date.UTC(when.getUTCFullYear(), when.getUTCMonth(), when.getUTCDate()));
   // Move to the Thursday of this week (ISO 8601: weeks belong to the year holding their Thursday).
   const dayNum = (d.getUTCDay() + 6) % 7; // Mon=0..Sun=6
@@ -56,12 +70,22 @@ function calendarWeekNumber(when: Date): number {
  * number, exactly as every caller already used it. For a daily ground it is the calendar week, so
  * several sessions in one week are the one period the three-period rule means.
  */
+/*
+ * A PERIOD IS THE SCHEDULE'S PERIOD, NOT A COUNT OF SESSIONS (Halden round 3, group 13). Where the caller has the check-in's schedule,
+ * a weekly, fortnightly or monthly session's period is the round of the schedule it fell in (grounds/the-session-for-a-day.ts, the one
+ * source group 4 made for "which period"), counted from 1. Ibrahim's blame-shifting candidate was shown after one week because several
+ * sessions had been made in it; counted by the schedule, one week is one period however many sessions it holds. Without the schedule,
+ * the session number stands in, as before.
+ */
 export function periodOf(session: SessionForPeriod, ground: GroundForPeriod | null | undefined): number {
   const isDaily = PERIOD_IS_NARROWER_THAN_A_SESSION.has(String(ground?.cadence ?? ''));
-  if (!isDaily || !session.when) return session.sessionNumber;
+  if (!session.when) return session.sessionNumber;
   const d = new Date(session.when);
   if (Number.isNaN(d.getTime())) return session.sessionNumber;
-  return calendarWeekNumber(d);
+  if (isDaily) return calendarWeekNumber(d);
+  if (!ground || !(ground.startsAt || ground.createdAt)) return session.sessionNumber;
+  const p = thePeriodOf(ground as AScheduledCheckIn, null, d);
+  return p ? p.index + 1 : session.sessionNumber;
 }
 
 /**

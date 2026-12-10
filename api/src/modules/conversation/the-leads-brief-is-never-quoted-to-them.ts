@@ -13,12 +13,11 @@
  * person said themselves, and runs of what this check-in tells the participant it is for (the lead confirmed
  * that text, and the participant already reads it), are never a quote of the brief.
  *
- * Never left empty: where nothing is left, the plain question this check-in has not asked yet.
+ * Where nothing is left, the turn is asked for once more where it is saved (conversation.service.ts, "never sent"), never filled with fixed words.
  *
  * The lead's own check-in is not checked: the brief is theirs.
  */
 import { intoSentences } from './nothing-invented-reaches-them';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 import { A_COPIED_RUN } from './our-instructions-never-reach-them';
 
 const wordsOf = (s: string): string[] => (s ?? '').toLowerCase().replace(/[’‘]/g, "'").match(/[a-z0-9']+/g) ?? [];
@@ -99,7 +98,7 @@ export function withoutTheLeadsBrief(
   let leftOver = kept;
   if (firstWent) while (leftOver.length && pointsBack(leftOver[0])) leftOver = leftOver.slice(1);
   const text = leftOver.join('').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }
 
 /**

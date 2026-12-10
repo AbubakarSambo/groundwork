@@ -20,7 +20,14 @@ describe('the invitation says when the first check-in opens', () => {
   });
   it('from the person\'s own start when they have one', async () => {
     const theirs = new Date(Date.now() + 3 * DAY);
-    expect((await previewWith(new Date(Date.now() + 8 * DAY), theirs)).opensOn).toBe(theirs.toISOString());
+    expect((await previewWith(null, theirs)).opensOn).toBe(theirs.toISOString());
+  });
+  /* Updated (Msingi round 5, R5-1): their first session is written with the latest of their own start, the check-in's start and its first
+     set day (addParticipant), so the invitation says that same day. It said their own start even when the check-in itself started later. */
+  it('never before the check-in itself starts', async () => {
+    const theirs = new Date(Date.now() + 3 * DAY);
+    const the = new Date(Date.now() + 8 * DAY);
+    expect((await previewWith(the, theirs)).opensOn).toBe(the.toISOString());
   });
   it('and says nothing when it is already open', async () => {
     expect((await previewWith(new Date(Date.now() - DAY))).opensOn).toBeNull();

@@ -296,26 +296,41 @@ export function theBlockers(
     /* A claim only the speaker makes is their account, with the note beside it (decision 137; change 4). */
     const says = on && aClaimOnlyTheSpeakerMakes(d) ? theirAccountOfTheWait(who, on, what, d, r) : `${theWaitSaid(who, isAre(who), on, what)}${thatWaitsOn(d)}`;
 
-    /* Every time it was raised: the days, and the sessions where the record says which. */
-    const raisedRows = [...(d.raisedAt?.length ? d.raisedAt : [{ at: d.createdAt ?? null, checkInId: d.sourceCheckInId ?? null }])];
+    /*
+     * Every time it was raised: the check-ins, each dated by when the person said it there. A wait row keeps the
+     * check-in it was LAST said in (sourceCheckInId, moved on each restatement) and the moment it was FIRST said
+     * (createdAt, the message's own moment), so the row alone paired the first day with the last check-in (Drop Access,
+     * 13 and 14 October). A row never restated keeps its own moment. A restated one is two raisings: the first at
+     * createdAt, in the check-in of the person's own message at that moment; the last at their own line about the thing
+     * in its check-in (a check-in can run over several days, Msingi, 4 to 9 November), else createdAt.
+     */
+    const theirs = lines.filter((l) => l.participantId === d.fromParticipantId && !!l.checkInId && !!l.createdAt);
+    /* Their own line about this thing: the one match for "they said it here", for dating a raising and for finding a new one. */
+    const saysTheThing = (l: ALineForTheBlockers) => isAboutTheThing(l.text, d.what) || namesTheThing(l.text, d.what);
+    const whenTheySaidItIn = (checkInId: string) => {
+      const at = theirs.filter((l) => l.checkInId === checkInId && saysTheThing(l)).map((l) => new Date(l.createdAt as any).getTime());
+      return at.length ? new Date(Math.min(...at)) : null;
+    };
+    const theCheckInSaidAt = (at: Date | string | null) => {
+      const t = at ? new Date(at as any).getTime() : NaN;
+      const nearest = Number.isNaN(t) ? null : theirs.reduce<ALineForTheBlockers | null>((a, b) => (!a || Math.abs(new Date(b.createdAt as any).getTime() - t) < Math.abs(new Date(a.createdAt as any).getTime() - t) ? b : a), null);
+      return nearest?.checkInId ?? null;
+    };
+    const raisedRows = (d.raisedAt?.length ? d.raisedAt : [{ at: d.createdAt ?? null, checkInId: d.sourceCheckInId ?? null }]).flatMap((x) => {
+      const first = theCheckInSaidAt(x.at);
+      if (!first || !x.checkInId || first === x.checkInId) return [x];
+      return [{ at: x.at, checkInId: first }, { at: whenTheySaidItIn(x.checkInId) ?? x.at, checkInId: x.checkInId }];
+    });
     /*
      * RAISED AGAIN IN THEIR OWN WORDS (Release 1, B-19): a later check-in of the person waiting whose own line is about the thing and
      * names who holds it ("I called Joseph yesterday about the samples.") raised it again, wait row or not.
      */
     const holderFirst = kit && d.onParticipantId ? kit.firstName(d.onParticipantId) : null;
     if (kit && holderFirst) {
-      for (const l of lines) {
-        if (l.participantId !== d.fromParticipantId || !l.checkInId || !l.createdAt) continue;
-        if (!(isAboutTheThing(l.text, d.what) || namesTheThing(l.text, d.what)) || !new RegExp(`\\b${escapeRe(holderFirst)}\\b`).test(l.text)) continue;
+      for (const l of theirs) {
+        if (!saysTheThing(l) || !new RegExp(`\\b${escapeRe(holderFirst)}\\b`).test(l.text)) continue;
         if (raisedRows.some((x) => x.checkInId === l.checkInId)) continue;
-        raisedRows.push({ at: l.createdAt, checkInId: l.checkInId });
-      }
-    }
-    if (kit) {
-      /* Each raising dated by the day the person said it in that check-in (a wait can be kept with the clock of the day before). */
-      for (const x of raisedRows) {
-        const said = lines.filter((l) => l.participantId === d.fromParticipantId && l.checkInId && l.checkInId === x.checkInId && l.createdAt).map((l) => new Date(l.createdAt as any).getTime());
-        if (said.length) x.at = new Date(Math.max(...said));
+        raisedRows.push({ at: l.createdAt ?? null, checkInId: l.checkInId ?? null });
       }
     }
     const often = howOftenItWasRaised(raisedRows, now);

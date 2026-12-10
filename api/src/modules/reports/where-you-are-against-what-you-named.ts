@@ -1,3 +1,4 @@
+import { theSentencesOf } from '../../common/sentences';
 import { RecordEntryType } from '@prisma/client';
 import { THE_READ_IS_STILL_TO_COME } from '../conversation/the-read-is-owed';
 import { aDefinitionOfSuccessHolds } from '../grounds/a-dump-is-many-things';
@@ -168,7 +169,7 @@ export function speaksTo(condition: string, line: string): boolean {
 /** The first sentence of a brief that carries a number: "Jamie is to get 10 clients on the platform." */
 export function sentenceWithANumber(brief: string | null | undefined): string | null {
   if (!brief?.trim()) return null;
-  const sentences = brief.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+  const sentences = theSentencesOf(brief);
   const hit = sentences.find((x) => /\b\d+\b/.test(x) && x.trim().length >= 12 && x.trim().length <= 240);
   return hit ? hit.trim() : null;
 }

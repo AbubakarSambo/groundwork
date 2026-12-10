@@ -1,4 +1,5 @@
 import { GUEST_ROLE } from './joining-a-second-organisation';
+import { theirOwnRosterEntry } from '../ask/their-own-roster-entry';
 
 /**
  * SOMEBODY FROM ANOTHER ORGANISATION IS A GUEST HERE FROM THE MOMENT THEY ARE ADDED (U.4 review).
@@ -81,6 +82,18 @@ type DbWithUsers = Db & {
 export interface HowTheyWereAdded { name?: string | null; held?: boolean; byAnAdmin: boolean; addedBy: string; groundId: string }
 
 export async function theirPlaceHereOnceAdded(db: DbWithUsers, organizationId: string, email: string, how: HowTheyWereAdded): Promise<'already here' | 'a seat' | 'held for a seat' | 'waiting for a yes'> {
+  const placed = await theirPlace(db, organizationId, email, how);
+  /*
+   * AND A ROW ON THE ORGANISATION'S ROSTER, WHATEVER CONTACT THEY WERE GIVEN (Halden quarter test, round 3, group 3; Msingi M1). A roster row was
+   * made only when somebody's WhatsApp number was added, so Tobi, put on a check-in by his address alone, was nobody to the email door and his
+   * mail was filed as a stranger's. The roster entry their sign-in would get on their first question to Ask is made now, by the same claim-or-make.
+   */
+  const user = await db.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true, isActive: true, deletedAt: true } });
+  if (user && !user.deletedAt && user.isActive !== false) await theirOwnRosterEntry(db, organizationId, user.id).catch(() => null);
+  return placed;
+}
+
+async function theirPlace(db: DbWithUsers, organizationId: string, email: string, how: HowTheyWereAdded): Promise<'already here' | 'a seat' | 'held for a seat' | 'waiting for a yes'> {
   const lower = email.trim().toLowerCase();
   let user = await db.user.findUnique({ where: { email: lower }, select: { id: true, organizationId: true, isActive: true, deletedAt: true } });
   if (user && (user.deletedAt || !user.isActive)) return 'already here';

@@ -80,18 +80,21 @@ describe('a reply that asks nothing is a dead end', () => {
    * the thing this test was really protecting: the person waiting on this turn would have paid for
    * that call. One plain question is appended instead. See nobody-is-left-looking-at-a-paragraph.
    */
-  it('and is fixed in the reply rather than only noted, still without a second model call', () => {
+  /*
+   * Changed in the Halden round 3, group 12 review: group 12 had turned this test round to pin the dead end (the reply "stands as written").
+   * Its intent is restored: a turn that neither asks nor closes is never sent. The dead end is one more instruction for the one second try a
+   * turn already gets (theChecks), so it costs no call of its own; and what still asks nothing when the turn is decided is asked for once more
+   * there. Nothing fixed is put in its place. What a person reads is checked in a-turn-that-neither-asks-nor-closes-is-never-sent.spec.ts.
+   */
+  it('is one more instruction for the second try every turn already gets, never a fixed question', () => {
     const SERVICE = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    const at = SERVICE.indexOf('isADeadEnd(screened.text');
-    expect(at).toBeGreaterThan(-1);
-    const block = SERVICE.slice(at, at + 900);
-    expect(block).toMatch(/asked nothing and did not close/);
-    /* `asked` was added 1 October 2026 so the question added is never one this check-in already asked. */
-    expect(block).toMatch(/withAQuestion\(screened\.text, \{ closing: closingNow, asked: /);
-    /* Still no retry: no second respond() between finding it and fixing it. */
-    expect(block).not.toContain('ASK_SOMETHING_OR_CLOSE');
-    expect(block.slice(0, block.indexOf('withAQuestion'))).not.toContain('this.anthropic');
+    const checks = SERVICE.indexOf('const theChecks = async');
+    const at = SERVICE.indexOf('if (isADeadEnd(screened.text, closingNow)) await ask(ASK_SOMETHING_OR_CLOSE);');
+    expect(at).toBeGreaterThan(checks);
+    expect(SERVICE).not.toMatch(/it stands as written/);
+    expect(SERVICE).not.toMatch(/withAQuestion\(screened\.text/);
+    expect(SERVICE).not.toMatch(/NOTHING_LEFT_TO_SAY|Thank you\. That is noted\./);
   });
 });
 
@@ -108,25 +111,25 @@ describe('the model closed and the product did not', () => {
   const SRC = require('node:fs')
     .readFileSync(require('node:path').join(__dirname, 'conversation.service.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const AT = "if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? ''))";
 
-  it('is caught after the close machinery has ruled', () => {
-    /* "&& !leavingEarly" since the reviewer's 14 October pass: a person leaving early is never asked "What else should I know?". */
-    const at = SRC.indexOf('if (!sessionComplete && !leavingEarlyHandled && isADeadEnd(aiTurn.content ?? \'\', false))');
+  /* Changed in the Halden round 3, group 12 review: it pinned "it stands as written". A refused close that asks nothing is never sent. */
+  it('is caught after the close machinery has ruled, and the model is asked for the next question, told the check-in is not over', () => {
+    const at = SRC.indexOf(AT);
     expect(at).toBeGreaterThan(-1);
     /* After the product's own decision, not before it. */
-    expect(at).toBeGreaterThan(SRC.indexOf('const sessionComplete = close.ready'));
-    expect(SRC.slice(at, at + 400)).toContain("withAQuestion(aiTurn.content ?? '', { closing: false, asked: ");
+    expect(at).toBeGreaterThan(SRC.indexOf('let sessionComplete = close.ready'));
+    const block = SRC.slice(at, at + 1400);
+    expect(block).toContain('const theCloseWasRefused = signalled && !close.ready;');
+    expect(block).toContain('askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused }))');
+    /* And if it still asks nothing, it closes in the model's own words: a turn is a question or a close. */
+    expect(block).toContain('sessionComplete = true;');
+    expect(block).not.toContain('withAQuestion(');
   });
 
-  /* And `false` is passed deliberately: the question is whether the PRODUCT closed, and it did not. */
+  /* And it asks the product, not the marker: the question is whether the PRODUCT closed. */
   it('and asks the product, not the marker', () => {
-    /* "&& !leavingEarly" since the reviewer's 14 October pass: a person leaving early is never asked "What else should I know?". */
-    const at = SRC.indexOf('if (!sessionComplete && !leavingEarlyHandled && isADeadEnd(aiTurn.content ?? \'\', false))');
-    expect(SRC.slice(at, at + 400)).not.toContain('closingNow');
-  });
-
-  /* The early guard stays: it runs on every turn the close machinery never reaches. */
-  it('and the earlier guard is still there', () => {
-    expect(SRC).toContain('if (isADeadEnd(screened.text, closingNow))');
+    const at = SRC.indexOf(AT);
+    expect(SRC.slice(at, at + 200)).not.toContain('closingNow');
   });
 });

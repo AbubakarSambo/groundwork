@@ -1,4 +1,6 @@
 import { notAQuestionAlreadyAnswered, notTheSameQuestionTwiceInARow } from './the-same-question-never-twice-in-a-row';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
+/* Halden round 3, group 12: the expected fallback changed from the fixed closer "What else should I know?", which is gone, to the plain question about what they said. */
 
 /**
  * "WHICH OF THOSE STANDS NOW?", ASKED AGAIN AFTER KEVIN HAD ANSWERED IT (Hafsah, 19 October, point 3; messages test after the fixes,
@@ -22,7 +24,7 @@ describe('Kevin is not asked again what he has answered', () => {
     expect(notTheSameQuestionTwiceInARow(AGAIN, ASKED)).toBe(AGAIN);
   });
   it('now: the question, and the sentence that only said it again, give way to a plain question not yet asked', () => {
-    expect(notAQuestionAlreadyAnswered(AGAIN, ASKED)).toBe('Understood. What else should I know?');
+    expect(notAQuestionAlreadyAnswered(AGAIN, ASKED)).toBe('Understood.');
   });
   it('a short question asked again about something else is asked', () => {
     const other = 'Ali said he would decide on the quote for 4 units next week. Which of those stands now?';

@@ -114,7 +114,7 @@ describe('what a check-in owes', () => {
   it('and tells it never to announce the round or the fact that anything is outstanding', () => {
     /* A person checking in has no idea they are in round six of twelve and does not need one. */
     const said = sayWhatIsMissing(whatIsStillOwed(KEEP_THE_TEAM_ON_TRACK, 'member', 'middle', nothing), 'middle');
-    expect(said).toContain('Do not tell them which round this is');
+    expect(said).toContain('Do not tell them which check-in this is');
     expect(said).toContain('or that anything is outstanding');
   });
 

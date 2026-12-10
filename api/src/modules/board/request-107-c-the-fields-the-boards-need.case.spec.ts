@@ -167,14 +167,16 @@ describe('2. how often a blocker was raised', () => {
     handoff('d-3', 'p-rukia', 'the pipeline fix', { sourceCheckInId: 'c3-p-rukia', createdAt: new Date('2026-09-23T09:00:00Z') }),
     handoff('d-4', 'p-baraka', 'the new price list', { sourceCheckInId: 'c1-p-baraka', createdAt: new Date('2026-09-03T09:00:00Z') }),
   ];
+  /* Changed 6 December 2026 (R7-c): how often a wait was raised is served once, on `blockers[].raised`, built per raising. The
+     same field on `dependencies` was read by no screen and could disagree with it, so it is gone, and these read the blockers. */
   it('the lead reads each blocker with how often it was raised', async () => {
     const b = await switchboardAs({ dependencies: RAISED }, ...A);
-    const said = Object.fromEntries(b.dependencies.map((d: any) => [d.what, d.raised?.says]));
+    const said = Object.fromEntries(b.blockers.map((x: any) => [x.name, x.raised?.says]));
     expect(said['the pipeline fix']).toBe('This has been raised 3 times, from 1 September to 23 September.');
     expect(said['the new price list']).toBe('This was raised once, on 3 September.');
+    expect(b.dependencies.every((d: any) => d.raised === undefined)).toBe(true);
   });
   it('Rukia reads hers, and where people see only themselves, Baraka reads only his', async () => {
-    expect((await switchboardAs({ dependencies: RAISED }, ...R)).dependencies.find((d: any) => d.what === 'the pipeline fix').raised.times).toBe(3);
     const b = await switchboardAs({ dependencies: RAISED, peersVisibleToEachOther: false }, ...B);
     expect(b.dependencies.map((d: any) => d.what)).toEqual(['the new price list']);
   });

@@ -275,7 +275,7 @@ export function sayWhatIsMissing(still: Owed[], stage: Stage): string {
     still.map((o) => `- ${o.what}`).join('\n') +
     '\nAsk in your own words, one at a time, and only where the conversation has not already ' +
     'covered it. These are things nobody has said yet, not a list to work through - and never ' +
-    'read them out. Do not tell them which round this is or that anything is outstanding. If ' +
+    'read them out. Do not tell them which check-in this is or that anything is outstanding. If ' +
     'somebody will not or cannot answer one, leave it and move on.'
   );
 }

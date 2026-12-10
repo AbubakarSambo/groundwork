@@ -1,4 +1,6 @@
+import { aDocumentsName, theDocumentAsThisReaderMayNameIt } from '../documents/a-documents-name';
 import { quotedAsData } from '../conversation/a-prompt-that-ran-out-of-room-says-so';
+import { theSentencesOf, wholeSentences } from '../../common/sentences';
 /**
  * A QUESTION IS ANSWERED, FROM THE DOCUMENTS, TO THE PERSON WHO ASKED (pilots, 13 October 2026, problem 1).
  *
@@ -11,9 +13,9 @@ import { quotedAsData } from '../conversation/a-prompt-that-ran-out-of-room-says
  * (documentWhereFor): on the check-in they asked about, or on every check-in they are in when they asked from
  * Today or the Chat page.
  *
- * WHAT IS SAID. The model finds the answer; the product checks it. Every figure in the answer has to be in one of
- * those documents, written the same way, so a number and its unit reach the person exactly as the document wrote
- * them ("KES 12,400", "16%", "KES 466,450.00"). An answer that carries a figure no document holds is not said.
+ * WHAT IS SAID. The model finds the answer; the product checks it. Every figure in the answer is one the documents hold,
+ * one the person asked about, or one the model worked out and showed from figures that are (theFiguresThatCannotBeChecked).
+ * A part of the answer whose figure cannot be checked is left out alone, and the answer says which figure that was.
  */
 import { ONE_READ, asMuchAsFits, theWordsToRead, WITH_ITS_READING } from '../documents/what-a-document-says';
 import { documentWhereFor } from '../documents/who-can-see-a-document';
@@ -32,6 +34,9 @@ import { theGoalChangesOn, theChangeThatMadeThisGoal, theChangeAsASentence } fro
 import { withoutWhatTheLeadHasNotToldThemAbout } from '../board/an-untold-goal-is-not-a-board-objective';
 import { whichRoundIsOpen, inTheTeamsNumbering } from '../board/which-round-is-open';
 import { whoStillOwesAnAnswer, type SomebodyToFollowUp } from './follow-up-with-whoever-has-not-answered';
+import { thePatternsKeptOn } from '../board/the-patterns-in-an-offices-items';
+import { theRisksAsThisReaderReadsThem, type ARiskForAReader } from '../board/the-risk-writer';
+import { keptInTheApp, notAKeptCheckIn, theChannel } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
 
 /** Whether a message asks something, rather than tells something. Read by its shape, never by a model. */
 const STARTS_A_QUESTION = /^\s*(?:(?:and|so|but|also|please|ok|okay)[\s,]+)?(?:what|what's|whats|when|where|which|who|whom|whose|why|how|is|are|was|were|does|do|did|can|could|will|would|should|has|have|according to|tell me|do you know)\b/i;
@@ -52,7 +57,7 @@ Rules:
 - THE SHAPE OF THE ANSWER. A concise, defensible answer straight away, in three parts. lead: one sentence that answers the question itself, in the person's terms (a result, a risk, a decision), never how many matters there are, a file's version or its number of slides unless that is what was asked. points: at most five short points, chosen by what matters most, the most important first, each one or two short full sentences with the record it rests on. Leave points empty when the lead answers it all. offer: one short sentence offering to go deeper on one named thing ("I can go through the four payments with no bank confirmation, one by one."), only when there are points. Say the rest is in the report, never list it.
 - A question can ask more than one thing, as "What did I say I would do tomorrow, and who still owes us money?" does. Answer every part it asks, in the order asked: the lead answers the first part or sums the answer up, and each other part gets a point of its own. Answer the part the documents cover, say plainly that you could not find the other part, and set found to true.
 - Copy every number exactly as the document writes it, with its currency, unit or percent sign: write "KES 12,400", never "12400" or "12,400 shillings".
-- Where the answer needs a sum the document does not state, show it from the document's own figures, for example "40 units are in the 30 to 99 band, at KES 12,400 a unit, so 40 units cost KES 496,000."
+- Where the answer needs a sum the document does not state, show it from the document's own figures, for example "40 units are in the 30 to 99 band, at KES 12,400 a unit, so 40 units cost KES 496,000." Put every figure you work out in workings, with the figures it comes from and how: a month's total from each week's total, by adding; what is left from the budget and what was spent, by taking away. A figure you worked out from another worked-out figure is fine, as long as that one is in workings too.
 - Say which file the answer comes from, by its file name. For a senior person's year-end record, say where a line comes from as its square brackets say ("an email on 3 September", "the payments sheet"), never the name of the page it is on. When it comes from "the record of" a check-in, say "on the record" instead, and name the day it was said.
 - In "the record of" a check-in, a line marked "their word" is what the person said, with nothing to show it yet; say so plainly. A line marked "proven by a document", "proven by the M-Pesa code they typed", "proven by a reference they typed" or "confirmed by a colleague" has its proof. Name people by their names.
 - Each line of "the record of" a check-in says who said it. Say what somebody else said with their name, as "Sarah Atim said". Say "you" only for a line that says "you said": never tell the person asking that they said what somebody else said.
@@ -71,6 +76,16 @@ Rules:
   - Where the record carries it, give a plain recommendation in plain words. If the record supports letting somebody go, say "let go", "fire" or "exit" as the person asked, never a softer word. Say that the decision is theirs to make.
   For anybody else, say what is still outstanding that each person owns, with the record it rests on and the day it was due. Say only what is outstanding. Never judge the person, and never say they failed.
 - When asked about the presentation or the report itself, say its version, whether it is approved, and how many slides it has.
+- "The patterns across your check-ins" holds what keeps happening, read from the items and what was said about them, each with the check-in it is on and the items that show it. The same thing in two check-ins is one pattern. Use it for what keeps happening, what is costing money or time, and what to change, and name the items.
+- "THE LATEST REPORT OF" a check-in is the report as it was shared with the person asking. Use it for how things stand and what was found, and say it comes from that check-in's report.
+- "WHAT IS OUTSTANDING AND WAITING FOR A DECISION" is the register of open matters. For what needs a decision, or what is being decided too slowly, read it together with the record: what has waited longest, what keeps coming back, and what is waiting on the person asking. Give the matters with their days.
+- "WHAT YOU ASKED BEFORE, AND WHAT GROUNDWORK SAID" is only there so a short follow-up ("and yesterday?", "who else?") is read as the person means it. Never take a fact from it: where the record now says something else, the record is right.
+- "WHAT YOU MAY NOT READ" says there is work in check-ins the person is not in, and who runs them. When the question is about work the record here does not hold and it may be in one of those, never say it is not on record: say what the record here does show, then say plainly "I can't share that with you." and that they can ask the person who runs that work, by first name, such as "Ask Hajiya.". Never guess what is in them.
+- "ALSO ON RECORD, NOT OPENED FOR THIS QUESTION" names records and files that were not opened for this question. Never say you could not read them. When the answer may be in one of them, name it and offer to read it if they ask about it by name.
+- A block named "the record of" a check-in, "where things stand" is the short standing of that check-in: its goals, sales, items with their stage, dates and money. The patterns across every check-in are their own block, "the patterns across your check-ins". Read it for every check-in, so an answer about the whole organisation covers each one.
+- "What Groundwork has kept about the history of" the organisation holds what happened before, read from the documents people sent about the past: what happened and when, what it cost, the rules agreed and the lessons, each with the documents it is from. Use it when asked about last year or before, whether something happened before, what was done about it and whether it worked: give the dates and the costs, and name the documents. Its "How much history there is" says how many times each kind of thing happened before. When it says there is too little to call a pattern, say that in those words, and never call one past instance a pattern. When the history does not cover something, say there is no record of it before.
+- "THE EMAIL THEY ARE REPLYING TO" is what their question refers to. Read it to know what they mean; a fact in it is the email's word, so say so.
+- Be honest about how sure you are. Say what is proven and what is only said. Where you work something out that the record does not state, say it is your reading. Where the record holds no figure for something, say there is no figure on record; never make one up.
 - A short question names things loosely. "The Kamau defence" is the defence in "Kamau v. Apex Ltd"; "Kilele" is "Kilele Hotel". Match a short name to the fuller one in the documents, and answer when one thing clearly fits.`;
 
 const ANSWER_SCHEMA = {
@@ -84,6 +99,19 @@ const ANSWER_SCHEMA = {
       points: { type: 'array', items: { type: 'string' }, description: 'At most five short points, the most important first, each one or two short full sentences. Empty when the lead answers it all.' },
       offer: { type: 'string', description: 'One short sentence offering to go deeper on one named thing. Empty when there are no points.' },
       whyNot: { type: 'string', description: 'Only when found is false: one or two plain full sentences to the person, saying what they asked, what was looked at and why there is no answer. Empty when found is true.' },
+      workings: {
+        type: 'array',
+        description: 'Every figure in the answer that you worked out, rather than copied from the documents. Empty when every figure is copied.',
+        items: {
+          type: 'object',
+          properties: {
+            figure: { type: 'string', description: 'The figure as the answer writes it, such as "KES 1,207,500".' },
+            from: { type: 'array', items: { type: 'string' }, description: 'The figures it comes from, in order, each as the documents write it or as another working gives it.' },
+            by: { type: 'string', enum: ['adding', 'taking away', 'multiplying', 'dividing'], description: 'How: adding them all, taking the rest away from the first, multiplying them, or dividing the first by the rest.' },
+          },
+          required: ['figure', 'from', 'by'],
+        },
+      },
       judgesAPerson: { type: 'boolean', description: 'True when the answer gives a view of how well or badly a person is doing, whether they failed or let anybody down, or who does best or worst. False when it only says what somebody still has to deliver.' },
       aboutPeople: { type: 'array', items: { type: 'string' }, description: 'When judgesAPerson is true: the full name of every person the view is about, as the record names them. When the question names a team or a group, list each person in it by name, never the team itself.' },
     },
@@ -91,27 +119,44 @@ const ANSWER_SCHEMA = {
   },
 };
 
-/** What Ask can do instead, said after every reason it cannot answer. One wording, so a caller can tell a "could not find it" from an answer. */
+/** What Ask can do instead, said after every reason it cannot answer (fix plan 16 November, group 9). */
 export const WHAT_ASK_CAN_DO = 'I can tell you what each person said, what is proven and what is still open.';
+/** Said only when the model read the record and found nothing that answers it. */
 export const NOT_IN_THE_DOCUMENTS = `I looked at what the team has said and at the files you can open, and the answer is not in them. ${WHAT_ASK_CAN_DO}`;
 /** The reason the model gave, then what Ask can do. With no reason, the plain sentence of what was looked at. */
 const couldNotFindIt = (whyNot: unknown): string => {
   const why = String(whyNot ?? '').replace(/\s+/g, ' ').trim();
   return why ? `${why} ${WHAT_ASK_CAN_DO}` : NOT_IN_THE_DOCUMENTS;
 };
-/** True when Ask said it could not find the answer (the one wording of what it can do ends every such reply). */
-export const askCouldNotFindIt = (said: string): boolean => said === NO_DOCUMENTS_TO_READ || said.endsWith(WHAT_ASK_CAN_DO);
+/*
+ * A TIMEOUT IS NOT AN ANSWER (Halden quarter test, round 2, change B). "What is costing the Group money?" was answered "the answer is not in
+ * them" while the patterns on the board said exactly that: the answer call had run out of time, and a failed call was read as "found nothing".
+ * A call that fails, or comes back with no answer at all, is said as what it is.
+ */
+export const COULD_NOT_ANSWER_JUST_NOW = 'I could not answer that just now, because reading the record took too long. Please ask me again in a minute.';
+/*
+ * A FIGURE THAT CANNOT BE CHECKED IS NAMED, AND ONLY ITS PART IS LEFT OUT (Msingi round 3, A-new). Baraka asked what was spent this month,
+ * about the StockPro licence and what the cold room cost, and read "I could not check one of the figures in my answer" three times: one
+ * total over four sheets threw the whole answer away, the StockPro deadline with it. Now only the part that carries it is left out, and the
+ * answer says which figure. The whole answer goes only when no part of it can be checked, and that is said with the figure too.
+ */
+/* The unchecked figure is never repeated: it may be made up, and a number in front of Baraka reads as a number on record. */
+export const A_PART_LEFT_OUT = (figures: string[]): string => `I could not check ${figures.length === 1 ? 'one figure' : 'some figures'} in my answer against the record, so I have left out the part that ${figures.length === 1 ? 'gives it' : 'gives them'}.`;
+export const NO_PART_COULD_BE_CHECKED = (figures: string[]): string => `I could not check ${figures.length === 1 ? 'one figure' : 'some figures'} in my answer against the record, so I have not given my answer. Please ask me again, or ask about one part of it.`;
+/** On the web, where Choose a file is real. On a channel with no screen it is met as the shrug is (a-reply-for-someone-with-no-screen.ts). */
 export const NO_DOCUMENTS_TO_READ = 'There are no documents here that you can open yet, so I cannot answer that from them. Add one with Choose a file and ask me again.';
 
 
-/* The figures in a text as digits, so "KES 496,000" and "496,000" are the same figure and "16%" is 16. */
-const figuresIn = (t: string): string[] => (String(t ?? '').match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((d) => d.replace(/,/g, '').replace(/\.0+$/, ''));
-
-/** True when every figure in the answer appears in at least one of the documents. */
-export function everyFigureIsInTheDocuments(answer: string, documents: { content: string }[]): boolean {
-  const held = new Set(documents.flatMap((d) => figuresIn(d.content)));
-  return figuresIn(answer).every((f) => held.has(f));
-}
+/* The figures in a text, as written ("KES 496,000", "16%") and as digits to compare, so "KES 496,000" and "496000" are one figure. */
+interface AFigure { said: string; digits: string }
+/* A day beside its month ("10 December", "December 10th") is a date, not an amount: a sheet writes it 10/12/2026, so it is never matched as a figure. */
+const A_MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const A_DAY = '(?:[12]\\d|3[01]|0?[1-9])(?:st|nd|rd|th)?';
+const A_DAY_OF_A_MONTH = new RegExp(`\\b(?:${A_DAY} ${A_MONTH}|${A_MONTH} ${A_DAY})\\b`, 'gi');
+const figuresIn = (t: unknown): AFigure[] => [...String(t ?? '').replace(A_DAY_OF_A_MONTH, ' ').matchAll(/(?:\b[A-Z]{3} ?|[₦$€£])?\d[\d,]*(?:\.\d+)?%?/g)].map((m) => ({
+  said: m[0].replace(/,+$/, ''),
+  digits: (m[0].match(/\d[\d,]*(?:\.\d+)?/)?.[0] ?? '').replace(/,/g, '').replace(/\.0+$/, ''),
+}));
 
 export interface ADocumentToAnswerFrom {
   fileName: string;
@@ -120,6 +165,14 @@ export interface ADocumentToAnswerFrom {
   mayBeQuoted?: string[];
   /** The day it was sent, so an older file is never given as the latest word (Ebele's office, January 2027). */
   sentOn?: Date | null;
+  /**
+   * Where things stand in it, short: always read, whatever else is opened (Halden round 3, group 5). A check-in's record carries its goals, its
+   * sales, who has not answered, its items with stage, dates and money, and its board's patterns here; what each person said stays in `content`.
+   */
+  standing?: string;
+  /** The document's own id and its check-in's, where it is one stored document (a report on request names it as a source by them). */
+  id?: string;
+  groundId?: string;
 }
 
 /** The documents this person may open: on the named check-in, or on every check-in they are in. */
@@ -128,27 +181,31 @@ export async function theDocumentsTheyMayOpen(
   input: { organizationId: string; userId: string; groundId?: string | null; contextEnabled?: boolean },
 ): Promise<ADocumentToAnswerFrom[]> {
   const contextEnabled = input.contextEnabled ?? process.env.CONTEXT_ENABLED !== 'false';
+  const kept = await keptInTheApp(prisma, input.organizationId).catch(() => new Set(['*']));
   const grounds = ((await prisma.ground?.findMany?.({
     where: {
       organizationId: input.organizationId,
       ...(input.groundId ? { id: input.groundId } : {}),
+      AND: [notAKeptCheckIn(kept)],
       OR: [{ initiatorId: input.userId }, { participants: { some: { userId: input.userId } } }],
     },
     select: { id: true, initiatorId: true, participants: { where: { userId: input.userId }, select: { id: true } } },
   }).catch?.(() => [])) ?? []) as { id: string; initiatorId: string | null; participants: { id: string }[] }[];
   const out: ADocumentToAnswerFrom[] = [];
   for (const g of grounds) {
-    const reader = { participantId: g.participants[0]?.id ?? null, isLead: g.initiatorId === input.userId };
+    const reader = { participantId: g.participants?.[0]?.id ?? null, isLead: g.initiatorId === input.userId };
     const docs = ((await prisma.groundDocument?.findMany?.({
       where: documentWhereFor(g.id, reader, contextEnabled),
       orderBy: { createdAt: 'desc' },
-      select: { fileName: true, content: true, isConversation: true, createdAt: true, ...WITH_ITS_READING },
-    }).catch?.(() => [])) ?? []) as { fileName: string; content: string | null; synthesis?: string | null; isConversation?: boolean; createdAt?: Date }[];
+      select: { id: true, fileName: true, content: true, isConversation: true, createdAt: true, holds: true, participantId: true, ...WITH_ITS_READING },
+    }).catch?.(() => [])) ?? []) as { id?: string; fileName: string; content: string | null; synthesis?: string | null; isConversation?: boolean; createdAt?: Date; holds?: any; participantId?: string | null }[];
     for (const d of docs) {
       if (d.isConversation || !(d.content ?? '').trim()) continue;
       /* The whole of it, or the reading of the whole of a long one; a quotation from a reading is checked against the document's own words. */
       const words = theWordsToRead(d);
-      out.push({ fileName: d.fileName, content: words, sentOn: d.createdAt ?? null, ...(words !== d.content ? { mayBeQuoted: [String(d.content)] } : {}) });
+      /* Called by its readable name, never its stored file name, so an answer never says "image-wamid..." (a-documents-name; R72, M20). */
+      /* The sender is named only to the lead and to the sender: a shared file in a check-in where people do not see each other names nobody. */
+      out.push({ fileName: aDocumentsName(theDocumentAsThisReaderMayNameIt(d, reader), reader), content: words, sentOn: d.createdAt ?? null, ...(words !== d.content ? { mayBeQuoted: [String(d.content)] } : {}), ...(d.id ? { id: d.id, groundId: g.id } : {}) });
     }
   }
   return out;
@@ -169,6 +226,9 @@ export async function theDocumentsTheyMayOpen(
 const DAY_SAID = (d: Date) => aDaySaidInFull(new Date(d));
 /* The most of the rest of one person's record that is read, the newest, so one long record never pushes the others out. */
 const MOST_FACTS_FOR_ONE = 40;
+/* What was said most recently about the work, read with where things stand: the last two weeks, at most this many lines (R8-10). */
+const NEWEST_WITHIN_MS = 14 * 86_400_000;
+const MOST_NEWEST_LINES = 20;
 /* What is still open: their promises and what they wait on. Never cut, and read before the rest of a person's record. */
 const STILL_OPEN = new Set(['promises', 'blockers', 'compared.promisesDue', 'compared.blockers']);
 
@@ -177,10 +237,13 @@ export async function theRecordTheyMayRead(
   input: { organizationId: string; userId: string; groundId?: string | null; question?: string },
   now: Date = new Date(),
 ): Promise<ADocumentToAnswerFrom[]> {
+  /* On WhatsApp, never a check-in its lead keeps in the app (decision 82, item 7), left out in the query itself. */
+  const kept = await keptInTheApp(prisma, input.organizationId).catch(() => new Set(['*']));
   const grounds = ((await Promise.resolve(prisma.ground?.findMany?.({
     where: {
       organizationId: input.organizationId,
       ...(input.groundId ? { id: input.groundId } : {}),
+      AND: [notAKeptCheckIn(kept)],
       OR: [{ initiatorId: input.userId }, { participants: { some: { userId: input.userId } } }],
     },
     select: { id: true, label: true, initiatorId: true, kindOfWork: true, workStages: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, workingDays: true, groundAuditLog: true },
@@ -189,6 +252,8 @@ export async function theRecordTheyMayRead(
   const judgements = await thePersonJudgementsAreOn(prisma, input.organizationId);
   /* Who has not answered what is open, on the check-ins this reader runs: the one count the follow-up uses (Ebele's "Who hasn't sent their reports?" named only the aide). */
   const owing: SomebodyToFollowUp[] = await whoStillOwesAnAnswer(prisma, input.organizationId, input.userId).catch(() => [] as SomebodyToFollowUp[]);
+  /* The board patterns of every check-in this reader may read, gathered into one list (see below the loop). */
+  const patternsAcross: string[] = [];
   for (const g of grounds) {
     const isLead = g.initiatorId === input.userId;
     const people = ((await Promise.resolve(prisma.groundParticipant?.findMany?.({
@@ -215,6 +280,8 @@ export async function theRecordTheyMayRead(
       const here = owing.filter((o) => o.groundId === g.id).map((o) => o.name);
       lines.push(here.length ? `WHO HAS NOT ANSWERED WHAT IS OPEN NOW: ${here.join(', ')}.` : 'WHO HAS NOT ANSWERED WHAT IS OPEN NOW: nobody.');
     }
+    /* How often, what day it is and who has not answered: where it stands, before anybody's words. */
+    const standingWork: string[] = [...lines];
     const whoSaid = (participantId: string, said?: string) => { const p = people.find((x) => x.id === participantId); return !p ? said || 'somebody' : p.userId === input.userId ? 'you' : nameOf(p); };
     /* What the lead said in setup first: it frames the check-in, and it is short, so the team's record never pushes it out (assessment
        test, 2 November: "What rules did I set for the team?" read "the documents do not say"). The one reader decides who reads it. */
@@ -231,7 +298,7 @@ export async function theRecordTheyMayRead(
      */
     const rounds = ((await Promise.resolve(prisma.checkIn?.findMany?.({
       where: { groundId: g.id, participantId: { in: people.map((p) => p.id) } },
-      select: { participantId: true, sessionNumber: true, status: true, completedAt: true, isSetup: true, availableFrom: true, createdAt: true },
+      select: { participantId: true, sessionNumber: true, status: true, startedAt: true, completedAt: true, isSetup: true, availableFrom: true, createdAt: true },
     })).catch(() => [])) ?? []) as any[];
     /*
      * A SESSION STILL OPEN IS NOT MISSED (release test, 22 November 2026, N5). Session 3 had opened that day, and the record said "session 3 not answered" of
@@ -246,8 +313,11 @@ export async function theRecordTheyMayRead(
         .sort((a, b) => a.sessionNumber - b.sessionNumber);
       if (!mine.length) return null;
       const opened = (r: any) => r.availableFrom ?? r.createdAt;
+      /* Answered on the day they answered, not the day Groundwork closed it: Tobi answered on Wednesday 4 November and the session closed after
+         midnight, so Q4 said Thursday 5 November (Msingi round 3, U14). */
+      const answered = (r: any) => r.startedAt ?? r.completedAt;
       const each = mine.map((r) => (r.status === 'COMPLETED'
-        ? `session ${r.sessionNumber} answered${r.completedAt ? ` on ${DAY_SAID(new Date(r.completedAt))}` : ''}`
+        ? `session ${r.sessionNumber} answered${answered(r) ? ` on ${DAY_SAID(new Date(answered(r)))}` : ''}`
         : r.teams >= theOpenOne
           ? `session ${r.sessionNumber} still open${opened(r) ? ` since ${DAY_SAID(new Date(opened(r)))}` : ''} and not answered yet`
           : `session ${r.sessionNumber} not answered`));
@@ -264,9 +334,9 @@ export async function theRecordTheyMayRead(
       const rest = theirs.filter((f) => !STILL_OPEN.has(f.section)).slice(-MOST_FACTS_FOR_ONE);
       /* The files they sent here, by name and day: sending the reports is answering, before any conversation closes (Ebele's office: Finance
          sent four reconciliations and Ask said nobody in Finance had responded). Who may open each file is decided where the files are read. */
-      const files: any[] = (await Promise.resolve(prisma.groundDocument?.findMany?.({ where: { groundId: g.id, participantId: p.id, isConversation: false, ...(p.userId === input.userId ? {} : { visibility: { not: 'OWN' } }) }, select: { fileName: true, createdAt: true }, orderBy: { createdAt: 'asc' } })).catch(() => [])) ?? [];
+      const files: any[] = (await Promise.resolve(prisma.groundDocument?.findMany?.({ where: { groundId: g.id, participantId: p.id, isConversation: false, ...(p.userId === input.userId ? {} : { visibility: { not: 'OWN' } }) }, select: { fileName: true, createdAt: true, holds: true }, orderBy: { createdAt: 'asc' } })).catch(() => [])) ?? [];
       /* Above their promises, so a promise to send something is read against what arrived ("I will send our trackers", and eleven trackers sent). */
-      if (files.length) lines.push(`- Files ${p.userId === input.userId ? 'you' : nameOf(p)} sent here, which keep any promise to send them: ${files.map((d) => `${d.fileName} (${DAY_SAID(d.createdAt)})`).join(', ')}.`);
+      if (files.length) lines.push(`- Files ${p.userId === input.userId ? 'you' : nameOf(p)} sent here, which keep any promise to send them: ${files.map((d) => { const n = aDocumentsName({ fileName: d.fileName, ...(d.holds ?? {}), sentBy: d.holds?.sentBy ?? (p.userId === input.userId ? { participantId: p.id } : { name: nameOf(p) }), sentOn: d.holds?.sentOn ?? d.createdAt }, p.userId === input.userId ? { participantId: p.id } : null); return n === d.fileName ? `${n} (${DAY_SAID(d.createdAt)})` : n; }).join('; ')}.`);
       for (const f of [...open, ...rest]) lines.push(aFactAsALine(f, DAY_SAID, whoSaid(f.participantId, f.who)));
       if (!theirs.length && !files.length) lines.push('- Nothing on record yet.');
     }
@@ -288,13 +358,62 @@ export async function theRecordTheyMayRead(
         const filed = proof.filter((x) => x.workItemId === i.id).map((x) => x.readAs.toLowerCase());
         lines.push(`- ${i.name}${owners.get(i.ownerParticipantId) ? `, ${owners.get(i.ownerParticipantId)}'s` : ''}${i.stage ? `, at ${i.stage}` : ''}${plain ? `. ${plain}` : ''}. ${filed.length ? `Proof on file: ${filed.join(', ')}.` : 'No proof on file.'}`);
       }
+      standingWork.push(...lines.slice(lines.indexOf('THE WORK ON RECORD:')));
+      /*
+       * WHAT WAS SAID OF THE WORK SINCE, READ WITH EVERY QUESTION (Msingi round 8, R8-10). Baraka asked where each depot stood, and the answer
+       * gave each depot's stage ("said live") and its proof, and left out Kisumu's partial count, the recount and the Mombasa scanners, all
+       * said since. Where the record is too long to read whole, where things stand is read anyway and the rest only as far as it fits, and
+       * the newest lines are the last of each person's record. The newest of what this reader may read (theFactsOnRecord, the one reader
+       * above) goes with where things stand, so an item's stage is never read without what was said of it after.
+       */
+      const newest = facts.filter((f) => !f.inSetup && f.on && now.getTime() - new Date(f.on).getTime() <= NEWEST_WITHIN_MS)
+        .sort((a, b) => new Date(b.on!).getTime() - new Date(a.on!).getTime()).slice(0, MOST_NEWEST_LINES);
+      if (newest.length) standingWork.push('WHAT WAS SAID MOST RECENTLY, NEWEST FIRST. An item\'s stage and proof above are as last recorded. Where a line here says more about an item, say what the line says, with its day and who said it.', ...newest.map((f) => aFactAsALine(f, DAY_SAID, whoSaid(f.participantId, f.who))));
+    }
+    /*
+     * THE BOARD'S PATTERNS, WITH THE ITEMS THAT SHOW THEM (Halden quarter test, round 2, change B). They are kept on the items under `_patterns`,
+     * which the line above leaves out, so "What is costing the Group money?" never read them. Each is read once, by the board's own rule: whoever
+     * runs the check-in reads every pattern, anybody else only one where every item that shows it is theirs (an-offices-open-items.ts).
+     */
+    const theirItems = new Map(items.map((i) => [String(i.id), i.name]));
+    const patterns = new Map<string, string>();
+    for (const i of items) {
+      for (const p of thePatternsKeptOn(i.fields).filter((x) => isLead || x.items.every((id) => theirItems.has(id)))) {
+        patterns.set(p.title, `- ${p.title} ${p.says} ${p.tag}. The items that show it: ${p.items.map((id) => theirItems.get(id)).filter(Boolean).join(', ')}.`);
+      }
+    }
+    for (const p of patterns.values()) patternsAcross.push(`${p} In ${g.label}.`);
+    /*
+     * THE RISKS, FROM THE RISK WRITER'S ONE STORE (board/the-risk-writer.ts; Halden round 3, group 11), in the same sentences the morning
+     * and the board say, read with every question. Whoever runs the check-in reads all of them; anybody else only those on their own items.
+     */
+    const myRow = people.find((p) => p.userId === input.userId)?.id ?? null;
+    const risks = await theRisksAsThisReaderReadsThem(prisma, g.id, { runsIt: isLead, participantId: myRow }, now).catch(() => [] as ARiskForAReader[]);
+    if (risks.length) {
+      const said = risks.map((r) => `- On ${r.itemName}: ${r.text}`);
+      lines.push('A RISK ON THE RECORD, read against today:', ...said);
+      standingWork.push('A RISK ON THE RECORD, read against today:', ...said);
     }
     /* The sales, counted as the board counts them, first: a long record must never push them out (polish round 15, U3 and U4). */
     const sales = isASalesKind(g.kindOfWork) ? await theSalesOnRecord(prisma, g, people, nameOf, isLead, now).catch(() => [] as string[]) : [];
     const goals = await theGoalsOnRecord(prisma, g, people, nameOf, isLead).catch(() => [] as string[]);
     const content = [...sales, ...goals, ...lines].join('\n');
-    out.push({ fileName: `the record of ${g.label}`, content, mayBeQuoted: facts.filter((f) => f.saidWordForWord).map((f) => f.words) });
+    /* Where things stand, read with every question: the goals and sales, the day, who has not answered, the items and the patterns. */
+    const standing = [...sales, ...goals, ...standingWork].join('\n');
+    out.push({ fileName: `the record of ${g.label}`, content, standing, mayBeQuoted: facts.filter((f) => f.saidWordForWord).map((f) => f.words) });
   }
+  /*
+   * THE PATTERNS, JOINED ACROSS CHECK-INS (Halden round 3, group 13). Each board's patterns were read inside that check-in's record, so the
+   * same thing happening in two of Ebele's offices (one business unit paying late in both, the same agency answering late in three) was
+   * never one pattern to her. They are now one list, each with the check-in it is on, and the model joins what is the same thing.
+   */
+  if (patternsAcross.length) out.push({
+    fileName: 'the patterns across your check-ins',
+    content: ['THE PATTERNS ON THE BOARDS, ACROSS EVERY CHECK-IN YOU MAY READ. Where the same thing keeps happening in more than one check-in, it is one pattern: say so, with the check-ins and the items that show it.', ...patternsAcross].join('\n'),
+    /* Read with every question, as each board's patterns were before they were joined (group 5's standing summary). */
+    standing: ['THE PATTERNS ON THE BOARDS, ACROSS EVERY CHECK-IN YOU MAY READ.', ...patternsAcross].join('\n'),
+    mayBeQuoted: [],
+  });
   /* A SENIOR PERSON'S OWN YEAR (Batch D, R2): the record her year-end draft is built from, for her and for whoever acts for her, and for nobody else. */
   out.push(...(await herYearEndRecordForAsk(prisma, { organizationId: input.organizationId, userId: input.userId, now, question: input.question }).catch(() => [])));
   return out;
@@ -324,7 +443,17 @@ async function theGoalsOnRecord(
     where: { groundId: g.id, awareness: 'NOT_TOLD' },
     select: { participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
   })).catch(() => [])) ?? []) as any[]);
-  const { kept } = withoutWhatTheLeadHasNotToldThemAbout(rows, untold, people, isLead);
+  /*
+   * The filter tells an untold goal by the names of everybody in the check-in, so it is given all of them, names only. Given only the reader's own
+   * row, Tobi read Amina's untold goal as his own (Halden round 3, group 5: every question now reads this). Nothing else of theirs is read here.
+   */
+  let everyone: any[] = people;
+  if (!isLead && untold.length) {
+    const all = (((await Promise.resolve(prisma.groundParticipant?.findMany?.({ where: { groundId: g.id }, select: { id: true, userId: true, nameGiven: true } })).catch(() => null)) ?? []) as any[]);
+    const users = (((await Promise.resolve(prisma.user?.findMany?.({ where: { id: { in: all.map((p) => p.userId).filter(Boolean) } }, select: { id: true, firstName: true, lastName: true } })).catch(() => null)) ?? []) as any[]);
+    if (all.length) everyone = all.map((p) => ({ id: p.id, nameGiven: p.nameGiven ?? null, user: users.find((u) => u.id === p.userId) ?? null }));
+  }
+  const { kept } = withoutWhatTheLeadHasNotToldThemAbout(rows, untold, everyone, isLead);
   if (!kept.length) return [];
   const changes = theGoalChangesOn(g.groundAuditLog);
   const names = people.map((p) => String(p.user?.firstName ?? p.nameGiven ?? '').trim()).filter(Boolean);
@@ -391,19 +520,47 @@ async function theSalesOnRecord(
   return out;
 }
 
+/**
+ * A CHECK-IN'S LATEST REPORT, AS IT WAS SERVED TO THIS READER, IN WORDS (Halden quarter test, round 2, change B). Reports are stored without
+ * names; the served report (ReportsService.sessionReport, asked as the reader) has already decided what this reader may read and how each
+ * person is named. This only lays its parts out as lines, and reads nothing else.
+ */
+export function theReportInWords(served: any): string {
+  const str = (x: unknown) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : '');
+  const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
+  const ws = served?.whereThingsStand ?? {};
+  const lines: string[] = [
+    str(served?.position),
+    str(ws.saying),
+    ...list(ws.settled).map((t) => `Settled: ${str(t)}`),
+    ...list(ws.openWithReasons).map((o) => [`Still open: ${str(o?.topic)}.`, ...list(o?.positions).map((x) => `${str(x?.who)} says ${str(x?.view)}`), o?.atStake ? `At stake: ${str(o.atStake)}` : '', o?.settledBy ? `It would be settled by ${str(o.settledBy)}` : ''].filter(Boolean).join(' ')),
+    ...list(served?.atAGlance).map((g) => [str(g?.label), str(g?.value), str(g?.sub)].filter(Boolean).join(', ')),
+    ...list(served?.sections).flatMap((sec) => [str(sec?.title), ...list(sec?.items).map((i) => `- ${i?.who ? `${str(i.who)}: ` : ''}${str(i?.text)}${i?.markSays ? ` (${str(i.markSays)})` : ''}`), str(sec?.saying)]),
+    ...list(served?.whatEachPersonSaid).map((w) => `${w?.isYou ? 'You' : str(w?.who)} said: ${list(w?.lines).map(str).join(' ') || str(w?.saying)}`),
+    str(served?.theConversationWorthHaving),
+  ];
+  return lines.filter((l) => l && !/^\W*$/.test(l)).join('\n');
+}
+
 /** The answer to say, or the sentence that says it is not in the documents. Never offered as a line. */
 export async function answerFromTheDocuments(
   deps: {
     prisma: any;
-    engine: { extract: (system: string, history: any[], tool: any, options?: { fast?: boolean; thinkingBudget?: number }) => Promise<any> };
+    engine: { extract: (system: string, history: any[], tool: any, options?: { fast?: boolean; thinkingBudget?: number; anAnswer?: boolean }) => Promise<any> };
     /**
      * THE MEMORY LIBRARIAN, when there is one (memory system, step 3). What the organisation's memory says about this question, as far as this
      * person may read it and the assistant may use it (no person's book, no lead-only section), is given as more documents, so the same
      * figure check and the same quoting rules apply to it. Optional, so a caller without it answers exactly as before.
      */
     memory?: { pullForTheAssistant: (userId: string, organizationId: string, question: string, where?: { groundId?: string }) => Promise<{ books: { label: string; markdown: string }[] }> } | null;
+    /** One line for each answer: which channel, what was read and how long it took, so a strange answer can be traced. */
+    logger?: { log: (s: string) => void } | null;
   },
-  input: { organizationId: string; userId: string; groundId?: string | null; question: string },
+  input: {
+    organizationId: string; userId: string; groundId?: string | null; question: string;
+    /** What the caller read for this reader beyond the record: the latest reports, the register, their own earlier turns, the mail they replied to. */
+    also?: ADocumentToAnswerFrom[];
+  },
 ): Promise<string> {
   const records = await theRecordTheyMayRead(deps.prisma, input).catch(() => [] as ADocumentToAnswerFrom[]);
   const fromMemory: ADocumentToAnswerFrom[] = deps.memory
@@ -411,33 +568,41 @@ export async function answerFromTheDocuments(
       .then((p) => p.books.map((b) => ({ fileName: `What Groundwork has kept about ${b.label}`, content: b.markdown })))
       .catch(() => [] as ADocumentToAnswerFrom[])
     : [];
-  const documents = [...records, ...fromMemory, ...(await theDocumentsTheyMayOpen(deps.prisma, input))];
-  if (!documents.length) return NO_DOCUMENTS_TO_READ;
+  const toOpen = [...records, ...fromMemory, ...(await theDocumentsTheyMayOpen(deps.prisma, input))];
+  const always = input.also ?? [];
+  if (!toOpen.length && !always.length) return NO_DOCUMENTS_TO_READ;
   /* Whom the asker may hear a view of (O-15, Hafsah, 21 November 2026): read here, given to the model, and held below whatever it says. */
   const theirPeople = await thePeopleTheAskerIsResponsibleFor(deps.prisma, input).catch((): ThePeopleTheyLead => ({ names: [], checkInsTheyRun: [] }));
   const theirs = theirPeople.names;
   const responsibleFor: ADocumentToAnswerFrom = { fileName: 'THE PEOPLE YOU ARE RESPONSIBLE FOR', content: sayThePeopleTheyLead(theirPeople) };
-  let room = ONE_READ;
-  const given: ADocumentToAnswerFrom[] = [responsibleFor];
-  /* The documents that share the question's words go first, so a short question is not answered from whatever was added last (A6). One
-     read is shared by all of them; what does not fit is said to be left out, never cut silently (what-a-document-says). */
-  for (const d of theMostLikelyFirst(documents, input.question)) {
-    const content = room >= 400 ? asMuchAsFits(d.content, room) : `[${d.fileName} did not fit in this read, so nothing of it is here. If the answer may be in it, say that you could not read all of it.]`;
-    given.push({ ...d, content, ...(room < 400 ? { mayBeQuoted: [] } : {}) });
-    room -= content.length;
-  }
-  const ask = (also = '') => deps.engine.extract(
+  const notTheirs = await whatTheyMayNotRead(deps.prisma, input).catch(() => null);
+  /*
+   * WHAT IS READ (Halden round 3, group 5). A 60,000-character slice chosen by word overlap left out the ₦105m and the ₦174m when Ebele asked
+   * what is costing the Group money, and "I could not read" was said of files it held. Now three things are read, in this order: what the caller
+   * always reads (her earlier turns on any channel, the latest reports, the register, what waits on her), outside the read's budget; where each
+   * check-in stands; and whatever the model picks to open in full from a one-line list of every record and file, up to ONE_READ.
+   */
+  const given: ADocumentToAnswerFrom[] = [responsibleFor, ...(notTheirs ? [notTheirs] : []), ...always, ...(await whatIsOpened(deps.engine, input.question, toOpen))];
+  /* The channel changes only the length and the form of the answer (change B): WhatsApp short, email longer, the web as it was. */
+  const channel = theChannel();
+  const shape = THE_ROOM[channel];
+  const started = Date.now();
+  let failed = false;
+  const ask = (also = '') => Promise.resolve().then(() => deps.engine.extract(
     ANSWER_FROM_THE_DOCUMENTS_PROMPT,
-    [{ role: 'user', content: `${given.map((d) => `DOCUMENT "${d.fileName}"${d.sentOn ? `, sent ${DAY_SAID(d.sentOn)}` : ''}:\n${quotedAsData(d.content)}`).join('\n\n')}\n\nQUESTION: ${input.question.trim()}${also}` }],
+    [{ role: 'user', content: `${given.map((d) => `DOCUMENT "${d.fileName}"${d.sentOn ? `, sent ${DAY_SAID(d.sentOn)}` : ''}:\n${quotedAsData(d.content)}`).join('\n\n')}\n\n${shape.say}\n\nQUESTION: ${input.question.trim()}${also}` }],
     ANSWER_SCHEMA,
     /*
-     * ON THE MODEL ASK TALKS WITH, GIVEN ROOM TO WORK OUT A SUM (3 November 2026). It ran on the report model with its own thinking and
-     * took 10 to 13 seconds while the person waited; that model thought about 1,100 tokens to answer. The fast model with the same room
-     * answers in a few seconds, and a figure no document holds is still never said (everyFigureIsInTheDocumentsOrSums, below).
+     * ON THE MODEL ASK TALKS WITH, GIVEN ROOM TO WORK OUT A SUM (3 November 2026), AND THE TIME TO READ THE WHOLE RECORD (change B). On
+     * gemini-4-neon, with a quarter's record, twenty seconds often ran out; this call waits as long as the model's profile says an answer
+     * does (the-model-profile.ts), as nobody is helped by a quick wrong "not found". A figure the record cannot carry is still never said
+     * (theFiguresThatCannotBeChecked, below).
      */
-    { fast: true, thinkingBudget: 1024 },
-  ).catch(() => null);
+    { fast: true, thinkingBudget: 1024, anAnswer: true },
+  )).then((r) => { if (!r) failed = true; return r; }, () => { failed = true; return null; });
   let read = await ask();
+  deps.logger?.log(`Ask answered from the record on ${channel} in ${Date.now() - started} ms${failed ? ', and the answer call failed' : ''}. It read ${given.length} blocks: ${given.map((d) => `${d.fileName} (${d.content.length} characters)`).join('; ')}.`);
+  if (failed) return COULD_NOT_ANSWER_JUST_NOW;
   /* A judgement of a named person is not given where the organisation turned those off (person-judgements.ts): the model says what
      the question asks, and the switch decides, here, whatever the answer says. */
   if (read?.judgesAPerson === true && !(await thePersonJudgementsAreOn(deps.prisma, input.organizationId))) return NOT_SHOWN_IN_THIS_ORGANISATION;
@@ -455,16 +620,19 @@ export async function answerFromTheDocuments(
     read = await ask(who
       ? `\n\n${who} ${one ? 'is not one of the people' : 'are not people'} you are responsible for. Give no view of how ${who} ${one ? 'is' : 'are'} doing: say only what is still outstanding that they own, with the record and the day.`
       : `\n\nThese people are not ones you are responsible for. Give no view of how any of them is doing: say only what is still outstanding that each one owns, with the record and the day.`);
+    if (failed) return COULD_NOT_ANSWER_JUST_NOW;
     if (read?.judgesAPerson === true) return who
       ? (one
         ? `I do not give a view on how ${who} is doing, because ${who} does not report to you and is not in a check-in you run. ${WHAT_ASK_CAN_DO}`
         : `I do not give a view on how ${who} are doing, because they do not report to you and are not in a check-in you run. ${WHAT_ASK_CAN_DO}`)
       : `I do not give a view on how people are doing, because they do not report to you and are not in a check-in you run. ${WHAT_ASK_CAN_DO}`;
   }
-  const answer = theAnswerInItsShape(read);
-  if (!read?.found || !answer) return couldNotFindIt(read?.whyNot);
-  /* A figure no document holds is not said: the person would take it as the document's. */
-  if (!everyFigureIsInTheDocumentsOrSums(answer, given, input.question)) return NOT_IN_THE_DOCUMENTS;
+  if (!read?.found || !theAnswerInItsShape(read, shape)) return couldNotFindIt(read?.whyNot);
+  /* A figure the record cannot carry is not said, since the person would take it as the record's: its part is left out, and named. */
+  const { checked, notChecked, namedInTheLead } = theAnswerWithItsFiguresChecked(read, given, input.question);
+  const said = theAnswerInItsShape(checked, shape);
+  if (!said) return NO_PART_COULD_BE_CHECKED(notChecked);
+  const answer = notChecked.length && !namedInTheLead ? `${said}\n\n${A_PART_LEFT_OUT(notChecked)}` : said;
   /*
    * QUOTE MARKS ONLY FOR WORDS SAID WORD FOR WORD (docs/fix-plan.md, group 3; round 38, "quotes stitched together from two things
    * said"). The record's lines are the assessment's items, and only those found word for word in what was typed may be quoted; a
@@ -479,70 +647,167 @@ export async function answerFromTheDocuments(
  * point to two short sentences, at most five points and a fixed length in all, and drops the offer when there is nothing more to go into. Hafsah's standard: "a
  * concise, defensible answer straight away". An answer given as one string (an older reader) is kept to the same length, cut at a sentence.
  */
-const MOST_POINTS = 5;
-const MOST_IN_A_LEAD = 320;
 const MOST_IN_A_POINT = 300;
 const MOST_IN_AN_OFFER = 180;
-const MOST_IN_ALL = 1_800;
-const theSentencesOf = (t: string): string[] => String(t ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z“"‘(0-9])/).map((x) => x.trim()).filter(Boolean);
-/** At most `most` sentences, and never more than `room` characters: a sentence that does not fit whole is left out, unless it is the first, which is cut at a word. */
-export function atMostSentences(t: string, most: number, room: number): string {
-  const out: string[] = [];
-  for (const x of theSentencesOf(t).slice(0, most)) {
-    if ([...out, x].join(' ').length <= room) out.push(x);
-    else break;
-  }
-  if (!out.length) { const first = theSentencesOf(t)[0] ?? ''; return first.length <= room ? first : `${first.slice(0, room - 1).replace(/\s+\S*$/, '')}…`; }
-  return out.join(' ');
-}
-export function theAnswerInItsShape(read: any): string {
-  const lead = atMostSentences(read?.lead ?? '', 1, MOST_IN_A_LEAD);
-  if (!lead) return atMostSentences(read?.answer ?? '', 99, MOST_IN_ALL);
+/** The room an answer has on each channel, and the line that tells the model so. */
+interface TheRoom { points: number; all: number; say: string }
+const THE_ROOM: Record<'web' | 'whatsapp' | 'email', TheRoom> = {
+  web: { points: 5, all: 1_800, say: 'THEY READ THE ANSWER IN GROUNDWORK.' },
+  whatsapp: { points: 3, all: 1_000, say: 'THEY ASKED ON WHATSAPP. Keep it short: the lead and at most three points. Never mention buttons, pages or files to choose.' },
+  email: { points: 5, all: 3_000, say: 'THEY ASKED BY EMAIL. The answer can be a little longer, with up to five points. Never mention buttons or pages.' },
+};
+/*
+ * NEVER CUT (R73: ten answers ended mid-sentence with "…"). The lead is the answer, so it is its first sentence whole, however long. A point or
+ * the offer that does not fit whole is dropped whole. One splitter reads every sentence (common/sentences.ts), so "HB. 1423" stays one.
+ */
+export function theAnswerInItsShape(read: any, shape: { points: number; all: number } = THE_ROOM.web): string {
+  const lead = theSentencesOf(read?.lead ?? '')[0] ?? '';
+  if (!lead) return wholeSentences(read?.answer ?? '', 99, shape.all) || (theSentencesOf(read?.answer ?? '')[0] ?? '');
   const points: string[] = [];
-  let room = MOST_IN_ALL - lead.length;
-  for (const p of (Array.isArray(read?.points) ? read.points : []).slice(0, MOST_POINTS)) {
-    const point = typeof p === 'string' ? atMostSentences(p, 2, MOST_IN_A_POINT) : '';
+  let room = shape.all - lead.length;
+  for (const p of (Array.isArray(read?.points) ? read.points : []).slice(0, shape.points)) {
+    const point = typeof p === 'string' ? wholeSentences(p, 2, MOST_IN_A_POINT) : '';
     if (!point || point.length > room) continue;
     points.push(point);
     room -= point.length;
   }
-  const offer = points.length ? atMostSentences(read?.offer ?? '', 1, MOST_IN_AN_OFFER) : '';
+  const offer = points.length ? wholeSentences(read?.offer ?? '', 1, MOST_IN_AN_OFFER) : '';
   return [lead, points.join('\n'), offer.length <= room ? offer : ''].filter(Boolean).join('\n\n');
 }
 
 /**
- * A SUM SHOWN FROM THE DOCUMENT'S OWN FIGURES IS ALLOWED: "40 units at KES 12,400 a unit is KES 496,000". A figure
- * the documents do not hold passes only where it is the product or sum of two figures that they do, or of one of
- * them and a number the person asked about.
+ * WHICH FIGURES IN A TEXT THE RECORD CANNOT CARRY (Msingi round 3, A-new). Whether a figure is supported is a fixed fact, because money must be
+ * predictable, but what it is worked out from is the model's to say, never guessed here. A figure is supported when one of the documents read
+ * for this answer holds it (its words, where it stands, or the words a reading was made from), when the person asked about it, when it is a
+ * small count or a day of the month, or when a working the model gave shows it from figures that are supported themselves, and the sum holds:
+ * "KES 1,207,500, from KES 286,950, KES 339,350, KES 372,700 and KES 208,500, by adding", with "KES 339,350" a working of its own.
+ * Returns each figure that is not, as the text writes it.
  */
-export function everyFigureIsInTheDocumentsOrSums(answer: string, documents: { content: string }[], question = ''): boolean {
-  const held = new Set(documents.flatMap((d) => figuresIn(d.content)));
-  const asked = figuresIn(question);
-  const heldOrAsked = [...new Set([...held, ...asked])].map(Number).filter((n) => Number.isFinite(n) && n !== 0 && n !== 1);
-  return figuresIn(answer).every((f) => {
-    if (held.has(f) || asked.includes(f)) return true;
-    const v = Number(f);
-    /* Small counts in the answer ("40 units", "30 to 99") are read with the question and the bands. */
-    if (v < 10) return true;
-    return heldOrAsked.some((a) => heldOrAsked.some((b) => Math.abs(a * b - v) < 0.5 || Math.abs(a + b - v) < 0.5));
-  });
+export interface AWorking { figure: string; from: string[]; by: string }
+
+export function theFiguresThatCannotBeChecked(
+  text: string,
+  documents: { content: string; standing?: string; mayBeQuoted?: string[] }[],
+  question = '',
+  workings: unknown = [],
+): string[] {
+  const held = new Set(documents.flatMap((d) => [d.content, d.standing ?? '', ...(d.mayBeQuoted ?? [])]).flatMap((t) => figuresIn(t).map((f) => f.digits)));
+  const asked = new Set(figuresIn(question).map((f) => f.digits));
+  const shown = (Array.isArray(workings) ? workings : []).map((w: any) => ({
+    figure: figuresIn(w?.figure)[0]?.digits ?? '',
+    from: (Array.isArray(w?.from) ? w.from : []).map((p: unknown) => figuresIn(p)[0]?.digits ?? ''),
+    by: String(w?.by ?? ''),
+  })).filter((w) => w.figure && w.from.length >= 2 && w.from.every(Boolean));
+  const checking = new Set<string>();
+  const supported = (digits: string): boolean => {
+    if (held.has(digits) || asked.has(digits) || Number(digits) < 10) return true;
+    /* A working that leans on itself proves nothing. */
+    if (checking.has(digits)) return false;
+    checking.add(digits);
+    const shownFromTheRecord = shown.some((w) => w.figure === digits && w.from.every(supported) && itComesOut(w.by, w.from.map(Number), digits));
+    checking.delete(digits);
+    return shownFromTheRecord;
+  };
+  return [...new Map(figuresIn(text).filter((f) => f.digits && !supported(f.digits)).map((f) => [f.digits, f.said])).values()];
 }
 
-/*
- * A SHORT QUESTION IS SEARCHED FOR TOO (pilots after fixes, A6). "When is the Kamau defence due?" read "I could not find the
- * answer" while "What date is the Kamau v. Apex defence due, according to the matter list?" was answered: the documents were
- * read newest first up to the limit, so the matter list could fall outside what was read. Each document is ranked by how many
- * of the question's own words it holds (names and nouns, not small words), and read in that order.
- */
-const SMALL_WORDS = new Set(['the', 'a', 'an', 'is', 'are', 'was', 'when', 'what', 'who', 'where', 'which', 'how', 'due', 'date', 'for', 'of', 'to', 'in', 'on', 'my', 'our', 'do', 'does', 'did', 'it', 'this', 'that', 'and', 'according', 'by']);
-const wordsOfTheQuestion = (q: string): string[] => [...new Set((q ?? '').toLowerCase().match(/[a-z0-9]+/g) ?? [])].filter((w) => w.length > 2 && !SMALL_WORDS.has(w));
+/* Whether the working comes out at the figure, to the figure's last digit. A percent may be worked out of a hundred ("16% of KES 395,000"). */
+function itComesOut(by: string, parts: number[], digits: string): boolean {
+  const [first, ...rest] = parts;
+  const worked = by === 'adding' ? parts.reduce((a, b) => a + b, 0)
+    : by === 'taking away' ? rest.reduce((a, b) => a - b, first)
+      : by === 'multiplying' ? parts.reduce((a, b) => a * b, 1)
+        : by === 'dividing' ? rest.reduce((a, b) => (b ? a / b : NaN), first)
+          : NaN;
+  const figure = Number(digits);
+  const near = 0.5 * 10 ** -((digits.split('.')[1] ?? '').length) + 1e-9;
+  const outOfAHundred = by === 'multiplying' ? worked / 100 : by === 'dividing' ? worked * 100 : NaN;
+  return Math.abs(worked - figure) <= near || Math.abs(outOfAHundred - figure) <= near;
+}
 
-export function theMostLikelyFirst<T extends { content: string; fileName: string }>(documents: T[], question: string): T[] {
-  const words = wordsOfTheQuestion(question);
-  if (!words.length) return documents;
-  const score = (d: T) => {
-    const text = `${d.fileName} ${d.content}`.toLowerCase();
-    return words.filter((w) => text.includes(w)).length;
+/**
+ * THE ANSWER, WITH EACH PART CHECKED ON ITS OWN. A part (the lead, a point, the offer, or a sentence of an answer given as one string) whose
+ * figure cannot be checked is left out alone. When it was the lead, the sentence that names the figure takes its place, so the person reads
+ * first what is missing and then the rest. Nothing is left when no part can be checked.
+ */
+export function theAnswerWithItsFiguresChecked(read: any, documents: ADocumentToAnswerFrom[], question: string): { checked: any; notChecked: string[]; namedInTheLead: boolean } {
+  const notChecked: string[] = [];
+  const holds = (part: unknown): boolean => {
+    const missing = theFiguresThatCannotBeChecked(String(part ?? ''), documents, question, read?.workings);
+    for (const f of missing) if (!notChecked.includes(f)) notChecked.push(f);
+    return !missing.length;
   };
-  return documents.map((d, i) => ({ d, i, s: score(d) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.d);
+  const lead = theSentencesOf(read?.lead ?? '')[0] ?? '';
+  if (!lead) {
+    const kept = theSentencesOf(read?.answer ?? '').filter(holds);
+    return { checked: { ...read, answer: kept.join(' ') }, notChecked, namedInTheLead: false };
+  }
+  const leadHolds = holds(lead);
+  const points = (Array.isArray(read?.points) ? read.points : []).filter(holds);
+  const offer = holds(read?.offer) ? read?.offer : '';
+  if (leadHolds) return { checked: { ...read, lead, points, offer }, notChecked, namedInTheLead: false };
+  if (!points.length) return { checked: { ...read, lead: '', answer: '', points: [], offer: '' }, notChecked, namedInTheLead: false };
+  return { checked: { ...read, lead: A_PART_LEFT_OUT(notChecked), points, offer }, notChecked, namedInTheLead: true };
+}
+
+/**
+ * WHAT IS OPENED FOR ONE QUESTION. When every record and file fits one read, all of it is read whole. When it does not, where each check-in
+ * stands is read anyway, and the model is shown one line for each record and file (its name, its day, its size and how it starts) and says
+ * which to open, the most useful first. Those are opened whole, in that order, while there is room in ONE_READ; the rest are named in one line,
+ * never said to be unreadable. With no pick from the model they are opened in the order given: the records, what Groundwork kept, then files.
+ */
+export const WHICH_TO_OPEN_PROMPT = `Somebody asked a question. Below is a numbered list of the records and files that can be opened to answer it, each with its name, the day it was sent when there is one, its size and how it starts. Say which to open, the most useful first. Open every one that may hold part of the answer, such as each check-in whose work the question is about, and the latest file on it. Leave out only what plainly has nothing to do with the question.`;
+const WHICH_TO_OPEN_SCHEMA = {
+  name: 'which_to_open',
+  description: 'The numbers of the records and files to open, the most useful first.',
+  input_schema: { type: 'object', properties: { open: { type: 'array', items: { type: 'integer' } } }, required: ['open'] },
+};
+export const NOT_OPENED = 'ALSO ON RECORD, NOT OPENED FOR THIS QUESTION';
+
+export async function whatIsOpened(
+  engine: { extract: (system: string, history: any[], tool: any, options?: any) => Promise<any> } | null | undefined,
+  question: string,
+  toOpen: ADocumentToAnswerFrom[],
+): Promise<ADocumentToAnswerFrom[]> {
+  if (toOpen.reduce((n, d) => n + d.content.length, 0) <= ONE_READ) return toOpen;
+  const standing: ADocumentToAnswerFrom[] = toOpen.filter((d) => d.standing?.trim()).map((d) => ({ fileName: `${d.fileName}, where things stand`, content: d.standing!, mayBeQuoted: [] }));
+  const list = toOpen.map((d, i) => `${i + 1}. ${d.fileName}${d.sentOn ? `, sent ${DAY_SAID(d.sentOn)}` : ''}, ${d.content.length} characters. It starts: "${d.content.slice(0, 200).replace(/\s+/g, ' ')}"`).join('\n');
+  const read: any = typeof engine?.extract === 'function'
+    ? await Promise.resolve().then(() => engine.extract(WHICH_TO_OPEN_PROMPT, [{ role: 'user', content: `${list}\n\nQUESTION: ${String(question).trim()}` }], WHICH_TO_OPEN_SCHEMA, { fast: true })).catch(() => null)
+    : null;
+  const picked = [...new Set((Array.isArray(read?.open) ? read.open : []).map(Number).filter((n: number) => Number.isInteger(n) && n >= 1 && n <= toOpen.length))].map((n) => toOpen[(n as number) - 1]);
+  const order = picked.length ? picked : toOpen;
+  const opened: ADocumentToAnswerFrom[] = [];
+  let room = ONE_READ;
+  for (const d of order) {
+    if (room < 400) break;
+    const content = asMuchAsFits(d.content, room);
+    opened.push({ ...d, content });
+    room -= content.length;
+  }
+  const left = toOpen.filter((d) => !opened.some((o) => o.fileName === d.fileName && o.sentOn === d.sentOn));
+  return [...standing, ...opened, ...(left.length ? [{ fileName: NOT_OPENED, content: left.map((d) => `- ${d.fileName}${d.sentOn ? `, sent ${DAY_SAID(d.sentOn)}` : ''}`).join('\n'), mayBeQuoted: [] }] : [])];
+}
+
+/**
+ * WHAT THE ASKER MAY NOT READ, WITH NO CONTENTS (M17, XV1, XV3). Asked about work in a check-in they are not in, Ask said "nothing on record",
+ * which is untrue. The model is told only that such check-ins exist and who runs them, so it can say "I can't share that with you. Ask Hajiya."
+ * Nothing of what is said in them, and not their names. Who may read what is unchanged: this reads only who runs the ones they are not in.
+ */
+export async function whatTheyMayNotRead(prisma: any, input: { organizationId: string; userId: string }): Promise<ADocumentToAnswerFrom | null> {
+  const others = ((await Promise.resolve(prisma.ground?.findMany?.({
+    where: {
+      organizationId: input.organizationId,
+      status: { notIn: ['RESOLVED', 'CLOSED', 'STALLED'] },
+      NOT: { OR: [{ initiatorId: input.userId }, { participants: { some: { userId: input.userId } } }] },
+    },
+    select: { initiator: { select: { firstName: true, lastName: true } } },
+  })).catch(() => [])) ?? []) as { initiator?: { firstName?: string | null; lastName?: string | null } | null }[];
+  const leads = [...new Set(others.map((g) => [g.initiator?.firstName, g.initiator?.lastName].filter(Boolean).join(' ').trim()).filter(Boolean))];
+  if (!leads.length) return null;
+  return {
+    fileName: 'WHAT YOU MAY NOT READ',
+    content: `There are check-ins in the organisation that you are not in, so nothing said in them is yours to read. They are run by ${leads.join(', ')}.`,
+    mayBeQuoted: [],
+  };
 }

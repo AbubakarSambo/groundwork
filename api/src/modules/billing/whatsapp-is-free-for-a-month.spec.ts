@@ -66,7 +66,8 @@ describe('every organisation has WhatsApp on for a free month', () => {
     const addOn = addOnFor({ ...PAYING, whatsappFreeUntil: new Date('2026-11-13T00:00:00Z') });
     const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
     expect(read.says.onOrOff).toBe('WhatsApp is on for your organisation during its free month.');
-    expect(read.says.freeMonth).toBe('WhatsApp is free until 13 November 2026. To keep it after that, add it to your subscription with the switch above.');
+    /* Since 4ec8f748f (25 November 2026), the free month carries WhatsApp free for up to 20 people. */
+    expect(read.says.freeMonth).toBe('WhatsApp is free for up to 20 people until 13 November 2026. To keep it after that, add it to your subscription with the switch above.');
     expect(read.on).toBe(false);
     /* The one fact every page reads (15 October): on for the organisation, which is what onOrOff says. */
     expect(read.onForTheOrganisation).toBe(true);

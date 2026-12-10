@@ -26,8 +26,8 @@ describe('Busy or moving, as each person reads it', () => {
   it('Amina reads each person\'s counts, in plain sentences, and what the counts cannot tell her', async () => {
     const b = await boardAs(RECORD, ...AMINA);
     expect(b.busyOrMoving.eachPerson).toEqual([
-      { participantId: 'p-rukia', who: 'Rukia Mwangi', says: 'Rukia Mwangi has made 3 commitments across 2 answered sessions. Rukia Mwangi also named 2 things the work was waiting on.' },
-      { participantId: 'p-baraka', who: 'Baraka Otieno', says: 'Baraka Otieno has made 1 commitment across 1 answered session.' },
+      { participantId: 'p-rukia', who: 'Rukia Mwangi', says: 'Rukia Mwangi has made 3 commitments across 2 answered check-ins. Rukia Mwangi also named 2 things the work was waiting on.' },
+      { participantId: 'p-baraka', who: 'Baraka Otieno', says: 'Baraka Otieno has made 1 commitment across 1 answered check-in.' },
     ]);
     expect(b.busyOrMoving.cannotTellYou).toBe('These are counts of what people said and what came of it. The record does not show how hard anybody worked, or whether the work itself moved, so nothing here says that.');
   });

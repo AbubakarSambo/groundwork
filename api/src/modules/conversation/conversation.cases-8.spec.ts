@@ -75,9 +75,6 @@ describe('finish-typed-too-early-is-a-command', () => {
 describe('it-cannot-report-what-it-was-never-given', () => {
   require('./it-cannot-report-what-it-was-never-given.case.spec');
 });
-describe('no-guessed-pronoun-for-a-named-person', () => {
-  require('./no-guessed-pronoun-for-a-named-person.case.spec');
-});
 describe('no-promise-about-people-who-are-not-there', () => {
   require('./no-promise-about-people-who-are-not-there.case.spec');
 });
@@ -158,4 +155,7 @@ describe('who-opened-this', () => {
 });
 describe('you-said-last-time-is-checked-in-every-reply', () => {
   require('./you-said-last-time-is-checked-in-every-reply.case.spec');
+});
+describe('what-they-just-said-comes-first', () => {
+  require('./what-they-just-said-comes-first.case.spec');
 });

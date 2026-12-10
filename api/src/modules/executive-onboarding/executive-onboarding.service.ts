@@ -30,6 +30,7 @@ import { answeredByTheWork } from './the-material-for-work';
 import { closeWhatTheyAnswered } from './information-gaps';
 import { theTeamMemberWhoWroteFrom, type TheTeamPorts } from './team-introductions';
 import type { TeamLoopService } from '../team-loop/team-loop.service';
+import { aCheckInCarriesWith } from '../assistant/a-message-is-carried';
 
 export type AForwardForHer = {
   organizationId: string;
@@ -52,6 +53,8 @@ export class ExecutiveOnboardingService {
   private readonly transcriber: Transcriber;
   private readonly reader: TheWorkReader;
   private theWork?: PrincipalWork;
+  /** The model, for reading who a message to carry is for (assistant/a-message-is-carried.ts). */
+  private readonly engine: AnthropicService | null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -67,6 +70,9 @@ export class ExecutiveOnboardingService {
   ) {
     this.transcriber = transcriber ?? new GeminiTranscriber(anthropic as AnthropicService);
     this.reader = anthropic ? new ReaderWithAModel(anthropic) : readerWithoutAModel;
+    this.engine = anthropic ?? null;
+    /* A check-in in the app carries a message for the lead by this same road (assistant/a-message-is-carried.ts). */
+    aCheckInCarriesWith((x) => this.aCarryFromACheckIn(x));
   }
 
   private get db(): any { return this.prisma as any; }
@@ -149,6 +155,67 @@ export class ExecutiveOnboardingService {
     if (said) return said;
     /* Not about her setup or a standing instruction (read first, in her-words.ts): a correction of what her team told Groundwork (team-loop). */
     return this.teamLoop ? this.teamLoop.hearACorrection(a).catch(() => null) : null;
+  }
+
+  /**
+   * WHAT THE ONE READING SAID IS AN INSTRUCTION (who-a-message-is-for.ts), from anybody about the people they lead: said back with who will be
+   * asked, and sent only on their yes (team-loop/standing-instructions.ts). Null when it is not one after all, so the caller hands it to Ask.
+   */
+  async anInstruction(a: { organizationId: string; userId: string | null; message: string }): Promise<string | null> {
+    return this.teamLoop ? this.teamLoop.hearAnInstruction({ ...a, now: theQuietHoursNow(), readAsAnInstruction: true }).catch(() => null) : null;
+  }
+
+  /**
+   * WHAT THE ONE READING SAID IS A MESSAGE TO CARRY (who-a-message-is-for.ts, `carry`; Halden round 3, group 12), from anybody: said back in their
+   * own words with what the record holds, and sent the same day by the one same-day send path only on their yes (assistant/a-message-is-carried.ts).
+   * Null when there is nobody it can be carried to, so the caller hands it on as before.
+   */
+  async aCarry(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null }): Promise<string | null> {
+    const { hearACarry } = await import('../assistant/a-message-is-carried');
+    return hearACarry(await this.theCarrysDoors(), { ...a, now: theQuietHoursNow() });
+  }
+
+  /** What a carry is read and sent with: the model, the prompt store, and the one same-day send path. */
+  private async theCarrysDoors() {
+    /* The link in a carried message is the app's own address, the same setting the mail door reads (FRONTEND_URL, config/configuration.ts).
+       It is read here by its own name, because this folder names no mail provider: everything it sends goes through this.email and this.whatsapp. */
+    const theAppsAddress = process.env.FRONTEND_URL || 'http://localhost:5173';
+    return {
+      prisma: this.db, engine: this.engine as any, prompts: await this.thePrompts(),
+      send: { prisma: this.db, whatsapp: this.whatsapp as any, email: this.email as any, frontendUrl: theAppsAddress },
+    };
+  }
+
+  /**
+   * A MESSAGE TYPED IN A CHECK-IN IN THE APP (Halden round 3, group 12): read by the one reading, as on every other door, and carried by aCarry
+   * when it is a message for a named person. Null otherwise, so the check-in answers it as before.
+   *
+   * WHILE A CARRY WAITS FOR THEIR YES, their next message is heard as its yes or no first (Halden round 3, group 12 review), as on WhatsApp, so
+   * "yes" sends Musa's message to Ebele and is never read as an answer to the check-in. Anything that is not a yes or a no is read as usual.
+   */
+  async aCarryFromACheckIn(a: { checkInId: string; message: string }): Promise<string | null> {
+    const ci: any = await Promise.resolve(this.db.checkIn?.findUnique?.({ where: { id: a.checkInId }, select: { id: true, participant: { select: { userId: true } }, ground: { select: { organizationId: true, label: true } } } })).catch(() => null);
+    const userId: string | null = ci?.participant?.userId ?? null;
+    const organizationId: string | null = ci?.ground?.organizationId ?? null;
+    if (!userId || !organizationId) return null;
+    const { answerTheCarryWaiting, aCarryWaitingForTheReading } = await import('../assistant/a-message-is-carried');
+    const answered = await answerTheCarryWaiting(await this.theCarrysDoors(), { organizationId, userId, message: a.message, now: theQuietHoursNow() }).catch(() => ({ said: null, waiting: null }));
+    if (answered.said !== null) return answered.said;
+    const { whatTheMessageIs } = await import('../assistant/who-a-message-is-for');
+    const waiting = answered.waiting ? await aCarryWaitingForTheReading(this.db, organizationId, userId).catch(() => null) : null;
+    const reading = await whatTheMessageIs(this.engine as any, await this.thePrompts(), { message: a.message, channel: 'web', open: [{ id: ci.id, label: ci.ground.label ?? 'your check-in' }], waiting: waiting ? [waiting] : [] });
+    this.logger.log(`A message typed in check-in ${ci.id} was read as ${reading.is}.`);
+    if (reading.is !== 'carry') return null;
+    return this.aCarry({ organizationId, userId, message: a.message, checkInId: ci.id });
+  }
+
+  /** The prompt store, so a version stored in the database is the one that runs. Found when it is needed. */
+  private async thePrompts(): Promise<{ getActive: (key: string) => Promise<{ content: string } | null> } | null> {
+    const prompts = await (async () => {
+      const { PromptsService } = await import('../prompts/prompts.service');
+      return this.moduleRef.get(PromptsService, { strict: false });
+    })().catch(() => null);
+    return prompts ? { getActive: (key: string) => prompts.getActive(key).catch(() => null) } : null;
   }
 
   /**

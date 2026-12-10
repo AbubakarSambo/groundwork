@@ -33,7 +33,7 @@ afterAll(() => { jest.useRealTimers(); });
 describe('session 1, closed, as each reader is sent it', () => {
   it('Rukia, who runs it and checks in, reads her own note, her probe list and the inferences of session 1 only', async () => {
     const { r, respond } = await sessionAs('u-rukia', 1);
-    expect(r.coaching.whyItMatters).toBe('This is session 1 of this work. Nothing repeats yet, which is normal this early. What decides whether the later sessions are worth anything is what you can point at.');
+    expect(r.coaching.whyItMatters).toBe('This is check-in 1 of this work. Nothing repeats yet, which is normal this early. What decides whether the later check-ins are worth anything is what you can point at.');
     expect(r.coaching.beforeNextTime).toEqual(['Baraka Mwangi has been waiting on you for SESSION-ONE-WAIT a decision on the discount since 24 September. Either do it, or give a date you can do it by.']);
     expect(r.probes.map((p: any) => p.who)).toEqual(['Amani Wekesa', 'Baraka Mwangi', 'Neema Achieng']);
     expect(r.probes.find((p: any) => p.who === 'Baraka Mwangi').probe).toEqual([
@@ -50,7 +50,7 @@ describe('session 1, closed, as each reader is sent it', () => {
 
   it.each([['Amani', 'u-amani'], ['Baraka', 'u-baraka']])('%s, a participant, reads only their own session 1 note, and no probe list or inferences', async (_who, userId) => {
     const { r } = await sessionAs(userId, 1);
-    expect(r.coaching.whyItMatters).toMatch(/^This is session 1 of this work\./);
+    expect(r.coaching.whyItMatters).toMatch(/^This is check-in 1 of this work\./);
     expect(everyString(r.coaching).filter((s) => LATER.test(s))).toEqual([]);
     expect(r).not.toHaveProperty('probes');
     expect(r).not.toHaveProperty('inferences');
@@ -76,7 +76,7 @@ describe('session 1, closed, as each reader is sent it', () => {
 describe('session 2, the one the report holds now, reads as the working copy does', () => {
   it('Rukia reads session 2\'s note, probes and inferences', async () => {
     const { r } = await sessionAs('u-rukia', 2);
-    expect(r.coaching.whyItMatters).toMatch(/^This is session 2 of 12 of this work\./);
+    expect(r.coaching.whyItMatters).toMatch(/^This is check-in 2 of 12 of this work\./);
     expect(r.coaching.beforeNextTime).toEqual(['Amani Wekesa has been waiting on you for SESSION-TWO-WAIT the price list since 29 September. Either do it, or give a date you can do it by.']);
     expect(r.inferences.map((i: any) => i.text)).toEqual(['SESSION-TWO-INFERENCE The Tuskys order slipped because of the price list.']);
   });
@@ -98,7 +98,7 @@ describe('session 2, the one the report holds now, reads as the working copy doe
 describe('a performance plan about Amani', () => {
   it('Amani, the person reviewed, reads her own session 1 note and nothing of the lead\'s', async () => {
     const { r } = await sessionAs('u-amani', 1, 'review');
-    expect(r.coaching.whyItMatters).toMatch(/^This is session 1 of this work\./);
+    expect(r.coaching.whyItMatters).toMatch(/^This is check-in 1 of this work\./);
     expect(r).not.toHaveProperty('probes');
     expect(r).not.toHaveProperty('inferences');
   });

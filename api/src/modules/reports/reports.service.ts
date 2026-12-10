@@ -1,3 +1,8 @@
+import { theLineAboutItFor } from '../grounds/what-someone-who-does-not-run-it-reads';
+import { anItemWithItsHistory, whenALineWasSaid } from './an-item-and-its-history';
+import { theReportsBehindTheRecord, theLinesAReportReads, whenWhatItReadCameIn, somethingNewCameIn, theAnswersAReportReads, theAnswersItHasNotRead } from './a-report-is-rebuilt-when-something-new-comes-in';
+import { theSentencesOf } from '../../common/sentences';
+import { aDocumentsName } from '../documents/a-documents-name';
 import { mayReadTheLine, EVERYBODY, theReader, theLinesThisReaderMayRead } from '../conversation/who-may-read-a-line';
 import { howManyReadsAreStillToCome } from '../conversation/the-read-is-owed';
 import { theSessionsHeld } from './the-sessions-held';
@@ -11,7 +16,9 @@ import { theReleaseOneSalesBoardIsOnFor } from '../board/release-one-sales-board
 import { theSalesAndTheirProof, whatIsOnFileForEachSale, withoutAsksForProofOnFile } from './proof-on-file-is-never-asked-for';
 import { theDealsOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { withoutDifferencesNobodyHad } from './agreeing-with-the-lead-is-not-a-difference';
-import { isASalesKind } from '../board/the-kind-of-work';
+import { isASalesKind, KINDS_THAT_ARE_NOT_WORK } from '../board/the-kind-of-work';
+import { theWholeCheckIn } from './the-whole-check-in-is-read';
+import { theRisksAsThisReaderReadsThem, theLeadsOwnRules } from '../board/the-risk-writer';
 import { withoutADealsFigure, theCustomersOnRecordIfSales } from '../board/a-deals-units-are-not-a-target';
 /** The customers on record on a sales check-in, only where Release 1's switch is on for its organisation; null otherwise, so the report is built as before. */
 const theCustomersIfReleaseOne = async (prisma: any, groundId: string): Promise<string[] | null> =>
@@ -54,14 +61,16 @@ import { THEIR_OWN_WORDS_IN_A_REPORT, withTheirOwnWordsKept } from '../board/the
 import { withoutLinesWithNoWords } from './a-line-with-no-words-is-not-a-line';
 import { namesThisReaderMayNotOpen, withoutPrivateFileNamesIn } from '../documents/a-private-file-is-not-named';
 import { namesNotEverybodyMayOpen, withoutPrivateFileNames } from '../documents/a-private-file-is-not-named';
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { BoardListener } from '../board/board.listener';
 import { howToSayIt, NEVER_CONCLUDE_FROM_A_KIND, WHAT_IT_MEANS, WHO_CAN_MOVE_IT } from '../board/what-kind-of-thing-is-in-the-way';
 import { howItReads, WHAT_A_NUMBER_IS_NOT, NEVER_CONCLUDE_FROM_A_NUMBER } from '../public-api/a-number-does-not-argue';
 import { whatTheRecordsReach, NEVER_CONCLUDE_ABOUT_SHIPPING } from '../public-api/what-shipped-actually-means';
 import { whatCouldBeChecked, AClaim, COULD_NOT_WORK_IT_OUT } from './what-nothing-here-could-check';
 import { Cron } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
-import { confidenceInThePicture, CURRENT_BEST_READING, theFiveReadings } from './confidence-in-the-picture';
+import { confidenceInThePicture, CURRENT_BEST_READING, theFiveReadings, aReadingInItsCheckIn } from './confidence-in-the-picture';
 import { softSpots, whatWouldRaiseIt } from './harder-to-fool';
 import { markWhatOnlyTheLeadSaid, whyItWasDropped } from './a-lead-note-is-not-evidence';
 import { whatALeaderCanWeigh, THIS_IS_MATERIAL_NOT_A_VERDICT, whoIsReadingTheWeighing } from './what-a-leader-can-weigh';
@@ -121,9 +130,10 @@ import { aFigureForAnotherPeriodIsNotADisagreement } from './a-figure-for-anothe
 import { sessionsAPauseOpened } from '../grounds/a-round-that-could-be-answered';
 import { whenTheseOrganisationsPaused } from '../billing/the-trial-grace';
 import { whatDoesNotAddUpPerPerson, withoutUncountedAlls } from './the-picture-gets-what-the-conversation-gets';
+import { A_DIFFERENCE_NEEDS_TWO_PEOPLE, STILL_OPEN_SCHEMA, whatIsADifferenceAndWhatIsStillOpen } from './a-difference-is-two-people-disagreeing';
 import { factsAbout, type PersonFacts } from './the-facts-about-a-person';
 import {
-  thePictureInstruction, THE_PICTURE_SCHEMA, factsAsLines, whenThePictureCannotBeWritten, theCountSaidRight, withoutAStoredCount,
+  thePictureInstruction, THE_PICTURE_SCHEMA, factsAsLines, theirWholeRecord, whenThePictureCannotBeWritten, theCountSaidRight, withoutAStoredCount,
   type ThePicture,
 } from './the-picture-in-plain-sentences';
 import { howTheNumbersSit } from './do-the-parts-add-up-to-the-whole';
@@ -180,7 +190,7 @@ import type { AField } from '../conversation/what-a-complete-answer-holds';
 import type { AFittedAnswer } from './fitting-an-answer-into-the-frame';
 import {
   whatTheNumbersSay, howGoodIsThis, theTable, theJudgementInstruction, THE_JUDGEMENT_SCHEMA,
-  thisIsARoom, theRoom, theJudgementOverARoom, THE_ROOM_JUDGEMENT_SCHEMA,
+  thisIsARoom, theRoom, theJudgementOverARoom, THE_ROOM_JUDGEMENT_SCHEMA, whatTheyAreWorkingTowards,
   THE_JUDGEMENT_ROOM_KEY, THE_JUDGEMENT_POPULATION_KEY, fillTheJudgement,
   everySentenceCarriesANumber, talksLikeAPerson,
 } from './the-judgement-over-the-answers';
@@ -221,12 +231,13 @@ import { PATTERNS_ARE_SERVED } from '../patterns/patterns-are-served';
 import { withTheEarlierRead } from '../patterns/stored-pattern-lines-through-the-wall';
 import { whatTheRecordShowsTheLead } from '../patterns/what-the-record-shows-the-lead';
 import { servedPatterns, patternRowsThisReaderMayRead, periodsSeen, patternRowAsOfSession, PATTERN_ROW_SELECT, whoIsWhoIn, runsItForAPattern, type APatternRow, type AServedPattern } from '../patterns/who-reads-a-pattern';
+import { readsTheirExactWords } from './who-reads-their-exact-words';
 import { periodOf, periodsTheRecordHolds, aTruePeriodCount } from '../patterns/period-of';
 import { plainNameOf as plainPatternNameOf } from '../patterns/plain-pattern-names';
 import { whatMoreThanOnePersonNamed, namedByMoreThanOne } from './what-more-than-one-person-named';
 import { decide, RoundPicture } from './what-the-report-said-at-the-time';
 import { aStoredSentenceReadsRight } from './a-stored-sentence-reads-right';
-import { aJudgementThatReadsRight } from './the-judgement-reads-right';
+import { aJudgementThatReadsRight, aMoveWithWords } from './the-judgement-reads-right';
 import { onlyNumbersTheBlocksHold } from './a-number-the-blocks-hold';
 import { whyNot } from './why-it-is-not-happening';
 import { howThisHasMoved } from './how-this-has-moved';
@@ -239,9 +250,11 @@ import { aReportWithNoEmptyLine } from './a-report-has-no-empty-line';
 import { whatThisRecordRestsOn, nothingRestsOnADocument } from './what-this-record-rests-on';
 import { documentsSection } from './a-document-in-the-corpus';
 import { differencesHeldToOneWeek, aDifferenceThatStands, theWeekOf as theWeekItWasSaidIn, type AStatementInItsWeek } from './a-difference-is-within-one-week';
-import { everybodySaidLittle } from './a-record-can-be-thin-for-everybody';
+import { theThinRecordNote } from './a-record-can-be-thin-for-everybody';
 import { whatTheRosterSaysAbout } from './a-party-who-spoke-is-not-absent';
-import { THE_LEAD_ONLY_ASKS } from '../grounds/the-lead-who-only-asks';
+import { aCountFromItsItemsForTheReport } from './a-count-from-its-items-for-the-report';
+import { theAimsCountedNow } from '../board/an-aim-is-counted-now';
+import { checksInOnlyWhenTheyChoose, owesThisSession } from '../grounds/the-lead-checks-in-when-they-choose';
 import { everyDivergenceReadable } from './a-field-name-is-not-a-heading';
 import { liftsInReport, withholdLiftsIn } from './said-in-its-own-words';
 import { keepWhatTheFirstFound, whatADraftHolds, isAnEmptyReport } from './a-second-ask-keeps-what-the-first-found';
@@ -259,7 +272,7 @@ import { NOT_A_QUIET_CLOSE, aQuietCloseWhere, AN_ANSWER, theyHaveReplied } from 
 import { whoCheckedInForThisPicture, type SomebodyAskedThisSession } from '../email/who-checked-in-for-this-picture';
 import { theInferencesOfSession, keptWithEachSessionsOwn } from './each-sessions-inferences-are-its-own';
 import { theTimeItSharesItself, isThisSessionHeld, withThisSessionHeld, whenItSharesItself, whatTheLeadIsToldAboutSharing, whatATeamMemberIsToldAboutSharing, type HowItIsShared } from './a-report-shares-itself';
-import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE, inTheOrganisationsOwnDay } from '../../common/the-organisations-own-day';
 import { asTheReleasedSessionHadIt, isThisSessionReleased, releasedSessionsOf, theLatestReleasedSession, theSessionTheReportHolds, thisSessionIsNotSharedYet, whatReleasingThisSessionDoes, withThisSessionReleased, youAreReadingAnEarlierSession } from './each-sessions-picture-is-released-on-its-own';
 import { aRoleInTheirOwnWords, withoutTheLeadsDescriptionOfAnyone, deeplyWithoutTheLeadsDescriptionOfAnyone, theShareableTextFor } from '../grounds/the-leads-words-about-someone';
 
@@ -421,7 +434,7 @@ export const REPORT_SCHEMA = {
                 type: 'object',
                 properties: {
                   participantLabel: { type: 'string', description: "How to refer to this person: their role if they have one (e.g. 'the project owner'), otherwise 'the initiator' or 'participant A'. Never a personal name. The reader's own copy substitutes real names in place of these, so write naturally around the label." },
-                  view: { type: 'string', description: 'How this person described it, in plain language.' },
+                  view: { type: 'string', description: 'What this person said about it, as one whole sentence in the past tense that names them by their label, such as "Participant B said the order was delivered on Monday." It is printed as it is, so it must read on its own.' },
                 },
                 required: ['participantLabel', 'view'],
               },
@@ -434,7 +447,7 @@ export const REPORT_SCHEMA = {
             settledBy: {
               type: 'string',
               description:
-                "What would settle this, in one short sentence a person could act on today. \"Agree one unit and who carries how much\" or \"put a date on the pricing sheet and tell the two people waiting on it\". Never advice about how to communicate, never \"have a conversation about it\" - name the decision or the thing that has to exist. Read off a live report: a difference was printed as the words \"The definition of success\" and nothing else, which told a reader what the subject was and nothing about what to do. Return an empty string only where the record genuinely points at nothing.",
+                "What would settle this, in one whole sentence a person could act on today, that says who does it, with their label after \"for\": \"The next step is for the initiator to agree one unit and who carries how much.\" or \"The next step is for Participant B to put a date on the pricing sheet and tell the two people waiting on it.\" Never an order with nobody in it, never a piece that starts with \"For\", and a day in full (\"Friday 4 December\", never \"4 Dec\"). Never advice about how to communicate, never \"have a conversation about it\" - name the decision or the thing that has to exist. Read off a live report: a difference was printed as the words \"The definition of success\" and nothing else, which told a reader what the subject was and nothing about what to do. Return an empty string only where the record genuinely points at nothing.",
             },
             atStake: {
               type: 'string',
@@ -462,8 +475,10 @@ export const REPORT_SCHEMA = {
         /* First experience, round 2 (31 October 2026): a law firm's lead read "You and David Kimani describe the immediate work to be done
            in different terms" when she had given the firm's plan and David his first task in it, and called it a fake disagreement. */
         description:
-          "The gap. For each topic, where each person stands - never framed as one side being right. A gap is only where two accounts of the same fact cannot both be true (rule 14a): a plan and one person's part in it, or the same work said in more or less detail, agree and are not a gap. Two people measuring the same aim in different units (units sold, money received) is not a gap either. A gap about a figure needs two people who each gave a figure for the same thing on the lines above; never a figure, a target or a share nobody gave. Leave it empty when nobody contradicts anybody.\n\nORDER MATTERS: put the gap that matters most FIRST, and order the rest after it. Significance is about the WORK: how much of the ground's purpose is exposed if the gap holds, how many people it reaches, and whether it undermines something the other agreements depend on. It is never about who is more at fault - you are ranking gaps, not people.",
+          "The gap. For each topic, where each person stands - never framed as one side being right. A gap is only where two accounts of the same fact cannot both be true (rule 14a): a plan and one person's part in it, or the same work said in more or less detail, agree and are not a gap. Two people measuring the same aim in different units (units sold, money received) is not a gap either. A gap about a figure needs two people who each gave a figure for the same thing on the lines above; never a figure, a target or a share nobody gave. Leave it empty when nobody contradicts anybody." + A_DIFFERENCE_NEEDS_TWO_PEOPLE + "\n\nORDER MATTERS: put the gap that matters most FIRST, and order the rest after it. Significance is about the WORK: how much of the ground's purpose is exposed if the gap holds, how many people it reaches, and whether it undermines something the other agreements depend on. It is never about who is more at fault - you are ranking gaps, not people.",
       },
+      /* What is open without two people disagreeing, said as what it is (Msingi Foods, L8). See a-difference-is-two-people-disagreeing. */
+      stillOpen: STILL_OPEN_SCHEMA,
       centralQuestion: { type: 'string', description: 'The one question that, answered honestly, moves things forward.' },
       inferences: {
         type: 'array',
@@ -600,11 +615,11 @@ AND ONLY WHAT WAS REFERENCED. If you are reasoning from what success would imply
 15. "ALL", "EVERY" AND "EACH" ARE COUNTS YOU HAVE MADE. Before writing that all clients, every person or each participant does or has something, check every account in the corpus across every session. Where one account says otherwise - a bike that is with a cousin, a target that was not met - the sentence is false, and the exception is a divergence to write, not a detail to smooth. A cohort report read "All clients are using the asset they received a loan for" over a record in which one had said his cousin had it (20 Sep 2026). Prefer "the clients who..." with the exception named to a universal that one record contradicts.
 13. LEAD-SUPPLIED CONTEXT IS DIRECTION, NEVER A CLAIM. The LEAD-SUPPLIED CONTEXT section is private background from the initiator, not a party's statement. Use it only to decide what to weigh and what to probe. Never attribute it to a party, never quote it, never present it as an established fact, and never let it become a claim in the report. Every claim you write must trace to a party's own record entry - if lead context points at something no party's record supports, do not assert it.
 
-15a. A DIFFERENCE IS ONLY EVER WITHIN ONE WEEK. Each line of the corpus says the week it was said in. A divergence, or any sentence that sets one statement against another, is only between two statements about the same item (the same thing, person, order or deal) from the same week, and it names that week: "In the week of 19 October, ...". Statements from different weeks never contradict each other: they are a change over time, said with each week named, earlier week first, and they are never a divergence. Night run 2 wrote "first reporting nine or ten and later saying it was four or five" (four or five was the week before) and "Amina reports sending twenty kits, not the 15 kits Hassan mentioned" (two different weeks' orders). Both are wrong.
+15a. A DIFFERENCE IS ONLY EVER WITHIN ONE WEEK. Each line of the corpus says the week it was said in. A divergence, or any sentence that sets one statement against another, is only between two statements about the same item (the same thing, person, order or deal) from the same week, and it names that week: "In the week of 19 October, ...". Statements from different weeks never contradict each other: they are a change over time, said with each week named, earlier week first, and they are never a divergence. The one exception is a wait that still stands: it is true now, whatever week it was raised in, so the person it waits on saying the thing is done or sent is a divergence (see the waits on the record). Night run 2 wrote "first reporting nine or ten and later saying it was four or five" (four or five was the week before) and "Amina reports sending twenty kits, not the 15 kits Hassan mentioned" (two different weeks' orders). Both are wrong.
 
 16. ONE PAGE TELLS ONE STORY. The opening, the agreements, the divergences and the central question are read on one page, and none of them may say the opposite of another. Before you return, read them against each other:
   - If the opening says people disagree on something, that thing is in divergences. If divergences is empty, the opening does not say anybody disagrees.
-  - Never say people disagree on a point and, anywhere else, that they agree on the same point. Where they agree on part of it and differ on the rest, say which part is which: "Both of you say Tobi owns the five largest clients. You differ on whether that includes pricing and renewals."
+  - Never say people disagree on a point and, anywhere else, that they agree on the same point. Where they agree on part of it and differ on the rest, say which part is which: "Both of you say Amara owns the five largest clients. You differ on whether that includes pricing and renewals."
   - If you say there is one thing they disagree on, there is one, and it is the same one everywhere it is named.
   - A number, a target or a fact is stated once, the same way, everywhere. Do not write "you have not set individual targets" in one place and "the individual targets add up to 40" in another. Where two people say different things about it, that is a divergence: say who said which.
   - Where you name a cause, it is the cause the record gives. If one section says a difference comes from how the loan was designed, no other section says it comes from what people were told.
@@ -615,6 +630,14 @@ AND ONLY WHAT WAS REFERENCED. If you are reasoning from what success would imply
 ${PLAIN_WORDS_EXAMPLES}
 
 ${WRITTEN_ONCE_FOR_SEVERAL_READERS}`;
+
+/**
+ * A WAIT THAT STILL STANDS AGAINST A WORD THAT THE THING IS DONE (Msingi rounds 5 to 7, R5-14 and U9). Lerato said the Kisumu count was
+ * done and loaded; Imani was still waiting on her for the count file. The report said "found nothing that people see differently" and
+ * "everybody saw it the same way", because the week rule said statements from two weeks never contradict, and a wait was only ever a
+ * reason. A wait that still stands is true now. Said to the model as what it is, beside the waits it is given; no words are matched.
+ */
+export const A_WAIT_THAT_STILL_STANDS_IS_A_DIFFERENCE = `A WAIT THAT STILL STANDS IS TRUE NOW. Each wait above says when it was raised and that the person is still waiting. Read what the person it waits on has said about the same thing, in any week. Where they say it is done, sent, finished or in place, and the wait on it still stands, the two of them see it differently: that is a divergence, whichever was said first. Write it as one, naming who says it is done, who is still waiting for it, and the thing itself, and never write that everybody sees it the same way. Where nobody it waits on has said anything about it, it is a wait, not a divergence.`;
 
 /** What a participant who has not answered yet is told, on the report and on a session's report alike. */
 export const A_PICTURE_IS_FORMING =
@@ -686,6 +709,7 @@ export class ReportsService {
     private usage: UsageService,
     private grounds: GroundsService,
     private workspace: WorkspaceNotifierService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   /**
@@ -1113,7 +1137,7 @@ export class ReportsService {
     const after = this.synthesisQueue.get(groundId) ?? Promise.resolve();
     const mine = after.then(() => {
       this.synthesisWaiting.delete(groundId);
-      return this.synthesizeUntilItHoldsEveryoneWhoFinished(groundId);
+      return this.synthesizeInTheOrganisationsDay(groundId);
     });
     if (this.synthesisQueue.has(groundId)) this.synthesisWaiting.set(groundId, mine);
     const tail = mine.catch(() => undefined);
@@ -1126,27 +1150,39 @@ export class ReportsService {
   }
 
   /**
-   * A REPORT TAKES MINUTES TO WRITE, AND SOMEBODY CAN FINISH WHILE IT IS BEING WRITTEN. What it counts
-   * and who it says has contributed is read from the record as it stood when the run began, so the last
-   * person to finish could be left out of the report that was stored after they finished. If the number
-   * of people who have finished is different when the run ends from when it began, it is written again,
-   * from the record as it stands, up to three times.
+   * ONE RUN, ONCE (Msingi round 9, R9-12). A report takes minutes to write, and somebody can finish while it is written. It used to be
+   * written again inline, up to three times, whenever the count of finished check-ins moved while it ran: one rewrite of a five-person
+   * report took 17 to 30 minutes of model calls. Nobody finishing is left unread without it. Their finish asks for a report of its own
+   * (the reports listener, on ASSESSMENT_READY), which waits behind this run as the one waiting run (synthesizeInTurn) and reads the
+   * record as it stands when it starts; and the report is stamped with when what it read came in (builtAt), so the hourly catch-up
+   * writes it again for anything that came in after.
    */
-  private async synthesizeUntilItHoldsEveryoneWhoFinished(groundId: string) {
-    const howManyFinished = async () => {
-      const rows = await ((this.prisma as any)?.checkIn?.findMany?.({ where: { groundId, status: CheckInStatus.COMPLETED, isSetup: false }, select: { participantId: true, sessionNumber: true } }) ?? Promise.resolve([] as any[])).catch(() => [] as any[]);
-      return new Set((rows as any[]).map((r) => `${r.participantId}:${r.sessionNumber}`)).size;
-    };
-    let written: any;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const before = await howManyFinished();
-      written = await this.synthesizeNow(groundId);
-      if ((await howManyFinished()) === before) break;
-    }
-    return written;
+  private async synthesizeInTheOrganisationsDay(groundId: string) {
+    /* Written in the check-in's own organisation's day, whoever or whatever asked for it (a request, the clock, the hourly catch-up), so
+       every day a line was said on is that day there (Msingi round 6, R5-8). */
+    const ground = await ((this.prisma as any)?.ground?.findUnique?.({ where: { id: groundId }, select: { organizationId: true } }) ?? Promise.resolve(null)).catch(() => null);
+    return inTheOrganisationsOwnDay(this.prisma as any, ground?.organizationId, () => this.synthesizeNow(groundId));
+  }
+
+  /**
+   * THE TARGETS WHOSE PARTS ARE SUMMED FROM WHAT PEOPLE OWN (do-the-parts-add-up-to-the-whole), which is every target but one counted from
+   * its items: that one's parts are its items and who the lead gave each to, in the one count every page reads (theAimsCountedNow). Summed
+   * again, it had no owner and the writer was told "no part of the objective has been given to anybody. Say so", which it did, beside the
+   * count saying the lead had given three of the four depots (Msingi U5, grouph7 rewrite, 6 December).
+   */
+  private async withoutTheTargetsCountedFromTheirItems<T extends { id?: string; ownerParticipantId?: string | null }>(ground: any, targets: T[]): Promise<T[]> {
+    const theTeams = targets.filter((o) => o.id && !o.ownerParticipantId) as any[];
+    const counted = await theAimsCountedNow(this.prisma as any, ground, theTeams).catch(() => new Map());
+    return targets.filter((o) => !o.id || (counted.get(o.id) as any)?.counts !== 'items');
   }
 
   private async synthesizeNow(groundId: string) {
+    /*
+     * WHEN THE RECORD WAS READ, taken once, before anything is read (Halden round 3, group 15 review; R75). The report is stamped with this,
+     * never with the moment it is stored: a report takes minutes to write, and a line or a document that came in while it was written is
+     * not in it. Stamped at the store, that line was older than the report, and the catch-up never wrote the report again for it.
+     */
+    const readAt = new Date();
     const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, include: { participants: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
@@ -1196,25 +1232,33 @@ export class ReportsService {
        `.catch` can see it, and a report must never fail because the arithmetic could not run. */
     const objectivesForTheSums = await (this.prisma.groundObjective?.findMany?.({
       where: { groundId },
-      select: { name: true, target: true, ownerParticipantId: true, direction: true },
+      select: { id: true, name: true, target: true, ownerParticipantId: true, direction: true },
     }) ?? Promise.resolve([]))
       .catch(() => [] as { name: string; target: number | null; ownerParticipantId: string | null; direction?: string | null }[]);
     const answering = (ground.participants ?? []).filter((p: any) => !p.managingOnly).length;
     /* A deal's units are not a target (Drop Access run 1, item 27): they are not summed as one. */
-    /* WHAT EACH PERSON AIMS AT IS THEIRS AND THE LEAD'S, NOT THE ROOM'S (run 7: "Participant B (35) ... do not align", and "Mary Wanjiku has stated a personal sales target higher than the entire team's"
-       in the mail to her colleagues). This report is written for everybody in the check-in, so where each person sees only their own target the sums are not given the aims of
-       individuals at all, and nothing is said about how they add up: the writer is never handed what it must not say. */
-    const aimsAreOwnersOnly = (ground as any).whoSeesTargets !== 'EVERYBODY';
-    const numbers = howTheNumbersSit(withoutADealsFigure((objectivesForTheSums as any[]).filter((o) => !aimsAreOwnersOnly || !o.ownerParticipantId), await theCustomersIfReleaseOne(this.prisma, groundId), (ground.participants ?? []).map((p: any) => p.user?.firstName ?? '').filter(Boolean)), answering);
-    const someoneHasAnAimOfTheirOwn = (objectivesForTheSums as any[]).some((o) => o.ownerParticipantId && typeof o.target === 'number' && o.target > 0);
-    if (numbers.says && !(aimsAreOwnersOnly && someoneHasAnAimOfTheirOwn)) groundContextLines.push(numbers.says);
     /*
      * WHAT THE RECORD ALREADY COUNTS, SO A REPORT NEVER SAYS IT IS NOT KNOWN (final real-model check, item 12). The board said 40 units
      * sold, and the report said "You do not have a current count of units sold." because Grace said she did not know it. Each target's
      * count, as the board holds it, is given to the synthesis as a fact, beside the rule that not knowing it is not a different count.
      */
-    const counted = await (this.prisma.groundObjective?.findMany?.({ where: { groundId, ownerParticipantId: null }, select: { name: true, target: true, count: true } }) ?? Promise.resolve([])).catch(() => [] as any[]);
-    for (const o of (counted as any[]).filter((x) => typeof x.target === 'number' && x.target > 0 && typeof x.count === 'number' && x.count > 0)) {
+    const counted = await (this.prisma.groundObjective?.findMany?.({ where: { groundId, ownerParticipantId: null }, select: { id: true, name: true, target: true, count: true } }) ?? Promise.resolve([])).catch(() => [] as any[]);
+    /* A target that counts things on record is given as the one count every page reads, with who holds each (a-count-from-its-items-for-the-report.ts).
+       The board reads which items each aim counts, and who the lead gave each to, when something new comes in; the report is written on the
+       same event, so it used to be written before that read and was handed the target alone: "Nobody in this check-in has been assigned an
+       individual share of the 4 depot moves" when the lead had given three (Msingi U5). The board's own read runs first; it reads only items
+       not yet read, so where the board has read them it does nothing. */
+    await Promise.resolve().then(() => this.moduleRef?.get(BoardListener, { strict: false })?.readWhichItemsEachAimCounts(groundId)).catch(() => 0);
+    const countsNow = await theAimsCountedNow(this.prisma as any, ground as any, counted as any[]).catch(() => new Map());
+    const countedFromItems = (counted as any[]).filter((o) => typeof o.target === 'number' && o.target > 0 && (countsNow.get(o.id) as any)?.counts === 'items');
+    /* WHAT EACH PERSON AIMS AT IS THEIRS AND THE LEAD'S, NOT THE ROOM'S (run 7: "Participant B (35) ... do not align", and "Mary Wanjiku has stated a personal sales target higher than the entire team's"
+       in the mail to her colleagues). This report is written for everybody in the check-in, so where each person sees only their own target the sums are not given the aims of
+       individuals at all, and nothing is said about how they add up: the writer is never handed what it must not say. */
+    const aimsAreOwnersOnly = (ground as any).whoSeesTargets !== 'EVERYBODY';
+    const numbers = howTheNumbersSit(withoutADealsFigure((await this.withoutTheTargetsCountedFromTheirItems(ground as any, objectivesForTheSums as any[])).filter((o) => !aimsAreOwnersOnly || !o.ownerParticipantId), await theCustomersIfReleaseOne(this.prisma, groundId), (ground.participants ?? []).map((p: any) => p.user?.firstName ?? '').filter(Boolean)), answering);
+    const someoneHasAnAimOfTheirOwn = (objectivesForTheSums as any[]).some((o) => o.ownerParticipantId && typeof o.target === 'number' && o.target > 0);
+    if (numbers.says && !(aimsAreOwnersOnly && someoneHasAnAimOfTheirOwn)) groundContextLines.push(numbers.says);
+    for (const o of (counted as any[]).filter((x) => !countedFromItems.includes(x) && typeof x.target === 'number' && x.target > 0 && typeof x.count === 'number' && x.count > 0)) {
       groundContextLines.push(`THE RECORD'S COUNT FOR "${o.name}": ${o.count} of ${o.target}, as the board shows it. Somebody saying they do not know this number, or that they made no sale themselves, has not said a different number: never write that the count is not known, or a difference about it.`);
     }
     const leadSignals = Array.isArray(initiatorProfile?.signals) ? (initiatorProfile!.signals as string[]) : [];
@@ -1282,9 +1326,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
       orderBy: { createdAt: 'asc' },
       select: { id: true, partyType: true, createdAt: true, roleAsDescribed: true, managingOnly: true, leftAt: true, nameGiven: true, organisationGiven: true, remitAsGiven: true, user: { select: { firstName: true, lastName: true } } },
     });
-    /* Whether this ground's lead only asks - see the-lead-who-only-asks. It changes one roster line. */
-    const itsSituation = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { scenario: true } });
-    const theLeadOnlyAsks = THE_LEAD_ONLY_ASKS.includes(itsSituation?.scenario ?? '');
     // One labelling rule, shared with the read path so a stored label always
     // resolves back to the same person. See party-labels.ts.
     const labelById = labelsForParties(parties as any);
@@ -1307,13 +1348,25 @@ Close the report by framing - neutrally, without recommending one - the choice n
      */
     /* The team report is read by everybody in the check-in: no line the lead said about one of them (who-may-read-a-line.ts). */
     /* Somebody who has left is not in the picture (fix plan 17 November, group C2): what they said stays in the record, and is not read into a new report. */
-    const theRecordAsItIs = (await this.prisma.recordEntry.findMany({
-      where: { participant: { groundId, leftAt: null } },
-      include: {
-        participant: { select: { id: true } },
-        checkIn: { select: { sessionNumber: true, completedAt: true } },
-      },
-    })).filter((r: any) => mayReadTheLine(r, EVERYBODY, (ground as any).whoSeesTargets));
+    /*
+     * THE RECORD AND THE DOCUMENTS, READ TOGETHER, AND THE REPORT STAMPED WITH WHEN WHAT IT READ CAME IN (Msingi round 7, R7-13). It was
+     * stamped with the moment the rewrite started, and the documents were read minutes later: the Ledgerline email and invoice, filed eight
+     * seconds after a rewrite began, were counted by it and still looked newer than it, so the catch-up wrote the report again 20 minutes on.
+     */
+    /* And the finished check-ins' assessments: one ready before the read is an answer this report read, lines or none (R9-11). */
+    const [theLinesAsRead, theDocumentsAsRead, theAnswersAsRead] = await Promise.all([
+      this.prisma.recordEntry.findMany({
+        where: theLinesAReportReads(groundId),
+        include: {
+          participant: { select: { id: true } },
+          checkIn: { select: { sessionNumber: true, completedAt: true } },
+        },
+      }),
+      (this.prisma.groundDocument.findMany({ where: { groundId }, select: { id: true, participantId: true, createdAt: true } }) as Promise<any[]>).catch(() => [] as any[]),
+      (Promise.resolve((this.prisma as any).checkIn?.findMany?.({ where: theAnswersAReportReads(groundId), select: { sessionReport: true } })) as Promise<any[]>).catch(() => [] as any[]),
+    ]);
+    const builtAt = whenWhatItReadCameIn(theLinesAsRead as any[], (theDocumentsAsRead ?? []) as any[], readAt, (theAnswersAsRead ?? []) as any[]);
+    const theRecordAsItIs = theLinesAsRead.filter((r: any) => mayReadTheLine(r, EVERYBODY, (ground as any).whoSeesTargets));
     const records = theRecordAsItIs.map(withTheDisputeAttached)
       /* A name in their words becomes that person's label here, once, so every read below - the
          corpus, the facts about each person, the network read - gets the same text. See
@@ -1401,7 +1454,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
     /* Somebody invited who has not joined is not on this ground as far as the report goes: the model is never given them, so it cannot say what they think (run 10: "Ruth states sales are blocked", and Ruth never opened a session). One owner of who has joined: whoHasNotJoinedYet. */
     const neverJoined = await whoHasNotJoinedYet(this.prisma, parties as any[]).catch(() => new Set<string>());
     const onTheGround = (parties as any[]).filter((p) => !neverJoined.has(p.id) || contributorIds.has(p.id));
-    const absent = onTheGround.filter((p) => !contributorIds.has(p.id) && !p.leftAt);
+    /* Only somebody a check-in waits on can be absent from it: the lead checks in when they choose, so nothing about them is handed to the model as absent (Msingi round 7, R7-12; group H). */
+    const absent = onTheGround.filter((p) => !contributorIds.has(p.id) && !p.leftAt && owesThisSession(p));
     const header = absent.length
       ? `NOTE: ${absent.length} invited part${absent.length === 1 ? 'y' : 'ies'} did not contribute a record: ${absent
           .map((p) => labelById.get(p.id))
@@ -1428,7 +1482,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const turnCounts = participantsWithTurns.filter((p) => onTheGround.some((o: any) => o.id === p.id)).map((p) => {
       const personTurns = p.checkIns.flatMap((c) => c.turns).filter((t) => t.role === 'PERSON');
       const charCount = personTurns.reduce((sum, t) => sum + (t.content?.length ?? 0), 0);
-      return { label: labelById.get(p.id) ?? p.partyType, turns: personTurns.length, charCount };
+      return { label: labelById.get(p.id) ?? p.partyType, turns: personTurns.length, charCount, owes: owesThisSession(p as any) };
     });
     // DETERMINISTIC ROSTER: the corpus below only contains text from parties
     // who produced record entries. Without an explicit roster, the model has
@@ -1456,7 +1510,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
         leads: p.partyType === PartyType.INITIATOR,
         recordEntries: recordEntryCountByParty.get(p.id) ?? 0,
         charsSaid: saidByLabel.get(label) ?? 0,
-        onlyAsks: theLeadOnlyAsks && p.managingOnly,
+        checksInWhenTheyChoose: checksInOnlyWhenTheyChoose(p as any),
       });
     });
     /*
@@ -1469,28 +1523,23 @@ Close the report by framing - neutrally, without recommending one - the choice n
      *
      * The roster already lists the labels. What was missing was the sentence saying those are the
      * only strings that may appear in participantLabel.
+     *
+     * AND EVERY SENTENCE READS RIGHT WHEN A LABEL BECOMES "YOU" (group H, 6 December 2026). Baraka read "Next, you assigns an owner to the
+     * remaining depot this week" and "You assign the unassigned depot to an owner and collects the sign-off sheet": the writer put the lead's
+     * label before a verb, and no swap can mend the verb. Every person's next step is written as the thing to do ("for <label> to ..."), what
+     * they did in the past tense, and each person is named once in a sentence ("Imani Hassan says Imani is waiting").
+     * AND THE NEXT STEP IS A WHOLE SENTENCE (Msingi round 8, R8-13). The example "for Participant B to send the signed form" was a clause on
+     * its own, and the writer copied its shape: Today said "For you to assign the remaining depot and collect proof before 4 Dec." and the
+     * stored next steps read "For Participant D to attach the revised Kisumu file." Both examples are whole sentences now.
      */
     const theOnlyLabels = `USE THESE LABELS AND NO OTHERS. Every participantLabel you write must be one of these strings, copied exactly: ${onTheGround
       .map((p: any) => `"${labelById.get(p.id)}"`)
-      .join(', ')}. Never "Person", never "the participant", never a name, and never a label you have invented - each reader's own copy swaps these for the real names they are allowed to see, and a label that is not on this list is swapped for nothing.\n\n`;
+      .join(', ')}. Never "Person", never "the participant", never a name, and never a label you have invented - each reader's own copy swaps these for the real names they are allowed to see, and a label that is not on this list is swapped for nothing. A reader's own label becomes "you", so write every sentence to read right either way: never a label followed by a verb that changes with "you" (is, has, says, sends, assigns). What somebody did or said is in the past ("Participant B said the file was sent"). What somebody is to do next is the thing to be done, with the label after "for", in a whole sentence ("The next step is for the initiator to give the remaining site an owner." "The next step is for Participant B to send the signed form by Friday 4 December."), never "the initiator gives" or "Participant B sends", and never a piece that starts with "For" ("For Participant B to send the signed form.") or an order with nobody in it ("Assign the remaining site and attach proof."). A day is written in full, as "Friday 4 December", never "4 Dec". Name each person once in a sentence; never again in the same sentence ("Participant A said the order was still waiting", not "Participant A says Participant A is waiting"), and never "he" or "she" for them.\n\n`;
 
     const roster = `PARTY ROSTER (exhaustive - there are exactly ${onTheGround.length} parties on this ground, no others exist):\n${rosterLines.join('\n')}\n\n${theOnlyLabels}`;
 
-    const maxChars = Math.max(...turnCounts.map((p) => p.charCount), 1);
-    const thinParties = turnCounts.filter((p) => p.charCount < maxChars * 0.15);
-    const relativeThinNotice =
-      thinParties.length > 0
-        ? `NOTE: ${thinParties.map((p) => p.label).join(', ')}'s record contains significantly fewer exchanges. A further session from ${thinParties.length === 1 ? 'that party' : 'those parties'} would strengthen the cross-reference.\n\n`
-        : '';
-    /*
-     * AND THE CASE THE RELATIVE CHECK CANNOT SEE. Two people who each say a hundred and seventy
-     * characters are both at 100% of the maximum, so nothing above fires, and the model is handed
-     * almost nothing with no indication that it is almost nothing. See
-     * a-record-can-be-thin-for-everybody.ts - measured, 58 of 59 thin reports followed a thin
-     * check-in rather than a rich one.
-     */
-    const thinNotice =
-      relativeThinNotice || everybodySaidLittle(turnCounts, relativeThinNotice);
+    /* Who is thin, and whether the whole record is, as one note: see theThinRecordNote. */
+    const thinNotice = theThinRecordNote(turnCounts);
 
     // Fix 6: Longitudinal vagueness - flag participants whose accounts across
     // sessions contain no distinct concrete claims (same progress language, nothing closes).
@@ -1551,16 +1600,12 @@ Close the report by framing - neutrally, without recommending one - the choice n
 
     // Fix 8: Evidence absence - flag participants who submitted multiple sessions
     // with no supporting documents in a ground where others attached documents.
-    const docCounts = await this.prisma.groundDocument.groupBy({
-      by: ['participantId'],
-      _count: { id: true },
-      where: { groundId },
-    });
-    const totalDocCount = docCounts.reduce((s, r) => s + r._count.id, 0);
+    /* From the one read of the documents above, so the report counts what its stamp says it read. */
+    const totalDocCount = (theDocumentsAsRead ?? []).length;
     const evidenceAbsenceNotices: string[] = [];
     if (totalDocCount > 0) {
       for (const p of parties) {
-        const pDocs = docCounts.find(d => d.participantId === p.id)?._count.id ?? 0;
+        const pDocs = ((theDocumentsAsRead ?? []) as any[]).filter((d) => d.participantId === p.id).length;
         const pSessions = sessionTextsPerParty.find(s => s.label === (labelById.get(p.id) ?? 'a party'))?.sessions.length ?? 0;
         if (pDocs === 0 && pSessions >= 2) {
           evidenceAbsenceNotices.push(`NOTE [Fix 8 - evidence absence]: ${labelById.get(p.id) ?? 'a party'} submitted ${pSessions} sessions with no supporting documents attached, in a ground where at least one other party did attach documents. Surface this as an observation in the report - not an accusation, but a factual note about the record.`);
@@ -1639,17 +1684,21 @@ Close the report by framing - neutrally, without recommending one - the choice n
      */
     const openDocs = await this.prisma.groundDocument.findMany({
       where: { groundId, visibility: 'OPEN' },
-      select: { fileName: true, participantId: true, assessment: true, uploaderNote: true },
+      select: { fileName: true, participantId: true, assessment: true, uploaderNote: true, holds: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     });
-    const documentsNotice = documentsSection(
-      openDocs.map((d) => ({
-        fileName: d.fileName,
-        attachedBy: d.participantId ? (labelById.get(d.participantId) ?? 'a party') : 'the lead',
-        suggests: Array.isArray((d.assessment as any)?.suggests) ? (d.assessment as any).suggests : [],
-        uploaderNote: d.uploaderNote,
-      })),
-    );
+    /* One read of each open document, for the corpus and for the person who sent it (the facts about a person, Msingi round 5): what was
+       read from it, with every name in it a label, as the record lines are. */
+    const theOpenDocuments = openDocs.map((d) => ({
+      participantId: d.participantId,
+      on: (d.holds as any)?.sentOn ?? d.createdAt,
+      /* By what it is and the day, never its stored file name (R20), and with no person's name in it: a report is stored without names. */
+      fileName: aDocumentsName({ fileName: d.fileName, called: (d.holds as any)?.called ?? null, sentOn: (d.holds as any)?.sentOn ?? d.createdAt }),
+      attachedBy: d.participantId ? (labelById.get(d.participantId) ?? 'a party') : 'the lead',
+      suggests: (Array.isArray((d.assessment as any)?.suggests) ? (d.assessment as any).suggests as string[] : []).map((x) => aNameInTheirWordsIsTheLabel(String(x ?? ''), namesInThisCheckIn)),
+      uploaderNote: d.uploaderNote,
+    }));
+    const documentsNotice = documentsSection(theOpenDocuments);
 
     /* The product's own arithmetic, per person, handed to the synthesis the way it is handed to the
        conversation. See the-picture-gets-what-the-conversation-gets. */
@@ -1678,9 +1727,31 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const privateFileNames = namesNotEverybodyMayOpen(
       await (this.prisma.groundDocument?.findMany?.({ where: { groundId }, select: { fileName: true, visibility: true } }) ?? Promise.resolve([] as any[])).catch(() => [] as any[]),
     );
+    /* The items on the board and what the lead asked to be told, so the report is the whole check-in and not its latest round
+       (the-whole-check-in-is-read). An item is given only where everybody in the check-in may read the line it came from. */
+    const readableLines = new Set((theRecordAsItIs as any[]).filter((r) => !r.disputedAt).map((r) => r.id));
+    const theItems = ((await Promise.resolve((this.prisma as any).workItem?.findMany?.({
+      where: { groundId, kind: { notIn: KINDS_THAT_ARE_NOT_WORK } },
+      select: { id: true, kind: true, name: true, stage: true, dueAt: true, fields: true, ownerParticipantId: true, sourceEntryId: true },
+      orderBy: { createdAt: 'asc' },
+    })).catch(() => [])) ?? []) as any[];
+    const theItemsGiven = theItems.filter((i) => !i.sourceEntryId || readableLines.has(i.sourceEntryId));
+    /* The ids of the items the writer is given: a still-open line keeps the item it is about only where it is one of them. */
+    const theItemIds = new Set<string>(theItemsGiven.filter((i) => i.id != null).map((i) => String(i.id)));
+    const theWholeCheckInSays = theWholeCheckIn(
+      theItemsGiven
+        .map((i) => ({ id: i.id ?? null, kind: String(i.kind), name: String(i.name), stage: i.stage ?? null, dueAt: i.dueAt ?? null, fields: i.fields, ownerLabel: i.ownerParticipantId ? labelById.get(i.ownerParticipantId) ?? null : null })),
+      ground as any,
+      roundNow,
+    );
+    const theCountsFromTheItems = countedFromItems
+      .map((o) => aCountFromItsItemsForTheReport(String(o.name ?? ''), countsNow.get(o.id) as any, o.target, (ground as any).whoSeesTargets === 'EVERYBODY', (id) => labelById.get(id) ?? null))
+      .join('\n');
     const corpus =
       groundContextHeader +
       roster +
+      (theCountsFromTheItems ? `${theCountsFromTheItems}\n\n` : '') +
+      (theWholeCheckInSays ? `${theWholeCheckInSays}\n\n` : '') +
       deferralNotice +
       leadContextSection +
       documentsNotice +
@@ -1693,9 +1764,9 @@ Close the report by framing - neutrally, without recommending one - the choice n
       doesNotAddUpPerPerson +
       records.map((r) => {
         const label = labelById.get(r.participant.id) ?? 'a party';
-        const session = r.checkIn?.sessionNumber ? ` session ${r.checkIn.sessionNumber}` : '';
+        const session = r.checkIn?.sessionNumber ? ` check-in ${r.checkIn.sessionNumber}` : '';
         /* And the week it was said in: a difference is only ever between two statements of one week. See a-difference-is-within-one-week. */
-        const week = `, week of ${theWeekItWasSaidIn(new Date((r.checkIn as any)?.completedAt ?? r.createdAt))}`;
+        const week = `, week of ${theWeekItWasSaidIn(whenALineWasSaid(r as any))}`;
         /* A file only its owner can open is not named in what everybody reads. See a-private-file-is-not-named. */
         /* How it stands, from the assessment that wrote the line (theStandingOf): proven, or their word. A line that cannot be true never
            reaches here (who-may-read-a-line.ts), so no gap can be drawn from a figure nobody could have given (batch 2, group 2; S3). */
@@ -1709,7 +1780,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
             const week = f.on ? `, week of ${theWeekItWasSaidIn(new Date(f.on))}` : '';
             const words = aNameInTheirWordsIsTheLabel(withoutPrivateFileNames(f.words, privateFileNames), namesInThisCheckIn);
             const detail = f.detail ? ` (${aNameInTheirWordsIsTheLabel(withoutPrivateFileNames(f.detail, privateFileNames), namesInThisCheckIn)})` : '';
-            return `[${label} session ${f.sessionNumber}${week}] (${f.section}${f.proved ? ', proven' : ''}) ${words}${detail}`;
+            return `[${label} check-in ${f.sessionNumber}${week}] (${f.section}${f.proved ? ', proven' : ''}) ${words}${detail}`;
           }).join('\n')
         : '');
 
@@ -1824,13 +1895,19 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * the reader does not already have, and a genuinely invented name is still caught, because an
      * invented name is in none of these either.
      */
+    /*
+     * AND IT IS THE VERY TEXT THE MODEL READ, NOT A COPY OF PART OF IT (Msingi round 8, 9 December 2026).
+     *
+     * The check read the record entries and the assessments' facts, a narrower copy of what the model was handed. Every rewrite of the
+     * stock report was refused once - "it used the number 4, which appears in nobody's record" - for a number the product itself states
+     * in the roster ("exactly 4 parties"), and the second ask, 2 to 3 minutes, then lost the concern flags. The check now reads
+     * `whatItReads`, the one text the model was given; a number or name in none of it is still invented.
+     */
     const whatThisCheckInIsAbout = [
-      (ground as any)?.brief ?? '',
       (ground as any)?.label ?? '',
       ...parties.map((p: any) => `${p.nameGiven ?? ''} ${p.organisationGiven ?? ''} ${p.roleAsDescribed ?? ''}`),
     ].join('\n');
-    const corpusText = [...records.map((r) => r.text), ...factsFromTheAssessments.flatMap((f) => [f.words, f.detail ?? ''])].join('\n');
-    const everythingSaid = `${corpusText}\n${whatThisCheckInIsAbout}`;
+    const everythingSaid = `${whatItReads}\n${whatThisCheckInIsAbout}`;
     const corpusDigits = new Set(everythingSaid.match(/\d+/g) ?? []);
     const knownWords = new Set(
       [...labelById.values(), ...(everythingSaid.match(/\b[A-Z][a-zA-Z]+\b/g) ?? [])]
@@ -1977,8 +2054,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
        */
       const picture = String((result as any).sharedPicture ?? '');
       const offending = stillSevere.map((f) => /number (\d+)/.exec(f)?.[1] ?? /named "([^"]+)"/.exec(f)?.[1]).filter(Boolean) as string[];
-      const kept = picture
-        .split(/(?<=[.!?])\s+/)
+      const kept = theSentencesOf(picture)
         .filter((sentence) => !offending.some((o) => sentence.includes(o)))
         .join(' ')
         .trim();
@@ -2081,7 +2157,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const saidInTheirWeeks: AStatementInItsWeek[] = records.map((r: any) => ({
       who: labelById.get(r.participant.id) ?? 'a party',
       text: String(r.text ?? ''),
-      saidOn: new Date(r.checkIn?.completedAt ?? r.createdAt ?? Date.now()),
+      saidOn: whenALineWasSaid(r),
       wordForWord: r.saidWordForWord === true,
     }));
     if (Array.isArray((result as any).divergences)) {
@@ -2091,6 +2167,26 @@ Close the report by framing - neutrally, without recommending one - the choice n
           return topic === null ? null : { ...d, topic };
         })
         .filter(Boolean);
+    }
+    /*
+     * A DIFFERENCE IS TWO PEOPLE DISAGREEING (Msingi Foods round 2, L8). Baraka read "People said different things" about a target
+     * nobody had taken on, about ten times. A difference stands only with two people on it, each with what they said; anything else
+     * the synthesis found is kept in stillOpen, in its own sentence, and is never said as a difference. See
+     * a-difference-is-two-people-disagreeing.
+     */
+    {
+      /* After the week check above, so a "difference" across two weeks is gone before it could be kept as still open; and what
+         the model kept as still open is held to the same week rule, since it can set one statement against another too. */
+      const openInItsWeek = (Array.isArray((result as any).stillOpen) ? (result as any).stillOpen : [])
+        .map((o: any) => {
+          const says = typeof o?.says === 'string' ? aDifferenceThatStands(o.says, saidInTheirWeeks) : o?.says;
+          return says === null ? null : { ...o, says };
+        })
+        .filter(Boolean);
+      const sorted = whatIsADifferenceAndWhatIsStillOpen(result.divergences, openInItsWeek, theItemIds);
+      if (sorted.moved.length) this.logger.log(`Report for ground ${groundId}: ${sorted.moved.length} "difference(s)" with fewer than two people on them kept as still open instead. First: ${sorted.moved[0]}`);
+      result.divergences = sorted.divergences as any;
+      (result as any).stillOpen = sorted.stillOpen;
     }
 
     /* WEEK 25. The sentence on what each gap costs is independent of the picture below it (which is
@@ -2260,42 +2356,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
       parties: engagementParties,
     };
 
-    /**
-     * The five dimensions in words. Each says what the RECORD holds or does not
-     * hold, never what the person is - and the ones a reader is meant to act on
-     * say what would change it.
-     */
-    const PLAIN_DIMENSION: Record<string, Record<string, string>> = {
-      vague: {
-        coverage: 'Parts of the work are not described yet',
-        delivery: 'What was actually finished is not clear from this',
-        evidence: 'Nothing here can be checked against anything',
-        commitment: 'No next step with a date on it',
-        enablement: 'What is needed from other people is not named',
-      },
-      directional: {
-        coverage: 'The shape of the work is here, the detail is not',
-        delivery: 'Progress is described, without what landed',
-        evidence: 'Some of this could be checked, most could not',
-        commitment: 'Intentions named, no dates yet',
-        enablement: 'Dependencies hinted at rather than named',
-      },
-      managed: {
-        coverage: 'The work is described across the board',
-        delivery: 'Clear on what was finished',
-        evidence: 'Most of this can be checked',
-        commitment: 'Next steps named, some with dates',
-        enablement: 'Clear about what is needed from others',
-      },
-      specific: {
-        coverage: 'Every part of the work is accounted for',
-        delivery: 'Precise about what was finished and when',
-        evidence: 'All of this can be checked',
-        commitment: 'Next steps named with dates',
-        enablement: 'What is needed from others is named and dated',
-      },
-    };
-
     const specificityNotes: { label: string; dimensions: { dim: string; level: string; note: string }[] }[] = [];
     for (const p of parties) {
       const lastCheckIn = await this.prisma.checkIn.findFirst({
@@ -2330,15 +2390,13 @@ Close the report by framing - neutrally, without recommending one - the choice n
            * It also read as a grade on a PERSON. The subject is the record, so
            * the record is what the sentence is about now.
            */
-          note: PLAIN_DIMENSION[level] && PLAIN_DIMENSION[level][dim]
-            ? `${PLAIN_DIMENSION[level][dim]} (session ${lastCheckIn.sessionNumber})`
-            : `In session ${lastCheckIn.sessionNumber}, what was said about ${dim} was ${level}.`,
+          note: aReadingInItsCheckIn(dim, level, lastCheckIn.sessionNumber),
         })),
       });
     }
 
-    const [groundDocsAll, annotatedEntries, tensionEntries] = await Promise.all([
-      this.prisma.groundDocument.findMany({ where: { groundId }, select: { id: true } }),
+    const groundDocsAll = (theDocumentsAsRead ?? []) as any[];
+    const [annotatedEntries, tensionEntries] = await Promise.all([
       this.prisma.recordEntry.findMany({ where: { disputedAt: null, participant: { groundId }, recallBased: false }, select: { id: true } }),
       this.prisma.recordEntry.findMany({
         where: { disputedAt: null, participant: { groundId }, recallBased: false, type: { in: ['TENSION', 'WORRY'] } },
@@ -2482,13 +2540,23 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * the model's narrative follows under it. Both halves go through the same name resolution at the
      * read, so "the tractor owner" becomes "you" on her own page and her name on the lead's.
      */
+    /* THE LEAD IS READ WHEN THEY HAVE SAID SOMETHING (group H, 6 December 2026). The lead checks in when they choose, so a lead with no
+       words of their own is not handed to the writers as a person with nothing said: Fatuma read "You did not add a check-in during
+       check-in 1 or check-in 2 to confirm the KES 286,950". The same rule the roster and the absent list read (owesThisSession). */
+    const isReadAsAPerson = (p: any): boolean => owesThisSession(p) || records.some((r) => r.participant.id === p.id);
     const theFacts = parties
-      .filter((p: any) => !p.managingOnly && !p.leftAt)
+      .filter((p: any) => !p.managingOnly && !p.leftAt && isReadAsAPerson(p))
       .map((p: any) => factsAbout({
         participantId: p.id,
         label: labelById.get(p.id) ?? 'a party',
         isLead: p.partyType === PartyType.INITIATOR,
-        said: records.filter((r) => r.participant.id === p.id).map((r) => ({ text: cleanText(r.text), type: String(r.type), session: r.checkIn?.sessionNumber ?? 1, week: theWeekItWasSaidIn(new Date((r.checkIn as any)?.completedAt ?? r.createdAt ?? Date.now())) })),
+        /* Each line with the day it was said (R76: the week was the day its check-in closed), and the person's items with their history. */
+        said: records.filter((r) => r.participant.id === p.id).map((r) => ({ text: cleanText(r.text), type: String(r.type), session: r.checkIn?.sessionNumber ?? 1, week: theWeekItWasSaidIn(whenALineWasSaid(r as any)), on: whenALineWasSaid(r as any) })),
+        items: theItems
+          .filter((i) => i.ownerParticipantId === p.id && (!i.sourceEntryId || readableLines.has(i.sourceEntryId)))
+          .map((i) => anItemWithItsHistory(i)),
+        /* And every document they sent that the whole check-in can open, with what was read from it (Msingi round 5, R5-7). */
+        sent: theOpenDocuments.filter((d) => d.participantId === p.id).map((d) => ({ called: d.fileName, on: d.on, reads: d.suggests })),
         targets: (objectivesForTheGaps as any[])
           .filter((o) => !o.ownerParticipantId || o.ownerParticipantId === p.id)
           .map((o) => ({ name: o.name, target: o.target, count: o.count ?? 0, yours: o.ownerParticipantId === p.id, setByThem: o.setByParticipantId === p.id })),
@@ -2570,6 +2638,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     })();
 
     const picture = await this.pictureInPlainSentences(theFacts, {
+      theWholeCheckIn: theWholeCheckInSays,
       peopleAnswered: answered,
       peopleExpected: expected,
       differenceTopics,
@@ -2676,7 +2745,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
        * "3 of 4 are blocked" about three people in three different situations. See thisIsARoom.
        */
       /* Somebody invited who has not joined yet is not in the room: nothing is asked of them yet (Hafsah, 13 October). */
-      people: (parties as any[]).filter((p) => !p.managingOnly && !notJoinedThisRound.has(p.id)).map((p) => ({
+      people: (parties as any[]).filter((p) => !p.managingOnly && !notJoinedThisRound.has(p.id) && isReadAsAPerson(p)).map((p) => ({
         who: labelById.get(p.id) ?? 'a party',
         isLead: p.partyType === PartyType.INITIATOR,
         role: (p.remitAsGiven ?? p.roleAsDescribed ?? null) as string | null,
@@ -2739,6 +2808,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
       (result as any).theOpening = fromTheRecord((result as any).theOpening);
       (result as any).agreements = fromTheRecord((result as any).agreements);
       (result as any).divergences = fromTheRecord((result as any).divergences);
+      (result as any).stillOpen = fromTheRecord((result as any).stillOpen);
       (result as any).centralQuestion = fromTheRecord((result as any).centralQuestion);
       (result as any).leadershipGaps = fromTheRecord((result as any).leadershipGaps);
       /* A count of periods is a claim the model makes; it is made true here, at the source, against the
@@ -2830,6 +2900,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
         theOpening: (result as any).theOpening,
         agreements: (result as any).agreements,
         divergences: (result as any).divergences,
+        stillOpen: (result as any).stillOpen,
         centralQuestion: (result as any).centralQuestion,
         leadershipGaps: (result as any).leadershipGaps,
         findings,
@@ -2845,6 +2916,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
         (result as any).theOpening = v.theOpening;
         (result as any).agreements = v.agreements;
         (result as any).divergences = v.divergences;
+        (result as any).stillOpen = v.stillOpen;
         (result as any).centralQuestion = v.centralQuestion;
         (result as any).leadershipGaps = v.leadershipGaps;
         findings.splice(0, findings.length, ...((v.findings as any[]) ?? []));
@@ -2854,6 +2926,16 @@ Close the report by framing - neutrally, without recommending one - the choice n
       }
     } catch (err: any) {
       this.logger.warn(`Report for ground ${groundId}: the final check did not run (${err?.message}). The report is kept as written.`);
+    }
+    /*
+     * WHAT THE CHECKS LEFT GOES BACK THROUGH ITS OWN READER (group H, 6 December 2026). The checks above cut a sentence they cannot
+     * hold, and inside a list that left the row with its field empty: a still-open row that said nothing, and a judgement move with no
+     * step that Baraka read as an empty step. Each list is read again by the reader that wrote it, so an emptied row goes the way any
+     * row with no words goes. Nothing new is decided here.
+     */
+    (result as any).stillOpen = whatIsADifferenceAndWhatIsStillOpen([], (result as any).stillOpen, theItemIds).stillOpen;
+    if (theJudgement?.judgement && Array.isArray((theJudgement.judgement as any).whatToDo)) {
+      theJudgement.judgement = { ...(theJudgement.judgement as any), whatToDo: (theJudgement.judgement as any).whatToDo.filter(aMoveWithWords) };
     }
 
     /*
@@ -2933,6 +3015,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
         ...(theJudgement ? { theJudgement: theJudgement.judgement as any, theTable: theJudgement.table } : {}),
         ...(overTime ? { overTime: overTime as any } : {}),
         builtFromAnswers: howManyAnswered,
+        /* When what it was written from came in: the catch-up writes it again for anything that came in after (R75, R7-13). */
+        builtAt,
         // A tally is how a shared picture becomes a verdict by arithmetic. It
         // cannot be stripped the way a stiff opener can - cutting "two of the
         // three" out of a sentence changes what the sentence says - so it is
@@ -2984,6 +3068,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
         findings: (findings.length ? findings : undefined) as any,
         agreements: result.agreements as any,
         divergences: result.divergences as any,
+        /* What is open without a disagreement, said as what it is (L8). */
+        stillOpen: (((result as any).stillOpen ?? []) as any[]) as any,
         centralQuestion: theQuestionOnly(result.centralQuestion) ?? result.centralQuestion,
         /**
          * PRIVATE GUIDES SURVIVE A RE-SYNTHESIS.
@@ -3021,6 +3107,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
         findings: (findings.length ? findings : undefined) as any,
         agreements: result.agreements as any,
         divergences: result.divergences as any,
+        /* What is open without a disagreement, said as what it is (L8). */
+        stillOpen: (((result as any).stillOpen ?? []) as any[]) as any,
         centralQuestion: theQuestionOnly(result.centralQuestion) ?? result.centralQuestion,
         // Carry the private guides across. See the note on the create branch:
         // this write is what destroyed them on every session after the first.
@@ -3038,6 +3126,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
         ...(theJudgement ? { theJudgement: theJudgement.judgement as any, theTable: theJudgement.table } : {}),
         ...(overTime ? { overTime: overTime as any } : {}),
         builtFromAnswers: howManyAnswered,
+        /* When what it was written from came in: the catch-up writes it again for anything that came in after (R75, R7-13). */
+        builtAt,
       },
     });
 
@@ -3056,12 +3146,18 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * Best-effort on purpose. A failure to keep the history must never fail the synthesis somebody
      * is waiting on - the picture they are about to read matters more than the copy of it.
      */
-    this.keepThisRound(groundId, {
+    /*
+     * AWAITED, AND WITH WHEN ITS NEWEST WORDS WERE SAID (Msingi round 8, U-A, U-B). Not awaited, a release right after the write (a check-in
+     * that shares at once, or a share that wrote the report first) read the round before this write had reached it. And the round it is
+     * kept on is decided by the day its words were said, never by which round happens to be finished (decide).
+     */
+    const newestSaid = records.length ? new Date(Math.max(...records.map((r: any) => whenALineWasSaid(r).getTime()))) : null;
+    await this.keepThisRound(groundId, {
       sharedPicture: result.sharedPicture,
       agreements: result.agreements,
       divergences: result.divergences,
       centralQuestion: theQuestionOnly(result.centralQuestion) ?? result.centralQuestion,
-    }).catch((err: any) =>
+    }, newestSaid).catch((err: any) =>
       this.logger.warn(`Keeping the round for ground ${groundId} failed: ${err.message}`),
     );
 
@@ -3352,7 +3448,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
        See patterns/who-reads-a-pattern, runsItForAPattern. */
     const evaluationWordsRunsIt = runsItForAPattern(ground as any, requestingUserId);
     /* Hafsah, 22 November 2026: exact words go only to the people in the check-in. A reader who neither runs it nor is on it reads Groundwork's words. */
-    const readsInOurWords = !isInitiator && !me && !evaluationWordsRunsIt;
+    const readsInOurWords = !readsTheirExactWords(ground as any, requestingUserId);
     /* THIS SESSION'S picture, released on its own (decision 76, item 4): not the report's first release. */
     const released = isThisSessionReleased(ground.report as any, sessionNumber);
 
@@ -3682,7 +3778,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
       worries: held.worries,
       theFirstWorry: held.theFirstWorry,
       filesSentThisSession,
-      whyNoWorryIsShown: held.whyNoWorryIsShown,
       waitsFromEarlier: held.waitsFromEarlier,
       saidInAll,
       documentedInAll,
@@ -4039,7 +4134,9 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const wordedShape = await (async () => {
       const drafts: Drafted[] = [];
       shape.sections.forEach((sec, i) => { if (sec.saying) drafts.push({ key: `say${i}`, text: sec.saying }); });
-      shape.atAGlance.forEach((t, i) => drafts.push({ key: `sub${i}`, text: `${t.label}: ${t.value}, ${t.sub.replace(/\.$/, '')}.`, mustKeep: [t.value] }));
+      /* Only the sub-line is worded: the tile keeps its label and value as its own fields. Drafted as "Label: value, sub." with the value
+         to keep, the model answered with the sub-line alone and was refused for dropping the value, 12 times in Msingi round 9. */
+      shape.atAGlance.forEach((t, i) => { if (t.sub) drafts.push({ key: `sub${i}`, text: t.sub }); });
       shape.confidence.reasons.forEach((r, i) => drafts.push({ key: `why${i}`, text: r }));
       drafts.push({ key: 'conf', text: shape.confidence.saying });
       drafts.push({ key: 'stand', text: shape.whereThingsStand.saying });
@@ -4048,21 +4145,10 @@ Close the report by framing - neutrally, without recommending one - the choice n
          a-quote-built-at-the-read. The tiles carry a worry or a blocker in its record words. */
       const quotable = await theRecordAQuoteMayComeFrom(this.prisma as any, groundId);
       const q = <T,>(v: T): T => this.quotesAsTheRecordHasThem(v, groundId, 'the session report', quotable);
-      const subOf = (i: number, t: { label: string; value: string; sub: string }) => {
-        const w = said[`sub${i}`];
-        /* The tile keeps label and value as its own fields; only the sub-line takes the wording. */
-        /* `\\s` in the pattern, not `\s`: in a template string `\s` is a plain "s", so every worded
-           sub-line came out with a space in front of it. */
-        const m = w ? w.match(new RegExp(`^${t.label}: ${t.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')},\\s*(.*)\\.?$`)) : null;
-        if (!m) return t.sub;
-        const worded = m[1].trim().replace(/\.$/, '');
-        /* A sub-line that is a sentence of its own keeps its full stop (request 67). */
-        return /\.$/.test(t.sub) && worded ? `${worded.charAt(0).toUpperCase()}${worded.slice(1)}.` : worded;
-      };
       return {
         ...shape,
         sections: shape.sections.map((sec, i) => ({ ...sec, saying: q(sec.saying ? (said[`say${i}`] ?? sec.saying) : sec.saying) })),
-        atAGlance: shape.atAGlance.map((t, i) => ({ ...t, sub: q(subOf(i, t)) })),
+        atAGlance: shape.atAGlance.map((t, i) => ({ ...t, sub: q(said[`sub${i}`] ?? t.sub) })),
         confidence: { ...shape.confidence, saying: q(said.conf ?? shape.confidence.saying), reasons: q(shape.confidence.reasons.map((r, i) => said[`why${i}`] ?? r)) },
         whereThingsStand: { ...shape.whereThingsStand, saying: q(said.stand ?? shape.whereThingsStand.saying) },
       };
@@ -4089,9 +4175,17 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * 21 Sep 2026). They measure a run of work against a stated aim; a room that met once has neither.
      */
     const listeningOnce = (ground as any).cadence === Cadence.ONE_TIME;
+    /*
+     * THE RISKS, FROM THE RISK WRITER'S ONE STORE (board/the-risk-writer.ts; Halden round 3, group 11), read as they are kept and never
+     * rebuilt by opening the report. Whoever runs it (or an admin standing for her) reads every one; a person in it reads only those on their
+     * own items. They are not put into the shared synthesis, which everybody in the check-in reads.
+     */
+    const risks = (await theRisksAsThisReaderReadsThem(this.prisma, groundId, { runsIt: viewerIsLead, participantId: me?.id ?? null }).catch(() => []))
+      .map((r) => ({ item: r.itemName, says: r.text, actBy: r.risk.actBy }));
 
     return {
       ...wordedShape,
+      risks,
       ...(listeningOnce ? { atAGlance: [] } : {}),
       againstSuccess: !listeningOnce && (anAimBelongsHere || somebodyStatedOne) ? againstSuccess : null,
       cascade: cascade && (cascade.isCascade || cascade.basis.includes('DECLARED')) ? cascade : null,
@@ -4204,10 +4298,10 @@ Close the report by framing - neutrally, without recommending one - the choice n
            * it, in three different units. See do-the-parts-add-up-to-the-whole.
            */
           numbers: howTheNumbersSit(
-            (await (this.prisma.groundObjective?.findMany?.({
+            await this.withoutTheTargetsCountedFromTheirItems(ground as any, (await (this.prisma.groundObjective?.findMany?.({
               where: { groundId },
-              select: { name: true, target: true, ownerParticipantId: true, direction: true },
-            }) ?? Promise.resolve([])).catch(() => [] as any[])) as any[],
+              select: { id: true, name: true, target: true, ownerParticipantId: true, direction: true },
+            }) ?? Promise.resolve([])).catch(() => [] as any[])) as any[]),
             whoAnswered.expected,
           ).says,
           /*
@@ -4568,7 +4662,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
       }) : Promise.resolve([] as any[]),
       this.prisma.groundDependency.findMany({
         where: { groundId, status: 'WAITING' },
-        select: { fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, escalatedAt: true, triedSaid: true, takenFurther: true, blockerKind: true },
+        select: { fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, escalatedAt: true, triedSaid: true, takenFurther: true, blockerKind: true, createdAt: true },
       }).then((rows) => rows.filter((d) => !aWaitOnOneself(d))),
       /*
        * WHAT THEY DID, FROM THE RECORD (2 November 2026): what they added themselves, and every line of progress their
@@ -4727,7 +4821,9 @@ Close the report by framing - neutrally, without recommending one - the choice n
        * identically as "one person waiting on another", and they need different people in the
        * room - so the argument was being settled by whoever described it best.
        */
-      lines.push(`- ${from}: ${howToSayIt(b.blockerKind as any, b.what, on)}${itWasTakenFurther(b) ? ' Already raised.' : ''}`);
+      /* With the day it was raised and that it still stands, so a later word from the person it waits on is set against it (R5-14, U9). */
+      const raised = (b as any).createdAt ? ` Raised on ${new Date((b as any).createdAt).toISOString().slice(0, 10)}, and still waiting now.` : ' Still waiting now.';
+      lines.push(`- ${from}: ${howToSayIt(b.blockerKind as any, b.what, on)}${itWasTakenFurther(b) ? ' Already raised.' : ''}${raised}`);
     }
 
     return `WHAT IS ON THE RECORD, AND WHAT IT SHOWS.
@@ -4745,6 +4841,7 @@ not from anything you inferred. Their actual sentence is deliberately NOT given 
 not guess at it or invent one - somebody not knowing how is a thing to show them, and somebody
 putting a thing off is a conversation about what makes it hard.
 A blocker is a reason, not an excuse, and neither is it a complaint about the person it names.
+${A_WAIT_THAT_STILL_STANDS_IS_A_DIFFERENCE}
 ${NEVER_CONCLUDE_ABOUT_SHIPPING}
 ${NEVER_CONCLUDE_FROM_A_NUMBER}
 ${NEVER_CONCLUDE_FROM_A_KIND}
@@ -4752,7 +4849,7 @@ Never write that somebody failed, underperformed, or is not capable. Say what wa
 happened, and what is in the way.`;
   }
 
-  private async keepThisRound(groundId: string, now: RoundPicture): Promise<void> {
+  private async keepThisRound(groundId: string, now: RoundPicture, newestSaid: Date | null = null): Promise<void> {
     const sessions = await this.prisma.checkIn.findMany({
       where: { participant: { groundId } },
       select: { sessionNumber: true },
@@ -4772,7 +4869,13 @@ happened, and what is in the way.`;
     const kept = await this.prisma.reportRound.findUnique({
       where: { groundId_sessionNumber: { groundId, sessionNumber: round } },
     });
-    const answer = decide(now, kept as any);
+    /* When the next check-in opened: the first of its check-ins to open (the day it was available from, else made). */
+    const next = (await Promise.resolve(this.prisma.checkIn.findMany({
+      where: { participant: { groundId }, sessionNumber: round + 1, isSetup: false },
+      select: { availableFrom: true, createdAt: true },
+    })).catch(() => [])) ?? [];
+    const opened = (next as any[]).map((c) => new Date(c.availableFrom ?? c.createdAt).getTime()).filter((t) => Number.isFinite(t));
+    const answer = decide(now, kept as any, { newestSaid, nextOpenedAt: opened.length ? new Date(Math.min(...opened)) : null });
     if (!answer.keep) return;
 
     if (answer.as === 'new') {
@@ -4824,7 +4927,7 @@ happened, and what is in the way.`;
         where: { groundId },
         orderBy: { createdAt: 'asc' },
         select: {
-          participantId: true, text: true, whenSaid: true, explicit: true, status: true, source: true,
+          id: true, participantId: true, text: true, whenSaid: true, explicit: true, status: true, source: true,
           statedInSession: true, saidAgainIn: true, settledBy: true,
           saidWordForWord: true, whenSaidWordForWord: true,
         },
@@ -5079,6 +5182,25 @@ happened, and what is in the way.`;
         room!.people.map((p) => p.who),
       );
       if (shared.length) this.logger.log(`The judgement on ${groundId} was given ${shared.length} thing(s) named by more than one person: ${shared.map((x) => x.name).join(', ')}.`);
+      /* What Groundwork asked each person, with its day, so "what the check-ins did not get to" is read and not guessed (R7-12). */
+      const questionsTurns = ((await (this.prisma.conversationTurn?.findMany?.({
+        where: { role: 'AI' as any, checkIn: { groundId, isSetup: false } },
+        orderBy: { createdAt: 'asc' },
+        select: { content: true, createdAt: true, checkIn: { select: { participantId: true } } },
+      }) ?? Promise.resolve([] as any[]))?.catch?.(() => [] as any[])) ?? []) as any[];
+      /* And which of their check-ins is still open: what it has not asked yet is still to come, so it is never one the check-in failed to
+         ask ("Fatuma Bello was not asked on 13 November why cell F16...", said while her check-in 2 was open; group H, 6 December 2026). */
+      const stillOpen = ((await (this.prisma.checkIn?.findMany?.({
+        where: { groundId, isSetup: false, status: { in: [CheckInStatus.NOT_STARTED, CheckInStatus.IN_PROGRESS] } },
+        select: { participantId: true, sessionNumber: true },
+      }) ?? Promise.resolve([] as any[]))?.catch?.(() => [] as any[])) ?? []) as any[];
+      const whatTheyWereAsked = (pid: string) => [
+        ...questionsTurns
+          .filter((t) => t.checkIn?.participantId === pid && /\?/.test(String(t.content ?? '')))
+          .map((t) => `${new Date(t.createdAt).toISOString().slice(0, 10)}: ${theirWords(String(t.content).replace(/\s+/g, ' ').trim().slice(-400))}`)
+          .slice(-30),
+        ...stillOpen.filter((c) => c.participantId === pid).map((c) => `Their check-in ${c.sessionNumber} is still open, so what it has not asked them yet is still to come and is never something the check-in failed to ask.`),
+      ];
       material = theRoom(
         room!.people.map((p) => ({
           who: p.who,
@@ -5112,6 +5234,9 @@ happened, and what is in the way.`;
             const when = typeof c.whenSaid === 'string' && c.whenSaid.trim() && (c.whenSaidWordForWord === true || looksLikeATimeOrADate(c.whenSaid)) ? c.whenSaid.trim() : null;
             return clause ? { clause: theirWords(clause), when } : theirWords(String(c.text));
           }),
+          /* Everything they said and sent, as the picture is given it: the record the finding above was written from (Msingi round 5). */
+          record: p.facts ? theirWholeRecord(p.facts).map(theirWords) : [],
+          asked: p.participantId ? whatTheyWereAsked(p.participantId) : [],
         })),
         room!.differences.map((d) => ({
           topic: theirWords(d.topic),
@@ -5130,6 +5255,14 @@ happened, and what is in the way.`;
         const done = ((await (this.prisma.checkIn?.findMany?.({ where: { groundId, status: CheckInStatus.COMPLETED, isSetup: false }, select: { participantId: true, sessionNumber: true, completedAt: true } }) ?? Promise.resolve([] as any[]))?.catch?.(() => [] as any[])) ?? []) as any[];
         const sessionsHeld = theSessionsHeld(done, room!.people.map((p) => ({ participantId: p.participantId, who: p.who })));
         if (sessionsHeld) material = `${material}\n\n${sessionsHeld}`;
+      }
+      /* What the lead is working towards, so each move is read against it and not against every open thing (Msingi round 3, A8). */
+      {
+        const g: any = await (this.prisma.ground?.findUnique?.({ where: { id: groundId }, select: { id: true, brief: true, whatACompleteAnswerHolds: true } }) ?? Promise.resolve(null))?.catch?.(() => null);
+        const rules = g ? await theLeadsOwnRules(this.prisma, g).catch(() => []) : [];
+        const risks = await theRisksAsThisReaderReadsThem(this.prisma, groundId, { runsIt: true, participantId: null }).catch(() => []);
+        const towards = whatTheyAreWorkingTowards(rules.map((r) => ({ says: theirWords(r.says) })), risks.map((r) => ({ text: theirWords(r.text) })));
+        if (towards) material = `${material}\n\n${towards}`;
       }
       if (salesAndProof.length) {
         const whoOwns = (pid: string | null) => room!.people.find((p) => p.participantId === pid)?.who ?? null;
@@ -5225,13 +5358,15 @@ happened, and what is in the way.`;
     let kept = {
       ...judgement,
       whatTheNumbersSay: (judgement.whatTheNumbersSay ?? []).filter((x: any) => grounded(x?.says)),
-      whatToDo: (judgement.whatToDo ?? []).filter((x: any) => grounded(x?.because) || grounded(x?.startWith) || grounded(x?.move))
+      /* The moves are taken as the schema holds them: a move must say something (minLength in THE_JUDGEMENT's schema), and what it
+         rests on is the prompt's to require (Halden round 3, group 15; R67). A move the model still sent with no words is dropped once,
+         after the final check and before the report is stored (aMoveWithWords, the same test the serve applies). */
+      whatToDo: (judgement.whatToDo ?? [])
         /* A move that tells the reader to do something is stored as the thing to do. The lead read
            "Tell you to get Chidi Eze and Sara Lindqvist in a room" (run-7). See a-move-is-the-thing-to-do. */
         .map((x: any) => (typeof x?.move === 'string' ? { ...x, move: aMoveForTheReader(x.move, THE_LEADS_LABEL) } : x)),
     };
-    const dropped = (judgement.whatTheNumbersSay ?? []).length - kept.whatTheNumbersSay.length
-      + (judgement.whatToDo ?? []).length - kept.whatToDo.length;
+    const dropped = (judgement.whatTheNumbersSay ?? []).length - kept.whatTheNumbersSay.length;
     const parables = talksLikeAPerson([kept.theGap, ...kept.whatTheNumbersSay.map((x: any) => x.says)].join(' '));
     if (dropped) this.logger.warn(`The judgement on ${groundId}: ${dropped} finding(s) ${asARoom ? 'named nobody' : 'carried no number'} and were dropped.`);
     /*
@@ -5457,12 +5592,30 @@ happened, and what is in the way.`;
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     if (!ground.report) throw new NotFoundException('This report is not written yet, so check again once everyone has answered.');
     /*
+     * SHARED AS THE RECORD STANDS NOW, NOT AS IT STOOD WHEN THE REPORT WAS LAST WRITTEN (Msingi round 8, U-A, N-E). At its set time on
+     * 13 November the report of check-in 2 was shared, and everybody was told it "found nothing that people see differently", from the
+     * report as written before the last of check-in 2 came in; thirteen minutes later the weekly letter, written from the report written
+     * again, set Lerato's "done" against Imani's wait ("To settle it"). Where something came in after the report was written, it is
+     * written again first (the hourly catch-up's own test), so the mail and every page read the same report.
+     */
+    /*
+     * AND NOT UNTIL IT HOLDS EVERY ANSWER OF THE SESSION (Msingi round 9, R9-11). A close writes its lines only once its assessment is
+     * ready, so a report can be newer than every line and still not hold the last answers. An answer ready after the report was written
+     * is read by writing it again now; one still being read holds the share, and its own finish shares it (the reports listener) or the
+     * next quarter hour does (shareTheReportsWhoseTimeHasCome). Everybody is then told the same thing, at the same time.
+     */
+    const roundNow = await theSessionTheReportHolds(this.prisma, groundId);
+    const builtAt = (ground.report as any).builtAt ?? null;
+    if (await somethingNewCameIn(this.prisma, { groundId, builtAt }).catch(() => false) || (await theAnswersItHasNotRead(this.prisma, { groundId, builtAt }, roundNow)).cameInAfter > 0) {
+      await this.synthesize(groundId).catch((err: any) => this.logger.warn(`Writing the report of ${groundId} again before sharing it failed: ${err?.message}`));
+    }
+    if (!(await this.itHoldsEveryAnswerOf(groundId, roundNow))) return ground.report;
+    /*
      * EACH SESSION'S PICTURE IS RELEASED ON ITS OWN (decision 76, item 4). This returned early once
      * `releasedAt` was set, so the first release shared every later session too: a participant read
      * the report as it grew into session 2 while session 2 had not been shared. Now a release is of
      * the session the report holds now, and a session already released is left as it is.
      */
-    const roundNow = await theSessionTheReportHolds(this.prisma, groundId);
     if (ground.report.releasedAt) {
       if (isThisSessionReleased(ground.report as any, roundNow)) return ground.report; // already released
       return this.releaseALaterSession(ground, groundId, roundNow, sharedBecauseLeadLeft);
@@ -5586,6 +5739,15 @@ happened, and what is in the way.`;
     return theSharedPictureSubject(ground.label, stood, facts);
   }
 
+  /** Whether the report, as stored now, was written from every answer of this session (theAnswersItHasNotRead). */
+  private async itHoldsEveryAnswerOf(groundId: string, sessionNumber: number): Promise<boolean> {
+    const report = await Promise.resolve((this.prisma as any).report?.findUnique?.({ where: { groundId }, select: { builtAt: true } })).catch(() => null);
+    const notRead = await theAnswersItHasNotRead(this.prisma, { groundId, builtAt: report?.builtAt ?? null }, sessionNumber);
+    if (notRead.beingRead + notRead.cameInAfter === 0) return true;
+    this.logger?.log?.(`The report of ${groundId} session ${sessionNumber} is not shared yet: ${notRead.beingRead} answer(s) still being read and ${notRead.cameInAfter} came in after it was written.`);
+    return false;
+  }
+
   /**
    * TELL EACH PERSON THIS ROUND'S REPORT IS READY, ONCE, WITH A LINK THAT OPENS IT.
    *
@@ -5604,6 +5766,8 @@ happened, and what is in the way.`;
    * the report has released - the last of these is what the open link needed.
    */
   async tellThemTheReportIsReady(groundId: string, sessionNumber: number, onlyParticipantId?: string, sharedByAnAdminSentence?: string): Promise<{ attempted: number; failed: number }> {
+    /* Nobody is told before the report holds every answer of the session, so nobody is told something the next person is not (R9-11). */
+    if (!(await this.itHoldsEveryAnswerOf(groundId, sessionNumber))) return { attempted: 0, failed: 0 };
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
       include: { participants: { include: { user: { select: { passwordHash: true, firstName: true, lastName: true } } } } },
@@ -5615,8 +5779,9 @@ happened, and what is in the way.`;
       p.user?.passwordHash || !p.inviteToken
         ? `${frontend}/grounds/${groundId}/session/${sessionNumber}`
         : `${frontend}/invite?token=${p.inviteToken}&next=${encodeURIComponent(`/grounds/${groundId}/session/${sessionNumber}`)}`;
+    /* "All 6 of them have answered" went to Ebele when only Musa had (Halden quarter test, 27 November 2026): it counted everyone on the
+       check-in. It now reads who was asked and who answered (below), and goes only when every one of them did. */
     const aStandingUpdate = (ground as any).scenario === 'TEAM_UPDATES';
-    const theOneLine = ((ground as any).brief ?? '').trim();
     const already = new Set(
       (await this.prisma.reportNotice.findMany({ where: { groundId, sessionNumber }, select: { participantId: true } })).map((n) => n.participantId),
     );
@@ -5647,15 +5812,18 @@ happened, and what is in the way.`;
       && (p as any).wantsTheReport !== false,
     );
     /*
-     * WHO WAS ASKED FOR THIS SESSION, AND WHO ANSWERED, from its own rows (messages test, 19 October, finding 2). A picture released at the end
-     * of the day goes with whoever answered, so the mail says who did rather than "everybody has now checked in".
+     * WHO WAS ASKED FOR THIS SESSION, AND WHO ANSWERED, from the one count every page reads (howManyHaveAnswered; messages test, 19 October,
+     * finding 2). A picture released at the end of the day goes with whoever answered, so the mail says who did rather than "everybody has now
+     * checked in". The mail read the session's rows itself, the lead's set-up among them, and told a one-person spend check-in "All 2 of them
+     * have answered" (Msingi rounds 5 to 7, R5-17 and R6-2). An account given is an answer; a decline is not one here.
      */
-    const thisSession = ((await (this.prisma.checkIn?.findMany?.({ where: { groundId, sessionNumber }, select: { participantId: true, status: true } }) ?? Promise.resolve([] as any[])).catch(() => [] as any[])) as any[]);
+    const theCount = await howManyHaveAnswered(this.prisma, groundId, sessionNumber).catch(() => null);
+    const gaveAnAccount = new Set((theCount?.answeredIds ?? []).filter((id) => !(theCount?.declinedIds ?? []).includes(id)));
     /* Nobody who has left is named as one who was asked (run 4, 18 November: "You and Mary Wanjiku have not checked in" after Mary was removed). */
-    const asked: SomebodyAskedThisSession[] = thisSession.filter((c: any) => !(ground.participants.find((x) => x.id === c.participantId) as any)?.leftAt).map((c: any) => {
-      const who = ground.participants.find((x) => x.id === c.participantId) as any;
+    const asked: SomebodyAskedThisSession[] = (theCount?.expectedIds ?? []).filter((id) => !(ground.participants.find((x) => x.id === id) as any)?.leftAt).map((id) => {
+      const who = ground.participants.find((x) => x.id === id) as any;
       const name = [who?.user?.firstName, who?.user?.lastName].filter((x: any) => typeof x === 'string' && x.trim()).join(' ').trim() || (who?.nameGiven ?? '').trim() || null;
-      return { participantId: c.participantId, name, answered: c.status === CheckInStatus.COMPLETED && !saidNothing.has(c.participantId) };
+      return { participantId: id, name, answered: gaveAnAccount.has(id) };
     });
     let failed = 0;
     for (const p of owed) {
@@ -5664,7 +5832,8 @@ happened, and what is in the way.`;
         await this.prisma.reportNotice.create({ data: { groundId, participantId: p.id, sessionNumber } });
       } catch { continue; }
       try {
-        if (aStandingUpdate && theOneLine) await this.email.sendTeamUpdateAllIn(p.email, theOneLine, ground.participants.length, linkFor(p), sharedByAnAdminSentence);
+        const theOneLine = theLineAboutItFor(ground as any, p.userId === ground.initiatorId);
+        if (aStandingUpdate && theOneLine && asked.length && asked.every((a) => a.answered)) await this.email.sendTeamUpdateAllIn(p.email, theOneLine, peersAreNamedOn(ground as any, { participantId: p.id }) ? asked.map((a) => a.name) : asked.length, linkFor(p), sharedByAnAdminSentence, p.userId === ground.initiatorId);
         else {
           /* The finding itself, as this reader is served the report (spec section 7). Where it cannot be read, the notice goes as it always did. */
           const insight = await this.theInsightFor(ground, p, sessionNumber).catch(() => null);
@@ -6240,7 +6409,7 @@ happened, and what is in the way.`;
    */
   private async pictureInPlainSentences(
     facts: PersonFacts[],
-    about: { peopleAnswered: number; peopleExpected: number; differenceTopics: string[]; aboutOnePerson: boolean },
+    about: { peopleAnswered: number; peopleExpected: number; differenceTopics: string[]; aboutOnePerson: boolean; theWholeCheckIn?: string },
   ): Promise<ThePicture> {
     /* The label is what is stored; the name is swapped in at the read. The model is given the label
        so that whatever it writes still goes through the same name resolution as everything else. */
@@ -6252,7 +6421,7 @@ happened, and what is in the way.`;
     try {
       const written = await this.anthropic.extract<ThePicture>(
         withTheDirectMorning(thePictureInstruction(about), THE_DIRECT_TEAM_REPORT),
-        [{ role: 'user', content: facts.map((f) => factsAsLines(f, nameFor)).join('\n\n') }],
+        [{ role: 'user', content: [about.theWholeCheckIn ?? '', ...facts.map((f) => factsAsLines(f, nameFor))].filter(Boolean).join('\n\n') }],
         THE_PICTURE_SCHEMA as any,
         { patient: true },
       );
@@ -6640,7 +6809,7 @@ happened, and what is in the way.`;
     /* The findings are the latest report's, so a closed session's own note does not read them. */
     const myFinding = asOf ? undefined : (Array.isArray(ground.report?.findings) ? (ground.report.findings as any[]) : []).find((f) => f.participantId === participant.id);
     const findingLines: string[] = myFinding?.hasGap && myFinding.text
-      ? String(myFinding.text).split(/(?<=[.!?])\s+/).filter((l: string) => /count moved|two numbers|Nothing they have reported since|is in the way|The lead set/.test(l)).slice(0, 2).map((l: string) => l.replace(/^Nothing they have reported since/, 'Nothing you have reported since').replace(/^The lead set ([^ ]+) for them/, 'The lead set $1 for you').replace(/their own number/, 'your own number'))
+      ? theSentencesOf(String(myFinding.text)).filter((l: string) => /count moved|two numbers|Nothing they have reported since|is in the way|The lead set/.test(l)).slice(0, 2).map((l: string) => l.replace(/^Nothing they have reported since/, 'Nothing you have reported since').replace(/^The lead set ([^ ]+) for them/, 'The lead set $1 for you').replace(/their own number/, 'your own number'))
       : [];
     const theirNewest = mySessions.length ? Math.max(...mySessions.map((c) => c.sessionNumber)) : 1;
     /* One count for the sessions: the board's own clock, except on a closed session's own report, which is
@@ -6793,8 +6962,14 @@ happened, and what is in the way.`;
      * line. Only the ROWS - what somebody is waiting for - stay held word for word, because those are
      * somebody's own words for the thing they are owed.
      */
+    /*
+     * THE KIND OF WORK, OR NONE (Msingi round 9). The block read from what somebody said has the heading "What you said", which was put
+     * where a kind of work goes: "in what you said work", "This is about what you said work". It is the map's kind where there is a map,
+     * the check-in's own kind of work where there is not, and otherwise nothing is said about a kind of work.
+     */
+    const ofWork = (note.role?.ofWork ?? (ground as any)?.kindOfWork ?? '').toString().trim().toLowerCase();
     const mapContext = note.role
-      ? `What on track looks like in ${note.role.label.toLowerCase()} work: ${note.role.onTrack} What going wrong looks like: ${note.role.goingWrong} How this work gets read unfairly: ${note.role.protectAgainst}`
+      ? `What on track looks like${ofWork ? ` in ${ofWork} work` : ''}: ${note.role.onTrack} What going wrong looks like: ${note.role.goingWrong} How this work gets read unfairly: ${note.role.protectAgainst}`
       : undefined;
     const said = await this.phrase('the coaching note', [
       /* Written FROM the map, never quoting it. See Drafted.context. */
@@ -6820,7 +6995,7 @@ happened, and what is in the way.`;
         {
           key: 'protectAgainst',
           text: note.role.protectAgainst,
-          context: `This is about ${note.role.label.toLowerCase()} work. Say the thing itself, plainly, as one sentence to the person doing it. `
+          context: `${ofWork ? `This is about ${ofWork} work. ` : ''}Say the thing itself, plainly, as one sentence to the person doing it. `
             + 'Never open with a preamble about what is worth knowing, and never use the words "this kind of work".',
         },
       ] : []),
@@ -7494,16 +7669,9 @@ happened, and what is in the way.`;
       return ((p?.user?.firstName ?? p?.nameGiven ?? '') as string).trim().split(/\s+/)[0] || null;
     };
     if (Array.isArray(fromTheDeals)) {
-      /*
-       * Quality pass, 18 October, T-10 and T-11: a question is listed only where Groundwork asked it in those words and it was not
-       * answered (Mercy answered "How are you making your number?" on 13 October), the reader's own is said to them as "you", the
-       * same question is listed once, and what the deals cannot tell yet follows.
-       */
+      /* The reader's own question is said to them as "you"; which are open is the settle's, as the board reads it (theOpenQuestionsThenTheDeals). */
       const me = (ground.participants ?? []).find((p: any) => p.userId === requestingUserId);
-      const turns = ((await ((this.prisma as any).conversationTurn?.findMany?.({
-        where: { checkIn: { groundId } }, select: { checkInId: true, role: true, content: true, checkIn: { select: { participantId: true } } }, orderBy: { createdAt: 'asc' },
-      }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
-      return { ...(served as any), whatIDontKnowYet: theOpenQuestionsThenTheDeals(gaps as any[], turns, me?.id ?? null, nameOf, fromTheDeals, sessionNumber) };
+      return { ...(served as any), whatIDontKnowYet: theOpenQuestionsThenTheDeals(gaps as any[], me?.id ?? null, nameOf, fromTheDeals, sessionNumber) };
     }
     return { ...(served as any), whatIDontKnowYet: whatIDontKnowYet(gaps as any[], sessionNumber, nameOf) };
   }
@@ -8627,16 +8795,13 @@ A previous attempt had to be discarded in part. Rewrite it so that no field name
    * report is usually minutes.
    */
   /**
-   * AND THE REPORTS THAT FELL BEHIND THE ANSWERS.
+   * AND THE REPORTS THAT FELL BEHIND THE RECORD.
    *
-   * A synthesis that fails keeps the report that is already there, which is right - a report with
-   * four people in it beats no report at all. What was missing is anybody going back for the rest.
-   * Measured on a live open link, 24 September 2026: ten people answered over ten minutes, two
-   * syntheses failed to parse and one was refused by a guard, and the report the lead read was
-   * built from four answers and stayed that way. Nothing said so and nothing retried.
-   *
-   * Hourly and idempotent by construction: a ground stops matching the moment its report has read
-   * as many answers as the ground holds.
+   * A synthesis that fails keeps the report that is already there, which is right; what was missing is anybody going back for the rest.
+   * This went back when more people had answered than the report had read (24 September 2026), and that was not enough: on the IDEC
+   * check-in the same people kept answering and sending documents, so the count never moved and the report stayed the one of 14 November
+   * (Halden round 3, group 15; R75). It now goes back when the check-in's newest record entry or document is later than the report
+   * (a-report-is-rebuilt-when-something-new-comes-in.ts). Hourly, and a ground stops matching the moment its report is written again.
    */
   @Cron('35 * * * *', { timeZone: 'UTC' })
   async catchUpReportsLeftBehind(): Promise<void> {
@@ -8646,23 +8811,10 @@ A previous attempt had to be discarded in part. Rewrite it so that no field name
 
   private async catchUpReportsLeftBehindHere(): Promise<void> {
     try {
-      const reports = await this.prisma.report.findMany({
-        where: { ground: { status: { notIn: [GroundStatus.CLOSED, GroundStatus.RESOLVED] } } },
-        select: { groundId: true, builtFromAnswers: true },
-        take: 200,
-      });
-      for (const r of reports) {
-        const answered = await this.prisma.checkIn
-          .findMany({ where: { groundId: r.groundId, status: CheckInStatus.COMPLETED }, select: { participantId: true } })
-          .then((rows) => new Set(rows.map((x) => x.participantId)).size)
-          .catch(() => 0);
-        /* Null means it was written before this column existed; leave those alone rather than
-           re-synthesising every old report in the database on the first run after a deploy. */
-        if (r.builtFromAnswers === null || r.builtFromAnswers === undefined) continue;
-        if (answered <= r.builtFromAnswers) continue;
-        this.logger.log(`Report on ${r.groundId} read ${r.builtFromAnswers} answer(s) and ${answered} are on record. Writing it again.`);
-        await this.synthesize(r.groundId).catch((err: any) =>
-          this.logger.warn(`Catching up the report on ${r.groundId} failed again: ${err?.message}`));
+      for (const groundId of await theReportsBehindTheRecord(this.prisma)) {
+        this.logger.log(`Report on ${groundId} is older than the newest thing on its record. Writing it again.`);
+        await this.synthesize(groundId).catch((err: any) =>
+          this.logger.warn(`Catching up the report on ${groundId} failed again: ${err?.message}`));
       }
     } catch (err: any) {
       this.logger.warn(`The catch-up sweep did not run: ${err?.message}`);

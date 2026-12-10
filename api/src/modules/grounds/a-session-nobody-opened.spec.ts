@@ -23,6 +23,8 @@ type Row = {
 type Person = { id: string; userId: string; partyType: string; managingOnly: boolean; firstName: string; lastName: string; leftAt: null };
 
 const lagosMidnight = (day: string) => new Date(`${day}T00:00:00+01:00`);
+/* Every rhythm opens at 8 in the morning where the team is (channel test of 20 November 2026, W27), so a round closes when the next opens, at 8. */
+const lagosEight = (day: string) => new Date(`${day}T08:00:00+01:00`);
 const START = lagosMidnight('2026-10-05'); // Monday 5 October: round 0. Rounds open on Mondays 12, 19, 26 and 2 November.
 
 function aWeeklyCheckIn(releaseMoment = new Date('2026-10-01T00:00:00Z')) {
@@ -143,11 +145,11 @@ describe('C answers once, then never opens another session, while the clock move
     /* Round 2 is running: her session 2 is open, nothing is closed. */
     expect(await t.theClockRunsAt(new Date('2026-10-16T12:00:00+01:00'))).toEqual([]);
 
-    /* Round 3 begins: session 2 closes as missed at the start of Monday 19, and session 3 is made for that day. */
-    await t.theClockRunsAt(new Date('2026-10-19T00:30:00+01:00'));
+    /* Round 3 begins: session 2 closes as missed at 8 on Monday 19, when session 3 opens, and session 3 is made for that day. */
+    await t.theClockRunsAt(new Date('2026-10-19T08:30:00+01:00'));
     let c = t.sessionsOf('p-c');
     expect(c[1]).toMatchObject({ status: CheckInStatus.COMPLETED, closedReason: CLOSED_BY_THE_CLOCK, turns: [] });
-    expect(c[1].completedAt).toEqual(lagosMidnight('2026-10-19'));
+    expect(c[1].completedAt).toEqual(lagosEight('2026-10-19'));
     expect(c).toHaveLength(3);
     expect(theDayInLagos(c[2].availableFrom)).toBe('2026-10-19');
     expect(t.events.emit).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ checkInId: c[1].id, source: 'auto-close' }));
@@ -155,7 +157,7 @@ describe('C answers once, then never opens another session, while the clock move
     expect(await whoHasMissedCheckIns(t.prisma, ['g1'], new Date('2026-10-19T09:00:00+01:00'))).toEqual([]);
 
     /* Round 4 begins: session 3 closes as missed, session 4 is made. Two in a row: she is told, first. */
-    await t.theClockRunsAt(new Date('2026-10-26T00:30:00+01:00'));
+    await t.theClockRunsAt(new Date('2026-10-26T08:30:00+01:00'));
     c = t.sessionsOf('p-c');
     expect(c[2]).toMatchObject({ status: CheckInStatus.COMPLETED, closedReason: CLOSED_BY_THE_CLOCK });
     expect(c).toHaveLength(4);
@@ -170,7 +172,7 @@ describe('C answers once, then never opens another session, while the clock move
     expect(told[0].openCheckInId).toBe(c[3].id);
 
     /* Round 5 begins: session 4 closes as missed. Three of the last four: the lead is told, as facts. */
-    await t.theClockRunsAt(new Date('2026-11-02T00:30:00+01:00'));
+    await t.theClockRunsAt(new Date('2026-11-02T08:30:00+01:00'));
     c = t.sessionsOf('p-c');
     expect(c.map((r) => r.status)).toEqual(['COMPLETED', 'COMPLETED', 'COMPLETED', 'COMPLETED', 'NOT_STARTED']);
     expect(c.slice(1, 4).every((r) => r.closedReason === CLOSED_BY_THE_CLOCK && r.turns.length === 0)).toBe(true);
@@ -189,8 +191,8 @@ describe('C answers once, then never opens another session, while the clock move
   it('never closes the same session twice, and a second sweep in the same round does nothing', async () => {
     const t = aWeeklyCheckIn();
     t.add({ participantId: 'p-c', sessionNumber: 1, availableFrom: lagosMidnight('2026-10-12'), createdAt: START });
-    expect(await t.theClockRunsAt(new Date('2026-10-19T00:30:00+01:00'))).toHaveLength(1);
-    expect(await t.theClockRunsAt(new Date('2026-10-19T01:00:00+01:00'))).toEqual([]);
+    expect(await t.theClockRunsAt(new Date('2026-10-19T08:30:00+01:00'))).toHaveLength(1);
+    expect(await t.theClockRunsAt(new Date('2026-10-19T09:00:00+01:00'))).toEqual([]);
     expect(t.sessionsOf('p-c')).toHaveLength(2);
   });
 });
@@ -200,7 +202,7 @@ describe('somebody who answers late is not missed', () => {
     const t = aWeeklyCheckIn();
     t.add({ participantId: 'p-d', sessionNumber: 2, availableFrom: lagosMidnight('2026-10-12'), createdAt: START });
     await t.answers('p-d', 2, new Date('2026-10-18T22:00:00+01:00'));
-    await t.theClockRunsAt(new Date('2026-10-19T00:30:00+01:00'));
+    await t.theClockRunsAt(new Date('2026-10-19T08:30:00+01:00'));
     const d = t.sessionsOf('p-d');
     expect(d[0]).toMatchObject({ status: CheckInStatus.COMPLETED, closedReason: null });
     expect(theDayInLagos(d[1].availableFrom)).toBe('2026-10-19');
@@ -210,7 +212,7 @@ describe('somebody who answers late is not missed', () => {
   it('a session they opened and are still in when the round ends is not closed by this (the stale-session sweep does that)', async () => {
     const t = aWeeklyCheckIn();
     t.add({ participantId: 'p-d', sessionNumber: 2, availableFrom: lagosMidnight('2026-10-12'), createdAt: START, status: CheckInStatus.IN_PROGRESS, turns: [{ role: 'PERSON' }] });
-    expect(await t.theClockRunsAt(new Date('2026-10-19T00:30:00+01:00'))).toEqual([]);
+    expect(await t.theClockRunsAt(new Date('2026-10-19T08:30:00+01:00'))).toEqual([]);
     expect(t.sessionsOf('p-d')[0].status).toBe(CheckInStatus.IN_PROGRESS);
   });
 });
@@ -228,7 +230,7 @@ describe('existing check-ins carry on', () => {
     const t = aWeeklyCheckIn();
     t.add({ participantId: 'p-c', sessionNumber: 2, availableFrom: lagosMidnight('2026-10-12'), createdAt: START, optional: true });
     t.add({ participantId: 'p-d', sessionNumber: 0, availableFrom: lagosMidnight('2026-10-12'), createdAt: START, isSetup: true });
-    expect(await t.theClockRunsAt(new Date('2026-10-19T00:30:00+01:00'))).toEqual([]);
+    expect(await t.theClockRunsAt(new Date('2026-10-19T08:30:00+01:00'))).toEqual([]);
   });
 });
 
@@ -246,16 +248,16 @@ describe('A FIRST SESSION NOBODY OPENED (night quality run 4): Jared joined and 
     expect(await t.theClockRunsAt(new Date('2026-10-09T12:00:00+01:00'))).toEqual([]);
 
     /* Round 2 begins on Monday 12: his session 1 closes as missed at its start, and session 2 is made for that round. */
-    await t.theClockRunsAt(new Date('2026-10-12T00:30:00+01:00'));
+    await t.theClockRunsAt(new Date('2026-10-12T08:30:00+01:00'));
     let j = t.sessionsOf('p-j');
     expect(j[0]).toMatchObject({ status: CheckInStatus.COMPLETED, closedReason: CLOSED_BY_THE_CLOCK, turns: [] });
-    expect(j[0].completedAt).toEqual(lagosMidnight('2026-10-12'));
+    expect(j[0].completedAt).toEqual(lagosEight('2026-10-12'));
     expect(j).toHaveLength(2);
     expect(theDayInLagos(j[1].availableFrom)).toBe('2026-10-12');
     expect(await whoHasMissedCheckIns(t.prisma, ['g1'], new Date('2026-10-12T09:00:00+01:00'))).toEqual([]);
 
     /* Round 3: two in a row. Jared is told first. */
-    await t.theClockRunsAt(new Date('2026-10-19T00:30:00+01:00'));
+    await t.theClockRunsAt(new Date('2026-10-19T08:30:00+01:00'));
     j = t.sessionsOf('p-j');
     expect(j).toHaveLength(3);
     expect(theDayInLagos(j[2].availableFrom)).toBe('2026-10-19');
@@ -269,7 +271,7 @@ describe('A FIRST SESSION NOBODY OPENED (night quality run 4): Jared joined and 
     expect(told[0].openCheckInId).toBe(j[2].id);
 
     /* Round 4: three missed. The lead is told, as facts. */
-    await t.theClockRunsAt(new Date('2026-10-26T00:30:00+01:00'));
+    await t.theClockRunsAt(new Date('2026-10-26T08:30:00+01:00'));
     j = t.sessionsOf('p-j');
     expect(j.map((r) => r.status)).toEqual(['COMPLETED', 'COMPLETED', 'COMPLETED', 'NOT_STARTED']);
     found = await whoHasMissedCheckIns(t.prisma, ['g1'], new Date('2026-10-26T09:00:00+01:00'));

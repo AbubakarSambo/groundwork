@@ -14,6 +14,7 @@
  *   - a line of the judgement (what to do, what the numbers say) that names the figure they corrected.
  * Nothing else is touched: their earlier words stay in the record as what they said.
  */
+import { theSentencesOf } from '../../common/sentences';
 
 export interface ALineOnRecord {
   participantId: string | null;
@@ -51,7 +52,7 @@ export function theCorrectionsOnRecord(lines: readonly ALineOnRecord[]): ACorrec
   for (const l of lines) {
     if (!l.participantId) continue;
     const t = String(l.text ?? '');
-    for (const sentence of t.split(/(?<=[.!?])\s+/)) {
+    for (const sentence of theSentencesOf(t)) {
       if (!SAYS_IT_WAS_WRONG.test(sentence)) continue;
       const turn = THE_TURN.exec(sentence.replace(/^[^]*?\b(?:said|told you|gave|reported|not)\b/i, (m) => ' '.repeat(m.length)));
       if (!turn) continue;

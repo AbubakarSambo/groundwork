@@ -14,6 +14,7 @@ import { theirWordsAsSaid, theWordsAlone, mayBeQuoted } from '../conversation/th
  * Internal: kept on the newest assessment, read by nothing a person is served.
  */
 import type { APatternAcrossAssessments, APatternKey } from './patterns-across-the-assessments';
+import { A_MOMENT_TO_COACH, WHAT_BECAME_OF_THEIR_STEP } from '../conversation/the-assessment';
 
 export type AStep =
   | 'a coaching question'
@@ -131,7 +132,13 @@ export function theInstancesAsSentences(p: Pick<APatternAcrossAssessments, 'inst
   return p.instances.map((i) => {
     const when = i.on ? `On ${theDay(i.on)}` : `In check-in ${i.sessionNumber}`;
     const w = i.words[0] ?? '';
-    return mayBeQuoted(i.saidWordForWord) && theWordsAlone(w) ? `${when}, the words were ${theirWordsAsSaid(w, true)}.` : `${when}, it was about ${theWordsAlone(i.item) || 'this'}.`;
+    const theirs = mayBeQuoted(i.saidWordForWord) && theWordsAlone(w) ? `${when}, the words were ${theirWordsAsSaid(w, true)}.` : `${when}, it was about ${theWordsAlone(i.item) || 'this'}.`;
+    /* Somebody else's line that says otherwise is put beside it, by the same quoting rule, and neither is called right or wrong. A line not typed
+       word for word is said as the model wrote it in the third person (`says`), never in its own words, whose "I" would be read as the lead. */
+    const o = i.saidOtherwise;
+    const said = !o ? null : mayBeQuoted(o.saidWordForWord) && theWordsAlone(o.words) ? theirWordsAsSaid(o.words, true) : theWordsAlone(o.says ?? '') ? `otherwise, that ${theWordsAlone(o.says ?? '')}` : 'otherwise';
+    const other = o && said ? ` ${o.on ? `On ${theDay(o.on)}, ` : ''}${o.who} said ${said}.` : '';
+    return `${theirs}${other}`;
   }).join(' ');
 }
 const theDay = (on: string) => new Date(`${on.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -188,7 +195,34 @@ export function theSmallStepForThePerson(interventions: unknown, checkInId: stri
   const now = steps.find((i) => i.forWhom === 'the person' && !i.theLeadDecides && i.state === 'open' && (!participantId || i.participantId === participantId)
     && (i.startedIn?.checkInId === checkInId || i.followedUp?.[i.followedUp.length - 1]?.checkInId === checkInId));
   if (!now) return null;
-  return { key: now.key, step: now.step, noticed: now.says, lookingLike: now.says, reason: now.says };
+  /* Why: the pattern and its days, so the step is put to them with what prompted it, after they have answered first (Hafsah's D4). */
+  return { key: now.key, step: now.step, noticed: now.says, lookingLike: now.says, reason: now.because || now.says };
+}
+
+/**
+ * ONE CLEAR MOMENT IS COACHED THEN (group H, 6 December 2026; known issue N-COACH-ONCE). A step waited for a pattern across check-ins, so
+ * nobody in a two-week run was ever given one. Where the assessment already made of this check-in marks one clear moment to coach on now
+ * (`a moment to coach` among its observations), its `what` is the one step, for that person alone, raised in their next check-in by the
+ * same coaching as any other step. Their own words, as said, are what prompted it.
+ */
+export function theMomentToCoach(assessment: { observations?: unknown } | null | undefined): { key: string; step: string; noticed: string; lookingLike: string; reason: string } | null {
+  const moment = (Array.isArray(assessment?.observations) ? assessment!.observations : [])
+    .find((o: any) => o?.observed === A_MOMENT_TO_COACH && typeof o?.what === 'string' && o.what.trim()) as any;
+  if (!moment) return null;
+  const words = typeof moment.words === 'string' ? moment.words.trim() : '';
+  return { key: A_MOMENT_TO_COACH, step: A_MOMENT_TO_COACH, noticed: words || moment.what.trim(), lookingLike: moment.what.trim(), reason: words ? `they said "${words}"` : moment.what.trim() };
+}
+
+/**
+ * WHAT THEY SAID BECAME OF THEIR STEP (group H, 6 December 2026). The assessment is given the step they were given to try and reads
+ * from their own words whether they did it, it did not work, or it no longer applies. Each finishes the step, kept with what they said.
+ */
+export function whatTheySaidOfTheirStep(assessment: { observations?: unknown } | null | undefined): { outcome: 'done' | 'did not work' | 'no longer applies'; said: string | null } | null {
+  const o = (Array.isArray(assessment?.observations) ? assessment!.observations : [])
+    .find((x: any) => (WHAT_BECAME_OF_THEIR_STEP as readonly string[]).includes(x?.observed)) as any;
+  if (!o) return null;
+  const outcome = o.observed === 'their step was done' ? 'done' : o.observed === 'their step did not work' ? 'did not work' : 'no longer applies';
+  return { outcome, said: (typeof o.words === 'string' && o.words.trim()) || (typeof o.what === 'string' && o.what.trim()) || null };
 }
 
 /**

@@ -125,6 +125,12 @@ describe('somebody with an account in another organisation', () => {
 });
 
 describe('the seat', () => {
+  /* The cap applies only where an organisation could pay (Hafsah, 23 November 2026: nobody is refused for having no plan while
+     paying is not wired). It follows the Stripe key, so these run with a test key set, and the last one without. */
+  const keyBefore = process.env.STRIPE_SECRET_KEY;
+  beforeEach(() => { process.env.STRIPE_SECRET_KEY = 'sk_test_made_up_for_this_test'; });
+  afterAll(() => { if (keyBefore === undefined) delete process.env.STRIPE_SECRET_KEY; else process.env.STRIPE_SECRET_KEY = keyBefore; });
+
   it('a free ground at its cap refuses the same way addParticipant does, and writes nothing', async () => {
     const { svc, writes, prisma } = service({ freeGround: true, taken: 5 });
     await expect(svc.joinConfirm('t')).rejects.toThrow(BadRequestException);
@@ -141,5 +147,12 @@ describe('the seat', () => {
       await svc.joinConfirm('t');
       expect(writes.participant).toHaveLength(1);
     }
+  });
+
+  it('where nothing can be paid with, a free ground at its cap still lets them on', async () => {
+    delete process.env.STRIPE_SECRET_KEY;
+    const { svc, writes } = service({ freeGround: true, taken: 5 });
+    await svc.joinConfirm('t');
+    expect(writes.participant).toHaveLength(1);
   });
 });

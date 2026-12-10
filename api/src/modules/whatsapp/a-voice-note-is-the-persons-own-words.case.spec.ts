@@ -40,37 +40,36 @@ describe('a clear voice note', () => {
   });
 });
 
+/*
+ * Changed 30 November 2026 (Halden quarter test, round 2, change A). A voice note with a doubtful phrase was held behind "I think you said ...",
+ * and three of Ebele's were dropped when nobody answered. Now its words go to the one reading at once, with the doubt given to it, and the
+ * reading says where they go. Nothing is held.
+ */
 describe('a voice note with a phrase the transcriber was unsure of', () => {
   const heard = { ok: true, text: 'I met Mr Okonkwo on Friday.', unclear: [{ heard: 'Mr Okonkwo' }] };
 
-  it('asks one short question and writes nothing until they answer', async () => {
+  it('is read at once, with the doubt given to the reading, and goes where the reading says, never held', async () => {
     const h = aPersonWith(heard);
     await h.service.handle('org-1', voiceNote(), 'theirs');
-    expect(h.said).toEqual(['I think you said "Mr Okonkwo", but I am not sure I heard it right. Is that right? Reply yes, or type what you meant.']);
-    expect(h.conversation.sendMessage).not.toHaveBeenCalled();
+    expect(h.assistant.whatTheMessageIs.mock.calls[0][2]).toMatchObject({ message: 'I met Mr Okonkwo on Friday.', fromAVoiceNote: { unsure: ['Mr Okonkwo'] } });
+    expect(sentToTheCheckIn(h)).toEqual(['I met Mr Okonkwo on Friday.']);
+    expect(h.said.join('\n')).not.toMatch(/I think you said/);
     expect(h.notes[0].wasUnsure).toBe(true);
   });
 
-  it('uses what was heard when they say yes', async () => {
-    const h = aPersonWith(heard);
+  it('a voice note that is a question goes to Ask, and nothing goes into the check-in', async () => {
+    const h = aPersonWith({ ok: true, text: 'Who is off on Friday?', unclear: [{ heard: 'Friday' }] });
+    h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'request', checkInId: null, stops: false }));
     await h.service.handle('org-1', voiceNote(), 'theirs');
-    await h.service.handle('org-1', h.message('yes', FROM, 'wamid.t1'), 'theirs');
-    expect(sentToTheCheckIn(h)).toEqual(['I met Mr Okonkwo on Friday.']);
-  });
-
-  it('uses what they type when they correct it, and never the misheard words', async () => {
-    const h = aPersonWith(heard);
-    await h.service.handle('org-1', voiceNote(), 'theirs');
-    await h.service.handle('org-1', h.message('I met Mr Okoro on Friday.', FROM, 'wamid.t2'), 'theirs');
-    expect(sentToTheCheckIn(h)).toEqual(['I met Mr Okoro on Friday.']);
-  });
-
-  it('asks them to type it when they say no, and writes nothing', async () => {
-    const h = aPersonWith(heard);
-    await h.service.handle('org-1', voiceNote(), 'theirs');
-    await h.service.handle('org-1', h.message('no', FROM, 'wamid.t3'), 'theirs');
-    expect(h.said[1]).toBe('Thank you. Please type what you meant, or send the voice note again.');
+    expect(h.assistant.respond).toHaveBeenCalledWith('org-1', 'person-1', 'Who is off on Friday?');
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('their next message is read on its own, and the voice note is not waiting for it', async () => {
+    const h = aPersonWith(heard);
+    await h.service.handle('org-1', voiceNote(), 'theirs');
+    await h.service.handle('org-1', h.message('I met Mr Okoro on Friday, not Okonkwo.', FROM, 'wamid.t2'), 'theirs');
+    expect(sentToTheCheckIn(h)).toEqual(['I met Mr Okonkwo on Friday.', 'I met Mr Okoro on Friday, not Okonkwo.']);
   });
 });
 

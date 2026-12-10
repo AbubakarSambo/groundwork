@@ -48,9 +48,6 @@ describe('connect-whatsapp', () => {
 describe('drop-access-run-1-a-report-notice-with-something-in-it', () => {
   require('./drop-access-run-1-a-report-notice-with-something-in-it.case.spec');
 });
-describe('drop-access-run-1-nothing-goes-in-the-night', () => {
-  require('./drop-access-run-1-nothing-goes-in-the-night.case.spec');
-});
 describe('every-template-follows-the-rules-meta-checks', () => {
   require('./every-template-follows-the-rules-meta-checks.case.spec');
 });

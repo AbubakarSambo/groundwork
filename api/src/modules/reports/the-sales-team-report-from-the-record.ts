@@ -2,7 +2,6 @@ import type { ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-dea
 import { aDayKey, aDayInWords, aDayWithItsWeekday } from './a-sales-report-read-from-the-deals';
 import { aPromiseSomebodyElseMade } from '../conversation/a-promise-somebody-else-made';
 import { aNumberPeopleCanRead } from '../board/an-aim-is-a-sentence-about-somebody';
-import { theOwedThingAskedPlainly } from '../conversation/each-owed-thing-asked-plainly';
 import { whatIDontKnowYet, type AGapOnRecord } from './what-i-dont-know-yet';
 
 /**
@@ -396,22 +395,6 @@ export function whatIsNotKnownYet(input: {
   return out;
 }
 
-/**
- * A question Groundwork asked and is still waiting on, only where it was asked in those very words and the answer did not
- * answer it ("I don't know", or no reply). "How are you making your number?" that Mercy answered on 13 October is not one.
- */
-export function wasAskedAndNotAnswered(question: string, turns: readonly { role: string; content: string }[]): boolean {
-  const q = question.toLowerCase().replace(/[“”"?.]/g, '').trim();
-  if (q.length < 8) return false;
-  for (let i = 0; i < turns.length; i += 1) {
-    if (String(turns[i].role).toUpperCase() === 'PERSON') continue;
-    if (!String(turns[i].content ?? '').toLowerCase().replace(/[“”"?]/g, '').includes(q)) continue;
-    const reply = turns.slice(i + 1).find((t) => String(t.role).toUpperCase() === 'PERSON');
-    if (!reply || /^\s*(?:i\s+)?(?:don['’]?t|do not) know\b|^\s*(?:not sure|no idea|skip|pass)\b/i.test(String(reply.content ?? ''))) return true;
-  }
-  return false;
-}
-
 /* ------------------------------------------------------------------------------------------------ T-12: how sure it is */
 
 /**
@@ -428,23 +411,20 @@ export function howSureGroundworkIs(won: readonly { name: string; paid: boolean;
 }
 
 /**
- * WHAT I DON'T KNOW YET, ON RELEASE 1'S SALES CHECK-IN (T-10, T-11): the questions Groundwork asked in those words and that were not
- * answered, the reader's own said to them as "you", then what the deals cannot tell yet; the same title listed once.
+ * WHAT I DON'T KNOW YET, ON RELEASE 1'S SALES CHECK-IN (T-10, T-11): the questions still open, the reader's own said to them as "you",
+ * then what the deals cannot tell yet; the same title listed once. Which questions are open is the settle's judgement (settleTheGaps:
+ * the model reads what was asked and what they said, and a gap is only something a check-in asked and did not get), the same rows the
+ * board reads, so the report never works it out again and the two never disagree (group H, 6 December 2026).
  */
 export function theOpenQuestionsThenTheDeals(
   gaps: readonly AGapOnRecord[],
-  turns: readonly { role: string; content: string; checkIn?: { participantId?: string | null } | null }[],
   readerPid: string | null,
   nameOf: (pid: string) => string | null,
   fromTheDeals: readonly SomethingNotKnownYet[],
   sessionNumber: number,
 ): SomethingNotKnownYet[] {
-  const asked = gaps.filter((g) => {
-    const q = theOwedThingAskedPlainly(String(g.what ?? ''));
-    return !!q && wasAskedAndNotAnswered(q, turns.filter((t) => t.checkIn?.participantId === g.participantId));
-  });
   const once = new Map<string, SomethingNotKnownYet>();
-  for (const x of [...whatIDontKnowYet([...asked], sessionNumber, (pid) => (readerPid && pid === readerPid ? 'you' : nameOf(pid))), ...fromTheDeals]) {
+  for (const x of [...whatIDontKnowYet([...gaps], sessionNumber, (pid) => (readerPid && pid === readerPid ? 'you' : nameOf(pid))), ...fromTheDeals]) {
     if (once.has(x.title)) continue;
     once.set(x.title, { ...x, says: x.says.replace(/ You could ask you yourself\./, '').replace(/\byou has\b/g, 'you have').replace(/\byou is\b/g, 'you are') });
   }

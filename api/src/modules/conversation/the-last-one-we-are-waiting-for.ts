@@ -9,6 +9,10 @@ import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
  * still to go were told they were the last. Now it is said only when at least one other person has finished and nobody else who is
  * still expected is left. Who is still expected: not the reader, not somebody who only manages the check-in, not somebody an admin has
  * not let in yet, not somebody whose account has gone, and not somebody who finished or declined this session.
+ *
+ * The rows read are the session's own, never the lead's set-up conversation (callers ask with `isSetup: false`): her set-up is stored as a
+ * finished session 1, so Fatuma, the only person on her check-in, was told "Everyone else has checked in. Yours is the last one." before her
+ * first Friday (Msingi round 5, R5-1).
  */
 export interface SomeoneInTheRound {
   id: string;

@@ -254,12 +254,15 @@ describe('Wairimu approves by replying', () => {
 /* ---------- on WhatsApp, during one of her own check-ins ---------- */
 
 describe('an approver\'s reply during a check-in is not taken into it', () => {
-  it('goes to Ask Groundwork, and the conversation stays there for her yes', async () => {
+  /* Changed (Halden quarter test, R46): her yes reaches Ask because Ask waits for it (the proposal it parked), not because the thread was put
+     in Ask, so she is no longer told to write "back". */
+  it('goes to Ask Groundwork, and her yes to what Ask says back is Ask\'s', async () => {
     const h = anInboundHarness({ open: [{ id: 'ci-1', label: 'the sales team' }], decisionWaiting: true });
-    h.assistant.respond.mockResolvedValue({ blocks: [{ type: 'text', body: "You are approving Amina's leave from Monday 5 October to Friday 9 October. Is that right?" }] });
+    h.assistant.respond.mockResolvedValue({ blocks: [{ type: 'text', body: "You are approving Amina's leave from Monday 5 October to Friday 9 October. Is that right?" }, { type: 'proposal', proposalId: 'pr-1', summary: "Approve Amina's leave" }] });
     await h.service.handle('org-1', h.message('approve'), 'ours');
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
-    expect(h.said).toEqual(["You are approving Amina's leave from Monday 5 October to Friday 9 October. Is that right?\n\nWrite \"back\" to return to your check-in."]);
+    /* That the check-in is still open is said once that day, after Ask's answer (a-check-in-still-open-is-said-once.spec.ts). */
+    expect(h.said).toEqual(["You are approving Amina's leave from Monday 5 October to Friday 9 October. Is that right?\n\nYour check-in for the sales team is still open. Reply here to carry on with it."]);
     await h.service.handle('org-1', h.message('yes'), 'ours');
     expect(h.assistant.respond).toHaveBeenLastCalledWith('org-1', 'person-1', 'yes');
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();

@@ -171,7 +171,8 @@ describe('My work, as each reader is served it', () => {
     const by = Object.fromEntries(page.performing.behaviours.map((b) => [b.key, b]));
     expect(by['keeping-promises']).toMatchObject({ verdict: 'Strength', happened: 'You kept 8 of 9 promises.', means: 'Doing what you said builds trust fast.', toImprove: null, basedOn: 'Your check-ins' });
     expect(by['planning-ahead']).toMatchObject({ verdict: 'Needs work', happened: '3 of your 5 open deals have no next step with a day.', means: 'Work without a booked next step stalls.', toImprove: 'Book the next step, with a day, before you finish each piece of work.', basedOn: 'Your deals today' });
-    expect(by['handling-blockers']).toMatchObject({ verdict: 'Needs work', happened: 'You raised 4 blockers and said what you had tried first on 1 of them. 3 of them are cleared now.', toImprove: 'Try one thing before you raise a blocker, and say what you tried.', basedOn: '4 blockers raised between 2 and 15 October' });
+    /* Saying nothing about what was tried is never held against anybody (Msingi round 8, R8-6): one of four is not yet a strength, and never "Needs work". */
+    expect(by['handling-blockers']).toMatchObject({ verdict: 'Not enough yet', happened: 'Not enough check-ins show this yet.', toImprove: null, basedOn: null });
     expect(by['working-on-the-right-things']).toMatchObject({ verdict: 'Needs work', happened: 'Westgate Deli has not answered since 2 October, and you are still following it up.', means: 'Time spent on the wrong work is taken from the right work.' });
     expect(by['backing-claims-with-proof']).toMatchObject({ verdict: 'Strength', happened: '3 of your 4 sales have proof.', means: 'Proof makes your work easy to trust.', basedOn: 'Your deals' });
     expect(by['helping-your-team']).toMatchObject({ verdict: 'Strength', happened: 'Joseph mentioned your help in 2 check-ins.', means: 'Helping teammates is what strong team players do.', basedOn: 'Joseph’s check-ins' });
@@ -237,7 +238,9 @@ describe('My work, as each reader is served it', () => {
     ]);
     /* A person's own report is private, always: none of its words, and Mercy's own words are not read for the lead. */
     expect(page.reports.items).toEqual([]);
-    expect(page.reports.private).toBe('Mercy’s own reports are Mercy’s alone, so they are not shown here.');
+    /* Changed 6 December (second review of round 8): no privacy note on a screen; the panel is marked private and not drawn. */
+    expect(page.reports.private).toBe(true);
+    expect(allText(page)).not.toMatch(/not shown/);
     expect(allText(page)).not.toContain('Greenfield signed the order today.');
     expect(c.reads).not.toContain('own-words:p-mercy');
     /* Only Mercy's work, never Kevin's, on Mercy's page. */

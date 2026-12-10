@@ -1,13 +1,16 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
-import { onceAcrossCopies, theDay } from '../prisma/once-across-copies';
+import { inThisRunsOrganisation, runEachJobAtEachOrganisationsHour } from '../../common/at-each-organisations-own-hour';
 import { LeaveBoardService } from './the-leave-board.service';
 import { SpendingService } from './the-spending.service';
 import { TimeSheetsService } from './the-time-sheets.service';
 import { WORKFLOWS_ROW, workflowsFrom } from './the-approval-steps';
 import { ARequestToldOnWhatsApp } from './a-request-told-on-whatsapp.service';
 import type { AWaitingRequest } from './a-request-in-words';
+
+/** The hour, where each organisation is, that requests which waited too long are passed on: the hour it always had in Lagos (06:00 UTC). */
+export const PASSED_ON_AT = '07:00';
 
 /**
  * ONCE A DAY, A REQUEST THAT WAITS TOO LONG IS PASSED ON (decision 85, build step 4; see
@@ -28,20 +31,24 @@ export class ARequestWaitsTooLongCron {
     @Optional() private readonly told?: ARequestToldOnWhatsApp,
   ) {}
 
-  /* 06:00 UTC, before the approvers' morning message (07:30 Lagos, 06:30 UTC): passed on after it, the morning message said "one request" and this told the same person "172 requests" half an hour later (B-121). */
-  @Cron('0 6 * * *', { timeZone: 'UTC' })
+  /* At seven in the morning where each organisation is, by the one way a morning job runs (common/at-each-organisations-own-hour.ts), once
+     that day for each organisation across every copy of the API: before the approvers' morning at half past seven, so it never says "one
+     request" and this then tells the same person "172 requests" (B-121). */
+  @Cron('*/5 * * * *', { timeZone: 'UTC' })
   async passOnTheRequestsThatWaitTooLong(today = new Date()): Promise<{ passedOn: number }> {
     let passedOn = 0;
-    await onceAcrossCopies(this.prisma, 'pass-on-the-requests-that-wait-too-long', theDay(today), async () => {
-      ({ passedOn } = await this.passOnNow(today));
-    });
+    const rows: { organizationId: string }[] = await Promise.resolve(this.prisma.organizationSuite.findMany({ where: { suite: WORKFLOWS_ROW }, select: { organizationId: true } })).catch(() => []);
+    await runEachJobAtEachOrganisationsHour(this.prisma, [{
+      name: 'pass-on-the-requests-that-wait-too-long', at: PASSED_ON_AT,
+      run: async () => { passedOn += (await this.passOnNow(today)).passedOn; },
+    }], today, rows.map((r) => r.organizationId)).catch((err: any) => this.logger.warn(`Could not pass on the requests that waited too long: ${err?.message ?? err}`));
     if (passedOn) this.logger.log(`Passed on ${passedOn} ${passedOn === 1 ? 'request' : 'requests'} that waited too long for an answer.`);
     return { passedOn };
   }
 
   /** The work itself, without the once-a-day claim, for the spec. */
   async passOnNow(today = new Date()): Promise<{ passedOn: number }> {
-    const rows = await this.prisma.organizationSuite.findMany({ where: { suite: WORKFLOWS_ROW }, select: { organizationId: true, answers: true } });
+    const rows = await this.prisma.organizationSuite.findMany({ where: { suite: WORKFLOWS_ROW, ...inThisRunsOrganisation() }, select: { organizationId: true, answers: true } });
     let passedOn = 0;
     for (const row of rows) {
       const w = workflowsFrom(row.answers);

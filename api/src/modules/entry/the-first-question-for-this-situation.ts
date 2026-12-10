@@ -249,6 +249,11 @@ export function theSetupPackFor(
     `THE FIRST THING TO ASK, once your first reply has said back what you understood and they have answered it, is this, or a close version of it in your own words, unless what they have said already answers it:`,
     `  "${ask}"`,
     '',
+    /* AN ANSWER SHE ALREADY GAVE IS NOT ASKED AGAIN IN GENERAL WORDS (Halden quarter test, R69). A lead wrote "I need to know where the cash
+       book doesn't match the bank statement", agreed when it was said back, and was then offered "what moved this week, what changed, what
+       is in the way": the general version read out word for word over what she had just said. */
+    `When what they have already said tells you what they need to know or hear, this is answered. Say back what you will do or ask, built from their own words and their kind of work, and never read out the general version above over it.`,
+    '',
     `Keep asking around it until you have: ${q.until}.`,
     '',
     `Then move on to the rest of setup in the usual order. Do not re-ask any part of this later, and do not ask a generic version of it first as a warm-up.`,

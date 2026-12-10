@@ -83,6 +83,23 @@ function aPromiseSaid(p: APromise, w: Who): string {
 }
 
 /** The record's parts, each only where the record holds something for it. */
+/**
+ * WHAT WOULD CHANGE THEIR CHECK-INS, ONLY THE PART THAT FELL SHORT (browser test, 21 October 2026: borrowers on time five weeks running were
+ * told to check in on time; Msingi round 3: Tobi, who named the item in three of four but was on time in one, read "Naming the item, what
+ * changed and the day, every time, would change this."). On time is read against the check-ins they did.
+ */
+function whatWouldChangeTheirCheckIns(s: ThePersonsRecord['summary']): string | null {
+  if (s.checkInsDue < 3) return null;
+  const missed = s.checkInsDone / s.checkInsDue < 0.8;
+  const late = !!s.checkInsDone && s.checkInsOnTime / s.checkInsDone < 0.7;
+  const vague = (s.checkInsDone ? s.checkInsSpecific / s.checkInsDone : 0) < 0.7;
+  if (vague && !missed && !late) return 'Naming the item, what changed and the day, every time, would change this.';
+  const doing = [missed && 'checking in every time', late && 'checking in on the day each check-in opens', vague && 'naming the item, what changed and the day'].filter((x): x is string => !!x);
+  if (!doing.length) return null;
+  const said = doing.length > 1 ? `${doing.slice(0, -1).join(', ')} and ${doing[doing.length - 1]}` : doing[0];
+  return `${cap(said)} would change this.`;
+}
+
 export function theRecordInWords(r: ThePersonsRecord, coaching: readonly ACoaching[], who: { self: boolean; firstName: string }, checkInName: string): TheRecordInWords {
   const w: Who = { self: who.self, first: who.firstName || 'This person' };
   const s = r.summary;
@@ -168,22 +185,22 @@ export function theRecordInWords(r: ThePersonsRecord, coaching: readonly ACoachi
     });
   }
 
-  /* Blockers. */
+  /*
+   * Blockers: what held them up, and what they said they tried, in their own words. No judgement of whether they tried "first": what is said
+   * about how a person works is layer 2's (patterns-across-the-assessments.ts), and silence about what was tried is never a finding there
+   * (Msingi round 8, R8-6: "Imani raised two blockers and said what had been tried first on none of them", of a woman waiting on a colleague's
+   * count file).
+   */
   if (r.blockers.length) {
-    const tried = s.blockersTriedFirst;
     parts.push({
       key: 'blockers',
       heading: 'Blockers',
-      says: r.blockers.length === 1
-        ? `${You(w)} raised one blocker, and ${tried ? 'said' : 'did not say'} what ${w.self ? 'you had' : 'had been'} tried first.`
-        : `${You(w)} raised ${plural(r.blockers.length, 'blocker')} and said what ${w.self ? 'you had' : 'had been'} tried first on ${tried === r.blockers.length ? 'all of them' : `${inWords(tried)} of them`}.`,
-      toChange: r.blockers.length >= 2 && tried / r.blockers.length < 0.5 ? `Trying one thing before raising a blocker, and saying what was tried, would change this.` : null,
+      says: `${You(w)} raised ${plural(r.blockers.length, 'blocker')}.`,
+      toChange: null,
       evidence: r.blockers.map((b) => {
         const waiting = `On ${b.on} ${you(w)} raised a blocker, waiting ${/^to\b/i.test(b.what) ? '' : 'for '}${lowerFirst(b.what.replace(/[.\s]+$/, ''))}`;
-        /* What they tried, said on another day, is said with its own day (final check, item 18): before it was raised, or after. */
-        if (b.triedFirst && b.tried && b.triedOn) return `${waiting}, and on ${b.triedOn} ${you(w)} had already said what was tried, ${quote(b.tried)}.`;
-        if (!b.triedFirst && b.tried && b.triedOn) return `${waiting}, and did not say what ${w.self ? 'you had' : 'had been'} tried first. On ${b.triedOn} ${you(w)} said what was tried after that, ${quote(b.tried)}.`;
-        return `${waiting}, ${b.triedFirst ? (b.tried ? `and said what had been tried, ${quote(b.tried)}` : 'and said what had been tried') : `and did not say what ${w.self ? 'you had' : 'had been'} tried first`}.`;
+        /* Not dated: what they tried may have been said on another day than the blocker ("I did follow up yesterday", said two days later). */
+        return b.tried ? `${waiting}. ${You(w)} said what was tried on it, ${quote(b.tried)}.` : `${waiting}.`;
       }),
     });
   }
@@ -194,8 +211,7 @@ export function theRecordInWords(r: ThePersonsRecord, coaching: readonly ACoachi
       key: 'check-ins',
       heading: `${Your(w)} check-ins`,
       says: theCheckInsSaid(You(w), { done: s.checkInsDone, due: s.checkInsDue, onTime: s.checkInsOnTime, specific: s.checkInsSpecific }, { say: inWords }),
-      toChange: s.checkInsDue >= 3 && (s.checkInsDone / s.checkInsDue < 0.8 || s.checkInsOnTime / s.checkInsDue < 0.7 || (s.checkInsDone ? s.checkInsSpecific / s.checkInsDone : 0) < 0.7)
-        ? 'Naming the item, what changed and the day, every time, would change this.' : null,
+      toChange: whatWouldChangeTheirCheckIns(s),
       evidence: r.checkIns.filter((c) => !c.done || !c.onTime || !c.specific).map((c) => `${c.on ? `On ${c.on}` : `In session ${c.sessionNumber}`}, ${!c.done ? 'the check-in was not done' : !c.onTime ? 'the check-in was done after the day it opened' : 'the check-in did not name the item, what changed and the day'}.`),
     });
   }

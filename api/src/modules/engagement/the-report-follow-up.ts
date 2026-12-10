@@ -7,6 +7,7 @@ import { hasBeenToldOnce, nowToldOnce, isAlreadyHeld } from './a-message-sent-on
 import { theNextCheckInFor, theSuggestionSaid } from './the-next-check-in-from-what-happened';
 import { aSubjectThatFits } from './the-first-insight';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * THE FOLLOW-UP AFTER A REPORT (decision 109; spec sections 11 and 36, journey 6).
@@ -90,7 +91,7 @@ export async function sendTheReportFollowUps(
   let release: Date;
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const reports: any[] = await everyRowAPageAtATime((page: any) => prisma.report.findMany({
-    where: { releasedAt: { gte: release, lte: new Date(now.getTime() - A_WEEK * DAY) }, ground: { status: { notIn: TERMINAL } } },
+    where: { releasedAt: { gte: release, lte: new Date(now.getTime() - A_WEEK * DAY) }, ground: { status: { notIn: TERMINAL }, ...inThisRunsOrganisation() } },
     select: { groundId: true, releasedAt: true, releasedSessions: true, ground: { select: { label: true, scenario: true, initiatorId: true, organizationId: true, initiator: { select: { email: true, firstName: true, deletedAt: true, isActive: true } } } } },
     orderBy: { releasedAt: 'asc' },
     ...page,

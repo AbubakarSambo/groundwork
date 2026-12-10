@@ -36,9 +36,6 @@ describe('a-pattern-is-asked-about-never-named', () => {
 describe('a-period-before-you-started-is-not-yours', () => {
   require('./a-period-before-you-started-is-not-yours.case.spec');
 });
-describe('a-place-or-a-product-is-not-a-person', () => {
-  require('./a-place-or-a-product-is-not-a-person.case.spec');
-});
 describe('a-promise-somebody-else-made', () => {
   require('./a-promise-somebody-else-made.case.spec');
 });

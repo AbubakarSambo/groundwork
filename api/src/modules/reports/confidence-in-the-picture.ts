@@ -172,3 +172,44 @@ export const THE_FIVE_READINGS: readonly string[] = ['coverage', 'delivery', 'ev
 export function theFiveReadings(dims: Record<string, string> | null | undefined): [string, string][] {
   return Object.entries(dims ?? {}).filter(([dim]) => THE_FIVE_READINGS.includes(dim));
 }
+
+/**
+ * EACH READING, SAID AS A SENTENCE ABOUT THE CHECK-IN IT CAME FROM (Msingi round 7, group C). It read "No next step with a date on it
+ * (session 2)": a clipped phrase with the product's word for a check-in in brackets. The subject is the record, never the person.
+ */
+const EACH_READING_SAID: Record<string, Record<string, string>> = {
+  vague: {
+    coverage: 'parts of the work were not described yet',
+    delivery: 'it was not clear what was actually finished',
+    evidence: 'nothing that was said could be checked against anything',
+    commitment: 'no next step was given a date',
+    enablement: 'what is needed from other people was not named',
+  },
+  directional: {
+    coverage: 'the shape of the work was given, but not the detail',
+    delivery: 'progress was described, but not what was finished',
+    evidence: 'some of what was said could be checked, and most could not',
+    commitment: 'next steps were named, but with no dates yet',
+    enablement: 'what is needed from other people was hinted at, but not named',
+  },
+  managed: {
+    coverage: 'the work was described across the board',
+    delivery: 'it was clear what was finished',
+    evidence: 'most of what was said can be checked',
+    commitment: 'next steps were named, some of them with dates',
+    enablement: 'it was clear what is needed from other people',
+  },
+  specific: {
+    coverage: 'every part of the work was accounted for',
+    delivery: 'it was precise about what was finished and when',
+    evidence: 'all of what was said can be checked',
+    commitment: 'next steps were named with dates',
+    enablement: 'what is needed from other people was named and dated',
+  },
+};
+
+/** "In check-in 2, no next step was given a date." */
+export function aReadingInItsCheckIn(dim: string, level: string, checkIn: number): string {
+  const said = EACH_READING_SAID[level]?.[dim];
+  return said ? `In check-in ${checkIn}, ${said}.` : `In check-in ${checkIn}, what was said about ${dim} was ${level}.`;
+}

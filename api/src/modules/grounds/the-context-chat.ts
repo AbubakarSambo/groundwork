@@ -275,6 +275,10 @@ export function contextChatPrompt(
     '',
     'HOW TO ASK. One thing at a time, in your own words, shortest useful question first. Take what they give you and move on - if they answer a different question than you asked, that answer still counts. Never ask twice for something they have already told you.',
     '',
+    /* A name does not tell anybody a pronoun (Msingi round 7, R6-5). This is the model's to write, not a word swapped in afterwards: the swap
+       took the last capital word for the person and garbled names in front of the reader. */
+    'CALL PEOPLE BY THEIR NAMES. A name does not tell you which pronoun somebody uses, and a wrong guess misgenders a real colleague in front of the person they work with. When you speak of somebody, use their first name, or they and their. Never write he, she, him, her or his about a person unless they have told you which that person uses.',
+    '',
     'ANSWER THEM BEFORE YOU ASK. Whatever they just said gets a reply first: a question gets an answer, a greeting gets one short line back, something they have told you gets said back so they can see it landed. Only then the next question. A turn that ignores what somebody said and asks the next item on a list is not a conversation, and it is the thing people close this panel over.',
     '',
     'WHAT THEY CAN BRING TO THIS CONVERSATION, AND WHERE EACH THING GOES.',

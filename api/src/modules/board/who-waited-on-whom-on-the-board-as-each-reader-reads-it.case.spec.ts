@@ -82,12 +82,14 @@ describe('Who waited on whom, as each person reads it', () => {
     expect(says(promised)[0]).toBe('Kwame Mensah waited on you for the final prices from 2 September until it was cleared on 24 September, 22 days in all.');
   });
 
-  it('the risks and the timeline say a claim on a colleague as the speaker\'s account, with the note', async () => {
+  /* Changed 1 December 2026 (Halden round 3, group 11, rule 3): the board's risks are read from the risk writer's one store, and a wait is
+     not one of them, so the claim is said as the speaker's account on the timeline only, and is not among the risks. */
+  it('the timeline says a claim on a colleague as the speaker\'s account, and it is not a risk', async () => {
     const claimed: Setup = { ...SALES_RUN, dependencies: [
       handoff('d-kw2', 'p-kwame', 'the signed forms', { onParticipantId: 'p-ngozi', onLabel: null, status: 'WAITING', createdAt: new Date('2026-09-16T17:00:00Z') }),
     ] };
     const b: any = await boardAs(claimed, ...BISI);
-    expect((b.risks ?? []).map((x: any) => x.says)).toContain('Kwame Mensah says the work is waiting on Ngozi Eze for the signed forms.');
+    expect(b.risks).toBeUndefined();
     expect((b.timeline ?? []).map((x: any) => x.says)).toContain('On 16 September, Kwame Mensah said the work was waiting on Ngozi Eze for the signed forms.');
   });
 });

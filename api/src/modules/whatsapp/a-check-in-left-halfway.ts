@@ -69,11 +69,10 @@ export function closesInHalfAnHourSaying(label: string, simplerWords?: boolean |
   return `Your check-in for "${label}" closes in 30 minutes if nothing else is said. Add anything you still want on the record now.`;
 }
 
-export type WhyTheClockClosedIt = 'quiet' | 'age';
-export function closedByTheClockSaying(label: string, simplerWords?: boolean | null, why: WhyTheClockClosedIt = 'quiet'): string {
-  const because = why === 'age' ? 'it has been open for two days' : 'nothing was said for twelve hours';
-  if (simplerWords) return `Your check-in for "${label}" has closed, because ${because}. Everything you said is saved.`;
-  return `Your check-in for "${label}" has closed, because ${because}. Everything you said is kept on the record.`;
+/* The clock closes a check-in for one reason only: twelve hours of quiet. Its age never closes it (R5-11). */
+export function closedByTheClockSaying(label: string, simplerWords?: boolean | null): string {
+  if (simplerWords) return `Your check-in for "${label}" has closed, because nothing was said for twelve hours. Everything you said is saved.`;
+  return `Your check-in for "${label}" has closed, because nothing was said for twelve hours. Everything you said is kept on the record.`;
 }
 
 type Sender = { sendFor: (org: string, phone: string, text: string, context: { checkInId?: string; kind?: string; params?: string[] }) => Promise<{ sent: boolean }> };
@@ -143,14 +142,14 @@ export async function warnTheirPhone(prisma: any, whatsapp: Sender, checkInId: s
 }
 
 /**
- * Closed by the clock: say so, with the true reason, before the report follows. Said once: if a message about this
+ * Closed by the clock: say so, with the true reason (twelve hours of quiet), before the report follows. Said once: if a message about this
  * close was ever recorded (sent or not), nothing more goes, so a close that fails and is tried again does not
  * message the person twice. There is no leave check here: it answers a session they had open.
  */
-export async function tellThemTheClockClosedIt(prisma: any, whatsapp: Sender, checkInId: string, why: WhyTheClockClosedIt = 'quiet'): Promise<boolean> {
+export async function tellThemTheClockClosedIt(prisma: any, whatsapp: Sender, checkInId: string): Promise<boolean> {
   const already = await prisma.whatsAppSend?.findFirst?.({ where: { checkInId, kind: { startsWith: CLOSED_BY_THE_CLOCK } }, select: { id: true } })?.catch?.(() => null);
   if (already) return false;
   const to = await theirPhoneForThisSession(prisma, checkInId);
   if (!to) return false;
-  return (await whatsapp.sendFor(to.organizationId, to.phone, closedByTheClockSaying(to.label, to.simplerWords, why), { checkInId, kind: CLOSED_BY_THE_CLOCK })).sent;
+  return (await whatsapp.sendFor(to.organizationId, to.phone, closedByTheClockSaying(to.label, to.simplerWords), { checkInId, kind: CLOSED_BY_THE_CLOCK })).sent;
 }

@@ -70,8 +70,8 @@ function theSalesCheckIn(over: { switchOn?: boolean; brief?: string } = {}) {
     { id: 'd-payment', fileName: 'mpesa.png', mimeType: 'image/png', createdAt: at('12'), visibility: 'OPEN', participantId: 'p-kevin', uploaderNote: null, isConversation: false, assessment: null },
   ];
   const evidence = [
-    { id: 'e-order', groundId: 'g-sales', documentId: 'd-order', participantId: 'p-mercy', workItemId: 'w-greenfield', itemName: 'Greenfield Hardware', readAs: 'A signed order', countsAsProof: true, shows: '25 units, signed 13 October.', createdAt: at('16') },
-    { id: 'e-payment', groundId: 'g-sales', documentId: 'd-payment', participantId: 'p-kevin', workItemId: 'w-kilele', itemName: 'Kilele Supplies', readAs: 'A payment', countsAsProof: true, shows: 'KES 180,000, 12 October.', createdAt: at('12') },
+    { id: 'e-order', groundId: 'g-sales', documentId: 'd-order', participantId: 'p-mercy', workItemId: 'w-greenfield', itemName: 'Greenfield Hardware', readAs: 'A signed order', countsAs: 'A signed order', countsAsProof: true, shows: '25 units, signed 13 October.', createdAt: at('16') },
+    { id: 'e-payment', groundId: 'g-sales', documentId: 'd-payment', participantId: 'p-kevin', workItemId: 'w-kilele', itemName: 'Kilele Supplies', readAs: 'A payment', countsAs: 'A payment', countsAsProof: true, shows: 'KES 180,000, 12 October.', createdAt: at('12') },
   ];
   const proposals = [
     { id: 'pp-1', kind: 'RULE', says: 'Discounts above 5% need Grace’s yes.', fromThePlan: 'Any discount over 5% comes to me.', fromDocument: 'Q4 plan.pdf', createdAt: at('14'), status: 'PENDING' },

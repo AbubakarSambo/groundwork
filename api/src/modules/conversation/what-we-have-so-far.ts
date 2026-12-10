@@ -23,6 +23,7 @@
  * state records what was said and what is missing from it, and that is all. The reading of it is
  * the conversation's job and the report's job.
  */
+import { ENOUGH_TIMES_TO_ASK, timesAsked } from './the-field-this-answer-is-missing';
 
 /** What kind of thing somebody said. The type decides what the claim needs to be checkable. */
 export type ClaimKind = 'FACT' | 'TARGET' | 'PLAN' | 'OPINION';
@@ -83,7 +84,11 @@ export interface WhatWeHave {
    */
   filled?: string[];
   cannotSay?: string[];
-  /* One entry per time a field was put to them, so the same one is never asked three times. */
+  /*
+   * One entry per time a thing was put to them: a field's id, or a hole's key (Gap.key). Keyed on
+   * the thing, never on the words, and read across their sessions, so the same thing is never asked
+   * three times however it is worded and whichever session it comes up in. See timesAsked.
+   */
   askedFields?: string[];
   claims: Claim[];
   contradictions: Contradiction[];
@@ -112,6 +117,11 @@ export type GapKind =
 
 export interface Gap {
   kind: GapKind;
+  /**
+   * The thing this hole is about, kept across sessions: the kind, and the claim with the session it
+   * was said in (claim ids are only stable within a session). What `askedFields` counts.
+   */
+  key: string;
   /** The claim it is about, or null where it is about the conversation as a whole. */
   claimId: string | null;
   /** Their own words, so whatever asks about it can quote them rather than paraphrase. */
@@ -146,7 +156,7 @@ const shorten = (t: string, n = 80) => (t.length <= n ? t : `${t.slice(0, n - 1)
  * this is the only place a requirement is ever decided.
  */
 export function whatIsMissing(state: WhatWeHave): Gap[] {
-  const out: Gap[] = [];
+  const out: Omit<Gap, 'key'>[] = [];
 
   for (const c of state.claims) {
     if (c.kind === 'TARGET') {
@@ -199,7 +209,74 @@ export function whatIsMissing(state: WhatWeHave): Gap[] {
     });
   }
 
-  return out.sort((a, b) => WORST_FIRST.indexOf(a.kind) - WORST_FIRST.indexOf(b.kind));
+  /*
+   * AND NOTHING IS ASKED A THIRD TIME. Msingi Foods, round 2 (M16): Lerato was asked which depots she
+   * covers three times, because the hole "nobody has said what this person does" had no count and
+   * came back every turn the read had not filled it in. A hole put to them twice is let go, like a
+   * field: the honest reading is that they are not going to answer it.
+   */
+  const sessionOf = (claimId: string | null) => state.claims.find((c) => c.id === claimId)?.session ?? '';
+  return out
+    .map((g) => ({ ...g, key: g.claimId ? `hole:${g.kind}:${sessionOf(g.claimId)}:${g.claimId}` : `hole:${g.kind}` }))
+    .filter((g) => timesAsked(state.askedFields, g.key) < ENOUGH_TIMES_TO_ASK)
+    .sort((a, b) => WORST_FIRST.indexOf(a.kind) - WORST_FIRST.indexOf(b.kind));
+}
+
+/**
+ * WHAT THE RECORD HOLDS FOR THIS PERSON IN THIS CHECK-IN, ACROSS EVERY SESSION.
+ *
+ * Msingi Foods, round 2 (M16, and M23 in round 3): Lerato said in her first session that she covers
+ * Kisumu and Nakuru, and was asked which depots she covers again in the next sessions, and never for
+ * the count sheet. The notes are kept on each session's row, and every session started from nothing:
+ * who she is, the fields she had given, the subjects she had covered and the count of what had been
+ * asked were all forgotten the day a new session opened. So the turn plan asked again for what the
+ * record already held, and the count of asks started again at nought.
+ *
+ * This is the one view the turn plan decides from. Each session's row still holds only what was
+ * established in that session; this puts the earlier ones under it:
+ *   - who they are, from any session, or from what they said about themselves on their own row;
+ *   - every field given, and every field they said they cannot give (a value given later wins);
+ *   - every subject covered, every challenge put, every steer they gave;
+ *   - every ask, so the limit of two holds across sessions.
+ * The claims and their holes stay this session's: a claim is pushed in the conversation it was made
+ * in, and a hole is keyed with its session so two sessions' claims never share a count.
+ *
+ * Nothing here is matched by words. What they gave was read by the model when they said it (the
+ * fills, the covered subjects, who they are); this only remembers it.
+ */
+export function acrossTheirSessions(
+  earlier: (WhatWeHave | null | undefined)[],
+  now: WhatWeHave | null | undefined,
+  inTheirOwnWords?: { role?: string | null; organisation?: string | null } | null,
+): WhatWeHave {
+  const here = now ?? nothingYet();
+  const all = [...earlier.filter((x): x is WhatWeHave => !!x), here];
+  const union = (pick: (n: WhatWeHave) => string[] | undefined) => {
+    const out = Array.from(new Set(all.flatMap((n) => pick(n) ?? [])));
+    return out.length ? out : undefined;
+  };
+  const filled = union((n) => n.filled);
+  const given = new Set(filled ?? []);
+  const cannotSay = union((n) => n.cannotSay)?.filter((id) => !given.has(id));
+  const askedFields = all.flatMap((n) => n.askedFields ?? []);
+  let who: WhatWeHave['who'] = undefined;
+  const fromTheirRow = { role: inTheirOwnWords?.role?.trim() || null, organisation: inTheirOwnWords?.organisation?.trim() || null };
+  for (const w of [fromTheirRow, ...all.map((n) => n.who)]) {
+    if (!w) continue;
+    const kept = Object.fromEntries(Object.entries(w).filter(([, v]) => typeof v === 'string' && v.trim()));
+    if (Object.keys(kept).length) who = { ...(who ?? {}), ...kept };
+  }
+  return {
+    ...here,
+    asked: union((n) => n.asked),
+    challenged: union((n) => n.challenged),
+    covered: union((n) => n.covered),
+    filled,
+    cannotSay: cannotSay?.length ? cannotSay : undefined,
+    askedFields: askedFields.length ? askedFields : undefined,
+    answers: all.reduce((sum, n) => sum + (n.answers ?? 0), 0),
+    ...(who ? { who } : {}),
+  };
 }
 
 /** The one worth raising next, or null where there is nothing missing that matters. */
@@ -275,7 +352,8 @@ const HOW_TO_RAISE: Record<GapKind, (g: Gap) => string> = {
   'number-has-no-baseline': (g) =>
     `They have given a change with no starting point: ${g.because}. Ask what it is now. A change nobody can measure from is not a target, and at the end of this it will not be claimable.`,
   'nobody-said-who-they-are': () =>
-    'Nobody has said what this person does. Everything else they tell you has to be read against it, so ask in one short question, before anything else.',
+    /* Not "before anything else": that put this hole ahead of the claim in front of the turn, and Lerato was asked which depots she covers when the count sheet was the thing to ask for (M16). */
+    'Nobody has said what this person does. Everything else they tell you has to be read against it, so ask in one short question, once you have asked about what they just told you.',
   'plan-has-no-owner': (g) =>
     `They have described something being done with nobody named as doing it: ${g.because}. Ask who.`,
   'plan-has-no-date': (g) =>
@@ -294,16 +372,18 @@ const HOW_TO_RAISE: Record<GapKind, (g: Gap) => string> = {
  * It never overrides what somebody just said: the rule below says answer them first. It decides
  * what to ASK, not what to ignore.
  */
-export function whatToAskAbout(state: WhatWeHave | null | undefined): string {
-  if (!state) return '';
+/** The words for the turn, and the hole they put to them so the note can count the ask. */
+export function theHoleToAskAbout(state: WhatWeHave | null | undefined): { text: string; gap: Gap } | null {
+  if (!state) return null;
   const gap = theGapWorthRaising(state);
-  if (!gap) return '';
+  if (!gap) return null;
   const quoted = gap.about ? ` Their words for it: "${gap.about}".` : '';
-  return [
+  const text = [
     'THE MOST USEFUL THING MISSING FROM WHAT THEY HAVE SAID:',
     `${HOW_TO_RAISE[gap.kind](gap)}${quoted}`,
     '',
     'Answer whatever they just said first. Then this, unless they have raised something that matters more - in which case follow that and this will still be here next turn.',
     'Ask it as one question. Do not stack it with anything else.',
   ].join('\n');
+  return { text, gap };
 }

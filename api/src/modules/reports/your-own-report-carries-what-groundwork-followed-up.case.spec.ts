@@ -29,9 +29,10 @@ describe('with the direct morning on', () => {
     expect(said.evidence).toEqual(['On Monday 19 October you said “FN-006 for Baraka Hardware has been paid.” Nothing on file shows it yet.']);
     const promises = r.yourRecord.parts.find((p: any) => p.heading === 'Promises');
     expect(promises.evidence).toContain('You promised “I\'ll follow up with Mr. Baraka.” for Monday 19 October, and nothing you have said since shows it done.');
+    /* Coached once her claims with nothing on file were a pattern, after this check-in (round 3, group 14), so nothing since shows a change yet. */
     expect(r.yourRecord.coaching[0]).toEqual({
-      said: 'After your check-in on Monday 12 October, Groundwork told you “Add the photo, slip or link when you say something is done. For FN-009, that would be the payment slip, the bank statement or the M-Pesa message.”',
-      since: 'Backing what you say with proof has stayed the same since then.',
+      said: 'After your check-in on Monday 19 October, Groundwork told you “Add the photo, slip or link when you say something is done. For FN-006, that would be the payment slip, the bank statement or the M-Pesa message.”',
+      since: 'No check-in since then shows whether it has changed yet.',
     });
   });
 

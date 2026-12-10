@@ -14,9 +14,9 @@ import { whatTheMoneyIsFor } from '../suites/a-request-in-words';
  *   - Up to two of a kind are each said. Three or more are said once, with the count.
  */
 
-export interface WaitingLeave { name: string; startsOn: string; endsOn: string; mayDecide: boolean }
-export interface WaitingHours { name: string; minutes: Record<string, number>; total: number; approved: boolean; mayApprove: boolean; days: string[]; weekOf: string }
-export interface WaitingSpend { firstName: string; amount: number; what: string; mayDecide: boolean }
+export interface WaitingLeave { id?: string; name: string; startsOn: string; endsOn: string; mayDecide: boolean }
+export interface WaitingHours { personId?: string; name: string; minutes: Record<string, number>; total: number; approved: boolean; mayApprove: boolean; days: string[]; weekOf: string }
+export interface WaitingSpend { id?: string; firstName: string; amount: number; what: string; mayDecide: boolean }
 
 const first = (full: string) => full.trim().split(/\s+/)[0];
 const MANY = 3;
@@ -38,10 +38,10 @@ export function waitingForYouToApprove(
 
   const leave = (input.leave ?? []).filter((l) => l.mayDecide);
   if (leave.length >= MANY) {
-    out.push({ ...base, key: 'approve-leave', title: `${leave.length} leave requests are waiting for you to approve.`, detail: null, action: { label: 'Look at them', to: '/suite/queue?suite=leave' } });
+    out.push({ ...base, key: 'approve-leave', title: `${leave.length} leave requests are waiting for you to approve.`, detail: null, about: leave.filter((l) => l.id).map((l) => `leave:${l.id}`), action: { label: 'Look at them', to: '/suite/queue?suite=leave' } });
   } else {
     leave.forEach((l, i) => out.push({
-      ...base, key: `approve-leave-${i}`,
+      ...base, key: `approve-leave-${i}`, about: l.id ? [`leave:${l.id}`] : [],
       title: `${first(l.name)} asked for leave ${l.startsOn === l.endsOn ? `on ${saidAsADay(l.startsOn)}` : `from ${saidAsADay(l.startsOn)} to ${saidAsADay(l.endsOn)}`}.`,
       detail: WAITING, action: { label: 'Look at it', to: '/suite/queue?suite=leave' },
     }));
@@ -49,13 +49,13 @@ export function waitingForYouToApprove(
 
   const hours = (input.hours ?? []).filter((h) => h.mayApprove && !h.approved && h.total > 0);
   if (hours.length >= MANY) {
-    out.push({ ...base, key: 'approve-hours', title: `Hours from ${hours.length} people are waiting for you to approve.`, detail: null, action: { label: 'Look at them', to: '/suite/time' } });
+    out.push({ ...base, key: 'approve-hours', title: `Hours from ${hours.length} people are waiting for you to approve.`, detail: null, about: hours.filter((h) => h.personId).map((h) => `hours:${h.personId}|${h.weekOf}`), action: { label: 'Look at them', to: '/suite/time' } });
   } else {
     hours.forEach((h, i) => {
       const clients = Object.entries(h.minutes).filter(([, m]) => m > 0).map(([c]) => c);
       const when = h.days.length === 1 ? saidAsADay(h.days[0]) : `the week of ${saidAsADay(h.weekOf)}`;
       out.push({
-        ...base, key: `approve-hours-${i}`,
+        ...base, key: `approve-hours-${i}`, about: h.personId ? [`hours:${h.personId}|${h.weekOf}`] : [],
         title: `${first(h.name)} sent ${hoursSaid(h.total)}${clients.length ? ` on ${listed(clients)}` : ''} for ${when}.`,
         detail: 'They are waiting for you to approve.', action: { label: 'Look at them', to: '/suite/time' },
       });
@@ -64,10 +64,10 @@ export function waitingForYouToApprove(
 
   const spend = (input.spend ?? []).filter((s) => s.mayDecide);
   if (spend.length >= MANY) {
-    out.push({ ...base, key: 'approve-spend', title: `${spend.length} requests to spend are waiting for you to approve.`, detail: null, action: { label: 'Look at them', to: '/suite/queue?suite=spend' } });
+    out.push({ ...base, key: 'approve-spend', title: `${spend.length} requests to spend are waiting for you to approve.`, detail: null, about: spend.filter((x) => x.id).map((x) => `spend:${x.id}`), action: { label: 'Look at them', to: '/suite/queue?suite=spend' } });
   } else {
     spend.forEach((s, i) => out.push({
-      ...base, key: `approve-spend-${i}`,
+      ...base, key: `approve-spend-${i}`, about: s.id ? [`spend:${s.id}`] : [],
       title: `${s.firstName} asked to spend ${amountSaid(s.amount, input.currency ?? null)} on ${whatTheMoneyIsFor(s.what)}.`,
       detail: WAITING, action: { label: 'Look at it', to: '/suite/queue?suite=spend' },
     }));

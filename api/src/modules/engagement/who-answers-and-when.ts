@@ -1,3 +1,4 @@
+import { withWhatEachPersonSent } from '../board/did-they-say-anything';
 import { A_SESSION_OF_THEIRS } from '../grounds/the-sessions-done';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { workingDaysOf } from '../grounds/which-days-this-team-works';
@@ -43,6 +44,8 @@ export interface ASessionOnRecord {
   closedReason?: string | null;
   /** Their first answer in it (one is enough), where it was read: this is what says they answered, whatever closed the session. */
   turns?: { id?: string; createdAt?: Date | string | null }[] | null;
+  /** The first thing they sent to the check-in in this session's window, where it holds no turn of theirs (board/did-they-say-anything.ts). */
+  sentInItsWindowAt?: Date | null;
   /**
    * The check-in opens a session each working day (cadence DAILY), and the working days it opens on. A daily session not answered stays
    * open, and no new one opens until it is, so one open session can stand for several working days missed (final real-model check, item 5:
@@ -312,10 +315,10 @@ export async function onTimeForThemselves(prisma: any, groundId: string | null |
     if (!groundId) return null;
     const g = await prisma?.ground?.findUnique?.({ where: { id: groundId }, select: { organizationId: true, cadence: true, cadenceDays: true, workingDays: true } });
     const zone = (g?.organizationId ? await theOrganisationsZone(prisma, g.organizationId).catch(() => null) : null) ?? THE_PRODUCTS_OWN_ZONE;
-    const sessions: ASessionOnRecord[] = (await prisma?.checkIn?.findMany?.({
+    const sessions: ASessionOnRecord[] = await withWhatEachPersonSent(prisma, [groundId], (await prisma?.checkIn?.findMany?.({
       where: { groundId, participantId, ...A_SESSION_OF_THEIRS },
       select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
-    })) ?? [];
+    })) ?? [], now);
     /* Whether it opens each working day, read the same way as the lead's morning (the-direct-morning.ts). */
     const daily = String(g?.cadence ?? '').toUpperCase() === 'DAILY';
     return onTimeSaidToYou(theirDay(participantId, sessions.map((c) => ({ ...c, opensDaily: daily, workingDays: g?.workingDays ?? null })), now, zone), aDayIn(now, zone));

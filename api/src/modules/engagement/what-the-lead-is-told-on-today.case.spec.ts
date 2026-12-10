@@ -37,67 +37,75 @@ function world(over: { needs?: any[]; outstanding?: string[]; report?: any } = {
 beforeAll(() => { jest.useFakeTimers({ now: NOW }); });
 afterAll(() => { jest.useRealTimers(); });
 
+/*
+ * UPDATED 3 December 2026 (Msingi round 5, R5-2): GET /today no longer serves `forTheLead` beside its list for the page to merge. The same
+ * sentences are rows of the one list it serves (what-needs-you-said-once.ts), so these read the rows Baraka is served.
+ */
+const rowsOf = (got: any, prefix: string) => (got.needs as any[]).filter((n) => n.key.startsWith(prefix));
+
 describe('Baraka, who leads the check-in', () => {
   it('is told, in the mail\'s own words, that nobody has started and Groundwork is following up', async () => {
-    const got = (await world().today('u-lead')).forTheLead!;
+    const got = await world().today('u-lead');
     const mail = theWaitingWords('Baraka', { label: 'Distributor review', invited: ['Kito', 'Lerato'], invitedOn: INVITED, reminded: ['Kito'], remindingAgainOn: [new Date(INVITED.getTime() + 7 * 86_400_000), new Date(INVITED.getTime() + 14 * 86_400_000)] });
-    expect(got.nobodyHasStarted).toHaveLength(1);
+    const started = rowsOf(got, 'started-');
+    expect(started).toHaveLength(1);
     /* The mail's own sentences, except that Today has already greeted her, so the card does not open "Hello Baraka." (test bed copy a, 9 October). */
     expect(mail.lines[0].startsWith('Hello Baraka. ')).toBe(true);
-    expect(got.nobodyHasStarted[0]).toMatchObject({ groundId: 'g1', label: 'Distributor review', subject: mail.subject, lines: [mail.lines[0].slice('Hello Baraka. '.length), ...mail.lines.slice(1)], linkLabel: 'See who has started', to: '/grounds/g1' });
-    expect(got.nobodyHasStarted[0].lines[0]).toMatch(/^Kito and Lerato were invited to "Distributor review" on /);
-    expect(got.nobodyHasStarted[0].subject).toBe('Nobody has started "Distributor review" yet');
+    expect(started[0]).toMatchObject({ groundId: 'g1', title: mail.subject, detail: mail.lines[0].slice('Hello Baraka. '.length), action: { label: 'See who has started', to: '/grounds/g1' } });
+    expect(started[0].detail).toMatch(/^Kito and Lerato were invited to "Distributor review" on /);
+    expect(started[0].title).toBe('Nobody has started "Distributor review" yet');
+    expect(got.count).toBe(got.needs.length);
   });
 
   it('is told what Groundwork would do this week, from the weekly report, in the Friday letter\'s sentences', async () => {
-    const got = (await world().today('u-lead')).forTheLead!;
+    const got = await world().today('u-lead');
     const letter = theRestOfTheWeekIn({ groundId: 'g1', label: 'x', ofHowMany: 0, checkedIn: 0, notYet: [], saidWhatNext: 0, done: 0, waiting: 0, toDo: REPORT.forNextWeek }, 3);
-    expect(got.whatIWouldDoThisWeek).toEqual([{ groundId: 'g1', label: 'Distributor review', lines: letter }]);
-    expect(got.whatIWouldDoThisWeek[0].lines).toEqual([
-      'Here is what I would do this week.',
-      'Name one owner for the distributor relationship. Nobody owns the next step with the distributor.',
-      'Ask finance to confirm the discount limit. Two people gave two different limits.',
+    expect(letter[1]).toBe('Name one owner for the distributor relationship. Nobody owns the next step with the distributor.');
+    expect(rowsOf(got, 'week-').map((n) => [n.title, n.detail, n.action])).toEqual([
+      [letter[1], 'In Distributor review, and one more on its board.', { label: 'Open', to: '/grounds/g1' }],
     ]);
   });
 
   it('is not told a sentence Today already says, nor one the daily nudge\'s page says', async () => {
-    const onTheCards = await world({ needs: [{ title: 'Nobody has started "Distributor review" yet', detail: null }] }).today('u-lead');
-    expect(onTheCards.forTheLead?.nobodyHasStarted ?? []).toHaveLength(0);
+    const onTheCards = await world({ needs: [{ key: 'x', title: 'Nobody has started "Distributor review" yet', detail: null }] }).today('u-lead');
+    expect(rowsOf(onTheCards, 'started-')).toHaveLength(0);
     const inTheNudge = await world({ outstanding: ['Name one owner for the distributor relationship. Nobody owns the next step with the distributor.'] }).today('u-lead');
-    expect(inTheNudge.forTheLead!.whatIWouldDoThisWeek[0].lines).toEqual(['Here is what I would do this week.', 'Ask finance to confirm the discount limit. Two people gave two different limits.']);
+    expect(rowsOf(inTheNudge, 'week-').map((n) => [n.title, n.detail])).toEqual([['Ask finance to confirm the discount limit. Two people gave two different limits.', 'In Distributor review.']]);
   });
 
   it('is told nothing when everything is already said, or the report is from an earlier week', async () => {
     const old = await world({ report: { ...REPORT, weekStart: '2026-09-21' } }).today('u-lead');
-    expect(old.forTheLead?.whatIWouldDoThisWeek ?? []).toHaveLength(0);
-    expect(old.forTheLead?.nobodyHasStarted).toHaveLength(1);
+    expect(rowsOf(old, 'week-')).toHaveLength(0);
+    expect(rowsOf(old, 'started-')).toHaveLength(1);
   });
 
   it('is told no "following up" for a check-in whose reminders she stopped', async () => {
     const w = world();
     const was = w.prisma.ground.findMany;
     w.prisma.ground.findMany = jest.fn(async (a: any) => (await was(a)).map((g: any) => ({ ...g, chasingStopped: true })));
-    expect((await w.today('u-lead')).forTheLead?.nobodyHasStarted ?? []).toHaveLength(0);
+    expect(rowsOf(await w.today('u-lead'), 'started-')).toHaveLength(0);
   });
 });
 
 describe('a participant and an admin who is not in the check-in', () => {
-  it('Lerato, a participant, receives no key for it at all', async () => {
+  it('Lerato, a participant, is served none of it', async () => {
     const got = await world().today('u-l');
-    expect(got).not.toHaveProperty('forTheLead');
+    expect(rowsOf(got, 'started-').length + rowsOf(got, 'week-').length).toBe(0);
     expect(JSON.stringify(got)).not.toMatch(/Groundwork is following up|what I would do/);
   });
 
   it('Amina, an admin who does not run it, receives none either, and the weekly report is not even opened for her', async () => {
     const w = world();
     const got = await w.today('u-amina');
-    expect(got).not.toHaveProperty('forTheLead');
+    expect(rowsOf(got, 'started-').length + rowsOf(got, 'week-').length).toBe(0);
     expect(w.weekly.read).not.toHaveBeenCalled();
   });
 
   it('GET /today serves it, and it is the one read of Today', async () => {
     const w = world();
     const c = new TodayController(w.svc);
-    expect((await c.today({ id: 'u-lead', email: 'a@x.test', organizationId: 'org1', role: 'MEMBER' } as any)).forTheLead).toBeDefined();
+    const got: any = await c.today({ id: 'u-lead', email: 'a@x.test', organizationId: 'org1', role: 'MEMBER' } as any);
+    expect(rowsOf(got, 'started-')).toHaveLength(1);
+    expect(got).not.toHaveProperty('forTheLead');
   });
 });

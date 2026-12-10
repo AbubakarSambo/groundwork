@@ -77,8 +77,20 @@ function aBaridi(keptFirst = false) {
     assistantProposal: { findFirst: jest.fn(async () => null), create: jest.fn(async ({ data }: any) => ({ id: 'pr', ...data })) },
     assistantTurn: { count: jest.fn(async () => 3), createMany: jest.fn(async () => ({ count: 2 })) },
   };
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): the what_is_stuck and where_am_i_needed lanes are gone. Both questions are read as questions
+   * and answered on Ask's one road from the waits blocks the model is given. The stand-in model answers with the lines of those blocks that say
+   * somebody is waiting on the reader, so what the reader reads is what the blocks say.
+   */
   const engine: any = {
-    extract: jest.fn(async (system: string, messages: any[]) => { prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`); return null; }),
+    extract: jest.fn(async (system: string, messages: any[], tool: any) => {
+      prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`);
+      if (tool?.name === 'what_the_message_is') return { is: 'question' };
+      if (tool?.name === 'which_to_open') return { open: [] };
+      if (tool?.name !== 'answer_from_the_documents') return null;
+      const lines = String(messages[0].content).split('\n').map((l) => l.replace(/^- /, '').trim()).filter((l) => /waiting on you for/.test(l));
+      return lines.length ? { found: true, lead: lines[0], points: lines.slice(1, 5) } : { found: false, lead: '' };
+    }),
     respond: jest.fn(async (system: string, messages: any[]) => { prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`); throw new Error('model off'); }),
   };
   const board = new BoardService(prisma, {} as any, {} as any, {} as any);
@@ -99,9 +111,10 @@ function aBaridi(keptFirst = false) {
 const keptIn = (text: string) => KEPT.filter((k) => text.includes(k));
 
 describe('a wait kept in the app, alike a team wait, asked about on WhatsApp', () => {
-  it('the questions go to the lanes that read the board', () => {
-    expect(route('who is waiting on me').lane).toBe('what_is_stuck');
-    expect(route('where am I needed').lane).toBe('where_am_i_needed');
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): no rule on the words places these questions any more; the one reading does. */
+  it('no rule on the words places the questions: the one reading does', () => {
+    expect(['unplaced', 'who_is']).toContain(route('who is waiting on me').lane);
+    expect(route('where am I needed').lane).toBe('unplaced');
   });
 
   it.each([
@@ -112,7 +125,7 @@ describe('a wait kept in the app, alike a team wait, asked about on WhatsApp', (
     const onThePhone = await wa.ask('whatsapp', 'pe-wairimu', 'who is waiting on me');
     expect(keptIn(onThePhone)).toEqual([]);
     /* Said as a full sentence since 3 October; this fixture has no names or rows, so Femi is "somebody in" the check-in. */
-    expect(onThePhone).toMatch(new RegExp(`^Somebody in Sales team, Q3 has been waiting on you for ${TEAM_WORDS} since \\d+ September\\.$`, 'm'));
+    expect(onThePhone).toMatch(new RegExp(`^Somebody in Sales team, Q3 has been waiting on you for ${TEAM_WORDS} since \\d+ September[.,]`, 'm'));
     expect(wa.prompts.filter((p) => keptIn(p).length)).toEqual([]);
     /* The kept check-in was never selected, not read and then hidden. */
     for (const [args] of wa.prisma.groundDependency.findMany.mock.calls) expect(args.where.groundId).toEqual({ notIn: ['g-pip'] });
@@ -124,7 +137,11 @@ describe('a wait kept in the app, alike a team wait, asked about on WhatsApp', (
     expect(keptIn(onThePhone)).toEqual([]);
     expect(onThePhone).toContain(TEAM_WORDS);
     expect(wa.prompts.filter((p) => keptIn(p).length)).toEqual([]);
-    for (const [args] of wa.prisma.checkIn.findMany.mock.calls) expect(args.where.groundId).toEqual({ notIn: ['g-pip'] });
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): more of the one road reads check-ins now; none of them ever selects the kept one. */
+    for (const [args] of wa.prisma.checkIn.findMany.mock.calls) {
+      expect(args?.where?.groundId).not.toBe('g-pip');
+      expect(JSON.stringify(args?.where?.groundId?.in ?? [])).not.toContain('g-pip');
+    }
   });
 
   it('in the app nothing changes: the board merges the two and keeps the fuller words, as before', async () => {

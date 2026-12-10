@@ -8422,6 +8422,7 @@
     "workItemId": null,
     "itemName": null,
     "readAs": "A payment",
+    "countsAs": "A payment",
     "countsAsProof": true,
     "shows": "QJK4TL2MX9 Confirmed.",
     "createdAt": "2026-10-12T11:01:01.25Z"
@@ -8434,6 +8435,7 @@
     "workItemId": "c685918b-5034-46bc-b918-df1a1294177d",
     "itemName": "Savannah Cafe",
     "readAs": "A payment",
+    "countsAs": "A payment",
     "countsAsProof": true,
     "shows": "RBT7Y3KQ2P Confirmed.",
     "createdAt": "2026-10-16T11:01:16.452Z"

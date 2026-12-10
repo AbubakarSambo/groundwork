@@ -1,8 +1,8 @@
+import { withWhatEachPersonSent } from '../board/did-they-say-anything';
 import { theWeekEnds } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 import { isAnAdminOf, howTheyStandIn } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
 import { A_SESSION_OF_THEIRS } from '../grounds/the-sessions-done';
 import { namesToCallAmong } from '../../common/names-that-tell-people-apart';
-import { withoutTheOldEnding } from '../reports/what-people-said-differently-about';
 import { howManyReadsAreStillToCome } from '../conversation/the-read-is-owed';
 import { workingDaysOf } from '../grounds/which-days-this-team-works';
 import { isASalesKind } from '../board/the-kind-of-work';
@@ -26,6 +26,12 @@ import { theirDay, wasAnswered, whenAnswered, twoMissedDaysSaid, notInTodaySaid,
 import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
 import { readThePersonsRecord, type AStoredPersonsRecord } from '../board/the-persons-record-store';
 import { whoGroundworkCouldNotMove, type AKindOfCheckIn } from '../board/what-the-lead-reads-about-each-person';
+import { theRisksAsThisReaderReadsThem, theDifferencesNotToldAsARisk } from '../board/the-risk-writer';
+import { theDifferencesThisReaderMaySee } from '../alignment/the-reconciliation-runs';
+import { theDifferenceSaid } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
+import { nowToldOnce } from './a-message-sent-once';
+import { aNumberInWords } from './a-number-in-words';
+import { oneLine } from '../whatsapp/a-message-outside-the-window';
 
 /**
  * THE DIRECT MORNING (Hafsah, 20 October 2026; behind `organizations.direct_morning_on`, organisation/the-direct-morning-switch.ts).
@@ -104,6 +110,11 @@ export interface TheDirectMorning {
    * their usual time or missed a day before today (who-answers-and-when.ts). The board draws "Nudge Peter" for each, to the lead alone.
    */
   mayBeNudged?: { participantId: string; firstName: string }[];
+  /**
+   * WHAT IS MARKED TOLD WHEN THIS MORNING GOES (Halden round 3, group 11): each risk it carries whose latest useful day is today or
+   * past (so the same-day message does not say it again), and each lapsed invitation it names (so it is said once).
+   */
+  toldWhenItGoes?: { risks: string[]; lapsed: string[] };
 }
 
 /* ------------------------------------------------------------------------------------------------------------------------- */
@@ -446,11 +457,11 @@ export function theNeedsYouLines(input: TheSalesMorningInput, name: (pid: string
       first = first ?? `${rep} is waiting on ${what}`;
     }
   }
-  /* Then a difference people said that is hers to settle, as the board lists it. */
-  for (const d of ((input.board?.decisions ?? []) as any[]).filter((x) => x?.source === 'divergence' && /^you$/i.test(String(x?.owner ?? '')))) {
-    const m = /^People in this check-in said different things about (.+?)\.?$/i.exec(withoutTheOldEnding(d.question));
-    if (m) lines.push({ text: `People said different things about ${m[1]}, so settle it with them.`, rank: 6, ref: String(d.question), row: { title: `Settle ${m[1]}`, detail: 'People said different things about it.' } });
-  }
+  /*
+   * THE REPORT'S OPEN GAP IS NOT A MORNING LINE (Halden round 3, group 11, rule 2). "People said different things about ..., so settle
+   * it with them." was the report's difference said again each morning. It stays on the board, under what needs deciding; what is at
+   * risk is read from the record by the risk writer and said above, from the one store.
+   */
   return { lines, first };
 }
 
@@ -869,11 +880,7 @@ export function theMatterDirectMorning(input: { groundId: string; label: string;
       needs.push({ text: holder ? aWaitOnAHolderSaid(rep, holder, what, sinceADay(keyIn(new Date(w.createdAt), input.zone), today)) : `${rep} is waiting for ${what}, and nobody has been named to give it, so say who will.`, rank: 4, ref: `wait-${w.id}` });
     }
   }
-  for (const d of ((input.board?.decisions ?? []) as any[]).filter((x) => x?.source === 'divergence' && /^you$/i.test(String(x?.owner ?? '')))) {
-    const m = /^People in this check-in said different things about (.+?)\.?$/i.exec(withoutTheOldEnding(d.question));
-    /* Never about "this" or "it": a line with no thing in it tells her nothing to settle (final real-model check, item 9). */
-    if (m && !/^(?:this|that|it|them|these|those|the same thing)$/i.test(m[1].trim())) needs.push({ text: `People said different things about ${m[1]}, so settle it with them.`, rank: 5, ref: String(d.question) });
-  }
+  /* The report's open gap ("People said different things about ...") is not said here any more: see theNeedsYouLines (group 11, rule 2). */
   const lastDay = plus(today, 7);
   const due = input.items.filter((i) => i.dueAt && keyIn(new Date(i.dueAt), 'UTC') >= today && keyIn(new Date(i.dueAt), 'UTC') <= lastDay)
     .sort((a, b) => new Date(a.dueAt as any).getTime() - new Date(b.dueAt as any).getTime())
@@ -927,13 +934,17 @@ export const asServedOnTheBoard = (m: TheDirectMorning): TheMorningServed => ({
  * THE FOUR PARTS IN ONE PARAGRAPH, at most `room` characters: "Target: ... Needs you today: ... Closing: ... Your team: ...". Where it
  * does not fit, the lines with the lowest rank go, whole; a part with no line left is left out with its opening word. The check-in is
  * named first where the lead is told about more than one.
+ *
+ * WHAT IS LEFT OUT IS SAID TO BE, AND IS NOT COUNTED AS TOLD (Msingi round 9, R9-17 and R9-18). On 16 November Baraka's morning had room for one
+ * risk from each of two check-ins. The cold room was left out, and was marked told with the rest, so the same-day message skipped it on the
+ * day the compressor failed. `said` is the refs of the lines whose words are in the message: only those are told (onlyWhatWasSaid).
  */
-export function theParagraph(mornings: TheDirectMorning[], room: number): { text: string; leftOut: number } {
+export function theParagraph(mornings: TheDirectMorning[], room: number): { text: string; leftOut: number; said: string[] } {
   const several = mornings.length > 1;
-  type Piece = { m: number; p: number; l: number; text: string; rank: number };
+  type Piece = { m: number; p: number; l: number; text: string; rank: number; ref: string | null };
   const pieces: Piece[] = [];
   /* A line marked for the board alone never goes in the message. */
-  mornings.forEach((m, mi) => m.parts.forEach((part, pi) => part.lines.forEach((line, li) => { if (!line.boardOnly) pieces.push({ m: mi, p: pi, l: li, text: sentence(line.text), rank: line.rank }); })));
+  mornings.forEach((m, mi) => m.parts.forEach((part, pi) => part.lines.forEach((line, li) => { if (!line.boardOnly) pieces.push({ m: mi, p: pi, l: li, text: sentence(line.text), rank: line.rank, ref: line.ref ?? null }); })));
   const kept = new Set(pieces.map((_, i) => i));
   const say = () => {
     const out: string[] = [];
@@ -943,7 +954,9 @@ export function theParagraph(mornings: TheDirectMorning[], room: number): { text
         const ls = pieces.map((x, i) => ({ x, i })).filter(({ x, i }) => kept.has(i) && x.m === mi && x.p === pi).map(({ x }) => x.text);
         if (ls.length) bits.push(part.lead ? `${part.lead} ${ls.join(' ')}` : ls.join(' '));
       });
-      if (bits.length) out.push(`${several ? `In “${m.label}”. ` : ''}${bits.join(' ')}`);
+      /* Each check-in named in a full sentence (Msingi round 8, R8-13): "In “Depots' spend”." on its own was a fragment. The four labels after
+         it are Hafsah's exception and stay. */
+      if (bits.length) out.push(`${several ? `Here is where “${m.label}” stands. ` : ''}${bits.join(' ')}`);
     });
     return out.join(' ');
   };
@@ -958,7 +971,23 @@ export function theParagraph(mornings: TheDirectMorning[], room: number): { text
     leftOut++;
     text = say();
   }
-  return { text, leftOut };
+  /* A line is in the message where its opening is: the last one may be cut after a whole sentence. */
+  const isIn = (x: Piece, t: string) => t.includes(x.text.slice(0, 60));
+  const needing = pieces.filter((x) => x.rank <= 1 && x.ref);
+  const more = (n: number) => (n ? ` ${n === 1 ? 'One more thing needs' : `${aNumberInWords(n).replace(/^./, (c) => c.toUpperCase())} more things need`} you, and your board shows ${n === 1 ? 'it' : 'them'}.` : '');
+  /* Cut here, at a whole sentence, so the count of what is left out is never what the cut takes. */
+  if (needing.some((x) => !isIn(x, text)) || text.length > room) {
+    const all = text;
+    let n = needing.filter((x) => !isIn(x, all)).length;
+    for (let i = 0; i <= needing.length; i += 1) {
+      text = oneLine(all, room - more(n).length);
+      const now = needing.filter((x) => !isIn(x, text)).length;
+      if (now === n) break;
+      n = now;
+    }
+    text += more(n);
+  }
+  return { text, leftOut, said: pieces.filter((x) => x.ref && isIn(x, text)).map((x) => x.ref!) };
 }
 
 /** The email: the same parts as the message, each under its heading, and the link to the board. A line for the board alone is left out. */
@@ -1022,7 +1051,8 @@ function withTheWaitingSaid(m: TheDirectMorning, lines: AMorningLine[]): TheDire
     : m.parts.map((p, i) => {
       if (i !== at) return p;
       const kept = inTheMessage ? p.lines.filter((l) => l.text !== NOTHING_NEEDS_YOU) : p.lines;
-      return { ...p, lead: inTheMessage ? 'Needs you today:' : p.lead, lines: [...kept, ...lines] };
+      /* A risk (rank 1) is said first; the rest after what the morning already said. */
+      return { ...p, lead: inTheMessage ? 'Needs you today:' : p.lead, lines: [...lines.filter((l) => l.rank <= 1), ...kept, ...lines.filter((l) => l.rank > 1)] };
     });
   return { ...m, parts };
 }
@@ -1038,7 +1068,68 @@ export async function theDirectMorningFor(
   /* And what she has to confirm before it goes on record (Rhea call, 25 November 2026), said the way Today says it. */
   const toConfirm = await Promise.resolve(prisma?.planProposal?.count?.({ where: { groundId: ground.id, status: 'PENDING' } })).catch(() => 0) ?? 0;
   const confirm: AMorningLine[] = toConfirm ? [{ text: toConfirm === 1 ? 'One thing is waiting for you to confirm on the check-in. Nothing goes on record until you do.' : `${toConfirm} things are waiting for you to confirm on the check-in. Nothing goes on record until you do.`, rank: 3 }] : [];
-  return withTheWaitingSaid(m, [...confirm, ...(await theyWaitForAYesLines(prisma, ground, opts.leadUserId, opts.now ?? new Date()))]);
+  /*
+   * THE RISKS, FROM THE ONE STORE (board/the-risk-writer.ts; Halden round 3, group 11), first in what needs her: each with its latest
+   * useful day, its cost, the rule or lesson it rests on and who should act. And the invitations that lapsed, said once, in one line.
+   */
+  const now = opts.now ?? new Date();
+  const risks = await theRisksAsThisReaderReadsThem(prisma, ground.id, { runsIt: true, participantId: null }, now).catch(() => [] as Awaited<ReturnType<typeof theRisksAsThisReaderReadsThem>>);
+  const zone = (await theOrganisationsZone(prisma, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
+  const today = keyIn(now, zone);
+  /* Then what the documents do not agree on, in the board's words, once: not beside a risk written from it (R5-6, the Eldoret line). */
+  const differences = theDifferencesNotToldAsARisk(await theDifferencesThisReaderMaySee(prisma, ground.id, { runsIt: true, participantId: null }).catch(() => []), risks);
+  const riskLines: AMorningLine[] = [
+    ...risks.map((r) => ({ text: r.text, rank: 1, ref: `risk-${r.itemId}` })),
+    ...differences.map((d) => { const x = theDifferenceSaid(d); return { text: [x.title, x.says].filter(Boolean).join(' '), rank: 1, ref: `difference-${d.id}` }; }),
+  ];
+  const lapsed = await theInvitationsThatLapsed(prisma, ground.id, now);
+  const said = withTheWaitingSaid(m, [...riskLines, ...confirm, ...(lapsed ? [{ text: lapsed.text, rank: 3, ref: 'lapsed-invitations' }] : []), ...(await theyWaitForAYesLines(prisma, ground, opts.leadUserId, now))]);
+  /* The subject names the most important thing: a risk, with the day it must be acted on. */
+  const first = risks[0];
+  const subject = first ? `${first.itemName} needs acting on ${first.risk.actBy <= today ? 'today' : `by ${dayAndMonth(first.risk.actBy)}`}` : null;
+  return {
+    ...said,
+    ...(subject ? { subjectAfterTheName: subject } : {}),
+    ...(risks.length || lapsed ? { toldWhenItGoes: { risks: risks.filter((r) => r.risk.actBy <= today).map((r) => aRiskToldKey(r.itemId, r.risk.key)), lapsed: lapsed?.ids ?? [] } } : {}),
+  };
+}
+
+/** The once-key of a risk told to the lead on the day it must be acted on, by the morning or by the same-day message. */
+export const aRiskToldKey = (itemId: string, key: string) => `risk.told.${itemId}.${key}`;
+
+/**
+ * LAPSED INVITATIONS ARE ONE LINE IN THE MORNING (Halden round 3, group 11; R32). Each lapsed invitation used to be an email of its own to
+ * the lead ("invitation has lapsed", five on one day). Now the invitations on a check-in that lapsed before the person joined, and that the
+ * lead has not been told of, are one sentence in her morning, and are marked told when it goes.
+ */
+export async function theInvitationsThatLapsed(prisma: any, groundId: string, now: Date): Promise<{ text: string; ids: string[] } | null> {
+  const rows: any[] = ((await Promise.resolve(prisma?.groundParticipant?.findMany?.({
+    where: { groundId, userId: null, inviteToken: { not: null }, inviteLapsedToldAt: null, invitedAt: { not: null }, inviteTokenExpiresAt: { lte: now }, leftAt: null },
+    select: { id: true, email: true, nameGiven: true, userId: true, inviteToken: true, inviteLapsedToldAt: true, inviteTokenExpiresAt: true, leftAt: true },
+    orderBy: { invitedAt: 'asc' },
+  })).catch(() => [])) ?? []).filter((r: any) => !r.userId && r.inviteToken && !r.inviteLapsedToldAt && !r.leftAt && r.inviteTokenExpiresAt && new Date(r.inviteTokenExpiresAt) <= now) as any[];
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const who = rows.map((r) => String(r.nameGiven ?? '').trim() || String(r.email ?? '').trim()).filter(Boolean);
+  if (!who.length) return null;
+  const listed = who.length === 1 ? who[0] : `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}`;
+  const text = who.length === 1
+    ? `The invitation to ${listed} lapsed before they joined, so send it again from People if you still want them in.`
+    : `The invitations to ${listed} lapsed before they joined, so send them again from People if you still want them in.`;
+  return { text, ids: rows.map((r) => String(r.id)) };
+}
+
+/** Marks what a morning that went has told: the risks due by today, and the lapsed invitations it named. */
+/** What a morning tells, kept to the risks whose lines were in the message (theParagraph's `said`). The rest go the same day (a-risk-told-the-same-day.ts). */
+export function onlyWhatWasSaid(told: TheDirectMorning['toldWhenItGoes'] | undefined, said: readonly string[]): TheDirectMorning['toldWhenItGoes'] | undefined {
+  if (!told) return told;
+  const ids = said.filter((r) => r.startsWith('risk-')).map((r) => r.slice('risk-'.length));
+  return { risks: told.risks.filter((k) => ids.some((id) => k.startsWith(aRiskToldKey(id, '')))), lapsed: said.includes('lapsed-invitations') ? told.lapsed : [] };
+}
+
+export async function markWhatTheMorningTold(prisma: any, told: TheDirectMorning['toldWhenItGoes'] | undefined, now: Date): Promise<void> {
+  if (!told) return;
+  for (const k of told.risks) await nowToldOnce(prisma, k, 'sent');
+  if (told.lapsed.length) await Promise.resolve(prisma?.groundParticipant?.updateMany?.({ where: { id: { in: told.lapsed } }, data: { inviteLapsedToldAt: now } })).catch(() => undefined);
 }
 
 async function theDirectMorningWithoutTheWaiting(
@@ -1059,7 +1150,8 @@ async function theDirectMorningWithoutTheWaiting(
     managingOnly: !!p.managingOnly, left: !!p.leftAt, isTheLead: p.userId === opts.leadUserId || p.partyType === 'INITIATOR', userId: p.userId,
   }));
   const hers = new Set(people.filter((p) => p.isTheLead).map((p) => p.id));
-  const checkIns: any[] = ((await Promise.resolve(prisma?.checkIn?.findMany?.({ where: { groundId: ground.id, ...A_SESSION_OF_THEIRS }, select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } } })).catch(() => [])) ?? []) as any[];
+  /* Each session marked with what its person sent to the check-in in its window: sent anything there, and it is no miss (board/did-they-say-anything.ts). */
+  const checkIns: any[] = await withWhatEachPersonSent(prisma, [ground.id], ((await Promise.resolve(prisma?.checkIn?.findMany?.({ where: { groundId: ground.id, ...A_SESSION_OF_THEIRS }, select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } } })).catch(() => [])) ?? []) as any[], now);
   const lastCheckIn: Record<string, Date | null> = {};
   const firstOpened: Record<string, Date | null> = {};
   for (const c of checkIns) {

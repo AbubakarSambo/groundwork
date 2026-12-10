@@ -23,6 +23,8 @@ export const A_PARTY_SAID_LITTLE_UNDER_CHARS = 400;
 export interface WhatAPartySaid {
   label: string;
   charCount: number;
+  /** Whether this check-in waits on them. The lead checks in when they choose, so they never owe one. */
+  owes?: boolean;
 }
 
 /**
@@ -45,10 +47,25 @@ export function everybodySaidLittle(parties: readonly WhatAPartySaid[], relative
 
   const most = Math.max(...contributing.map((p) => p.charCount));
   return (
-    `NOTE [the whole record is thin]: every party's account in this round is short - the longest is ` +
+    `NOTE [the whole record is thin]: every party's account in this check-in is short - the longest is ` +
     `about ${most} characters. This is a few sentences in total, not a conversation. Write what was ` +
     `actually said and no more: do not describe a sentence as a position, do not infer a stance ` +
     `nobody stated, and where there is not enough to compare, say that rather than composing a ` +
     `difference out of two short answers. A further check-in is what this needs.\n\n`
   );
+}
+
+/**
+ * THE NOTE ON A THIN RECORD, AS THE REPORT WRITER IS HANDED IT. Somebody well under the most talkative party is named as owing a further
+ * session, but only somebody a check-in waits on: the lead checks in when they choose, so a lead who said little is never handed to the writer
+ * as owing one (the spend report's "The initiator did not check in yet to confirm..."; group H). Where nobody is short against the others but
+ * everybody said little, the note says that instead (everybodySaidLittle).
+ */
+export function theThinRecordNote(parties: readonly WhatAPartySaid[]): string {
+  const most = Math.max(...parties.map((p) => p.charCount), 1);
+  const thin = parties.filter((p) => p.owes && p.charCount < most * 0.15);
+  const relative = thin.length > 0
+    ? `NOTE: ${thin.map((p) => p.label).join(', ')}'s record contains significantly fewer exchanges. A further session from ${thin.length === 1 ? 'that party' : 'those parties'} would strengthen the cross-reference.\n\n`
+    : '';
+  return relative || everybodySaidLittle(parties, relative);
 }

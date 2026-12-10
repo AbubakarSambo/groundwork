@@ -1,4 +1,5 @@
 import { registerAs } from "@nestjs/config";
+import { THE_MODEL_PROFILES } from "../modules/conversation/the-model-profile";
 
 export const appConfig = registerAs("app", () => ({
   port: parseInt(process.env.PORT || "3000", 10),
@@ -94,17 +95,21 @@ export const googleConfig = registerAs("google", () => ({
 }));
 
 // Google Gemini powers the conversation engine, report synthesis, and
-// pattern detection.
-export const geminiConfig = registerAs("gemini", () => ({
-  projectId: process.env.GEMINI_PROJECT_ID || "groundwork-500011",
-  location: process.env.GEMINI_LOCATION || "us-central1",
-  model: process.env.GEMINI_MODEL || "gemini-2.5-pro",
-  // The model a person talks to. Turns are one question at a time and a person is waiting, so the
-  // fast model answers them; reports, synthesis and extraction stay on `model`. Measured 10 Sep 2026
-  // on the same prompt: pro 3.9-4.5s to the first word, flash 0.65s.
-  conversationModel: process.env.GEMINI_CONVERSATION_MODEL || "gemini-2.5-flash",
-  maxTokens: parseInt(process.env.GEMINI_MAX_TOKENS || "8192", 10),
-}));
+// pattern detection. GEMINI_MODEL names the model, and everything that depends on it (its region,
+// the model a person talks to, thinking, room and waits) is its profile's, in one place:
+// modules/conversation/the-model-profile.ts. GEMINI_LOCATION, GEMINI_CONVERSATION_MODEL and
+// GEMINI_MAX_TOKENS are no longer read (docs/switching-the-model.md).
+export const geminiConfig = registerAs("gemini", () => {
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-pro";
+  const profile = THE_MODEL_PROFILES[model];
+  return {
+    projectId: process.env.GEMINI_PROJECT_ID || "groundwork-500011",
+    model,
+    /* Read from the profile, for the ops register, which may not import the engine. A model with no profile does not start (AnthropicService). */
+    location: profile?.region,
+    conversationModel: profile?.aPersonTalksTo,
+  };
+});
 
 // WhatsApp Business Cloud API - single Groundwork-owned number, shared across
 // all orgs. Sender detection matches the inbound phone number against

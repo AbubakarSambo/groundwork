@@ -1,5 +1,6 @@
 import { anOrganisationToSetUp, theOpening, theSaidBack } from './an-organisation-to-set-up-for-specs';
 import { THE_POLICY, THE_POLICY_ASKED, THE_POLICY_RULES } from './the-leave-policy-asked-for-specs';
+import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
 
 /**
  * A SET-UP TAKES ONLY ITS ANSWER, AND UNDERSTANDS WHAT IT IS TOLD (Hafsah, 20 November 2026).
@@ -30,7 +31,8 @@ function aModel(opts: { ask?: RegExp; policy?: Record<string, string>; wantsLeav
       return null;
     }),
   };
-  return { engine, shown };
+  /* One reading of each message since round 3, group 5: the stand-in written for the old second reading answers it (the-one-reading-in-specs.ts). */
+  return { engine: theOneReadingAsTheOldFakeMeantIt(engine), shown };
 }
 
 describe('a message that is not the answer lets the set-up go', () => {

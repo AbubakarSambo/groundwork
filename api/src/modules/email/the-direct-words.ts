@@ -23,7 +23,7 @@ export function theReportReadyDirectly(
   const lines = insight?.length ? insight : whoCheckedIn?.length ? whoCheckedIn : [`Everybody on ${label} has checked in, and the report is ready.`];
   return lines.map(p).join('') +
     (sharedByAnAdminSentence ? p(sharedByAnAdminSentence) : '') +
-    (chat ? button(chat.url, chat.label) + `<p><a href="${reportUrl}">Read the report</a></p>` : button(reportUrl, 'Read the report →'));
+    (chat ? button(chat.url, chat.label) + `<p><a href="${reportUrl}">Read the report</a></p>` : button(reportUrl, 'Read the report'));
 }
 
 /**
@@ -36,7 +36,7 @@ export function theInvitationDirectly(a: { hello: string; from: string; label: s
     p(`It is a short check-in, ${ABOUT_HOW_LONG}, where you say what is actually going on from where you sit.`) +
     (a.whoSees ? p(a.whoSees) : '') +
     a.joining + a.noteHtml +
-    `<p><a href="${a.url}" style="${BUTTON}">Start my check-in →</a></p>` +
+    `<p><a href="${a.url}" style="${BUTTON}">Start my check-in</a></p>` +
     a.whatsApp + a.stopLine;
 }
 
@@ -45,5 +45,5 @@ export function somebodyCheckedInDirectly(a: { name: string; label: string; repo
   return `<p><strong>${esc(a.name)}</strong> has checked in on <strong>${esc(a.label)}</strong>.</p>` +
     a.reported.map(p).join('') +
     p(a.stillToCome ?? 'Everyone has now checked in.') +
-    button(a.url, 'Read the check-in →');
+    button(a.url, 'Read the check-in');
 }

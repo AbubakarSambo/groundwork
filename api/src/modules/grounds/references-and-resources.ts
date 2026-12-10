@@ -5,6 +5,7 @@ import { whatSomeoneWhoDoesNotRunItReads } from './what-someone-who-does-not-run
 import { theReferencesTemplateFor, theCollectionsReferencesTemplate, type TheReferencesTemplate } from './the-references-template';
 import { theRelease2CollectionsIsOn } from './release-2-collections';
 import { theCollectionsTypeFor } from '../board/the-collections-record';
+import { THE_STEPS_A_DOCUMENT_SHOWS } from '../board/an-offices-open-items';
 import { documentWhereFor } from '../documents/who-can-see-a-document';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 
@@ -187,7 +188,7 @@ export function whoCanSeeIt(
   return mine ? 'Only you' : `Only ${uploaderFirst || 'the person who added it'}`;
 }
 
-/** The evidence list's groups, from what each piece was read as. */
+/** The evidence list's groups, from what each piece counts as on the board, else what it was read as. */
 export function theGroupOf(readAs: string): APieceOfEvidence['group'] {
   if (/order|quote/i.test(readAs)) return 'Orders and quotes';
   if (/payment/i.test(readAs)) return 'Payments';
@@ -309,7 +310,8 @@ async function theEvidencePage(prisma: any, ground: any, view: string, mine: any
       addedOn: aDayIn(r.createdAt, timeZone),
       on: new Date(r.createdAt).toISOString().slice(0, 10),
       countsAsProof: r.countsAsProof === true,
-      group: here.collections ? theCollectionsGroupOf(r.readAs) : theGroupOf(r.readAs),
+      /* Grouped by what it counts as, a payment or an order; a step an office's document shows is not a kind of document, so that one is grouped by what it is. */
+      group: (here.collections ? theCollectionsGroupOf : theGroupOf)(r.countsAs && !THE_STEPS_A_DOCUMENT_SHOWS.includes(r.countsAs) ? r.countsAs : r.readAs),
     };
   });
   const q = (query.q ?? '').trim().toLowerCase();

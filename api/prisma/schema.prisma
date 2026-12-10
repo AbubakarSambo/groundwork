@@ -1900,6 +1900,10 @@ model CheckIn {
   /// latest missed session. Served only to the person and to the lead of this check-in, beside the lead's line.
   missedReason                String?       @map("missed_reason") @db.Text
   missedReasonAt              DateTime?     @map("missed_reason_at")
+  /// AN ANSWER IS BEING WORKED ON SINCE (Msingi R6-7). Set when a person's message enters the one reply entry (ConversationService
+  /// sendMessage) on any copy of the API, cleared when it ends, answered or failed. Their words with no reply after them are left
+  /// without one only while this is empty, or older than the longest a reply can take; the clock reads it (grounds.cron.ts).
+  answeringSince              DateTime?     @map("answering_since")
   createdAt                   DateTime      @default(now()) @map("created_at")
 
   ground        Ground             @relation(fields: [groundId], references: [id], onDelete: Cascade)
@@ -1934,6 +1938,11 @@ model ConversationTurn {
   /// session, and the guard on check-in-scoped turn loads is right to refuse it. A count is not
   /// content; this makes the count available without the content.
   askedFor  String?  @map("asked_for")
+  /// THIS TURN ASKED THEM TO CONFIRM THEIR ROLE (decision 57, item 5; N-ROLE-ASKED). Set when the turn is written, from the model's own
+  /// mark on its reply ([[ASKED_THE_ROLE]], see conversation/prompt-library.ts), never from matching the question's words: a question
+  /// asked in the model's own words counts the same. The one source for "the role was asked": the cooldown in roleConfirmationBlockFor
+  /// and the read of their answer after the check-in closes (extractRoleConfirmation) both read it.
+  askedTheRole Boolean @default(false) @map("asked_the_role")
   /// TWO TO FOUR SHORT ANSWERS THE PERSON MIGHT GIVE TO THIS TURN'S QUESTION (task 2.6, screens
   /// request 7a). Built from the question and their own last answer only. Stored so they survive a
   /// reload. Null for a turn that asks nothing. See conversation/suggested-answers.ts.
@@ -1946,6 +1955,9 @@ model ConversationTurn {
   /// the person finishes; then exactly these are written, unless they said more after the card.
   /// Never served to anybody.
   recordDraft Json? @map("record_draft")
+  /// THE WAY A PERSON'S TURN CAME IN: 'web' (the app), 'whatsapp', 'email' or 'api' (Msingi R6-7). A reply that comes later, from the
+  /// clock, goes back the way they last wrote. Null on Groundwork's own turns and on turns kept before this.
+  door      String?
   createdAt DateTime @default(now()) @map("created_at")
 
   checkIn CheckIn @relation(fields: [checkInId], references: [id], onDelete: Cascade)
@@ -2563,6 +2575,9 @@ model Report {
   theOpening      String?   @map("the_opening") @db.Text
   agreements      Json // where both accounts agree
   divergences     Json // the gap — never framed as one side being right
+  /// WHAT IS STILL OPEN WITHOUT A DISAGREEMENT (Msingi Foods round 2, L8): a target nobody has taken on, something nobody has said,
+  /// each as { says, settledBy? } in its own sentence. A difference needs two people on it; this holds the rest. Null before it existed.
+  stillOpen       Json?     @map("still_open")
   centralQuestion String    @map("central_question") @db.Text
   engagement      Json? // engagement-quality + confidence header: per-party session counts, % document-backed, coverage band (B4)
   inferences      Json? // array of { id, text, participantId, sessionNumber } — items the AI inferred rather than directly quoted
@@ -2594,6 +2609,10 @@ model Report {
   /// answers says so, and a cron goes back for the ones who came after. Null on reports written
   /// before the column existed.
   builtFromAnswers Int?     @map("built_from_answers")
+  /// WHEN THIS REPORT WAS LAST WRITTEN FROM THE RECORD (Halden round 3, group 15; R75). The hourly catch-up writes it again when the
+  /// newest record entry or document of its check-in is later than this: something new came in. Opening a report never writes it.
+  /// Null on reports written before the column existed: the catch-up leaves those alone until their next synthesis sets it.
+  builtAt          DateTime? @map("built_at")
   /// The table the judgement was written from, kept so a reader can see the counts behind a
   /// sentence, and so the whole thing can be laid out as rows and columns. If it cannot be, we
   /// built a newsletter.
@@ -4414,6 +4433,18 @@ model DeskDocument {
   textHash       String   @map("text_hash") @db.VarChar(64)
   sourceRef      String?  @map("source_ref")
   addedByUserId  String?  @map("added_by_user_id")
+  /// Who reads it. True: everyone in the organisation, on the Desk. False: a document kept as the organisation's history and not put on
+  /// the Desk, read only by who sent it (addedByUserId), the leads and the admins (Halden round 3, group 9).
+  forEveryone    Boolean   @default(true) @map("for_everyone")
+  /// The period a document about the past describes, as the model read it: in words ("July to September 2024"), and its first and last day.
+  periodSaid     String?   @map("period_said")
+  periodFrom     DateTime? @map("period_from") @db.Date
+  periodTo       DateTime? @map("period_to") @db.Date
+  /// The words of a document kept as history. A document on the Desk keeps its words as knowledge cards, which everyone reads, so a
+  /// private one keeps them here instead.
+  text           String?   @db.Text
+  /// What the model read from it as the organisation's history: { incidents, rules, lessons }. The memory writer builds history.md from it.
+  history        Json?
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -5732,6 +5763,19 @@ model Difference {
   lastAsked   String?   @map("last_asked") @db.Text
   lastAskedAt DateTime? @map("last_asked_at")
 
+  /// WHAT A RECONCILIATION FOUND (Halden round 3, group 10). Null on a difference compared by hand through the alignment routes.
+  /// cause: 'the closing balances' | 'a text cell' | 'a duplicate' | 'an amount that differs' | 'charges' | 'a missing entry' |
+  /// 'not on the bank statement' | 'timing' | 'not explained by any line'. key: the same difference found again on the next run
+  /// (its cause and its lines), so it is kept and not raised twice. lines: the statement and cash book lines it came from, each with
+  /// its document, where it sits, its date, reference, words and amount in minor units, so the arithmetic can always be shown.
+  cause String? @db.VarChar(40)
+  key   String? @db.VarChar(200)
+  lines Json?
+
+  /// SAID TO BE SETTLED WHILE IT IS STILL THERE: who said the accounts were reconciled, their words and the day. Kept as what they
+  /// said, never as done; the difference stays open (scoring-a, XP-FIN).
+  saidSettled Json? @map("said_settled")
+
   /// It was raised in this session, and carries into later ones until it is no longer there.
   firstSeenAt DateTime @default(now()) @map("first_seen_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -5739,6 +5783,7 @@ model Difference {
   ground Ground @relation(fields: [groundId], references: [id], onDelete: Cascade)
 
   @@index([groundId, state])
+  @@index([groundId, key])
   @@map("differences")
 }
 
@@ -5776,6 +5821,10 @@ model GroundDocument {
   /// whatADocumentSays: the text itself when it fits one read, this when it does not. Null on a document that fits. See
   /// what-a-document-says.ts.
   synthesis        String? @db.Text
+  /// THE FILE THIS ONE IS A NEWER VERSION OF (Halden round 3, group 8): cashbook-w10-v2.xlsx was not linked to its first version. Set
+  /// when the file's own reply reads that it replaces one the same person sent before (conversation.service documentReceived). Null
+  /// on everything else.
+  replacesId       String? @map("replaces_id")
 
   // WHO CAN SEE THIS. Nobody decided the current behaviour: documents.list
   // filters on participantId, so every document is private to whoever uploaded
@@ -6105,6 +6154,10 @@ model GroundCommitment {
   /// colleague who received it. Proof never settles NOT_DONE. Null while it is open. See
   /// conversation/settled-by-proof.ts.
   settledBy           String?   @map("settled_by")
+  /// THE LATEST LINE, SAID AFTER IT, THAT SAYS WHERE IT STANDS (Msingi U7; board/what-was-said-of-a-promise.ts): by its maker or by
+  /// anybody in the check-in, as the model read it. It settles nothing, since only its maker settles a promise; it is what the board
+  /// says in place of "nobody has said whether it happened". Null where nobody has said.
+  saidSinceEntryId    String?   @map("said_since_entry_id")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -8879,6 +8932,10 @@ model WorkItem {
   fields             Json?
   sourceEntryId      String?   @map("source_entry_id")
   addedByUserId      String?   @map("added_by_user_id")
+  /// FOLDED INTO ANOTHER ITEM (Halden round 3, review of group 8). A reading that shows two items are one thing never deletes one: the
+  /// other is kept, with its name, stages and risk, and points here at the item it was folded into. Every list of items leaves it out
+  /// (prisma/a-folded-item-is-on-no-list.ts); a read that names this field reads it on purpose.
+  mergedIntoId       String?   @map("merged_into_id")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
@@ -9102,11 +9159,14 @@ model ItemEvidence {
   workItemId    String?  @map("work_item_id")
   /// The item's name when it was filed, so the list still says it if the item is renamed.
   itemName      String?  @map("item_name")
-  /// What it was read as: "A signed order", "A payment", "A quote", "A photo" or "A document".
+  /// What a person reads it as, in the model's plain words: "The certificate", "The IDEC tracker", "A payment slip". "A photo" or
+  /// "A document" where the model gave nothing. Never what it counts as on a board: that is `countsAs`.
   readAs        String   @map("read_as")
+  /// What it counts as on a sales or collections board, by the fixed rules: "A signed order", "A payment" or "A quote". Null where none.
+  countsAs      String?  @map("counts_as")
   /// Whether it counts as proof. A visit photo, or a document with no order, payment or quote in it, does not.
   countsAsProof Boolean  @default(false) @map("counts_as_proof")
-  /// One short line of what it shows, from the document's own words.
+  /// One plain sentence of what it shows, in the model's words, or the first sentence of the document's reading. Never its raw text.
   shows         String?  @db.Text
   createdAt     DateTime @default(now()) @map("created_at")
 
@@ -9239,9 +9299,9 @@ model OutboxClaim {
 model MemoryFile {
   id             String   @id @default(uuid())
   organizationId String   @map("organization_id")
-  /// org.md, team/<ground id>.md, person/<participant id>.md or project/<subject id>.md.
+  /// org.md, history.md, team/<ground id>.md, person/<participant id>.md or project/<subject id>.md.
   path           String   @db.VarChar(120)
-  /// org | team | person | project.
+  /// org | history | team | person | project.
   kind           String   @db.VarChar(8)
   version        Int
   /// The front matter: subject, scope, who writes it, when it was built, what it was built from, when to check it next.
@@ -9662,6 +9722,10 @@ model ReportOnRequest {
   /// Where they asked: chat, email or whatsapp. The report goes back where they asked.
   channel         String
   asked           String    @db.Text
+  /// The kinds of file they asked for: pdf, pptx, docx, xlsx. Empty means the usual Word and Excel files. A revision changes only this.
+  formats         String[]  @default([])
+  /// Where the report goes back: the number or the email address they asked from, and the subject of the mail, so the reply is in that thread.
+  replyTo         Json?     @map("reply_to")
   /// The outline they are checking: sections, each with the ids of the sources it would use.
   outline         Json?
   /// The sources they may use, as they were read when the outline was made, and which they chose.

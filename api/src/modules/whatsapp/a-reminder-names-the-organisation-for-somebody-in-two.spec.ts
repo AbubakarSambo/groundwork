@@ -15,7 +15,7 @@ function aSender(rosters: { id: string; name: string }[]) {
   const prisma: any = {
     platformSetting: { findUnique: jest.fn(async () => ({ value: true })) },
     whatsAppConnection: { findUnique: jest.fn(async () => null) },
-    person: { findFirst: jest.fn(async () => person), findMany: jest.fn(async () => rosters.map((organization) => ({ phone: '+254700100008', organization }))) },
+    person: { findFirst: jest.fn(async () => person), findMany: jest.fn(async ({ where }: any = {}) => rosters.filter((o) => typeof where?.organizationId !== 'string' || o.id === where.organizationId).map((organization) => ({ phone: '+254700100008', active: true, organization }))) },
     user: { findMany: jest.fn(async () => []) },
     organization: { findUnique: jest.fn(async ({ where }: any) => { const o = [MSINGI, LAKEVIEW].find((x) => x.id === where.id); return o ? { ...o, whatsappAddOnOn: true } : null; }) },
     whatsAppInboundMessage: { findFirst: jest.fn(async () => null) },

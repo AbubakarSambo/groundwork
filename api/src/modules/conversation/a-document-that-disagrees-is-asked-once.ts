@@ -16,6 +16,30 @@
  * put the document's words to them - its number, where it has one, or its words - and ask.
  */
 import { theNumbersIn } from './yes-but-a-new-number';
+import { aDocumentsNameToStart, theDayItCame, theDocumentAsThisReaderMayNameIt, type ADocumentsReader } from '../documents/a-documents-name';
+
+/**
+ * THE QUESTION, WRITTEN ONCE, FROM WHAT THE RECORD HOLDS (Halden round 3, group 8; scoring-a: "Which date is right?" said which date
+ * nowhere). The model was told to "put the two side by side" and wrote "Which date is right?" on its own. The question is now written here
+ * from the line, the day it was said and the document's own words and name, and the conversation asks it in these words: "On 3 November
+ * you said "the ship arrives on 12 November". The bill of lading for the girth gear, 5 November, says "ETA 15 November". Which is right?"
+ * The document is named through the one rule Ask names it by (theDocumentAsThisReaderMayNameIt): the sender's name only to whoever runs
+ * the check-in or to the sender, so Musa never reads "Ebele's bill of lading".
+ */
+export function theQuestionADifferenceAsks(
+  line: { text: string; documentSays: string | null; createdAt?: Date | string | null },
+  document: { fileName?: string | null; holds?: any; participantId?: string | null; createdAt?: Date | string | null } | null,
+  reader: ADocumentsReader,
+): string | null {
+  const said = String(line.text ?? '').replace(/^\[VERIFIABILITY:\w+\] /, '').replace(/\s+/g, ' ').trim().replace(/"/g, "'").replace(/[.]+$/, '');
+  const doc = String(line.documentSays ?? '').replace(/\s+/g, ' ').trim().replace(/"/g, "'").replace(/[.]+$/, '');
+  if (!said || !doc) return null;
+  const day = theDayItCame(line.createdAt ?? null);
+  const name = aDocumentsNameToStart(theDocumentAsThisReaderMayNameIt(document, reader), reader);
+  /* A name that ends on its day is closed with a comma before the verb: "..., 5 November, says". */
+  const subject = /, \d{1,2} [A-Z][a-z]+$/.test(name) ? `${name},` : name;
+  return `${day ? `On ${day} you said` : 'You said'} "${said}". ${subject} says "${doc}". Which is right?`;
+}
 
 export const READS_DIFFERENTLY = 'reads differently:';
 

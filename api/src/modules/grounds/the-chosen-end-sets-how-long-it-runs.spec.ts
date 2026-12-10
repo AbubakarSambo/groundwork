@@ -34,7 +34,11 @@ describe('the chosen end', () => {
   });
 
   it('is the deadline, whatever the length works out as', () => {
-    expect(deadlineOf({ createdAt: startsAt, startsAt, timelineDays: 42, endsAt })!.getTime()).toBe(endsAt.getTime());
+    /* Changed 8 December 2026: an end chosen as a day runs to the end of that day (fix plan, pattern 4, deadlineOf), as every
+       server reads it in UTC. This pinned the day's first moment, and passed only on a Mac in West Africa Time, where the local
+       midnight of 6 November is not a UTC midnight. */
+    const chosenDay = new Date(Date.UTC(2026, 10, 6));
+    expect(deadlineOf({ createdAt: startsAt, startsAt, timelineDays: 42, endsAt: chosenDay })!.toISOString()).toBe('2026-11-06T23:59:59.999Z');
     /* And a check-in with no chosen end keeps its old deadline. */
     expect(deadlineOf({ createdAt: startsAt, startsAt, timelineDays: 90 })!.getTime()).toBe(startsAt.getTime() + 90 * 86_400_000);
   });
@@ -59,13 +63,15 @@ describe('the saved count is the rounds that will open', () => {
   const count = (cadence: Cadence, anchorDay: number, endsAt: Date) =>
     totalSessionsFor(timelineDaysForAChosenEnd({ startsAt: null, endsAt, cadence, anchorDay, now: sundayNow }), cadence);
 
-  it('weekly on Mondays, "Now" on Sunday 11 October, until Sunday 29 November: 11 Oct, then Mondays 19 Oct to 23 Nov', () => {
+  it('weekly on Mondays, "Now" on Sunday 11 October, until Sunday 29 November: Mondays 12 Oct to 23 Nov', () => {
     expect(count(Cadence.WEEKLY, 1, new Date(2026, 10, 29))).toBe(7);
   });
-  it('fortnightly on Mondays, until Monday 30 November: 11 Oct, 19 Oct, 2 Nov, 16 Nov, 30 Nov', () => {
-    expect(count(Cadence.FORTNIGHTLY, 1, new Date(2026, 10, 30))).toBe(5);
+  /* Updated (Msingi round 5, R5-1): the first check-in is the first Monday, 12 October, then a fortnight at a time. It counted Sunday 11
+     October and Monday 19, a week apart, which no fortnightly rhythm gives. */
+  it('fortnightly on Mondays, until Monday 30 November: 12 Oct, 26 Oct, 9 Nov, 23 Nov', () => {
+    expect(count(Cadence.FORTNIGHTLY, 1, new Date(2026, 10, 30))).toBe(4);
   });
-  it('monthly on the 20th, until 15 January: 11 Oct, 20 Nov, 20 Dec', () => {
+  it('monthly on the 20th, until 15 January: 20 Oct, 20 Nov, 20 Dec', () => {
     expect(count(Cadence.MONTHLY, 20, new Date(2027, 0, 15))).toBe(3);
   });
 });

@@ -62,9 +62,50 @@ describe('add something, any time', () => {
       expect(out.checkInId).toBe('ci-2');
     });
 
-    it('somebody else with nothing open or coming up is still told so', async () => {
-      const { service } = aService('PARTICIPANT');
-      await expect(service.addSomething('g', 'u-juma', 'Something new.')).rejects.toThrow(ADD_SOMETHING_REFUSED.nothingToAddTo);
+  });
+
+  /*
+   * Changed 1 December 2026 (Halden round 3, group 4). Somebody else between sessions used to have their next session pulled forward to that
+   * minute, or, with none coming, be told there was nothing to add to. Now what they add goes into their session for this period
+   * (grounds/the-session-for-a-day.ts): the one they finished takes words for the rest of its period, and nothing is moved.
+   */
+  describe('somebody else between sessions', () => {
+    function aParticipant(groundStatus = 'ACTIVE') {
+      const aMinuteAgo = new Date(Date.now() - 60_000);
+      const rows: any[] = [{ id: 'ci-1', status: 'COMPLETED', sessionNumber: 1, availableFrom: aMinuteAgo, createdAt: aMinuteAgo, groundId: 'g' }];
+      const prisma: any = {
+        organization: { findUnique: jest.fn(async () => ({ timeZone: 'Africa/Nairobi' })) },
+        groundParticipant: {
+          findFirst: jest.fn(async () => ({ id: 'p-wanjiru', partyType: 'PARTICIPANT', managingOnly: false })),
+          findUnique: jest.fn(async () => ({ id: 'p-wanjiru', groundId: 'g', partyType: 'PARTICIPANT', managingOnly: false, ground: { status: groundStatus, organizationId: 'org-add', cadence: 'WEEKLY', workingDays: [0, 1, 2, 3, 4, 5, 6], startsAt: aMinuteAgo, createdAt: aMinuteAgo, endsAt: null, runsUntilEnded: true } })),
+        },
+        checkIn: {
+          findMany: jest.fn(async () => rows),
+          create: jest.fn(async () => { throw new Error('nothing is made'); }),
+          update: jest.fn(async () => ({})),
+          updateMany: jest.fn(async (q: any) => { const r = rows.find((x) => x.id === q.where.id && x.status === q.where.status); if (r) Object.assign(r, q.data); return { count: r ? 1 : 0 }; }),
+        },
+      };
+      const service = Object.create(ConversationService.prototype) as any;
+      service.prisma = prisma;
+      service.open = jest.fn(async () => ({}));
+      service.sendMessage = jest.fn(async () => ({ reply: 'Thank you. I have added the Kisumu count to your check-in.' }));
+      service.prepareTheOpeningsIn = jest.fn(async () => undefined);
+      return { service, prisma, rows };
+    }
+
+    it('what they add goes into the session they finished this week, which takes words again, and nothing is moved', async () => {
+      const { service, prisma, rows } = aParticipant();
+      const out = await service.addSomething('g', 'u-wanjiru', 'Kisumu count done and loaded.');
+      expect(rows[0].status).toBe('IN_PROGRESS');
+      expect(service.sendMessage).toHaveBeenCalledWith('ci-1', 'u-wanjiru', 'Kisumu count done and loaded.');
+      expect(prisma.checkIn.update).not.toHaveBeenCalled();
+      expect(out).toEqual({ checkInId: 'ci-1', reply: 'Thank you. I have added the Kisumu count to your check-in.' });
+    });
+
+    it('on a check-in that has ended there is nothing to add to, and they are told so', async () => {
+      const { service } = aParticipant('RESOLVED');
+      await expect(service.addSomething('g', 'u-wanjiru', 'Something new.')).rejects.toThrow(ADD_SOMETHING_REFUSED.nothingToAddTo);
     });
   });
 });

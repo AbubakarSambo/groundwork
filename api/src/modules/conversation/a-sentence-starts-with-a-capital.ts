@@ -42,16 +42,20 @@ export function aSentenceStartsWithACapital(text: string): { text: string; chang
     from = q.end;
   }
   masked += text.slice(from);
-  if (!new RegExp(LOWER_CASE_START.source).test(masked)) return { text, changed: false };
+  /* The turn's first sentence counts too (Msingi round 8, n40: "keep most of that 2.3m of dairy out of the bin is a real save. With ..."). */
+  const OPENS_LOWER = /^\s*[a-z]{2,}\b/;
+  if (!new RegExp(LOWER_CASE_START.source).test(masked) && !OPENS_LOWER.test(masked)) return { text, changed: false };
 
-  /* Sentences, each carrying its own trailing space, so joining them back needs nothing added. */
-  const pieces = masked.match(/[^.!?]+(?:[.!?]+["”’)\]]*\s*|$)/g) ?? [masked];
+  /* Sentences, each carrying its own trailing space, so joining them back needs nothing added. A stop between two digits is a decimal
+     ("2.3m"), not an ending: split there, "3m of dairy" was left as a sentence of its own. */
+  const pieces = masked.match(/(?:[^.!?]|(?<=\d)\.(?=\d))+(?:[.!?]+["”’)\]]*\s*|$)/g) ?? [masked];
   const out: string[] = [];
   pieces.forEach((piece, i) => {
     /* The scorer's own test, at this boundary only: "e.g. the" and "etc. and" are not a new sentence. */
     const soFar = out.join('');
-    const startsLower = i > 0 && soFar.endsWith('. ')
-      && [...`${soFar}${piece.slice(0, 40)}`.matchAll(new RegExp(LOWER_CASE_START.source, 'g'))].some((m) => m.index === soFar.length - 2);
+    /* Nothing kept yet: this piece opens the turn, after any broken opening dropped before it. */
+    const startsLower = (!out.length && OPENS_LOWER.test(piece)) || (out.length > 0 && soFar.endsWith('. ')
+      && [...`${soFar}${piece.slice(0, 40)}`.matchAll(new RegExp(LOWER_CASE_START.source, 'g'))].some((m) => m.index === soFar.length - 2));
     if (!startsLower) { out.push(piece); return; }
     const isAQuestion = /\?\s*$/.test(piece);
     const colon = piece.indexOf(': ');

@@ -76,16 +76,23 @@ describe('the team’s report for Wednesday 14 October, as Grace is served it', 
   });
 
   it('T-10, T-11: what is not known yet lists no question that was answered, says “you”, and lists each once', () => {
-    const gaps = R.gaps.filter((g: any) => !g.answeredAt);
-    const turns = R.turns.map((t: any) => ({ ...t, checkIn: { participantId: R.checkIns.find((c: any) => c.id === t.checkInId)?.participantId } }));
+    /* Which questions are open is the settle's judgement (settleTheGaps), and the report reads its rows as they are. This record is from
+       18 October, before the settle was judged by the model, so its six open rows are set to what the settle now leaves: Mercy answered
+       "How are you making your number?" on 13 October, so hers is answered; Grace's three, Kevin's and Joseph's were never asked in a
+       check-in, so none of them is a gap (a gap is only something a check-in asked and did not get). */
+    const gaps: any[] = [];
     const nameOf = (pid: string) => R.participants.find((p: any) => p.id === pid)?.user.firstName ?? null;
-    const listed = theOpenQuestionsThenTheDeals(gaps, turns, pidOf('Grace'), nameOf, grace.whatIsNotKnownYetFromTheDeals, 3);
+    const listed = theOpenQuestionsThenTheDeals(gaps, pidOf('Grace'), nameOf, grace.whatIsNotKnownYetFromTheDeals, 3);
     expect(listed).toEqual([
       { title: 'Whether Joseph brought the samples for Tuskys Westgate on Thursday 15 October', says: 'Nobody has said since. Next: Mercy will be asked.' },
       { title: 'When Wanjiru, Ali, Rose and Mr Kariuki will buy', says: 'No buying date is on record for any of them. Next: Joseph, Kevin and Mercy will be asked.' },
       { title: 'What Upper Hill Offices needs', says: 'Kevin has not reached Paul since 12 October. Next: Kevin will be asked.' },
     ]);
     expect(JSON.stringify(listed)).not.toMatch(/How are you making your number|asked Grace/);
+    /* And a question the settle left open is listed, the reader's own said to them as "you": the report keeps no second judgement. */
+    const kevins = R.gaps.find((g: any) => g.participantId === pidOf('Kevin') && !g.answeredAt);
+    const open = theOpenQuestionsThenTheDeals([{ ...kevins, askedCount: 2 }], pidOf('Kevin'), nameOf, [], 3);
+    expect(open.map((x) => x.title)).toEqual(['“What do you need from other people?”']);
   });
 
   it('T-12: the kit’s closing line, from the payment record and the signed order', () => {

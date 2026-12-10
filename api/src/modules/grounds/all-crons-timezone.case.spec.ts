@@ -28,7 +28,7 @@ describe('every remaining @Cron job across the app is pinned to UTC', () => {
     ['CodeExpiryScheduler', CodeExpiryScheduler.prototype, 'handleCodeExpiryReminders', '0 0 * * *'], // EVERY_DAY_AT_MIDNIGHT
     ['EntryCron', EntryCron.prototype, 'purgeAbandonedDrafts', '0 03 * * *'], // EVERY_DAY_AT_3AM
     ['PatternsCron', PatternsCron.prototype, 'sweep', '0 02 * * *'], // EVERY_DAY_AT_2AM
-    ['RemindService', RemindService.prototype, 'sendScheduledNudges', '0 08 * * *'], // EVERY_DAY_AT_8AM
+    ['RemindService', RemindService.prototype, 'sendScheduledNudgesAtEachOrganisationsHour', '*/5 * * * *'], // the nudges go at nine where each organisation is (R7-a)
     ['ReportsService', ReportsService.prototype, 'weeklyOutcomeLearningReport', '0 8 * * 1'],
     ['ApiWatchCron', ApiWatchCron.prototype, 'pruneIdempotencyRecords', '0 1 * * *'],
     ['AuthCron', AuthCron.prototype, 'pruneOAuthExchangeCodes', '0 4 * * *'],

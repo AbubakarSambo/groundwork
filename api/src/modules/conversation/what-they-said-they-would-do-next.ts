@@ -36,6 +36,8 @@ export interface ACommitmentTheyMade {
   outcome?: string | null;
   /** The timing in their own words. Never parsed. */
   when?: string | null;
+  /** The moment of the message they said it in (the-assessment.ts, whenItWasSaid): the row is dated by it. */
+  saidAt?: string | null;
 }
 
 export const READ_WHAT_THEY_PROMISED = [
@@ -51,7 +53,7 @@ export const READ_WHAT_THEY_PROMISED = [
   '  - anything already done. That is a report, not a commitment.',
   '  - work in progress with no finish ("I am drafting the costs claim"), a hedge ("I would have to check that", "I was planning to", "maybe"), and a promise they say they missed ("I forgot to call Upper Hill"): none of these is a new promise.',
   '  - a few words that are not an action ("Today. I promise.", "Ask Grace today." where they had already said what to ask her).',
-  '  - anything somebody else is to do, including what they are waiting for.',
+  '  - anything somebody else is to do, including what they are waiting for. Read who will do it, however it is said: "Cement legal will come" is the lawyers\' to do, and "Draft for you to sign this week", said to the person who runs the check-in, is theirs to sign. Neither is this person\'s promise.',
   '  - anything the interviewer suggested that they did not take up in their own words.',
   '  - wishes and hopes with no action in them ("it would be good if the ministry moved faster").',
   '',
@@ -108,7 +110,7 @@ export function theOnesToKeep(commitments: ACommitmentTheyMade[]): ACommitmentTh
     if (!worthWritingDown(c)) continue;
     const key = (c.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
     if (kept.some((k) => (k.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim() === key)) continue;
-    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null });
+    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null, saidAt: c.saidAt ?? null });
     if (kept.length >= HOW_MANY_FROM_ONE_SESSION) break;
   }
   return kept;

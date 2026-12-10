@@ -129,8 +129,10 @@ describe('commit falls back to the server-side draft (the vanish fix)', () => {
     /* CHANGED 4 NOVEMBER (Hafsah: one conversation on screen, stored in two parts). The transcript is not copied onto session 1 as
        check-in turns any more, because its assessment then read setup's words as said in a check-in and the team read them. Session 1
        is still closed as her first check-in, from the draft's transcript, and her words reach her assessment once, as setup. */
+    /* CHANGED 30 NOVEMBER (Hafsah, decision 1 of fix-plan-round-2.md): setup is the check-in's brief, not her first check-in. Its row
+       is made done and marked as setup when the check-in is made (theLeadsPlaceIn), so the save no longer closes a session 1 of hers. */
     expect(prisma.conversationTurn.createMany).not.toHaveBeenCalled();
-    expect(prisma.checkIn.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'ci1' }, data: expect.objectContaining({ status: 'COMPLETED' }) }));
+    expect(prisma.checkIn.update).not.toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'ci1' }, data: expect.objectContaining({ status: 'COMPLETED' }) }));
     expect(grounds.addParticipant).toHaveBeenCalledTimes(1); // contributor from the DRAFT
     expect(res.groundId).toBe('g-new');
   });

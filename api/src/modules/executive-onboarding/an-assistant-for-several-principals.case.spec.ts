@@ -30,7 +30,7 @@ describe('somebody who acts for two senior people is asked which one, and what s
   it('an instruction that names neither is held, one question is asked, and nothing is done for anybody', async () => {
     const { w, says } = await aWorldWithTwo();
     const q = await says('Tell the team to send me their updates by Friday.');
-    expect(q).toBe('Amina, who is this for, Ebele Wali Abdulrahman or Zainab Musa? I am holding what you sent, and I have not kept it for anybody or done anything with it yet.');
+    expect(q).toBe('Amina, who is this for, Ebele Dagogo Tamuno or Zainab Musa? I am holding what you sent, and I have not kept it for anybody or done anything with it yet.');
     expect(w.t.informationGap.rows.filter((g: any) => /^which:/.test(g.gapKey)).map((g: any) => [g.principalUserId, g.state, g.what])).toEqual([['u-amina', 'asked', 'Tell the team to send me their updates by Friday.']]);
     expect(w.t.persistentJob.rows.filter((j: any) => String(j.kind).startsWith('standing'))).toHaveLength(0);
     expect(w.t.principalMaterial.rows).toHaveLength(0);
@@ -42,7 +42,7 @@ describe('somebody who acts for two senior people is asked which one, and what s
     const { w, says } = await aWorldWithTwo();
     await says('Collect the team updates every Friday and send them to her.');
     const again = await says('The one from the Abuja office.');
-    expect(again).toBe('I still cannot tell who it is for, and I am still holding it. Is it for Ebele Wali Abdulrahman or Zainab Musa? Please give me one name.');
+    expect(again).toBe('I still cannot tell who it is for, and I am still holding it. Is it for Ebele Dagogo Tamuno or Zainab Musa? Please give me one name.');
     const named = await says('Zainab');
     expect(named!.startsWith('Thank you. I have taken what you sent for Zainab.')).toBe(true);
     const gap = w.t.informationGap.rows.find((g: any) => /^which:/.test(g.gapKey));
@@ -63,7 +63,7 @@ describe('somebody who acts for two senior people is asked which one, and what s
   it('a forward with files that does not say who it is for is not kept for anybody, and she is asked to send it again with a name', async () => {
     const { w, forward } = await aWorldWithTwo();
     const r = await forward({ loadFiles: async () => [{ fileName: 'Ministry.txt', mimeType: 'text/plain', bytes: b('Dear Minister') }] });
-    expect(r).toEqual({ became: 'her words', reply: 'Amina, who are these for, Ebele Wali Abdulrahman or Zainab Musa? I have not kept them for anybody. Please send them again with the name in your message, and I will keep them for that person.' });
+    expect(r).toEqual({ became: 'her words', reply: 'Amina, who are these for, Ebele Dagogo Tamuno or Zainab Musa? I have not kept them for anybody. Please send them again with the name in your message, and I will keep them for that person.' });
     expect(w.t.principalMaterial.rows).toHaveLength(0);
     expect(w.t.intakeBatch.rows).toHaveLength(0);
     console.log(`WHAT AMINA READS FOR A FORWARD WITH FILES\n${r!.reply}`);
@@ -89,11 +89,11 @@ describe('somebody who acts for two senior people is asked which one, and what s
   });
 
   it('who is meant is a name she wrote, exactly one person\'s: two names or none mean nobody is meant', () => {
-    const people = [{ principalUserId: 'a', first: 'Ebele', full: 'Ebele Wali' }, { principalUserId: 'b', first: 'Zainab', full: 'Zainab Musa' }, { principalUserId: 'c', first: 'Ebele', full: 'Ebele Bello' }];
+    const people = [{ principalUserId: 'a', first: 'Ebele', full: 'Ebele Dagogo' }, { principalUserId: 'b', first: 'Zainab', full: 'Zainab Musa' }, { principalUserId: 'c', first: 'Ebele', full: 'Ebele Bello' }];
     expect(whoIsMeant('send it to Zainab', people)?.principalUserId).toBe('b');
     expect(whoIsMeant('this is for Ebele', people)).toBeNull();
     expect(whoIsMeant('this is for Ebele Bello', people)?.principalUserId).toBe('c');
-    expect(whoIsMeant('Ebele Wali should send it to Zainab', people)).toBeNull();
+    expect(whoIsMeant('Ebele Dagogo should send it to Zainab', people)).toBeNull();
     /* A possessive names the person (Ebele round 3: "Give me Amara's day" was asked about again). */
     expect(whoIsMeant("Zainab's day", people)?.principalUserId).toBe('b');
     expect(whoIsMeant('the Kano thing', people)).toBeNull();

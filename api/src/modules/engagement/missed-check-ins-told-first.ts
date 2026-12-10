@@ -8,6 +8,7 @@ import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { inboundKeysFrom } from '../whatsapp/one-number-per-conversation';
 import { MISSED_CHECK_INS_KIND, SERVICE_WINDOW_MS } from '../whatsapp/a-message-outside-the-window';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * MISSED CHECK-INS, TOLD TO THE PERSON FIRST, BY EMAIL (decision 136, change 8).
@@ -32,7 +33,7 @@ export interface TheMissedDoors {
 export async function sendTheMissedCheckInsToThePeople(deps: TheMissedDoors, now: Date = new Date()): Promise<{ tried: number }> {
   const { prisma } = deps;
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
-    where: { status: { notIn: [...A_GROUND_NO_MESSAGE_IS_ABOUT] } }, select: { id: true }, orderBy: { id: 'asc' }, ...page,
+    where: { status: { notIn: [...A_GROUND_NO_MESSAGE_IS_ABOUT] }, ...inThisRunsOrganisation() }, select: { id: true }, orderBy: { id: 'asc' }, ...page,
   }), 1000);
   const found = await whoHasMissedCheckIns(prisma, grounds.map((g) => g.id), now);
   const users = [...new Set(found.map((f) => f.userId).filter((u): u is string => !!u))];

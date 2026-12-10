@@ -1,21 +1,24 @@
 import { EmailService, whoSeesWhatYouSayIn } from './email.service';
-import { askName } from '../assistant/ask-name';
+import { askName, theAssistantsCaption } from '../assistant/ask-name';
 
 /**
  * "Your questions to Ask Wanjiru's workspace stay private." came from an organisation created with no name, which Groundwork calls "Wanjiru's workspace".
- * That is a placeholder, not a name. Until a real name is given the sentence says Ask Groundwork; once one is given, it says that.
+ * That is a placeholder, not a name. Until a real name is given the sentence says no organisation; once one is given, it says that.
+ * Changed 2 December 2026: since 26 November (Hafsah's standards of 2 November) the assistant is "your assistant" and the organisation is
+ * named under it, as the Desk it helps with (theAssistantsCaption). So the made-up name is now kept out of the caption, which is where it would show.
  */
 describe('a name Groundwork made up is not said as the organisation', () => {
-  it.each(["Wanjiru's workspace", 'Wanjiru’s workspace', 'My workspace', 'Wanjiru Kamau\'s workspace'])('%s reads "Ask Groundwork"', (made) => {
-    expect(askName(made)).toBe('Ask Groundwork');
+  it.each(["Wanjiru's workspace", 'Wanjiru’s workspace', 'My workspace', 'Wanjiru Kamau\'s workspace'])('%s reads no organisation under the assistant', (made) => {
+    expect(askName(made)).toBe('your assistant');
+    expect(theAssistantsCaption(made)).toBe('Helps you navigate your Desk.');
     expect(whoSeesWhatYouSayIn({ scenario: 'OKR_ALIGNMENT', peersVisibleToEachOther: null, organization: { name: made } })).toBe(
       /* Changed 15 November 2026: the one owner's sentence (whoCanReadWhatYouSay); the Ask name is pinned by the line above. */
       'You see your own report straight away. The person who runs it shares a team report when it is ready. Nobody else reads your conversation.',
     );
   });
   it('a real name is used once one is given', () => {
-    expect(askName('Baridi Appliances')).toBe('Ask Baridi Appliances');
-    expect(askName('Workspace Studio')).toBe('Ask Workspace Studio');
+    expect(theAssistantsCaption('Baridi Appliances')).toBe('Helps you navigate your Baridi Appliances Desk.');
+    expect(theAssistantsCaption('Workspace Studio')).toBe('Helps you navigate your Workspace Studio Desk.');
   });
   it('the invitation to a team does not call the organisation by the made-up name', async () => {
     const sent: any[] = [];
@@ -26,6 +29,7 @@ describe('a name Groundwork made up is not said as the organisation', () => {
     expect(read).not.toMatch(/workspace/i);
     expect(sent[0].subject).toBe("You've been added to Groundwork");
     expect(read).toContain('Your team has added you to Groundwork.');
-    expect(read).toContain('Your questions to Ask Groundwork stay private.');
+    /* The assistant is not named here any more: the invitation keeps one line on who sees what (Hafsah, 4 November), the admins'. */
+    expect(read).toContain('Admins can read the board and the team reports.');
   });
 });

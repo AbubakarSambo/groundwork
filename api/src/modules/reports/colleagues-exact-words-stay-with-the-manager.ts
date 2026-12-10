@@ -42,6 +42,7 @@
  * they are for the one reader this ruling is about.
  */
 
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 import { GroundScenario } from '@prisma/client';
 import { quotationsIn, theRecordsWordsFor } from './a-quote-is-what-they-said';
 import { isEvaluationCheckIn } from './is-this-an-evaluation-check-in';
@@ -51,11 +52,9 @@ import { isEvaluationCheckIn } from './is-this-an-evaluation-check-in';
  * has been made (request 124, part 2): the person read "What was found, and the decision with its reasons, are below."
  * where no decision had been made and none was below.
  */
+/* It stands in place of a side's words as a plain fact, never with why their words are not there (no privacy notes on a screen, second
+   review of round 8), for a colleague's side and the lead's alike. */
 const BELOW = (aDecisionIsBelow: boolean) => (aDecisionIsBelow ? 'What was found, and the decision with its reasons, are below.' : 'What was found is below.');
-const THE_FACTS_ONLY = (aDecisionIsBelow = false) => `A colleague's own words are not shown to you here. ${BELOW(aDecisionIsBelow)}`;
-
-/** The same, where the side that is not shown is the lead's own, who is not a colleague. */
-const THE_FACTS_ONLY_LEAD = (aDecisionIsBelow = false) => `The words your lead used are not shown to you here. ${BELOW(aDecisionIsBelow)}`;
 
 /**
  * THE PERSON REVIEWED READS THE MANAGER'S OWN WORDS AND ROW (decision 117, D16, Hafsah, 8 October; decision 3, "Nobody is special
@@ -77,14 +76,12 @@ const A_COLLEAGUE_PUT_IT_DIFFERENTLY = 'A colleague described this differently.'
 
 /** Where a sentence in a served text starts and ends, kept together with its own trailing space. */
 function sentencesOf(text: string): { text: string; start: number; end: number }[] {
-  const out: { text: string; start: number; end: number }[] = [];
   let at = 0;
-  for (const m of text.matchAll(/[.!?]["”’)\]]*(?:\s+|$)|\n+/g)) {
-    out.push({ text: text.slice(at, m.index! + m[0].length), start: at, end: m.index! + m[0].length });
-    at = m.index! + m[0].length;
-  }
-  if (at < text.length) out.push({ text: text.slice(at), start: at, end: text.length });
-  return out;
+  return theSentencesWithTheSpaceAfter(text).map((piece) => {
+    const s = { text: piece, start: at, end: at + piece.length };
+    at = s.end;
+    return s;
+  });
 }
 
 /*
@@ -232,7 +229,7 @@ export function whatEachPersonSaidForTheSubject<T extends { isYou: boolean; line
     if (!row || row.isYou) return row;
     const { lineMarks, lineMarksSay, ...rest } = row as any;
     const saying = typeof rest.saying === 'string' ? rest.saying.trim() : '';
-    return { ...rest, lines: [], saying: saying || THE_FACTS_ONLY(more.aDecisionIsBelow) };
+    return { ...rest, lines: [], saying: saying || BELOW(!!more.aDecisionIsBelow) };
   });
 }
 
@@ -283,7 +280,7 @@ export function whoOwnsWhatForTheSubject<T extends { participantId: string; item
     if (!row || row.participantId === subjectParticipantId || (!!more.theLeadsRow && row.participantId === more.theLeadsRow) || !Array.isArray(row.items)) return row;
     return {
       ...row,
-      items: row.items.map((item: any) => (item && typeof item.text === 'string' ? { ...item, text: THE_FACTS_ONLY(more.aDecisionIsBelow) } : item)),
+      items: row.items.map((item: any) => (item && typeof item.text === 'string' ? { ...item, text: BELOW(!!more.aDecisionIsBelow) } : item)),
     };
   });
 }
@@ -327,7 +324,7 @@ export function divergenceForTheSubject<T extends { positions?: readonly any[]; 
     if (!side || typeof side !== 'object' || isTheirs(side)) return side;
     /* The new hire reads the lead's own account word for word (request 124); a colleague's still comes out. */
     if (more.theLeadsWordsAreReadable && lead.has(labelOf(side))) return side;
-    const said = lead.has(labelOf(side)) ? THE_FACTS_ONLY_LEAD(more.aDecisionIsBelow) : THE_FACTS_ONLY(more.aDecisionIsBelow);
+    const said = BELOW(!!more.aDecisionIsBelow);
     const out = { ...side };
     if (typeof out.view === 'string' && out.view) out.view = said;
     if (typeof out.position === 'string' && out.position) out.position = said;

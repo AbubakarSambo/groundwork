@@ -177,40 +177,51 @@ describe('item 3: a change to something already recorded, through the add_contex
 
 describe("item 13: a colleague asking Ask Groundwork about somebody else's target on a THEIR_OWN check-in is not told the number", () => {
   /*
-   * `what_came_of_it` ("what came of it") is a direct, second read of a released report - the same
-   * rule the report page runs (`targetsHiddenFrom`/`withoutHiddenTargetsIn`), run again here because
-   * this is a fresh query rather than a read through `reports.service.ts`'s own `get`. Ngozi asks
-   * about the check-in she shares with Kwame, on a check-in where each person sees only their own
-   * number (`whoSeesTargets: 'THEIR_OWN'`); Kwame's target must never reach her, even inside a
-   * sentence she is otherwise allowed to read.
+   * CHANGED 1 December 2026 (Halden round 3, group 5): the `what_came_of_it` lane, which read the stored report row a second time, is gone. "What
+   * came of it" is a question, answered on Ask's one road from what Ngozi may read: her goals as the board shows her (a colleague's own goal never
+   * reaches her) and the latest report only as the report's own door serves it to her. The guarantee is unchanged and is now checked where it
+   * holds: nothing Ngozi's answer is made from, and nothing she reads, carries Kwame's number.
    */
   function svc() {
-    const ground = {
-      label: 'Regional sales', initiatorId: 'u-lead', whoSeesTargets: 'THEIR_OWN',
-      objectives: [{ ownerParticipantId: 'p-ngozi', target: 8 }, { ownerParticipantId: 'p-kwame', target: 14 }],
-      participants: [
-        { id: 'p-ngozi', nameGiven: null, roleAsDescribed: null, remitAsGiven: null, partyType: 'PARTICIPANT', user: { firstName: 'Ngozi', lastName: 'Amadi' } },
-        { id: 'p-kwame', nameGiven: null, roleAsDescribed: null, remitAsGiven: null, partyType: 'PARTICIPANT', user: { firstName: 'Kwame', lastName: 'Mensah' } },
-      ],
-      report: {
-        releasedAt: new Date('2026-09-20'),
-        centralQuestion: 'Kwame Mensah is working towards a target of 14 approved facilities this quarter. Ngozi is on track with her own goal.',
-        agreements: [], divergences: [],
-      },
-    };
+    const ground = { id: 'g-regional', label: 'Regional sales', initiatorId: 'u-lead', whoSeesTargets: 'THEIR_OWN' };
+    const people = [
+      { id: 'p-ngozi', groundId: 'g-regional', userId: 'u-ngozi', email: 'ngozi@x.test', nameGiven: null },
+      { id: 'p-kwame', groundId: 'g-regional', userId: 'u-kwame', email: 'kwame@x.test', nameGiven: null },
+    ];
+    const groundReads: any[] = [];
     const prisma: any = {
-    /* The move into Ask Groundwork is hidden at release; these specs prove the path itself, so it is turned on here. */
-    platformSetting: { findUnique: async ({ where }: any) => (where.key === 'release.contextInAskGroundwork' ? { value: { on: true } } : null) },
-      person: { findFirst: jest.fn(async () => ({ email: 'ngozi@x.test', linkedUserId: 'u-ngozi' })) },
-      groundParticipant: { findMany: jest.fn(async () => [{ id: 'p-ngozi', ground }]) },
-      assistantTurn: { count: jest.fn(async () => 5), createMany: jest.fn(async () => ({ count: 2 })) },
-      assistantProposal: { findFirst: jest.fn(async () => null) },
+      platformSetting: { findUnique: async () => null },
+      person: { findFirst: jest.fn(async () => ({ externalId: 'u-1', email: 'ngozi@x.test', linkedUserId: 'u-ngozi' })) },
+      /* Ngozi runs nothing: a read of the check-ins somebody runs finds none for her. */
+      ground: { findMany: jest.fn(async (args: any) => { groundReads.push(args); return args?.where?.NOT || typeof args?.where?.initiatorId === 'string' ? [] : [ground]; }) },
+      groundParticipant: { findMany: jest.fn(async ({ where }: any) => people.filter((p) => !where?.userId || p.userId === where.userId)) },
+      user: { findMany: jest.fn(async () => [{ id: 'u-ngozi', firstName: 'Ngozi', lastName: 'Amadi' }, { id: 'u-kwame', firstName: 'Kwame', lastName: 'Mensah' }]) },
+      groundObjective: { findMany: jest.fn(async () => [
+        { id: 'o-ngozi', name: 'Approved facilities, Ngozi', target: 8, count: 5, ownerParticipantId: 'p-ngozi', createdAt: new Date('2026-09-01') },
+        { id: 'o-kwame', name: 'Approved facilities, Kwame', target: 14, count: 9, ownerParticipantId: 'p-kwame', createdAt: new Date('2026-09-01') },
+      ]) },
+      personObjective: { findMany: jest.fn(async () => []) },
+      checkIn: { findMany: jest.fn(async () => []) },
+      workItem: { findMany: jest.fn(async () => []) },
+      itemEvidence: { findMany: jest.fn(async () => []) },
+      groundDocument: { findMany: jest.fn(async () => []) },
+      assistantTurn: { count: jest.fn(async () => 5), createMany: jest.fn(async () => ({ count: 2 })), findMany: jest.fn(async () => []) },
+      assistantProposal: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []) },
       commitment: { create: jest.fn(async () => ({})), findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
       subject: { findMany: jest.fn(async () => []), count: jest.fn(async () => 0) },
       detectionQuietPeriod: { findMany: jest.fn(async () => []) },
     };
+    const given: string[] = [];
+    const engine: any = {
+      respond: jest.fn(async () => { throw new Error('model off for these tests'); }),
+      extract: jest.fn(async (_s: string, history: any[], tool: any) => {
+        given.push(String(history?.[0]?.content ?? ''));
+        if (tool?.name === 'what_the_message_is') return { is: 'question', means: { kind: 'question' } };
+        if (tool?.name === 'answer_from_the_documents') return { found: true, lead: 'Ngozi is on track with her own goal: 5 approved facilities of her 8.' };
+        return null;
+      }),
+    };
     const knowledge: any = { retrieve: jest.fn(async () => ({ cards: [], truncated: false })) };
-    const engine: any = { respond: jest.fn(async () => { throw new Error('model off for these tests'); }) };
     const service = new AssistantService(
       prisma, engine, knowledge,
       { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }) } as any,
@@ -222,16 +233,25 @@ describe("item 13: a colleague asking Ask Groundwork about somebody else's targe
       { sendRoundDigest: async () => { throw new Error('no mail in these tests'); } } as any,
       {} as any,
     );
-    return { service };
+    return { service, given, groundReads };
   }
 
   it("Kwame's number, and the sentence carrying it, never reach Ngozi - her own stays", async () => {
-    const { service } = svc();
+    const { service, given, groundReads } = svc();
     const reply = await service.respond('org-a', 'p1', 'what came of it');
     const said = (reply.blocks[0] as any).body as string;
+    console.log(`NGOZI READS\n${said}`);
     expect(said).not.toContain('14');
     expect(said).not.toContain('Kwame');
-    expect(said).toContain('Ngozi is on track with her own goal.');
+    expect(said).toContain('Ngozi is on track with her own goal');
+    /* What her answer was made from: her own target, and nothing of Kwame's. */
+    const all = given.join('\n');
+    expect(all).toContain('Approved facilities, Ngozi');
+    expect(all).not.toContain('Approved facilities, Kwame');
+    expect(all).not.toMatch(/\b14\b/);
+    expect(all).not.toContain('Kwame');
+    /* The stored report row is never read straight by Ask: only the report's own door serves a report. */
+    for (const r of groundReads) expect(JSON.stringify(r.select ?? {})).not.toMatch(/centralQuestion|agreements/);
   });
 });
 

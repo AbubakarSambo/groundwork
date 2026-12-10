@@ -155,7 +155,7 @@ export const NOT_OFFERED_IN_CHAT: NotOffered[] = [
     area: 'participants',
     why: 'not yet',
     because:
-      'Inviting people onto a new check-in is done by chat, as part of setting it up (a-check-in-set-up-by-talking.ts). Adding somebody to a check-in that is already running is done on its Setup tab, and Ask says how. Accepting an invitation stays with the person accepting it - that is the consent.',
+      'Inviting people onto a new check-in, and adding them to one that is already running, is done by chat, as part of the one set-up conversation over the check-ins somebody runs (a-check-in-set-up-by-talking.ts). Accepting an invitation stays with the person accepting it - that is the consent.',
   },
   {
     area: 'coach',
@@ -217,6 +217,9 @@ export const REACHABLE_IN_CHAT: Record<string, string> = {
      describing it, is asked only what is missing, reads it all back, and nothing is set until the
      yes, which goes through the same SuitesService methods as the Suites page. */
   suites: 'set_up_a_suite',
+  /* A report asked for by talking (Batch S, S8; Halden round 3, group 5): "Get me a quarterly report" starts one, on the web, WhatsApp or email,
+     and its one route takes a file added in Ask for that report. Reports on request is where every such report is written. */
+  'reports-on-request': 'quarterly_report',
 };
 
 /**

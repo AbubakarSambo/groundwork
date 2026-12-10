@@ -21,6 +21,7 @@
  * is said as one, each week named, in order, in the person's own words. Where that cannot be said in
  * their own words, the sentence is not kept. A sentence the record cannot place is left as it is.
  */
+import { theSentencesOf } from '../../common/sentences';
 import { theNumbersIn } from './a-number-written-as-a-word-is-a-number';
 
 /** One thing somebody said, and the week they said it in. */
@@ -28,7 +29,7 @@ export interface AStatementInItsWeek {
   /** The label the report stores for whoever said it (resolved to a name or "you" at the read). */
   who: string;
   text: string;
-  /** When the session it was said in finished. */
+  /** When it was said: the day its line was written (whenALineWasSaid, R76), never the day its check-in closed. */
   saidOn: Date;
   /** True only where `text` is their own words, so it may be quoted. */
   wordForWord: boolean;
@@ -152,10 +153,7 @@ export function differencesHeldToOneWeek(text: string, said: AStatementInItsWeek
     .split(/(\n+)/)
     .map((para) => {
       if (/^\n+$/.test(para)) return para;
-      const sentences = para.match(/[^.!?]+(?:[.!?]+["”]?|$)/g) ?? [para];
-      return sentences
-        .map((s) => s.trim())
-        .filter(Boolean)
+      return theSentencesOf(para)
         .map((s) => aDifferenceHeldToOneWeek(s, said))
         .filter(Boolean)
         .join(' ');

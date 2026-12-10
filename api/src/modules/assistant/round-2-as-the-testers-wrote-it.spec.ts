@@ -1,5 +1,5 @@
 import { askGroundwork, textOf } from './request-92-harness';
-import { whoTheMessageIsFor } from './who-a-message-is-for';
+import { whatTheMessageIs, WHAT_A_MESSAGE_IS_PROMPT } from './who-a-message-is-for';
 import { theDraftAsChecked } from './a-request-read-by-the-model';
 
 /**
@@ -20,6 +20,8 @@ function aModel(meaning: Record<string, any>, drafts: Record<string, any> = {}) 
       if (/^Somebody wrote one message/.test(prompt)) { const m = /Their message: (.*)$/m.exec(content)?.[1] ?? ''; return drafts[m] ?? {}; }
       /* Who a message is for: its prompt now opens on any question waiting, a check-in's or a set-up's (20 November 2026), so the pretend model knows it by its new first words. */
       if (/^Somebody's work assistant, Groundwork, is waiting/.test(prompt)) { const m = /Their message: (.*)$/m.exec(content)?.[1] ?? ''; return { for: meaning[m]?.for ?? 'the_check_in' }; }
+      /* What a message that came in is (change A, round 2): the one reading. */
+      if (prompt === WHAT_A_MESSAGE_IS_PROMPT) { const m = /Their message: (.*)$/m.exec(content)?.[1] ?? ''; return meaning[m]?.is ? meaning[m] : null; }
       return null;
     }),
   };
@@ -121,19 +123,30 @@ describe('T3. a question Ask answers is answered by its own answer', () => {
     expect(await a.say(said)).toContain('21');
   });
 
-  it('"what next" reads what Today reads: an open check-in comes first', async () => {
-    const a = asSomebody(aModel({ 'what next': { kind: 'question', guide: 'what_next' } }));
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): the what_next and what_is_stuck lanes are gone, with their fixed sentences. These questions
+   * are answered on Ask's one road, and what Today holds for the person reaches the model there as a block of its own, from the same source.
+   */
+  const theAnswerCall = (a: any) => (a.h.engine.extract.mock.calls.find((c: any[]) => c[2]?.name === 'answer_from_the_documents') ?? [])[1]?.[0]?.content ?? '';
+  it('"what next" reads what Today reads: an open check-in reaches the answer from the record', async () => {
+    const engine = aModel({ 'what next': { kind: 'question', guide: 'what_next' } });
+    const a = { ...asSomebody(engine), h: { engine } };
     a.s.whatNeedsYou = { forReader: jest.fn(async () => ({ needs: [{ key: 'k', kind: 'your_turn', title: 'Your next check-in for Sales team, Q4', detail: null, action: { label: 'Start', to: '/checkin/c1' }, groundId: 'g1', organizationId: 'org-a' }] })) };
-    expect(await a.say('what next')).toBe('The first thing to do is this. Your next check-in for Sales team, Q4.'); /* A full sentence, not a clipped one (journey 6, 23 November 2026). */
+    const t = await a.say('what next');
+    expect(t).not.toMatch(/I cannot answer that one yet/);
+    expect(theAnswerCall(a)).toContain('WHAT WAITS FOR YOU ON YOUR TODAY PAGE');
+    expect(theAnswerCall(a)).toContain('Your next check-in for Sales team, Q4.');
   });
 
-  it('"whats stuck" says everything waiting for a lead, from the same source', async () => {
-    const a = asSomebody(aModel({ 'whats stuck': { kind: 'question', guide: 'what_is_stuck' } }));
+  it('"whats stuck" reads everything waiting for a lead, from the same source', async () => {
+    const engine = aModel({ 'whats stuck': { kind: 'question', guide: 'what_is_stuck' } });
+    const a = { ...asSomebody(engine), h: { engine } };
     a.s.whatNeedsYou = { forReader: jest.fn(async () => ({ needs: [
       { key: 'a', kind: 'decide', title: 'Amani asked for leave from 30 November to 2 December.', detail: null, action: { label: 'Look', to: '/suite/queue' }, groundId: '', organizationId: 'org-a' },
       { key: 'b', kind: 'look', title: 'Juma and Neema have not answered yet', detail: null, action: { label: 'Open', to: '/grounds/g1' }, groundId: 'g1', organizationId: 'org-a' },
     ] })) };
-    expect(await a.say('whats stuck')).toBe('2 things are waiting for you.\n- Amani asked for leave from 30 November to 2 December.\n- Juma and Neema have not answered yet.');
+    await a.say('whats stuck');
+    expect(theAnswerCall(a)).toContain('2 things are waiting for you.\n- Amani asked for leave from 30 November to 2 December.\n- Juma and Neema have not answered yet.');
   });
 
   /*
@@ -153,7 +166,8 @@ describe('T3. a question Ask answers is answered by its own answer', () => {
     const a = aSeniorPerson({ [said]: { kind: 'question' } });
     jest.spyOn(a.s, 'aQuestionAnsweredFromTheDocuments').mockResolvedValue({ lane: 'answer_from_documents', composedBy: 'rules', blocks: [{ type: 'text', body: 'Three claims rest only on what somebody said.' }] });
     expect(await a.say(said)).toBe('Three claims rest only on what somebody said.');
-    const read = a.engine.extract.mock.calls.map((c: any[]) => String(c[1][0].content)).find((c: string) => c.startsWith(said)) ?? '';
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): who she is now rides with the one reading of the message, which ends with her words. */
+    const read = a.engine.extract.mock.calls.map((c: any[]) => String(c[1][0].content)).find((c: string) => c.includes(`Their message: ${said}`)) ?? '';
     expect(read).toContain('a senior person whose year-end report Groundwork prepares from her record');
     expect(read).toContain('which claims are proven and which are only said');
   });
@@ -188,13 +202,16 @@ describe('T3. a question Ask answers is answered by its own answer', () => {
   });
 });
 
-describe('T2. who a message is for, decided once', () => {
-  it('Ask waiting for an answer comes first, then the model, and with no model the check-in keeps it', async () => {
-    const model = aModel({ 'what can u do': { for: 'ask' }, 'closed kilele 450k on tues': { for: 'the_check_in' } });
-    expect(await whoTheMessageIsFor(model as any, null, { message: 'yes', askIsWaiting: true })).toBe('ask');
-    expect(await whoTheMessageIsFor(model as any, null, { message: 'what can u do', askIsWaiting: false, theCheckInAsked: 'What has moved since last week?' })).toBe('ask');
-    expect(await whoTheMessageIsFor(model as any, null, { message: 'closed kilele 450k on tues', askIsWaiting: false })).toBe('the_check_in');
-    expect(await whoTheMessageIsFor(null, null, { message: 'whats stuck', askIsWaiting: false })).toBe('the_check_in');
+describe('T2. what a message is, read once (changed 30 November 2026, Halden round 2, change A: the model says what it is, and nothing defaults to the check-in)', () => {
+  it('the model says what it is and which check-in; with no reading, twice, it is unclear and never the check-in', async () => {
+    const model = aModel({ 'what can u do': { is: 'request' }, 'closed kilele 450k on tues': { is: 'answer', check_in: 1 }, "Tell Musa to get Ngozi's MD involved": { is: 'instruction' } });
+    const open = [{ id: 'ci-sales', label: 'Sales team, Q4', waiting: 'What has moved since last week?' }];
+    expect(await whatTheMessageIs(model as any, null, { message: 'what can u do', channel: 'whatsapp', open })).toEqual({ is: 'request', checkInId: null, stops: false });
+    expect(await whatTheMessageIs(model as any, null, { message: 'closed kilele 450k on tues', channel: 'whatsapp', open })).toEqual({ is: 'answer', checkInId: 'ci-sales', stops: false });
+    expect(await whatTheMessageIs(model as any, null, { message: "Tell Musa to get Ngozi's MD involved", channel: 'email', open: [] })).toEqual({ is: 'instruction', checkInId: null, stops: false });
+    expect(await whatTheMessageIs(model as any, null, { message: 'whats stuck', channel: 'whatsapp', open })).toEqual({ is: 'unclear' });
+    expect(model.extract.mock.calls.filter((c: any[]) => /Their message: whats stuck$/m.test(c[1][0].content))).toHaveLength(2);
+    expect(await whatTheMessageIs(null, null, { message: 'whats stuck', channel: 'whatsapp', open })).toEqual({ is: 'unclear' });
   });
 
   it('the Yes button answers the proposal it is on, even when a newer one waits (W14)', async () => {

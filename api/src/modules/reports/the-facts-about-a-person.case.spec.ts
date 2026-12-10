@@ -181,8 +181,9 @@ describe('a person who gave two different figures', () => {
 
   it('and both reach the writer word for word', () => {
     const lines = factsAsLines(kwame, (l) => l);
-    expect(lines).toContain('  the latest thing they reported, in their words: "I have three approved facilities already"');
-    expect(lines).toContain('  earlier they reported, in their words: "All 22 facilities were pretty smooth, most of them just needed a little nudge"');
+    /* Changed in the group 15 review: what somebody said is handed over as what they said, never as where things stand (R76). */
+    expect(lines).toContain('  what they said, in their words: "I have three approved facilities already"');
+    expect(lines).toContain('  what they said before that, in their words: "All 22 facilities were pretty smooth, most of them just needed a little nudge"');
   });
 
   it('a person with one figure has no earlier one', () => {
@@ -192,7 +193,7 @@ describe('a person who gave two different figures', () => {
       targets: [],
     }, 2)!;
     expect(f.anEarlierFigureTheyGave).toBeNull();
-    expect(factsAsLines(f, (l) => l)).not.toContain('earlier they reported');
+    expect(factsAsLines(f, (l) => l)).not.toContain('what they said before that');
   });
 
   it('and the same figure said twice is not two figures', () => {

@@ -78,22 +78,6 @@ export const WHAT_THE_ASSISTANT_CAN_DO: Capability[] = [
     refuses: ['set up a check-in', 'add the rota to my to-do list', 'what is on my to-dos', 'my onboarding', 'set up performance reviews'],
   },
   {
-    key: 'performance_history',
-    does: 'Give the history of one person. It comes from their check-ins and from what the lead has said about them. Only the lead of a check-in asks it about somebody in it. It reads the same My work page the screen shows. Anybody else asking about a name is told it is not one of the people they lead. Nothing is written.',
-    writes: 'nothing',
-    ordered: 'Straight after set_up_a_suite, above how_is_the_team, who_is and what_did_they_say, which would read "how has Joseph been performing" as a question about a team or a directory. Narrow: it needs a name beside "performance history", "performing", "performed" or "track record".',
-    owns: ['How has Joseph been performing?', 'Show me the performance history of Joseph', 'Joseph’s performance history', 'how is Mercy performing', 'Kevin’s track record'],
-    refuses: ['how is the team doing', 'how am I doing', 'who is Joseph', 'what did Joseph say', 'how are things going for me'],
-  },
-  {
-    key: 'period_report',
-    does: 'Write a quarterly or annual report. It comes from the finished check-ins and boards the asker may read, the Desk and References and resources. It names where each part came from. It leaves out anything the asker may not read. Nothing is written or sent.',
-    writes: 'nothing',
-    ordered: 'Above how_is_the_team and what_came_of_it, whose "where we stand on the quarter" and "what happened in the last ..." are about now or about one round. Narrow: it needs quarterly, annual or yearly beside report, or a report or summary of the quarter or the year.',
-    owns: ['Get me a quarterly report', 'write the annual report', 'a report for this quarter', 'summarise the year', 'what did we get done this quarter'],
-    refuses: ['how is the team doing', 'where do we stand on the quarter', 'what did we agree in our last check-in', 'what are the company’s priorities'],
-  },
-  {
     key: 'connect_a_platform',
     does: 'Guide an admin through connecting Slack, Teams or WhatsApp: where each one stands and where to go to finish. The address or keys are never typed into the chat, because the chat is kept. Anybody who is not an admin is told an admin does it.',
     writes: 'nothing',
@@ -126,30 +110,6 @@ export const WHAT_THE_ASSISTANT_CAN_DO: Capability[] = [
     refuses: ['remind me to book the room', 'Amina can no longer act for me', 'who is my manager'],
   },
   {
-    key: 'what_can_the_team_close',
-    does: 'Which outstanding items one person on the team can finish or prove within seven days, read from the outstanding register',
-    writes: 'nothing',
-    ordered: 'Above the outstanding lane, because it holds the word outstanding in some phrasings and asks something narrower.',
-    owns: ['Which items can the team close this week?', 'what can the team close this week'],
-    refuses: ['what is outstanding?', 'what needs my decision?'],
-  },
-  {
-    key: 'what_needs_my_decision',
-    does: 'What waits for your decision, with the exact question and the options, read from the outstanding register. A delegate reads the same for the person they act for.',
-    writes: 'nothing',
-    ordered: 'Above what_should_we_talk_about, which reads "what needs my deciding" as a pending suggestion. A reader with no register falls back to that lane.',
-    owns: ['What needs my decision?', 'what needs her decision', 'which decisions are waiting'],
-    refuses: ['what is outstanding?', 'what should we talk about'],
-  },
-  {
-    key: 'what_is_outstanding',
-    does: 'What is still outstanding, with who has it, the date it is due and what it waits on, read from the outstanding register. A delegate reads the same for the person they act for. A reader with no register is given the onboarding checklist instead.',
-    writes: 'nothing',
-    ordered: 'Above where_am_i_up_to, whose "what is outstanding" is the onboarding checklist.',
-    owns: ['What is outstanding?', 'what is still outstanding', 'what matters are outstanding for Ebele'],
-    refuses: ['what needs my decision?', 'which items can the team close this week?', 'what is on my list?'],
-  },
-  {
     key: 'tick_off_a_to_do',
     does: 'Mark one of your own to-dos or commitments as done by naming it. It is said back first.',
     writes: 'after you confirm it',
@@ -179,7 +139,7 @@ export const WHAT_THE_ASSISTANT_CAN_DO: Capability[] = [
     writes: 'nothing',
     ordered: 'Above the objective lane, because "help me think through the Q4 target" holds the word target and must not open a draft. Below the lanes that change something.',
     owns: ['help me think through the Q4 target', 'what are my options for the Atlas deadline', 'let us think it through', 'brainstorm how to hit the quarter'],
-    refuses: ['set a target for Q4', 'add a commitment: call the depot', 'what should we talk about'],
+    refuses: ['set a target for Q4', 'add a commitment: call the supplier', 'what should we talk about'],
   },
   {
     key: 'add_a_to_do',
@@ -211,9 +171,18 @@ export const WHAT_THE_ASSISTANT_CAN_DO: Capability[] = [
     does: 'Email you what I just told you, to you and nobody else',
     writes: 'after you confirm it',
     ordered:
-      'This comes first. The objectives lane reads "Email me what I am on" as a question about their work. The box would then answer only half of what was asked.',
-    owns: ['email me that', 'can you send me this', 'send it to me'],
-    refuses: ['what am I on', 'what did I commit to'],
+      'No rule on the words reaches it (Halden round 3, group 5: "email me" caught five messages that were not this). The one reading of the message names it, and it asks before anything is sent.',
+    owns: [],
+    refuses: ['email me that', 'can you send me this', 'what am I on'],
+  },
+  {
+    key: 'quarterly_report',
+    does: 'Write a report you ask for, for a quarter, a year or anything else, from the check-ins you can read, in reports on request. It asks what it needs first, and a file you add in Ask is used for that report and nobody else',
+    writes: 'opens a draft nobody has agreed yet',
+    ordered:
+      'No rule on the words reaches it (Halden round 3, group 5). The one reading of the message names a request for a report, and it goes to reports on request, on the web, WhatsApp or email.',
+    owns: [],
+    refuses: [],
   },
   {
     key: 'start_a_check_in',
@@ -232,15 +201,6 @@ export const WHAT_THE_ASSISTANT_CAN_DO: Capability[] = [
       'Above the lanes that answer questions about objectives, because somebody asking to SET one is not asking what exists.',
     owns: ['set an objective for the quarter', 'help me write a goal for onboarding', 'objective setting'],
     refuses: ['what are my objectives', 'how are we doing against the objective'],
-  },
-  {
-    key: 'where_am_i_up_to',
-    does: 'Where somebody has got to in their first weeks',
-    writes: 'nothing',
-    ordered:
-      'Above the coaching and handoff lanes. "What am I meant to be doing" from somebody in their first fortnight is a question about their onboarding, and answering it with a stuck handoff is answering a question they did not ask at the moment they are least able to tell.',
-    owns: ['where am I up to', 'am I set up', 'what is my role'],
-    refuses: ['what is stuck', 'how am I doing'],
   },
   {
     key: 'what_should_we_talk_about',
@@ -268,64 +228,12 @@ export const WHAT_THE_ASSISTANT_CAN_DO: Capability[] = [
     refuses: ['what did we agree', 'what am I on'],
   },
   {
-    key: 'what_came_of_it',
-    does: 'What a released round produced, for somebody who was in it',
-    writes: 'nothing',
-    ordered: 'One pronoun from what_did_i_commit_to, so it sits next to it.',
-    owns: ['what did we agree', 'what came of the last round'],
-    refuses: ['what did I agree to'],
-  },
-  {
     key: 'who_is',
     does: 'Who somebody is on the roster, and nothing about how they are doing',
     writes: 'nothing',
     ordered: 'Above the general lanes: a question about a named person is about that person.',
     owns: ['who is Sam', 'who does Sam report to'],
     refuses: ['what am I on'],
-  },
-  {
-    key: 'where_am_i_needed',
-    does: 'What is waiting on this person, across the organisation',
-    writes: 'nothing',
-    ordered:
-      'Below the specific ones, and above nothing in particular - it is the broad "is anybody blocked on me" question.',
-    owns: ['where am I needed'],
-    /* "Who is waiting on me" is a HANDOFF question, not a directory lookup, and
-       two existing guards pin it to what_is_stuck. I declared it here and was
-       wrong; the registry is what said so. */
-    refuses: ['who is waiting on me'],
-  },
-  {
-    key: 'what_is_stuck',
-    does: 'What has stopped moving, and who is waiting',
-    writes: 'nothing',
-    ordered: 'Below where_am_i_needed, which is the narrower question.',
-    owns: ['what is stuck', 'what is blocked', 'who is waiting on me'],
-    refuses: ['where am I needed'],
-  },
-  {
-    key: 'how_is_the_team',
-    does: 'How the team is doing, for a lead: what the board and the latest report of each check-in they run say, read to them alone',
-    writes: 'nothing',
-    ordered: 'Above how_am_i_doing and what_should_we_talk_about, because "how is the team doing" is about the people, not the asker.',
-    owns: ['how is the team doing?', 'how is my team getting on', 'how is everyone doing'],
-    refuses: ['how am I doing', 'what should we talk about'],
-  },
-  {
-    key: 'who_has_not_checked_in',
-    does: 'Who has not checked in yet, for a lead: the people, by name, on each check-in they run, counted the way the board counts',
-    writes: 'nothing',
-    ordered: 'Above what_is_stuck and who_is, which read "who is waiting" and "who is ..." as questions about a handoff or a person. It needs "checked in", "answered" or "started" beside "not".',
-    owns: ['who has not checked in?', 'who has not checked in on Sales team, Q4?', "who hasn't answered yet", 'who still needs to check in'],
-    refuses: ['who is waiting on me', 'who is Femi', 'what is stuck'],
-  },
-  {
-    key: 'how_am_i_doing',
-    does: 'The coaching step waiting for somebody, if there is one',
-    writes: 'nothing',
-    ordered: 'Below the suggestion lane, which offers something specific and expires.',
-    owns: ['how am I doing', 'how are things going for me'],
-    refuses: ['how does the freeze work', 'what should we talk about'],
   },
   {
     key: 'who_is_away',
@@ -390,32 +298,6 @@ export const WHAT_THE_ASSISTANT_CAN_DO: Capability[] = [
     ordered: 'Beside the lanes above. It needs the word strategy beside moving, working or on track.',
     owns: ['Is the strategy moving?', 'is our strategy working'],
     refuses: ['what are our priorities', 'how am I doing'],
-  },
-  {
-    key: 'what_next',
-    does: 'The one thing to do next, from your own commitments, to-dos and what is waiting on you, and why it is first',
-    writes: 'nothing',
-    ordered:
-      'Above where_am_i_needed. "What should I do this week" is where to spend attention across people; this is one next action, and needs the word next, now or first.',
-    owns: ['what should I do next?', 'what do I do next', 'what is next for me'],
-    refuses: ['what should I do this week', 'what is on my list?', 'what am I on'],
-  },
-  {
-    key: 'what_did_they_say',
-    does: 'What a named colleague said, only as much of it as you may already read, and which check-in it is from',
-    writes: 'nothing',
-    ordered:
-      'Above what_did_i_say, which owns the first person. The name cannot be I, we, the or any other pronoun, so "what did we agree" stays with what_came_of_it.',
-    owns: ['what did Femi say last week?', 'what has Femi said', 'what did Femi Adeyemi tell me yesterday'],
-    refuses: ['what did I say about pricing', 'what did we agree', 'what did the last check-in say'],
-  },
-  {
-    key: 'what_did_i_say',
-    does: 'Something this person said before, in their own words',
-    writes: 'nothing',
-    ordered: 'Narrow, and about their own record only.',
-    owns: ['what did I say about pricing'],
-    refuses: ['what did we agree'],
   },
   {
     key: 'how_we_work',
@@ -583,7 +465,7 @@ export const THE_GUIDE: Guide[] = [
     askingHowStartsIt: true,
   },
   {
-    key: 'ask_to_spend', section: 5, who: ['member'], needs: 'spend', does: 'ask to spend money', example: 'I need 12,000 shillings for fuel for the Nakuru visit.', starter: 'Ask to spend money.',
+    key: 'ask_to_spend', section: 5, who: ['member'], needs: 'spend', does: 'ask to spend money', example: 'I need 12,000 shillings for fuel for the site visit.', starter: 'Ask to spend money.',
     onScreen: `${OPEN_SUITES} Under Your requests to spend, press Ask to spend money. Fill in the amount and what it is for, add a receipt if you have one, and press Send.`,
     askCanDoIt: true,
   },
@@ -611,6 +493,8 @@ export const THE_GUIDE: Guide[] = [
     key: 'set_up_a_check_in', section: 3, who: ['lead', 'admin', 'member'], offeredWhen: (r) => r.runsOne || !!r.isAnAdmin, does: 'set up a check-in', example: 'Get updates from my team on deals, payments and visits.', starter: 'How do I set up a check-in?',
     onScreen: 'Press Start a check-in in the menu. Say what you need updates on and press Continue, answer the questions, and press Invite and finish.',
     askCanDoIt: true,
+    /* Chat is king (Halden round 3, group 6): asked how, it is started here, on WhatsApp too, never sent to the web. */
+    askingHowStartsIt: true,
   },
   { key: 'how_is_my_team', section: 4, who: ['lead'], does: 'ask how your team is doing', example: 'How is my team doing?', starter: 'How is my team doing?' },
   { key: 'who_has_not_checked_in', section: 4, who: ['lead'], does: 'ask who has not checked in yet', example: 'Who has not checked in?' },
@@ -623,8 +507,16 @@ export const THE_GUIDE: Guide[] = [
     onScreen: 'Open the check-in, go to My work and press Every check-in. Under What they receive, choose Named or Anonymised, and press the Send button. On one session’s report you can also press Share with the team, or Share without names.',
   },
   {
-    key: 'add_people_to_a_check_in', section: 3, who: ['lead'], notOffered: true, does: 'add people to a check-in you run', example: 'How do I add someone to my check-in?',
-    onScreen: 'Open the check-in and its Setup tab. Under Who’s in it, press Add people, put each person on their own line, and press Add everyone.',
+    /* Halden round 3, group 6: a team list with names and numbers, and the business units' contacts, were told "This is done in Groundwork on the web". The set-up by talking adds them, said back first and done on the lead's yes. */
+    key: 'add_people_to_a_check_in', section: 3, who: ['lead'], notOffered: true, does: 'add people to a check-in you run, with their email address or phone number', example: 'Add Ngozi Eze, ngozi@halden.test, to the IDEC check-in.',
+    onScreen: 'Open the check-in and its Setup tab. Under Who’s in it, press Add people, put each person on their own line, and press Add these people.',
+    askCanDoIt: true,
+    askingHowStartsIt: true,
+  },
+  {
+    /* Halden round 3, group 6, and D3 (Hafsah, 1 December 2026): a check-in she runs is changed by saying so, or handed to somebody in it to run, said back first and done on her yes. */
+    key: 'change_a_check_in', section: 3, who: ['lead'], notOffered: true, doneByTellingMe: true, askingHowStartsIt: true,
+    does: 'change a check-in you run: what it is for, who is in it, or who runs it', example: 'Change the finance check-in so the statement is due in three working days.',
   },
   {
     key: 'quarterly_report', section: 8, who: ['lead', 'admin'], does: 'get a quarterly or an annual report', example: 'Get me a quarterly report.', starter: 'Get a quarterly report.',
@@ -706,9 +598,9 @@ export const THE_GUIDE: Guide[] = [
   { key: 'a_lead_note', lane: 'lead_note', doneByTellingMe: true, section: 3, who: ['lead'], notOffered: true, does: 'keep a private note about a check-in or one person, and share it on your yes', example: 'private note: Dayo misses fridays' },
   { key: 'questions_for_people', doneByTellingMe: true, section: 3, who: ['lead'], notOffered: true, does: 'read the questions waiting for somebody, and confirm or drop one', example: 'questions for Ben' },
   { key: 'what_is_stuck', section: 4, who: ['member'], notOffered: true, does: 'ask what is stuck, and who is waiting', example: 'whats stuck' },
-  { key: 'what_did_they_say', section: 4, who: ['member'], notOffered: true, does: 'ask what a colleague said, only as much as you may already read', example: 'what did Femi say last week' },
+  { key: 'what_did_they_say', section: 4, who: ['member'], notOffered: true, does: 'ask what one colleague you name said, only as much as you may already read', example: 'what did Femi say last week' },
   { key: 'who_is', section: 4, who: ['member'], notOffered: true, does: 'ask who somebody is on the roster', example: 'who is Sam' },
-  { key: 'a_persons_history', lane: 'performance_history', section: 4, who: ['lead', 'manager'], whoSaid: 'L or manager of that person', notOffered: true, does: 'read how one person you lead or manage is doing, with the evidence', example: 'how has Joseph been doing' },
+  { key: 'a_persons_history', section: 4, who: ['lead', 'manager'], whoSaid: 'L or manager of that person', notOffered: true, does: 'read how one person you lead or manage is doing, with the evidence', example: 'how has Joseph been doing' },
   { key: 'is_the_strategy_moving', section: 4, who: ['member'], notOffered: true, does: 'ask whether the strategy is moving', example: 'is the strategy working' },
   { key: 'how_many_days_left', section: 5, who: ['member'], needs: 'leave', notOffered: true, does: 'ask how many leave days you have left', example: 'how many days left' },
   { key: 'your_requests', section: 5, who: ['member'], notOffered: true, does: 'ask where your own requests are', example: 'has my leave been approved' },

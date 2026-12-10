@@ -56,14 +56,26 @@ describe('the pairs the model gives are each checked', () => {
       { id: 'k-deck', settledBy: 'CONFIRMED', lineId: 'e-deck', wasOpen: true },
     ]);
   });
-  it('a pair about a different thing stays open, even when the model gives it', () => {
-    expect(theProofSettlements(COMMITMENTS, lines, WHO_ADDED, [{ commitment: 3, line: 'A' }, { commitment: 3, line: 'B' }])).toEqual([]);
+  /*
+   * CHANGED IN MSINGI ROUND 2, M18: code no longer overrules the model's pair when the two share no word. That word match is what left
+   * Imani's "486 of 486, file attached" unpaired with her promise of the count. Which promise a line delivers is read by meaning: a line
+   * about a different thing is one the model gives no pair for, as it is told, and then nothing is settled.
+   */
+  it('a line about a different thing stays open: the model reads it so and gives no pair', () => {
+    expect(WHICH_COMMITMENT_A_LINE_KEEPS_PROMPT).toContain('A line about something else, a line that only plans it, or a line that says it is partly done or in progress is not a pair.');
+    expect(theProofSettlements([COMMITMENTS[2]], lines, WHO_ADDED, [])).toEqual([]);
   });
   it('a line from before the promise cannot keep it', () => {
     expect(theProofSettlements(COMMITMENTS, [{ ...PROVEN, createdAt: EARLIER }], WHO_ADDED, [{ commitment: 1, line: 'A' }])).toEqual([]);
   });
-  it('somebody else’s line never settles her commitment', () => {
-    expect(theProofSettlements(COMMITMENTS, [{ ...CONFIRMED, participantId: 'p-miriam' }], WHO_ADDED, [{ commitment: 2, line: 'A' }])).toEqual([]);
+  /*
+   * CHANGED IN HALDEN ROUND 3, GROUP 8 (scoring-c 1.4): a promise closed only on its owner's own line was the cause of Zainab's MITI
+   * promise reading unmentioned after Chinedu sent the proof. A colleague's line, backed by the colleague who received it, settles it now;
+   * a colleague's line with nothing behind it still does not (see what a line can settle a commitment by, above).
+   */
+  it('somebody else’s backed line settles her commitment; their unbacked word does not', () => {
+    expect(theProofSettlements(COMMITMENTS, [{ ...CONFIRMED, participantId: 'p-miriam' }], WHO_ADDED, [{ commitment: 2, line: 'A' }])).toEqual([{ id: 'k-deck', settledBy: 'CONFIRMED', lineId: 'e-deck', wasOpen: true }]);
+    expect(theProofSettlements(COMMITMENTS, [{ ...CONFIRMED, participantId: 'p-miriam', confirmedAt: null }], WHO_ADDED, [{ commitment: 2, line: 'A' }])).toEqual([]);
   });
   it('one line keeps one commitment, a commitment is settled once, and nonsense is dropped', () => {
     const two = [{ ...COMMITMENTS[0] }, { ...COMMITMENTS[0], id: 'k-quote-2' }];
@@ -77,7 +89,8 @@ describe('the pairs the model gives are each checked', () => {
   });
   it('the model is told to pair only what says it was done, and to leave doubt out', () => {
     expect(WHICH_COMMITMENT_A_LINE_KEEPS_PROMPT).toContain('When in doubt, leave it out.');
-    expect(thePrompt(COMMITMENTS.slice(0, 1), [PROVEN])).toBe('WHAT THEY SAID THEY WOULD DO:\n1. Send Green Mart the quote\n\nWHAT THEY DID, BACKED:\nA. I sent the Green Mart quote on Tuesday');
+    /* Each promise and each line says who said it, since a line by anybody may keep a promise (Halden round 3, group 8). */
+    expect(thePrompt(COMMITMENTS.slice(0, 1), [PROVEN], (pid) => (pid === 'p-aisha' ? 'Aisha' : 'Somebody'))).toBe('WHAT PEOPLE SAID THEY WOULD DO:\n1. Aisha said they would Send Green Mart the quote\n\nWHAT HAPPENED, BACKED:\nA. Aisha said I sent the Green Mart quote on Tuesday');
   });
 });
 
@@ -102,8 +115,9 @@ describe('settling by proof, through the service', () => {
     ]);
   });
 
+  /* Changed in Msingi round 2, M18: the model reads that the line is about something else and gives no pair; no word match overrules it. */
   it('a line about something else leaves the commitment open', async () => {
-    const { svc, prisma } = aService([COMMITMENTS[2]], [PROVEN], [{ commitment: 1, line: 'A' }]);
+    const { svc, prisma } = aService([COMMITMENTS[2]], [PROVEN], []);
     expect(await svc.settleByProof('p-aisha')).toBe(0);
     expect(prisma.groundCommitment.updateMany).not.toHaveBeenCalled();
   });

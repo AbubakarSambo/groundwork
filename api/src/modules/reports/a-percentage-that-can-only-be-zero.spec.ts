@@ -44,6 +44,10 @@ describe('backed by a document', () => {
   it('the report and the pattern detector read through it', () => {
     const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(strip(readFileSync(join(__dirname, 'reports.service.ts'), 'utf8'))).toMatch(/documentBackedShare\(allGroundTexts\)/);
-    expect(strip(readFileSync(join(__dirname, '..', 'patterns', 'patterns.service.ts'), 'utf8'))).toMatch(/isBackedByADocument\(r\)/);
+    /* Batch S (issue 52, 4 November 2026): the detector reads what each person said from the one reader, theFactsOnRecord, and a claim
+       with proof behind it is the anchor, as a line backed by a document was. */
+    const detector = strip(readFileSync(join(__dirname, '..', 'patterns', 'patterns.service.ts'), 'utf8'));
+    expect(detector).toMatch(/theFactsOnRecord\(/);
+    expect(detector).toMatch(/recordEntries\.some\(\(r: any\) => r\.proved\)/);
   });
 });

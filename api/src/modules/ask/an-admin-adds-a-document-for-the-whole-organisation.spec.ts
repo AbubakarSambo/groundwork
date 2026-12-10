@@ -148,7 +148,7 @@ describe('what Grace reads, from asking to the yes', () => {
     const reply = await s.sayBackADocumentForTheOrganisation(ORG, 'pp', 'Staff handbook.pdf', 'Staff handbook', HANDBOOK);
     expect(textOf(reply)).toBe(
       'I have read Staff handbook. It has 3 parts. They cover Leave, Expenses and Travel.\n\n'
-      + "Nothing is added yet. If you say yes, it goes on Msingi Foods' Desk, where everyone in Msingi Foods can read it. Ask Msingi Foods answers from it, and check-ins read it when it applies. If you say no, nothing from it is kept.",
+      + "Nothing is added yet. If you say yes, it goes on Msingi Foods' Desk, where everyone in Msingi Foods can read it. Your assistant answers from it, and check-ins read it when it applies. If you say no, nothing from it is kept.",
     );
     expect(reply.blocks.find((b: any) => b.type === 'proposal')).toMatchObject({ summary: "Add Staff handbook to Msingi Foods' Desk?" });
     expect(rows[0]).toMatchObject({ kind: 'organisation_document', state: 'PARKED' });
@@ -161,7 +161,7 @@ describe('what Grace reads, from asking to the yes', () => {
     s.engine.respond = jest.fn(async () => 'This is the staff handbook. It covers leave, expenses and travel.');
     await s.sayBackADocumentForTheOrganisation(ORG, 'pp', 'Staff handbook.pdf', 'Staff handbook', HANDBOOK);
     const reply = await s.resolveParkedOrganisationDocument(ORG, 'pp', 'grace-ext', rows[0], 'yes');
-    expect(textOf(reply)).toBe("I have added Staff handbook to Msingi Foods' Desk, in 3 parts. Ask Msingi Foods answers from it from now on, and check-ins read it when it applies.");
+    expect(textOf(reply)).toBe("I have added Staff handbook to Msingi Foods' Desk, in 3 parts. Your assistant answers from it from now on, and check-ins read it when it applies.");
     expect(ingested).toHaveLength(1);
     expect(ingested[0]).toMatchObject({ key: 'desk:staff-handbook', title: 'Staff handbook', text: HANDBOOK, kind: 'handbook', summary: 'This is the staff handbook. It covers leave, expenses and travel.', addedByUserId: 'u-grace' });
     expect(rows[0].state).toBe('ACCEPTED');
@@ -202,6 +202,9 @@ describe('after the yes, a question the handbook answers', () => {
     const docs = require('../assistant/a-question-is-answered-from-the-documents');
     const spy = jest.spyOn(docs, 'answerFromTheDocuments').mockResolvedValue(docs.NO_DOCUMENTS_TO_READ);
     const { s } = assistantWorld();
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): Ask's one road now also reads where the person stands, and says in the log what it could
+       not read; a service made without its constructor is given the logger the constructor would give it. */
+    s.logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
     s.knowledge.retrieve = jest.fn(async () => ({ cards: [{ title: 'Staff handbook - Travel', body: 'Use the travel form five working days before you travel.' }], truncated: false }));
     s.keptThatMatches = jest.fn(async () => []);
     const reply = await s.aQuestionAnsweredFromTheDocuments(ORG, 'grace-ext', 'u-grace', null, 'What is our travel policy?');

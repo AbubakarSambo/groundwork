@@ -1,5 +1,6 @@
 import { AssistantService } from './assistant.service';
 import { route } from './the-router-is-deterministic';
+import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
 
 /**
  * DROP ACCESS, 22 NOVEMBER 2026: THE WHOLE WAY THROUGH ASK. Grace, who leads the freezer team, types the four questions into Ask. None is placed by the
@@ -20,7 +21,7 @@ const THE_VIEW = {
   judgesAPerson: true, aboutPeople: [],
 };
 
-function anAsk(as: 'grace' | 'mercy') {
+function anAsk(as: 'grace' | 'mercy', view: any = THE_VIEW) {
   const me = PEOPLE[as];
   const reached: string[] = [];
   const known: Record<string, any> = {
@@ -33,15 +34,16 @@ function anAsk(as: 'grace' | 'mercy') {
     user: { findMany: async ({ where }: any) => TEAM.filter(([, u]) => !where?.id?.in || where.id.in.includes(u)).map(([, u, f, l]) => ({ id: u, firstName: f, lastName: l })), findUnique: async () => null },
   };
   const prisma: any = new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : k.startsWith('$') || k === 'then' ? undefined : { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0, create: async ({ data }: any) => data, createMany: async () => ({ count: 0 }), update: async () => ({}), updateMany: async () => ({ count: 0 }), upsert: async () => ({}), aggregate: async () => ({}), groupBy: async () => [] }) });
-  const engine: any = {
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): the stand-in says what each message means for the one reading, which now carries it. */
+  const engine: any = theOneReadingAsTheOldFakeMeantIt({
     extract: jest.fn(async (_s: string, _h: any[], schema: any) => {
       reached.push(schema?.name);
       if (schema?.name === 'what_they_mean') return READ_AS ?? { kind: 'question', about: null, parts: 1 };
-      if (schema?.name === 'answer_from_the_documents') return THE_VIEW;
+      if (schema?.name === 'answer_from_the_documents') return view;
       return null;
     }),
     respond: jest.fn(async () => { throw new Error('the stand-in writes nothing else'); }),
-  };
+  });
   const service = new AssistantService(prisma, engine, { retrieve: jest.fn(async () => ({ cards: [] })) } as any, { whoNeedsYouThisWeek: jest.fn(async () => ({ buckets: [] })) } as any, {} as any, { pendingFor: async () => [] } as any, {} as any, {} as any, {} as any, {} as any, {} as any, { sessionReport: jest.fn(async () => ({ whatEachPersonSaid: [] })) } as any);
   return { ask: (m: string) => service.respond(ORG, me.id, m), reached };
 }
@@ -87,14 +89,20 @@ describe('a team question the model places on one person\'s history is answered 
   });
 });
 
-describe('a name as written still reads that person\'s history, real or not', () => {
+/*
+ * CHANGED 1 December 2026 (Halden round 3, group 5): the history lane, which read one person by name and said "I cannot find Zuri among them", is
+ * gone. A question about somebody by name is answered on Ask's one road, and a view of how somebody is doing is still never given about anybody
+ * the asker is not responsible for: the answer's own rule holds it back, whatever the model writes.
+ */
+describe('a name as written reaches the record, and a view of somebody she does not lead is never given', () => {
   afterEach(() => { READ_AS = null; });
-  it('read as wanting the history of "Zuri", nobody Grace leads, she is told the history sentence, not the record answer', async () => {
+  it('read as wanting the history of "Zuri", nobody Grace leads, she is told she gets no view of Zuri, never one', async () => {
     READ_AS = { kind: 'wants', about: 'Zuri', parts: 1, guide: 'a_persons_history' };
-    const { ask, reached } = anAsk('grace');
+    const { ask, reached } = anAsk('grace', { found: true, lead: 'Zuri has been performing very well this month.', judgesAPerson: true, aboutPeople: ['Zuri'] });
     const r: any = await ask('How has Zuri been performing?');
     console.log(`ABOUT "Zuri", GRACE READS\n${bodyOf(r)}`);
-    expect(reached).not.toContain('answer_from_the_documents');
-    expect(bodyOf(r)).toContain('I cannot find Zuri among them');
+    expect(reached).toContain('answer_from_the_documents');
+    expect(bodyOf(r)).not.toMatch(/performing very well/);
+    expect(bodyOf(r)).toContain('I do not give a view on how Zuri is doing, because Zuri does not report to you and is not in a check-in you run.');
   });
 });

@@ -13,10 +13,11 @@ describe('a line somebody unsaid counts toward nothing', () => {
      * line could pick the role map somebody is coached and probed against for the rest of the run,
      * and the louder the misreading the more it looked like a function.
      */
-    const at = SERVICE.indexOf('detectFunction(\n      theStatedRole(p.roleAsDescribed');
-    const from = SERVICE.lastIndexOf('recordEntry.findMany({', at);
-    expect(from).toBeGreaterThan(-1);
-    expect(SERVICE.slice(from, at)).toContain('disputedAt: null');
+    const at = SERVICE.indexOf('private async readTheRole(');
+    const from = SERVICE.indexOf('recordEntry.findMany({', at);
+    expect(at).toBeGreaterThan(-1);
+    expect(from).toBeGreaterThan(at);
+    expect(SERVICE.slice(from, from + 120)).toContain('disputedAt: null');
   });
 
   it('and it is not replayed to them as their own record either', () => {

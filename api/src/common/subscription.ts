@@ -51,6 +51,21 @@ export function isSubscribed<T extends { subscriptionPlan: unknown; subscription
   return !!org.subscriptionPlan && org.subscriptionStatus === ACTIVE;
 }
 
+/**
+ * WHAT A STORED STATUS SAYS, IN WORDS, for the people who read the daily usage summary. Stripe's own statuses, read here beside the one
+ * definition of paying so no other file compares the raw status to a literal. Follows "It signed up on 1 October 2026 and".
+ */
+export function theStatusInWords(status: string, plan: string): string {
+  switch (status) {
+    case ACTIVE: return `pays for ${plan}`;
+    case 'trialing': return `is on a paid trial of ${plan}`;
+    case 'past_due':
+    case 'unpaid': return `has a payment for ${plan} that did not go through`;
+    case 'canceled': return `cancelled ${plan}`;
+    default: return `has ${plan}, which Stripe marks as ${status.replace(/_/g, ' ')}`;
+  }
+}
+
 /** True when the stored value is one this product recognises. Anything else is not paying. */
 export function isKnownStatus(value: string | null | undefined): value is SubscriptionStatus {
   return !!value && (SUBSCRIPTION_STATUSES as readonly string[]).includes(value);

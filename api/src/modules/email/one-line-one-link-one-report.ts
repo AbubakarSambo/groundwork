@@ -1,4 +1,6 @@
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
+import { namesWithTheRestCounted } from '../engagement/a-name-to-call-them';
+import { aNumberInWords } from '../engagement/a-number-in-words';
 
 /**
  * ONE LINE, ONE LINK, ONE REPORT: THE TWO EMAILS THAT ARE THE WHOLE PRODUCT FOR THIS CARD.
@@ -71,22 +73,44 @@ export function whatTheTeamGets(opts: {
   };
 }
 
-/** The moment of value, and the reason a two-minute setup is worth anybody's time. */
-export function whatTheLeadGets(opts: { theOneLine: string; howMany: number }): {
+/**
+ * The moment of value, and the reason a two-minute setup is worth anybody's time. Each reader gets their own words (round 8 review): one body
+ * went to everybody, so Fatuma read "Fatuma Bello has answered" about herself and the lead's "That is the thing to take into your next team
+ * meeting". Whoever runs it reads who answered, by name where she may read their names (Msingi round 8, U4). A person who was asked reads
+ * that their answers are in the report and how many people answered, never their own name said about them and never the lead's line.
+ */
+export function whatTheLeadGets(opts: { theOneLine: string; whoAnswered: readonly (string | null)[]; runsIt?: boolean }): {
   subject: string;
   lines: string[];
 } {
+  if (!opts.runsIt) return whatAPersonAskedGets(opts.theOneLine, opts.whoAnswered.length);
+  const named = namesWithTheRestCounted(opts.whoAnswered.map((n) => n ?? ''), aNumberInWords);
+  const who = named.length < 2 ? named.join('') : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
+  const one = opts.whoAnswered.length === 1;
   return {
     subject: 'Your team has all checked in',
     lines: [
-      `All ${opts.howMany} of them have answered. Here is one report.`,
+      `${who.charAt(0).toUpperCase()}${who.slice(1)} ${one ? 'has' : 'have'} answered. Here is one report.`,
       opts.theOneLine.trim(),
-      'It shows what each person said, where they line up, where they do not, and what nobody is holding.',
-      'That is the thing to take into your next team meeting.',
+      /* One person cannot line up with anybody (Msingi round 9, mail 45). */
+      one ? 'It shows what they said, and what nobody is holding.' : 'It shows what each person said, where they line up, where they do not, and what nobody is holding.',
+      one ? 'That is the thing to take into your next conversation with them.' : 'That is the thing to take into your next team meeting.',
+    ],
+  };
+}
+
+/** To a person who was asked: their answers are in, and how many answered, with nothing about who. */
+function whatAPersonAskedGets(theOneLine: string, howMany: number): { subject: string; lines: string[] } {
+  return {
+    subject: 'The report you answered for is ready',
+    lines: [
+      'Your answers are in the report, which is ready to read.',
+      theOneLine.trim(),
+      howMany > 1 ? `All ${aNumberInWords(howMany)} people who were asked have answered.` : 'You were the only person asked.',
     ],
   };
 }
 
 /** The button, on both. It says what is on the other side of it and nothing else. */
-export const THE_TEAM_BUTTON = 'Your link';
+export const THE_TEAM_BUTTON = 'Join the check-in';
 export const THE_LEAD_BUTTON = 'Read the report';

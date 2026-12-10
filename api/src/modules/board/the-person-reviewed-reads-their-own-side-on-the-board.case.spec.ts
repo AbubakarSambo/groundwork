@@ -1,5 +1,6 @@
 import { GroundScenario } from '@prisma/client';
 import { AMINA, BARAKA, RUKIA, boardAs, type Setup } from './the-switchboards-sections-harness';
+/* Changed 6 December (second review of round 8): in place of a side's words the person reads what is there as a plain fact, with no note on why their words are not (no privacy notes on a screen). */
 
 /**
  * WHERE PEOPLE DIFFER, ON A RENEWAL, FOR THE PERSON IT IS ABOUT (the 1 October review, part 1).
@@ -49,12 +50,12 @@ describe('Where people differ, on a renewal, as the person reviewed reads it', (
     expect(own.view).toBe('The handover time moved in March and the trucks still arrive at the old time.');
   });
 
-  it('the colleague\'s side says it is a colleague\'s and the lead\'s says it is the lead\'s', async () => {
+  it('the colleague\'s side says what was found is below, and the lead\'s is the lead\'s own words', async () => {
     const sides = items(await boardAs(RECORD, ...RUKIA))[0].positions;
     const theColleague = sides.find((p: any) => /colleague/i.test(p.who));
     const theLead = sides.find((p: any) => p.who !== 'You' && !/colleague/i.test(p.who));
     /* Changed 3 October (request 124): no decision has been made on this record, so no decision is said to be below. */
-    expect(theColleague.view).toBe("A colleague's own words are not shown to you here. What was found is below.");
+    expect(theColleague.view).toBe("What was found is below.");
     /* Changed 8 October (decision 117, D16): the person reviewed reads the lead's own words; only a colleague's are hidden. */
     expect(theLead.view).toBe('We agreed 98% on-time delivery.');
   });

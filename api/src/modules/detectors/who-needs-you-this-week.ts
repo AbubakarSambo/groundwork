@@ -80,8 +80,6 @@ const ORDER: NeedKind[] = ['WAITING_ON_YOU', 'STUCK_AND_RAISED', 'CYCLE_RAN_OUT'
 
 export interface TheWeek {
   buckets: { kind: NeedKind; asks: string; needs: Need[] }[];
-  /** Said even when there is plenty here, because it is true either way. */
-  whatThisIsNot: string[];
 }
 
 function whatTheRaisedGroupAsks(group: Need[]): string {
@@ -104,22 +102,14 @@ export function whoNeedsYou(needs: Need[]): TheWeek {
     }))
     .filter((b) => b.needs.length);
 
-  return { buckets, whatThisIsNot: NOT_A_RANKING };
+  return { buckets };
 }
 
-/**
- * SAID ON THE SCREEN, NOT JUST IN THIS FILE.
- *
- * A manager reading a short list of names under a heading will supply their own meaning for it
- * within about a second, and the meaning they supply is "these are my problem people". The only
- * defence is to say what it is not, in the place they are reading it.
+/*
+ * NO DISCLAIMER UNDER THE LIST (Halden quarter test, run 2, 27 November 2026). A paragraph saying what the list is not ("Nobody is scored
+ * or ordered here...") was added to every answer. The standards forbid disclaimers in messages, and the list already holds no score:
+ * the buckets name what the manager does, and the only order is how long somebody has waited. It is not said, it is how the list is built.
  */
-export const NOT_A_RANKING = [
-  'Nobody is scored or ordered here. Two people in the same list are not being compared.',
-  'Being on this list is not a mark against anybody. Most of what is here is the company owing somebody something.',
-  'Not being on it does not mean somebody is fine. It means nothing in the record flagged them, and'
-    + ' most of what happens is not in the record.',
-];
 
 /** What an empty week says, which is the sentence this whole file exists to get right. */
 export const NOTHING_FLAGGED =

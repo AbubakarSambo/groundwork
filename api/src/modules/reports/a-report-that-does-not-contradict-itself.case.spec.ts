@@ -5,7 +5,7 @@ import { Syntheses } from './the-report-is-being-written';
 import { dependenciesOverTime, overTimeForThisReader } from './what-the-record-shows-over-time';
 import { itWasTakenFurther } from './what-they-said-they-did-about-it';
 import { whatToProbe } from './what-to-probe';
-import { theFiveReadings } from './confidence-in-the-picture';
+import { theFiveReadings, aReadingInItsCheckIn } from './confidence-in-the-picture';
 import { labelsForParties } from './party-labels';
 
 /**
@@ -159,6 +159,15 @@ describe('one reading of how checkable the record is', () => {
     expect(theFiveReadings(bisi).map(([d]) => d)).toEqual(['coverage', 'delivery', 'evidence', 'commitment', 'enablement']);
     const svc = withoutComments(fs.readFileSync(path.join(__dirname, 'reports.service.ts'), 'utf8'));
     expect(svc).toMatch(/dimensions: theFiveReadings\(dims\)\.map/);
+  });
+
+  /* Msingi round 7, group C: "No next step with a date on it (session 2)" was a clipped phrase with "session" in brackets. */
+  it('each note is a sentence about the check-in it came from, never "(session N)"', () => {
+    expect(aReadingInItsCheckIn('commitment', 'vague', 2)).toBe('In check-in 2, no next step was given a date.');
+    expect(aReadingInItsCheckIn('evidence', 'specific', 1)).toBe('In check-in 1, all of what was said can be checked.');
+    expect(aReadingInItsCheckIn('reach', 'odd', 3)).toBe('In check-in 3, what was said about reach was odd.');
+    const svc = withoutComments(fs.readFileSync(path.join(__dirname, 'reports.service.ts'), 'utf8'));
+    expect(svc).not.toMatch(/\(session \$\{|In session \$\{/);
   });
 });
 

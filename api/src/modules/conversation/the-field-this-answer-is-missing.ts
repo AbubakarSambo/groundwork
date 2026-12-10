@@ -47,7 +47,15 @@ export interface WhatTheyHaveFilled {
 /** After this many asks with no answer, they are not going to answer it. */
 export const ENOUGH_TIMES_TO_ASK = 2;
 
-const howOften = (ids: string[] | undefined, id: string) => (ids ?? []).filter((x) => x === id).length;
+/**
+ * HOW MANY TIMES ONE THING HAS BEEN PUT TO THEM, IN EVERY SESSION OF THIS CHECK-IN.
+ *
+ * The one count of asks. `askedFields` holds one entry per ask, keyed on the thing (a field's id, or
+ * a hole's key from what-we-have-so-far), never on the words it was asked in, and it is read across
+ * their sessions (see acrossTheirSessions). So a thing asked once in session one and once in session
+ * two has been asked twice, however it was worded.
+ */
+export const timesAsked = (ids: string[] | undefined, id: string) => (ids ?? []).filter((x) => x === id).length;
 
 /** Whether this field is one to ask THIS person, given the kind of organisation they answer for. */
 export function itAppliesToThem(field: AField, kind: string | null | undefined): boolean {
@@ -68,7 +76,7 @@ export function whatIsStillOwed(
   return (frame ?? []).filter((f) => f?.id
     && !filled.has(f.id)
     && !ruledOut.has(f.id)
-    && howOften(state?.askedFields, f.id) < ENOUGH_TIMES_TO_ASK
+    && timesAsked(state?.askedFields, f.id) < ENOUGH_TIMES_TO_ASK
     && itAppliesToThem(f, theirKind));
 }
 
@@ -104,7 +112,7 @@ export function theFieldWorthAsking(
   theirKind?: string | null,
 ): AField | null {
   const owed = whatIsStillOwed(frame, state, theirKind);
-  const fresh = owed.filter((f) => howOften(state?.askedFields, f.id) === 0);
+  const fresh = owed.filter((f) => timesAsked(state?.askedFields, f.id) === 0);
   const pick = (from: AField[]) => from.find((f) => f.required) ?? from[0] ?? null;
   return pick(fresh) ?? pick(owed);
 }

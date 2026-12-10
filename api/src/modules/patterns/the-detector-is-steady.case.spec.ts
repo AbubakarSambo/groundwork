@@ -395,23 +395,26 @@ describe('two runs of analyzeCheckIn on the same check-in, with a stub model ret
   });
 });
 
+/* Halden round 3 (group 13): late escalation (K6) is added, so there are 50, and R1 is read from what other people say across the
+   person's check-ins (what-waits-on-them.ts), so the detector reading one person's own check-in is never asked for it. */
 describe('nothing was dropped: every one of the 49 codes is still in the library and still reachable', () => {
-  it('the three families add up to 49 codes', () => {
+  const readFromOthers = new Set(['R1']);
+  it('the three families add up to 50 codes, the 49 and late escalation', () => {
     const { POSITIVE_CODES, CARRYING_CODES, BAD_FAITH_CODES } = require('./pattern-library');
-    expect(POSITIVE_CODES.length + CARRYING_CODES.length + BAD_FAITH_CODES.length).toBe(49);
+    expect(POSITIVE_CODES.length + CARRYING_CODES.length + BAD_FAITH_CODES.length).toBe(50);
   });
 
   it('every code the library knows is in the schema the model is asked to choose from', () => {
     const { POSITIVE_CODES, CARRYING_CODES, BAD_FAITH_CODES, PATTERN_DETECTION_SCHEMA } = require('./pattern-library');
     const every = [...POSITIVE_CODES, ...CARRYING_CODES, ...BAD_FAITH_CODES].map((c: any) => c.code);
     const enumInSchema: string[] = PATTERN_DETECTION_SCHEMA.input_schema.properties.detections.items.properties.code.enum;
-    for (const code of every) expect(enumInSchema).toContain(code);
+    for (const code of every.filter((c: string) => !readFromOthers.has(c))) expect(enumInSchema).toContain(code);
     expect(enumInSchema.length).toBe(49);
   });
 
   it('every code the library knows is named in the detection prompt', () => {
     const { POSITIVE_CODES, CARRYING_CODES, BAD_FAITH_CODES, PATTERN_DETECTION_PROMPT } = require('./pattern-library');
-    const every = [...POSITIVE_CODES, ...CARRYING_CODES, ...BAD_FAITH_CODES];
+    const every = [...POSITIVE_CODES, ...CARRYING_CODES, ...BAD_FAITH_CODES].filter((c: any) => !readFromOthers.has(c.code));
     for (const c of every) expect(PATTERN_DETECTION_PROMPT).toContain(c.code);
   });
 });

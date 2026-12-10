@@ -32,7 +32,8 @@ function makeService(scenario: any, sessionNumber: number, partyType: any, on: b
     groundDocument: { findMany: jest.fn(async () => []) },
   };
   const prompts: any = { getActiveContent: jest.fn(async (k: string) => (k === 'system' ? 'SYSTEM_PROMPT_BASE' : Promise.reject(new Error('none')))) };
-  const anthropic: any = { respond: jest.fn(async (full: string) => { captured.push(full); return 'AI_REPLY'; }) };
+  /* Changed in the Halden round 3, group 12 review: the stand-in reply asks something. One that asks nothing is no longer sent as it is (the model is asked again, and then the check-in closes), which this spec, about the prompt, is not about. */
+  const anthropic: any = { respond: jest.fn(async (full: string) => { captured.push(full); return 'What happened next?'; }) };
   const context: any = { build: jest.fn(async () => ({ block: '' })) };
   const service = new ConversationService(prisma, prompts, anthropic, context, { get: () => undefined } as any, { get: () => undefined } as any, { get: () => undefined } as any, { get: () => undefined } as any, { get: () => undefined } as any, { get: () => undefined } as any);
   prisma.checkIn.findUnique = jest.fn(async () => ({

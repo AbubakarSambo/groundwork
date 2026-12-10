@@ -112,8 +112,12 @@ describe('the note that merges onto what is already held', () => {
   it('and the turn waits for it, briefly, and then reads the row again', () => {
     const compose = SRC.slice(SRC.indexOf('private async composeSystemPrompt('), SRC.indexOf('private whichHoleToPush('));
     expect(compose).toMatch(/await this\.theNoteFromTheLastTurnLands\(checkIn\.id\)/);
-    /* The copy fetched before the wait is stale by definition, so the row is read again. */
-    expect(compose).toMatch(/const notes = await this\.prisma\.checkIn\s*\n\s*\.findUnique\(\{ where: \{ id: checkIn\.id \}, select: \{ whatWeHave: true \} \}\)/);
+    /* The copy fetched before the wait is stale by definition, so the row is read again, after the wait, by the one view of
+       the record across her sessions (M23), which reads this session's row fresh. */
+    expect(compose.indexOf('const { whole: notes, theirAnswers } = await this.whatTheRecordHoldsForThem(checkIn.id);'))
+      .toBeGreaterThan(compose.indexOf('await this.theNoteFromTheLastTurnLands(checkIn.id)'));
+    const owner = SRC.slice(SRC.indexOf('private async whatTheRecordHoldsForThem('), SRC.indexOf('private whichHoleToPush('));
+    expect(owner).toMatch(/this\.prisma\.checkIn\.findUnique\(\{\s*where: \{ id: checkInId \}/);
   });
 
   it('and a note that has gone wrong can never hold a conversation', () => {
@@ -185,8 +189,8 @@ describe('the bookkeeping for what was put to them', () => {
   it('nothing is marked once the conversation has closed', () => {
     expect(notes).toMatch(/const putLastTurn = row\.completedAt \? null : theChallengeWorthPutting\(/);
     expect(notes).toMatch(/const stillTalking = !row\.completedAt;/);
-    /* Now also the field it asked for - see the-field-this-answer-is-missing. */
-    expect(notes).toMatch(/\(subjects\.length \|\| frame\.length\) && stillTalking/);
+    /* Now also the field or the hole it asked for, so a check-in with no subjects and no frame counts its asks too (M23). */
+    expect(notes).toMatch(/const lastTurnPut = stillTalking\s*\n\s*\? this\.whichHoleToPush\(/);
   });
 
   it('and a remark is not an answer, so it covers nothing', () => {

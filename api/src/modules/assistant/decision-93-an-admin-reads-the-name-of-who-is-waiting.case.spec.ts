@@ -99,8 +99,24 @@ function aBaridi() {
     assistantProposal: { findFirst: jest.fn(async () => null), create: jest.fn(async ({ data }: any) => ({ id: 'pr', ...data })) },
     assistantTurn: { count: jest.fn(async () => 3), createMany: jest.fn(async () => ({ count: 2 })) },
   };
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): the where_am_i_needed and what_is_stuck lanes are gone. The model reads each question as a
+   * question, and Ask's one road answers it from what the model is given; the waits reach it in the 'WHO IS WAITING ON WHOM' block, worded for
+   * this reader. The stand-in model answers with that block's own words, so what the reader reads is what the block says.
+   */
+  const given: string[] = [];
+  const blockOf = (content: string, name: string) => (content.split(`DOCUMENT "${name}"`)[1] ?? '').split('DOCUMENT "')[0];
   const engine: any = {
-    extract: jest.fn(async (system: string, messages: any[]) => { prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`); return null; }),
+    extract: jest.fn(async (system: string, messages: any[], tool: any) => {
+      prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`);
+      if (tool?.name === 'what_the_message_is') return { is: 'question' };
+      if (tool?.name === 'which_to_open') return { open: [] };
+      if (tool?.name !== 'answer_from_the_documents') return null;
+      const content = String(messages[0].content);
+      given.push(content);
+      const waits = blockOf(content, 'WHO IS WAITING ON WHOM').split('\n').filter((l) => /waiting on you/.test(l)).map((l) => l.replace(/^- /, '').trim());
+      return waits.length ? { found: true, lead: waits[0], points: waits.slice(1) } : { found: false, lead: '' };
+    }),
     respond: jest.fn(async (system: string, messages: any[]) => { prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`); throw new Error('model off'); }),
   };
   const board = new BoardService(prisma, {} as any, {} as any, {} as any);
@@ -116,31 +132,37 @@ function aBaridi() {
     const r: any = door === 'whatsapp' ? await service.respondOnWhatsApp(ORG, personId, q) : await service.respond(ORG, personId, q);
     return r.blocks.filter((b: any) => b.type === 'text').map((b: any) => b.body).join('\n');
   };
-  return { ask, prompts };
+  return { ask, prompts, given };
 }
 
 
 const DOORS = ['app', 'whatsapp'] as const;
 
 describe('decision 93, row 1: the name of the person waiting', () => {
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): asked on Ask's one road; the names are checked in what the model is given and in the reply. */
   it('Grace, an admin, reads Femi by name, though the lead set people not to be named to each other', async () => {
     for (const door of DOORS) {
-      const needed = await aBaridi().ask(door, 'grace', 'where am I needed');
-      expect(needed).toContain('Femi Ade has been waiting on you for the signed budget for the Karen shop since 10 September.');
-      expect(needed).not.toContain('Somebody in');
-      const stuck = await aBaridi().ask(door, 'grace', 'who is waiting on me');
-      expect(stuck).toContain('Femi Ade has been waiting on you for the signed budget for the Karen shop since 10 September, in the check-in Stock review.');
+      for (const q of ['where am I needed', 'who is waiting on me']) {
+        const b = aBaridi();
+        const said = await b.ask(door, 'grace', q);
+        expect(b.given.join('\n')).toContain('Femi Ade has been waiting on you for the signed budget for the Karen shop since 10 September, in the check-in Stock review.');
+        expect(said).toContain('Femi Ade has been waiting on you for the signed budget for the Karen shop since 10 September, in the check-in Stock review.');
+        expect(said).not.toContain('Somebody in');
+      }
     }
   });
 
   it('Miriam, a participant, still reads "somebody in Stock review", because the lead set people not to be named', async () => {
     for (const door of DOORS) {
-      const needed = await aBaridi().ask(door, 'miriam', 'where am I needed');
-      expect(needed).toContain(`Somebody in ${STOCK} has been waiting on you for the van keys for the Ngong Road route since 12 September.`);
-      expect(needed).not.toContain('Femi');
-      const stuck = await aBaridi().ask(door, 'miriam', 'who is waiting on me');
-      expect(stuck).toContain(`Somebody in ${STOCK} has been waiting on you for the van keys for the Ngong Road route since 12 September.`);
-      expect(stuck).not.toContain('Femi');
+      for (const q of ['where am I needed', 'who is waiting on me']) {
+        const b = aBaridi();
+        const said = await b.ask(door, 'miriam', q);
+        expect(said).toContain(`Somebody in ${STOCK} has been waiting on you for the van keys for the Ngong Road route since 12 September.`);
+        expect(said).not.toContain('Femi');
+        /* Femi's name is never given to the model for her either. */
+        expect(b.given.length).toBeGreaterThan(0);
+        expect(b.given.join('\n')).not.toContain('Femi');
+      }
     }
   });
 });

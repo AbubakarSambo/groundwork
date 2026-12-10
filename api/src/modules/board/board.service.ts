@@ -1,3 +1,4 @@
+import { theLeadIsNeeded } from '../reports/a-difference-is-two-people-disagreeing';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { theGoalChangesOn, theChangeThatMadeThisGoal, theChangeAsASentence } from '../grounds/a-goal-changed-by-its-lead';
 import { aRoundIsCounted, sessionsAPauseOpened } from '../grounds/a-round-that-could-be-answered';
@@ -14,10 +15,12 @@ import { eachPersonsOwnBesideTheTeams, whyTheNumbersDoNotMatch } from './the-tea
 import { theTemplate } from './the-thirteen-templates';
 import { inAboutEightWords } from './what-happens-next-to-a-record';
 import { theDirectMorningFor, asServedOnTheBoard } from '../engagement/the-direct-morning';
+import { afterTheRecordChanged, theRisksAsThisReaderReadsThem } from './the-risk-writer';
+import { theDifferencesThisReaderMaySee } from '../alignment/the-reconciliation-runs';
+import { theyMayReadThisRecord, whoseRecordItIs } from './who-may-read-a-record';
 import { yourTeamPersonByPerson, theLeadActsOnAPerson, type AnActionAsked } from './your-team-person-by-person';
 import { theNudgesOnTheBoard } from '../engagement/the-leads-own-nudge';
 import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
-import { aLineThatSaysItHappened } from './somebody-said-it-happened';
 import { withoutTheLeadsSetUpForAMember } from '../grounds/the-leads-set-up-is-the-leads-in-the-anchor';
 import { whoHasMissedCheckIns, whatTheLeadReads, theNextStepSuggested, TOLD_THE_LEAD, whoMissedTheCheckInsJustBefore } from '../grounds/missed-check-ins';
 import { SOMEONE as SOMEONE_NAMED } from '../engagement/a-name-to-call-them';
@@ -25,14 +28,12 @@ import { theConfirmedWaits } from '../grounds/a-wait-is-the-speakers-account';
 import { wholeDaysTo, theDayItBegan, theRecordsClock } from './a-wait-is-dated-not-counted';
 import { aFindingThatDoesNotSayTheWaitAgain } from './where-each-person-is-against-their-number';
 import { eachRepeatedSentenceSaidOnce } from './each-repeated-sentence-said-once';
-import { peopleSaidDifferentThingsAbout } from '../reports/what-people-said-differently-about';
 import { theGlanceInASentence } from './the-glance-in-a-sentence';
 import { aPartyOutside, aWaitOnOneself, theWaitsAsABoardReadsThem } from './a-thing-is-not-somebody';
 import { theClaimOn, theClaimQuestion, afterTheLeadsAnswer, whatIsNotADetail, theAnswerSaidBack } from './a-claim-on-a-record-is-checked-first';
 import { whoSeesThisDifferently } from './who-sees-this-differently';
 import { whatEachSessionSays } from './one-count-for-the-sessions';
 import { aWaitSaidInFull } from './a-wait-said-in-full';
-import { howOftenItWasRaised } from './how-often-it-was-raised';
 import { theBlockers } from './the-blockers';
 import { aParticipantsOwnBoard, withoutOtherPeoplesDeals } from './a-participants-board-is-their-own';
 import { theBoardForThisKind } from './each-kind-gets-its-own-board';
@@ -73,7 +74,6 @@ import { theWordsNameTheDeal, theMarkForTheDeal, theDepositFor, aDepositSaid, th
 import { withTheValueWorkedOut, withOnlyTheNumbersSaid, theBuyingDateOf, theBuyingDateTheySaid, BUYING_DATE, aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theirLine, theirCheckInToday, theirLastAnswer, HAS_NOT_CHECKED_IN_TODAY, CHECKED_IN_TODAY } from './each-persons-line-today';
 import { withoutADealsFigure } from './a-deals-units-are-not-a-target';
-import { KEEP_THE_TEAM_ON_TRACK, CONNECT_GOALS_ACROSS, A_NUMBER_MADE_OF_ITS_CUSTOMERS } from '../conversation/what-a-check-in-owes';
 import { eachTargetOnce, theDifferencesThatAreOnlyATargetSaidAgain } from './a-target-said-again-is-that-target';
 import { theCorrectionsOnTheCheckIn, withWhatACorrectionSettled, whoIsBehindALabel } from '../reports/a-correction-is-their-latest-word';
 import { notAnsweringSince, theContactOf, theNamesOnOurSide, thePeopleAtEachCustomer, workingDaysSince } from './a-deal-that-has-stalled';
@@ -191,7 +191,8 @@ import { aWaitInTheirOwnWords, aThingWithoutItsHolder } from './a-holder-in-thei
 import { yourOwnRowsSayYou } from './your-own-read-says-you';
 import { theRoomForThisReader } from './the-room-for-this-reader';
 import { askTheReportsDoor, theLeadsNamesOf, theLeadsLineAsAParticipantMayRead, aboutOneOfThem } from '../reports/one-persons-circumstances-stay-their-own';
-import { whatThisSessionHolds, atAGlanceTiles, theBlockersTileNamesThis } from '../reports/what-this-session-holds';
+import { whatThisSessionHolds, atAGlanceTiles, theBlockersTileNamesThis, whatMovedInTheRound } from '../reports/what-this-session-holds';
+import { theDaySaid, whenALineWasSaid } from '../reports/an-item-and-its-history';
 import { quotesBuiltAtTheRead, theRecordAQuoteMayComeFrom } from '../reports/a-quote-built-at-the-read';
 import { howManyHaveAnswered } from '../reports/how-many-have-answered';
 import { whoHasNotJoinedYet, theNotJoinedYetLine } from '../grounds/invited-not-joined-yet';
@@ -235,11 +236,14 @@ import { theirWordsWithTheName } from './who-him-is-in-their-check-in';
 import { theRecordAQuoteMayComeFromByParticipant } from '../reports/a-quote-built-at-the-read';
 import { ReportsService } from '../reports/reports.service';
 import { peersAreNamedOn } from '../reports/peers-are-named';
+import { readsTheirExactWords, inOurWordsOn } from '../reports/who-reads-their-exact-words';
+import { theDifferenceInOneSentence } from './a-difference-said-once';
 import { aNameFor, thePersonWaitingAsTheyRead, atTheStartOfASentence, somebodyIn } from './the-person-waiting-by-name';
 import { itWasTakenFurther } from '../reports/what-they-said-they-did-about-it';
 import { ESCALATE_AFTER_DAYS } from '../webhooks/a-handoff-that-has-sat-too-long';
 import { theMarkOf, whoAddedEachBackingDocument, WHAT_A_MARK_READS } from '../reports/how-a-line-is-known';
 import { theDayZone } from '../../common/the-organisations-own-day';
+import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { theDayIn, theDaysTheyCheckedIn } from './a-day-they-checked-in';
 import { whatTheDealStillNeeds, theValueLine } from './what-a-deal-still-needs';
 import { theDecisionsTheLeadPromised } from './a-decision-the-lead-promised';
@@ -252,6 +256,8 @@ import { aDaySaidInFull } from './a-day-said-in-full';
 import { theStallRuleOnRecord, theStallRuleAsALine, theStallRuleDeclined, NO_STALL_RULE_YET, THE_SUGGESTED_DAYS, THE_STALL_RULE_ASKED, type TheStallRule } from './the-stall-rule';
 import { whenTheyPay, theUnitsOf } from './a-sales-aim-is-counted-from-the-deals';
 import { theAimsCountedNow } from './an-aim-is-counted-now';
+import { theSharesThisReaderReads, theCountThisReaderReads, type ACountFromTheItems } from './an-aim-counted-from-its-items';
+import { whatABoardPutsOnToday } from '../grounds/what-a-board-puts-on-today';
 import { theDealsOnRecord, theSalesStages, whereAWeeklyCountStands, whatTheseDealsHold, theDealsTheCountIsMadeOf, type ACountFromTheDeals, type ADealOnRecord } from './a-sales-aim-is-counted-from-the-deals';
 import { theColleaguesOf, theWaitsOnCustomersApart, theirOwnAnswersWhereTheWaitsWereSaid, withoutTheWaitsOnCustomers } from './a-customers-reply-is-on-its-deal';
 import { theReleaseOneSalesBoardIsOn } from './release-one-sales-board';
@@ -304,6 +310,19 @@ export { inASentence };
  * difference is named only when every side resolves to a name this reader may see; one missing
  * name and nobody is named, so a hidden person is never left out of a list that names the others.
  */
+/** The labels a difference's sides were stored with, carried through the report's door for the board's own read and taken off before anything serves it. */
+const THE_PLACE_AS_STORED = 'thePlaceAsStoredForTheBoard';
+/** Each stored difference's place is marked for the door, and the labels its sides were stored with are kept here, by that place. */
+function withTheLabelsOfEachSide<G extends { report?: any }>(theCheckIn: G, labelsByPlace: string[][]): G {
+  const report = theCheckIn?.report;
+  if (!report || !Array.isArray(report.divergences) || !report.divergences.length) return theCheckIn;
+  const labels = (d: any) => (Array.isArray(d?.positions) ? d.positions : Array.isArray(d?.perspectives) ? d.perspectives : []).map((x: any) => String(x?.participantLabel ?? ''));
+  return { ...theCheckIn, report: { ...report, divergences: report.divergences.map((d: any, i: number) => {
+    labelsByPlace[i] = labels(d);
+    return d && typeof d === 'object' ? { ...d, [THE_PLACE_AS_STORED]: i } : d;
+  }) } };
+}
+
 export function whoSaidDifferentThings(d: any, nameForLabel: (label: string) => string | undefined): string {
   const sides: any[] = Array.isArray(d?.positions) ? d.positions : Array.isArray(d?.perspectives) ? d.perspectives : [];
   const names = [...new Set(sides.map((s) => nameForLabel(String(s?.participantLabel ?? ''))?.trim() ?? ''))];
@@ -571,6 +590,21 @@ export class BoardService {
         o.count = c.count;
       }
     }
+    /*
+     * ANYWHERE ELSE, AN AIM THAT COUNTS THINGS ON RECORD IS COUNTED FROM THEM, NOW (an-aim-counted-from-its-items.ts; Msingi U5 and U6):
+     * "3 of the 4 depots are said to be live (Nairobi, Nakuru and Kisumu). Proof is in for none of them.", never "0 of 4". The same
+     * counter every page reads; a read of the record, never a model call.
+     */
+    const countedFromTheItems = new Map<string, ACountFromTheItems>();
+    if (!isASalesKind((ground as any).kindOfWork)) {
+      const counted = await theAimsCountedNow(this.prisma, { id: groundId, organizationId: (ground as any).organizationId, kindOfWork: (ground as any).kindOfWork, workStages: (ground as any).workStages }, (ground.objectives ?? []) as any[], now).catch(() => new Map());
+      for (const o of (ground.objectives ?? []) as any[]) {
+        const c = counted.get(o.id) as unknown as ACountFromTheItems | undefined;
+        if (c?.counts !== 'items') continue;
+        countedFromTheItems.set(o.id, c);
+        o.count = c.count;
+      }
+    }
 
     /**
      * "THERE IS NO BOARD" IS ANSWERED BEFORE "WHO ARE YOU", AND THAT ORDER IS THE FIX.
@@ -696,6 +730,17 @@ export class BoardService {
      */
     /* The rows as written, for when each thing was first and last said (the-same-thing-for-three-check-ins). */
     const rawDependencies = [...((ground as any).dependencies ?? [])] as any[];
+    /*
+     * WHOSE EACH RECORD IS, BY ITS ID: a person, a wait (who waits and on whom), a promise, an item (whoever holds it). Read by the rows of
+     * "The team today", so a person the one "needs you" list is about is never "nothing here needs you" (Msingi rounds 6 and 7, Kito).
+     */
+    const whoARecordIsAbout = new Map<string, string[]>();
+    const isAbout = (id: unknown, ...pids: unknown[]) => {
+      const people = pids.filter((x): x is string => typeof x === 'string' && !!x);
+      if (typeof id === 'string' && id && people.length) whoARecordIsAbout.set(id, [...(whoARecordIsAbout.get(id) ?? []), ...people]);
+    };
+    for (const p of (ground.participants ?? []) as any[]) isAbout(p.id, p.id);
+    for (const d of rawDependencies) isAbout(d.id, d.fromParticipantId, d.onParticipantId);
     (ground as any).dependencies = oneBlockerPerThingWaitedOn(dedupeDependencies(ground.dependencies as any));
     /*
      * A CUSTOMER'S REPLY IS ON ITS DEAL (Hafsah's answer of 17 October). On a sales check-in, an open wait on a customer of a
@@ -787,13 +832,28 @@ export class BoardService {
      * quality reads), drops the identifying detail out of a check-in shared without names, and puts
      * the reader's own "you" in - and a board with the names but not the rest is worse than a board
      * with neither. See `ReportsService.theReportAsItWasShared`.
+     *
+     * EACH DIFFERENCE THE DOOR SERVES KEEPS THE LABELS ITS SIDES WERE STORED WITH (named sides, H's round 7 run). The door prints a name
+     * on each side, and the board then swapped again from labels it no longer had, so Baraka read "People in this check-in said
+     * different things." in place of who said what. Each stored difference carries its sides' labels through the door, and nothing
+     * else: the door still decides which differences and which words this reader gets, and the difference sentence swaps each label
+     * for the name this reader may read, once (theDifferenceInOneSentence). Round 8: the sides themselves were taken from the stored
+     * row, past the door, which put words the door had not served back on the board; only the labels are now.
      */
+    const labelsByPlace: string[][] = [];
     (ground as any).report = askTheReportsDoor(
       this.reports,
-      ground as any,
+      withTheLabelsOfEachSide(ground as any, labelsByPlace),
       me?.id ?? null,
       runsThisGround,
     );
+    const theLabelsAsStored = new WeakMap<object, string[]>();
+    for (const d of (Array.isArray((ground as any).report?.divergences) ? (ground as any).report.divergences : []) as any[]) {
+      if (!d || typeof d !== 'object' || !(THE_PLACE_AS_STORED in d)) continue;
+      const labels = labelsByPlace[d[THE_PLACE_AS_STORED]];
+      delete d[THE_PLACE_AS_STORED];
+      if (labels) theLabelsAsStored.set(d, labels);
+    }
 
     /*
      * AND A DIFFERENCE THAT IS ONLY THOSE TARGETS SAID AGAIN, OR ONLY WHERE SOMEBODY'S WORK STANDS, IS NOT ONE (point 9): Grace's
@@ -890,7 +950,7 @@ export class BoardService {
       isLead: isInitiator || runsItForAPattern(ground as any, requestingUserId),
       viewerParticipantId: me?.id ?? null,
       participants: ground.participants as any,
-    }) || (adminHere && !runsItForAPattern(ground as any, requestingUserId) && isEvaluationCheckIn((ground as any).scenario));
+    }) || !readsTheirExactWords(ground as any, requestingUserId);
     /* The new hire on an onboarding check-in reads their lead's own words and row (request 124, Hafsah's answer of 3 October). */
     const theNewHireReadsTheLead = theNewHireReadsTheLeadsWords((ground as any).scenario) && viewerIsTheSubjectOfAnEvaluationCheckIn({
       scenario: (ground as any).scenario,
@@ -1218,10 +1278,19 @@ export class BoardService {
       /* Counted to the sessions somebody has finished, as the work plan counts them, so one commitment is open for the
          same number of sessions in both (item 18). */
       overTime: isInitiator ? await (async () => {
+        /* What was said of each open promise since, the line the work plan reads (theRecordTheSwitchboardsSectionsRead), said for the lead, who
+           reads everyone's words (Msingi round 8, U-C: "nobody has said whether it happened" about runs Imani reported). */
+        const { commitments: promises } = await this.theRecordTheSwitchboardsSectionsRead(groundId, checkIns as any[]);
+        const saidHappened = new Map((promises as any[]).filter((c) => c.saidHappened?.participantId).map((c) => [String(c.id), {
+          who: c.saidHappened.participantId === me?.id ? 'You' : nameOf(c.saidHappened.participantId) ?? 'Somebody',
+          day: c.saidHappened.createdAt ? whenItWas(c.saidHappened.createdAt, 'dayAndMonthLong', theDayZone()) : null,
+          words: c.saidHappened.text,
+        }]));
         const served = overTimeAsServed((ground as any).report?.overTime ?? null, {
           sessionsSoFar: Math.max(0, ...checkIns.filter((c: any) => !c.isSetup && c.status === CheckInStatus.COMPLETED && !wasAQuietClose(c)).map((c: any) => c.sessionNumber ?? 0)),
           meetingsOnRecord: await meetingsOnRecordFor(this.prisma, groundId),
           answered: theOneCount.count.answered, ofPeople: theOneCount.count.ofPeople,
+          saidHappened,
         });
         const kept = served && !judged ? { ...served, patterns: [] } as any : served;
         return kept && patternQuestions.length ? { ...kept, toSettleFirst: [...(kept.toSettleFirst ?? []), ...patternQuestions] } : kept;
@@ -1245,6 +1314,12 @@ export class BoardService {
        */
       lastChangedAt: whenTheBoardLastChanged({
         checkIns: ((ground as any).checkIns ?? []).filter((c: any) => !c.isSetup),
+        lines: await (this.prisma as any).recordEntry?.findMany?.({
+          where: { disputedAt: null, participant: { groundId } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { createdAt: true },
+        })?.catch?.(() => []) ?? [],
         report: (ground as any).report ?? null,
         objectives: (ground.objectives ?? []) as any[],
         dependencies: ((ground as any).dependencies ?? []) as any[],
@@ -1530,6 +1605,13 @@ export class BoardService {
       /* Whoever runs it reads a goal not told: the lead, and the admin who set it up (decisions 5 and 86). */
       const untoldRows = theyRunIt ? [] : await this.untoldGoalRows(groundId);
       const { kept: mayReadUntold } = withoutWhatTheLeadHasNotToldThemAbout(mayRead as any[], untoldRows, ground.participants as any[], theyRunIt);
+      /*
+       * WHAT MOVED THIS CHECK-IN, FROM THE ONE READ (Msingi round 8, R8-11). The target block said "Up 3 this check-in." beside "3 now,
+       * up from 2" and the quick read's "No target changed this check-in.": it took the count less `prevCount`, and a target counted from
+       * its items never has a `prevCount`, so it counted from nought. Movement is now the quick read's own: the count as the round before
+       * closed against the count now (whatMovedInTheRound). A target with nothing before it has not moved.
+       */
+      const movedThisRound = await whatMovedInTheRound(this.prisma, groundId, openRound, mayReadUntold as any[]).catch(() => new Map<string, { from: number; to: number }>());
 
       out.objectives = (mayReadUntold as typeof ground.objectives).map((o) => ({
         /* The lead's own direction where they set one (decision 69); otherwise the words of the name, as before. */
@@ -1556,6 +1638,14 @@ export class BoardService {
         id: o.id, name: o.name, count: o.count, prevCount: theFirstCount(o) ? null : o.prevCount, target: o.target,
         /* Where the count comes from the deals on record (a sales aim), what they hold, in the prototype's words: "65 sold, 40 with proof of payment." */
         fromTheDeals: (() => { const c = countedFromTheDeals.get(o.id); return c ? { counts: c.counts, sold: c.count, proven: c.proven, shown: c.shown ?? 0, ...(c.deposit ? { deposit: c.deposit } : {}), currency: c.currency, says: c.says } : null; })(),
+        /* Where the count comes from the items on record, what people said and what proof is in, and who holds which: everyone's share to
+           whoever runs the check-in, and only their own to anybody else (an-aim-counted-from-its-items.ts, U5 and U6). */
+        fromTheItems: (() => {
+          const c = countedFromTheItems.get(o.id);
+          if (!c) return null;
+          const read = theCountThisReaderReads(c, { runsIt: theyRunIt, participantId: me?.id ?? null, peersSeeEachOther: peersVisible }, (pid) => nameOf(pid));
+          return { says: read.says, said: c.count, proven: c.proven, shares: read.shares };
+        })(),
         /* What the target assumes (U.7), to whoever may read the target, and to nobody else. */
         assumes: Array.isArray((o as any).assumes) ? ((o as any).assumes as string[]).filter((a) => typeof a === 'string' && a.trim()) : [],
         /* Where nothing is written down, said plainly rather than left empty (request 115 c). Nothing is made up. */
@@ -1577,7 +1667,7 @@ export class BoardService {
         saidBy: (((o as any).said ?? []) as { participantId: string; count: number; said: string; sessionNumber: number }[])
           .filter((x) => (theyRunIt || x.participantId === me?.id) && (ground.participants as any[]).some((p) => p.id === x.participantId))
           .map((x) => ({ participantId: x.participantId, name: nameOf(x.participantId), count: x.count, said: x.said, atSession: x.sessionNumber })),
-        delta: theFirstCount(o) ? 0 : o.count - o.prevCount,
+        delta: (() => { const m = movedThisRound.get(o.id); return m ? m.to - m.from : 0; })(),
         /* When and why its lead changed this goal, from the one log of changes, to whoever may read the goal (a-goal-changed-by-its-lead). */
         changed: (() => { const c = theChangeThatMadeThisGoal(theGoalChangesOn((ground as any).groundAuditLog), o.id); return c ? theChangeAsASentence(c, (ground.participants as any[]).map((p) => String(p?.user?.firstName ?? p?.nameGiven ?? '').trim()).filter(Boolean), runsThisGround) : null; })(),
         isNew: o.addedAtSession != null && o.addedAtSession >= maxSession,
@@ -1687,7 +1777,11 @@ export class BoardService {
         /* On Release 1's sales board, the reader's own deals are named in it (R-5): from their own aim's count only. */
         says: theShareSays(o.name, o.count, o.target, o.direction, releaseOne && countedFromTheDeals.get(o.id) ? { ...(o.fromTheDeals ?? {}), ...(countedFromTheDeals.get(o.id) as any) } : (o.fromTheDeals ?? null)),
       }));
-      if (!mine.length) out.yourShareSays = (await howManyReadsAreStillToCome(this.prisma, groundId, me.id)) > 0 ? YOUR_READ_IS_STILL_TO_COME : YOU_HAVE_NO_SHARE_YET;
+      /* And what the lead gave them at setup, counted from the items (an-aim-counted-from-its-items.ts, U5): "You hold Nakuru, which is said to be live." */
+      for (const [objectiveId, c] of countedFromTheItems) {
+        for (const says of theSharesThisReaderReads(c, { runsIt: false, participantId: me.id }, () => null)) (out.yourShare as any[]).push({ objectiveId, says });
+      }
+      if (!(out.yourShare as any[]).length) out.yourShareSays = (await howManyReadsAreStillToCome(this.prisma, groundId, me.id)) > 0 ? YOUR_READ_IS_STILL_TO_COME : YOU_HAVE_NO_SHARE_YET;
     }
 
     if (has('divergence') && reportSafe) {
@@ -1810,26 +1904,12 @@ export class BoardService {
        * was owed, and one sentence about it for this reader; the stored line itself goes nowhere.
        */
       /*
-       * A GAP THE RECORD NOW ANSWERS IS NOT STILL UNANSWERED (Drop Access short run, item 12). A gap is settled when a check-in
-       * ends; one asked before the rule that settles it was right ("Greenfield is secured for 25 units. And I've got Mama Mboga
-       * Mart wanting 2 units.") stayed open, and the board read "Mercy Wairimu has not answered it yet". Read again from the same
-       * rule (whatIsStillOwed's saidAbout), from that person's own lines, and on a sales check-in a number made up of what each
-       * customer takes (A_NUMBER_MADE_OF_ITS_CUSTOMERS). Nothing is written. Behind Release 1's switch: off, the board reads as before.
+       * A GAP IS ANSWERED WHERE THE CHECK-IN JUDGED IT ANSWERED (Msingi round 7, R7-12). This read each gap again from the person's lines by
+       * a word rule and the kinds of line, a second copy of the settle that could disagree with it. The settle now judges from what the
+       * person said whether each question was answered (conversation.service.ts, settleTheGaps), and the board reads its answer.
        */
-      const owedByWhat = new Map([...KEEP_THE_TEAM_ON_TRACK, ...CONNECT_GOALS_ACROSS].map((o) => [o.what, o]));
-      const linesOf = new Map<string, { type: string; text: string }[]>();
-      const answeredBy = (o: { id: string; saidAbout?: RegExp }, text: string) => !!o.saidAbout && (o.saidAbout.test(text) || (o.id === 'how-the-number-is-made' && A_NUMBER_MADE_OF_ITS_CUSTOMERS.test(text)));
-      if (releaseOne && (gapRows as any[]).some((g) => owedByWhat.get(String(g.what ?? ''))?.saidAbout)) {
-        const theirs = ((await (this.prisma.recordEntry.findMany({ where: { disputedAt: null, participantId: { in: [...new Set((gapRows as any[]).map((g) => g.participantId))] } } as any, select: { participantId: true, type: true, text: true } as any }) as Promise<any[]>).catch(() => [])) ?? []) as any[];
-        for (const l of theirs) linesOf.set(l.participantId, [...(linesOf.get(l.participantId) ?? []), { type: l.type, text: cleanText(l.text ?? '') }]);
-      }
-      const nowAnswered = (g: any) => {
-        const o = owedByWhat.get(String(g.what ?? ''));
-        return !!o?.saidAbout && (linesOf.get(g.participantId) ?? []).some((l) => o.satisfiedBy.includes(l.type as any) && answeredBy(o, l.text));
-      };
       out.stillUnanswered = (gapRows as any[])
         .filter((g) => g.asked >= 2)
-        .filter((g) => !nowAnswered(g))
         .map((g) => {
           const isYou = !!me && g.participantId === me.id;
           const who = isYou ? 'You' : (nameOf(g.participantId) ?? aColleague(g.participantId));
@@ -2051,31 +2131,6 @@ export class BoardService {
       out.toLookAt = await this.whatHasStayedTheSameFor(groundId, ground as any, checkIns as any[], rawDependencies, me?.id ?? null, nameOf, aColleague);
     }
 
-    /*
-     * AND NOBODY THIS PAGE SHOWS AS SOMETHING TO LOOK AT IS "NOTHING HERE NEEDS YOU" (review of
-     * 1 October 2026). On the sales run the lead read "Femi Okonkwo has checked in, and nothing here
-     * needs you this week." above "Femi Okonkwo has had the same thing in the way for 3 check-ins.",
-     * and Kwame Mensah got the same line while a difference two sections up was about his count. A
-     * person named in a difference on this board, or in what keeps coming up, has something here.
-     */
-    if (Array.isArray(out.eachPerson)) {
-      /* And where the report opens with a disagreement it never listed (contractreview, run 21), the
-         people that opening names are in it. See the-quick-read-agrees-with-the-report. */
-      const sp = ((ground as any).report?.sharedPicture as string | null) ?? '';
-      const theOpening = theDisagreementTheReportOpensWith(sp) ? String(sp).split(/\n\s*\n/)[0] : '';
-      out.eachPerson = notNothingWhereThePageSaysSomething(
-        out.eachPerson as any[],
-        [
-          ...(theOpening
-            ? (out.eachPerson as any[]).filter((r) => String(r.who ?? '').trim() && theOpening.includes(String(r.who).trim())).map((r) => ({ participantId: r.participantId, who: null }))
-            : []),
-          ...((out.toLookAt as any[] | undefined) ?? []).map((t) => ({ participantId: t?.participantId ?? null, who: null })),
-          ...((out.divergence?.items as any[] | undefined) ?? []).flatMap((d) => [...(d?.positions ?? []), ...(d?.perspectives ?? [])])
-            .map((side: any) => ({ participantId: null, who: typeof side?.who === 'string' ? side.who : null })),
-        ],
-      );
-    }
-
     if (has('checkInGrid')) {
       out.checkInGrid = {
         sessions: Array.from(new Set(checkIns.map((c) => c.sessionNumber))).sort((a, b) => a - b),
@@ -2190,6 +2245,7 @@ export class BoardService {
               saidAs: (c.saidWordForWord === true ? 'their-words' : clause ? 'what-they-committed-to' : 'not-their-words') as string,
               mark, markSays: WHAT_EACH_MARK_SAYS[mark],
               sessionNumber: typeof c.statedInSession === 'number' ? c.statedInSession : null,
+              saidOn: theDaySaid(whenALineWasSaid(c)),
             },
           };
         });
@@ -2219,6 +2275,9 @@ export class BoardService {
             mark: theMarkOf({ ...(e as any), text: cleanText(e.text) }, whoAdded),
             markSays: WHAT_EACH_MARK_SAYS[theMarkOf({ ...(e as any), text: cleanText(e.text) }, whoAdded)],
             sessionNumber: checkIns.find((c) => c.id === e.checkInId)?.sessionNumber ?? null,
+            /* The day it was said, by the record's one rule (whenALineWasSaid), never the check-in it landed in: Lerato's 9 November words,
+               kept in her reopened check-in 1, read "Said in check-in 1" (Msingi round 8, U-B). */
+            saidOn: theDaySaid(whenALineWasSaid(e as any)),
             settled: !!e.checkInId && settled.has(`${e.checkInId}\u0000${cleanText(e.text)}`),
           } })).concat(theirPromises(p.id) as any[])
             .sort((a, b) => a.at - b.at)
@@ -2244,8 +2303,7 @@ export class BoardService {
         onParticipantId: d.onParticipantId,
         status: d.status,
         then: d.then,
-        /* How often it was raised, and over which days (request 107 c; the prototype's "Raised: 3 times, 1 Sep to 23 Sep"). */
-        raised: howOftenItWasRaised((d as any).raisedAt),
+        /* How often a wait was raised is the blockers' to say (`blockers[].raised`, built per raising); it is not said twice here (R7-c). */
       })).map((d) => ({
         ...d,
         /* Who waits on whom, in one sentence for this reader, in place of "Waiting on: <on>" (request 115 h). */
@@ -2262,7 +2320,14 @@ export class BoardService {
         for (const h of theWaitsHere) if (h.onParticipantId) h.confirmed = confirmedWaits.has(h.id);
       }
       out.decisions = this.deriveDecisions(
-        Array.isArray(reportSafe?.divergences) ? (reportSafe!.divergences as any[]) : [],
+        /* Each served difference with the door's own words on each side and the label that side was stored with, so its name is put in
+           once (see theLabelsAsStored). A difference whose sides the door changed in number keeps the door's sides as they are. */
+        (Array.isArray(reportSafe?.divergences) ? (reportSafe!.divergences as any[]) : []).map((d) => {
+          const labels = theLabelsAsStored.get(d);
+          const key = Array.isArray(d?.positions) ? 'positions' : Array.isArray(d?.perspectives) ? 'perspectives' : null;
+          if (!labels || !key || d[key].length !== labels.length) return d;
+          return { ...d, [key]: d[key].map((x: any, i: number) => ({ ...x, participantLabel: labels[i] })) };
+        }),
         theWaitsHere,
         nameOf,
         /*
@@ -2273,6 +2338,7 @@ export class BoardService {
          * section is - so they belong here the moment the lead shares the note.
          */
         await this.whatTheLeadSaysIsStillToDecide(groundId),
+        /* The sides as stored carry labels: each is swapped for the name this reader may read, once, and a label with no name stays unnamed. */
         (label: string) => visibleNames.get(label),
         {
           meId: me?.id ?? null,
@@ -2293,7 +2359,15 @@ export class BoardService {
             return !!me?.id && (d.fromParticipantId === me.id || d.onParticipantId === me.id);
           },
         },
+        Array.isArray((reportSafe as any)?.stillOpen) ? ((reportSafe as any).stillOpen as any[]) : [],
       );
+      /*
+       * WHAT IS STILL OPEN BUT DOES NOT NEED THE LEAD (round 6, A8): the report says the person handling it can settle it. It is on
+       * the board as still open, never as a decision, so every reader of `decisions` (What needs you, Today, the morning summary,
+       * the glance's count) is right without filtering it again.
+       */
+      out.stillOpen = (out.decisions as any[]).filter((d) => d.needsTheLead === false).map(({ question, why }: any) => ({ question, why }));
+      out.decisions = (out.decisions as any[]).filter((d) => d.needsTheLead !== false);
       /*
        * WHAT THE LEAD CAN DO ABOUT EACH ONE (screens request 112 b): to the lead alone, the one person who can act on
        * it. The ids it is built from are taken off for every reader. See what-needs-you-and-what-to-do.
@@ -2373,7 +2447,6 @@ export class BoardService {
           theBlocker: held.theFirstBlocker,
           worries: held.worries,
           theWorry: held.theFirstWorry,
-          whyNoWorry: held.whyNoWorryIsShown,
           waitsFromEarlier: held.waitsFromEarlier,
           readsStillToCome: await howManyReadsAreStillToCome(this.prisma, groundId),
         });
@@ -2659,7 +2732,7 @@ export class BoardService {
       /* Not `stillUnanswered`: since request 107 (a) it holds only the question Groundwork asked, in
          quotation marks, and a name. Nobody's own words are in it, so there is nothing to check
          against the record, and the check would strip the marks from Groundwork's own question. */
-      for (const k of ['howItIsGoing', 'divergence', 'eachPerson', 'toLookAt', 'contribution', 'coverage', 'hiddenContributors', 'decisions', 'managerAlignment'] as const) {
+      for (const k of ['howItIsGoing', 'divergence', 'eachPerson', 'toLookAt', 'contribution', 'coverage', 'hiddenContributors', 'decisions', 'stillOpen', 'managerAlignment'] as const) {
         if (out[k] != null) out[k] = q(out[k]);
       }
       if (requoted.length) this.logger?.warn?.(`Board for ${groundId}: ${requoted.length} quote(s) built at the read were not the record's words. First: ${requoted[0].slice(0, 200)}`);
@@ -2689,8 +2762,8 @@ export class BoardService {
       for (const [pid, n] of untoldCount) untoldByParticipant.set(pid, [theConversationPointForTheLead(nameByParticipant.get(pid) || 'This person', n)]);
       out.eachPersonToday = (out.eachPerson as any[]).map((row) => {
         const k = firstFor.get(row.participantId);
-        const said = String(row.says ?? '');
-        const line = k ? said.replace(/, and nothing here needs you this week\.$/, '.') : said;
+        /* Each person's line is their row's (`says`), corrected once, for both, at the end of the read (notNothingWhereThePageSaysSomething). */
+        const line = String(row.says ?? '');
         /* The conversation point is the lead's own (decision 56, item 3): an admin who reads the line reads no point beside it. */
         const points = isInitiator ? untoldByParticipant.get(row.participantId) : undefined;
         return { participantId: row.participantId, who: row.who, line, ...(k ? { keepsComingUp: k.says } : {}), ...(points?.length ? { conversationPoints: points } : {}) };
@@ -2796,6 +2869,7 @@ export class BoardService {
       const items = kind
         ? await ((this.prisma as any).workItem?.findMany?.({ where: { groundId, kind: { notIn: KINDS_THAT_ARE_NOT_WORK } }, orderBy: { createdAt: 'asc' } }) ?? Promise.resolve([])).catch(() => [])
         : [];
+      for (const i of items as any[]) isAbout(i.id, i.ownerParticipantId);
       const sourceIds = (items as any[]).map((i) => i.sourceEntryId).filter(Boolean);
       const sources = sourceIds.length
         ? await (this.prisma.recordEntry.findMany({ where: { disputedAt: null, id: { in: sourceIds } }, select: { id: true, text: true, disputedAt: true, participantId: true, type: true, createdAt: true, ...WHAT_A_MARK_READS } }) as Promise<any[]>).catch(() => [] as any[])
@@ -2844,8 +2918,8 @@ export class BoardService {
         if (i.sourceEntryId && (!line || line.disputedAt)) continue;
         const lineMark = line ? theMarkOf({ ...line, text: cleanText(line.text) }, whoAddedTheirs) : null;
         const itsMark = line && i.kind === 'deal' ? theMarkForTheDeal(lineMark, theDocumentBehind(line.anchoredDocumentId, sourceDocs).documentWords, { name: String(i.name ?? ''), fields: plainFields(i.fields) }) : lineMark;
-        /* A record is always owned by the person who said it (run-26), whatever an older row stored. */
-        const ownerId: string | null = (line?.participantId as string | undefined) ?? i.ownerParticipantId ?? null;
+        /* A record is always owned by the person who said it (run-26), whatever an older row stored: the one rule, who-may-read-a-record.ts. */
+        const ownerId: string | null = whoseRecordItIs({ saidByParticipantId: (line?.participantId as string | undefined) ?? null, ownerParticipantId: i.ownerParticipantId ?? null });
         rows.push({
           id: i.id,
           kind: i.kind,
@@ -3166,7 +3240,7 @@ export class BoardService {
       out.workRecords = ((out.workRecords ?? []) as any[]).map((sec) => (Array.isArray(sec.rows)
         ? (() => {
           const rows = sec.rows
-            .filter((r: any) => !r.ownerParticipantId || r.ownerParticipantId === me?.id || r.ownerParticipantId === theLeadsRow)
+            .filter((r: any) => theyMayReadThisRecord({ isLead: false, participantId: me?.id ?? null }, { participantId: r.ownerParticipantId ?? null }, { peersSeeEachOther: false, theLeadsParticipantId: theLeadsRow }))
             .map((r: any) => (!isEvaluationCheckIn(ground.scenario) && r.ownerParticipantId && r.ownerParticipantId === theLeadsRow && r.ownerParticipantId !== me?.id ? theLeadsRowAsAParticipantMayRead(r) : r))
             .filter((r: any) => !!r);
           return { ...sec, rows, state: rows.length ? 'filled' : 'none-yet' };
@@ -3283,7 +3357,14 @@ export class BoardService {
         const confirmedWaits = await theConfirmedWaits(this.prisma, handoffs.map((h: any) => ({ ...h, groundId: h.groundId ?? groundId })));
         for (const h of handoffs) if (h.onParticipantId) h.confirmed = confirmedWaits.has(h.id);
       }
-      const risks = theRisks(mine.commitments, handoffs, sessions, typeof (out as any).targetsNobodyOwns === 'string' ? (out as any).targetsNobodyOwns : null, reader);
+      /* The risks, from the risk writer's one store, walled and said for this reader (Halden round 3, group 11, rule 3). */
+      for (const c of mine.commitments as any[]) isAbout(c.id, c.participantId);
+      const risksForThisReader = adminWithoutAccess ? [] : await theRisksAsThisReaderReadsThem(this.prisma, groundId, { runsIt: isInitiator || mayReadEveryone, participantId: me?.id ?? null }, now).catch(() => []);
+      for (const r of risksForThisReader) { isAbout(r.itemId, r.ownerParticipantId, r.saidByParticipantId); isAbout(`risk-${r.itemId}`, r.ownerParticipantId, r.saidByParticipantId); }
+      const risks = adminWithoutAccess ? [] : theRisks(
+        risksForThisReader,
+        await theDifferencesThisReaderMaySee(this.prisma, groundId, { runsIt: isInitiator || mayReadEveryone, participantId: me?.id ?? null }).catch(() => []),
+      );
       if (risks.length) out.risks = risks;
       const workPlan = theWorkPlan(mine.commitments, sessions, reader);
       if (workPlan.length) out.workPlan = workPlan;
@@ -3747,6 +3828,50 @@ export class BoardService {
     }
 
     /*
+     * AND NOBODY THIS PAGE SHOWS AS SOMETHING TO LOOK AT IS "NOTHING HERE NEEDS YOU" (review of
+     * 1 October 2026). On the sales run the lead read "Femi Okonkwo has checked in, and nothing here
+     * needs you this week." above "Femi Okonkwo has had the same thing in the way for 3 check-ins.",
+     * and Kwame Mensah got the same line while a difference two sections up was about his count. A
+     * person named in a difference on this board, or in what keeps coming up, has something here.
+     */
+    if (Array.isArray(out.eachPerson)) {
+      const saidBefore = new Map((out.eachPerson as any[]).map((r) => [r.participantId, r.says]));
+      /* And where the report opens with a disagreement it never listed (contractreview, run 21), the
+         people that opening names are in it. See the-quick-read-agrees-with-the-report. */
+      const sp = ((ground as any).report?.sharedPicture as string | null) ?? '';
+      const theOpening = theDisagreementTheReportOpensWith(sp) ? String(sp).split(/\n\s*\n/)[0] : '';
+      out.eachPerson = notNothingWhereThePageSaysSomething(
+        out.eachPerson as any[],
+        [
+          ...(theOpening
+            ? (out.eachPerson as any[]).filter((r) => String(r.who ?? '').trim() && theOpening.includes(String(r.who).trim())).map((r) => ({ participantId: r.participantId, who: null }))
+            : []),
+          ...((out.toLookAt as any[] | undefined) ?? []).map((t) => ({ participantId: t?.participantId ?? null, who: null })),
+          /*
+           * AND WHOEVER THE REPORT'S OWN LINE ABOUT THEM IS ON THE ROW (Msingi rounds 7 and 8, R7-12). Kito's card read "Kito Dube has checked
+           * in, and nothing here needs you this week." above the report's line about him, which ends "Kito needs to confirm the 24 November
+           * inspection outcome ... this week." The first line was this page's guess and the second the report's read of his record: two
+           * sources on one card. Where the row carries the report's line, that line says what is open, and the row only says they checked in.
+           */
+          ...(out.eachPerson as any[]).filter((r) => typeof r.finding === 'string' && r.finding.trim()).map((r) => ({ participantId: r.participantId as string, who: null })),
+          ...((out.divergence?.items as any[] | undefined) ?? []).flatMap((d) => [...(d?.positions ?? []), ...(d?.perspectives ?? [])])
+            .map((side: any) => ({ participantId: null, who: typeof side?.who === 'string' ? side.who : null })),
+          /* And everybody the one "needs you" list is about, by the ids of the records its rows carry (the board's own share of Today, as
+             Today and "What needs you" draw it), and whoever the board's risks are about. */
+          ...[
+            ...whatABoardPutsOnToday(out, { id: groundId, organizationId: (ground as any).organizationId ?? '' }, isASalesKind((ground as any).kindOfWork)).flatMap((n) => n.about ?? []),
+            ...((out.risks as any[] | undefined) ?? []).map((r) => String(r?.id ?? '')),
+          ].flatMap((id) => whoARecordIsAbout.get(id) ?? []).map((participantId) => ({ participantId, who: null })),
+        ],
+      );
+      /* "The team today" reads the corrected row: where its line is still the row's own sentence, it is the row's sentence now (one source). */
+      if (Array.isArray(out.eachPersonToday)) {
+        const saidNow = new Map((out.eachPerson as any[]).map((r) => [r.participantId, r.says]));
+        out.eachPersonToday = (out.eachPersonToday as any[]).map((row) => (row.line === saidBefore.get(row.participantId) && saidNow.has(row.participantId) ? { ...row, line: saidNow.get(row.participantId) } : row));
+      }
+    }
+
+    /*
      * AND LAST, WHAT THE LEAD HAS NOT SHARED, IN THE WORDS AS WELL AS THE FIELDS. Hafsah, 28 September
      * 2026: neither a private file's name nor a hidden target's number may reach anyone the lead has
      * not shared it with. The fields were already walled; the sentences were not (screens requests
@@ -3846,13 +3971,13 @@ export class BoardService {
        * organisation (`adminHere`). `isLead` here is deliberately narrower than `runsThisGround`.
        */
       const evaluationWordsRunsIt = runsItForAPattern(ground as any, requestingUserId);
-      const adminWithoutCheckInAccess = adminHere && !evaluationWordsRunsIt && isEvaluationCheckIn(ground.scenario);
+      /* An admin outside the check-in reads all of it in Groundwork's own words, at the end (reports/who-reads-their-exact-words). */
       if (viewerIsTheSubjectOfAnEvaluationCheckIn({
         scenario: ground.scenario,
         isLead: isInitiator || evaluationWordsRunsIt,
         viewerParticipantId: me?.id ?? null,
         participants: ground.participants as any,
-      }) || adminWithoutCheckInAccess) {
+      })) {
         if (Array.isArray(walled.whoOwnsWhat)) walled.whoOwnsWhat = whoOwnsWhatForTheSubject(walled.whoOwnsWhat, me?.id ?? null, { aDecisionIsBelow: !!((ground as any).resolvedAt || (ground as any).endState), theLeadsRow: theNewHireReadsTheLead ? theLeadsRow : null });
         if (Array.isArray(walled.divergence?.items)) {
           walled.divergence = {
@@ -4171,7 +4296,9 @@ export class BoardService {
       /* The anchor scenario's own parts (request 149), added after every wall above: only whoever runs an anchor check-in, only with the switch on. */
       const roundOpensAt = (checkIns as any[]).filter((c) => c.sessionNumber === openRound).map((c) => c.availableFrom ?? c.startedAt).filter(Boolean).sort((a: Date, b: Date) => a.getTime() - b.getTime())[0] ?? null;
       /* In an anchor check-in the lead's own aim is hers alone: a member reads no objectives on the board either (decision 96, item 8; known issue P13). */
-      return withoutTheLeadsSetUpForAMember({ ...asServed, ...(await theAnchorBoardParts({ prisma: this.prisma, ground: ground as any, readerRunsIt: runsThisGround, openRound, roundOpenedAt: roundOpensAt, readerIsTheLead: isInitiator, clock: recordsClock, monthEnded: !!theMonthEndedOn((ground as any).groundAuditLog), served: asServed as any, patterns: patternQuestions, readerParticipantId: me?.id ?? null })) }, { startedFrom: (ground as any).startedFrom ?? null, scenario: (ground as any).scenario ?? null, runsIt: runsThisGround });
+      /* Hafsah, 22 November 2026: a reader who is not in the check-in and does not run it reads it in Groundwork's own words (the one rule, reports/who-reads-their-exact-words). */
+      const served = withoutTheLeadsSetUpForAMember({ ...asServed, ...(await theAnchorBoardParts({ prisma: this.prisma, ground: ground as any, readerRunsIt: runsThisGround, openRound, roundOpenedAt: roundOpensAt, readerIsTheLead: isInitiator, clock: recordsClock, monthEnded: !!theMonthEndedOn((ground as any).groundAuditLog), served: asServed as any, patterns: patternQuestions, readerParticipantId: me?.id ?? null })) }, { startedFrom: (ground as any).startedFrom ?? null, scenario: (ground as any).scenario ?? null, runsIt: runsThisGround });
+      return readsTheirExactWords(ground as any, requestingUserId) ? served : inOurWordsOn(this.prisma, groundId, served);
     }
   }
 
@@ -4209,9 +4336,13 @@ export class BoardService {
         documentWords: theDocumentBehind(e.anchoredDocumentId, docOf).documentWords,
       };
     });
-    /* Where somebody else said an open promise happened, the board says who and what, never "nobody has said" (messages test, 19 October, finding 4). */
+    /*
+     * WHERE ANYBODY SAID SINCE WHERE AN OPEN PROMISE STANDS, ITS MAKER INCLUDED, THE BOARD SAYS WHO AND WHAT, NEVER "NOBODY HAS SAID"
+     * (messages test, 19 October, finding 4; Msingi U7). The line is the one the model read when the check-in's records were kept
+     * (what-was-said-of-a-promise.ts), kept on the promise; a line taken off the record since is not said.
+     */
     const withWhatWasSaid = (commitments as ACommitment[]).map((c) => {
-      const said = aLineThatSaysItHappened(c as any, lines);
+      const said = String((c as any).status ?? '').toUpperCase() === 'UNKNOWN' && (c as any).saidSinceEntryId ? lines.find((l) => l.id === (c as any).saidSinceEntryId) : null;
       return said ? { ...c, saidHappened: { participantId: said.participantId, text: said.text, createdAt: said.createdAt ?? null } } : c;
     });
     return { commitments: withWhatWasSaid, lines };
@@ -4316,6 +4447,8 @@ export class BoardService {
      * lead must settle is the lead, by name, or "You" to the lead, never "Lead and team".
      */
     reader: { meId: string | null; leadId: string | null; mayRead: (d: { fromParticipantId?: string | null; onParticipantId?: string | null; what?: string | null }) => boolean } = { meId: null, leadId: null, mayRead: () => true },
+    /** What the report keeps as still open without a disagreement (L8): said as what it is, never as a difference. */
+    stillOpen: any[] = [],
   ) {
     const someone = (pid: string | null | undefined): string | null => {
       if (!pid) return null;
@@ -4327,14 +4460,31 @@ export class BoardService {
       /* Full sentences, never a label and a colon (screens request 68, 28 Sep 2026). Said as what
          each person said, never as "the accounts differ" (29 Sep 2026). A topic that is a whole
          sentence is said as its own sentence, never after "about" (request 107 b). */
-      const who = whoSaidDifferentThings(d, nameForLabel);
+      /* One sentence: who said what, then what would settle it (a-difference-said-once). No reason of its own: the sentence is the reason. */
       return {
-        question: peopleSaidDifferentThingsAbout(String(d.topic ?? ''), who),
-        why: 'What people said about this does not match.',
+        question: theDifferenceInOneSentence(d, whoSaidDifferentThings(d, nameForLabel), nameForLabel),
         owner: theLeadOwns,
         source: 'divergence' as const,
       };
     });
+    /*
+     * WHAT IS OPEN WITHOUT A DISAGREEMENT IS SAID AS WHAT IT IS (Msingi Foods round 2, L8). "Nobody has taken on the target of four
+     * depots yet." is the report's own sentence for it; it is never "People said different things about ...", because nobody did.
+     */
+    const fromWhatIsStillOpen = (Array.isArray(stillOpen) ? stillOpen : [])
+      .map((o: any) => ({ says: String(o?.says ?? '').trim(), settledBy: String(o?.settledBy ?? '').trim(), needsTheLead: theLeadIsNeeded(o), about: typeof o?.about === 'string' && o.about.trim() ? o.about.trim() : null }))
+      .filter((o) => o.says)
+      .map((o) => ({
+        question: /[.!?]$/.test(o.says) ? o.says : `${o.says}.`,
+        /* With no word on who settles it: a decision says nobody disagreed; a line served under "Still open" says what is missing. */
+        why: o.settledBy ? (/[.!?]$/.test(o.settledBy) ? o.settledBy : `${o.settledBy}.`) : o.needsTheLead ? 'Nobody has disagreed about this. It is still open.' : 'Nobody has said who is handling this.',
+        owner: theLeadOwns,
+        source: 'still open' as const,
+        /* The report's own word on whether the lead is needed (round 6, A8): a line that does not is served as still open, not as a decision. */
+        ...(o.needsTheLead ? {} : { needsTheLead: false as const }),
+        /* The item it is about, by the same ref a risk on that item carries, so Today says the two once and the row of whoever holds it knows (R7-4). */
+        ...(o.about ? { ref: `risk-${o.about}` } : {}),
+      }));
     const fromBlockers = dependencies
       // Only STILL-OPEN blockers. A cleared handoff is not a decision anyone
       // needs to make, and leaving them on grew this list to 15 items.
@@ -4391,7 +4541,7 @@ export class BoardService {
     }));
 
     const seen = new Set<string>();
-    const deduped = [...fromBlockers, ...fromDivergence, ...fromTheLead].filter((d) => {
+    const deduped = [...fromBlockers, ...fromDivergence, ...fromWhatIsStillOpen, ...fromTheLead].filter((d) => {
       const k = d.question.toLowerCase().replace(/[^a-z0-9]/g, '');
       if (seen.has(k)) return false;
       seen.add(k);
@@ -4724,7 +4874,10 @@ export class BoardService {
     const data = this.theWorkItemFields(ground, kind, dto, true);
     /* The stage it is put at, kept with its day (a-deals-stages-are-kept). */
     if (data.stage) data.fields = withTheStageKept(data.fields ?? {}, data.stage, new Date(), 'board');
-    return (this.prisma as any).workItem.create({ data: { groundId, ...data, addedByUserId: requestingUserId } });
+    const made = await (this.prisma as any).workItem.create({ data: { groundId, ...data, addedByUserId: requestingUserId } });
+    /* The items changed, so the risks are read again against today (the-risk-writer.ts; Halden round 3, group 11). */
+    void afterTheRecordChanged({ prisma: this.prisma, anthropic: this.anthropic as any }, groundId);
+    return made;
   }
 
   /** One tap of the lead on one person's part of her board: praise, start a plan, set a deadline, reassign (your-team-person-by-person.ts). */
@@ -4750,6 +4903,7 @@ export class BoardService {
     const updated = await (this.prisma as any).workItem.update({ where: { id: itemId }, data });
     /* Release 5: a milestone the lead moves to Accepted is an invoice to raise at once (release-5-projects). Off, nothing. */
     if (item.kind === 'milestone' && data.stage === 'Accepted') await aMilestoneAcceptedIsAnInvoiceToRaise(this.prisma, groundId).catch(() => 0);
+    void afterTheRecordChanged({ prisma: this.prisma, anthropic: this.anthropic as any }, groundId);
     return updated;
   }
 
@@ -5509,7 +5663,6 @@ export class BoardService {
       theFirstBlocker: held.theFirstBlocker,
       worries: held.worries,
       theFirstWorry: held.theFirstWorry,
-      whyNoWorryIsShown: held.whyNoWorryIsShown,
       waitsFromEarlier: held.waitsFromEarlier,
       answeredThisSession: answered.map((p: any) => ({ who: nameOf(p.id) ?? 'A colleague', isYou: false })),
       peopleInAll: whoAnswered.expected,

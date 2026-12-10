@@ -70,6 +70,10 @@ describe('the catch-up is the opening notice\'s own words and its own template, 
 });
 
 describe('the morning job', () => {
+  /* The reminders are sent on working days, so the clock is set to a Monday morning (NOW), as the other engagement specs set theirs, and this
+     passes whatever day it is run. */
+  beforeEach(() => jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] }));
+  afterEach(() => jest.useRealTimers());
   function aMorning(opts: { sends?: any[]; engaged?: boolean; chasingStopped?: boolean; chaseAfterDays?: number[]; opened?: Date } = {}) {
     const sendFor = jest.fn(async (..._a: any[]) => ({ sent: true }));
     const row = {

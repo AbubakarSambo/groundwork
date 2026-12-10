@@ -17,8 +17,8 @@ import { theFactsIn, aFactAsALine } from './the-facts-on-record';
 import { theRecordLinesIn } from './the-record-from-the-assessment';
 import { whoHearsAComplaintAbout, whoWillSeeIt, aComplaintAboutTheLeadBlock, theComplaintAsTheyReadIt } from './a-complaint-about-the-lead';
 import { AComplaintIsToldListener } from './a-complaint-is-told.listener';
-import * as fs from 'fs';
-import * as path from 'path';
+import { ConversationService } from './conversation.service';
+import { ENGINE_RULES } from './prompt-library';
 
 const TURNS = [
   { id: 't0', role: 'AI', content: 'How did the Westgate order go this week?' },
@@ -150,14 +150,6 @@ describe('what Joyce is told, and what Amina reads', () => {
     expect(block).toMatch(/Read it by what they mean/);
   });
 
-  it('every way the conversation is put together for somebody who is not the lead carries it', () => {
-    const src = fs.readFileSync(path.join(__dirname, 'conversation.service.ts'), 'utf8');
-    expect(src).toMatch(/const aComplaintBlock = checkIn\.participant\.partyType === PartyType\.INITIATOR \? '' :/);
-    expect(src).toMatch(/ANSWER_THE_REMARK, aComplaintBlock, \[/);
-    expect(src).toMatch(/OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, aComplaintBlock, planBlock/);
-    expect(src).toMatch(/THE_LEAN_CORE, theirLanguage, aComplaintBlock/);
-  });
-
   /* Changed in batch 2 (round 52, H2a): the admin's copy describes the complaint in plain words and never quotes it. */
   it('Amina reads what Joyce\'s complaint is about, about whom, where, and why it comes to her, described and never quoted', () => {
     const m = theComplaintAsTheyReadIt(
@@ -193,5 +185,142 @@ describe('what Joyce is told, and what Amina reads', () => {
     expect(sent).toEqual(['amina@baridi.test']);
     expect(email.sendTeamAlert.mock.calls[0][2]).toContain('Daniel shouts at her in front of customers.');
     expect(email.sendTeamAlert.mock.calls[0][2].join(' ')).not.toMatch(/“|shouts at me/);
+  });
+});
+
+/*
+ * EVERY WAY THE CONVERSATION IS PUT TOGETHER FOR SOMEBODY WHO IS NOT THE LEAD CARRIES IT. Asked of the real composer, not its source.
+ * Changed on 6 December 2026: this used to match the source of conversation.service.ts, and it broke when 8753f43c7 put the "who runs
+ * this check-in" line straight after the complaint block in the full prompt, though the block was still there. The prompt itself is
+ * now built for Joyce, through the real functions, on every road the old patterns covered (the full prompt, the baseline, the lean
+ * version), for the opener and for a reply, and for a reply through each door (the app and an email answer, which come in with no
+ * door, WhatsApp and the API). Daniel, who leads it, is never handed it.
+ */
+describe('what the check-in model is handed for Joyce, and for Daniel', () => {
+  const SENTENCE = 'Daniel will not see this. Amina Yusuf, an admin of Baridi Appliances, will see it, and nobody else will.';
+  const THE_BLOCK = aComplaintAboutTheLeadBlock('Daniel Otieno', 'Daniel', SENTENCE);
+
+  function service(scenario = 'OKR_ALIGNMENT') {
+    const ground = {
+      id: 'g-sales', organizationId: 'org-baridi', scenario, moment: 'STARTING', label: 'Sales team', mode: 'SHARED', timelineDays: 30,
+      objectives: [], brief: null, startsAt: null, endsAt: null, status: 'ACTIVE', leadRemit: null, cadence: null,
+      initiatorId: 'u-daniel', initiator: { firstName: 'Daniel', lastName: 'Otieno' },
+    };
+    const users = [
+      { id: 'u-daniel', firstName: 'Daniel', lastName: 'Otieno', email: 'daniel@baridi.test' },
+      { id: 'u-amina', firstName: 'Amina', lastName: 'Yusuf', email: 'amina@baridi.test' },
+    ];
+    const answers: Record<string, (a: any) => any> = {
+      'ground.findUnique': () => ground, 'ground.findFirst': () => ground,
+      'user.findUnique': (a) => users.find((u) => u.id === a?.where?.id) ?? null,
+      'user.findMany': (a) => (a?.where?.id?.in ? users.filter((u) => a.where.id.in.includes(u.id)) : []),
+      'organization.findUnique': () => ({ name: 'Baridi Appliances' }),
+      'organizationSuite.findUnique': () => ({ answers: { hr: 'u-daniel' } }),
+      'organizationMembership.findMany': () => [{ userId: 'u-daniel' }, { userId: 'u-amina' }],
+      'conversationTurn.count': () => 0,
+    };
+    const prisma: any = new Proxy({}, {
+      get: (_t, model: string) => new Proxy({}, {
+        get: (_t2, method: string) => async (a: any) => {
+          const hit = answers[`${model}.${String(method)}`];
+          if (hit) return hit(a);
+          return String(method).endsWith('Many') ? [] : null;
+        },
+      }),
+    });
+    const s = Object.create(ConversationService.prototype) as any;
+    s.prisma = prisma;
+    s.prompts = { getActiveContent: async (key: string) => (key === 'system' ? ENGINE_RULES : null) };
+    s.logger = { log: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
+    s.config = { get: () => undefined };
+    s.context = { build: async () => ({ block: '' }) };
+    s.knowledge = { covering: async () => [] };
+    return s;
+  }
+  const joyce = { id: 'ci-j', groundId: 'g-sales', participantId: 'p-joyce', sessionNumber: 1,
+    participant: { partyType: 'PARTICIPANT', roleAsDescribed: 'sales rep', userId: 'u-joyce', user: { firstName: 'Joyce', lastName: 'Mwangi' } } } as any;
+  const daniel = { id: 'ci-d', groundId: 'g-sales', participantId: 'p-daniel', sessionNumber: 1,
+    participant: { partyType: 'INITIATOR', roleAsDescribed: null, userId: 'u-daniel', user: { firstName: 'Daniel', lastName: 'Otieno' } } } as any;
+  const SAID = 'Daniel shouts at me in front of customers.';
+
+  it('the full prompt, for a reply and for the opener, carries it with the exact sentence Joyce is told', async () => {
+    const reply: string = await service().composeSystemPrompt(joyce, SAID);
+    const opener: string = await service().composeSystemPrompt(joyce, undefined, { forTheOpener: true });
+    for (const prompt of [reply, opener]) {
+      expect(prompt).toContain(THE_BLOCK);
+      expect(prompt).toContain(`"${SENTENCE}"`);
+    }
+    /* And the opener's own instructions, which every way in opens through (the app, WhatsApp, the link in an email, the API). */
+    expect(await service().theOpenersInstructions(joyce)).toContain(THE_BLOCK);
+  });
+
+  it('the team baseline, a first check-in started from the anchor, carries it', async () => {
+    const s = service('HELP_TEAM_UNDERSTAND');
+    expect(await s.theBaselineApplies(joyce, { scenario: 'HELP_TEAM_UNDERSTAND' })).toBe(true);
+    expect(await s.composeSystemPrompt(joyce, SAID)).toContain(THE_BLOCK);
+  });
+
+  it('the lean version carries it', async () => {
+    const before = { lean: process.env.GW_LEAN_CONVERSATION, env: process.env.NODE_ENV, db: process.env.DATABASE_URL };
+    Object.assign(process.env, { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://localhost/gw_sweep_complaint' });
+    try {
+      const prompt: string = await service().composeSystemPrompt(joyce, SAID);
+      expect(prompt).not.toContain(ENGINE_RULES.slice(0, 200));
+      expect(prompt).toContain(THE_BLOCK);
+    } finally {
+      for (const [k, v] of [['GW_LEAN_CONVERSATION', before.lean], ['NODE_ENV', before.env], ['DATABASE_URL', before.db]] as const) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
+    }
+  });
+
+  it.each([
+    ['the app, and an email answer, which come in with no door', undefined],
+    ['WhatsApp', 'whatsapp'],
+    ['the API', 'api'],
+  ])('a reply that comes in through %s is written from a prompt that carries it', async (_how, door) => {
+    const s = service();
+    s.aSessionUnderway = async () => joyce;
+    s.theSameAnswerAgain = async () => ({ kind: 'new' });
+    const real = ConversationService.prototype['composeSystemPrompt' as keyof ConversationService] as any;
+    let handed = '';
+    s.composeSystemPrompt = async function (...args: any[]) {
+      handed = await real.apply(this, args);
+      throw new Error('stop: the prompt is built');
+    };
+    await expect(s.sendMessage('ci-j', 'u-joyce', SAID, { alreadyJoined: true, door })).rejects.toThrow('stop: the prompt is built');
+    expect(handed).toContain(THE_BLOCK);
+  });
+
+  it('Daniel, who leads it, is handed none of it, on any road', async () => {
+    expect(await service().composeSystemPrompt(daniel, 'Kisumu is live.')).not.toMatch(/IF THEY COMPLAIN ABOUT|will not see this/);
+    expect(await service().composeSystemPrompt(daniel, undefined, { forTheOpener: true })).not.toMatch(/IF THEY COMPLAIN ABOUT|will not see this/);
+    expect(await service('HELP_TEAM_UNDERSTAND').composeSystemPrompt(daniel, 'Kisumu is live.')).not.toMatch(/IF THEY COMPLAIN ABOUT|will not see this/);
+  });
+
+  /* The two roads the check above did not cover for Daniel: the opener's own instructions, and the lean version. Each is built the way
+     Joyce's is above, and each first proves it was built (a real prompt, and on the lean road not the full one), so the check is not of nothing. */
+  it('Daniel is handed none of it in the opener\'s own instructions, which every way in opens through', async () => {
+    const said: string = await service().theOpenersInstructions(daniel);
+    expect(said.trim().length).toBeGreaterThan(0);
+    expect(await service().theOpenersInstructions(joyce)).toContain(THE_BLOCK);
+    expect(said).not.toMatch(/IF THEY COMPLAIN ABOUT|will not see this/);
+    expect(said).not.toContain(THE_BLOCK);
+  });
+
+  it('Daniel is handed none of it on the lean version', async () => {
+    const before = { lean: process.env.GW_LEAN_CONVERSATION, env: process.env.NODE_ENV, db: process.env.DATABASE_URL };
+    Object.assign(process.env, { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://localhost/gw_sweep_complaint' });
+    try {
+      const prompt: string = await service().composeSystemPrompt(daniel, 'Kisumu is live.');
+      expect(prompt).not.toContain(ENGINE_RULES.slice(0, 200));
+      expect(prompt.trim().length).toBeGreaterThan(0);
+      expect(prompt).not.toMatch(/IF THEY COMPLAIN ABOUT|will not see this/);
+      expect(prompt).not.toContain(THE_BLOCK);
+    } finally {
+      for (const [k, v] of [['GW_LEAN_CONVERSATION', before.lean], ['NODE_ENV', before.env], ['DATABASE_URL', before.db]] as const) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
+    }
   });
 });

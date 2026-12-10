@@ -12,7 +12,7 @@ const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, ''
  * Brian was written to on the Friday of his approved leave.
  */
 const NAIROBI = 'Africa/Nairobi';
-const daily = { cadence: Cadence.DAILY, anchorDay: null, workingDays: [], startedAt: new Date('2026-10-19T05:00:00Z'), startsNow: true, zone: NAIROBI };
+const daily = { cadence: Cadence.DAILY, anchorDay: null, workingDays: [], startedAt: new Date('2026-10-19T05:00:00Z'), zone: NAIROBI };
 
 describe('a daily check-in opens at 8 in the morning where the team is', () => {
   it('the next session after Monday opens at 8am on Tuesday in Nairobi, and Monday\'s closes then', () => {

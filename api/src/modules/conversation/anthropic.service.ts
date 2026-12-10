@@ -2,7 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap, ServiceUnavailableException
 import { THE_ENGINE_COULD_NOT_BE_REACHED } from './a-failed-open-says-the-right-thing-to-each-reader';
 import { Cron } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { whyThisModelIsNotAllowed } from './a-preview-model-has-no-data-terms';
 import { withoutTheEmptyOnes } from './an-item-the-model-left-empty-is-not-an-item';
 import * as fs from 'fs';
@@ -10,6 +10,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { theModelStandInIsOn, theStandInReply, THE_STAND_IN_READ_NO_FILE } from './a-stand-in-for-the-model';
 import { TheFixedInstructions, asACachedAsk } from './the-fixed-instructions-are-cached';
+import { theModelProfile, TheModelProfile } from './the-model-profile';
 
 
 /**
@@ -46,18 +47,15 @@ export function worthWaitingOut(err: any): boolean {
      as "Resource exhausted. Please try again later." - the underscore form alone missed the real
      one, which is the message this whole thing exists for. Caught by the spec, not by reading it. */
   /*
-   * A CALL THAT RAN OUT OF TIME IS WORTH TRYING AGAIN, AND NEVER WAS.
+   * A CALL THAT RAN OUT OF ITS OWN TIME IS NOT ASKED AGAIN (Msingi round 9, R9-12). It had been, on the reasoning that a slow call and a busy
+   * one are the same fact from our side. They are not: a call cut off at its deadline already had the whole wait its kind of call is given,
+   * so asking again costs that wait twice more. Measured on a real run: one rewrite of a five-person report took 17 to 30 minutes, because
+   * a background read that ran out at five minutes was asked twice more. A busy answer (429, 503), a line that dropped and a provider that
+   * said it is unavailable are still waited out; they come back in seconds.
    *
-   * Every call already carried a ninety-second ceiling and not one of them was ever retried: the
-   * deadline threw a plain Error whose words matched nothing here, so it went straight past the
-   * retry and out to the person as "the conversation could not be reached".
-   *
-   * Measured on forty-one people answering at once: one of them waited seventy seconds for a reply
-   * while the other forty were done inside six. Nothing was broken. One call was slow, and there
-   * was no shorter ceiling to cut it off and no retry waiting to take it.
-   *
-   * A slow call and a busy one are the same fact from our side, and the same answer works for both:
-   * stop waiting, ask again. The retry is ours, not theirs - they typed once.
+   * What a live stream does when it does not open, or stops before its first word, is its own (respondStream): nothing has been said,
+   * its clocks are short, and a person is looking at the composer (Msingi round 4 and R6-1). Those deadlines say "did not open" and
+   * "stalled", and are still asked again; a call that "timed out" is not.
    */
   /*
    * AND A LINE THAT DROPPED IS THE SAME (assessment test, 1 November 2026). One network blip at a setup's save failed the record and
@@ -65,7 +63,7 @@ export function worthWaitingOut(err: any): boolean {
    * connection that dropped, reset or could not be found is not a bad request, so it is waited out like a busy one.
    */
   if (/^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE|UND_ERR_\w+)$/.test(String(err?.code ?? err?.cause?.code ?? ''))) return true;
-  return /resource[ _]exhausted|rate limit|too many requests|overloaded|unavailable|timed out|did not open|stalled|fetch failed|network|socket hang up|connection (?:reset|closed|refused)/i.test(said);
+  return /resource[ _]exhausted|rate limit|too many requests|overloaded|unavailable|did not open|stalled|fetch failed|network|socket hang up|connection (?:reset|closed|refused)/i.test(said);
 }
 
 /** Short, and short enough that nobody is left staring at a composer. */
@@ -215,34 +213,21 @@ const THINKING_BUDGET = 2048;
 const CONVERSATION_THINKING_BUDGET = 256;
 
 /**
- * HOW LONG ANYBODY WAITS, AND IT IS SHORTER THAN IT WAS.
- *
- * These were ninety seconds for a plain call and forty-five for a stream to open, chosen when a
- * missed deadline was a dead end. It is not one any more - a call that runs out of time is retried
- * now, usually landing fast on the second go - so the ceiling can be what a person will actually
- * sit through rather than the longest a call might conceivably take.
- *
- * Twenty seconds, three attempts at worst, and almost always one fast one.
+ * A THINKING BUDGET, AS EACH MODEL TAKES IT. Every call says its budget in tokens and this is the one place it becomes the model's
+ * setting, read from the model's profile (the-model-profile.ts): a number of tokens for the 2.x models, a level for gemini-4-neon,
+ * which refuses a number (MINIMAL is refused too).
  */
-export const A_CALL_WAITS = 20_000;
-/** Background reads nobody is sitting in front of get longer: a report is a bigger piece of work. */
-export const A_BACKGROUND_CALL_WAITS = 60_000;
-/**
- * AND ONE READ IS A DIFFERENT SIZE OF WORK ALTOGETHER.
- *
- * Sixty seconds is a report about two or three people. Reading a hundred separate organisations
- * into one picture is a much larger prompt and a much larger structured answer, and it timed out
- * three times in a row at sixty - which surfaced as a report that quietly had nothing in it.
- *
- * Given its own number rather than raising the background one, because every other background read
- * genuinely should give up at a minute: a slow two-party synthesis is a symptom, not a size.
+export function thinkingFor(model: string, budget: number): { thinkingBudget: number } | { thinkingLevel: ThinkingLevel } {
+  if (theModelProfile(model).thinking === 'tokens') return { thinkingBudget: budget };
+  return { thinkingLevel: budget <= CONVERSATION_THINKING_BUDGET ? ThinkingLevel.LOW : budget <= 1024 ? ThinkingLevel.MEDIUM : ThinkingLevel.HIGH };
+}
+
+/*
+ * HOW LONG ANYBODY WAITS is the model's own, in its profile (the-model-profile.ts): a turn, a small read, Ask's answer, a background
+ * read and a workbook. A call that runs out of time is cut off and not asked again (worthWaitingOut). The five constants that held
+ * these, sized for gemini-2.5 and left at 20 seconds for a live turn on gemini-4-neon, are gone.
  */
-export const A_HUNDRED_ACCOUNTS_WAIT = 240_000;
-/** A workbook worked out with code: the model writes and runs several programs over thousands of rows, with nobody waiting on a composer. */
-export const A_WORKBOOK_WAITS = 480_000;
-/** How long the chat waits for a stream to open before saying it could not. */
-export const OPENING_A_STREAM_WAITS = 20_000;
-/** And how long it waits between chunks once one has opened. */
+/** How long a stream that has opened may go quiet between chunks: a stall, on any model, and not a model's setting. */
 export const A_CHUNK_WAITS = 30_000;
 
 /**
@@ -252,13 +237,18 @@ export const A_CHUNK_WAITS = 30_000;
  * `Promise.race` against a bare `setTimeout` keeps the timer alive after the race is won, and in a
  * chat that is one dangling timer per answer.
  */
-export async function withADeadline<T>(work: Promise<T>, ms: number, whatFailed: string): Promise<T> {
+export async function withADeadline<T>(work: Promise<T>, ms: number, whatFailed: string, stop?: AbortController): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`${whatFailed} after ${Math.round(ms / 1000)}s`)), ms);
+        timer = setTimeout(() => {
+          /* THE CALL IS STOPPED, NOT ONLY STOPPED WAITING FOR (Msingi R6-7, R7-11): a call cut off at its deadline kept its connection
+             open, so under quota pressure the hung ones piled up beside the retry that replaced them. Its request is aborted. */
+          stop?.abort();
+          reject(new Error(`${whatFailed} after ${Math.round(ms / 1000)}s`));
+        }, ms);
       }),
     ]);
   } finally {
@@ -273,9 +263,11 @@ export class AnthropicService implements OnApplicationBootstrap {
   private model: string;
   /** A local browser test's stand-in for the model (a-stand-in-for-the-model.ts). Never on in production. */
   private readonly standIn: boolean;
-  /** What a person in a conversation talks to. See geminiConfig.conversationModel. */
+  /** What a person in a conversation talks to: the reports model's profile names it (aPersonTalksTo). */
   private conversationModel: string;
-  private maxTokens: number;
+  /** The profile of each model in use (the-model-profile.ts): every region, thinking form, room and wait is read from these. */
+  private reports: TheModelProfile;
+  private talking: TheModelProfile;
   /** The engine's fixed rules, cached once per text and sent by name (the-fixed-instructions-are-cached.ts). */
   private readonly fixedInstructions = new TheFixedInstructions(() => this.client.caches as any, () => this.conversationModel, (s) => this.logger.warn(s));
 
@@ -291,23 +283,23 @@ export class AnthropicService implements OnApplicationBootstrap {
       process.env.GOOGLE_APPLICATION_CREDENTIALS = path.resolve(process.cwd(), 'credentials/service-account.json');
     }
 
-    this.client = this.buildClient();
     this.model = this.config.get<string>('gemini.model') || 'gemini-2.5-pro';
-    this.conversationModel = this.config.get<string>('gemini.conversationModel') || 'gemini-2.5-flash';
     /*
      * A PREVIEW MODEL SITS OUTSIDE THE DATA PROCESSING TERMS. See
      * a-preview-model-has-no-data-terms.ts — Google's Service Specific Terms exclude Pre-GA
      * Offerings from the Cloud Data Processing Addendum, and the model is one environment variable.
      * Refused loudly at boot rather than logged: a deployment processing check-ins outside the DPA
-     * should not start, and a warning in a log is a thing nobody reads until afterwards.
+     * should not start, and a warning in a log is a thing nobody reads until afterwards. The model a
+     * person talks to is named by this one's profile, and every profile's is a model we have terms
+     * for (the-model-profile.spec.ts).
      */
-    const notAllowed = whyThisModelIsNotAllowed(this.model) || whyThisModelIsNotAllowed(this.conversationModel);
+    const notAllowed = whyThisModelIsNotAllowed(this.model);
     if (notAllowed) throw new Error(`Refusing to start: ${notAllowed}`);
-    // Floor at 8192 (configuration.ts's own default). A low cap (e.g. a stale
-    // GEMINI_MAX_TOKENS=2048) leaves too little room once thinking tokens are
-    // counted, truncating the answer. NOTE: prod sets its own GEMINI_MAX_TOKENS;
-    // this floor guarantees at least 8192 there too, so prod needs no env change.
-    this.maxTokens = Math.max(this.config.get<number>('gemini.maxTokens') || 8192, 8192);
+    /* A model with no profile does not start: nothing would know its region, thinking form, room or waits (the-model-profile.ts). */
+    this.reports = theModelProfile(this.model);
+    this.conversationModel = this.reports.aPersonTalksTo;
+    this.talking = theModelProfile(this.conversationModel);
+    this.client = this.buildClient();
   }
 
 
@@ -319,7 +311,11 @@ export class AnthropicService implements OnApplicationBootstrap {
     return new GoogleGenAI({
       vertexai: true,
       project: this.config.get<string>('gemini.projectId') || 'groundwork-500011',
-      location: this.config.get<string>('gemini.location') || 'us-central1',
+      location: this.reports.region,
+      /* EVERY CALL HAS A CEILING, ONE OWNER FOR IT (Msingi round 9): the health check and extract()'s two retries had none, and one
+         hung socket held the night's jobs, and with them the whole test clock, for nine hours. The client stops any call at the longest
+         wait either profile allows; calls with a shorter deadline of their own still stop at theirs. */
+      httpOptions: { timeout: Math.max(this.reports.waits.aWorkbook, this.talking.waits.aWorkbook) },
     });
   }
 
@@ -416,12 +412,12 @@ export class AnthropicService implements OnApplicationBootstrap {
        * ON THE CONVERSATION MODEL, THE CHEAPER OF THE TWO WE USE (3 November 2026). Both are reached through this one
        * client, project and region, so one answer from either proves the engine is up; this was a reports-model call
        * with thinking, every five minutes, and now it is the conversation turn's own setting. Real headroom still: a
-       * tiny cap would make a working engine report unhealthy, the trap the maxTokens floor guards against.
+       * tiny cap would make a working engine report unhealthy.
        */
       const res = await this.client.models.generateContent({
         model: this.conversationModel,
         contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ok' }] }],
-        config: { maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: this.conversationThinkingBudget() } },
+        config: { maxOutputTokens: 1024, thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn) },
       });
       const ok = !!res?.text;
       if (ok) this.noteSuccess();
@@ -469,20 +465,32 @@ export class AnthropicService implements OnApplicationBootstrap {
      * budget that a long healthy answer would also trip. Both throw, and a throw is something the
      * caller can say out loud. Waiting is not.
      */
-    const stream = await withADeadline(
+    /*
+     * AND AN OPENING THAT RAN OUT OF TIME IS ASKED AGAIN, as every other call is (Msingi round 4, 2 December 2026: Baraka's first setup
+     * turn did not open in 45 seconds, and setup, which unlike the check-in had no second try, showed him an error). Nothing has been
+     * said yet when it is asked again, so the person only ever sees the one reply.
+     */
+    /*
+     * AND A REPLY THAT NEVER COMES IS ASKED AGAIN, NOT ONLY ONE THAT DID NOT OPEN (Msingi round 6, R6-1: Baraka's first spend-setup message
+     * was read, the stream opened, and no answer came; he was told "The conversation could not be reached just now", and sending it again
+     * worked). Until the first word of the answer has gone out nothing has been said, so a stream that stalls, or ends, before it is asked
+     * again, by the same policy as every other call. Once a word has gone out, a stall is said as a failure: asking again would say it twice.
+     */
+    const open = (stop: AbortController) => withADeadline(
       this.client.models.generateContentStream({
         model: this.conversationModel,
         ...this.withTheFixedInstructions(systemPrompt, contents, cached),
-        config: { ...this.theSystemOrTheCache(systemPrompt, cached), maxOutputTokens: this.maxTokens, thinkingConfig: { thinkingBudget: this.conversationThinkingBudget() } },
+        config: { abortSignal: stop.signal, ...this.theSystemOrTheCache(systemPrompt, cached), maxOutputTokens: this.talking.room.aTurn, thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn) },
       }).catch((err: any) => {
         /* A cache Gemini no longer has is forgotten, and this reply is asked the plain way. */
         if (!cached) throw err;
         this.fixedInstructions.forget(cached.name);
         this.logger.warn(`respondStream() with the cached instructions failed (${err?.message ?? err}); asking with them whole.`);
-        return this.client.models.generateContentStream({ model: this.conversationModel, contents, config: { systemInstruction: systemPrompt, maxOutputTokens: this.maxTokens, thinkingConfig: { thinkingBudget: this.conversationThinkingBudget() } } });
+        return this.client.models.generateContentStream({ model: this.conversationModel, contents, config: { abortSignal: stop.signal, systemInstruction: systemPrompt, maxOutputTokens: this.talking.room.aTurn, thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn) } });
       }),
-      OPENING_A_STREAM_WAITS,
+      this.talking.waits.aTurn,
       'Gemini respondStream() did not open',
+      stop,
     );
     /*
      * A CHUNK OF THE ANSWER WENT MISSING, MID-SENTENCE, AND WAS SAVED THAT WAY.
@@ -497,30 +505,32 @@ export class AnthropicService implements OnApplicationBootstrap {
      * So thought parts are skipped only until the first answer text has been seen. From then on a
      * part with text is answer.
      */
-    let answerHasBegun = false;
-    const chunks = (stream as AsyncIterable<unknown>)[Symbol.asyncIterator]();
-    for (;;) {
-      const next = await withADeadline(chunks.next(), A_CHUNK_WAITS, 'Gemini respondStream() stalled mid-answer');
-      if (next.done) break;
-      const parts = (next.value as any)?.candidates?.[0]?.content?.parts ?? [];
-      for (const part of parts) {
-        if (part?.thought && !answerHasBegun) continue;
-        if (part?.text) {
-          answerHasBegun = true;
-          yield houseStyle(part.text as string);
+    for (let attempt = 0; ; attempt += 1) {
+      let answerHasBegun = false;
+      const stop = new AbortController();
+      try {
+        const stream = await open(stop);
+        const chunks = (stream as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+        for (;;) {
+          const next = await withADeadline(chunks.next(), A_CHUNK_WAITS, 'Gemini respondStream() stalled mid-answer', stop);
+          if (next.done) break;
+          const parts = (next.value as any)?.candidates?.[0]?.content?.parts ?? [];
+          for (const part of parts) {
+            if (part?.thought && !answerHasBegun) continue;
+            if (part?.text) {
+              answerHasBegun = true;
+              yield houseStyle(part.text as string);
+            }
+          }
         }
+        if (!answerHasBegun) throw new Error('Gemini respondStream() stalled: it ended before any answer');
+        return;
+      } catch (err: any) {
+        if (answerHasBegun || attempt >= BACKOFF_MS.length || !worthWaitingOut(err)) throw err;
+        this.logger.warn(`respondStream() gave no answer (${err?.message ?? err}); asking again, try ${attempt + 2}.`);
+        await new Promise((r) => setTimeout(r, BACKOFF_MS[attempt]));
       }
     }
-  }
-
-  /**
-   * Flash answers fastest with no thinking at all (0.65s to the first word against 2.3s with a
-   * 256 budget); pro cannot go below 128 and is slow to start regardless. The budget follows the
-   * model so that swapping GEMINI_CONVERSATION_MODEL back to pro does not also swap in a budget
-   * that model rejects.
-   */
-  private conversationThinkingBudget(): number {
-    return /flash/.test(this.conversationModel) ? 0 : CONVERSATION_THINKING_BUDGET;
   }
 
   /**
@@ -529,7 +539,8 @@ export class AnthropicService implements OnApplicationBootstrap {
    * with it sends only the rest.
    */
   keepTheFixedInstructions(fixed: string): void {
-    if (this.standIn) return;
+    /* A model with no explicit cache (gemini-4-neon, R77) is sent the instructions whole, and is not asked to cache them on every reply. */
+    if (this.standIn || !this.talking.caches) return;
     this.fixedInstructions.keep(fixed);
   }
   private withTheFixedInstructions(systemPrompt: string, contents: { role: string; parts: { text: string }[] }[], cached: { fixed: string } | null) {
@@ -560,24 +571,26 @@ export class AnthropicService implements OnApplicationBootstrap {
     let res: Awaited<ReturnType<typeof this.client.models.generateContent>>;
     const cached = this.fixedInstructions.for(systemPrompt);
     /* A 429 under load is "not this second", not an outage - see tryAgainIfItIsJustBusy. The
-       deadline sits INSIDE the retry, so a slow call is cut off and asked again rather than
-       being waited out once and handed to the person as a failure. */
+       deadline sits inside the retry, so each try is its own request with its own clock; a try
+       that ran out of its whole time is not asked again (worthWaitingOut). */
     try {
       res = await tryAgainIfItIsJustBusy(
-        () => withADeadline(
+        (stop = new AbortController()) => withADeadline(
           this.client.models.generateContent({
             model: this.conversationModel,
             ...this.withTheFixedInstructions(systemPrompt, contents, cached),
             config: {
+              abortSignal: stop.signal,
               ...this.theSystemOrTheCache(systemPrompt, cached),
-              maxOutputTokens: this.maxTokens,
-              thinkingConfig: { thinkingBudget: this.conversationThinkingBudget() },
+              maxOutputTokens: this.talking.room.aTurn,
+              thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn),
               ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
               ...(options.seed !== undefined ? { seed: options.seed } : {}),
             },
           }),
-          A_CALL_WAITS,
+          this.talking.waits.aTurn,
           'Gemini respond() timed out',
+          stop,
         ),
         (n, err) => this.logger.warn(`respond() busy (${err?.message ?? err}); retry ${n}`),
       );
@@ -612,7 +625,7 @@ export class AnthropicService implements OnApplicationBootstrap {
     let res: Awaited<ReturnType<typeof this.client.models.generateContent>>;
     try {
       res = await tryAgainIfItIsJustBusy(
-        () => withADeadline(
+        (stop = new AbortController()) => withADeadline(
           this.client.models.generateContent({
             model: this.model,
             contents: [{
@@ -622,11 +635,12 @@ export class AnthropicService implements OnApplicationBootstrap {
                 { text: prompt },
               ],
             }],
-            config: { systemInstruction: systemPrompt, maxOutputTokens: this.maxTokens, thinkingConfig: { thinkingBudget: THINKING_BUDGET } },
+            config: { abortSignal: stop.signal, systemInstruction: systemPrompt, maxOutputTokens: this.reports.room.aRead, thinkingConfig: thinkingFor(this.model, THINKING_BUDGET) },
           }),
           /* A document read is bigger than a chat turn and nobody is watching a composer for it. */
-          A_BACKGROUND_CALL_WAITS,
+          this.reports.waits.aBackgroundRead,
           'Gemini respondWithMedia() timed out',
+          stop,
         ),
         (n, err) => this.logger.warn(`respondWithMedia() busy (${err?.message ?? err}); retry ${n}`),
       );
@@ -639,8 +653,18 @@ export class AnthropicService implements OnApplicationBootstrap {
     return houseStyle(text);
   }
 
-  /** How long an answer may be: a whole report from a year of documents needs the model's full room, a report its patient room, anything else a turn's. */
-  private theRoomToAnswer(o: { patient?: boolean; long?: boolean }): number { return o.long ? 65536 : o.patient ? 32768 : 8192; }
+  /**
+   * How long an answer may be and how long it is waited for, from the profile of the model that answers. A whole report from a year
+   * of documents (`long`) has the model's full room; a small read while a person waits (`fast`) a turn's; every other read the room
+   * for its thinking as well as its answer, since gemini-4-neon thinks about six thousand tokens on a report and at 8,192 every report
+   * ran out before the tool was called (run 5, 28 November 2026). A read of a hundred accounts (`patient`) is waited for as a workbook.
+   */
+  private theRoomAndTheWait(o: { fast?: boolean; long?: boolean; patient?: boolean; anAnswer?: boolean }): { room: number; wait: number } {
+    const p = o.fast ? this.talking : this.reports;
+    const room = o.long ? p.room.aLongRead : o.fast ? p.room.aReading : p.room.aRead;
+    const wait = o.anAnswer ? p.waits.anAnswer : o.long || o.patient ? p.waits.aWorkbook : o.fast ? p.waits.aReading : p.waits.aBackgroundRead;
+    return { room, wait };
+  }
 
   /**
    * WORK IT OUT, DON'T GUESS IT (the documents test of 24 November 2026). A workbook's value is in its arithmetic: a summary that misses
@@ -653,14 +677,15 @@ export class AnthropicService implements OnApplicationBootstrap {
     let res: Awaited<ReturnType<typeof this.client.models.generateContent>>;
     try {
       res = await tryAgainIfItIsJustBusy(
-        () => withADeadline(
+        (stop = new AbortController()) => withADeadline(
           this.client.models.generateContent({
             model: this.model,
             contents: [{ role: 'user', parts: [...files.map((f) => ({ inlineData: { mimeType: f.mimeType, data: Buffer.from(f.text, 'utf8').toString('base64') } })), { text: question }] }],
-            config: { systemInstruction: systemPrompt, maxOutputTokens: 32768, tools: [{ codeExecution: {} }] },
+            config: { abortSignal: stop.signal, systemInstruction: systemPrompt, maxOutputTokens: this.reports.room.aRead, tools: [{ codeExecution: {} }] },
           }),
-          A_WORKBOOK_WAITS,
+          this.reports.waits.aWorkbook,
           'Gemini workItOut() timed out',
+          stop,
         ),
         (n, err) => this.logger.warn(`workItOut() busy (${err?.message ?? err}); retry ${n}`),
       );
@@ -694,7 +719,8 @@ export class AnthropicService implements OnApplicationBootstrap {
     systemPrompt: string,
     history: ChatTurn[],
     tool: { name: string; description: string; input_schema: any },
-    options: { thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number } = {},
+    /** `anAnswer`: Ask's answer from the record, a read a person waits on that is bigger than a chat turn; it waits as the profile says an answer does. */
+    options: { thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number; anAnswer?: boolean } = {},
   ): Promise<T | null> {
     /* The stand-in finds nothing, as a model that found nothing would. */
     if (this.standIn) return null;
@@ -703,26 +729,32 @@ export class AnthropicService implements OnApplicationBootstrap {
       parts: [{ text: t.content }],
     }));
 
-    const thinkingBudget = options.thinkingBudget ?? (options.fast ? this.conversationThinkingBudget() : undefined);
-    let res: Awaited<ReturnType<typeof this.client.models.generateContent>>;
+    const thinkingBudget = options.thinkingBudget ?? (options.fast ? this.talking.thinksOnATurn : undefined);
+    const { room, wait } = this.theRoomAndTheWait(options);
+    /*
+     * ONE WAY THIS READ IS ASKED (Msingi round 9, R9-12). The first try and both second tries below are the same request, with the same
+     * model, room, thinking and clock. The second tries used to be bare calls with no deadline and the reports model whatever the first
+     * used, so a hung one waited for as long as the socket held.
+     */
+    const theModel = options.fast ? this.conversationModel : this.model;
     /* Same treatment as respond(): an extraction lost to a burst is a report built from less. */
-    try {
-      /*
-       * THIS ONE HAD NO CEILING AT ALL. `respond` and `respondWithMedia` each carried ninety
-       * seconds and this carried nothing, so a hung extraction waited for as long as the socket
-       * held - and some extractions run while a person is mid-check-in, not in the background.
-       *
-       * `fast` is the live one, pulled out while somebody waits, so it gets the short ceiling the
-       * chat uses. Everything else is a report or a record read and gets the longer one.
-       */
-      res = await tryAgainIfItIsJustBusy(() => withADeadline(this.client.models.generateContent({
-        model: options.fast ? this.conversationModel : this.model,
+    /*
+     * THIS ONE HAD NO CEILING AT ALL. `respond` and `respondWithMedia` each carried ninety
+     * seconds and this carried nothing, so a hung extraction waited for as long as the socket
+     * held - and some extractions run while a person is mid-check-in, not in the background.
+     *
+     * `fast` is the live one, pulled out while somebody waits, so it gets the short ceiling the
+     * chat uses. Everything else is a report or a record read and gets the longer one.
+     */
+    const ask = () => tryAgainIfItIsJustBusy((stop = new AbortController()) => withADeadline(this.client.models.generateContent({
+        model: theModel,
         contents,
         config: {
+          abortSignal: stop.signal,
           systemInstruction: systemPrompt,
           /* A patient read is a big one: eight thousand tokens is not a hundred organisations laid
              out in ten sections, and a truncated tool call comes back as an empty object. */
-          maxOutputTokens: this.theRoomToAnswer(options),
+          maxOutputTokens: room,
           /*
            * TEMPERATURE, WHICH NO CALLER SETS, AND THE MEASUREMENT THAT SAYS SO.
            *
@@ -750,7 +782,7 @@ export class AnthropicService implements OnApplicationBootstrap {
            */
           ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
           ...(options.seed !== undefined ? { seed: options.seed } : {}),
-          ...(thinkingBudget !== undefined ? { thinkingConfig: { thinkingBudget } } : {}),
+          ...(thinkingBudget !== undefined ? { thinkingConfig: thinkingFor(theModel, thinkingBudget) } : {}),
           tools: [{ functionDeclarations: [this.convertTool(tool)] }],
           toolConfig: {
             functionCallingConfig: {
@@ -759,7 +791,10 @@ export class AnthropicService implements OnApplicationBootstrap {
             },
           },
         },
-      }), options.long ? A_WORKBOOK_WAITS : options.patient ? A_HUNDRED_ACCOUNTS_WAIT : options.fast ? A_CALL_WAITS : A_BACKGROUND_CALL_WAITS, 'Gemini extract() timed out'), (n, err) => this.logger.warn(`extract() busy (${err?.message ?? err}); retry ${n}`));
+      }), wait, 'Gemini extract() timed out', stop), (n, err) => this.logger.warn(`extract() busy (${err?.message ?? err}); retry ${n}`));
+    let res: Awaited<ReturnType<typeof this.client.models.generateContent>>;
+    try {
+      res = await ask();
     } catch (err: any) {
       /* Named by its tool and its size: a refusal of the request itself ("Request contains an invalid argument") says nothing of which of the
          twenty-six reads it was, and for a month the only trace of the assessment's was the provider's own sentence. */
@@ -793,22 +828,7 @@ export class AnthropicService implements OnApplicationBootstrap {
     if (!fnCall?.functionCall) {
       this.logger.warn(`extract(): model did not call tool ${tool.name}. Trying once more.`);
       try {
-        const again = await this.client.models.generateContent({
-          model: this.model,
-          contents,
-          config: {
-            systemInstruction: systemPrompt,
-            /* The same room as the first try: a long report retried at 8,192 tokens came back cut off. */
-            maxOutputTokens: this.theRoomToAnswer(options),
-            tools: [{ functionDeclarations: [this.convertTool(tool)] }],
-            toolConfig: {
-              functionCallingConfig: {
-                mode: 'ANY' as any,
-                allowedFunctionNames: [tool.name],
-              },
-            },
-          },
-        });
+        const again = await ask();
         fnCall = again.candidates?.[0]?.content?.parts?.find((p: any) => p.functionCall);
       } catch (err: any) {
         this.logger.error(`extract() retry failed: ${err.message}`);
@@ -871,16 +891,7 @@ export class AnthropicService implements OnApplicationBootstrap {
       `extract(): tool ${tool.name} returned ${first.dropped} item(s) with nothing in them. Asking once more.`,
     );
     try {
-      const cleaner = await this.client.models.generateContent({
-        model: this.model,
-        contents,
-        config: {
-          systemInstruction: systemPrompt,
-          maxOutputTokens: 8192,
-          tools: [{ functionDeclarations: [this.convertTool(tool)] }],
-          toolConfig: { functionCallingConfig: { mode: 'ANY' as any, allowedFunctionNames: [tool.name] } },
-        },
-      });
+      const cleaner = await ask();
       const retryArgs = cleaner.candidates?.[0]?.content?.parts?.find((p: any) => p.functionCall)?.functionCall?.args;
       if (retryArgs) {
         const second = withoutTheEmptyOnes(punctuationEverywhere(retryArgs) as T);
@@ -953,6 +964,12 @@ export class AnthropicService implements OnApplicationBootstrap {
     if (schema.description) out.description = schema.description;
     if (schema.enum) out.enum = schema.enum;
     if (schema.required) out.required = schema.required;
+    /*
+     * A LIMIT IN THE SCHEMA IS ONE THE MODEL MUST MEET (Halden round 3, group 15; R67, R82). A move has to say something and a deck line
+     * has to be short, and both are written into the schemas as limits; this used to drop them on the way to Gemini. The lengths, the
+     * counts and the pattern now go through, as Gemini's own schema reads them. A schema that sets none of them is sent as before.
+     */
+    for (const k of ['minLength', 'maxLength', 'minItems', 'maxItems', 'pattern'] as const) if (schema[k] !== undefined) out[k] = schema[k];
     if (schema.properties) {
       out.properties = {};
       for (const [k, v] of Object.entries(schema.properties)) {

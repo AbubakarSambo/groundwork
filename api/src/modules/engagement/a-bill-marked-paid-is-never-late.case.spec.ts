@@ -13,9 +13,16 @@ const G = 'fd4e6c99-28f7-4daf-b779-2f1a8b21d886';
 const WANJIRU = { id: 'gp-wanjiru', groundId: G, userId: 'u-wanjiru', email: null, nameGiven: null, managingOnly: false, leftAt: null, partyType: 'INITIATOR', user: { firstName: 'Wanjiru', lastName: 'Muchemi', awaitingOrgApproval: false } };
 const wait = (id: string, what: string, onLabel: string, due: string) => ({ id, groundId: G, what, namedTheThing: true, onLabel, status: 'WAITING', createdAt: new Date('2026-10-12T05:32:35Z'), dueOn: new Date(`${due}T00:00:00Z`), blockerKind: null, fromParticipantId: 'gp-wanjiru', onParticipantId: null, triedSaid: null, sourceCheckInId: null, fromParticipant: WANJIRU, onParticipant: null });
 const WAITS = [wait('w-fn004', 'payment for fee note FN-004', 'Kasarani Foods', '2026-10-05'), wait('w-fn006', 'payment for fee note FN-006', 'Baraka Hardware', '2026-09-30')];
+/*
+ * Changed 1 December 2026 (Halden round 3, group 11): a wait past its day is no longer counted as a risk by a fixed rule, so Wanjiru's
+ * "You are waiting on Baraka Hardware for payment ..." line went with it. What is at risk on a bill is written by the risk writer and kept on
+ * the bill (`_risk`, board/the-risk-writer.ts), and the summary says it from there. The point of this file stays: a bill marked Paid is
+ * never told, whatever was kept on it.
+ */
+const risk = (n: string, client: string, amount: string, due: string) => ({ key: `k-${n}`, says: `Fee note ${n} for ${amount} to ${client} was due on ${due} and is not paid.`, actBy: '2026-10-13', cost: null, restsOn: null, restsOnShared: true, actsParticipantId: null, writtenOn: '2026-10-13T04:00:00Z', writtenWith: 'test' });
 const BILLS = [
-  { groundId: G, kind: 'bill', name: 'FN-004', stage: 'Paid', fields: { Number: 'FN-004', Client: 'Kasarani Foods', Paid: 'KES 250,000' } },
-  { groundId: G, kind: 'bill', name: 'FN-006', stage: 'Chased', fields: { Number: 'FN-006', Client: 'Baraka Hardware', Amount: 'KES 120,000' } },
+  { id: 'b-fn004', groundId: G, kind: 'bill', name: 'FN-004', stage: 'Paid', fields: { Number: 'FN-004', Client: 'Kasarani Foods', Paid: 'KES 250,000', _risk: risk('FN-004', 'Kasarani Foods', 'KES 250,000', '5 October') } },
+  { id: 'b-fn006', groundId: G, kind: 'bill', name: 'FN-006', stage: 'Chased', fields: { Number: 'FN-006', Client: 'Baraka Hardware', Amount: 'KES 120,000', _risk: risk('FN-006', 'Baraka Hardware', 'KES 120,000', '30 September') } },
 ];
 
 async function wanjirusSummary(bills: any[]) {
@@ -34,10 +41,13 @@ describe("Wanjiru's summary on Tuesday 13 October", () => {
   it('never calls FN-004 late: the record marks it Paid', async () => {
     const said = await wanjirusSummary(BILLS);
     expect(said).not.toContain('FN-004');
-    expect(said).toContain('You are waiting on Baraka Hardware for payment for fee note FN-006, which was due on Wednesday 30 September and is 13 days late.');
+    expect(said).toBe('Needs you today: Fee note FN-006 for KES 120,000 to Baraka Hardware was due on 30 September and is not paid. Today, Tuesday 13 October, is the latest useful day to act. It is yours to act on.');
   });
-  it('before it was marked paid, it was late, and said so', async () => {
+  it('before it was marked paid, it was at risk, and said so', async () => {
     const said = await wanjirusSummary([{ ...BILLS[0], stage: 'Promised' }, BILLS[1]]);
-    expect(said).toContain('You are waiting on Kasarani Foods for payment for fee note FN-004, which was due on Monday 5 October and is eight days late.');
+    expect(said).toContain('Fee note FN-004 for KES 250,000 to Kasarani Foods was due on 5 October and is not paid.');
+  });
+  it('and no wait is counted as a risk', async () => {
+    expect(await wanjirusSummary([])).toBe('');
   });
 });

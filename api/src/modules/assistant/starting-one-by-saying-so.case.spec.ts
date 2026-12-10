@@ -107,9 +107,9 @@ describe('asking how something in this company works', () => {
   });
 
   it('but not a bare "how", which belongs to somebody\'s own standing', () => {
-    /* "How am I doing" is a question about them, with a lane of its own. A bare
-       `how` in this rule would have taken it. */
-    expect(route('how am I doing').lane).toBe('how_am_i_doing');
+    /* "How am I doing" is a question about them. A bare `how` in this rule would have taken it. CHANGED 1 December 2026 (Halden round 3, group 5):
+       its own lane is gone (the question is answered from the record), so what is checked is that this rule still does not take it. */
+    expect(route('how am I doing').lane).not.toBe('how_we_work');
     expect(route('how are things going for me').lane).not.toBe('how_we_work');
   });
 });

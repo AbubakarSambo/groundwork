@@ -96,6 +96,12 @@ export interface AnItem {
   words: string;
   /** The messages it came from. */
   from: number[];
+  /**
+   * The messages of those its own words are in, word for word (theItems). An item can come from two messages and hold the words of
+   * only the later one: Lerato's "Kisumu stock count done" of 9 November was read with her plan of 4 November as one open item, and
+   * dated 4 November (Msingi round 7, R7-1). When it was said is read from these (whenItWasSaid). Missing on an older assessment.
+   */
+  saidIn?: number[];
   whoMaySee: WhoMaySee;
   /** Its history when it was corrected, oldest first. */
   history?: AHistoryStep[];
@@ -128,6 +134,20 @@ export interface ComparedWithLastTime {
   blockers: AnItem[];
   repeated: AnItem[];
   disagreements: AnItem[];
+}
+
+/**
+ * THE DAY AN ITEM WAS SAID, the one rule every surface dates their words by (Msingi round 3, M22, U12 and U14): the earliest of the messages
+ * its own words are in (saidIn), else of the messages it came from, not the day its session opened or closed. "Compressor failed overnight" came by email on 16 November into a session that
+ * opened on 11 November, and the board said "On 11 November"; Tobi's first answer on Wednesday 4 November was dated by the session's close,
+ * Thursday 5 November. `otherwise` (the session's day) stands only where the item points at no dated message, such as setup's words.
+ */
+export function whenItWasSaid(a: { messages?: AMessage[] | null } | null | undefined, item: { from?: unknown; saidIn?: unknown } | null | undefined, otherwise: string | null): string | null {
+  /* The messages its own words are in, where they are known; else every message it came from. */
+  const saidIn = Array.isArray(item?.saidIn) && item!.saidIn.length ? (item!.saidIn as number[]) : null;
+  const from = new Set(saidIn ?? (Array.isArray(item?.from) ? (item!.from as number[]) : []));
+  const at = (a?.messages ?? []).filter((m) => from.has(m.n) && m.at).map((m) => String(m.at)).sort()[0];
+  return at ?? otherwise;
 }
 
 /** The sections that are lists of items, in the order of Hafsah's list. */
@@ -322,10 +342,10 @@ export const THE_ASSESSMENT_PROMPT = [
   'THE SECTIONS:',
   '  - summary: two or three plain sentences on what this conversation established.',
   '  - workUpdates: each piece of work mentioned, with its stage, value, dates, the next step, the day of the next step and who owns it, as far as they said.',
-  '  - claims: each thing they say is true or done. `proof` is "proved" only when they gave or pointed to proof (a document, a photo, a number someone else confirmed); otherwise "said". `proofIs` says what the proof is. `needsProof` is true when they say something is done, sent, sold, paid, signed or true that a document, a photo or another person could show; it is false for something not done, a plan, a feeling or "on track". `proofAsked` is true when Groundwork asked them to show it, or they said they would send the proof. Where it is the same claim as one in their previous assessment, `previousItem` is that item\'s id.',
-  '  - promises: each thing somebody said they would do. `byThePerson` is true only for this person\'s own promises. For this person\'s own, the rules below apply.',
+  '  - claims: each thing they say is true or done, one claim to an item. A reading or a fact and what they make of it are two claims, each with its own `proof` and only its own words: in "Sales were 40, 42 and 45 units. That\'s good for the season", with the till report, "Sales were 40, 42 and 45 units" is proved and "That\'s good for the season" is their judgement, said, unless something shows it too. `proof` is "proved" only when they gave or pointed to a document or a photo that shows that claim itself; another person\'s word is never proof; otherwise "said". `proofIs` says what the proof is. `whatItIs` is "their own work done" when the claim is that a piece of their own work is done (moved, sent, counted, fixed, signed, paid, delivered); "something else proof could show" for anything else done or true that a document, a photo or another person could show, such as a reading or a fact about how things are, however near a file it was said (in "Sales were 40, 42 and 45 units. That\'s good for the season" with the till report, the sales are this and the season is not); and "nothing proof could show" for something not done or still waited for ("I am still waiting for the file"), a plan, a feeling, a judgement or "on track". `proofAsked` is true when Groundwork asked them to show it, or they said they would send the proof. `theRecord` weighs the claim against WHAT OTHER PEOPLE IN THIS CHECK-IN HAVE SAID AND SENT, both ways round: "agrees" when somebody else\'s line or document bears it out, in whatever words, such as a recount that gives the same figure, a report or certificate that shows it happened, or a job card for the work, "says otherwise" when the two go against each other (one says a thing is done and the other, said on or after that day, says it has not happened, or that they are still waiting on that person for it or for what it should have given them, such as the signed delivery note for a delivery said to be made), and left out when nobody else has said anything about it. So where this person says they are still waiting on somebody for something that somebody\'s line says is done, that is a claim of theirs too, weighed against that line. Somebody else saying nothing is never "says otherwise", and neither mark says who is right. `otherLine` is the id of that line, such as "o3". Where it is the same claim as one in their previous assessment, `previousItem` is that item\'s id.',
+  '  - promises: each thing somebody said they would do. `byThePerson` is true only for this person\'s own promises. For this person\'s own, the rules below apply. `is` says what the words are, read by their meaning: "promise" when they say they will do something (and by when, where they said); "status" when they say where the work stands now ("I am working on the count"), which is never a promise and belongs in workUpdates; "delivery" when they deliver or send something they promised ("all 120 invoices checked, list attached"), which is never a new promise, and is what happened to that promise in promisesDue. Only a "promise" is kept as something they will do.',
   '  - numbers: each figure, what it measures, its unit, and where it came from.',
-  '  - people: each person and organisation mentioned, with their role, and how the speaker spoke of them (praise, criticism or neutral), only from their words. For a person on the check-in, `theirWork` says how the speaker spoke of that person\'s work: "credited" when the speaker says they did or moved something, or unblocked the speaker; "covered for" when the speaker did or picked up work that belongs to them; otherwise "none". A mention with no work attached ("I spoke to Dana") is "none".',
+  '  - people: each person and organisation mentioned, with their role, and how the speaker spoke of them (praise, criticism or neutral), only from their words. For a person on the check-in, `theirWork` says how the speaker spoke of that person\'s work: "credited" when the speaker says they did or moved something, or unblocked the speaker; "covered for" when the speaker did or picked up work that belongs to them; otherwise "none". A mention with no work attached ("I spoke to Dana") is "none". Who a message is addressed to or signed by is not a mention: a greeting, a sign-off or saying who is writing ("Hello Amara.", "Hi Amara, it is Chidi.", "Thanks, Joy") says nothing about the work, so it is no item in any section; only the rest of that message is read for items, and a message that is only that goes in nothingToRecord.',
   '  - dates: each date or deadline, as they said it.',
   '  - decisions: each decision made or waiting, and who decides.',
   '  - blockers: each thing this person is waiting on or blocked by. The rules below apply. `since` is when it started, as they said it, and `sinceDay` is that day as a date (YYYY-MM-DD), worked out from their words and the day of the conversation; null when they did not say when it started. Where it is the same wait as one in their previous assessment, `previousItem` is that item\'s id. `takenFurther` is true only when ' + TAKEN_FURTHER_MEANS,
@@ -336,8 +356,8 @@ export const THE_ASSESSMENT_PROMPT = [
   '  - setup (only when setup material is given): the objective, what success looks like, the team and their roles, working days and timing, rules and definitions, risks, the strategy (how the lead means to get there), notes (anything else about the work the team should know, something between two people included), and the lead\'s private notes on each person. Anything still to decide goes under decisions, as waiting. For each person on the team and each private note, `spokenOf` says how the lead spoke of that person (praise, criticism or neutral), only from her words.',
   '  - roleSignals: what the person actually did or talked about doing: tasks, decisions, who they dealt with, what they owned. Also each thing they said about their own job, with its `part`: "the name of their job" (a few words such as "sales representative", only if they said it), "what they are responsible for" (in their job, over this one piece of work), "what doing well looks like" (in their job), "who they depend on" (and who depends on them), or "what gets in their way". Anything else they did is "something they did". `words` are copied from ONE of their answers, exactly, never joined from two. A worry about a customer or a deal is not part of their job.',
   '  - roleAgainstGiven: from this conversation only, the role they are actually playing, and whether it fits the role they were given ("cannot tell" when the conversation does not show it).',
-  '  - areas: each item tagged with the area of work it belongs to (a client, a product, a project, admin and so on), and whether it fits one of the team\'s priorities, where they are given.',
-  '  - observations: what you noticed, as facts and never as judgements: a vague answer, a question they avoided, signs of overload. Quote their words.',
+  '  - areas: each item tagged with the area of work it belongs to (a client, a product, a project, admin and so on), and whether it fits one of the team\'s priorities, where they are given. Dealing with something that went wrong in their own part of the work (a breakdown, stock at risk, an inspection, a loss) fits: it keeps what the priorities rest on, as any manager would see it. "no" is only for work that serves none of the priorities and protects nothing the team holds.',
+  '  - observations: what you noticed, as facts and never as judgements: a vague answer, a question they avoided, signs of overload. Quote their words. At most one "a moment to coach": where this check-in shows one clear moment a good manager would coach on now, without waiting for it to happen again, such as somebody treating a warning sign in their own work as normal ("the machine stopped twice this week, but that is just how it is"). Raising a problem is them doing their job, however small it is ("small issue, the till is slow at lunchtime"): that is never a moment to coach, and nor is anything said in an earlier check-in. Then `what` is the one small thing for them to try before their next check-in, said to them as "you", in plain words, as something to do and never as what kind of person they are ("Write down each time the machine stops, and tell the person who fixes it the same day."). Leave it out where there is no such moment. Where THE ONE STEP THEY WERE GIVEN TO TRY is given and they say what became of it, one observation says so, read from what they mean however they put it: "their step was done" when they did it, "their step did not work" when they tried it and it did not help, "their step no longer applies" when things changed so it is not needed; `words` are their own words about it. Leave it out where they did not say.',
   '  - comparedWithLastTime (only when a previous assessment or open promises are given; facts only): promisesDue has one item for EACH open promise on the record, with its id in `previousItem`, saying what happened to it (kept; not kept, only when their own words say it was not done, which includes a promise whose day has passed that they now promise again for later; not mentioned, which includes "I have nothing more on that" and anything that does not say what happened; or still open, in progress or given a new date before its day passed) and `happened` by the rules below; `dayPassed` is true when the day they gave for it is before the day of this conversation; figures that changed with both values and the date of the earlier one, work that moved or did not, blockers new, still there or cleared, anything repeated and how many times, and where what they said disagrees with the record or with someone else. Use the previous item\'s id in `previousItem` where there is one.',
   '  - stillOpen: what is still open, to ask next time.',
   '  - saidBack: one entry for each item of this person\'s own about their work (work, claims, promises, numbers, dates, decisions, blockers, targets), as it will be read back to them at the end so they can check it. `words` is the item\'s words, copied exactly from the item. `says` is one whole, plain sentence to them, using "you", that says what was recorded: who, what, the number with what it counts, and the day, by name, as far as they said it, and true to how sure it is ("one verbal agreement", never "signed" for that). Never quote a fragment of their words, never join pieces with commas, and never write "which I recorded as".',
@@ -369,6 +389,13 @@ export function theFilesPromptVersion(content: string = THE_ASSESSMENT_PROMPT): 
  * ------------------------------------------------------------------------------------------------------------------- */
 
 const S = (description: string) => ({ type: ['string', 'null'], description });
+/** One clear moment in a check-in to coach on now: its `what` is the one step for the person (theMomentToCoach). */
+export const A_MOMENT_TO_COACH = 'a moment to coach';
+/** What became of THE ONE STEP THEY WERE GIVEN TO TRY, from their own words: each finishes the step (whatTheySaidOfTheirStep). */
+export const WHAT_BECAME_OF_THEIR_STEP = ['their step was done', 'their step did not work', 'their step no longer applies'] as const;
+/** What a claim is, asked once: read back by whatAClaimIsReadBack. */
+export const WHAT_A_CLAIM_IS = ['their own work done', 'something else proof could show', 'nothing proof could show'] as const;
+
 const anItem = (props: Record<string, any>) => ({
   type: 'array',
   items: {
@@ -425,9 +452,10 @@ export const THE_ASSESSMENT_SCHEMA = {
         },
       },
       workUpdates: anItem({ work: S('The piece of work.'), area: S('Its area.'), stage: S('Its stage.'), value: S('Its value, with the unit.'), dates: S('Its dates, as said.'), nextStep: S('The next step.'), nextStepDay: S('The day of the next step, as said.'), nextStepOwner: S('Who owns the next step.') }),
-      claims: anItem({ claim: S('What they say is true or done.'), proof: { type: 'string', enum: ['proved', 'said'] }, proofIs: S('What the proof is.'), needsProof: { type: 'boolean', description: 'True when it is something done or true that proof could show; false for something not done, a plan or a feeling.' }, proofAsked: { type: 'boolean', description: 'True when Groundwork asked for proof of it, or they said they would send it.' }, previousItem: S('The id of the same claim in their previous assessment.') }),
+      claims: anItem({ claim: S('What they say is true or done.'), proof: { type: 'string', enum: ['proved', 'said'] }, proofIs: S('What the proof is.'), whatItIs: { type: 'string', enum: [...WHAT_A_CLAIM_IS] }, proofAsked: { type: 'boolean', description: 'True when Groundwork asked for proof of it, or they said they would send it.' }, theRecord: { type: 'string', enum: ['agrees', 'says otherwise'], description: 'What another person in this check-in has said about it, either way round. Left out when nobody else has said anything about it.' }, otherLine: S('The id of the other person\'s line that agrees or says otherwise, such as o3.'), otherLineSays: S('Where theRecord is given: what that other line says, written by you as the end of a sentence that begins "<their name> said otherwise, that", with no I, me, my, he, she, him, her or his, such as "the signed order has not come back from the supplier yet".'), previousItem: S('The id of the same claim in their previous assessment.') }),
       promises: anItem({
         byThePerson: { type: 'boolean', description: 'True only when this person promised it themselves.' },
+        is: { type: 'string', enum: ['promise', 'status', 'delivery'], description: 'promise: something they will do. status: where the work stands now, never a promise. delivery: something they promised, delivered or sent now.' },
         who: S('Who promised it.'), action: S('The action, their words.'), clear: S('The same promise as one clear action.'),
         outcome: S('What it is for, only if they said.'), when: S('The timing, their words.'), whatItMeans: S('What "it" means, where they were asked.'),
       }),
@@ -436,7 +464,7 @@ export const THE_ASSESSMENT_SCHEMA = {
       dates: anItem({ when: S('The date, as said.'), what: S('What it is for.') }),
       decisions: anItem({ decision: S('The decision.'), state: { type: 'string', enum: ['made', 'waiting'] }, whoDecides: S('Who decides.') }),
       blockers: anItem({
-        what: S('What they wait for, reading after the word "for", without who they wait on (that is onName or onLabel): "the delivery schedule for Kilimani Fresh", never "an answer from Baraka about the delivery schedule".'), namedTheThing: { type: 'boolean' }, onName: S('The person waited on.'),
+        what: S('What they wait for, reading after the word "for", without who they wait on (that is onName or onLabel): "the delivery schedule for Kilimani Fresh", never "an answer from Amara about the delivery schedule".'), namedTheThing: { type: 'boolean' }, onName: S('The person waited on.'),
         onLabel: S('What is waited on when not a person.'), status: { type: 'string', enum: ['BLOCKING', 'WAITING', 'CLEARED'] },
         then: S('What happens once it clears.'), previousItem: S('The id of the same wait in their previous assessment.'), triedSaid: S('What they said they already did, their words.'), takenFurther: { type: 'boolean', description: 'True only when they say they took it above the person it was with, or round them. Asking again or chasing is false.' }, dueSaid: S('When it is due, their words.'), since: S('Since when, as said.'), sinceDay: S('The day it started, YYYY-MM-DD, from their words and the day of the conversation.'),
       }),
@@ -459,7 +487,7 @@ export const THE_ASSESSMENT_SCHEMA = {
       roleSignals: anItem({ did: S('What they did or owned.'), part: { type: 'string', enum: [...THE_PARTS_OF_A_JOB, 'something they did'] } }),
       roleAgainstGiven: { type: 'object', properties: { playing: S('The role they are actually playing.'), fits: { type: 'string', enum: ['fits', 'differs', 'cannot tell'] } } },
       areas: anItem({ item: S('The item.'), area: S('Its area.'), fitsAPriority: { type: 'string', enum: ['yes', 'no', 'unclear'] } }),
-      observations: anItem({ observed: { type: 'string', enum: ['vague answer', 'avoided question', 'overload', 'other'] }, what: S('What was noticed, as a fact.') }),
+      observations: anItem({ observed: { type: 'string', enum: ['vague answer', 'avoided question', 'overload', A_MOMENT_TO_COACH, ...WHAT_BECAME_OF_THEIR_STEP, 'other'] }, what: S('What was noticed, as a fact; for a moment to coach, the one small thing for them to try.') }),
       comparedWithLastTime: {
         type: 'object',
         properties: {
@@ -533,8 +561,36 @@ export interface TheMaterial {
   draft: { claims: string[]; lines: string[] };
   /** The previous assessment's items, with their ids, to compare against. */
   previous: { checkInId: string; on: string | null; items: { id: string; text: string }[] } | null;
-  /** The promises open on the record from before this check-in (GroundCommitment, the owner of a promise's state), with their ids. */
+  /** The promises still open on the record (GroundCommitment, the owner of a promise's state), with their ids: from before this check-in, or written from its earlier words. */
   openPromises: { id: string; text: string; whenSaid: string | null; saidOn?: string | null }[];
+  /**
+   * WHAT THE OTHER PEOPLE IN THIS CHECK-IN HAVE SAID, as everybody in it may read it, so each claim of this person is weighed against the
+   * record and not against their own words alone (Msingi rounds 5 to 7, R5-13). Only to judge `theRecord` on a claim: never an item of theirs.
+   */
+  othersOnTheRecord?: AnotherPersonsLine[];
+  /** The one coaching step they were given to try and have not yet said what became of (coaching_states), so their words about it are read. */
+  theirStep?: string | null;
+}
+
+/** Another person's line on the record, as everybody in the check-in may read it. Quoted only when it is their words as typed. */
+export interface AnotherPersonsLine { id: string; who: string; on: string | null; words: string; saidWordForWord: boolean; participantId?: string; checkInId?: string | null }
+
+/**
+ * THE OTHER PERSON'S LINE IS PUT ON THE CLAIM FROM THE RECORD, NEVER FROM THE READ (Hafsah, 6 December 2026, group H). The read names the
+ * line by its id; the line itself, its person, day and words, is the record's, so both lines can be quoted side by side. A mark that names
+ * no line on the record is not kept: nobody is said to disagree without the line that says so.
+ */
+export function withTheOtherLineOnEachClaim<T extends { claims?: AnItem[] }>(parts: T, others: AnotherPersonsLine[]): T {
+  const byId = new Map(others.map((o) => [o.id, o]));
+  const claims = (parts.claims ?? []).map((c) => {
+    const { otherLine, otherLineSays, theRecord, ...rest } = c as AnItem & { otherLine?: unknown; otherLineSays?: unknown; theRecord?: unknown };
+    const says = typeof otherLineSays === 'string' && otherLineSays.trim() ? otherLineSays.trim() : null;
+    const line = byId.get(String(otherLine ?? '').replace(/^\[|\]$/g, '').trim());
+    return line && (theRecord === 'agrees' || theRecord === 'says otherwise')
+      ? { ...rest, theRecord, otherLine: { who: line.who, on: line.on, words: line.words, saidWordForWord: line.saidWordForWord, ...(says ? { says } : {}) } } as AnItem
+      : rest as AnItem;
+  });
+  return { ...parts, claims };
 }
 
 /** How an open promise on the record is named to the read, and read back. */
@@ -567,12 +623,17 @@ export function theMaterialAsText(m: TheMaterial): string {
     for (const l of m.draft.lines) out.push(`  - ${l}`);
   }
   if (m.openPromises.length) {
-    out.push('', 'THEIR PROMISES STILL OPEN ON THE RECORD, made before this check-in (say in comparedWithLastTime.promisesDue what happened to each):');
+    out.push('', 'THEIR PROMISES STILL OPEN ON THE RECORD, made before this conversation or earlier in it (say in comparedWithLastTime.promisesDue what happened to each; a message that delivers one, such as the file or the figures it promised, is what happened to it):');
     for (const c of m.openPromises) out.push(`  [${aPromisesId(c.id)}] ${c.text}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}`);
   }
   if (m.previous) {
     out.push('', `THIS PERSON'S PREVIOUS ASSESSMENT${m.previous.on ? `, ${m.previous.on.slice(0, 10)}` : ''}:`);
     for (const i of m.previous.items) out.push(`  [${i.id}] ${i.text}`);
+  }
+  if (m.theirStep) out.push('', `THE ONE STEP THEY WERE GIVEN TO TRY (say in observations what became of it, where they said): ${m.theirStep}`);
+  if (m.othersOnTheRecord?.length) {
+    out.push('', 'WHAT OTHER PEOPLE IN THIS CHECK-IN HAVE SAID AND SENT (only to weigh this person\'s claims against, in `theRecord` and `otherLine`; never an item of this person\'s, and never cited as a message):');
+    for (const o of m.othersOnTheRecord) out.push(`  [${o.id}] ${o.who}${o.on ? `, ${o.on}` : ''}: ${o.words}`);
   }
   return out.join('\n');
 }
@@ -606,13 +667,13 @@ export function theItems(raw: unknown, section: string, idPrefix: string, said: 
     const from = Array.isArray(r.from) ? [...new Set(r.from.map((x: any) => Number(x)).filter((x: number) => said.has(x)))] as number[] : [];
     const rest: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(r)) {
-      if (k === 'words' || k === 'from') continue;
+      if (k === 'words' || k === 'from' || k === 'saidIn') continue;
       if (v === null || v === undefined || (typeof v === 'string' && !v.trim())) continue;
       rest[k] = typeof v === 'string' ? v.trim() : v;
     }
     if (!words && !Object.keys(rest).length) return;
-    const wordForWord = !!words && from.some((n) => squash(said.get(n) ?? '').includes(squash(words)));
-    out.push({ ...rest, id: `${idPrefix}.${i}`, words, from, whoMaySee: whoMaySee(section, rest, speakerIsTheLead), saidWordForWord: wordForWord });
+    const saidIn = words ? from.filter((n) => squash(said.get(n) ?? '').includes(squash(words))) : [];
+    out.push({ ...rest, id: `${idPrefix}.${i}`, words, from, ...(saidIn.length ? { saidIn } : {}), whoMaySee: whoMaySee(section, rest, speakerIsTheLead), saidWordForWord: saidIn.length > 0 });
   });
   return out;
 }
@@ -662,6 +723,16 @@ export function withTheMarksOnTheItems(answer: any): any {
   return out;
 }
 
+/**
+ * WHAT A CLAIM IS, ASKED ONCE (group H, 6 December 2026). Whether a claim needs proof and whether it is their own work done were two
+ * questions; they are one, with three answers, and each is read back into the two marks every reader already reads (`needsProof`, `isWork`).
+ */
+export function whatAClaimIsReadBack(c: AnItem): AnItem {
+  const { whatItIs, ...rest } = c as AnItem & { whatItIs?: unknown };
+  if (!(WHAT_A_CLAIM_IS as readonly unknown[]).includes(whatItIs)) return rest as AnItem;
+  return { ...rest, needsProof: whatItIs !== 'nothing proof could show', isWork: whatItIs === 'their own work done' } as AnItem;
+}
+
 export function thePartsFrom(answer: any, said: Map<number, string>, opts: { hasSetup: boolean; previous: { checkInId: string; on: string | null } | null; givenRole: string | null; read: number; compares?: boolean; isTheLead?: boolean }): TheReadParts {
   const a = answer && typeof answer === 'object' ? withTheMarksOnTheItems(answer) : {};
   const p = (s: string) => `r${opts.read}.${s}`;
@@ -673,6 +744,7 @@ export function thePartsFrom(answer: any, said: Map<number, string>, opts: { has
   const lead = opts.isTheLead === true;
   for (const s of THE_ITEM_SECTIONS) parts[s] = theItems(a[s], s, p(s), said, lead);
   parts.aboutTheLead = theItems(a.aboutTheLead, 'aboutTheLead', p('aboutTheLead'), said);
+  parts.claims = (parts.claims ?? []).map(whatAClaimIsReadBack);
   parts.setup = opts.hasSetup
     ? Object.fromEntries(THE_SETUP_SECTIONS.map((s) => [s, theItems(a.setup?.[s], `setup.${s}`, p(`setup.${s}`), said, lead)]))
     : null;
@@ -804,9 +876,16 @@ export function thePreviousWithItsCorrections(previous: TheAssessment, correctio
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /** The waits, in the shape the waits writer (extractDependencies) always took. */
-export function whatTheyAreWaitingOn(a: TheAssessment | null): { what: string; onName: string | null; onLabel: string | null; status: string; then: string | null; triedSaid: string | null; takenFurther: boolean | null; dueSaid: string | null; sinceDay: string | null; namedTheThing?: boolean; id?: string | null; previousItem?: string | null }[] {
+export function whatTheyAreWaitingOn(a: TheAssessment | null): { what: string; onName: string | null; onLabel: string | null; status: string; then: string | null; triedSaid: string | null; takenFurther: boolean | null; dueSaid: string | null; sinceDay: string | null; namedTheThing?: boolean; id?: string | null; previousItem?: string | null; saidAt: string | null; raisedAt: string | null }[] {
   return (a?.blockers ?? []).map((b) => ({
     what: text(b.what) ?? text(b.words) ?? '',
+    /* The moment of the message it came from (whenItWasSaid): the wait's row is dated by it, never by the day the row was written. */
+    saidAt: whenItWasSaid(a, b, null),
+    /* WHEN IT WAS FIRST RAISED: the earliest message the read names for the wait (Halden quarter, R7-15). Mercy wrote "Joseph hasn't
+       sent the samples yet" on 4 November, and "Still waiting on Joseph for the samples" on 9 November in the same check-in, opened
+       again. The read names both messages for the one wait; its words are only in the second, so saidAt is 9 November, which is when
+       those words were said, but the wait was raised on 4 November. Read from the message numbers alone, never from the words. */
+    raisedAt: whenItWasSaid(a, { from: b.from }, null),
     /* The model's own reading that this is the same wait as one last time, so the writer carries that wait on instead of starting another. */
     ...(text((b as any).id) ? { id: text((b as any).id) } : {}),
     ...(text((b as any).previousItem) ? { previousItem: text((b as any).previousItem) } : {}),
@@ -862,12 +941,28 @@ export function theStandingOf(item: AnItem, cannotBeTrue: Set<string>): TheStand
   return item.proof === 'proved' ? 'proved' : 'said';
 }
 
-export function whatTheyPromisedThemselves(a: TheAssessment | null): { action: string; clear?: string | null; outcome?: string | null; when?: string | null }[] {
+/**
+ * WHAT AN ITEM READ AS A PROMISE IS, THE ONE PLACE IT IS DECIDED (Msingi round 2, M18). Imani's "I am working on the count" was kept as a
+ * promise of hers, and her "486 of 486, file attached" closed nothing. The one reading says, by meaning, whether the words are a promise
+ * (something they will do), a status (where the work stands now) or a delivery (something promised, done or sent now). Only a promise of
+ * their own is a promise: every writer and reader of their promises asks here. An item read before the reading said so is a promise, as it
+ * always was.
+ */
+export type WhatAPromiseItemIs = 'promise' | 'status' | 'delivery';
+export function whatAPromiseItemIs(p: AnItem): WhatAPromiseItemIs {
+  const is = String((p as any)?.is ?? '').trim().toLowerCase();
+  return is === 'status' || is === 'delivery' ? is : 'promise';
+}
+export function aPromiseOfTheirOwn(p: AnItem): boolean {
+  return p?.byThePerson === true && whatAPromiseItemIs(p) === 'promise';
+}
+
+export function whatTheyPromisedThemselves(a: TheAssessment | null): { action: string; clear?: string | null; outcome?: string | null; when?: string | null; saidAt: string | null }[] {
   /* A promise that cannot be true as said (a day already past when it was said) is not kept as a promise: it stays what they said. */
   const cannot = theWordsThatCannotBeTrue(a);
   return (a?.promises ?? [])
-    .filter((p) => p.byThePerson === true && theStandingOf(p, cannot) !== 'cannot be true')
-    .map((p) => ({ action: text(p.action) ?? text(p.words) ?? '', clear: text(p.clear), outcome: text(p.outcome), when: text(p.when) }))
+    .filter((p) => aPromiseOfTheirOwn(p) && theStandingOf(p, cannot) !== 'cannot be true')
+    .map((p) => ({ action: text(p.action) ?? text(p.words) ?? '', clear: text(p.clear), outcome: text(p.outcome), when: text(p.when), saidAt: whenItWasSaid(a, p, null) }))
     .filter((p) => p.action);
 }
 

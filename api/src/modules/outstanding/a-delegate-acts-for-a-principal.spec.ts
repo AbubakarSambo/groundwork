@@ -13,6 +13,30 @@ afterEach(() => jest.useRealTimers());
 
 const QUESTIONS = ['What is outstanding?', 'What needs my decision?', 'Which items can the team close this week?'];
 
+/*
+ * CHANGED 1 December 2026 (Halden round 3, group 5): the three register lanes (what_is_outstanding, what_needs_my_decision, what_can_the_team_close)
+ * are gone. A question is answered on Ask's one road, and the register reaches the model as the 'WHAT IS OUTSTANDING AND WAITING FOR A DECISION'
+ * block, built for the person it belongs to, or for the one person a delegate acts for, with what the delegate read written down for her. The
+ * stand-in model gives no reading of the message (so the rules still place a delegate's grant and its yes) and answers questions with the first
+ * line of the register block; `given` keeps what it was handed, which is what the privacy checks read.
+ */
+function withAStandInModel(o: { assistant: any }) {
+  const given: string[] = [];
+  (o.assistant as any).engine.extract = jest.fn(async (_s: string, history: any[], tool: any) => {
+    if (tool?.name !== 'answer_from_the_documents') return null;
+    const content = String(history[0].content);
+    given.push(content);
+    const register = theBlock(content, 'WHAT IS OUTSTANDING AND WAITING FOR A DECISION');
+    const first = register?.split('\n').find((l) => l.trim()) ?? '';
+    return first ? { found: true, lead: first } : { found: false, lead: '', whyNot: 'There is no list of what is outstanding for you to read.' };
+  });
+  return { given, register: () => theBlock(given[given.length - 1] ?? '', 'WHAT IS OUTSTANDING AND WAITING FOR A DECISION') };
+}
+function theBlock(content: string, name: string): string | null {
+  const after = content.split(`DOCUMENT "${name}":\n`)[1];
+  return after ? (/"""\n([\s\S]*?)\n"""/.exec(after)?.[1] ?? null) : null;
+}
+
 describe('naming somebody to act for you is done by talking, said back first, and written only on a yes', () => {
   it('the whole conversation, as Ebele reads it', async () => {
     const o = anOrganisationForAnExecutive(NOW);
@@ -74,33 +98,41 @@ describe('what a delegate reads is what the principal could read, and never more
     const o = anOrganisationForAnExecutive(NOW);
     await o.says('u-ebele', 'my EA is Amina Yusuf');
     await o.says('u-ebele', 'yes');
-    return o;
+    return { ...o, model: withAStandInModel(o) };
   }
 
-  it('Amina reads Ebele’s register, with her name where "you" would be', async () => {
+  it('Amina is given Ebele’s register, with her name where "you" would be, and reads the answer made from it', async () => {
     const o = await withAmina();
-    const said = await o.says('u-amina', 'What is outstanding?');
-    expect(said).toBe([
-      '4 matters are outstanding for Ebele.',
-      'Circulate the committee minutes. Ibrahim Sule has it, and it is due Friday 13 November, a day I worked out from "by Friday".',
-      'Chase the audit letter. Nobody has confirmed who owns it.',
-      'Get the ministry’s reply on the budget. Amina Yusuf has it, and it is waiting on the ministry.',
-      'File the quarterly assembly summary. Ibrahim Sule said it was done, but nothing shows it yet, so I have not counted it as finished.',
-    ].join('\n'));
-    expect(await o.says('u-amina', 'What needs my decision?')).toBe('Nothing needs Ebele\'s decision right now.');
+    for (const q of QUESTIONS) {
+      const said = await o.says('u-amina', q);
+      const register = o.model.register()!;
+      /* Whose matters these are is said, so Amina is never answered as if they were hers. */
+      expect(register).toContain('Ebele');
+      expect(register).not.toMatch(/\bYou have it\b/);
+      expect(register).toContain('Get the ministry’s reply on the budget. Amina Yusuf has it, and it is waiting on the ministry.');
+      expect(register).toContain('Circulate the committee minutes.');
+      expect(register).toContain('Chase the audit letter.');
+      expect(said).toContain(register.split('\n').find((l) => l.trim())!.trim());
+    }
+    expect(o.model.given.join('\n')).not.toMatch(/retirement|severance/i);
   });
 
-  it('never reads Ebele’s private to-do list, nor another lead’s check-in, in any of the three answers', async () => {
+  it('is never given Ebele’s private to-do list, nor another lead’s check-in, for any of the three questions', async () => {
     const o = await withAmina();
     for (const q of QUESTIONS) {
       const forEbele = await o.says('u-ebele', q);
+      const ebeleGiven = o.model.given[o.model.given.length - 1];
       const forAmina = await o.says('u-amina', q);
-      expect(forAmina).not.toMatch(/retirement/i);
-      expect(forAmina).not.toMatch(/severance/i);
-      expect(forEbele).not.toMatch(/severance/i);
+      const aminaGiven = o.model.given[o.model.given.length - 1];
+      for (const text of [forAmina, aminaGiven]) {
+        expect(text).not.toMatch(/retirement/i);
+        expect(text).not.toMatch(/severance/i);
+      }
+      for (const text of [forEbele, ebeleGiven]) expect(text).not.toMatch(/severance/i);
     }
     /* Her own list is hers to read. */
-    expect(await o.says('u-ebele', 'What is outstanding?')).toContain('Think about my own retirement date. You have it.');
+    await o.says('u-ebele', 'What is outstanding?');
+    expect(o.model.register()).toContain('Think about my own retirement date.');
   });
 
   /*
@@ -119,28 +151,39 @@ describe('what a delegate reads is what the principal could read, and never more
     expect(whatIsOutstandingSaid(reg, { forName: 'Ebele', now: NOW })).toContain('Reply to the Ministry on the Kano visit');
   });
 
-  it('a delegate of Ebele reads nothing of what Tunde runs, even when asking by his name', async () => {
+  it('a delegate of Ebele is given nothing of what Tunde runs, even when asking by his name: only Ebele’s register', async () => {
     const o = await withAmina();
     const said = await o.says('u-amina', 'What is outstanding for Tunde?');
-    expect(said).not.toMatch(/severance/i);
-    expect(said).toBe('You act for Ebele only, so I can only read what is outstanding for Ebele.');
+    for (const text of [said, ...o.model.given]) expect(text).not.toMatch(/severance/i);
+    /* The register given is Ebele's own. */
+    expect(o.model.register()).toContain('Circulate the committee minutes.');
   });
 
-  it('a person who was never named reads nothing of the register', async () => {
+  it('a person who was never named is given nothing of the register', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    expect(await o.says('u-ibrahim', 'Which items can the team close this week?')).toBe('I do not keep an outstanding list for you. It is kept for people who run check-ins, and for the people they let act for them.');
+    const model = withAStandInModel(o);
+    const said = await o.says('u-ibrahim', 'Which items can the team close this week?');
+    expect(model.register()).toBeNull();
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): Ibrahim is now given what he himself said he would do ("circulate the committee minutes" is
+       his own promise, gp-ibrahim), as "what is due" says it to him. Nothing of Ebele's register is: not the audit letter, the ministry or her retirement. */
+    for (const text of [said, ...model.given]) expect(text).not.toMatch(/audit letter|ministry|retirement|WHAT IS OUTSTANDING AND WAITING FOR A DECISION/i);
     expect(await whoIsTheReader(o.prisma, ORG, 'u-ibrahim')).toEqual({ kind: 'nobody' });
   });
 
   it('a revoked delegate loses everything on the next question', async () => {
     const o = await withAmina();
-    expect(await o.says('u-amina', 'Which items can the team close this week?')).toContain('could be closed this week');
+    await o.says('u-amina', 'Which items can the team close this week?');
+    expect(o.model.register()).toContain('Circulate the committee minutes.');
     await o.says('u-ebele', 'Amina can no longer act for me');
     await o.says('u-ebele', 'yes');
     expect(await whoIsTheReader(o.prisma, ORG, 'u-amina')).toEqual({ kind: 'nobody' });
-    expect(await o.says('u-amina', 'Which items can the team close this week?')).toBe('I do not keep an outstanding list for you. It is kept for people who run check-ins, and for the people they let act for them.');
-    const said = await o.says('u-amina', 'What is outstanding?');
-    expect(said).not.toMatch(/committee minutes|audit letter|ministry/i);
+    for (const q of ['Which items can the team close this week?', 'What is outstanding?']) {
+      const said = await o.says('u-amina', q);
+      expect(o.model.register()).toBeNull();
+      /* Her own check-in's record is still hers to read; Ebele's register is not, and nothing of it is said. */
+      expect(said).not.toMatch(/committee minutes|audit letter|ministry/i);
+      expect(o.model.given[o.model.given.length - 1]).not.toMatch(/committee minutes|audit letter/i);
+    }
   });
 
   it('a grant by an administrator works the same, and is marked as the administrator’s', async () => {
@@ -161,20 +204,23 @@ describe('what a delegate reads is what the principal could read, and never more
 });
 
 describe('everything a delegate does is written down as "Amina Yusuf for Ebele", and stays', () => {
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): each question a delegate asks reads the register once on Ask's one road, and is written
+     down once as that, whichever question it was. */
   it('records each question, none for Ebele herself, and keeps them after the grant ends', async () => {
     const o = anOrganisationForAnExecutive(NOW);
+    withAStandInModel(o);
     await o.says('u-ebele', 'my EA is Amina Yusuf');
     await o.says('u-ebele', 'yes');
     await o.says('u-ebele', 'What is outstanding?');
     await o.says('u-amina', 'What is outstanding?');
     await o.says('u-amina', 'What needs my decision?');
     await o.says('u-amina', 'Which items can the team close this week?');
-    const lines = (await whatMyDelegatesDid(o.prisma, ORG, 'u-ebele')).map((l) => l.summary).sort();
+    const lines = (await whatMyDelegatesDid(o.prisma, ORG, 'u-ebele')).map((l) => l.summary);
     expect(lines).toEqual([
-      'Amina Yusuf for Ebele: asked what is outstanding.',
-      'Amina Yusuf for Ebele: asked what needs a decision.',
-      'Amina Yusuf for Ebele: asked which items the team can close this week.',
-    ].sort());
+      'Amina Yusuf for Ebele: asked a question that read what is outstanding.',
+      'Amina Yusuf for Ebele: asked a question that read what is outstanding.',
+      'Amina Yusuf for Ebele: asked a question that read what is outstanding.',
+    ]);
     expect(forThePrincipal('Amina Yusuf', 'Ebele')).toBe('Amina Yusuf for Ebele');
     await o.says('u-ebele', 'Amina can no longer act for me');
     await o.says('u-ebele', 'yes');
@@ -183,8 +229,13 @@ describe('everything a delegate does is written down as "Amina Yusuf for Ebele",
 });
 
 describe('somebody with no register keeps the answers they had', () => {
-  it('"what is outstanding" is still the onboarding checklist for an ordinary member', async () => {
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): the onboarding lane's fixed sentence is gone. An ordinary member with no role and no
+     register is given neither to the model, so nothing is made up about either. */
+  it('"what is outstanding" gives an ordinary member no register and no role that is not theirs', async () => {
     const o = anOrganisationForAnExecutive(NOW);
-    expect(await o.says('u-ibrahim', 'What is outstanding?')).toBe('No role is recorded for you here, so there is nothing set up for you to work through.');
+    const model = withAStandInModel(o);
+    await o.says('u-ibrahim', 'What is outstanding?');
+    expect(model.register()).toBeNull();
+    expect(model.given[model.given.length - 1]).not.toContain('DOCUMENT "YOUR ROLE"');
   });
 });
