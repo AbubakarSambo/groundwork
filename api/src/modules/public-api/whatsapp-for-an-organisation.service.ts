@@ -740,7 +740,7 @@ export class WhatsAppForAnOrganisationService {
        * check-in. Ask answers it, and the check-in stays where it was for the next message.
        */
       const answered = asATextMessage(await this.assistant.respondOnWhatsApp(organizationId, who.personId, text)) || 'Noted.';
-      await say(`${answered}${await this.sayOnceADayThatItIsStillOpen(current, organizationId, from)}`);
+      await say(`${answered}${await this.sayOnceADayThatItIsStillOpen(current, organizationId, from, answered)}`);
       return;
     } else if (pending) {
       if (A_YES.test(text) && who.personId) {
@@ -1278,9 +1278,11 @@ export class WhatsAppForAnOrganisationService {
   /**
    * THAT THE CHECK-IN IS STILL OPEN, SAID ONCE A DAY FOR EACH CHECK-IN (Hafsah, 24 November 2026). It ended every reply Ask gave while a
    * check-in was open: five times in two minutes while she set up another one. The note that it was said is kept in the send log, as the
-   * other things said once are (said-once-to-a-number.ts), so it is said again the next day, never on every reply.
+   * other things said once are (said-once-to-a-number.ts), so it is said again the next day, never on every reply. Nothing is added when
+   * Ask's answer already names the check-in ("what are my check-ins?" lists it): it would say the same thing twice (W13, 10 December 2026).
    */
-  private async sayOnceADayThatItIsStillOpen(current: AnOpenCheckIn, organizationId: string, from: string): Promise<string> {
+  private async sayOnceADayThatItIsStillOpen(current: AnOpenCheckIn, organizationId: string, from: string, answered = ''): Promise<string> {
+    if (current.label && answered.includes(current.label)) return '';
     const today = new Date().toISOString().slice(0, 10);
     if (!(await theFirstTimeThisIsSaidTo(this.prisma, from, `${TOLD_IT_IS_STILL_OPEN}:${current.id}:${today}`, organizationId))) return '';
     return current.status === 'IN_PROGRESS'
