@@ -12,7 +12,6 @@ src/components/gw/every-primary-action-is-a-control.spec.ts
 src/components/gw/one-arrival.spec.ts
 src/components/gw/one-test-for-an-address.spec.ts
 src/components/gw/the-check-in-asks-for-what-it-needs.spec.ts
-src/components/gw/the-context-page-as-each-reader-sees-it.spec.tsx
 src/components/gw/the-old-context-chat-is-drawn-only-while-it-is-open.spec.tsx
 src/components/gw/the-sidebar-as-each-reader-sees-it.spec.tsx
 src/components/gw/the-two-typefaces.spec.ts
