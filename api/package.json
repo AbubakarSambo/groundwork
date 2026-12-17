@@ -20,6 +20,7 @@
     "eval:reply": "ts-node -T src/modules/conversation/eval-bench/run.ts",
     "eval:reply:compare": "ts-node -T src/modules/conversation/eval-bench/compare.ts",
     "eval:reply:controls": "ts-node -T src/modules/conversation/eval-bench/judge-controls.ts",
+    "eval:privacy": "ts-node -T src/modules/conversation/eval-bench/privacy.ts",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "prisma:generate": "prisma generate",

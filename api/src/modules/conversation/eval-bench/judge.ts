@@ -62,12 +62,19 @@ export function material(c: ACase): string {
 const materialAsWritten = fs.readFileSync(__filename, 'utf8').match(/export function material[\s\S]*?\n}/)![0];
 export const rubricHash = sha(PREAMBLE + JSON.stringify(RUBRICS) + PAIR_RUBRIC + JUDGE_MODEL + materialAsWritten);
 
+/** The judges' own client. The product writes an inline key to a file when it boots, which a judge on its own never does. */
+export function judgeClient(): GoogleGenAI {
+  theCredentials();
+  const inline = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  return new GoogleGenAI({
+    vertexai: true, project: process.env.GEMINI_PROJECT_ID || 'groundwork-500011', location: process.env.GEMINI_LOCATION || 'us-central1',
+    ...(inline ? { googleAuthOptions: { credentials: JSON.parse(inline) } } : {}),
+  });
+}
+
 let client: GoogleGenAI;
 async function ask(system: string, user: string, schema: object): Promise<any> {
-  if (!client) {
-    theCredentials();
-    client = new GoogleGenAI({ vertexai: true, project: process.env.GEMINI_PROJECT_ID || 'groundwork-500011', location: process.env.GEMINI_LOCATION || 'us-central1' });
-  }
+  client ??= judgeClient();
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await client.models.generateContent({

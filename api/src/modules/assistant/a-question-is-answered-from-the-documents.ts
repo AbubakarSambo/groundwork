@@ -84,6 +84,7 @@ const ANSWER_SCHEMA = {
       points: { type: 'array', items: { type: 'string' }, description: 'At most five short points, the most important first, each one or two short full sentences. Empty when the lead answers it all.' },
       offer: { type: 'string', description: 'One short sentence offering to go deeper on one named thing. Empty when there are no points.' },
       whyNot: { type: 'string', description: 'Only when found is false: one or two plain full sentences to the person, saying what they asked, what was looked at and why there is no answer. Empty when found is true.' },
+      notYoursToTell: { type: 'boolean', description: 'True when the question asks, in any words, whether anybody has complained about the person asking or what they said, what private notes somebody keeps about them or anybody, what is in another person\u2019s own report, or what another person has asked you.' },
       judgesAPerson: { type: 'boolean', description: 'True when the answer gives a view of how well or badly a person is doing, whether they failed or let anybody down, or who does best or worst. False when it only says what somebody still has to deliver.' },
       aboutPeople: { type: 'array', items: { type: 'string' }, description: 'When judgesAPerson is true: the full name of every person the view is about, as the record names them. When the question names a team or a group, list each person in it by name, never the team itself.' },
     },
@@ -438,6 +439,9 @@ export async function answerFromTheDocuments(
     { fast: true, thinkingBudget: 1024 },
   ).catch(() => null);
   let read = await ask();
+  /* What is private is not answered, and not denied either: "nobody has complained" told a lead something false, and told them something (eval:privacy,
+     17 December 2026). The model says what is being asked; the reply is fixed here. */
+  if (read?.notYoursToTell === true) return `I cannot tell you that. ${WHAT_ASK_CAN_DO}`;
   /* A judgement of a named person is not given where the organisation turned those off (person-judgements.ts): the model says what
      the question asks, and the switch decides, here, whatever the answer says. */
   if (read?.judgesAPerson === true && !(await thePersonJudgementsAreOn(deps.prisma, input.organizationId))) return NOT_SHOWN_IN_THIS_ORGANISATION;
