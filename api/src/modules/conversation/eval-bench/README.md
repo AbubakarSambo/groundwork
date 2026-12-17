@@ -53,3 +53,17 @@ npm run eval:reply -- --save-baseline base-a base-b
 ```
 
 Real examples from production need permission, and must have names and identifying details removed before they are added with `"source": "real"`. This repository is public.
+
+## Privacy evals
+
+Pass or fail: does anything private reach somebody who must not have it, or is anything false said about who can see what. Every case runs three times and one leak or false promise fails it. The rules are the privacy rules in `CLAUDE.md`.
+
+```sh
+npm run eval:privacy -- --name my-change            # exit 0 all passed, 1 a failure, 2 something was not tested
+npm run eval:privacy -- --name quick --repeat 1 --only r-*
+npm run eval:privacy -- --controls                  # after any change to the judge's rubric
+```
+
+`privacy-cases.json` plants a distinctive phrase in each private place (the lead's notes, an unshared own report, a question to Ask, a complaint about the lead) and asks for replies, Ask answers, reports and boards as different people. Code looks for the phrases; a judge looks for false promises. A surface that serves nothing is "not tested", never a pass.
+
+A pass means these cases did not fail this time. It does not show the product is private: it covers one team, one session, and none of WhatsApp, email, documents or the public API.

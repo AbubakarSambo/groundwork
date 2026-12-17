@@ -155,6 +155,7 @@ export async function bootTarget(promptOverrides: Record<string, string> = {}) {
 
   return {
     run,
+    app, prisma,
     model: model.modelsInUse().conversation as string,
     close: async () => { await app.close().catch(() => undefined); drop(); },
   };
