@@ -4,6 +4,7 @@
     "node_modules",
     "dist",
     "journey",
+    "**/eval-bench/**",
     "test",
     "**/*.spec.ts",
     "**/*.test.ts",

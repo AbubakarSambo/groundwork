@@ -30,6 +30,7 @@ on:
       - "api/src/modules/prompts/**"
       - "api/src/modules/memory/**"
       - "!api/src/**/*.spec.ts"
+      - "!api/src/modules/conversation/eval-bench/**"
       - "api/journey/all-24/**"
       - "api/journey/the-suite/**"
       - "tools/score_run.py"
