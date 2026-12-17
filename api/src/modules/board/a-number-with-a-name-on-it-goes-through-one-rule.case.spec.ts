@@ -190,6 +190,8 @@ describe('every surface that hands out whose number it is', () => {
     'modules/direction/direction.service.ts': "reads a person's own goals to recommit them, and names a goal only to an admin and the lead of its team",
     'modules/direction/the-direction.ts': "says which goals the brief stops, from the goals the service already walled for this reader",
     'modules/direction/__fixtures__/baridi-direction.ts': 'hand-written test data for the direction specs',
+    /* The offline eval bench, 17 December 2026: it writes made-up goals into a temporary database on this computer before asking for a reply. It is left out of the production build. */
+    'modules/conversation/eval-bench/target.ts': 'writes invented test data into a temporary local database for the eval bench; serves nobody',
     /* Release 7, a review built from check-ins: the person's own goals and their versions, read for that person's review only. */
     'modules/suites/the-reviews.service.ts': "reads the reviewed person's own goals and their versions, for that person's review, under the review's own readers",
     'modules/suites/the-running-record.ts': "reads a person's own goal versions for their own running record and self-review, read by that person alone",
