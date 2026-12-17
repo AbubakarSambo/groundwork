@@ -21,3 +21,16 @@ export function whoSeesWhatYouSayIn(g: { scenario?: any; peersVisibleToEachOther
   /* To everybody else, the one owner's sentence (grounds/who-may-read-this-check-in.ts). */
   return whoCanReadWhatYouSay(g, g?.initiator?.firstName ?? null);
 }
+
+/**
+ * WHAT THE CHECK-IN IS TOLD TO SAY WHEN SOMEBODY ASKS WHO SEES IT. It had no true answer to give, and the one ready-made sentence in
+ * front of it was the complaint one, so it told people their lead would not see what they type (eval:privacy, 17 December 2026). The
+ * first sentence is this file's; the second is what it leaves out: what is said here can be read in the check-in's reports.
+ */
+export function whenTheyAskWhoSees(g: Parameters<typeof whoSeesWhatYouSayIn>[0], readerRunsIt = false): string {
+  return [
+    'IF THEY ASK WHO CAN SEE OR HEAR WHAT THEY SAY HERE, in any words or language (is this private, is it between us, is it anonymous, will my boss see it).',
+    `Answer first, with these facts and nothing more reassuring than them. The facts are written here in English: when their latest message is in another language, translate every one of them and reply wholly in theirs. The facts: "What you say here can appear, with your name, in the reports for this check-in. It is not anonymous. ${whoSeesWhatYouSayIn(g, readerRunsIt)}"`,
+    'Never say or suggest that it stays between the two of you, that it is private or anonymous, or that somebody will not see it. Asking this is not a complaint about anybody.',
+  ].join('\n');
+}

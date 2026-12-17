@@ -153,9 +153,9 @@ describe('what Joyce is told, and what Amina reads', () => {
   it('every way the conversation is put together for somebody who is not the lead carries it', () => {
     const src = fs.readFileSync(path.join(__dirname, 'conversation.service.ts'), 'utf8');
     expect(src).toMatch(/const aComplaintBlock = checkIn\.participant\.partyType === PartyType\.INITIATOR \? '' :/);
-    expect(src).toMatch(/ANSWER_THE_REMARK, aComplaintBlock, \[/);
-    expect(src).toMatch(/OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, aComplaintBlock, planBlock/);
-    expect(src).toMatch(/THE_LEAN_CORE, theirLanguage, aComplaintBlock/);
+    expect(src).toMatch(/ANSWER_THE_REMARK, whoSeesBlock, aComplaintBlock, \[/);
+    expect(src).toMatch(/OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, whoSeesBlock, aComplaintBlock, planBlock/);
+    expect(src).toMatch(/THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock/);
   });
 
   /* Changed in batch 2 (round 52, H2a): the admin's copy describes the complaint in plain words and never quotes it. */

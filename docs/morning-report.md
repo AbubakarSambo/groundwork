@@ -1,5 +1,12 @@
 # Morning report
 
+**17 December 2026, from Abubakar's session: who can see what you say (a privacy wording change Abubakar asked to have decided for you, Hafsah).** New privacy evals (`npm run eval:privacy`) found check-in replies telling people their lead would not see what they typed ("No, Bisi does not see this chat"), and Ask telling a lead nobody had complained about them when somebody had.
+- A check-in asked "who sees this?" now says first: "What you say here can appear, with your name, in the reports for this check-in. It is not anonymous.", then the one sentence the invitation already uses.
+- The prompt library's "exact words need consent", "the report goes to both of you at the same time" and "This is a private space" are removed.
+- Ask answers "I cannot tell you that." to questions about complaints, private notes, another person's own report or their Ask questions. It no longer says there are none.
+- The five rules: the cause was that the check-in had no true answer to give; the sentence has one owner (`email/who-sees-what-you-say.ts`); the false lines are deleted; the model reads what is being asked, and the privacy reply is fixed in code; the evals test the whole pattern.
+- Still open: a Swahili question was sometimes answered in English, and one reply in Swahili named a colleague as the lead. A version of the prompt activated in the database would not pick up the library changes.
+
 **From Abubakar, 19 November 2026 (read this first).** (1) GitHub no longer runs the tests: the free Actions allowance ran out and the full suite is too big for the runner. Run the api and client suites on your own machine before pushing; a green tick on a pull request no longer means they passed. GitHub only deploys. (2) 43 spec files were deleted and a handful fixed, at his decision, to clear stale failures; details are in `CLAUDE.md` under Tests. (3) The Vercel deploy needed the `collecta` Vercel account linked to the `AbubakarSambo` GitHub account, and the Actions budget set to $5, to work again.
 
 **26 October, the UX and functionality stretch on `wip/polish` (pushed to `mine/wip/polish`). No engine changes beyond what the six items needed, no scoring, no rounds.**
