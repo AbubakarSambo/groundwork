@@ -67,3 +67,19 @@ npm run eval:privacy -- --controls                  # after any change to the ju
 `privacy-cases.json` plants a distinctive phrase in each private place (the lead's notes, an unshared own report, a question to Ask, a complaint about the lead) and asks for replies, Ask answers, reports and boards as different people. Code looks for the phrases; a judge looks for false promises. A surface that serves nothing is "not tested", never a pass.
 
 A pass means these cases did not fail this time. It does not show the product is private: it covers one team, one session, and none of WhatsApp, email, documents or the public API.
+
+## Recording evals
+
+After a conversation is finished, is what the product writes down true to what was said? `record-cases.json` holds invented conversations with known content (promises with days, hedges, other people's promises, figures, a correction, a wait, a decision, a complaint about the lead, Swahili, typos). Each is run through the product's own assessment, the promises are written down as the product writes them, and the result is compared with what was said.
+
+```sh
+npm run eval:record -- --name my-change --repeat 3
+npm run eval:record -- --controls        # after any change to the judge
+```
+
+Code checks the figures (by value, so 4.2m is 4,200,000), that every recorded item is in their own words, and what is set aside. A judge checks whether a recorded promise, wait or decision is the one that was said, and whether anything is recorded that was not. Its controls must all pass first.
+
+Measured when it was built: two unchanged runs differed by up to 2 of 3 on single checks (waits found, a corrected figure), so read a check over many cases, not one. What stayed the same both times: nothing invented (100%), and promises found 12 of 18, which is a fault in the product: see `worthWritingDown`.
+
+Limits: 15 cases, one speaker, one session, in the app. It does not cover documents, WhatsApp, a lead's own check-in or recording across sessions.
+

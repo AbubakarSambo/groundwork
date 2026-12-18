@@ -1,4 +1,4 @@
-import { worthWritingDown, theOnesToKeep, openSince } from './what-they-said-they-would-do-next';
+import { worthWritingDown, theOnesToKeep, openSince, READ_WHAT_THEY_PROMISED } from './what-they-said-they-would-do-next';
 
 const c = (action: string) => ({ action });
 
@@ -26,8 +26,11 @@ describe('what they said they would do', () => {
     expect(worthWritingDown(c('I have to think about the approach'))).toBe(false);
   });
 
-  it('refuses a topic with no action in it', () => {
-    expect(worthWritingDown(c('the stakeholder map'))).toBe(false);
+  /* Changed 18 December 2026: a topic with no action is refused by the read's own instruction, by meaning and in any language. A list of English verbs in worthWritingDown refused real promises ("Nitampigia Mama Pima kesho", "take the three approved forms to the head office"). */
+  it('keeps a promise whatever its words, and the read is told to leave a topic with no action', () => {
+    expect(worthWritingDown(c('take the three approved forms to the head office'))).toBe(true);
+    expect(worthWritingDown(c('Nitampigia Mama Pima kesho asubuhi kuhusu malipo'))).toBe(true);
+    expect(READ_WHAT_THEY_PROMISED).toMatch(/a few words that are not an action/);
   });
 
   it('takes one item for the same action said twice, and caps a session', () => {
