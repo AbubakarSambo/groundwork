@@ -95,8 +95,8 @@ export function worthWritingDown(c: ACommitmentTheyMade): boolean {
   /* A hedge, a miss reported, or work in progress with no finish is not a new promise (fix plan, pattern 5; quarter test). */
   if (/^(?:i\s+)?(?:would have to|was planning to|might|may|maybe|could|forgot|i forgot)\b/i.test(text) || /\bforgot (?:my|the|to)\b/i.test(text)) return false;
   if (/^i\s+am\s+\w+ing\b/i.test(text) && !c.when) return false;
-  /* A sentence with no verb in it is a topic, not an action. */
-  return /\b(will|going to|am|is|are|call|write|send|meet|ask|arrange|set|get|follow|chase|draft|prepare|speak|visit|submit|confirm|book|escalate|check|review|finish|deliver|share|introduce)\b/i.test(text);
+  /* Whether it is an action at all is the read's to decide, by what they meant and in any language (READ_WHAT_THEY_PROMISED: "a few words that are not an action"). A list of English verbs here threw away "Nitampigia Mama Pima kesho" and "take the three approved forms to the head office" (eval:record, 18 December 2026). */
+  return true;
 }
 
 export const HOW_MANY_FROM_ONE_SESSION = 6;
