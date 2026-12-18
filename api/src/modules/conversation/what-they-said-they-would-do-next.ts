@@ -54,6 +54,8 @@ export const READ_WHAT_THEY_PROMISED = [
   '  - anything somebody else is to do, including what they are waiting for.',
   '  - anything the interviewer suggested that they did not take up in their own words.',
   '  - wishes and hopes with no action in them ("it would be good if the ministry moved faster").',
+  '  - what they already keep doing or do as part of the job, with nothing new to do ("I keep calling and texting them", "I am following up", "I will keep pushing", "conducting interviews", "general maintenance").',
+  '  - a promise to come back later with the answer ("I would have to get back to you", "I will come back to you on that"), and an aim or an outcome with no action of their own in it ("have a clear path for all of them").',
   '',
   'RULES:',
   '  - `action` is their words, trimmed to the action itself, at most twenty words. Never your paraphrase of what they ought to do.',

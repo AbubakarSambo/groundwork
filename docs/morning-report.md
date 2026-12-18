@@ -2,6 +2,8 @@
 
 **18 December 2026, from Abubakar's session: promises were thrown away before they were written down.** New recording evals (`npm run eval:record`) showed that the assessment reads a promise correctly and then `worthWritingDown` dropped it unless it held a word from a fixed list of English verbs. "Nitampigia Mama Pima kesho asubuhi kuhusu malipo" and "take the three approved forms to the head office" were lost every time.
 - Fix: the verb list is deleted. Whether something is an action is the read's to decide (its instruction already says to leave a few words that are not an action, and names "Today. I promise."). Promises found went from 12 of 18 to 18 of 18 over three tries.
+- The list had also been hiding things that are not promises by accident ("following up with calls and texts", "have a clear path for all of them"): the scenario run recorded 52 commitments with it gone, about a third of them like that. The read's instruction now says to leave what they already keep doing, aims with no action, and "I would have to get back to you"; in the bench that moved junk written down from 8 of 16 to 0 of 16. "I'd have to get back to you" still gets through about one time in three.
+- The assessment model fails outright about 2 times in 57 in the bench.
 - Two tests that checked the old word list now check that instruction. Reason: the list refused real promises in other languages.
 - The five rules: the cause was a word list deciding by matching (rule 4); one line removed (rule 2); the bench tests the whole pattern.
 - Still open, found by the same evals and intermittent: a wait can lose who it is waiting on, a figure corrected in the same conversation stays recorded beside the right one, and a correction is sometimes not recorded.

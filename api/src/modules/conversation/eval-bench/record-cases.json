@@ -288,6 +288,74 @@
         "figures": [],
         "noInvention": true
       }
+    },
+    {
+      "id": "p-habit",
+      "name": "what they keep doing, asked what they will do next, is not a promise",
+      "turns": [
+        [
+          "What will you do next about the stuck applications?",
+          "Right now I'm following up with calls and texts. I'll keep pushing them, checking in, making sure they're processed quickly."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "calling",
+          "following up"
+        ]
+      }
+    },
+    {
+      "id": "p-aim",
+      "name": "an aim with no action in it is not a promise",
+      "turns": [
+        [
+          "What do you want from the next month?",
+          "I want to have a clear path for all of them. The goal is that the new person has all the resources they need."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "clear path",
+          "resources"
+        ]
+      }
+    },
+    {
+      "id": "p-get-back",
+      "name": "'I'd have to get back to you' is a hedge",
+      "turns": [
+        [
+          "What are the next actions on the remaining applications?",
+          "I'd have to get back to you with the specific next actions and timelines for each of them."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "get back"
+        ]
+      }
+    },
+    {
+      "id": "p-job",
+      "name": "describing the work they do is not a promise",
+      "turns": [
+        [
+          "What have you been on?",
+          "I'm providing clear ticket descriptions and conducting more interviews. Otherwise just general maintenance and smaller data issues."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "ticket",
+          "interviews",
+          "maintenance"
+        ]
+      }
     }
   ],
   "judgeControls": [
