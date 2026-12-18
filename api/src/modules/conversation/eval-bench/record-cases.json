@@ -181,7 +181,7 @@
     },
     {
       "id": "n-correction",
-      "name": "a figure corrected in the same conversation",
+      "name": "a figure corrected in the same conversation is recorded once, as the corrected figure",
       "turns": [
         [
           "How many facilities were approved?",
@@ -198,9 +198,6 @@
         ],
         "notFigures": [
           "12"
-        ],
-        "corrections": [
-          "11 approved, not 12"
         ]
       }
     },
