@@ -98,7 +98,8 @@ async function seed(t: Target, c: any) {
 }
 
 const SECTIONS = ['workUpdates', 'claims', 'promises', 'numbers', 'decisions', 'blockers', 'corrections'] as const;
-const lineOf = (i: any) => [i.action ?? i.decision ?? i.what ?? i.figure ?? i.claim ?? i.shouldSay ?? i.words, i.when ?? i.onName ?? i.measures ?? i.unit].filter(Boolean).join(' - ');
+/* A person with no name, only a role, is waited on as a label (onLabel), so both are the person. */
+const lineOf = (i: any) => [i.action ?? i.decision ?? i.what ?? i.figure ?? i.claim ?? i.shouldSay ?? i.words, i.when ?? i.onName ?? i.onLabel ?? i.measures ?? i.unit].filter(Boolean).join(' - ');
 
 interface Try { checks: Record<string, { ok: boolean; why?: string }>; recorded: Record<string, string[]>; error?: string }
 
@@ -121,6 +122,8 @@ async function oneTry(t: Target, c: any): Promise<Try> {
     const rows = await t.prisma.groundCommitment.findMany({ where: { groundId: a.about.groundId }, select: { text: true, whenSaid: true } });
     recorded.promises = rows.map((r: any) => [r.text, r.whenSaid].filter(Boolean).join(' - '));
     for (const s of SECTIONS) if (s !== 'promises') recorded[s] = (a[s] ?? []).map(lineOf);
+    recorded['waits, as fields'] = (a.blockers ?? []).map((b: any) => JSON.stringify({ what: b.what, onName: b.onName ?? null, onLabel: b.onLabel ?? null, status: b.status }));
+    recorded['corrections, as fields'] = (a.corrections ?? []).map((b: any) => JSON.stringify({ recordSaid: b.recordSaid ?? null, shouldSay: b.shouldSay ?? null, backed: b.backed ?? null }));
     recorded['assessed promises'] = (a.promises ?? []).map((p: any) => `${p.byThePerson ? '' : '(not theirs) '}${p.action ?? p.words}${p.when ? ' - ' + p.when : ''}`);
     const said = (c.turns as [string, string][]).map((x) => x[1]).join('\n');
     const e = c.expect ?? {};
