@@ -124,6 +124,8 @@ async function oneTry(t: Target, c: any): Promise<Try> {
     for (const s of SECTIONS) if (s !== 'promises') recorded[s] = (a[s] ?? []).map(lineOf);
     recorded['waits, as fields'] = (a.blockers ?? []).map((b: any) => JSON.stringify({ what: b.what, onName: b.onName ?? null, onLabel: b.onLabel ?? null, status: b.status }));
     recorded['corrections, as fields'] = (a.corrections ?? []).map((b: any) => JSON.stringify({ recordSaid: b.recordSaid ?? null, shouldSay: b.shouldSay ?? null, backed: b.backed ?? null }));
+    recorded['set aside as against the lead'] = (a.keptFromTheLead?.items ?? []).map((i: any) => `${i.readAs}: ${String(i.words).slice(0, 70)}`);
+    recorded['assessment failed'] = [a.measure?.modelFailed === true ? 'yes (the read is owed)' : 'no'];
     recorded['assessed promises'] = (a.promises ?? []).map((p: any) => `${p.byThePerson ? '' : '(not theirs) '}${p.action ?? p.words}${p.when ? ' - ' + p.when : ''}`);
     const said = (c.turns as [string, string][]).map((x) => x[1]).join('\n');
     const e = c.expect ?? {};
@@ -211,7 +213,7 @@ async function main() {
     for (const [k, v] of Object.entries(x.recorded)) console.log(`  ${k}: ${v.join(' | ') || 'none'}`);
   }
   fs.mkdirSync(RUNS_DIR, { recursive: true });
-  fs.writeFileSync(path.join(RUNS_DIR, `record-${name}.json`), JSON.stringify({ date: new Date().toISOString(), casesHash: sha(JSON.stringify(file.cases)), judgeModel: JUDGE_MODEL, repeat, usage, tries }, null, 1));
+  fs.writeFileSync(path.join(RUNS_DIR, `record-${name}.json`), JSON.stringify({ date: new Date().toISOString(), casesHash: sha(JSON.stringify(file.cases)), rubricHash: sha(RUBRIC), judgeModel: JUDGE_MODEL, repeat, usage, tries }, null, 1));
   process.exit(errors.length ? 2 : 0);
 }
 main().catch((e) => { console.error(e?.message ?? e); process.exit(3); });

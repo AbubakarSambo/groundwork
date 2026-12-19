@@ -39,9 +39,10 @@ const THE_READ = {
 };
 const HER_COMPLAINT = /shouts|in front of customers|upset/i;
 
-async function joycesAssessment(): Promise<{ a: TheAssessment; system: string; content: string }> {
+async function joycesAssessment(): Promise<{ a: TheAssessment; system: string; content: string; question: { system: string; content: string } }> {
   let stored: any = null;
   let seen = { system: '', content: '' };
+  let question = { system: '', content: '' };
   const prisma: any = {
     checkIn: {
       findUnique: jest.fn(async () => ({
@@ -57,17 +58,21 @@ async function joycesAssessment(): Promise<{ a: TheAssessment; system: string; c
     groundCommitment: { findMany: jest.fn(async () => []) },
     groundParticipant: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []) },
   };
-  const anthropic: any = { extract: jest.fn(async (system: string, h: any[]) => { seen = { system, content: h[0].content }; return THE_READ; }) };
+  /* THE_READ answers both calls: the large read, and the question of its own about what is said against the lead, which reads its `aboutTheLead`. */
+  const anthropic: any = { extract: jest.fn(async (system: string, h: any[]) => { if (system.startsWith("Below is one person's conversation")) question = { system, content: h[0].content }; else seen = { system, content: h[0].content }; return THE_READ; }) };
   await assessTheConversation({ prisma, anthropic, prompts: null, events: null }, 'ci-j', { howItEnded: 'finished by the person', closedAt: new Date('2026-11-03T08:10:00Z') });
-  return { a: theAssessmentIn(stored) as TheAssessment, ...seen };
+  return { a: theAssessmentIn(stored) as TheAssessment, ...seen, question };
 }
 
 describe('Joyce complains about Daniel, who leads her check-in', () => {
-  it('the read is told who leads the check-in and asked for a complaint by its meaning', async () => {
-    const { system, content } = await joycesAssessment();
+  it('the read is told who leads the check-in, and a question of its own asks for a complaint by its meaning', async () => {
+    const { system, content, question } = await joycesAssessment();
     expect(content).toContain('The person who leads this check-in: Daniel Otieno.');
-    expect(system).toContain('aboutTheLead');
-    expect(system).toMatch(/by its meaning/);
+    /* Changed 18 December 2026: it was one section of the large read (system contained aboutTheLead and "by its meaning"). */
+    expect(system).not.toContain('aboutTheLead');
+    expect(question.system).toContain('Daniel Otieno');
+    expect(question.system).toMatch(/by what they mean/);
+    expect(question.content).toContain('[2] They said: ');
   });
 
   it('Daniel reads none of it in the facts Ask, the reports and the board read', async () => {
