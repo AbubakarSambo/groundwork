@@ -56,7 +56,7 @@ function aWorld() {
     blockers: [{ words: 'I am waiting on Grace for the price list', from: [1], what: 'the price list', onName: 'Grace', status: 'WAITING', namedTheThing: true }],
     nothingToRecord: [],
   };
-  const anthropic: any = { extract: jest.fn(async (_s: string, _h: any, tool: any) => (tool?.name === 'emit_the_assessment' ? answer : null)) };
+  const anthropic: any = { extract: jest.fn(async (_s: string, _h: any, tool: any) => (tool?.name === 'emit_the_assessment' ? answer : tool?.name === 'record_what_is_said_against_the_lead' ? { aboutTheLead: [] } : null)) };
   const svc: any = Object.create(ConversationService.prototype);
   Object.assign(svc, {
     prisma, anthropic, events: { emit: (e: string, p: unknown) => bus.emit(e, p) },

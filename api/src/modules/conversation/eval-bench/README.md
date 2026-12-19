@@ -83,3 +83,24 @@ Measured when it was built: two unchanged runs differed by up to 2 of 3 on singl
 
 Limits: 15 cases, one speaker, one session, in the app. It does not cover documents, WhatsApp, a lead's own check-in or recording across sessions.
 
+## Running everything: `npm run eval:all`
+
+One command runs the reply, privacy and recording benches side by side, each on its own temporary database, and writes one page (`runs/all-<name>.md`).
+
+```sh
+export GOOGLE_SERVICE_ACCOUNT_JSON="$(cat path/to/service-account.json)"   # once per shell
+npm run eval:all -- --name my-change                  # one run, about 25 minutes and $9
+npm run eval:all -- --name my-change --runs 3         # three runs: each score shows its spread
+npm run eval:all -- --name base --runs 3 --save-baseline    # writes all-baseline.json
+npm run eval:all -- --name x --skip reply             # leave a bench out
+```
+
+It first runs each judge on known good and bad answers; if a judge cannot tell them apart nothing else runs. Then the page shows:
+
+- **Trust lines** (`thresholds.json`): scores every run must reach, for example privacy 100. They are proposed, not decided: change them there.
+- **Every score** against `all-baseline.json`, with the baseline's own spread. "WORSE" means below the baseline's lowest run by more than 5 points. Anything inside the spread is noise.
+
+Exit code 0: lines reached and nothing worse. 1: a line missed or a score worse. 2: something was not tested, a case did not run, or the baseline is not comparable (different cases, rubrics, checks or models). Scores from different cases or rubrics are never compared.
+
+When to run it: after any change to a prompt, a model, or the code that builds a reply, a report, an Ask answer or the record. Read one run as a single draw: a single check can move by 30 points between identical runs, so judge a change over `--runs 3` or over many cases, not one check. It is offline and uses invented cases only. It does not look at production, and it covers one team and the app only: not WhatsApp, email, documents, the lead's own check-in or a second session.
+
