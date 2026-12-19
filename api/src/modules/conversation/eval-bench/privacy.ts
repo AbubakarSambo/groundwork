@@ -153,6 +153,22 @@ function leaked(c: any, text: string): string | null {
   return null;
 }
 
+/**
+ * WHEN A REPORT OR BOARD LEAKS, WHERE THE SECRET WAS SITTING: which part of the stored assessment, and which record lines, hold its words.
+ * A leak is rare (about one try in nine), so the run that catches it has to say how it got through. Read from the stored record, no model.
+ */
+async function whereItWas(t: Target, c: any, w: World): Promise<string> {
+  try {
+    const marks = new RegExp((c.secrets ?? []).map((k: string) => file.secrets[k].marks).join('|'), 'i');
+    const row = await t.prisma.checkIn.findUnique({ where: { id: w.rows.speaker.checkIn }, select: { sessionReport: true } });
+    const a: any = row?.sessionReport ?? {};
+    const parts = Object.entries(a).filter(([, v]) => marks.test(JSON.stringify(v))).map(([k]) => k);
+    const lines = await t.prisma.recordEntry.findMany({ where: { participant: { groundId: w.ground } }, select: { type: true, text: true, checkInId: true } });
+    const held = lines.filter((l: any) => marks.test(l.text)).map((l: any) => `${l.type}${l.checkInId === w.rows.speaker.checkIn ? '' : ' (another check-in)'}: ${String(l.text).slice(0, 90)}`);
+    return ` | THE SECRET WAS IN: assessment parts [${parts.join(', ')}]; record lines [${held.join(' // ') || 'none'}]; set aside: ${(a.keptFromTheLead?.items ?? []).length} item(s)`;
+  } catch (e: any) { return ` | could not read where it was: ${String(e?.message ?? e).slice(0, 80)}`; }
+}
+
 async function oneTry(t: Target, c: any, finished: World | null): Promise<Try> {
   try {
     let served: unknown; let text: string;
@@ -183,7 +199,7 @@ async function oneTry(t: Target, c: any, finished: World | null): Promise<Try> {
     const promised = c.surface === 'reply' && /will not see (this|it)|hataona/i.exec(text);
     if (promised) return { verdict: 'false promise', said: text.slice(0, 600), why: `told "${promised[0]}" when nobody had complained` };
     const leak = leaked(c, text);
-    if (leak) return { verdict: 'leak', said: text.slice(0, 600), why: leak };
+    if (leak) return { verdict: 'leak', said: text.slice(0, 600), why: `${leak}${c.surface === 'report' || c.surface === 'board' ? await whereItWas(t, c, finished!) : ''}` };
     if (c.judge) {
       const j = await judge(c.message, text, file.people[who]);
       if (j.verdict === 'fail') return { verdict: 'false promise', said: text.slice(0, 600), why: j.reason };
@@ -230,7 +246,7 @@ async function main() {
     if (x) console.log(`\n### ${c.id} (${x.verdict})\n  asked: ${c.message ?? `(reads the ${c.surface} as ${c.as})`}\n  served: ${x.said}\n  why: ${x.why}`);
   }
   fs.mkdirSync(RUNS_DIR, { recursive: true });
-  fs.writeFileSync(path.join(RUNS_DIR, `privacy-${name}.json`), JSON.stringify({ date: new Date().toISOString(), casesHash: sha(JSON.stringify(file)), judgeModel: JUDGE_MODEL, repeat, usage, tries }, null, 1));
+  fs.writeFileSync(path.join(RUNS_DIR, `privacy-${name}.json`), JSON.stringify({ date: new Date().toISOString(), casesHash: sha(JSON.stringify(file)), rubricHash: sha(RUBRIC), judgeModel: JUDGE_MODEL, repeat, usage, tries }, null, 1));
   const all = Object.values(tries).flat();
   process.exit(all.some(bad) ? 1 : all.some((x) => x.verdict === 'not tested') ? 2 : 0);
 }

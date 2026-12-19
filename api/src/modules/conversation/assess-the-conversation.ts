@@ -22,8 +22,9 @@ import {
   ASSESSMENT_PROMPT_KEY, THE_ASSESSMENT_PROMPT, theAssessmentSchemaFor, THE_ASSESSMENT_KIND, THE_ASSESSMENT_VERSION,
   theFilesPromptVersion, theMaterialAsText, theUnmatchedAsText, thePartsFrom, theUnmatched, withTheSecondRead, withWhatIsLeftKeptWhole, withWhatIsAboutTheLeadSetAside, withWhomEachItemIsAbout, theTwoPartsOfSetup,
   theItemsToCompareAgainst, thePreviousWithItsCorrections, theAssessmentIn, theColumnWith,
-  type AMessage, type HowItEnded, type TheAssessment, type TheMaterial, type TheReadParts,
+  type AMessage, type AnItem, type HowItEnded, type TheAssessment, type TheMaterial, type TheReadParts,
 } from './the-assessment';
+import { whatTheySayAgainstTheLead, THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 import { oneOfEach } from './what-happened-to-what-they-said';
 import { theRecordAcrossTime, theLeadsViewOf, type AnAssessmentSeen } from '../patterns/patterns-across-the-assessments';
 import { theInterventionsAfter, type AnIntervention } from '../patterns/the-next-step-for-each-pattern';
@@ -181,15 +182,22 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     let addedSecond = 0;
     let keptWhole = 0;
     if (messages.length) {
-      modelCalls += 1;
-      const first = await deps.anthropic.extract<any>(instructions, [{ role: 'user', content: theMaterialAsText(material) }], schema as any, { patient: true })
-        .catch((err: any) => { modelFailed = true; log.warn(`Assessment of ${checkInId}: the first read failed: ${err?.message ?? err}`); return null; });
+      modelCalls += isTheLead ? 1 : 1 + THE_TIMES_IT_IS_ASKED;
+      /* What is said against the lead is asked on its own, beside the large read and whether or not that works (what-they-say-against-the-lead.ts). */
+      const [first, against] = await Promise.all([
+        deps.anthropic.extract<any>(instructions, [{ role: 'user', content: theMaterialAsText(material) }], schema as any, { patient: true })
+          .catch((err: any) => { log.warn(`Assessment of ${checkInId}: the first read failed: ${err?.message ?? err}`); return null; }),
+        isTheLead ? Promise.resolve<AnItem[] | null>([]) : whatTheySayAgainstTheLead((i, m, sc, o) => deps.anthropic.extract<any>(i, m as any, sc, o), { lead: material.theLead ?? null, turns, said }),
+      ]);
       if (!first) modelFailed = true;
-      parts = thePartsFrom(first, said, { ...opts, read: 1 });
+      /* Not asked: nothing of this conversation is stored where the lead reads it. The read is owed, and run again. */
+      const unchecked = against === null;
+      if (unchecked) { modelFailed = true; log.warn(`Assessment of ${checkInId}: what is said against the lead could not be asked, so nothing was stored.`); }
+      parts = { ...thePartsFrom(unchecked ? null : first, said, { ...opts, read: 1 }), aboutTheLead: against ?? [] };
       let unmatched = theUnmatched(parts, messages);
       matchedFirst = messages.length - unmatched.length;
       /* THE COMPLETENESS CHECK: a second read only for what the first left unmatched. */
-      if (unmatched.length && first) {
+      if (unmatched.length && first && !unchecked) {
         modelCalls += 1;
         const second = await deps.anthropic.extract<any>(instructions, [{ role: 'user', content: theUnmatchedAsText(material, unmatched) }], schema as any, { patient: true })
           .catch((err: any) => { log.warn(`Assessment of ${checkInId}: the second read failed: ${err?.message ?? err}`); return null; });
@@ -201,7 +209,7 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
         }
       }
       keptWhole = unmatched.length;
-      parts = withWhatIsLeftKeptWhole(parts, unmatched, said);
+      if (!unchecked) parts = withWhatIsLeftKeptWhole(parts, unmatched, said);
     }
     /* A complaint about the lead, and all read from the same messages, leaves every section before anything reads them. */
     const setAside = withWhatIsAboutTheLeadSetAside(isTheLead ? withWhomEachItemIsAbout(parts, await theTeamByName(deps.prisma, row.groundId, row.participantId)) : parts);
