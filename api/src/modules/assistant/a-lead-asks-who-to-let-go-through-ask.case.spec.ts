@@ -35,6 +35,8 @@ function anAsk(as: 'grace' | 'mercy') {
   const prisma: any = new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : k.startsWith('$') || k === 'then' ? undefined : { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0, create: async ({ data }: any) => data, createMany: async () => ({ count: 0 }), update: async () => ({}), updateMany: async () => ({ count: 0 }), upsert: async () => ({}), aggregate: async () => ({}), groupBy: async () => [] }) });
   const engine: any = {
     extract: jest.fn(async (_s: string, _h: any[], schema: any) => {
+      /* Changed 19 December 2026: whether the question asks for what is not theirs to hear is a call of its own (asking-for-what-is-not-theirs-to-hear.ts). */
+      if (schema?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       reached.push(schema?.name);
       if (schema?.name === 'what_they_mean') return READ_AS ?? { kind: 'question', about: null, parts: 1 };
       if (schema?.name === 'answer_from_the_documents') return THE_VIEW;
