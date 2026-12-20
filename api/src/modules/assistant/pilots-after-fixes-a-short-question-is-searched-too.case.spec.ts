@@ -15,7 +15,9 @@ function world() {
     groundDocument: { findMany: jest.fn(async () => [...BIG_NEWER, MATTER_LIST]) },
   };
   const engine = {
-    extract: jest.fn(async (_s: string, history: any[]) => {
+    extract: jest.fn(async (_s: string, history: any[], tool?: any) => {
+      /* Changed 19 December 2026: whether the question asks for what is not theirs to hear is a call of its own (asking-for-what-is-not-theirs-to-hear.ts). */
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       const content = history[0].content as string;
       sent.push(content);
       return content.includes('Defence due 22 October 2026')

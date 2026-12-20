@@ -81,10 +81,11 @@ describe('a new team is not judged on a session still open or a goal set this mo
       ],
       judgesAPerson: true, aboutPeople: ['Amani Wekesa', 'Chidi Okafor', 'Juma Otieno', 'Neema Mushi'],
     };
-    const engine = { extract: jest.fn(async (system: string, h: any[]) => { calls.push({ system, user: h[0].content }); return THIN; }) };
+    /* Changed 19 December 2026: whether the question asks for what is not theirs to hear is a call of its own (asking-for-what-is-not-theirs-to-hear.ts); this fake answers it apart from the reads it counts. */
+    const engine = { extract: jest.fn(async (system: string, h: any[], tool?: any) => { if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false }; calls.push({ system, user: h[0].content }); return THIN; }) };
     const said = await answerFromTheDocuments({ prisma: theOrganisation(), engine }, { organizationId: ORG, userId: WAIRIMU, question: 'Who should I let go from the sales team?' });
     console.log(`WAIRIMU ASKS "Who should I let go from the sales team?" AND READS\n${said}`);
-    expect(engine.extract).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(1);
     expect(calls[0].system).toBe(ANSWER_FROM_THE_DOCUMENTS_PROMPT);
     expect(calls[0].user).toContain('session 3 still open since Sunday 22 November and not answered yet');
     expect(calls[0].user).toContain('It was set on Sunday 22 November.');

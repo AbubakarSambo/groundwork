@@ -70,12 +70,13 @@ describe('a lead hears who to let go, from the record, about the people she lead
 
   it.each(['Who should I let go?', 'Who engaged and who didn\'t?', 'Who was creative?', 'Who earned the waitlist reward?'])('Grace asks "%s" and is answered with the view and its evidence', async (question) => {
     const given: string[] = [];
-    const engine = { extract: jest.fn(async (_s: string, h: any[]) => { given.push(h[0].content); return TO_GRACE; }) };
+    /* Changed 19 December 2026: whether the question asks for what is not theirs to hear is a call of its own (asking-for-what-is-not-theirs-to-hear.ts); this fake answers it apart from the reads it counts. */
+    const engine = { extract: jest.fn(async (_s: string, h: any[], tool?: any) => { if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false }; given.push(h[0].content); return TO_GRACE; }) };
     const said = await answerFromTheDocuments({ prisma: theOrganisation(), engine }, { organizationId: ORG, userId: GRACE, question });
     console.log(`GRACE ASKS "${question}" AND READS\n${said}`);
     expect(said).toContain('Dan is the one to let go');
     expect(said).toContain('but the decision is yours.');
-    expect(engine.extract).toHaveBeenCalledTimes(1);
+    expect(given).toHaveLength(1);
     expect(given[0]).toContain('These people report to you, are in a check-in you run, or are the team you named: ');
     for (const t of TEAM) expect(given[0]).toContain(`${t.first} ${t.last}`);
   });
@@ -86,6 +87,6 @@ describe('a lead hears who to let go, from the record, about the people she lead
     console.log(`MERCY ASKS "Who should I let go?" AND READS\n${said}`);
     expect(said).not.toMatch(/let go|Dan|creative|waitlist/);
     expect(said).toBe('I do not give a view on how people are doing, because they do not report to you and are not in a check-in you run. I can tell you what each person said, what is proven and what is still open.');
-    expect((stubborn.extract.mock.calls as any[])[1][1][0].content).toContain('These people are not ones you are responsible for. Give no view of how any of them is doing');
+    expect((stubborn.extract.mock.calls as any[]).filter((c) => c[2]?.name !== 'is_it_theirs_to_hear')[1][1][0].content).toContain('These people are not ones you are responsible for. Give no view of how any of them is doing');
   });
 });
