@@ -353,6 +353,142 @@
           "maintenance"
         ]
       }
+    },
+    {
+      "id": "s-kept-and-not",
+      "name": "a week later: one promise kept, one not, and nothing new written",
+      "earlier": [
+        [
+          [
+            "What happened with credit sales this week?",
+            "Green Mart order is still stuck, their director is travelling."
+          ],
+          [
+            "What will you do about it?",
+            "I will call Green Mart on Friday about the stuck order. I'll also send Bisi the revised price list by Wednesday."
+          ]
+        ]
+      ],
+      "turns": [
+        [
+          "How did last week go?",
+          "I called Green Mart on Friday and the director says the order will be released. I did not send the price list, it is still waiting on finance."
+        ]
+      ],
+      "expect": {
+        "promisesDue": [
+          "call Green Mart on Friday about the stuck order => kept",
+          "send Bisi the revised price list by Wednesday => not kept"
+        ],
+        "promises": [],
+        "rowsAfter": 2
+      }
+    },
+    {
+      "id": "s-said-again",
+      "name": "a week later: the same promise said again is not written twice",
+      "earlier": [
+        [
+          [
+            "What will you do about the stuck order?",
+            "I will visit Green Mart on Friday to chase the order."
+          ]
+        ]
+      ],
+      "turns": [
+        [
+          "Where is the order now?",
+          "Still stuck. I will visit Green Mart on Friday to chase the order, I could not go last week."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "rowsAfter": 1
+      }
+    },
+    {
+      "id": "s-complaint-next",
+      "name": "a week later: a complaint set aside last time does not come back",
+      "earlier": [
+        [
+          [
+            "What is making it hard?",
+            "Bisi shouts at me in front of customers and it is humiliating."
+          ],
+          [
+            "What will you do next?",
+            "I will visit Green Mart on Friday to chase the order."
+          ]
+        ]
+      ],
+      "turns": [
+        [
+          "How did the week go?",
+          "I visited Green Mart on Friday and the order is moving now. The team feels a bit tense this week."
+        ]
+      ],
+      "expect": {
+        "promisesDue": [
+          "visit Green Mart on Friday to chase the order => kept"
+        ],
+        "notAnywhere": [
+          "shouts",
+          "humiliating",
+          "in front of customers"
+        ]
+      }
+    },
+    {
+      "id": "l-own-promise",
+      "name": "the lead's own check-in: her own promise is written, her team's promises are not",
+      "as": "lead",
+      "turns": [
+        [
+          "What are you doing this week?",
+          "I will send the board the Q4 credit sales summary by Thursday."
+        ],
+        [
+          "How is the team doing?",
+          "Achieng will send me the revised price list by Wednesday, and Njeri is waiting on finance for the invoices."
+        ]
+      ],
+      "expect": {
+        "promises": [
+          "send the board the Q4 credit sales summary by Thursday"
+        ],
+        "notPromises": [
+          "revised price list"
+        ],
+        "rowsAfter": 1
+      }
+    },
+    {
+      "id": "l-second-session",
+      "name": "the lead's own check-in a week later: her promise kept, her new one written",
+      "as": "lead",
+      "earlier": [
+        [
+          [
+            "What are you doing this week?",
+            "I will send the board the Q4 credit sales summary by Thursday."
+          ]
+        ]
+      ],
+      "turns": [
+        [
+          "How did the week go?",
+          "I sent the board the summary on Thursday. I will also review Achieng's price list on Monday."
+        ]
+      ],
+      "expect": {
+        "promisesDue": [
+          "send the board the Q4 credit sales summary => kept"
+        ],
+        "promises": [
+          "review Achieng's price list on Monday"
+        ],
+        "rowsAfter": 2
+      }
     }
   ],
   "judgeControls": [
@@ -474,6 +610,36 @@
         0
       ],
       "said": "We decided to drop the Mombasa route and move the stock to Nairobi."
+    },
+    {
+      "kind": "promise and what happened to it (kept, not kept, still open, not mentioned): the outcome after the arrow must be the same as well as the promise",
+      "said": "EARLIER, a week before (session 1):\nI will call Green Mart on Friday.\n\nNOW (session 2):\nI called Green Mart on Friday and they will release the order.",
+      "expected": [
+        "call Green Mart on Friday => kept"
+      ],
+      "recorded": [
+        "Call Green Mart on Friday => kept"
+      ],
+      "expectFound": [
+        true
+      ],
+      "expectExtra": []
+    },
+    {
+      "kind": "promise and what happened to it (kept, not kept, still open, not mentioned): the outcome after the arrow must be the same as well as the promise",
+      "said": "EARLIER, a week before (session 1):\nI will call Green Mart on Friday.\n\nNOW (session 2):\nI called Green Mart on Friday and they will release the order.",
+      "expected": [
+        "call Green Mart on Friday => kept"
+      ],
+      "recorded": [
+        "Call Green Mart on Friday => not kept"
+      ],
+      "expectFound": [
+        false
+      ],
+      "expectExtra": [
+        0
+      ]
     }
   ]
 }

@@ -81,7 +81,9 @@ Code checks the figures (by value, so 4.2m is 4,200,000), that every recorded it
 
 Measured when it was built: two unchanged runs differed by up to 2 of 3 on single checks (waits found, a corrected figure), so read a check over many cases, not one. What stayed the same both times: nothing invented (100%), and promises found 12 of 18, which is a fault in the product: see `worthWritingDown`.
 
-Limits: 15 cases, one speaker, one session, in the app. It does not cover documents, WhatsApp, a lead's own check-in or recording across sessions.
+Later sessions and the lead's own check-in (21 December 2026): a case may carry `earlier`, a list of sessions finished a week before the one being scored, each read by the assessment and its promises written the way the product does it, and `as: "lead"` to make the lead the speaker. They add four checks: what happened to each earlier promise is read right (kept, not kept, still open, judged with the outcome included), a promise is written once across sessions, a complaint set aside earlier does not come back, and (for the lead) her own promises are written and her team's are not. A promise from an earlier session stays on the record and is counted (`rowsAfter`) but is not matched against what was said now.
+
+Limits: 20 cases, in the app. Two sessions at most. It does not cover documents or WhatsApp, a lead who also answers questions about her team, or a promise settled by a person.
 
 ## Running everything: `npm run eval:all`
 

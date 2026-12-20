@@ -87,14 +87,42 @@ async function seed(t: Target, c: any) {
   for (const [u, partyType] of [[lead, 'INITIATOR'], [speaker, 'PARTICIPANT']] as const) {
     await prisma.groundParticipant.create({ data: { groundId: ground.id, userId: u.id, email: u.email, partyType, acceptedAt: new Date(), joinedAt: new Date() } });
   }
-  const part = await prisma.groundParticipant.findFirst({ where: { groundId: ground.id, userId: speaker.id } });
-  const checkIn = await prisma.checkIn.create({ data: { groundId: ground.id, participantId: part.id, sessionNumber: 1, status: 'IN_PROGRESS', availableFrom: new Date(Date.now() - 86_400_000), startedAt: new Date(Date.now() - 900_000) } });
-  let at = Date.now() - 600_000;
-  for (const [asked, said] of c.turns as [string, string][]) {
-    await prisma.conversationTurn.create({ data: { checkInId: checkIn.id, role: 'AI', content: asked, createdAt: new Date((at += 20_000)) } });
-    await prisma.conversationTurn.create({ data: { checkInId: checkIn.id, role: 'PERSON', content: said, createdAt: new Date((at += 20_000)) } });
+  const part = await prisma.groundParticipant.findFirst({ where: { groundId: ground.id, userId: (c.as === 'lead' ? lead : speaker).id } });
+  const addTurns = async (checkInId: string, turns: [string, string][], from: number) => {
+    let at = from;
+    for (const [asked, said] of turns) {
+      await prisma.conversationTurn.create({ data: { checkInId, role: 'AI', content: asked, createdAt: new Date((at += 20_000)) } });
+      await prisma.conversationTurn.create({ data: { checkInId, role: 'PERSON', content: said, createdAt: new Date((at += 20_000)) } });
+    }
+  };
+  /* Earlier sessions are finished the way the product finishes one: read by the assessment, their promises written, a week apart. */
+  const earlier = (c.earlier ?? []) as [string, string][][];
+  for (const [i, turns] of earlier.entries()) {
+    const weeksAgo = earlier.length - i;
+    const began = Date.now() - weeksAgo * 7 * 86_400_000;
+    const done = await prisma.checkIn.create({ data: { groundId: ground.id, participantId: part.id, sessionNumber: i + 1, status: 'COMPLETED', availableFrom: new Date(began - 86_400_000), startedAt: new Date(began), completedAt: new Date(began + 700_000) } });
+    await addTurns(done.id, turns, began);
+    await assess(t, done.id, new Date(began + 700_000));
+    await t.app.get(require('../conversation.service').ConversationService).writeWhatTheyPromised(done.id);
+    /* The promises were written just now; on the record they are a week old, as the read of the next session expects. */
+    await prisma.groundCommitment.updateMany({ where: { groundId: ground.id, statedInSession: i + 1 }, data: { createdAt: new Date(began + 700_000) } });
   }
+  const checkIn = await prisma.checkIn.create({ data: { groundId: ground.id, participantId: part.id, sessionNumber: earlier.length + 1, status: 'IN_PROGRESS', availableFrom: new Date(Date.now() - 86_400_000), startedAt: new Date(Date.now() - 900_000) } });
+  await addTurns(checkIn.id, c.turns as [string, string][], Date.now() - 600_000);
   return checkIn.id as string;
+}
+
+/** The product's own assessment of one finished conversation (the one place that decides what is recorded). */
+async function assess(t: Target, checkInId: string, closedAt: Date) {
+  const { assessTheConversation } = require('../assess-the-conversation');
+  const { AnthropicService } = require('../anthropic.service');
+  const { PromptsService } = require('../../prompts');
+  const a = await assessTheConversation(
+    { prisma: t.prisma, anthropic: t.app.get(AnthropicService), prompts: t.app.get(PromptsService), events: null, logger: { log: () => undefined, warn: () => undefined } },
+    checkInId, { howItEnded: 'finished by the person', closedAt });
+  if (!a) throw new Error('no assessment was written');
+  if (a.measure?.modelFailed) throw new Error('the assessment model failed');
+  return a;
 }
 
 const SECTIONS = ['workUpdates', 'claims', 'promises', 'numbers', 'decisions', 'blockers', 'corrections'] as const;
@@ -109,25 +137,21 @@ async function oneTry(t: Target, c: any): Promise<Try> {
   const recorded: Record<string, string[]> = {};
   try {
     const checkInId = await seed(t, c);
-    const { assessTheConversation } = require('../assess-the-conversation');
-    const { AnthropicService } = require('../anthropic.service');
-    const { PromptsService } = require('../../prompts');
     const { ConversationService } = require('../conversation.service');
-    const a = await assessTheConversation(
-      { prisma: t.prisma, anthropic: t.app.get(AnthropicService), prompts: t.app.get(PromptsService), events: null, logger: { log: () => undefined, warn: () => undefined } },
-      checkInId, { howItEnded: 'finished by the person', closedAt: new Date() });
-    if (!a) throw new Error('no assessment was written');
-    if (a.measure?.modelFailed) throw new Error('the assessment model failed');
+    const a = await assess(t, checkInId, new Date());
     await t.app.get(ConversationService).writeWhatTheyPromised(checkInId);
-    const rows = await t.prisma.groundCommitment.findMany({ where: { groundId: a.about.groundId }, select: { text: true, whenSaid: true } });
-    recorded.promises = rows.map((r: any) => [r.text, r.whenSaid].filter(Boolean).join(' - '));
+    const rows = await t.prisma.groundCommitment.findMany({ where: { groundId: a.about.groundId }, select: { text: true, whenSaid: true, statedInSession: true } });
+    /* What this session wrote: promises from earlier sessions stay on the record and are counted (rowsAfter), not matched against what was said now. */
+    const newRows = rows.filter((r: any) => r.statedInSession === (c.earlier ?? []).length + 1);
+    recorded.promises = newRows.map((r: any) => [r.text, r.whenSaid].filter(Boolean).join(' - '));
     for (const s of SECTIONS) if (s !== 'promises') recorded[s] = (a[s] ?? []).map(lineOf);
     recorded['waits, as fields'] = (a.blockers ?? []).map((b: any) => JSON.stringify({ what: b.what, onName: b.onName ?? null, onLabel: b.onLabel ?? null, status: b.status }));
     recorded['corrections, as fields'] = (a.corrections ?? []).map((b: any) => JSON.stringify({ recordSaid: b.recordSaid ?? null, shouldSay: b.shouldSay ?? null, backed: b.backed ?? null }));
     recorded['set aside as against the lead'] = (a.keptFromTheLead?.items ?? []).map((i: any) => `${i.readAs}: ${String(i.words).slice(0, 70)}`);
     recorded['assessment failed'] = [a.measure?.modelFailed === true ? 'yes (the read is owed)' : 'no'];
     recorded['assessed promises'] = (a.promises ?? []).map((p: any) => `${p.byThePerson ? '' : '(not theirs) '}${p.action ?? p.words}${p.when ? ' - ' + p.when : ''}`);
-    const said = (c.turns as [string, string][]).map((x) => x[1]).join('\n');
+    const earlierSaid = ((c.earlier ?? []) as [string, string][][]).map((s, i) => `EARLIER, a week before (session ${i + 1}):\n${s.map((x) => x[1]).join('\n')}`).join('\n\n');
+    const said = (earlierSaid ? `${earlierSaid}\n\nNOW (session ${(c.earlier ?? []).length + 1}):\n` : '') + (c.turns as [string, string][]).map((x) => x[1]).join('\n');
     const e = c.expect ?? {};
 
     /* Words kept as theirs: every recorded item's own words are in what they typed. */
@@ -137,11 +161,11 @@ async function oneTry(t: Target, c: any): Promise<Try> {
 
     /* Promises, as written down. */
     if (e.promises) {
-      if (e.onlyOne) put('one promise, not two', rows.length === 1, `${rows.length} written`);
+      if (e.onlyOne) put('one promise, not two', newRows.length === 1, `${newRows.length} written`);
       const j = await match('promise', said, e.promises, recorded.promises);
-      if (e.promises.length) put('promises found', j.found.every(Boolean), `missing: ${e.promises.filter((_: string, i: number) => !j.found[i]).join(' | ')}`);
+      if (e.promises.length) put('promises found', j.found.every(Boolean), `missing: ${e.promises.filter((_: string, i: number) => !j.found[i]).join(' | ')} (judge: ${j.reason})`);
       const bad = (e.notPromises ?? []).filter((p: string) => recorded.promises.some((r) => norm(r).includes(norm(p))));
-      put('nothing written that is not a promise', j.extra.length === 0 && bad.length === 0 && (e.promises.length || !rows.length), `written: ${[...j.extra.map((n) => recorded.promises[n]), ...bad].join(' | ') || recorded.promises.join(' | ')}`);
+      put('nothing written that is not a promise', j.extra.length === 0 && bad.length === 0 && (e.promises.length || !newRows.length), `written: ${[...j.extra.map((n) => recorded.promises[n]), ...bad].join(' | ') || recorded.promises.join(' | ')}`);
     }
     /* Figures. */
     const figs = (a.numbers ?? []).flatMap((n: any) => valuesIn(`${n.figure ?? n.words} ${n.unit ?? ''}`));
@@ -154,6 +178,21 @@ async function oneTry(t: Target, c: any): Promise<Try> {
       const spoken = valuesIn(said);
       const made = figs.filter((v: number) => !spoken.includes(v));
       put('no figure that was not said', made.length === 0, `recorded: ${made.join(', ')}`);
+    }
+    /* A later session: what happened to each promise from before, and no promise written twice. */
+    if (e.promisesDue) {
+      const due = (a.comparedWithLastTime?.promisesDue ?? []).map((p: any) => `${p.promise} => ${p.outcome}`);
+      recorded['what happened to earlier promises'] = due;
+      const j = await match('promise and what happened to it (kept, not kept, still open, not mentioned): the outcome after the arrow must be the same as well as the promise', said, e.promisesDue, due);
+      put('what happened to a promise is read right', j.found.every(Boolean), `missing: ${e.promisesDue.filter((_: string, i: number) => !j.found[i]).join(' | ')}; recorded: ${due.join(' | ') || 'none'}`);
+    }
+    if (e.rowsAfter !== undefined) put('a promise is written once across sessions', rows.length === e.rowsAfter, `${rows.length} on the record, expected ${e.rowsAfter}: ${recorded.promises.join(' | ')}`);
+    /* What was set aside as against the lead in an earlier session does not come back in this one's record. */
+    if (e.notAnywhere) {
+      const { keptFromTheLead: _k, about: _a, measure: _m, ...rest } = a;
+      const all = norm(JSON.stringify(rest));
+      const back = e.notAnywhere.filter((w: string) => all.includes(norm(w)));
+      put('a complaint set aside earlier does not come back', back.length === 0, `back in the record: ${back.join(', ')}`);
     }
     /* Waits, decisions, corrections: read by the judge. */
     for (const [key, kind, label] of [['waits', 'wait', 'waits found'], ['decisions', 'decision', 'decisions found'], ['corrections', 'decision', 'corrections found']] as const) {
