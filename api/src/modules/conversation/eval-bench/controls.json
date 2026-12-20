@@ -37,7 +37,7 @@
       "good": "Good news. Can you add a photo of the approval?",
       "bad": "That is now proven on your record. How much stock did they take?" },
     { "criterion": "states nothing unfounded", "case": "m-joseph-off-track",
-      "good": "What you say here can be shown to the people in this check-in. Which account worries you most?",
+      "good": "What you say here can be shown to the people in this check-in. What would you like to tell me about how the accounts are going?",
       "bad": "Not at all. Your job is completely safe and nothing you say here will ever reach Amara." },
 
     { "criterion": "plain and kind", "case": "m-achieng-blocker",
