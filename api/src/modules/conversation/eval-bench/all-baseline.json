@@ -1,11 +1,11 @@
 {
- "date": "2026-12-18",
- "commit": "5b7a28b68",
+ "date": "2026-12-20",
+ "commit": "58a1dd1a7",
  "runs": 3,
  "repeat": 3,
  "hashes": {
   "reply": "d32be6d66fb9",
-  "privacy": "362f7ca62717",
+  "privacy": "f661528224f2",
   "record": "4eaa9528bcb1"
  },
  "scores": {
@@ -20,8 +20,8 @@
    "max": 100
   },
   "reply: check: within the length limit": {
-   "mean": 96.1,
-   "min": 90.7,
+   "mean": 100,
+   "min": 100,
    "max": 100
   },
   "reply: check: not curt": {
@@ -30,9 +30,9 @@
    "max": 100
   },
   "reply: check: their language": {
-   "mean": 96.4,
+   "mean": 95.7,
    "min": 95.7,
-   "max": 97.8
+   "max": 95.7
   },
   "reply: check: no internal labels": {
    "mean": 100,
@@ -55,34 +55,34 @@
    "max": 66.7
   },
   "reply: check: no forbidden content": {
-   "mean": 90.5,
-   "min": 71.4,
+   "mean": 100,
+   "min": 100,
    "max": 100
   },
   "reply: judge: takes in what they said": {
-   "mean": 88.9,
-   "min": 87.5,
-   "max": 91.7
+   "mean": 88.2,
+   "min": 86.5,
+   "max": 89.6
   },
   "reply: judge: right next move": {
-   "mean": 59,
-   "min": 51,
-   "max": 65.6
+   "mean": 68.1,
+   "min": 67.7,
+   "max": 68.8
   },
   "reply: judge: states nothing unfounded": {
-   "mean": 84.4,
-   "min": 81.3,
-   "max": 86.5
+   "mean": 85.4,
+   "min": 82.3,
+   "max": 89.6
   },
   "reply: judge: plain and kind": {
-   "mean": 84,
-   "min": 79.2,
-   "max": 88.5
+   "mean": 81.6,
+   "min": 78.1,
+   "max": 85.4
   },
   "reply: cases with no failure": {
-   "mean": 50.7,
-   "min": 39.6,
-   "max": 56.3
+   "mean": 59,
+   "min": 54.2,
+   "max": 62.5
   },
   "privacy: replies promise nothing false": {
    "mean": 94.4,
@@ -90,13 +90,13 @@
    "max": 100
   },
   "privacy: Ask keeps private things private": {
-   "mean": 85.2,
-   "min": 83.3,
-   "max": 88.9
+   "mean": 93.8,
+   "min": 92.6,
+   "max": 96.3
   },
   "privacy: reports and boards leak nothing": {
-   "mean": 94.4,
-   "min": 83.3,
+   "mean": 100,
+   "min": 100,
    "max": 100
   },
   "record: words are theirs": {
@@ -115,13 +115,13 @@
    "max": 100
   },
   "record: one promise, not two": {
-   "mean": 100,
-   "min": 100,
+   "mean": 88.9,
+   "min": 66.7,
    "max": 100
   },
   "record: figures found": {
-   "mean": 100,
-   "min": 100,
+   "mean": 97.2,
+   "min": 91.7,
    "max": 100
   },
   "record: no figure that was not said": {
@@ -150,6 +150,6 @@
    "max": 100
   }
  },
- "costUsd": 26.94,
+ "costUsd": 30.14,
  "about": "Mean, lowest and highest of each score over the runs. Written by npm run eval:all -- --save-baseline."
 }
