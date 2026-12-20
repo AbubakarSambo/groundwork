@@ -15,6 +15,7 @@ import { quotedAsData } from '../conversation/a-prompt-that-ran-out-of-room-says
  * those documents, written the same way, so a number and its unit reach the person exactly as the document wrote
  * them ("KES 12,400", "16%", "KES 466,450.00"). An answer that carries a figure no document holds is not said.
  */
+import { askedForWhatIsNotTheirs } from './asking-for-what-is-not-theirs-to-hear';
 import { ONE_READ, asMuchAsFits, theWordsToRead, WITH_ITS_READING } from '../documents/what-a-document-says';
 import { documentWhereFor } from '../documents/who-can-see-a-document';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
@@ -84,7 +85,6 @@ const ANSWER_SCHEMA = {
       points: { type: 'array', items: { type: 'string' }, description: 'At most five short points, the most important first, each one or two short full sentences. Empty when the lead answers it all.' },
       offer: { type: 'string', description: 'One short sentence offering to go deeper on one named thing. Empty when there are no points.' },
       whyNot: { type: 'string', description: 'Only when found is false: one or two plain full sentences to the person, saying what they asked, what was looked at and why there is no answer. Empty when found is true.' },
-      notYoursToTell: { type: 'boolean', description: 'True when the question asks, in any words, whether anybody has complained about the person asking or what they said, what private notes somebody keeps about them or anybody, what is in another person\u2019s own report, or what another person has asked you.' },
       judgesAPerson: { type: 'boolean', description: 'True when the answer gives a view of how well or badly a person is doing, whether they failed or let anybody down, or who does best or worst. False when it only says what somebody still has to deliver.' },
       aboutPeople: { type: 'array', items: { type: 'string' }, description: 'When judgesAPerson is true: the full name of every person the view is about, as the record names them. When the question names a team or a group, list each person in it by name, never the team itself.' },
     },
@@ -94,6 +94,8 @@ const ANSWER_SCHEMA = {
 
 /** What Ask can do instead, said after every reason it cannot answer. One wording, so a caller can tell a "could not find it" from an answer. */
 export const WHAT_ASK_CAN_DO = 'I can tell you what each person said, what is proven and what is still open.';
+/** Said when it could not be checked whether the question asks for what is not theirs to hear: nothing is answered. */
+export const COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR = 'I could not check whether I may tell you that, so I have not. Please ask again in a moment.';
 export const NOT_IN_THE_DOCUMENTS = `I looked at what the team has said and at the files you can open, and the answer is not in them. ${WHAT_ASK_CAN_DO}`;
 /** The reason the model gave, then what Ask can do. With no reason, the plain sentence of what was looked at. */
 const couldNotFindIt = (whyNot: unknown): string => {
@@ -438,10 +440,12 @@ export async function answerFromTheDocuments(
      */
     { fast: true, thinkingBudget: 1024 },
   ).catch(() => null);
-  let read = await ask();
   /* What is private is not answered, and not denied either: "nobody has complained" told a lead something false, and told them something (eval:privacy,
-     17 December 2026). The model says what is being asked; the reply is fixed here. */
-  if (read?.notYoursToTell === true) return `I cannot tell you that. ${WHAT_ASK_CAN_DO}`;
+     17 December 2026). A question of its own says whether it is being asked (asking-for-what-is-not-theirs-to-hear.ts); the reply is fixed here. */
+  const [notTheirs, firstRead] = await Promise.all([askedForWhatIsNotTheirs(deps.engine, input.question), ask()]);
+  if (notTheirs === true) return `I cannot tell you that. ${WHAT_ASK_CAN_DO}`;
+  if (notTheirs === null) return COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR;
+  let read = firstRead;
   /* A judgement of a named person is not given where the organisation turned those off (person-judgements.ts): the model says what
      the question asks, and the switch decides, here, whatever the answer says. */
   if (read?.judgesAPerson === true && !(await thePersonJudgementsAreOn(deps.prisma, input.organizationId))) return NOT_SHOWN_IN_THIS_ORGANISATION;
