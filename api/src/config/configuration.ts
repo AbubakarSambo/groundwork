@@ -103,6 +103,11 @@ export const geminiConfig = registerAs("gemini", () => ({
   // fast model answers them; reports, synthesis and extraction stay on `model`. Measured 10 Sep 2026
   // on the same prompt: pro 3.9-4.5s to the first word, flash 0.65s.
   conversationModel: process.env.GEMINI_CONVERSATION_MODEL || "gemini-2.5-flash",
+  // How much the 3 and 4 models think. They took the named level in place of 2.5's token budget, and
+  // on them an unset level is the family default with nothing bounding it: thinking is billed as
+  // output and does not come out of maxTokens. `low` is the floor they will serve. 2.5 ignores this
+  // and keeps its budget (see theThinking() in anthropic.service.ts).
+  thinkingLevel: process.env.GEMINI_THINKING_LEVEL || "low",
   maxTokens: parseInt(process.env.GEMINI_MAX_TOKENS || "8192", 10),
 }));
 

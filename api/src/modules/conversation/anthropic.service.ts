@@ -204,6 +204,12 @@ export function houseStyle(text: string): string {
 // budget as maxOutputTokens. Bound thinking so it cannot consume the whole
 // budget and truncate the visible answer mid-sentence (observed in real
 // transcripts, e.g. "...pipeline reviews. What" cut off cold).
+//
+// BOTH HALVES OF THAT ARE 2.5-ONLY (22 December 2026). The 3 and 4 models reject this field
+// outright - "Thinking budget is not supported for this model. Use thinking level instead." (400) -
+// and they do NOT draw reasoning from maxOutputTokens, so that ceiling bounds nothing. Every budget
+// in this file therefore goes through theThinking(), which sends the field the model's own family
+// accepts. See GEMINI_THINKING_LEVEL for the 3/4 knob.
 const THINKING_BUDGET = 2048;
 
 // Conversational turns (respond / respondStream) use a much smaller thinking budget.
@@ -421,7 +427,7 @@ export class AnthropicService implements OnApplicationBootstrap {
       const res = await this.client.models.generateContent({
         model: this.conversationModel,
         contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ok' }] }],
-        config: { maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: this.conversationThinkingBudget() } },
+        config: { maxOutputTokens: 1024, ...this.theThinking(this.conversationModel, this.conversationThinkingBudget()) },
       });
       const ok = !!res?.text;
       if (ok) this.noteSuccess();
@@ -473,13 +479,13 @@ export class AnthropicService implements OnApplicationBootstrap {
       this.client.models.generateContentStream({
         model: this.conversationModel,
         ...this.withTheFixedInstructions(systemPrompt, contents, cached),
-        config: { ...this.theSystemOrTheCache(systemPrompt, cached), maxOutputTokens: this.maxTokens, thinkingConfig: { thinkingBudget: this.conversationThinkingBudget() } },
+        config: { ...this.theSystemOrTheCache(systemPrompt, cached), maxOutputTokens: this.maxTokens, ...this.theThinking(this.conversationModel, this.conversationThinkingBudget()) },
       }).catch((err: any) => {
         /* A cache Gemini no longer has is forgotten, and this reply is asked the plain way. */
         if (!cached) throw err;
         this.fixedInstructions.forget(cached.name);
         this.logger.warn(`respondStream() with the cached instructions failed (${err?.message ?? err}); asking with them whole.`);
-        return this.client.models.generateContentStream({ model: this.conversationModel, contents, config: { systemInstruction: systemPrompt, maxOutputTokens: this.maxTokens, thinkingConfig: { thinkingBudget: this.conversationThinkingBudget() } } });
+        return this.client.models.generateContentStream({ model: this.conversationModel, contents, config: { systemInstruction: systemPrompt, maxOutputTokens: this.maxTokens, ...this.theThinking(this.conversationModel, this.conversationThinkingBudget()) } });
       }),
       OPENING_A_STREAM_WAITS,
       'Gemini respondStream() did not open',
@@ -521,6 +527,36 @@ export class AnthropicService implements OnApplicationBootstrap {
    */
   private conversationThinkingBudget(): number {
     return /flash/.test(this.conversationModel) ? 0 : CONVERSATION_THINKING_BUDGET;
+  }
+
+  /**
+   * HOW MUCH TO THINK, IN THE FIELD THIS MODEL'S FAMILY ACCEPTS (22 December 2026).
+   *
+   * 2.5 and 1.5 take a token budget. The 3 and 4 models replaced it with a named level and refuse
+   * the budget with a 400, so the field has to follow the model each request is addressed to - not
+   * the model this service was written for. `respondWithMedia` sent a budget to `this.model`, and
+   * once GEMINI_MODEL became gemini-4-neon every document read was refused by the provider.
+   *
+   * On 2.5 an unset budget is deliberate: it is pro's own moderate default, and reasoning comes out
+   * of maxOutputTokens anyway, so it is bounded either way. That is left exactly as it was. On 3/4
+   * neither holds - unset means the family's default level with nothing bounding it, which is the
+   * expensive case. Measured on gemini-4-neon over 22 December: report synthesis billed 12,000 to
+   * 18,000 thinking tokens a call against a 600 to 2,500 token answer, 92% of billed output, because
+   * thinking is billed as output and sits outside maxOutputTokens. So 3/4 always gets an explicit
+   * level. `low` is the floor the family will serve: `minimal` comes back "Thinking level is
+   * unsupported: THINKING_LEVEL_MINIMAL" and `off` is not a level at all, both checked live.
+   */
+  private theThinking(model: string, budget?: number): { thinkingConfig?: Record<string, unknown> } {
+    if (/gemini-(1\.5|2\.5)/.test(model)) {
+      return budget === undefined ? {} : { thinkingConfig: { thinkingBudget: budget } };
+    }
+
+    return { thinkingConfig: { thinkingLevel: this.thinkingLevel() } };
+  }
+
+  /** The named level the 3 and 4 models take. GEMINI_THINKING_LEVEL: minimal | low | medium | high. */
+  private thinkingLevel(): string {
+    return this.config.get<string>('gemini.thinkingLevel') || 'low';
   }
 
   /**
@@ -571,7 +607,7 @@ export class AnthropicService implements OnApplicationBootstrap {
             config: {
               ...this.theSystemOrTheCache(systemPrompt, cached),
               maxOutputTokens: this.maxTokens,
-              thinkingConfig: { thinkingBudget: this.conversationThinkingBudget() },
+              ...this.theThinking(this.conversationModel, this.conversationThinkingBudget()),
               ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
               ...(options.seed !== undefined ? { seed: options.seed } : {}),
             },
@@ -622,7 +658,7 @@ export class AnthropicService implements OnApplicationBootstrap {
                 { text: prompt },
               ],
             }],
-            config: { systemInstruction: systemPrompt, maxOutputTokens: this.maxTokens, thinkingConfig: { thinkingBudget: THINKING_BUDGET } },
+            config: { systemInstruction: systemPrompt, maxOutputTokens: this.maxTokens, ...this.theThinking(this.model, THINKING_BUDGET) },
           }),
           /* A document read is bigger than a chat turn and nobody is watching a composer for it. */
           A_BACKGROUND_CALL_WAITS,
@@ -750,7 +786,7 @@ export class AnthropicService implements OnApplicationBootstrap {
            */
           ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
           ...(options.seed !== undefined ? { seed: options.seed } : {}),
-          ...(thinkingBudget !== undefined ? { thinkingConfig: { thinkingBudget } } : {}),
+          ...this.theThinking(options.fast ? this.conversationModel : this.model, thinkingBudget),
           tools: [{ functionDeclarations: [this.convertTool(tool)] }],
           toolConfig: {
             functionCallingConfig: {
