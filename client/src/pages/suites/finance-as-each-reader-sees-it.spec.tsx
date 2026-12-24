@@ -173,12 +173,13 @@ describe('Omar, who looks after finance', () => {
     await waitFor(() => expect(financeApi.file).toHaveBeenCalledWith('xlsx'))
   })
 
-  it('reads what was paid in the last 60 days, with no buttons', async () => {
+  it('reads what was paid in the last 60 days, with nothing left to press but the row itself', async () => {
     open(OMAR, OMARS)
     const list = await screen.findByRole('list', { name: 'Paid in the last 60 days' })
     for (const t of ['Baraka Mutua', 'KES 800', 'irtime']) expect(list.textContent).toContain(t)
     expect(within(list).getByText('It was paid on 3 October.')).toBeInTheDocument()
-    expect(within(list).queryAllByRole('button')).toHaveLength(0)
+    /* The one button opens the row; there is nothing to check, save or mark paid. */
+    expect(within(list).getAllByRole('button').map(b => [b.textContent!.includes('Baraka Mutua'), b.getAttribute('aria-expanded')])).toEqual([[true, 'false']])
   })
 
   it('reads plainly when nothing waits', async () => {

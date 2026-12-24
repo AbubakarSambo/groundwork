@@ -54,7 +54,7 @@ describe('as Amina, who runs the check-in', () => {
     await screen.findByText(SCREEN.question)
     expect(screen.getAllByText(SCREEN.question)).toHaveLength(1)
     expect(screen.getAllByText(SCANNERS.question)).toHaveLength(1)
-    const needsYou = sectionUnder('What needs you in this check-in')
+    const needsYou = sectionUnder('Do these first')
     expect(within(needsYou).queryByText(SCREEN.question)).toBeNull()
     expect(within(needsYou).getByText(SCANNERS.question)).toBeTruthy()
     const stillOpen = sectionUnder('Still open')

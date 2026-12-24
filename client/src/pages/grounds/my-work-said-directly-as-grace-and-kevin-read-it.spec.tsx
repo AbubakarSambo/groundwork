@@ -35,7 +35,7 @@ const open = (served: any) => {
 describe('Kevin’s My work', () => {
   it('off: who else sees it, and the library note, as served', async () => {
     open({ ...(SERVED as any).kevin.myWork, directMorning: false })
-    expect(await screen.findByRole('heading', { name: 'Kevin’s work' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
     /* Changed 15 November 2026 (Hafsah): the served topLine is an explainer and a privacy note, so My work no longer draws it. */
     expect(screen.queryByText('What you need to do, what you’ve done, and how to get better. Grace sees this page too.')).toBeNull()
     expect(screen.getByText(LIBRARY_NOTE)).toBeTruthy()
@@ -43,7 +43,7 @@ describe('Kevin’s My work', () => {
   })
   it('on: what the page is for, his numbers, deals and to do, and no note about who sees it', async () => {
     open(asServedOn((SERVED as any).kevin.myWork))
-    expect(await screen.findByRole('heading', { name: 'Kevin’s work' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
     /* Changed 15 November 2026 (Hafsah): the served topLine is an explainer and a privacy note, so My work no longer draws it. */
     expect(screen.queryByText('What you need to do, what you’ve done, and how to get better.')).toBeNull()
     expect(screen.getByText('Kilele Hotel was won, for KES 200,000.')).toBeTruthy()

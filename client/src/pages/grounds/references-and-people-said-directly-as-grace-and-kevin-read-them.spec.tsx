@@ -36,19 +36,21 @@ beforeEach(() => { vi.clearAllMocks() })
 
 describe('References and resources, as Grace reads it', () => {
   /* Changed 21 November 2026 (Batch E, N13): "Only you see this. ... They never see them." was a privacy note on a screen, which the standards forbid. It is gone with the switch off too; who may read People is still the backend's rule. */
-  it('off: who can read it and who wrote it, and no privacy note on her notes', async () => {
+  it('off: who can read it and who wrote it, and that her notes stay out of check-ins', async () => {
     references({ ...S.grace.references, directMorning: false }, true)
     expect(await screen.findByText('Your team’s reference for this work. They can read it, except People. Only you can add to it.')).toBeTruthy()
     expect(text()).toContain('Groundwork wrote this from Grace’s words at setup.')
-    expect(text()).toContain('Your notes on each person. Their check-ins do not use them yet.')
+    /* The note under "Your notes on people" says they stay out of check-ins. */
+    expect(text()).toContain('They never come up in anybody’s check-in.')
     expect(text()).not.toMatch(/Only you see this|They never see/)
   })
-  it('on: what the page is, the purpose, how the team works and her notes on each person, with no privacy note', async () => {
+  it('on: what the page is, the purpose, how the team works and her notes on each person', async () => {
     references(asServedOn(S.grace.references), true)
     expect(await screen.findByText('Your team’s reference for this work.')).toBeTruthy()
     expect(text()).toContain('This check-in is about your sales for water dispensers in Nairobi.')
     expect(text()).toContain('Won: a signed order or a payment, with proof.')
-    expect(text()).toContain('Your notes on each person. Their check-ins do not use them yet.')
+    /* The note under "Your notes on people" says they stay out of check-ins. */
+    expect(text()).toContain('They never come up in anybody’s check-in.')
     expect(text()).not.toMatch(/Only you see this|They never see|They can read it, except People|Groundwork wrote this/)
   })
 })
@@ -57,11 +59,11 @@ describe('References and resources, as Kevin reads it', () => {
   it('on and off, his top line names who keeps it, and he never reads People either way', async () => {
     const { unmount } = references({ ...S.kevin.references, directMorning: false }, false)
     expect(await screen.findByText('Your team’s reference for this work, kept by Grace.')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'People' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /People|Your notes on people/ })).toBeNull()
     unmount()
     references(asServedOn(S.kevin.references), false)
     expect(await screen.findByText('Your team’s reference for this work, kept by Grace.')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'People' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /People|Your notes on people/ })).toBeNull()
     expect(text()).not.toMatch(/Groundwork wrote this/)
   })
 })

@@ -73,7 +73,7 @@ describe('what the person reads', () => {
   it('with the free trial on, the one shared sentence and no size question: the month is for any size (25 November 2026)', async () => {
     ;(billingApi.getPricing as any).mockResolvedValue(pricing(true))
     open()
-    expect(await screen.findByText('Every team gets its first month free, WhatsApp included, no card required.')).toBeTruthy()
+    expect(await screen.findByText('Every team gets 1 month free, WhatsApp included. No card required.')).toBeTruthy()
     expect(screen.queryByLabelText('How many people will use it?')).toBeNull()
   })
 })

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { WhatNeedsYou, TheTeamToday, HeadlineAndGap, TheOpenDeal, OpenIssues, WhatKeepsComingUp } from './ThePicturedSalesBoard'
 import { YourTeamPersonByPerson } from './YourTeamPersonByPerson'
 import { TheMatterBoard } from './TheMatterBoard'
+import { TheBoardFrame } from '../TheBoardFrame'
 import { PROJECT_ORDER } from '../release-5-orders'
 import { RELEASE_4_ORDERS } from '../release-4-orders'
 import NIGHT from '../__fixtures__/night-run-2-boards.json'
@@ -32,7 +33,7 @@ const KEVIN = '9f2e58a4-06d8-4a0a-bddc-03cd96df027c'
 describe('The team today: who is delivering (S3)', () => {
   it('Grace reads each person’s own number against their own target, and what they said, on their row', () => {
     wrap(<TheTeamToday b={grace} deals={null} today="2026-10-20" groundId="g" />)
-    const kevin = screen.getByRole('link', { name: 'Kevin' }).closest('tr') as HTMLElement
+    const kevin = screen.getByRole('link', { name: 'Kevin' }).closest('[role="listitem"]') as HTMLElement
     expect(within(kevin).getByText('49 sold, 46 with proof of payment. Kevin’s target is 30.')).toBeTruthy()
     expect(within(kevin).getByText('Kevin Omondi has checked in, and has been waiting on Paul for a reply to their calls since 14 October.')).toBeTruthy()
     /* The reason said short is gone where the sentence is there. */
@@ -114,7 +115,8 @@ describe('The matter board (M4, M5)', () => {
     const b = { workRecords: [{ section: 'Work plan', rows: [{ id: 'w1' }] }], whereThisIsHeading: { heading: 'Where this is heading', outcomes: [], outcomesSays: 'No outcome is clear yet.', signals: [], signalsSays: 'No signal yet.', whatWouldSettleIt: [], whatWouldSettleItSays: 'Nothing on record yet.', whoDecides: 'You decide.' } }
     /* What she needs to decide is Today's share for the check-in (R7-4, reviewer finding 7), built by the server's own code from its decision. */
     const share = todaysShareOfABoard({ decisions: [{ question: m.decide.rows[0].question, why: m.decide.rows[0].why, action: m.decide.rows[0].action }] }, 'g')
-    wrap(<TheMatterBoard board={m} b={b} share={share} renderActions={(a: any) => <button>{a.label}</button>} onRecordTheDecision={() => undefined} />)
+    /* In the board's own frame, which says "Where this is heading" as "What should you do next?". */
+    wrap(<TheBoardFrame title="The board" tabs={[{ key: 'board', label: 'Board' }]}><TheMatterBoard board={m} b={b} share={share} renderActions={(a: any) => <button>{a.label}</button>} onRecordTheDecision={() => undefined} /></TheBoardFrame>)
     expect(screen.getByText('Brian is waiting on you for guidance on the double-billing claim.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reply in your check-in' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'What should you do next?' })).toBeTruthy()

@@ -84,10 +84,10 @@ describe('no grades on the shared page', () => {
       join(__dirname, '..', '..', 'components', 'gw', 'WhatYourRecordCanSupport.tsx'),
       'utf8',
     )
-    expect(AT_THE_TOP).toContain('Where what you have shared stands')
+    expect(AT_THE_TOP).toContain('How clear your check-ins have been')
     /* And the read itself, which is the point: how specific each session was, in bars a person can
        act on because the sentence under them names what fills one. */
-    expect(AT_THE_TOP).toContain('How specific each check-in was')
+    expect(AT_THE_TOP).toContain('A taller bar means a clearer check-in')
     /* And the actionable half - the one thing that would make the next session land harder - is "Your focus this week" on the
        person's own My work, beside the "Check-in quality" row (the five-things list that said it a third time went, Hafsah,
        24 November 2026). */

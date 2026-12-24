@@ -61,13 +61,15 @@ describe('Wairimu reads the goal she changed at the top of her own board', { tim
     expect(text.split(CHANGED).length - 1).toBe(1)
   })
 
-  it('with the design switch off: the same goal and the same sentence, above the bar and the deals', () => {
+  it('with the design switch off: the same goal and the same sentence, above the deals', () => {
     const b = withTheChange(asWairimuWithItsKind)
     const deals = { section: 'Deal grid', rows: [{ id: 'd1', kind: 'deal', name: 'Kilimani Fresh', group: 'possible', owner: 'Amani' }] }
     const { container } = render(<MemoryRouter><HeadlineAndGap b={b} deals={deals} groups={{ possible: deals.rows }} /></MemoryRouter>)
     const text = container.textContent ?? ''
     expect(text).toContain(`What the team is aiming for${GOAL}.${CHANGED}`)
-    expect(text.indexOf(CHANGED)).toBeLessThan(text.indexOf('likely'))
+    /* Then the open deals, by how they stand. */
+    expect(text).toContain('1 in progress')
+    expect(text.indexOf(CHANGED)).toBeLessThan(text.indexOf('1 in progress'))
     expect(text.split(CHANGED).length - 1).toBe(1)
   })
 

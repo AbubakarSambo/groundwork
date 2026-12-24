@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReferencesAndResourcesPage } from './ReferencesAndResources'
@@ -49,7 +49,11 @@ describe('Wanjiru, the partner', () => {
     expect(screen.getByText('Fee schedule 2026.pdf')).toBeTruthy()
     expect(screen.getByText('Fee note FN-004')).toBeTruthy()
     expect(screen.getByText('Fee note FN-007')).toBeTruthy()
-    const kinds = screen.getByRole('combobox', { name: 'Kind of evidence' })
+    /* The filters show once there is more proof than can be read at a glance (more than five). */
+    expect(screen.queryByRole('combobox', { name: 'Kind of evidence' })).toBeNull()
+    cleanup()
+    renderAs({ ...S.wanjiru, evidence: { ...S.wanjiru.evidence, total: 6 } }, true)
+    const kinds = await screen.findByRole('combobox', { name: 'Kind of evidence' })
     expect(within(kinds).getAllByRole('option').map((o) => o.textContent)).toEqual(['All', 'Court filings', 'Payments', 'Client letters', 'Other documents'])
   })
 })

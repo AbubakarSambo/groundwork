@@ -5,7 +5,7 @@
  * board (sales-org-as-lead.html) in its order and words, with its empty parts said in a sentence; with it off, none of it is drawn.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from '../BoardPage'
@@ -49,6 +49,9 @@ const at = (text: string, words: string) => {
   return i
 }
 
+/** The board's headings, as they stand on it. */
+const headings = (container: HTMLElement) => [...container.querySelectorAll('.nl-board-body h2, .nl-board-body summary .ds-text-section')].map((h) => h.textContent ?? '')
+
 describe('a sales organisation\'s goals ported from the prototype, as Mira reads it', { timeout: 60000 }, () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -56,6 +59,8 @@ describe('a sales organisation\'s goals ported from the prototype, as Mira reads
     const { container } = renderIt(false)
     await screen.findAllByText(/Sales organisation/, undefined, { timeout: 30000 })
     expect(container.querySelector('.gw-proto')).toBeNull()
+    /* What only the board with the switch off has: the port keeps each person's record on their own page. */
+    expect(await screen.findByRole('heading', { name: 'Each person, in detail' })).toBeTruthy()
   })
 
   it('with it on, she reads the prototype\'s parts in its order and words, and nobody is called by half a sentence', async () => {
@@ -65,16 +70,23 @@ describe('a sales organisation\'s goals ported from the prototype, as Mira reads
     /* Changed 24 November 2026: rebuilt on the design system inside the board's frame. Riverbank has no target, no stage, no team and
        nothing that keeps coming up yet, so those parts are not drawn (rule 10); the sentences that explained the screen are gone (rule 6);
        the one Ask is the header's. Every section that has something is still there, in salesorg.txt's order and words. */
-    const order = ['Sales', 'Your team', 'Who checked in', 'Blockers',
-      'Each person’s own, the team’s once shared, and a weekly one', 'Your own report', 'Only you see it', 'This week', 'Patterns, once they’ve held for two weeks',
+    /* "Who checked in" is under each name in Your team now. */
+    const parts = ['Do these first', 'Sales', 'Your team', 'What’s stuck', 'Reports', 'What should you do next?']
+    expect(headings(container).filter((h) => parts.includes(h))).toEqual(parts)
+    expect(screen.queryByRole('heading', { name: 'Each person, in detail' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Who checked in' })).toBeNull()
+    const order = ['Each person’s own, the team’s once shared, and a weekly one', 'Your own report', 'Only you see it', 'This week', 'Patterns, once they’ve held for two weeks',
       'What should you do next?', 'Carry on as you are']
     for (let i = 1; i < order.length; i++) expect(at(text, order[i - 1]), `${order[i - 1]} before ${order[i]}`).toBeLessThan(at(text, order[i]))
-    expect(text).toContain('No sales are on record yet.')
-    for (const empty of ['Targets', 'Reported vs criteria met', 'By team', 'Over time']) expect(text).not.toContain(empty)
+    expect(text).toContain('No sales yet.')
+    for (const empty of ['Targets', 'Reported vs criteria met', 'How far the work has got', 'By team', 'Over time']) expect(text).not.toContain(empty)
     expect(container.querySelector('.askdock')).toBeNull()
     /* Never the prototype's example numbers or people. */
     expect(text).not.toMatch(/Kamau|Gikomba|KES 8 million|87 of the 100/)
-    const team = [...container.querySelectorAll('th[scope="row"]')].map((x) => x.textContent)
+    const rows = within(screen.getByRole('list', { name: 'Your team' })).getAllByRole('listitem')
+    const team = rows.map((r) => r.querySelector('.nl-person-top a, .nl-person-top b')?.textContent)
+    expect(team).toEqual(['One colleague', 'Dov', 'Pia', 'Another colleague'])
+    for (const r of rows) expect(within(r).getByRole('img', { name: /^Checked in \d of the last 4$/ })).toBeTruthy()
     expect(team).not.toContain('One')
     expect(team).not.toContain('Another')
   })

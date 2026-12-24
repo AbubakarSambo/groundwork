@@ -35,8 +35,9 @@ const B = {
   ],
   leadActions: [], decisions: [], workRecords: [],
 }
-const text = (node: React.ReactNode) => {
+const text = (node: React.ReactNode, onlyWhatIsInView = false) => {
   const { container } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
+  if (onlyWhatIsInView) container.querySelectorAll('details:not([open])').forEach((d) => d.remove())
   return (container.textContent ?? '').replace(/\s+/g, ' ')
 }
 const props = { runsIt: true, groundId: 'g-deals', sessionRows: [], renderActions: () => null, overTime: null, recommendations: [], onAnswerRecommendation: () => undefined, recommendationBusy: false, onRecordTheDecision: () => undefined, navigate: () => undefined }
@@ -47,9 +48,9 @@ describe('Akinyi’s first board, the first screen', () => {
     ['a situation’s sales board', <ThePicturedBoard key="p" b={B} order={['headline', 'needsYou', 'accounts', 'knownBelievedUnknown', 'closing', 'teamToday']} {...props as any} />],
   ] as const) {
     it(`opens on the target, then where people differ, then what nobody knows yet (${name})`, () => {
-      const t = text(node)
+      const t = text(node), inView = text(node, true)
       const at = (s: string) => { const i = t.indexOf(s); expect(i, s).toBeGreaterThanOrEqual(0); return i }
-      const q = at('Will we reach 25 sales by 31 December?')
+      const q = at('25 sales by 31 December')
       const a = at('Not known yet. Nobody has given the quarter’s number. Jane and John named 3 deals today; they are on the board below.')
       const differ = at('What each person said')
       at('“Westgate is waiting on a quote.”')
@@ -57,6 +58,8 @@ describe('Akinyi’s first board, the first screen', () => {
       const unknown = at('What’s known, believed and unknown')
       at('Westgate wants the quote by Friday. (Jane said it)')
       expect(q < a && a < differ && differ < unknown).toBe(true)
+      /* The board's own answer is in view, not folded away under a figure that says otherwise: nobody knows yet is not "none yet". */
+      expect(inView).toContain('Not known yet. Nobody has given the quarter’s number.')
       /* Her own setup words are not on the first screen ahead of these. */
       const assumes = t.indexOf('Every rep closes two a month.')
       if (assumes >= 0) expect(assumes).toBeGreaterThan(unknown)

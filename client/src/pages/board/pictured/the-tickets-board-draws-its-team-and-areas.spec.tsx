@@ -9,7 +9,7 @@ vi.mock('@/api/check-in-links', () => ({ checkInLinksApi: { get: vi.fn(async () 
 
 /**
  * THE TICKETS FAMILY, THE TEAM TODAY, EACH AREA AND THE HEAT TABLE (support.jpg, ops.jpg, eng.jpg), as the lead reads them. A person's
- * own records are counted beside their line; an area card shows only the figures its records say; incidents are counted by site and
+ * own records are counted under their line; an area row shows only the figures its records say; incidents are counted by site and
  * type only where some incident says both.
  */
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
@@ -28,27 +28,22 @@ const board = (rows: any[], kindOfWork = 'distribution operations', extra: any =
   ...extra,
 })
 
-describe('each site is a card', () => {
+describe('each site is a row', () => {
   const byArea = { state: 'filled', heading: 'By site', areas: [
     { area: 'Mombasa', records: 2, says: 'Mombasa has 2 incidents on record.', recordIds: ['i1', 'i2'] },
     { area: 'Kisumu', records: 2, says: 'Kisumu has 2 incidents on record.', recordIds: ['i3', 'i4'] },
   ] }
-  it('shows the count on record, each figure only as said, "Not said yet" otherwise, and the people in it', () => {
+  it('shows the count, each figure only as said, nothing for one nobody said, and the people in it', () => {
     wrap(<ThePicturedBoard {...common} order={['byTeam']} b={board(incidents, 'distribution operations', { byArea })} />)
     expect(screen.getByRole('heading', { name: 'By site' })).toBeTruthy()
-    const mombasa = screen.getByRole('heading', { name: 'Mombasa' }).closest('.pb-card') as HTMLElement
-    expect(mombasa.textContent).toContain('2incidents')
-    expect(mombasa.textContent).toContain('94.1%')
-    expect(mombasa.textContent).toContain('Downtime')
-    expect(mombasa.textContent).toContain('Not said yet')
-    expect(mombasa.textContent).toContain('Fatuma')
-    const bar = within(mombasa).getByRole('img', { name: 'On time, 94.1 of 100, said and not shown by a document' })
-    /* A figure somebody said is drawn as the ring of the stage bar (the track form's ring could not be seen in a table cell), so the ring is the bar's own width. */
-    expect((bar.querySelector('.pb-out') as HTMLElement).style.width).toBe('94.1%')
-    expect(bar.querySelector('.pb-in')).toBeNull()
-    const kisumu = screen.getByRole('heading', { name: 'Kisumu' }).closest('.pb-card') as HTMLElement
-    expect(kisumu.querySelector('[role=img]')).toBeNull()
-    expect(kisumu.textContent).not.toContain('94.1%')
+    const [mombasa, kisumu] = within(screen.getByRole('list', { name: 'By site' })).getAllByRole('listitem').map((x) => x.textContent ?? '')
+    expect(mombasa).toContain('Mombasa')
+    expect(mombasa).toMatch(/2 incidents$/)
+    expect(mombasa).toContain('On time 94.1%')
+    expect(mombasa).not.toContain('Downtime')
+    expect(mombasa).toContain('Fatuma')
+    expect(kisumu).toContain('Kisumu')
+    expect(kisumu).not.toContain('On time')
   })
 })
 
@@ -70,14 +65,13 @@ describe('the team today', () => {
     eachPersonToday: [{ participantId: 'p1', who: 'Fatuma Said', line: 'Waiting on a supplier', checkedInToday: true }, { participantId: 'p3', who: 'Njeri Kamau', line: 'Started this week', checkedInToday: true }],
     eachPerson: [], checkInGrid: { sessions: [1, 2], rows: [{ participantId: 'p1', cells: { 1: 'done', 2: 'done' } }, { participantId: 'p3', cells: { 1: 'done', 2: 'done' } }] }, patterns: [],
   })
-  it('counts each person\'s own incidents beside their line, with how many a document backs, and says when there are none', () => {
+  it('counts each person\'s own incidents under their line, with how many have proof, and counts none for somebody with none', () => {
     wrap(<ThePicturedBoard {...common} order={['teamToday']} b={b} />)
-    const rows = within(screen.getByRole('table')).getAllByRole('row')
-    expect(screen.getByRole('columnheader', { name: 'Their incidents on record' })).toBeTruthy()
-    expect(rows[1].textContent).toContain('2 incidents')
-    const bar = within(rows[1]).getByRole('img', { name: 'Fatuma has 2 incidents, 1 shown by a document' })
-    expect((bar.querySelector('.pb-bar-done') as HTMLElement).style.width).toBe('50%')
-    expect(rows[2].textContent).toContain('None on record yet')
-    expect(rows[1].querySelectorAll('.pb-sq').length).toBe(2)
+    const rows = within(screen.getByRole('list', { name: 'Your team' })).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toContain('2 incidents, 1 with proof')
+    expect(rows[1].textContent).toContain('Njeri')
+    expect(rows[1].textContent).not.toContain('incident')
+    expect(within(rows[0]).getByRole('img', { name: 'Checked in 2 of the last 2' })).toBeTruthy()
   })
 })

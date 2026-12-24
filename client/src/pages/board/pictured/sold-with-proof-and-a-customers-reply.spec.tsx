@@ -6,8 +6,7 @@ import { HeadlineAndGap, TheOpenDeal } from './ThePicturedSalesBoard'
 
 /**
  * BARIDI APPLIANCES, AND HAFSAH'S ANSWERS OF 17 OCTOBER. Grace's tile read "25 done" over two won deals with proof (65 units).
- * The aim is now counted from the deals, and the tile reads as the picture does: "21 sold, 17 with proof of payment"
- * (board-as-lead.txt). And a customer's reply is on its deal: the Savannah Cafe card says Kevin is waiting on Jane.
+ * The aim is now counted from the deals, and under its bar it says how many are paid and how many still need proof. And a customer's reply is on its deal: the Savannah Cafe card says Kevin is waiting on Jane.
  */
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
 
@@ -18,7 +17,7 @@ it('Grace reads what is sold and what proof of payment shows, from the deals', (
   }
   wrap(<HeadlineAndGap b={b} deals={{ rows: [] }} groups={{}} />)
   expect(screen.getByText('Not yet. 65 units are sold, and no more are likely yet. That is 65 of the 120 needed.')).toBeTruthy()
-  expect(document.body.textContent).toContain('65 sold, 40 with proof of payment')
+  expect(document.body.textContent).toContain('65 so far, 55 to go40 paid25 still need proof')
   expect(document.body.textContent).not.toContain('65 done')
 })
 

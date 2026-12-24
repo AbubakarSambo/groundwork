@@ -149,8 +149,9 @@ describe('Grace, who runs the sales check-in, reads the whole page in the pictur
     expect(screen.queryByText('The scenario and kind of work decide the board, the reports, and what each check-in asks about.')).toBeNull()
     expect(screen.queryByText(/Getting started goes from Invited/)).toBeNull()
     /* Says what Peter needs, read from the same reason his row reads (Hafsah, 30 October 2026:
-       plain language for an impatient first-time lead; "1 needs something" said nothing). */
-    expect(screen.getByText('5 people. 4 are checking in. 1 did not get the invitation, because the email bounced.')).toBeTruthy()
+       plain language for an impatient first-time lead; "1 needs something" said nothing). Grace is accounted for by name, since she
+       runs it and is not one of the 3. */
+    expect(screen.getByText('5 people. 3 are checking in. You run it, so you are counted in a check-in only when you check in to it yourself. 1 did not get the invitation, because the email bounced.')).toBeTruthy()
     expect(screen.getByText('5 of 15 check-ins done. Check-ins already done are never removed.')).toBeTruthy()
     /* Each setting is one line with "Change" (the prototype's How it runs). */
     expect(screen.getByText('To anyone who has not answered, 1 day after it opens. Never more than one a day. You are told who never started.')).toBeTruthy()

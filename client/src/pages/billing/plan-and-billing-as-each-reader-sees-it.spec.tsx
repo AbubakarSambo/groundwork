@@ -34,10 +34,9 @@ vi.mock('@/api/billing', async () => {
       status: vi.fn().mockImplementation(async () => m.status),
       getPricing: vi.fn().mockImplementation(async () => m.pricing),
       getContributorCodes: vi.fn().mockResolvedValue([]),
-      /* WhatsApp billing (decision 78) is covered on its own, in the-whatsapp-add-on-as-each-reader-sees-it.spec.tsx;
+      /* WhatsApp is covered on its own, in the-whatsapp-add-on-as-each-reader-sees-it.spec.tsx;
          the minimal shape here just keeps this page's own query from erroring in every test above. */
-      getWhatsApp: vi.fn().mockResolvedValue({ on: false, sending: true, says: null }),
-      setWhatsApp: vi.fn(),
+      getWhatsApp: vi.fn().mockResolvedValue({ sending: true, says: null }),
       createSubscription: vi.fn(), changeSubscriptionPlan: vi.fn(), portal: vi.fn(),
       cancelSubscription: vi.fn(), keepSubscription: vi.fn(), pauseSubscription: vi.fn(), resumeSubscription: vi.fn(),
     },
@@ -45,11 +44,11 @@ vi.mock('@/api/billing', async () => {
 })
 
 const PLANS = [
-  { plan: 'STARTER', amountCents: 2500, memberCap: 5 },
-  { plan: 'SMALL_TEAM', amountCents: 9000, memberCap: 20 },
-  { plan: 'GROWTH', amountCents: 40000, memberCap: 100 },
-  { plan: 'BUSINESS', amountCents: 90000, memberCap: 250 },
-  { plan: 'SCALE', amountCents: 165000, memberCap: 500 },
+  { plan: 'STARTER', amountCents: 5000, memberCap: 5 },
+  { plan: 'SMALL_TEAM', amountCents: 19000, memberCap: 20 },
+  { plan: 'GROWTH', amountCents: 90000, memberCap: 100 },
+  { plan: 'BUSINESS', amountCents: 215000, memberCap: 250 },
+  { plan: 'SCALE', amountCents: 415000, memberCap: 500 },
   { plan: 'ENTERPRISE', amountCents: null, memberCap: null },
 ].map((p) => ({ ...p, label: p.plan, hasStripePrice: true, updatedAt: '' }))
 const TRIAL_OFF = { on: false, teamsUnder: 20, months: 3 }
@@ -80,19 +79,21 @@ describe('Grace, an admin, on Growth', () => {
       usage: { checkIns: 38, reportsReleased: 12, peopleTakingPart: 25 },
       activeGrounds: [],
       card: { brand: 'visa', last4: '4417' },
-      invoices: [{ paidOn: '2026-09-01T09:00:00.000Z', amountCents: 40000, currency: 'USD' }],
+      invoices: [{ paidOn: '2026-09-01T09:00:00.000Z', amountCents: 90000, currency: 'USD' }],
     }
   })
 
   it('reads the prototype’s page, with her own numbers', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('Growth, $400 a month. 27 of 100 people.'))
+    /* Updated 15 December 2026 (group C review): the plan is named once, so the people sentence says "the plan is for up to" without naming it again. */
+    await waitFor(() => expect(text()).toContain('Growth, $900 a month. 27 people, and the plan is for up to 100. Each of them takes a seat.'))
     expect(screen.getByRole('heading', { name: 'Plan and billing' })).toBeTruthy()
     expect(text()).toContain('Baridi Appliances')
-    expect(text()).toContain('1 October, $400, by card ending 4417.')
-    /* F2's own line (U.4 re-review): a guest with an account takes a seat; only guests with no account don't.
-       GROUP 1'S THIRD REVIEW: full plain sentences, rewritten as the reviewer gave them. */
-    expect(text()).toContain('Everyone with a Groundwork account at Baridi Appliances counts. Guests without an account do not.')
+    expect(text()).toContain('1 October, $900, by card ending 4417.')
+    /* Who takes a seat is the one guests sentence from common/seats.ts (Hafsah, 14 December 2026); F2's old line, which said a guest
+       with an account takes a seat, is gone (20-day run, D-078), and the page never says "account". */
+    expect(text()).toContain('Guests from other companies are free, up to 5 for each paid person.')
+    expect(text()).not.toMatch(/\baccounts?\b/i)
     expect(text()).toContain('So far there have been 38 check-ins and 12 shared reports, with 25 people taking part.')
     expect(text()).toContain('Each plan is one monthly price, with as many check-ins and reports as you need.')
     expect(text()).toContain('For special needs, a lower price per person, or your own support person.')
@@ -104,9 +105,10 @@ describe('Grace, an admin, on Growth', () => {
     renderIt()
     /* The page is drawn whole once its reads are in (page loads, 22 November 2026); until then it is out of sight. */
     await waitFor(() => expect(screen.queryByText('Getting your plan and billing')).toBeNull())
-    expect(text()).toContain('$1,650/mo')
+    expect(text()).toContain('$4,150/mo')
     expect(screen.getAllByText('Move to this')).toHaveLength(4)
-    expect(screen.getByText('Your plan', { selector: 'span' })).toBeTruthy()
+    /* The tag on her plan's card; "Your plan" is also the name of a tab at the top of the page now. */
+    expect(screen.getAllByText('Your plan', { selector: '.gwui-plan-card span' })).toHaveLength(1)
     expect(text()).toContain('Up to 500 people')
   })
 
@@ -114,12 +116,12 @@ describe('Grace, an admin, on Growth', () => {
     renderIt()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Invoices' })).toBeTruthy())
     expect(text()).toContain('1 September')
-    expect(text()).toContain('$400, paid.')
+    expect(text()).toContain('$900, paid.')
   })
 
   it('says nothing about a free trial while it is off', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('Growth, $400 a month.'))
+    await waitFor(() => expect(text()).toContain('Growth, $900 a month.'))
     expect(text()).not.toMatch(/free trial|months free/i)
   })
 
@@ -139,7 +141,7 @@ describe('Grace, an admin, on Growth', () => {
 
   it('says nothing about how it began when the server has not served it', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('Growth, $400 a month.'))
+    await waitFor(() => expect(text()).toContain('Growth, $900 a month.'))
     expect(text()).not.toMatch(/began on a plan/)
   })
 
@@ -150,19 +152,21 @@ describe('Grace, an admin, on Growth', () => {
    * B-232: "All 2 of your check-ins have unlimited sessions..." read just as oddly for Grace, with
    * two check-ins - updated this test (it used to assert the "All 2" wording directly) because two
    * things reads as "Both", not "All 2 of". Three or more keeps "All N of your check-ins have...".
+   *
+   * 25 December 2026, the new design: one sentence for any number, "You have N check-ins running."
    */
   describe('"Your check-ins", subscribed', () => {
-    it('with one check-in: "Your check-in has unlimited sessions and reports on this plan."', async () => {
+    it('with one check-in: "You have 1 check-in running."', async () => {
       const { groundsApi } = await import('@/api/grounds')
       ;(groundsApi.list as any).mockResolvedValueOnce([{ id: 'g1', label: 'Faith, first 90 days' }])
       m.status = { ...m.status, usage: { ...m.status.usage, checkIns: 1 } }
       renderIt()
       await waitFor(() => expect(screen.getByText('Your check-ins')).toBeTruthy())
-      expect(await screen.findByText('Your check-in has unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
-      expect(screen.queryByText(/All 1 of your check-ins/)).toBeNull()
+      expect(await screen.findByText('You have 1 check-in running. Use them as often as you like. It costs nothing extra.')).toBeTruthy()
+      expect(text()).not.toMatch(/All 1 of|1 check-ins/)
     })
 
-    it('with two check-ins: "Both of your check-ins have unlimited sessions..."', async () => {
+    it('with two check-ins: "You have 2 check-ins running."', async () => {
       const { groundsApi } = await import('@/api/grounds')
       ;(groundsApi.list as any).mockResolvedValueOnce([
         { id: 'g1', label: 'Faith, first 90 days' },
@@ -171,11 +175,11 @@ describe('Grace, an admin, on Growth', () => {
       m.status = { ...m.status, usage: { ...m.status.usage, checkIns: 2 } }
       renderIt()
       await waitFor(() => expect(screen.getByText('Your check-ins')).toBeTruthy())
-      expect(await screen.findByText('Both of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
-      expect(screen.queryByText(/All 2 of your check-ins/)).toBeNull()
+      expect(await screen.findByText('You have 2 check-ins running. Use them as often as you like. It costs nothing extra.')).toBeTruthy()
+      expect(text()).not.toMatch(/All 2 of/)
     })
 
-    it('with three check-ins: "All 3 of your check-ins have unlimited sessions..."', async () => {
+    it('with three check-ins: "You have 3 check-ins running."', async () => {
       const { groundsApi } = await import('@/api/grounds')
       ;(groundsApi.list as any).mockResolvedValueOnce([
         { id: 'g1', label: 'Faith, first 90 days' },
@@ -185,12 +189,12 @@ describe('Grace, an admin, on Growth', () => {
       m.status = { ...m.status, usage: { ...m.status.usage, checkIns: 3 } }
       renderIt()
       await waitFor(() => expect(screen.getByText('Your check-ins')).toBeTruthy())
-      expect(await screen.findByText('All 3 of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
+      expect(await screen.findByText('You have 3 check-ins running. Use them as often as you like. It costs nothing extra.')).toBeTruthy()
     })
 
     /* Bug 101 (release test, 21 November 2026): Msingi has three check-ins, and Grace may open two of them, not Imani's first ninety
        days. The line counts the organisation's check-ins, the same count as "So far there have been 3 check-ins". */
-    it('Msingi: three check-ins, two of them hers to open, reads "All 3", never "Both"', async () => {
+    it('Msingi: three check-ins, two of them hers to open, reads 3, never 2', async () => {
       const { groundsApi } = await import('@/api/grounds')
       ;(groundsApi.list as any).mockResolvedValueOnce([
         { id: 'g-stock', label: 'The new stock system, four depots' },
@@ -198,9 +202,9 @@ describe('Grace, an admin, on Growth', () => {
       ])
       m.status = { ...m.status, usage: { checkIns: 3, reportsReleased: 0, peopleTakingPart: 11 } }
       renderIt()
-      expect(await screen.findByText('All 3 of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
+      expect(await screen.findByText('You have 3 check-ins running. Use them as often as you like. It costs nothing extra.')).toBeTruthy()
       expect(text()).toContain('So far there have been 3 check-ins and 0 shared reports, with 11 people taking part.')
-      expect(text()).not.toMatch(/Both of your check-ins/)
+      expect(text()).not.toMatch(/Both of your check-ins|You have 2 check-ins/)
     })
   })
 })
@@ -225,7 +229,7 @@ describe('Grace, with nothing covering her organisation', () => {
   it('reads the one shared trial sentence once the trial is switched on', async () => {
     m.pricing = { ...m.pricing, trial: TRIAL_ON }
     renderIt()
-    await waitFor(() => expect(text()).toContain('Every team gets 3 months free, WhatsApp included, no card required.'))
+    await waitFor(() => expect(text()).toContain('Every team gets 3 months free, WhatsApp included. No card required.'))
   })
 })
 
@@ -263,14 +267,14 @@ describe('Grace, inside the free trial’s months', () => {
 
   /* Local test of staging, 15 October: Baridi Appliances, in its free month, read "0 sessions left", "Free extension available"
      and "Add sessions" on a check-in with 55 of its 56 sessions to come. Nothing counts a session while a free run covers them. */
-  it('a check-in in the free months reads unlimited sessions, never "0 sessions left" or "Add sessions"', async () => {
+  it('a check-in in the free months reads that it costs nothing extra, never "0 check-ins left" or "Add check-ins"', async () => {
     m.pricing = { ...m.pricing, trial: TRIAL_ON }
     m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null, freeExtensionUsed: false }, people: { count: 4, cap: 20 }, onTheHouse: { plan: 'SMALL_TEAM', until: inDays(30), freeTrial: true }, activeGrounds: [], card: null, invoices: [] }
     const { groundsApi } = await import('@/api/grounds')
     ;(groundsApi.list as any).mockResolvedValueOnce([{ id: 'g1', label: 'Sales check-in', sessionsBalance: 0, isFreeGround: false, org: { freeExtensionUsed: false } }])
     renderIt()
-    expect(await screen.findByText('Your check-in has unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.')).toBeTruthy()
-    expect(text()).not.toMatch(/sessions? left|Free extension available|Add sessions/)
+    expect(await screen.findByText('You have 1 check-in running. Use them as often as you like. It costs nothing extra.')).toBeTruthy()
+    expect(text()).not.toMatch(/(sessions?|check-ins?) left|Free extension available|Add (sessions|check-ins)/)
   })
 
   it('seven days before the end, reads what keeps it running', async () => {
@@ -278,7 +282,7 @@ describe('Grace, inside the free trial’s months', () => {
     m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null, freeExtensionUsed: false }, people: { count: 12, cap: 20 }, onTheHouse: { plan: 'SMALL_TEAM', until: inDays(5), freeTrial: true }, activeGrounds: [], card: null, invoices: [] }
     renderIt()
     await waitFor(() => expect(text()).toMatch(/Your free 3 months end on \d+ \w+/))
-    expect(text()).toContain('Your team has 12 people, so Small Team, $90 a month, keeps everything running. Nothing is charged until you choose.')
+    expect(text()).toContain('Your team has 12 people, so Small Team, $190 a month, keeps everything running. Nothing is charged until you choose.')
     expect(screen.getByText('Choose Small Team')).toBeTruthy()
     expect(screen.getByText('See every plan')).toBeTruthy()
   })
@@ -311,21 +315,27 @@ describe('group 1 review fixes', () => {
     m.status = { subscription: { plan: null, status: null, periodEnd: null, endsAt: null, freeExtensionUsed: false }, people: { count: 3, cap: 5 }, onTheHouse: null, activeGrounds: [], card: null, invoices: [] }
   })
 
-  it('introduces Sahar by the prototype’s own words for her, before naming her', async () => {
+  /* The new design names nobody here (24 December 2026): whoever is free on the team helps. */
+  it('says someone from the team helps, in both ways it can, and names no person nobody has introduced', async () => {
     renderIt()
-    await waitFor(() => expect(screen.getByText('A coach in the room')).toBeTruthy())
-    expect(screen.getByText(/Sahar Jamal, a partner at Groundwork who coaches teams and helps them set up, reads the report/)).toBeTruthy()
+    await waitFor(() => expect(screen.getByText('Going through a report')).toBeTruthy())
+    expect(screen.getByText('Someone from our team reads it with you and helps you decide what to do next.')).toBeTruthy()
+    expect(screen.getByText('Someone from our team sets you up and trains your people in your first month.')).toBeTruthy()
+    /* The page is in tabs now; asking for help is under "Help". */
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }))
+    expect(await screen.findAllByRole('button', { name: 'Request a call' })).toHaveLength(2)
+    expect(text()).not.toContain('Sahar')
   })
 
-  it('says what "Things our team does by hand" costs, in full sentences', async () => {
+  it('says what help from our team costs, under "Need more help?", in full sentences', async () => {
     renderIt()
-    await waitFor(() => expect(screen.getByText('Things our team does by hand')).toBeTruthy())
-    expect(screen.getByText('These are not part of your plan. We tell you what they cost before anyone starts, and invoice you afterwards.')).toBeTruthy()
+    await waitFor(() => expect(screen.getByText('Need more help?')).toBeTruthy())
+    expect(screen.getByText('This is not part of your plan. We’ll tell you the price before we start.')).toBeTruthy()
   })
 
   it('hides "Share Groundwork with another organisation" from an ordinary admin with no code to see', async () => {
     renderIt()
-    await waitFor(() => expect(screen.getByText('Things our team does by hand')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Need more help?')).toBeTruthy())
     expect(screen.queryByText('Share Groundwork with another organisation')).toBeNull()
   })
 
@@ -455,7 +465,7 @@ describe('the current plan’s own seat count is over its cap (screen fault 11)'
 
   it('names the next step beside the warning, not the plain "Change" every other row has', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('More people have accounts here than this plan covers.'))
+    await waitFor(() => expect(text()).toContain('Starter, $50 a month. 8 people, and the plan is for up to 5. Each of them takes a seat. 3 people are waiting for a seat because your plan is full.'))
     expect(screen.getByRole('button', { name: "Choose a plan for your team's size" })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
   })

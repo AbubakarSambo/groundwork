@@ -8,10 +8,10 @@ import { BillingPage } from './BillingPage'
 import { billingApi } from '@/api/billing'
 
 /**
- * WHATSAPP ON PLAN AND BILLING. Updated 24 December 2026: WhatsApp is part of every plan and of the free month (Hafsah,
- * 10 December 2026), replacing the paid add-on of decision 78. There is no switch, no price and no free-people cap any more;
- * an admin reads one short card, "WhatsApp is included in your plan.", and the month's messages against the plan's limit,
- * every sentence exactly as served. Nobody else is served the use or the limit.
+ * WHATSAPP ON PLAN AND BILLING. Updated 25 December 2026: WhatsApp is part of every plan and of the free month (Hafsah,
+ * 10 December 2026), replacing the paid add-on of decision 78. There is no switch, no price of its own and no limit on people.
+ * An admin reads that it is included for everyone, how many of the month's messages have gone, and what happens when they run out,
+ * in the server's own sentence. Nobody else is served the use or the limit.
  */
 const m = vi.hoisted(() => ({
   role: 'ADMIN',
@@ -19,7 +19,7 @@ const m = vi.hoisted(() => ({
   pricing: {} as any,
   whatsapp: {} as any,
   /** The platform switch (U.6, GET /auth/whatsapp) - on by default, so the existing tests below
-   *  keep reading the organisation's own add-on exactly as before; a dedicated block turns it off. */
+   *  keep reading the WhatsApp part; a dedicated block turns it off. */
   platformOn: true,
 }))
 
@@ -51,7 +51,7 @@ vi.mock('@/api/billing', async () => {
   }
 })
 
-const PLANS = [{ plan: 'GROWTH', amountCents: 40000, memberCap: 100, label: 'GROWTH', hasStripePrice: true, updatedAt: '' }]
+const PLANS = [{ plan: 'GROWTH', amountCents: 90000, memberCap: 100, label: 'GROWTH', hasStripePrice: true, updatedAt: '' }]
 
 const STATUS = {
   subscription: { plan: 'GROWTH', status: 'active', periodEnd: '2026-10-01T09:00:00.000Z', endsAt: null, freeExtensionUsed: false },
@@ -112,76 +112,86 @@ beforeEach(() => {
   m.whatsapp = WHATSAPP_MINIMAL
 })
 
-describe('the switch is off (how it ships): nothing about WhatsApp shows, even to an admin', () => {
-  it('the section is absent', async () => {
+const whatsappPart = async () => {
+  const heading = await screen.findByRole('heading', { name: 'WhatsApp' })
+  return heading.closest('section') ?? heading.parentElement!
+}
+const AT_THE_LIMIT = 'If your organisation sends all 2,000 messages in a month, nothing more is sent by WhatsApp until the next month begins. Check-ins carry on in the app, and you are told once.'
+
+describe('an admin the server has not sent the month’s messages to', () => {
+  it('reads that WhatsApp is included, and no count or limit the page made up', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('Growth, $400 a month.'))
-    expect(screen.queryByRole('heading', { name: 'WhatsApp check-ins' })).toBeNull()
-    expect(text()).not.toMatch(/WhatsApp/)
+    const part = await whatsappPart()
+    expect(part.textContent).toContain('It’s included in your plan, for everyone.')
+    expect(part.textContent).not.toMatch(/\d|messages/)
   })
 })
 
-describe('Grace, an admin, once the switch is on', () => {
+describe('Grace, an admin', () => {
   beforeEach(() => { m.whatsapp = WHATSAPP_ON })
 
-  it('reads that WhatsApp is included and this month’s use, exactly as served', async () => {
+  it('reads that WhatsApp is included, this month’s messages with the served numbers, and what happens at the limit', async () => {
     renderIt()
-    const section = await screen.findByRole('heading', { name: 'WhatsApp check-ins' })
-    const region = section.closest('section') ?? section.parentElement!
-    expect(region.textContent).toContain('WhatsApp is included in your plan.')
-    expect(region.textContent).toContain('Your organisation has sent 412 of its 2,000 WhatsApp messages this month.')
-    expect(region.textContent).toContain('If your organisation sends all 2,000 messages in a month, nothing more is sent by WhatsApp until the next month begins. Check-ins carry on in the app, and you are told once.')
-    expect(region.textContent).not.toContain('Your organisation has used all')
+    const part = await whatsappPart()
+    expect(part.textContent).toContain('It’s included in your plan, for everyone.')
+    expect(part.textContent).toContain('412 of 2,000 messages sent this month.')
+    expect(part.textContent).toContain(AT_THE_LIMIT)
+    expect(part.textContent).not.toContain('Your organisation has used all')
   })
 
   it('there is no switch to turn WhatsApp on or off, and no way to ask the server to', async () => {
     renderIt()
-    await screen.findByRole('heading', { name: 'WhatsApp check-ins' })
+    await whatsappPart()
     expect(screen.queryByRole('switch')).toBeNull()
-    expect((billingApi as any).setWhatsApp).toBeUndefined()
+    const { billingApi: real } = await vi.importActual<typeof import('@/api/billing')>('@/api/billing')
+    expect((real as any).setWhatsApp).toBeUndefined()
   })
 
-  it('at the limit, "Reached" replaces "At the limit", in the served words', async () => {
+  it('at the limit, the sentence that it is reached replaces the one about reaching it, in the served words', async () => {
     m.whatsapp = WHATSAPP_AT_LIMIT
     renderIt()
-    const section = await screen.findByRole('heading', { name: 'WhatsApp check-ins' })
-    const region = section.closest('section') ?? section.parentElement!
-    expect(region.textContent).toContain('Your organisation has used all 2,000 of its WhatsApp messages for October. Nothing more is sent by WhatsApp until 1 November 2026. Check-ins carry on in the app, so nobody misses one.')
-    expect(region.textContent).not.toContain('If your organisation sends all 2,000 messages in a month')
+    const part = await whatsappPart()
+    expect(part.textContent).toContain('2,000 of 2,000 messages sent this month.')
+    expect(part.textContent).toContain('Your organisation has used all 2,000 of its WhatsApp messages for October. Nothing more is sent by WhatsApp until 1 November 2026. Check-ins carry on in the app, so nobody misses one.')
+    expect(part.textContent).not.toContain('If your organisation sends all 2,000 messages in a month')
   })
 })
 
-/* Was the add-on switched off (known issue U16). There is no add-on now (10 December 2026): every organisation reads the same card. */
+/* Was the add-on switched off (known issue U16). There is no add-on now (10 December 2026): every organisation reads the same. */
 describe('an organisation that never turned WhatsApp on reads it as included, like everybody else', () => {
-  it('reads no off sentence, no price and no per-person charge', async () => {
-    m.whatsapp = WHATSAPP_ON
+  beforeEach(() => { m.whatsapp = WHATSAPP_ON })
+
+  it('reads no off sentence, no price and no charge for each person', async () => {
     renderIt()
-    const section = await screen.findByRole('heading', { name: 'WhatsApp check-ins' })
-    const region = section.closest('section') ?? section.parentElement!
-    expect(region.textContent).toContain('WhatsApp is included in your plan.')
-    expect(region.textContent).not.toMatch(/is off for your organisation|turn WhatsApp on|per person|second line|\$\d/)
+    const part = await whatsappPart()
+    expect(part.textContent).toContain('It’s included in your plan, for everyone.')
+    expect(part.textContent).not.toMatch(/is off for your organisation|turn WhatsApp on|per person|second line|\$\d/)
   })
 
   it('reads the allowance, since WhatsApp is always on for it', async () => {
-    m.whatsapp = WHATSAPP_ON
     renderIt()
-    expect(await screen.findByText('Your organisation has sent 412 of its 2,000 WhatsApp messages this month.')).toBeTruthy()
+    expect(await screen.findByText('412 of 2,000 messages sent this month.')).toBeTruthy()
   })
 })
 
-describe('the platform switch is off (U.6, screen fault 2): nothing about WhatsApp shows, even with the add-on itself on', () => {
+describe('the platform switch is off (U.6, screen fault 2): no WhatsApp part, only that every plan includes it', () => {
   beforeEach(() => { m.platformOn = false; m.whatsapp = WHATSAPP_ON })
 
-  it('Kilima, an admin, reads nothing about WhatsApp at all', async () => {
+  /* 10 December 2026: a plan's own card says what the plan includes, whether the platform switch is on or not. */
+  it('Kilima, an admin, reads no WhatsApp part, no messages and no limit', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('Growth, $400 a month.'))
-    expect(screen.queryByRole('heading', { name: 'WhatsApp check-ins' })).toBeNull()
-    expect(text()).not.toMatch(/WhatsApp/)
+    await waitFor(() => expect(text()).toContain('Growth, $900 a month.'))
+    expect(screen.queryByRole('heading', { name: /WhatsApp/ })).toBeNull()
+    expect(text()).not.toMatch(/messages sent|2,000/)
+    /* The five plans' own cards, and nowhere else. */
+    expect(text().match(/WhatsApp included/g)).toHaveLength(5)
+    expect(text().match(/WhatsApp/g)).toHaveLength(5)
+    expect(text()).toContain('Up to 100 people. WhatsApp included')
   })
 
-  it('does not even ask the server for the add-on\'s own state', async () => {
+  it('does not even ask the server for the month\'s messages', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('Growth, $400 a month.'))
+    await waitFor(() => expect(text()).toContain('Growth, $900 a month.'))
     expect(billingApi.getWhatsApp).not.toHaveBeenCalled()
   })
 })
@@ -194,19 +204,18 @@ describe('somebody who is not an admin', () => {
   it('reads only that an admin can open this, nothing about WhatsApp', async () => {
     renderIt()
     await waitFor(() => expect(screen.getByText('Only an admin can open Plan and billing.')).toBeTruthy())
-    expect(screen.queryByRole('heading', { name: 'WhatsApp check-ins' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /WhatsApp/ })).toBeNull()
     expect(text()).not.toMatch(/WhatsApp/)
   })
 })
 
 describe('no price, limit or number of months is written into the screen', () => {
   const PAGE = readFileSync(join(__dirname, 'BillingPage.tsx'), 'utf8')
-  /* Renamed 15 October (fix list item 6): "WhatsApp check-ins", the light prototype's heading (s73). */
-  const start = PAGE.indexOf('heading="WhatsApp check-ins"')
+  const start = PAGE.indexOf('heading="WhatsApp" id="billing-whatsapp"')
   const end = PAGE.indexOf('</Section>', start) + '</Section>'.length
-  const section = PAGE.slice(PAGE.lastIndexOf('{isWhatsAppBillingAdmin', start), end)
+  const section = PAGE.slice(PAGE.lastIndexOf('{whatsappIsOn', start), end)
 
-  it('no digit sits beside a currency sign or the word "month": every price and limit comes from `whatsapp.says`', () => {
+  it('no digit sits beside a currency sign or the word "month": every limit is served', () => {
     expect(section.length).toBeGreaterThan(0)
     expect(section).not.toMatch(/[$£€]\s*\d/)
     expect(section).not.toMatch(/\d+\s*months?\b/i)
@@ -214,14 +223,16 @@ describe('no price, limit or number of months is written into the screen', () =>
 })
 
 /*
- * THE FREE MONTH. Was decision D1 of 13 October 2026 (a free WhatsApp month, for up to 20 people from 25 November). Since
- * 10 December 2026 WhatsApp is included in the free month for everyone, so the card reads the same as in any other month.
+ * THE FREE MONTH. Was decision D1 of 13 October 2026 (a free WhatsApp month). Since 10 December 2026 WhatsApp is included in the
+ * free month for everyone, so this part reads the same as in any other month.
  */
 describe('the free month, as the admin reads it', () => {
-  it('says WhatsApp is included, with no cap on people and nothing to add after', async () => {
+  it('says WhatsApp is included, with no limit on people and nothing to add after', async () => {
+    m.status = { ...STATUS, subscription: { plan: null, status: null, periodEnd: null, endsAt: null }, onTheHouse: { plan: 'GROWTH', until: '2026-11-13T00:00:00.000Z', freeTrial: true } }
     m.whatsapp = WHATSAPP_ON
     renderIt()
-    await waitFor(() => expect(text()).toContain('WhatsApp is included in your plan.'))
+    const part = await whatsappPart()
+    expect(part.textContent).toContain('It’s included in your plan, for everyone.')
     expect(text()).not.toMatch(/free for up to|add it to your subscription|switch above/)
   })
 })

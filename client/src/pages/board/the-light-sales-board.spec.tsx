@@ -134,7 +134,7 @@ describe('the sales board as pictured, as Wairimu, who runs it', () => {
     expect(within(deals).getAllByText('Westgate Deli').length).toBeGreaterThan(0)
     expect(within(deals).getAllByText('Nyama Choma Palace').length).toBeGreaterThan(0)
     /* The one line under the deals saying anyone can correct what is about their own work (kept once a board). */
-    expect(within(deals).getByText('Something here wrong? Anyone can correct what’s about their own work in their check-in; the change and the original both show here.')).toBeTruthy()
+    expect(within(deals).getByText('Something here wrong? Say so in your check-in and it’s corrected here. Both versions are kept.')).toBeTruthy()
   })
 
   it('reads the sections in the picture’s order', async () => {

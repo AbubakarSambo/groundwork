@@ -128,9 +128,10 @@ describe('Grace’s board, as she runs "Sales team, Q4"', () => {
     const off = await read('grace', false)
     const on = await read('grace', true)
     for (const l of [...GONE_FOR_EVERYBODY_NOW, ...GONE_FOR_GRACE]) expect(on).not.toContain(l)
-    expect(on).toContain('Last updated on Tuesday 20 October at 8am.')
+    /* The line under the board's name now ends with it, in one paragraph. */
+    expect(on.filter((l) => l.endsWith('Last updated on Tuesday 20 October at 8am.'))).toHaveLength(1)
     /* The deals, the target and what needs her are all still there. */
-    for (const l of ['Will we reach 120 units sold by 30 October?', 'Do these first', 'Deals', 'Lost deals, and why', 'Your team']) expect(on).toContain(l)
+    for (const l of ['120 units sold by 30 October', 'Do these first', 'Deals', 'Lost deals, and why', 'Your team']) expect(on).toContain(l)
     for (const l of on) expect([...off, ...NEW_LINES]).toContain(l)
   })
 })

@@ -14,7 +14,7 @@ const MBOGA = { id: 'm', kind: 'deal', name: 'Mama Mboga Mart', stage: 'Contacte
 const JUJA = { id: 'j', kind: 'deal', name: 'Juja Hardware', stage: 'Pitched', owner: 'Joseph Kariuki', ownerParticipantId: 'p-joseph', fields: { Contact: 'the assistant', 'Price each': 'KES 4,500' }, value: null, mark: 'said', next: null, group: 'possible', contactHistory: [], lastSaidOn: '2026-10-15' }
 const ADDED = { id: 'a', kind: 'deal', name: 'Karen Butchery', stage: null, owner: null, ownerParticipantId: null, fields: {}, value: null, mark: 'none', next: null, group: 'possible', contactHistory: [], lastSaidOn: null }
 const GROUPS = [{ group: 'possible', heading: 'Possible', reason: 'Each of these is still open.', rowIds: ['m', 'j', 'a'] }]
-const row = (name: string) => screen.getAllByText(name)[0].closest('[role="listitem"]') as HTMLElement
+const row = (name: string) => screen.getAllByText(name)[0].closest('tr') as HTMLElement
 
 it('Grace reads no value beside Joseph for a price of one unit, the kit\'s six stages and "Nothing booked" (points 4, 5, 7)', () => {
   wrap(<EveryDealDayByDay b={{ participants: [], canEditFrame: false, releaseOneSalesBoard: true }} section={{ section: 'Deal grid', rows: [MBOGA, JUJA, ADDED], groups: GROUPS }} now={NOW} groundId="g1" />)

@@ -19,7 +19,7 @@ import { useAuthStore } from '@/stores/auth'
  */
 vi.mock('@/lib/whatsapp-is-on', () => ({ useWhatsAppIsOn: () => true }))
 
-const m = vi.hoisted(() => ({ whatsapp: { on: true, sending: true, says: null } as any }))
+const m = vi.hoisted(() => ({ whatsapp: { sending: true, says: null } as any }))
 vi.mock('@/api/billing', async () => {
   const actual = await vi.importActual<typeof import('@/api/billing')>('@/api/billing')
   return { ...actual, billingApi: { ...actual.billingApi, getWhatsApp: vi.fn().mockImplementation(async () => m.whatsapp) } }
@@ -36,7 +36,7 @@ function renderIt() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  m.whatsapp = { on: true, sending: true, says: null }
+  m.whatsapp = { sending: true, says: null }
 })
 
 describe('"Connect WhatsApp"', () => {
@@ -76,7 +76,7 @@ describe('"Connect WhatsApp"', () => {
 })
 
 /*
- * Updated 24 December 2026: WhatsApp is part of every plan (Hafsah, 10 December 2026), so the add-on can no longer be off.
+ * Updated 25 December 2026: WhatsApp is part of every plan (Hafsah, 10 December 2026), so it can no longer be off for an organisation.
  * The one time a lead or member reads why WhatsApp is held is when the organisation has used its month's messages.
  */
 const AT_THE_LIMIT = 'Your organisation has used all its WhatsApp messages for this month, so this check-in stays in the app. WhatsApp starts again on 1 November 2026.'

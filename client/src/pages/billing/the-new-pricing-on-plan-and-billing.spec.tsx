@@ -52,14 +52,14 @@ const PLANS = [
 ].map((p) => ({ ...p, label: p.plan, hasStripePrice: true, updatedAt: '', extraSeatCents: p.amountCents == null ? null : 1000 }))
 
 /*
- * What the server says for Baridi on Small Team with 27 people. Updated 24 December 2026: WhatsApp is part of every plan's
- * price (Hafsah, 10 December 2026), so the prices are the new ones ($190 for 20, +$10 a seat) and the month has no WhatsApp line.
+ * What the server says for Baridi on Small Team with 27 people. WhatsApp is part of every plan's price (Hafsah, 10 December
+ * 2026), so the prices are the new ones ($190 for 20, +$10 a seat) and the month has no WhatsApp line.
  */
 const MONTH = {
   people: 27,
   plan: 'SMALL_TEAM',
   included: 'Small Team, 20 seats included, plus 7 extra at +$10 each',
-  peopleSays: 'Everyone with a Groundwork account at Baridi Appliances. Your plan includes a set number of seats; each extra seat is +$10 a month. You see the price before an invitation goes.',
+  peopleSays: 'Each person at Baridi Appliances takes a seat. Guests from other companies are free, up to 5 for each paid person. Your plan includes a set number of seats; each extra seat is +$10 a month. You see the price before an invitation goes.',
   lines: [
     { says: 'Small Team', amount: '$190' },
     { says: '7 extra seats × $10', amount: '$70' },
@@ -108,17 +108,17 @@ describe('Grace, on Small Team with 27 people', () => {
   it('reads her plan, the people, this month line by line and the next payment, in the prototype\'s words', async () => {
     renderIt()
     await waitFor(() => expect(text()).toContain('Small Team, 20 seats included, plus 7 extra at +$10 each'))
-    expect(text()).toContain('Everyone with a Groundwork account at Baridi Appliances. Your plan includes a set number of seats; each extra seat is +$10 a month. You see the price before an invitation goes.')
+    expect(text()).toContain('Each person at Baridi Appliances takes a seat. Guests from other companies are free, up to 5 for each paid person. Your plan includes a set number of seats; each extra seat is +$10 a month. You see the price before an invitation goes.')
     for (const [a, b] of [['Small Team', '$190'], ['7 extra seats × $10', '$70'], ['This month', '$260']]) {
       expect(text()).toContain(a)
       expect(text()).toContain(b)
     }
     expect(text()).not.toMatch(/people used it|switched off|per person who uses it/)
-    expect(screen.getAllByText('WhatsApp included').length).toBe(5)
+    expect(screen.getAllByRole('cell', { name: 'Included' })).toHaveLength(5)
     expect(text()).toContain('Next payment 1 November, by card ending 4417. Your price only changes when you add people or move plan.')
     expect(text()).toContain('Any plan: +$10 per extra seat')
     expect(text()).toContain('For 27')
-    expect(text()).toContain('Every team gets its first month free, WhatsApp included, no card required. Organisations that were already using Groundwork get it too. Baridi Appliances started with 27.')
+    expect(text()).toContain('Every team gets 1 month free, WhatsApp included. No card required. Organisations that were already using Groundwork get it too. Baridi Appliances started with 27.')
     expect(screen.getByRole('heading', { name: 'Free month' })).toBeTruthy()
     expect(screen.getAllByText('Move to this')).toHaveLength(4)
     /* Nothing lost from the page before (docs/light-rebuild/pricing.md). */
@@ -154,6 +154,6 @@ describe('Grace, on Small Team with 27 people', () => {
     m.role = 'LEAD'
     renderIt()
     await waitFor(() => expect(text()).not.toContain('This month'))
-    expect(text()).not.toContain('$161')
+    expect(text()).not.toContain('$260')
   })
 })

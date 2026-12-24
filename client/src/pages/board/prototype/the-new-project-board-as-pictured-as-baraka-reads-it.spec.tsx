@@ -5,7 +5,7 @@
  * (engineering-release-as-lead.html) in its order and words; with it off, none of it is drawn.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from '../BoardPage'
@@ -43,11 +43,9 @@ function renderIt(designPass: boolean) {
   )
 }
 
-const at = (text: string, words: string) => {
-  const i = text.indexOf(words)
-  expect(i, `"${words}" is on the board`).toBeGreaterThanOrEqual(0)
-  return i
-}
+
+/** The board's headings, as they stand on it. */
+const headings = (container: HTMLElement) => [...container.querySelectorAll('.nl-board-body h2, .nl-board-body summary .ds-text-section')].map((h) => h.textContent ?? '')
 
 describe('a new project ported from the prototype, as Baraka reads it', { timeout: 60000 }, () => {
   beforeEach(() => vi.clearAllMocks())
@@ -56,6 +54,8 @@ describe('a new project ported from the prototype, as Baraka reads it', { timeou
     const { container } = renderIt(false)
     await screen.findAllByText(/stock system/, undefined, { timeout: 30000 })
     expect(container.querySelector('.gw-proto')).toBeNull()
+    /* What only the board with the switch off has: the port keeps each person's record on their own page. */
+    expect(await screen.findByRole('heading', { name: 'Each person, in detail' })).toBeTruthy()
   })
 
   it('with it on, he reads the prototype\'s parts in its order and words, with this check-in\'s own records', async () => {
@@ -64,9 +64,15 @@ describe('a new project ported from the prototype, as Baraka reads it', { timeou
     const text = container.textContent ?? ''
     /* Changed 24 November 2026: rebuilt on the design system. A part with nothing in it is not drawn (rule 10), so "Where each target
        stands" with no target is gone, and the Reports section's one link is "All N sessions" (bug 42), not a second "Every session". */
-    const order = ['Do these first', 'Incidents', 'Your team', 'Who checked in',
-      'Blockers', 'Reports', 'What should you do next?']
-    for (let i = 1; i < order.length; i++) expect(at(text, order[i - 1]), `${order[i - 1]} before ${order[i]}`).toBeLessThan(at(text, order[i]))
+    /* Problems people only said, with no stage and nothing filed, are read as who said what, not as "Incidents"; and "Who checked in" is
+       under each name in Your team. */
+    const order = ['Do these first', 'Problems people raised', 'Your team', 'What’s stuck', 'Reports', 'What should you do next?']
+    expect(headings(container).filter((h) => order.includes(h))).toEqual(order)
+    expect(screen.queryByRole('heading', { name: 'Each person, in detail' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Who checked in' })).toBeNull()
+    const team = within(screen.getByRole('list', { name: 'Your team' })).getAllByRole('listitem')
+    expect(team).toHaveLength(4)
+    for (const r of team) expect(within(r).getByRole('img', { name: /^Checked in \d of the last 5$/ })).toBeTruthy()
     expect(text).not.toContain('Targets')
     expect(text).toContain('The one thing slowing me down')
     expect(text).not.toContain('Baraka has')
@@ -77,13 +83,13 @@ describe('a new project ported from the prototype, as Baraka reads it', { timeou
 
   /* Bug 42 (release test, 21 November 2026): "14 Nov, session 4: 2 of 3 checked in" against "4 of 5" on the check-ins page. The rows
      counted for themselves; they read the count the server serves for each session now, as the check-ins page does. */
-  it('each report row reads the served count for its session, and "All N sessions" is the header\'s own session', async () => {
+  it('each report row reads the served count for its session, and "All N check-ins" is the header\'s own check-in', async () => {
     const { container } = renderIt(true)
     await screen.findByText('Reports', undefined, { timeout: 30000 })
     const text = container.textContent ?? ''
     const served = (n: number) => (board as any).theCount.bySession[String(n)]
     for (const n of [3, 4]) expect(text).toContain(`${served(n).answered.length} of ${served(n).onTheCheckIn.length} checked in.`)
-    expect(text).toContain(`All ${(board as any).theCount.session} sessions`)
+    expect(text).toContain(`All ${(board as any).theCount.session} check-ins`)
     /* Changed 24 November 2026: the frame's line, as on every board since journey 3, says "Check-in", not "Session". */
     expect(text).toContain(`Check-in ${(board as any).theCount.session} of 12.`)
   })

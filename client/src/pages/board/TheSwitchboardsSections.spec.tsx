@@ -126,9 +126,10 @@ describe('the switchboard’s 22 sections: the 13 now served, as the lead reads 
      * heading. The prototype's own example (eng.txt, "Blockers") draws one card per blocker,
      * joined on the id the two arrays already share - see `BlockersSection`. Updated here, not
      * deleted: the facts behind both old headings are still checked, just under the one heading
-     * and the "Waiting on"/"Raised" labels the joined card actually renders.
+     * and the "Waiting on"/"Raised" labels the joined card actually renders. The board now calls
+     * the section "What’s stuck".
      */
-    expect(screen.getByText('Blockers')).toBeTruthy()
+    expect(screen.getByText('What’s stuck')).toBeTruthy()
     expect(screen.getByText(blockerCheck[0].says)).toBeTruthy()
     expect(screen.getByText('Evidence index')).toBeTruthy()
     expect(screen.getByText(`“${evidenceIndex[0].said}”`)).toBeTruthy()
@@ -164,7 +165,7 @@ describe('Blockers now draws for a real situation whose own row used to leave "B
   it('draws the full blocker card for OKR_ALIGNMENT (ops, sales)', async () => {
     renderBoard({ ...AS_THE_LEAD, scenario: 'OKR_ALIGNMENT' })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
-    expect(screen.getByText('Blockers')).toBeTruthy()
+    expect(screen.getByText('What’s stuck')).toBeTruthy()
     expect(screen.getByText(blockerCheck[0].says)).toBeTruthy()
     cleanup()
   })
@@ -182,7 +183,7 @@ describe('the switchboard’s 22 sections: as a participant reads them', () => {
     expect(screen.getByText('What each person has done so far')).toBeTruthy()
     /* See the lead's own test above: "Blockers" replaces "What is blocking work, and since when"
        and "Who is waiting on whom" as one joined section. */
-    expect(screen.getByText('Blockers')).toBeTruthy()
+    expect(screen.getByText('What’s stuck')).toBeTruthy()
     expect(screen.getByText('Evidence index')).toBeTruthy()
     expect(screen.getByText('What each side promised')).toBeTruthy()
     expect(screen.getByText('Contradictions')).toBeTruthy()
@@ -300,7 +301,7 @@ describe('the switchboard’s 22 sections: never a heading with nothing under it
     renderBoard({ ...base, myParticipantId: 'p-bisi', canEditFrame: true, readOnlyNote: null })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
     for (const heading of [
-      'What could go wrong', 'Work plan', 'Timeline', 'What each person has done so far', 'Blockers',
+      'What could go wrong', 'Work plan', 'Timeline', 'What each person has done so far', 'What’s stuck',
       'Evidence index', 'Who is busy and who is free', 'Do these first', 'What each side promised',
       'Where this could end up', 'Contradictions', 'Questions for you',
     ]) {

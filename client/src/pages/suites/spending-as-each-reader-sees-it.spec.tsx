@@ -59,11 +59,15 @@ function open(user: any, served: SpendBoard | Error) {
 const refusal = (status: number, message: string) => Object.assign(new Error(String(status)), { response: { status, data: { message } } })
 /* "Waiting for a yes or no" is now the shared RowList's own list (group 2, piece 4 rebuild), in
    place of the page's prior .gw-leave-row class - found by its list's accessible name instead. */
-const requests = () => {
-  const list = screen.queryByRole('list', { name: 'Waiting for a yes or no' })
-  return list ? [...list.querySelectorAll('li')].map(li => [li.querySelector('b')?.textContent, [...li.querySelectorAll('p')].map(p => p.textContent).join(' ')]) : []
-}
-const rows = () => [...document.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(c => c.textContent))
+const waitingRows = () => [...(screen.queryByRole('list', { name: 'Waiting for a yes or no' })?.querySelectorAll('[role="listitem"]') ?? [])]
+/* What each request's row holds once it is open: the server's line first, then the rest. */
+const requests = () => waitingRows().map(row => {
+  const [line, ...rest] = [...row.querySelectorAll('.nl-or-body p')].map(p => p.textContent)
+  return [line, rest.join(' ')]
+})
+/* Each team's budget: the team, what is left, what is spent, and the bar's own words for somebody who cannot see it. */
+const budgets = () => screen.queryByRole('list', { name: 'Each team’s budget this month' })
+const rows = () => [...budgets()!.querySelectorAll('[role="listitem"]')].map(b => [b.querySelector('b')?.textContent, b.querySelector('b + span')?.textContent, b.querySelector('.nl-about')?.textContent, b.querySelector('[role="img"]')?.getAttribute('aria-label')])
 
 beforeEach(() => { vi.clearAllMocks() })
 
@@ -85,20 +89,24 @@ describe('Grace, an admin', () => {
       ['Kamau: KES 18,000 for fuel for Kisumu deliveries', 'Operations has KES 38,000 left this month. It is waiting for Fatuma.'],
       ['Lina: KES 95,000 for a new laptop', 'This is over KES 20,000. Product has KES 60,000 left this month. It is waiting for you.'],
     ])
+    /* Before it is opened, a row says who asked, for what, and how much. */
+    expect(waitingRows().map(r => [r.querySelector('.nl-or-main')!.textContent, r.querySelector('.nl-or-side')!.textContent])).toEqual([
+      ['Kamau Njengafuel for Kisumu deliveries', '18,000'],
+      ['Lina Mutuaa new laptop', '95,000'],
+    ])
     expect(screen.queryByRole('button', { name: 'Approve Kamau’s request' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Approve Lina’s request' })).toHaveTextContent('Approve')
     expect(screen.getByRole('button', { name: 'Decline Lina’s request' })).toHaveTextContent('Decline')
   })
 
-  it('reads each team’s budget this month, as the prototype’s table', async () => {
+  it('reads each team’s budget this month, with what is left and what is spent', async () => {
     open(GRACE, GRACES)
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Each team’s budget this month' })
     expect(screen.getByRole('heading', { level: 2, name: 'Each team’s budget this month' })).toBeInTheDocument()
-    expect([...document.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['Team', 'Budget', 'Spent so far', 'Left'])
     expect(rows()).toEqual([
-      ['Sales', '400,000', '310,000', '90,000'],
-      ['Operations', '250,000', '212,000', '38,000'],
-      ['Product', '120,000', '60,000', '60,000'],
+      ['Sales', '90,000 left', '310,000 spent of 400,000', '310,000 of 400,000 spent'],
+      ['Operations', '38,000 left', '212,000 spent of 250,000', '212,000 of 250,000 spent'],
+      ['Product', '60,000 left', '60,000 spent of 120,000', '60,000 of 120,000 spent'],
     ])
     expect(screen.getByText('Spending comes from the requests people make here.')).toBeInTheDocument()
     expect(screen.queryByText(/accounting tool/)).toBeNull()
@@ -128,12 +136,12 @@ describe('Grace, an admin', () => {
       waiting: [{ ...LINA, left: -35000, approver: { kind: 'admin' } }, { ...KAMAU, team: null, left: null, approver: { kind: 'admin' } }],
       budgets: [{ team: 'Product', budget: 120000, spent: 155000, left: -35000 }],
     })
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Each team’s budget this month' })
     expect(requests()).toEqual([
       ['Lina: KES 95,000 for a new laptop', 'This is over KES 20,000. Product is KES 35,000 over its budget this month. It is waiting for you.'],
       ['Kamau: KES 18,000 for fuel for Kisumu deliveries', 'It is waiting for Fatuma.'],
     ])
-    expect(rows()).toEqual([['Product', '120,000', '155,000', '35,000 over']])
+    expect(rows()).toEqual([['Product', '35,000 over', '155,000 spent of 120,000', '155,000 of 120,000 spent']])
   })
 
   it('reads plain sentences when nothing waits and no budget is set', async () => {
@@ -144,7 +152,7 @@ describe('Grace, an admin', () => {
 
   it('no label on anybody', async () => {
     open(GRACE, GRACES)
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Each team’s budget this month' })
     expect(document.body.textContent).not.toMatch(/\b(PIP|exit|at risk|score|rating)\b/i)
   })
 })
@@ -159,10 +167,10 @@ describe('what the server says about each request is drawn, not the screen’s o
   }
   it('a request waiting for finance never says the lead can approve it', async () => {
     open(GRACE, { ...GRACES, waiting: [FUEL] })
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Each team’s budget this month' })
     expect(requests()).toEqual([[
       'Chidi: KES 12,000 for fuel for the Kisumu trip',
-      'Sales has KES 26,000 left this month. Wairimu has approved it, and it is now waiting for Omar in finance. Spending on Fuel needs a receipt. You asked Chidi on 5 October, “Is this for the Kisumu van?” Chidi answered on 6 October, “Yes, the van.”',
+      'Fuel Sales has KES 26,000 left this month. Wairimu has approved it, and it is now waiting for Omar in finance. Spending on Fuel needs a receipt. You asked Chidi on 5 October, “Is this for the Kisumu van?” Chidi answered on 6 October, “Yes, the van.”',
     ]])
     expect(document.body.textContent).not.toMatch(/lead can approve|An admin can approve/)
     expect(screen.getByText('Fuel')).toBeInTheDocument()
@@ -237,7 +245,7 @@ describe('Fatuma, a lead', () => {
     open(FATUMA, FATUMAS)
     await screen.findByText('Kamau: KES 18,000 for fuel for Kisumu deliveries')
     expect(screen.getByRole('button', { name: 'Approve Kamau’s request' })).toBeInTheDocument()
-    expect(rows()).toEqual([['Operations', '250,000', '212,000', '38,000']])
+    expect(rows()).toEqual([['Operations', '38,000 left', '212,000 spent of 250,000', '212,000 of 250,000 spent']])
     expect(screen.queryByRole('region', { name: 'Set a team’s budget for this month' })).toBeNull()
   })
 })
@@ -246,7 +254,7 @@ describe('everybody else', () => {
   it('Miriam, a member, reads the server’s refusal', async () => {
     open(MIRIAM, refusal(403, 'Only an admin or a lead can open this board.'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Only an admin or a lead can open this board.')
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('list')).toBeNull()
   })
 
   it('while the suite is off, the server says so', async () => {
@@ -260,10 +268,12 @@ describe('everybody else', () => {
  * Mombasa depotLabels" - because nothing separated the two inline elements.
  */
 describe('B-155: a category tag never runs into the sentence before it', () => {
-  it('reads with a space between the line and its tag', async () => {
+  it('reads the category on a line of its own', async () => {
     open(GRACE, { ...GRACES, waiting: [{ ...KAMAU, category: 'Fuel' }] })
-    const item = (await screen.findByRole('list', { name: 'Waiting for a yes or no' })).querySelector('li')!
-    expect(item.textContent).not.toMatch(/\wFuel\b/)
-    expect(item.textContent).toMatch(/\sFuel\b/)
+    await screen.findByRole('list', { name: 'Waiting for a yes or no' })
+    /* The category is a line of its own now, so nothing can run into it. */
+    const category = within(waitingRows()[0] as HTMLElement).getByText('Fuel')
+    expect(category.tagName).toBe('P')
+    expect(category.textContent).toBe('Fuel')
   })
 })

@@ -46,8 +46,8 @@ function renderFor(scenario: string) {
 it('Get a project back on track: needs you, the deals, blockers and what keeps coming up', async () => {
   renderFor('DRIFT')
   expect(await screen.findByText('Do these first')).toBeTruthy()
-  expect(screen.getByText('Deals')).toBeTruthy()
-  expect(screen.getByText('Blockers')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Deals' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'What’s stuck' })).toBeTruthy()
   expect(screen.getByText('What keeps coming up')).toBeTruthy()
 })
 
@@ -57,7 +57,7 @@ it('Start an advisor or board relationship: the first screen, none of the other 
   renderFor('NEW_ADVISOR')
   expect(await screen.findByRole('link', { name: 'Show the whole board' })).toBeTruthy()
   expect(screen.getByText('Do these first')).toBeTruthy()
-  expect(screen.queryByText('Deals')).toBeNull()
-  expect(screen.queryByText('Blockers')).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Deals' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'What’s stuck' })).toBeNull()
   expect(screen.queryByText('What keeps coming up')).toBeNull()
 })

@@ -61,6 +61,13 @@ describe('WhereEachPersonIs: a count reads as a sentence, not a bare "0 of 4"', 
     expect(screen.queryByText('0 of 4')).toBeNull()
   })
 
+  /* D-247W: Thabo's fuel limit read "Thabo Ndlovu has none of their 2,000 yet." as though spending were progress. */
+  it('says a limit as a limit, the same sentence every board says', () => {
+    render(<WhereEachPersonIs rows={[row({ who: 'Thabo Ndlovu', target: 2000, count: 0, targetName: 'fuel', aLimit: true })]} />)
+    expect(screen.getByText('Thabo Ndlovu’s limit. 0 so far. The limit is 2,000.')).toBeTruthy()
+    expect(screen.queryByText(/none of their/)).toBeNull()
+  })
+
   it('says "so far", not "yet", once the count is more than zero', () => {
     render(<WhereEachPersonIs rows={[row({ who: 'Aisha Otieno', target: 5, count: 3, targetName: 'shops in Kilimani' })]} />)
     expect(screen.getByText('Aisha Otieno has 3 of the 5 shops in Kilimani so far.')).toBeTruthy()

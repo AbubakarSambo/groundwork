@@ -16,7 +16,10 @@ describe('Release 6: the Direction page', () => {
     open()
     await screen.findByRole('heading', { name: 'Now' })
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Now', 'What changed', 'What it means for each team', 'Has the organisation actually realigned?'])
-    expect(screen.getByText('Keep the customers we have, and get paid on time.', { selector: '.panel p' })).toBeTruthy()
+    expect(screen.getByText('Keep the customers we have, and get paid on time.', { selector: '.nl-aim p' })).toBeTruthy()
+    /* The aim and why are said big; everything else the server says about the direction is a row to tap under them. */
+    const F = (await import('./__fixtures__.json')).default as any
+    for (const x of F.read.direction.now) { expect(screen.getAllByText(x.title).length, x.title).toBeGreaterThan(0); expect(screen.getAllByText(x.says).length, x.says).toBeGreaterThan(0) }
     const teams = screen.getByRole('list', { name: 'What it means for each team' })
     expect(within(teams).getByText('Waiting for Njeri')).toBeTruthy()
     expect(screen.getByText('Operations is waiting for Njeri.')).toBeTruthy()
@@ -35,7 +38,7 @@ describe('Release 6: the Direction page', () => {
 
   it('shows the loop and the revisions', async () => {
     open()
-    fireEvent.click(await screen.findByRole('tab', { name: 'The loop' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Check it still works' }))
     expect(screen.getByText('Version 2, set on 15 September')).toBeTruthy()
     expect(screen.getByText('Version 1, set on 1 July')).toBeTruthy()
   })

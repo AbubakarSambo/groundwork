@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
@@ -91,7 +91,12 @@ describe('U.10 re-review round 4', () => {
   it('item 6: a quick-read tile reads as tileSentence composes it, not a label/value/sub stack', async () => {
     renderBoard()
     const expected = tileSentence(BOARD.quickRead[0] as any)
-    expect(await screen.findByText(expected)).toBeTruthy()
+    /* A long row says its first sentence, and opens to all of it. */
+    const list = within(await screen.findByRole('list', { name: 'The quick read' }))
+    const row = list.getAllByRole('listitem')[0]
+    const more = within(row).queryByRole('button')
+    if (more) fireEvent.click(more)
+    expect((row.textContent ?? '').replace(/\.(?=[A-Z])/g, '. ')).toContain(expected)
     expect(screen.queryByText('None')).toBeNull()
     expect(screen.queryByText('no disagreement, as the written report reads it')).toBeNull()
   })

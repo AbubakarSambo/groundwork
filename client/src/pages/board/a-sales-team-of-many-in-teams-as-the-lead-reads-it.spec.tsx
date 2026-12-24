@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
@@ -49,7 +49,7 @@ it('draws each target, what needs the lead, every sale and the work by team', as
   expect(screen.getByText('Rep2: visits without the shop’s name, for 2 weeks in a row')).toBeTruthy()
   expect(screen.getByText('2 people have not been told their target')).toBeTruthy()
   expect(screen.getByText('They are Rep3 and Rep4. This comes from the targets.')).toBeTruthy()
-  expect(screen.getByText('Sales')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Sales' })).toBeTruthy()
   expect(screen.getAllByText('Gikomba Cold Store').length).toBeGreaterThan(0)
   expect(screen.getByText('A document backs it')).toBeTruthy()
   expect(screen.getByText('By team')).toBeTruthy()
@@ -78,9 +78,11 @@ it('draws an engineering release the same way, with every task and what shows it
     </QueryClientProvider>,
   )
   expect(await screen.findByText('Tasks')).toBeTruthy()
-  expect(screen.getByText('Task')).toBeTruthy()
-  expect(screen.getByText('Owner')).toBeTruthy()
-  expect(screen.getByText('Reported vs evidence, stage by stage')).toBeTruthy()
+  /* The table is now a list: each row says the task, where it is and who has it, and the open one says what shows it. */
+  const task = within(screen.getByRole('list', { name: 'Tasks' })).getByRole('listitem')
+  for (const t of ['Payment integration', 'Tested', 'Aisha']) expect(task.textContent).toContain(t)
+  expect(screen.getByText('None yet. It’s Aisha’s word.')).toBeTruthy()
+  expect(screen.getByText('How far the work has got')).toBeTruthy()
   expect(screen.getByText('By area of work')).toBeTruthy()
 })
 
@@ -104,7 +106,9 @@ it('draws a support desk the same way, with every ticket and where the helpdesk 
     </QueryClientProvider>,
   )
   expect(await screen.findByText('Tickets')).toBeTruthy()
-  expect(screen.getByText('Agent')).toBeTruthy()
+  const ticket = within(screen.getByRole('list', { name: 'Tickets' })).getByRole('listitem')
+  for (const t of ['Password reset loop', '#4790', 'Reopened', 'Tom']) expect(ticket.textContent).toContain(t)
+  expect(screen.getByText('A document backs it')).toBeTruthy()
   expect(screen.getByText('How many tickets, and why')).toBeTruthy()
   expect(screen.getByText('Groundwork does not keep this yet. It needs the ticket counts from the helpdesk itself.')).toBeTruthy()
 })
@@ -128,7 +132,8 @@ it('draws a training programme the same way, with every trader group and the wor
     </QueryClientProvider>,
   )
   expect(await screen.findByText('Traders')).toBeTruthy()
-  expect(screen.getByText('Officer')).toBeTruthy()
+  const group = within(screen.getByRole('list', { name: 'Groups' })).getByRole('listitem')
+  for (const t of ['Kibera youth vendors', 'Enrolled', 'Kevin']) expect(group.textContent).toContain(t)
   /* The drop-off by session is now one section with the women's share by county, as programme.jpg draws it (programme family, pilot). */
   expect(screen.getByText('Women’s share by county, and drop-off by check-in')).toBeTruthy()
   expect(screen.getByText('By county')).toBeTruthy()
@@ -156,7 +161,9 @@ it('draws a founder’s own check-in with every item, no row per person, and the
     </QueryClientProvider>,
   )
   expect(await screen.findByText('Items')).toBeTruthy()
-  expect(screen.getByText('You')).toBeTruthy()
+  const items = within(screen.getByRole('list', { name: 'Items' })).getAllByRole('listitem')
+  expect(items).toHaveLength(1)
+  expect(items[0].textContent).toContain('Done, You')
   expect(screen.queryByText('send the board update')).toBeNull()
   expect(screen.queryByText('Your team')).toBeNull()
 })
@@ -295,7 +302,7 @@ it('draws a law firm matter with where it stands, what you need to decide and wh
   expect(await screen.findByText('Where the matter stands')).toBeTruthy()
   expect(screen.getByText('Our reply is due on 2 October.')).toBeTruthy()
   expect(screen.getByText('What you need to decide')).toBeTruthy()
-  expect(screen.getByText('What changed this week, and what it changed')).toBeTruthy()
+  expect(screen.getByText('What changed this week')).toBeTruthy()
   expect(screen.getByText('Leila Hassan said, "My research found the defence was filed late."')).toBeTruthy()
 })
 

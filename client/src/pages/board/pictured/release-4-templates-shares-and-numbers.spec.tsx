@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import SUPPORT from '@/pages/preview/__fixtures__/release-4-support-desk.json'
@@ -49,15 +49,21 @@ describe('Release 4: the team\'s template', () => {
 })
 
 describe('Release 4: the template library', () => {
-  it('lists the thirteen and opens the first in full, as templates.jpg', async () => {
+  it('lists the thirteen, and the first opens in full when it is pressed', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={qc}><MemoryRouter><TemplatesPage /></MemoryRouter></QueryClientProvider>)
-    const nav = await screen.findByRole('navigation', { name: 'Templates' })
-    expect(within(nav).getAllByRole('button')).toHaveLength(13)
-    expect(screen.getByRole('heading', { level: 2, name: 'HR, hiring' })).toBeTruthy()
-    expect(screen.getByText('Unit of work')).toBeTruthy()
-    expect(screen.getByText('A candidate with no new step in 7 days')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'The ladder' })).toBeTruthy()
+    /* One list of thirteen, each opening where it stands; none is open until it is pressed. */
+    const list = await screen.findByRole('list', { name: 'Templates' })
+    const heads = [...list.querySelectorAll<HTMLElement>(':scope > .nl-or > button')]
+    expect(heads).toHaveLength(13)
+    expect(heads.every((h) => h.getAttribute('aria-expanded') === 'false')).toBe(true)
+    expect(heads[0].textContent).toContain('HR, hiring')
+    fireEvent.click(heads[0])
+    expect(heads[0].getAttribute('aria-expanded')).toBe('true')
+    const first = within(heads[0].parentElement!)
+    expect(first.getByText('Unit of work')).toBeTruthy()
+    expect(first.getByText('A candidate with no new step in 7 days')).toBeTruthy()
+    expect(first.getByRole('heading', { name: 'The ladder' })).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/[A-Za-z]:\s*[A-Za-z]{3,}\s*·/)
   })
 })
