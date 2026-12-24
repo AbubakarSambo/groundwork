@@ -1,5 +1,5 @@
 import { GroundsCron } from '../grounds/grounds.cron';
-import { organisationsThatTurnedWhatsAppOn } from './only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from './only-where-whatsapp-is-turned-on';
 
 /* A WORKING DAY, WHATEVER DAY THE TESTS RUN (CI after batch 1, 7 November 2026). The morning sweep skips a day the team does not work
    (isAWorkingDay), so on a Saturday or a Sunday it rightly sent nothing and these failed. Only the date is fixed: Wednesday 4 November,
@@ -13,6 +13,9 @@ afterAll(() => { jest.useRealTimers(); });
  * Decision 88: nothing new on WhatsApp reaches an existing client until that organisation turns
  * WhatsApp on. The 08:30 reminder, the reminder before a check-in opens and the lead's daily summary
  * are new, so each reads the organisation's switch first and sends, records and counts nothing without it.
+ *
+ * Rewritten 24 December 2026 (Hafsah, 10 December 2026): WhatsApp is part of every plan, so there is no organisation switch;
+ * only the platform's switch decides.
  */
 const DAY = 86_400_000;
 
@@ -36,25 +39,25 @@ function aCron(turnedOn: string[], platformOn = true) {
   return { cron, sendFor };
 }
 
-describe('nothing new on WhatsApp reaches an organisation that has not turned it on', () => {
-  it('sends no morning reminder to a person in an organisation that has not turned WhatsApp on', async () => {
+/* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+describe('the morning reminder reaches every organisation while the platform has WhatsApp on', () => {
+  it('sends the morning reminder to a person in an organisation that never turned WhatsApp on', async () => {
     const { cron, sendFor } = aCron([]);
     await cron.sendWhatsAppRemindersInner();
-    expect(sendFor).not.toHaveBeenCalled();
+    expect(sendFor).toHaveBeenCalledTimes(1);
   });
-  it('does send it once that organisation has turned WhatsApp on', async () => {
+  it('sends it the same way where an old add-on flag is on', async () => {
     const { cron, sendFor } = aCron(['org-old']);
     await cron.sendWhatsAppRemindersInner();
     expect(sendFor).toHaveBeenCalledTimes(1);
   });
-  it('sends nothing to anybody while the platform switch is off, even for an organisation that turned it on', async () => {
+  it('sends nothing to anybody while the platform switch is off', async () => {
     const { cron, sendFor } = aCron(['org-old'], false);
     await cron.sendWhatsAppRemindersInner();
     expect(sendFor).not.toHaveBeenCalled();
   });
-  it('knows which organisations turned it on, and none while the platform switch is off', async () => {
-    const prisma: any = { organization: { findMany: jest.fn(async () => [{ id: 'a' }]) } };
-    expect([...(await organisationsThatTurnedWhatsAppOn(prisma, { isEnabled: async () => true }, ['a', 'b']))]).toEqual(['a']);
-    expect((await organisationsThatTurnedWhatsAppOn(prisma, { isEnabled: async () => false }, ['a'])).size).toBe(0);
+  it('every organisation asked about has WhatsApp on, and none while the platform switch is off', async () => {
+    expect([...(await organisationsWhereWhatsAppIsOn({ isEnabled: async () => true }, ['a', 'b']))]).toEqual(['a', 'b']);
+    expect((await organisationsWhereWhatsAppIsOn({ isEnabled: async () => false }, ['a'])).size).toBe(0);
   });
 });

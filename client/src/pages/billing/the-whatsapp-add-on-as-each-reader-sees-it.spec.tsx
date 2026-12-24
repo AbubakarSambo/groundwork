@@ -1,27 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BillingPage } from './BillingPage'
 import { billingApi } from '@/api/billing'
 
 /**
- * WHATSAPP, THE PAID ADD-ON, ON PLAN AND BILLING (decision 78, 2 October).
- *
- * `GET /billing/whatsapp` decides the shape it serves, not the screen: while `release.planAndBillingNewParts`
- * is off, even an admin reads only `{ sending, says }`, so the section does not show at all. Once it
- * is on, an admin reads the full shape and the screen draws every sentence, price and count exactly
- * as served (`api/src/modules/billing/whatsapp-add-on.service.ts`, "WHAT PLAN AND BILLING SAYS ABOUT
- * WHATSAPP"); nobody else is served the price, the use or the limit.
+ * WHATSAPP ON PLAN AND BILLING. Updated 24 December 2026: WhatsApp is part of every plan and of the free month (Hafsah,
+ * 10 December 2026), replacing the paid add-on of decision 78. There is no switch, no price and no free-people cap any more;
+ * an admin reads one short card, "WhatsApp is included in your plan.", and the month's messages against the plan's limit,
+ * every sentence exactly as served. Nobody else is served the use or the limit.
  */
 const m = vi.hoisted(() => ({
   role: 'ADMIN',
   status: {} as any,
   pricing: {} as any,
   whatsapp: {} as any,
-  setWhatsApp: vi.fn(),
   /** The platform switch (U.6, GET /auth/whatsapp) - on by default, so the existing tests below
    *  keep reading the organisation's own add-on exactly as before; a dedicated block turns it off. */
   platformOn: true,
@@ -49,7 +45,6 @@ vi.mock('@/api/billing', async () => {
       getPricing: vi.fn().mockImplementation(async () => m.pricing),
       getContributorCodes: vi.fn().mockResolvedValue([]),
       getWhatsApp: vi.fn().mockImplementation(async () => m.whatsapp),
-      setWhatsApp: m.setWhatsApp,
       createSubscription: vi.fn(), changeSubscriptionPlan: vi.fn(), portal: vi.fn(),
       cancelSubscription: vi.fn(), keepSubscription: vi.fn(), pauseSubscription: vi.fn(), resumeSubscription: vi.fn(),
     },
@@ -68,25 +63,17 @@ const STATUS = {
   invoices: [],
 }
 
-/** The admin shape `whatTheyRead` serves once the release switch is on and WhatsApp is on, with the limit not yet reached. */
+/** The admin shape `whatTheyRead` serves, with the limit not yet reached. */
 const WHATSAPP_ON = {
-  on: true,
-  plan: 'GROWTH',
-  price: { amountCents: 72000, currency: 'USD' as const },
-  charged: true,
-  freeTrial: null,
-  onTheFreePlan: false,
   use: { month: '2026-10', sent: 412, limit: 2000, startsAgainOn: '2026-11-01T00:00:00.000Z' },
   sending: true,
   heldBecause: null,
   says: {
-    onOrOff: 'WhatsApp is on for your organisation.',
-    price: 'WhatsApp costs $720 a month on your Growth plan.',
-    charge: 'WhatsApp is added to your monthly bill as a second line.',
+    included: 'WhatsApp is included in your plan.',
     use: 'Your organisation has sent 412 of its 2,000 WhatsApp messages this month.',
     atTheLimit: 'If your organisation sends all 2,000 messages in a month, nothing more is sent by WhatsApp until the next month begins. Check-ins carry on in the app, and you are told once.',
-    reachedTheLimit: null,
-    held: null,
+    reachedTheLimit: null as string | null,
+    held: null as string | null,
   },
 }
 
@@ -103,26 +90,7 @@ const WHATSAPP_AT_LIMIT = {
   },
 }
 
-const WHATSAPP_MINIMAL = { on: false, sending: true, says: null }
-
-/**
- * THE ADMIN SHAPE, WITH THE ADD-ON ITSELF OFF (known issue U16, fixed in the screens workspace):
- * the server keeps serving an admin the full shape so they can still read the price and flip the
- * switch back on, but the usage sentences (`use`, `atTheLimit`) are still in that shape whether or
- * not `on` is true - it is the screen's job not to read "Your organisation has sent 412 of its
- * 2,000 WhatsApp messages this month" as an allowance that means anything while the switch is off.
- */
-const WHATSAPP_OFF_ADMIN = {
-  ...WHATSAPP_ON,
-  on: false,
-  sending: true,
-  heldBecause: 'not turned on' as const,
-  says: {
-    ...WHATSAPP_ON.says,
-    onOrOff: 'WhatsApp is off for your organisation, so check-ins stay in the app.',
-    charge: 'If you turn WhatsApp on, it is added to your monthly bill as a second line.',
-  },
-}
+const WHATSAPP_MINIMAL = { sending: true, says: null }
 
 function renderIt() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -156,24 +124,21 @@ describe('the switch is off (how it ships): nothing about WhatsApp shows, even t
 describe('Grace, an admin, once the switch is on', () => {
   beforeEach(() => { m.whatsapp = WHATSAPP_ON })
 
-  it('reads the price, the charge and this month’s use exactly as served', async () => {
+  it('reads that WhatsApp is included and this month’s use, exactly as served', async () => {
     renderIt()
     const section = await screen.findByRole('heading', { name: 'WhatsApp check-ins' })
     const region = section.closest('section') ?? section.parentElement!
-    expect(region.textContent).toContain('WhatsApp is on for your organisation.')
-    expect(region.textContent).toContain('WhatsApp costs $720 a month on your Growth plan.')
-    expect(region.textContent).toContain('WhatsApp is added to your monthly bill as a second line.')
+    expect(region.textContent).toContain('WhatsApp is included in your plan.')
     expect(region.textContent).toContain('Your organisation has sent 412 of its 2,000 WhatsApp messages this month.')
     expect(region.textContent).toContain('If your organisation sends all 2,000 messages in a month, nothing more is sent by WhatsApp until the next month begins. Check-ins carry on in the app, and you are told once.')
     expect(region.textContent).not.toContain('Your organisation has used all')
   })
 
-  it('turning the switch sends PATCH /billing/whatsapp with the opposite state', async () => {
-    m.setWhatsApp.mockResolvedValue({ ...WHATSAPP_ON, on: false, says: { ...WHATSAPP_ON.says, onOrOff: 'WhatsApp is off for your organisation, so check-ins stay in the app.' } })
+  it('there is no switch to turn WhatsApp on or off, and no way to ask the server to', async () => {
     renderIt()
     await screen.findByRole('heading', { name: 'WhatsApp check-ins' })
-    fireEvent.click(screen.getByRole('switch', { name: 'WhatsApp is on for your organisation.' }))
-    await waitFor(() => expect(m.setWhatsApp).toHaveBeenCalledWith(false))
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect((billingApi as any).setWhatsApp).toBeUndefined()
   })
 
   it('at the limit, "Reached" replaces "At the limit", in the served words', async () => {
@@ -186,26 +151,20 @@ describe('Grace, an admin, once the switch is on', () => {
   })
 })
 
-describe('the add-on itself is off, though the release switch is on (known issue U16)', () => {
-  beforeEach(() => { m.whatsapp = WHATSAPP_OFF_ADMIN })
-
-  it('shows the price and the switch, but hides the allowance that means nothing while it is off', async () => {
+/* Was the add-on switched off (known issue U16). There is no add-on now (10 December 2026): every organisation reads the same card. */
+describe('an organisation that never turned WhatsApp on reads it as included, like everybody else', () => {
+  it('reads no off sentence, no price and no per-person charge', async () => {
+    m.whatsapp = WHATSAPP_ON
     renderIt()
     const section = await screen.findByRole('heading', { name: 'WhatsApp check-ins' })
     const region = section.closest('section') ?? section.parentElement!
-    expect(region.textContent).toContain('WhatsApp is off for your organisation, so check-ins stay in the app.')
-    expect(region.textContent).toContain('WhatsApp costs $720 a month on your Growth plan.')
-    expect(region.textContent).toContain('If you turn WhatsApp on, it is added to your monthly bill as a second line.')
-    expect(region.textContent).not.toMatch(/WhatsApp messages this month/)
-    expect(region.textContent).not.toContain('If your organisation sends all 2,000 messages in a month')
+    expect(region.textContent).toContain('WhatsApp is included in your plan.')
+    expect(region.textContent).not.toMatch(/is off for your organisation|turn WhatsApp on|per person|second line|\$\d/)
   })
 
-  it('turning it on shows the allowance again, exactly as served', async () => {
-    m.setWhatsApp.mockResolvedValue(WHATSAPP_ON)
+  it('reads the allowance, since WhatsApp is always on for it', async () => {
+    m.whatsapp = WHATSAPP_ON
     renderIt()
-    await screen.findByRole('heading', { name: 'WhatsApp check-ins' })
-    fireEvent.click(screen.getByRole('switch', { name: 'WhatsApp is off for your organisation, so check-ins stay in the app.' }))
-    await waitFor(() => expect(m.setWhatsApp).toHaveBeenCalledWith(true))
     expect(await screen.findByText('Your organisation has sent 412 of its 2,000 WhatsApp messages this month.')).toBeTruthy()
   })
 })
@@ -255,25 +214,14 @@ describe('no price, limit or number of months is written into the screen', () =>
 })
 
 /*
- * HAFSAH'S DECISION D1, 13 OCTOBER 2026, EVENING: WhatsApp is on for every organisation for a free month, and this part
- * of the page "is meant to be there". The admin reads the free month and how to keep it after.
+ * THE FREE MONTH. Was decision D1 of 13 October 2026 (a free WhatsApp month, for up to 20 people from 25 November). Since
+ * 10 December 2026 WhatsApp is included in the free month for everyone, so the card reads the same as in any other month.
  */
-describe('the free WhatsApp month, as the admin reads it', () => {
-  it('says it is on during the free month, until when, and how to keep it', async () => {
-    m.whatsapp = {
-      ...WHATSAPP_OFF_ADMIN,
-      sending: true,
-      heldBecause: null,
-      freeUntil: '2026-11-13T00:00:00.000Z',
-      says: {
-        ...WHATSAPP_OFF_ADMIN.says,
-        onOrOff: 'WhatsApp is on for your organisation during its free month.',
-        freeMonth: 'WhatsApp is free until 13 November 2026. To keep it after that, add it to your subscription with the switch above.',
-      },
-    }
+describe('the free month, as the admin reads it', () => {
+  it('says WhatsApp is included, with no cap on people and nothing to add after', async () => {
+    m.whatsapp = WHATSAPP_ON
     renderIt()
-    await waitFor(() => expect(text()).toContain('WhatsApp is on for your organisation during its free month.'))
-    expect(text()).toContain('Free month')
-    expect(text()).toContain('WhatsApp is free until 13 November 2026. To keep it after that, add it to your subscription with the switch above.')
+    await waitFor(() => expect(text()).toContain('WhatsApp is included in your plan.'))
+    expect(text()).not.toMatch(/free for up to|add it to your subscription|switch above/)
   })
 })

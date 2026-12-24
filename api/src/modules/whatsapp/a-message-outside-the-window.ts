@@ -124,7 +124,6 @@ export const OPENING_OR_CLOSING: ReadonlySet<string> = new Set(['checkin-open', 
 export const WENT_BEFORE_THIS_RELEASE: ReadonlySet<string> = new Set(['report', 'report-retry', 'report-thanks']);
 /** Never a first contact: a thank-you with nothing to read is not how Groundwork introduces itself to a number (Drop Access run 1, item 23). */
 export const NEVER_THE_FIRST_MESSAGE: ReadonlySet<string> = new Set(['report-thanks']);
-export const NOT_TURNED_ON_QUIETLY = 'This organisation has not turned on WhatsApp; not sent';
 export const NOT_TODAY = 'Groundwork has already written first to this person as often as it may today; not sent';
 export const THEY_SAID_NOT_NOW = 'This person replied "Not now" today; not sent';
 

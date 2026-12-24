@@ -1,5 +1,4 @@
 import { WhatsAppService } from './whatsapp.service';
-import { NOT_TURNED_ON_QUIETLY } from './a-message-outside-the-window';
 import { theCheckInIsOpen, aRequestIsWaiting, aReviewWasStarted } from './what-goes-to-a-phone';
 
 /**
@@ -9,6 +8,9 @@ import { theCheckInIsOpen, aRequestIsWaiting, aReviewWasStarted } from './what-g
  * opening notice, the approvals, the questions and the reviews did not, and while the paid-add-on switch
  * is off the add-on gate lets everything go. Driving the journeys through the signed webhook, Otto and
  * Nia at Plain Goods, which never turned WhatsApp on, were each told "your check-in ... is open".
+ *
+ * Rewritten 24 December 2026 (Hafsah, 10 December 2026): WhatsApp is part of every plan, so there is nothing to turn on, and
+ * an organisation that never touched a switch is written to like everyone. The sender's other rules still hold.
  */
 const MIRIAM = { firstName: 'Miriam', label: 'the sales team' };
 
@@ -29,38 +31,37 @@ function aSender(opts: { addOn: boolean; own?: boolean }) {
   return { wa: new WhatsAppService(config, prisma), rows };
 }
 
-describe('what Groundwork starts, for an organisation that has not turned WhatsApp on', () => {
+/* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+describe('what Groundwork starts, for an organisation that never turned WhatsApp on', () => {
   const realFetch = (global as any).fetch;
   let fetchSpy: jest.Mock;
   beforeEach(() => { fetchSpy = jest.fn(async () => ({ ok: true, status: 200 })); (global as any).fetch = fetchSpy; });
   afterEach(() => { (global as any).fetch = realFetch; });
   const opening = theCheckInIsOpen(MIRIAM);
 
-  it('the opening notice is not sent, and nothing is written down', async () => {
-    const { wa, rows } = aSender({ addOn: false });
-    expect(await wa.sendFor('org-1', '+254712345678', opening.text, { checkInId: 'ci-1', kind: opening.kind, params: opening.params })).toEqual({ sent: false, error: NOT_TURNED_ON_QUIETLY });
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(rows).toEqual([]);
+  it('the opening notice goes like everyone\'s', async () => {
+    const { wa } = aSender({ addOn: false });
+    expect((await wa.sendFor('org-1', '+254712345678', opening.text, { checkInId: 'ci-1', kind: opening.kind, params: opening.params })).sent).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
-  it('nor is an approval waiting, or a review started', async () => {
+  it('so does an approval waiting, and a review started', async () => {
     const { wa } = aSender({ addOn: false });
     const w = aRequestIsWaiting('Wairimu', 'Amani', 'leave from Tuesday 20 October to Thursday 22 October');
-    expect((await wa.sendFor('org-1', '+254712345678', w.text, { kind: w.kind, params: w.params })).sent).toBe(false);
+    expect((await wa.sendFor('org-1', '+254712345678', w.text, { kind: w.kind, params: w.params })).sent).toBe(true);
     const r = aReviewWasStarted('Amani', 'Wairimu');
-    expect((await wa.sendFor('org-1', '+254712345678', r.text, { kind: r.kind, params: r.params })).sent).toBe(false);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(String((await wa.sendFor('org-1', '+254712345678', r.text, { kind: r.kind, params: r.params })).error ?? '')).not.toMatch(/turned on/);
   });
-  it('once the organisation has turned it on, the opening notice goes', async () => {
+  it('an old add-on flag set to on changes nothing: the opening notice goes', async () => {
     const { wa } = aSender({ addOn: true });
     expect((await wa.sendFor('org-1', '+254712345678', opening.text, { checkInId: 'ci-1', kind: opening.kind, params: opening.params })).sent).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
-  it('an organisation that already had a number of its own connected keeps what it had', async () => {
+  it('an organisation with a number of its own connected is never told it has not turned WhatsApp on', async () => {
     const { wa } = aSender({ addOn: false, own: true });
     const r = await wa.sendFor('org-1', '+254712345678', opening.text, { checkInId: 'ci-1', kind: opening.kind, params: opening.params });
-    expect(r.error).not.toBe(NOT_TURNED_ON_QUIETLY);
+    expect(String(r.error ?? '')).not.toMatch(/turned on WhatsApp/);
   });
-  it('the report after a session closes went before this release, and still goes', async () => {
+  it('the report after a session closes still goes', async () => {
     const { wa } = aSender({ addOn: false });
     expect((await wa.sendFor('org-1', '+254712345678', 'Your report for the sales team is ready.', { checkInId: 'ci-1', kind: 'report' })).sent).toBe(true);
   });

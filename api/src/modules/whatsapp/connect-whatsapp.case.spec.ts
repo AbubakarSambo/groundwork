@@ -44,13 +44,18 @@ describe('the link Amani is offered', () => {
 
   it.each([
     ['the platform switch is off', { switchedOn: false }],
-    ['her organisation has not turned WhatsApp on', { addOn: false }],
     ['no display number is saved', { display: null }],
     ['her organisation has a number of its own', { ownNumber: true }],
     ['she has written to Groundwork from her number', { wrote: true }],
   ])('is null when %s', async (_why, o) => {
     const { prisma, config } = aWorld(o as any);
     expect(await connectWhatsAppFor(prisma, config, AMANI)).toBeNull();
+  });
+
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('is offered even where her organisation never turned WhatsApp on', async () => {
+    const { prisma, config } = aWorld({ addOn: false });
+    expect((await connectWhatsAppFor(prisma, config, AMANI))?.says).toBe('Connect WhatsApp');
   });
 
   it('is null on a check-in kept in the app', async () => {

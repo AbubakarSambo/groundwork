@@ -13,7 +13,7 @@ whilePayingIsPossible();
  * 2 November 2026). Grace and Otieno are admins, Wanjiru is a lead, Juma is a team member and is sent nothing.
  *
  * Baridi Appliances is in Nairobi and on its free month on Small Team ($90 for 20 seats). It has 23 people, so 3 extra
- * seats at $5, and 3 people used WhatsApp this month at $4 each. Its free month ends at 22:30 UTC on 18 October, which is
+ * seats at $5 (WhatsApp is in the plan’s price: Hafsah, 10 December 2026). Its free month ends at 22:30 UTC on 18 October, which is
  * 01:30 on 19 October in Nairobi. Grace Achieng and Otieno are its admins. The real sweep, the real billing arithmetic and
  * the real email door run; only the database is a stand-in and nothing is delivered.
  */
@@ -81,8 +81,7 @@ function world(opts: { trialOn?: boolean; createdAt?: Date; whatsAppPeople?: num
   email.deliverNow = jest.fn(async (o: any, _c: any, sender: string) => { delivered.push(o); await email.writeItDown(o, sender, 'sent', null); });
   email.holdForTheMorning = jest.fn(async () => false);
   const pricing = new PricingService(prisma, {} as any);
-  const whatsapp: any = { standing: jest.fn(async () => ({ addOnOn: true, inTheFreeWhatsAppMonth: true, peopleUsedIt: opts.whatsAppPeople ?? 3, charged: false, flatKept: false, addOnCents: null })) };
-  const billing = new BillingService(prisma, {} as any, pricing, { get: () => undefined } as any, email, {} as any, whatsapp);
+  const billing = new BillingService(prisma, {} as any, pricing, { get: () => undefined } as any, email, {} as any);
   const sweep = new TheFreeMonthEmails(prisma, pricing, billing, email);
   /* What a person reads: the mail's own text, one paragraph a line. */
   const read = (i: number) => delivered[i].html.replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '').replace(/\n+/g, '\n').trim();
@@ -105,6 +104,7 @@ describe('three days before the free month ends, counted in Nairobi', () => {
     expect(w.delivered.map((d) => d.to)).toEqual(['grace@baridi.test', 'otieno@baridi.test']);
   });
 
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
   it('says, to Grace by name, what Baridi will pay from then, line by line, and links to Plan and billing', async () => {
     const w = world();
     await w.sweep.sweep(new Date('2026-10-16T06:00:00Z'));
@@ -115,8 +115,7 @@ describe('three days before the free month ends, counted in Nairobi', () => {
       'To keep everything running from then, this is what you will pay each month.',
       'Baridi Appliances has 23 people. The Small Team plan is $90 a month, and it includes 20 seats.',
       'You have 3 seats more than that, at $5 each, which is $15 a month.',
-      'WhatsApp is $4 a month for each person who uses it. 3 people have used it this month, which is $12.',
-      'That is $117 a month in all.',
+      'That is $105 a month in all.',
       'Nothing is charged until you choose a plan. If you do not choose a plan by then, everything at Baridi Appliances keeps working for 4 weeks after that, and then Groundwork pauses until you do. Nothing is deleted.',
       'You can choose a plan, and see every plan, on Plan and billing.',
       'Open Plan and billing',

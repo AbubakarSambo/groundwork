@@ -1,4 +1,3 @@
-import { whatsAppIsOnFor } from './only-where-whatsapp-is-turned-on';
 import type { ConfigService } from '@nestjs/config';
 import { GroundworksOwnNumber } from './groundworks-own-number';
 import { formsOfTheSameNumber } from './a-number-whatsapp-can-reach';
@@ -52,8 +51,6 @@ export async function connectWhatsAppFor(
     if (!ours.enabled || !number || !/\d{7,}/.test(number.replace(/\D/g, ''))) return null;
     const switchedOn = await prisma.platformSetting?.findUnique?.({ where: { key: 'whatsapp_enabled' } });
     if (switchedOn?.value === false) return null;
-    const org = await prisma.organization?.findUnique?.({ where: { id: who.organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } });
-    if (!whatsAppIsOnFor(org)) return null;
     /* Only an organisation number that really works points elsewhere; a half-set-up row is no connection (a-connection-that-works.ts). */
     const own = await prisma.whatsAppConnection?.findUnique?.({ where: { organizationId: who.organizationId }, select: WHAT_SAYS_IT_WORKS })?.catch?.(() => null);
     if (itSendsFromTheirNumber(own)) return null;
@@ -72,8 +69,6 @@ export async function connectWhatsAppFor(
 export async function theyAreConnectedOnWhatsApp(prisma: any, who: { organizationId: string | null | undefined; userId?: string | null; email?: string | null }): Promise<boolean> {
   try {
     if (!who.organizationId) return false;
-    const org = await prisma.organization?.findUnique?.({ where: { id: who.organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } });
-    if (!whatsAppIsOnFor(org)) return false;
     return await theyHaveWrittenFromTheirNumber(prisma, who);
   } catch {
     return false;

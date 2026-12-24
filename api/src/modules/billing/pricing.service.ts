@@ -53,16 +53,13 @@ export const THE_SITE_IS_NOW_OUT_OF_STEP = (plan: string, amountCents: number) =
  * only free plan: there is no count of free check-ins ("there's nothing like 10 free checkins").
  */
 export const FREE_TRIAL_KEY = 'pricing.freeTrial';
-/** What the WhatsApp add-on's Stripe Prices are marked with, so its subscription line is never mistaken for the plan's. */
-export const WHATSAPP_ADD_ON_KIND = 'whatsapp-add-on';
-/** What the extra-seat and WhatsApp-per-person Stripe Prices are marked with (fix list item 6), so neither line is ever mistaken for the plan's. */
+/** What the extra-seat Stripe Prices are marked with (fix list item 6), so that line is never mistaken for the plan's. */
 export const EXTRA_SEAT_KIND = 'extra-seat';
-export const WHATSAPP_PERSON_KIND = 'whatsapp-per-person';
 
 /**
  * TEST MODE ONLY OUTSIDE PRODUCTION (fix list item 6: "Test everything in Stripe test mode only, never live keys"). The
  * new Stripe Prices are refused with a live key anywhere but production, so a test bed or staging that was given a live key
- * by mistake cannot create a real charge for a seat or a WhatsApp person.
+ * by mistake cannot create a real charge for a seat.
  */
 export function aLiveKeyIsRefusedHere(key: string | null | undefined, nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
   return theKindOfStripeKey(key) === 'live' && nodeEnv !== 'production';
@@ -102,13 +99,10 @@ export class PricingService {
       /** Null means unlimited. The client renders the count without a ceiling rather than a number. */
       memberCap: r.memberCap,
       hasStripePrice: !!r.stripePriceId,
-      /** WhatsApp, the paid add-on (decision 78): its monthly price on this plan, null where it is not sold by itself. */
-      whatsappAddOnCents: r.whatsappAddOnCents ?? null,
-      /** How many WhatsApp messages an organisation on this plan may send in a calendar month. Null means no limit. */
+      /** How many WhatsApp messages an organisation on this plan may send in a calendar month. Null means no limit. WhatsApp is in the plan's price. */
       whatsappMonthlyLimit: r.whatsappMonthlyLimit ?? null,
-      /** Fix list item 6: what each seat past `memberCap` costs a month, and WhatsApp a month for each person who used it. Null where it is not sold by itself. */
+      /** What each seat past `memberCap` costs a month. Null where it is not sold by itself. */
       extraSeatCents: r.extraSeatCents ?? null,
-      whatsappPersonCents: r.whatsappPersonCents ?? null,
       updatedAt: r.updatedAt,
     }));
   }
@@ -121,7 +115,6 @@ export class PricingService {
       amountCents: r.amountCents,
       memberCap: r.memberCap,
       extraSeatCents: r.extraSeatCents ?? null,
-      whatsappPersonCents: r.whatsappPersonCents ?? null,
     }));
   }
 
@@ -281,26 +274,10 @@ export class PricingService {
     this.logger.log(`Member cap for ${plan} set to ${memberCap === null ? 'unlimited' : memberCap}`);
   }
 
-  /**
-   * Admin update for the WhatsApp add-on's monthly price on a plan (decision 78). A Stripe Price is
-   * immutable, so a new amount clears the cached add-on price, exactly as `setAmountCents` does.
-   * Null takes the add-on off sale on this plan.
-   */
-  async setWhatsAppAddOnCents(plan: SubscriptionPlan, cents: number | null): Promise<void> {
-    await this.prisma.pricingPlan.update({ where: { plan }, data: { whatsappAddOnCents: cents, whatsappAddOnStripePriceId: null } });
-    this.logger.log(`WhatsApp add-on for ${plan} set to ${cents === null ? 'not sold' : `${cents} cents`} (cached Stripe price cleared)`);
-  }
-
   /** Admin update for the extra-seat price on a plan (fix list item 6). A new amount clears the cached Stripe Price. Null takes extra seats off sale on this plan. */
   async setExtraSeatCents(plan: SubscriptionPlan, cents: number | null): Promise<void> {
     await this.prisma.pricingPlan.update({ where: { plan }, data: { extraSeatCents: cents, extraSeatStripePriceId: null } });
     this.logger.log(`Extra seat on ${plan} set to ${cents === null ? 'not sold' : `${cents} cents`} (cached Stripe price cleared)`);
-  }
-
-  /** Admin update for WhatsApp's price per person on a plan (fix list item 6). A new amount clears the cached Stripe Price. */
-  async setWhatsAppPersonCents(plan: SubscriptionPlan, cents: number | null): Promise<void> {
-    await this.prisma.pricingPlan.update({ where: { plan }, data: { whatsappPersonCents: cents, whatsappPersonStripePriceId: null } });
-    this.logger.log(`WhatsApp per person on ${plan} set to ${cents === null ? 'not sold' : `${cents} cents`} (cached Stripe price cleared)`);
   }
 
   private refuseALiveKeyHere(): void {
@@ -328,59 +305,10 @@ export class PricingService {
     return price.id;
   }
 
-  /**
-   * The Stripe Price for WhatsApp per person on a plan: metered, a month, charged on the last count reported in the period
-   * (the number of people who used it, never more than the seats). Stripe API version 2024-12-18.acacia still takes usage
-   * records; when the version moves on, this becomes a Stripe meter.
-   */
-  async getOrCreateWhatsAppPersonPrice(plan: SubscriptionPlan): Promise<string> {
-    const row = await this.prisma.pricingPlan.findUnique({ where: { plan } });
-    if (!row) throw new NotFoundException(`There is no price set for the ${String(plan).toLowerCase()} plan yet, so choose another plan.`);
-    if (row.whatsappPersonStripePriceId) return row.whatsappPersonStripePriceId;
-    if (row.whatsappPersonCents === null || row.whatsappPersonCents === undefined) {
-      throw new BadRequestException(`WhatsApp is not sold by itself on ${PLAN_LABELS[plan]}. This plan is arranged by contacting us.`);
-    }
-    this.refuseALiveKeyHere();
-    const price = await this.stripe.stripe.prices.create({
-      unit_amount: row.whatsappPersonCents,
-      currency: 'usd',
-      recurring: { interval: 'month', usage_type: 'metered', aggregate_usage: 'last_during_period' } as any,
-      product_data: { name: `Groundwork WhatsApp per person on ${PLAN_LABELS[plan]}`, metadata: { plan, kind: WHATSAPP_PERSON_KIND } },
-      metadata: { plan, kind: WHATSAPP_PERSON_KIND },
-    });
-    await this.prisma.pricingPlan.update({ where: { plan }, data: { whatsappPersonStripePriceId: price.id } });
-    this.logger.log(`Created Stripe price ${price.id} for WhatsApp per person on ${plan} (${row.whatsappPersonCents} cents)`);
-    return price.id;
-  }
-
   /** Admin update for the plan's monthly WhatsApp limit. Null means no limit. Not part of any Stripe price. */
   async setWhatsAppMonthlyLimit(plan: SubscriptionPlan, limit: number | null): Promise<void> {
     await this.prisma.pricingPlan.update({ where: { plan }, data: { whatsappMonthlyLimit: limit } });
     this.logger.log(`WhatsApp monthly limit for ${plan} set to ${limit === null ? 'no limit' : limit}`);
-  }
-
-  /**
-   * The Stripe Price for the WhatsApp add-on on a plan, created only when the database amount has no
-   * cached price id, exactly as plan prices are. Stripe is used in test mode only until Hafsah says
-   * otherwise (docs/deploy.md). Refuses a plan with no add-on price rather than charging zero.
-   */
-  async getOrCreateWhatsAppAddOnPrice(plan: SubscriptionPlan): Promise<string> {
-    const row = await this.prisma.pricingPlan.findUnique({ where: { plan } });
-    if (!row) throw new NotFoundException(`There is no price set for the ${String(plan).toLowerCase()} plan yet, so choose another plan.`);
-    if (row.whatsappAddOnStripePriceId) return row.whatsappAddOnStripePriceId;
-    if (row.whatsappAddOnCents === null || row.whatsappAddOnCents === undefined) {
-      throw new BadRequestException(`WhatsApp is not sold by itself on ${PLAN_LABELS[plan]}. This plan is arranged by contacting us.`);
-    }
-    const price = await this.stripe.stripe.prices.create({
-      unit_amount: row.whatsappAddOnCents,
-      currency: 'usd',
-      recurring: { interval: 'month' },
-      product_data: { name: `Groundwork WhatsApp on ${PLAN_LABELS[plan]}`, metadata: { plan, kind: WHATSAPP_ADD_ON_KIND } },
-      metadata: { plan, kind: WHATSAPP_ADD_ON_KIND },
-    });
-    await this.prisma.pricingPlan.update({ where: { plan }, data: { whatsappAddOnStripePriceId: price.id } });
-    this.logger.log(`Created Stripe price ${price.id} for the WhatsApp add-on on ${plan} (${row.whatsappAddOnCents} cents)`);
-    return price.id;
   }
 
   /** Returns a live Stripe Price id for the plan, creating one lazily if the DB amount changed. */

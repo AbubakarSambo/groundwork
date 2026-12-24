@@ -22,9 +22,10 @@ describe('one channel for an opening', () => {
   it('Mercy, who writes to Groundwork on WhatsApp, is told there', async () => {
     expect(await theyAreConnectedOnWhatsApp(prismaFor({ written: true, whatsappOn: true }), MERCY)).toBe(true);
   });
-  it('a number saved but never used, or WhatsApp off, means email', async () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('a number saved but never used means email; an organisation that never turned WhatsApp on is connected like everyone', async () => {
     expect(await theyAreConnectedOnWhatsApp(prismaFor({ written: false, whatsappOn: true }), MERCY)).toBe(false);
-    expect(await theyAreConnectedOnWhatsApp(prismaFor({ written: true, whatsappOn: false }), MERCY)).toBe(false);
+    expect(await theyAreConnectedOnWhatsApp(prismaFor({ written: true, whatsappOn: false }), MERCY)).toBe(true);
     expect(await theyAreConnectedOnWhatsApp(prismaFor({ written: false, whatsappOn: true, phone: null }), MERCY)).toBe(false);
   });
 });

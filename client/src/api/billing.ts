@@ -163,9 +163,8 @@ export interface LivePricingRow {
   /** Null means unlimited. Undefined means it has not loaded yet. */
   memberCap: number | null
   hasStripePrice: boolean
-  /** Fix list item 6: each seat past `memberCap`, a month ($5), and WhatsApp a month for each person who used it ($4). Null where not sold by itself. */
+  /** Each seat past `memberCap`, a month. Null where not sold by itself. WhatsApp is part of the plan's price (10 December 2026). */
   extraSeatCents?: number | null
-  whatsappPersonCents?: number | null
   updatedAt: string
 }
 
@@ -180,10 +179,8 @@ export interface WhatAMonthSays {
   priceChanges: string
   cheaper: { plan: SubscriptionPlan; says: string; button: string } | null
   plansNote: string | null
-  whatsappRate: string | null
   plans: { plan: SubscriptionPlan; name: string; price: string; includes: string; extraSeats: string | null; whatsapp: string | null; forYou: string | null; yours: boolean }[]
   forHowMany: string
-  numbers: { whatsappOn: boolean; whatsappUsedIt: number; whatsappFree: boolean; whatsappFlatCents: number | null }
 }
 
 export interface LivePricing {
@@ -225,45 +222,21 @@ export interface CodeShareCard {
 }
 
 /**
- * WHATSAPP, THE PAID ADD-ON (decision 78, 2 October). `GET /billing/whatsapp` serves one of two
- * shapes, and the server decides which, not the screen: an admin, while `release.planAndBillingNewParts`
- * is on, reads `WhatsAppBillingAdmin`; everybody else, and an admin while that switch is off, reads
- * only `WhatsAppBillingMinimal`. Nothing here holds a price, a limit or a number of its own - every
- * sentence in `says` is built by the server and shown exactly as it comes.
+ * WHATSAPP IS PART OF EVERY PLAN (10 December 2026). `GET /billing/whatsapp` serves one of two shapes, and the server
+ * decides which: an admin reads `WhatsAppBillingAdmin`, the month's messages against the plan's limit; everybody else reads
+ * `WhatsAppBillingMinimal`, with a sentence only when the organisation has reached the limit. Every sentence is the server's.
  */
 export interface WhatsAppBillingMinimal {
-  /**
-   * Whether the organisation's WhatsApp add-on is on (5 October, evening: every reader is served
-   * this now, not only an admin). Still never a price or a limit - those stay admin only.
-   */
-  on: boolean
   sending: boolean
   says: string | null
 }
 
 export interface WhatsAppBillingAdmin {
-  on: boolean
-  /** On for the organisation: the add-on, or its free WhatsApp month. The fact `says.onOrOff` says (15 October). */
-  onForTheOrganisation?: boolean
-  plan: SubscriptionPlan | null
-  price: { amountCents: number; currency: 'USD' } | null
-  charged: boolean
-  freeTrial: { months: number; endsOn: string } | null
-  /** The end of the free WhatsApp month every organisation gets, while it lasts (13 October, evening). */
-  freeUntil?: string | null
   use: { month: string; sent: number; limit: number | null; startsAgainOn: string }
   sending: boolean
-  heldBecause: 'not turned on' | 'not on a paid plan' | 'at the limit' | null
+  heldBecause: 'at the limit' | null
   says: {
-    onOrOff: string
-    /** "WhatsApp is free until 13 November 2026. To keep it after that, add it to your subscription with the switch above." */
-    freeMonth?: string | null
-    price: string | null
-    /** Fix list item 6, s73's WhatsApp card. */
-    whoIsCharged?: string | null
-    whoIsChargedMore?: string | null
-    people?: string | null
-    charge: string
+    included: string
     use: string
     atTheLimit: string | null
     reachedTheLimit: string | null
@@ -273,11 +246,7 @@ export interface WhatsAppBillingAdmin {
 
 export type WhatsAppBilling = WhatsAppBillingMinimal | WhatsAppBillingAdmin
 
-/**
- * True only for the full admin shape. `on` is served to every reader now (5 October, evening), so
- * it can no longer tell the two shapes apart - `says` still can: a plain sentence (or null) for
- * everybody else, an object of sentences for an admin.
- */
+/** True only for the admin shape: `says` is an object of sentences for an admin, a plain sentence (or null) for everybody else. */
 export function isWhatsAppBillingAdmin(w: WhatsAppBilling | undefined): w is WhatsAppBillingAdmin {
   return !!w && typeof (w as WhatsAppBillingAdmin).says === 'object' && (w as WhatsAppBillingAdmin).says !== null
 }
@@ -355,17 +324,12 @@ export const billingApi = {
   getContributorCodeShareCard: (codeId: string) =>
     apiClient.get<CodeShareCard>(`/billing/contributor-codes/${codeId}/share-card`).then(r => r.data),
 
-  /** WhatsApp, the paid add-on (decision 78). The server decides the shape; see `WhatsAppBilling` above. */
-  /** Fix list item 6: whether the next invitation adds a paid seat, and "This adds a seat: +$5 a month" when it does. */
+  /** Whether the next invitation adds a paid seat, and the sentence that says so when it does. */
   nextSeat: () =>
-    apiClient.get<{ addsASeat: boolean; says: string | null; line?: string; needsAYes?: boolean; whatsappLine?: string | null }>('/billing/next-seat', { skipServerErrorToast: true } as any).then(r => r.data),
+    apiClient.get<{ addsASeat: boolean; says: string | null; line?: string; needsAYes?: boolean }>('/billing/next-seat', { skipServerErrorToast: true } as any).then(r => r.data),
 
   getWhatsApp: () =>
     apiClient.get<WhatsAppBilling>('/billing/whatsapp').then(r => r.data),
-
-  /** An admin only; a lead or member is refused by the server. */
-  setWhatsApp: (on: boolean) =>
-    apiClient.patch<WhatsAppBilling>('/billing/whatsapp', { on }, { skipServerErrorToast: true } as any).then(r => r.data),
 
   /**
    * "Remind them", on a check-in paused until the team subscribes (upgrade.txt). An admin, a lead

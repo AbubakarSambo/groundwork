@@ -8,8 +8,11 @@ import { WhatsAppService } from './whatsapp.service';
  * the person reads in the app. A message that went counts towards the month. A send on our own number
  * finds its organisation from the check-in it is about. The platform switch and the credentials still
  * gate everything after that, as before.
+ *
+ * Rewritten 24 December 2026 (Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per
+ * person and the 20-person cap are gone). The only hold left is the month's limit, so that is what these hold for.
  */
-const HELD = 'Your organisation has not turned on WhatsApp, so this check-in stays in the app.';
+const HELD = 'Your organisation has used all its WhatsApp messages for this month, so this check-in stays in the app. WhatsApp starts again on 1 November 2026.';
 
 function service(may: any, opts: { enabled?: boolean; personWroteAt?: Date } = {}) {
   const sends: any[] = [];
@@ -31,7 +34,7 @@ function service(may: any, opts: { enabled?: boolean; personWroteAt?: Date } = {
   const addOn: any = {
     mayWeSend: jest.fn(async () => may),
     countSent: jest.fn(async (org: string) => { counted.push(org); }),
-    countHeld: jest.fn(async (org: string, why: string) => { held.push([org, why]); }),
+    countHeld: jest.fn(async (org: string) => { held.push([org]); }),
   };
   const config: any = { get: (k: string) => ({ 'whatsapp.enabled': true, 'whatsapp.accessToken': 'test-token', 'whatsapp.phoneNumberId': '123456' } as any)[k] };
   return { wa: new WhatsAppService(config, prisma, addOn), sends, counted, held, addOn, prisma };
@@ -46,13 +49,14 @@ describe('an organisation that may not send by WhatsApp', () => {
   /* Changed 2 October: the kinds are Hafsah's (decision 83), and somebody who wrote in the last 24 hours
      is now told once why (decision 82, item 4), so this one last wrote three days ago. */
   it('a check-in notice on our own number is not sent, and the record says what the person reads', async () => {
-    const { wa, sends, held, prisma } = service({ send: false, why: 'not turned on', saying: HELD }, { personWroteAt: new Date(Date.now() - 3 * 86_400_000) });
+    /* Hafsah, 10 December 2026: the only hold is the month's limit. */
+    const { wa, sends, held, prisma } = service({ send: false, why: 'at the limit', saying: HELD }, { personWroteAt: new Date(Date.now() - 3 * 86_400_000) });
     const got = await wa.sendMessage('+254700000001', 'Your next check-in is open.', { checkInId: 'ci-1', kind: 'checkin-open' });
     expect(got).toEqual({ sent: false, error: HELD });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(prisma.checkIn.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'ci-1' } }));
     expect(sends[0]).toMatchObject({ organizationId: 'org-baridi', kind: 'checkin-open:held', error: HELD, sentAt: null });
-    expect(held).toEqual([['org-baridi', 'not turned on']]);
+    expect(held).toEqual([['org-baridi']]);
   });
 
   it('a reply in the conversation is not sent, nor the list of check-ins; the person is told once why instead', async () => {
@@ -85,7 +89,7 @@ describe('an organisation that may send', () => {
 
 describe('a message about finding the person their organisation', () => {
   it('a number on no roster is still told how to be added: there is no organisation to hold it for', async () => {
-    const { wa, addOn } = service({ send: false, why: 'not turned on', saying: HELD });
+    const { wa, addOn } = service({ send: false, why: 'at the limit', saying: HELD });
     const got = await wa.sendMessage('+254700000009', "We don't recognize this number yet.", { kind: 'refusal' });
     expect(got.sent).toBe(true);
     expect(addOn.mayWeSend).not.toHaveBeenCalled();

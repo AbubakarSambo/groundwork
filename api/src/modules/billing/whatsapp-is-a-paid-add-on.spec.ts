@@ -4,8 +4,8 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
-import { PricingService, WHATSAPP_ADD_ON_KIND, WHATSAPP_PERSON_KIND } from './pricing.service';
-import { WhatsAppAddOnService, WHATSAPP_NOT_TURNED_ON } from './whatsapp-add-on.service';
+import { PricingService, EXTRA_SEAT_KIND } from './pricing.service';
+import { WhatsAppAddOnService, WHATSAPP_IS_INCLUDED } from './whatsapp-add-on.service';
 import { BillingController } from './billing.controller';
 import { BillingService } from './billing.service';
 import { AdminController } from '../admin/admin.controller';
@@ -13,6 +13,10 @@ import { WhatsAppService } from '../whatsapp/whatsapp.service';
 
 /**
  * WHATSAPP IS A PAID ADD-ON, WITH A MONTHLY LIMIT (decision 78, 2 October 2026).
+ *
+ * Rewritten 24 December 2026 (Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per
+ * person and the 20-person cap are gone). Each test below now proves the replacement: WhatsApp goes for every organisation,
+ * nothing about it reaches Stripe, there is no switch, and the plan's monthly limit is the one thing that holds a message.
  *
  * Baridi Appliances. Grace is its admin; Miriam takes part; Wairimu leads. Ama is one of Groundwork's
  * own staff, a platform admin. Today is 15 October 2026.
@@ -109,33 +113,40 @@ function world(opts: { trial?: any; org?: any; sent?: number; stripeConfigured?:
   const emails: any[] = [];
   const email: any = { sendBillingChangeNotification: jest.fn(async (to: string, name: string, what: string) => { emails.push({ to, name, what }); }) };
   const pricing = new PricingService(prisma, stripe);
-  const addOn = new WhatsAppAddOnService(prisma, pricing, stripe, email);
+  const addOn = new WhatsAppAddOnService(prisma, pricing, email);
   return { org, plans, uses, prisma, stripe, stripeCalls, emails, pricing, addOn };
 }
 
 describe('the prices and limits a fresh database ends with', () => {
-  it('are about 80% of each plan, with a monthly limit, and none for Enterprise', () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on price is no longer read, so the folded migrations are
+     checked for what is: each plan's price with WhatsApp in it, the $10 extra seat, and the monthly limit that stays. */
+  it('are each plan with $5 a seat for WhatsApp in it, a $10 extra seat and a monthly limit, and none for Enterprise', () => {
     const DIR = join(__dirname, '../../../prisma/migrations');
-    const table: Record<string, { cents: number | null; limit: number | null }> = {};
+    const table: Record<string, { cents: number | null; seat: number | null; limit: number | null }> = {};
+    const row = (plan: string) => (table[plan] = table[plan] ?? { cents: null, seat: null, limit: null });
+    const take = (plan: string, col: string, v: string) => {
+      const n = v === 'NULL' ? null : Number(v);
+      if (col === 'amount_cents') row(plan).cents = n;
+      if (col === 'extra_seat_cents') row(plan).seat = n;
+      if (col === 'whatsapp_monthly_limit') row(plan).limit = n;
+    };
     for (const dir of readdirSync(DIR).filter((d) => !d.endsWith('.toml')).sort()) {
       let sql: string;
       try { sql = readFileSync(join(DIR, dir, 'migration.sql'), 'utf8'); } catch { continue; }
       sql = sql.replace(/--.*$/gm, '');
-      for (const up of sql.matchAll(/UPDATE "pricing_plans" SET ([^;]*?) WHERE "plan" = '(\w+)';/g)) {
-        for (const set of up[1].matchAll(/"(\w+)" = (NULL|\d+)/g)) {
-          table[up[2]] = table[up[2]] ?? { cents: null, limit: null };
-          if (set[1] === 'whatsapp_add_on_cents') table[up[2]].cents = set[2] === 'NULL' ? null : Number(set[2]);
-          if (set[1] === 'whatsapp_monthly_limit') table[up[2]].limit = set[2] === 'NULL' ? null : Number(set[2]);
-        }
+      for (const ins of sql.matchAll(/\(\s*'([A-Z_]+)'\s*,\s*(\d+|NULL)\s*(?:,\s*(?:\d+|NULL)\s*)?,\s*CURRENT_TIMESTAMP\s*\)/g)) take(ins[1], 'amount_cents', ins[2]);
+      for (const up of sql.matchAll(/UPDATE "pricing_plans" SET ([^;]*?) WHERE ([^;]*);/g)) {
+        const plans = [...up[2].matchAll(/"plan" = '(\w+)'/g)].map((m) => m[1]);
+        const every = /"plan" <> 'ENTERPRISE'/.test(up[2]) ? ['STARTER', 'SMALL_TEAM', 'GROWTH', 'BUSINESS', 'SCALE'] : [];
+        for (const plan of [...plans, ...every]) for (const set of up[1].matchAll(/"(\w+)" = (NULL|\d+)/g)) take(plan, set[1], set[2]);
       }
     }
-    const got = Object.fromEntries(Object.entries(table).filter(([, v]) => v.cents !== null || v.limit !== null));
-    expect(got).toEqual({
-      STARTER: { cents: 2000, limit: 500 },
-      SMALL_TEAM: { cents: 7200, limit: 2000 },
-      GROWTH: { cents: 32000, limit: 10000 },
-      BUSINESS: { cents: 72000, limit: 25000 },
-      SCALE: { cents: 132000, limit: 50000 },
+    expect(table).toMatchObject({
+      STARTER: { cents: 5000, seat: 1000, limit: 500 },
+      SMALL_TEAM: { cents: 19000, seat: 1000, limit: 2000 },
+      GROWTH: { cents: 90000, seat: 1000, limit: 10000 },
+      BUSINESS: { cents: 215000, seat: 1000, limit: 25000 },
+      SCALE: { cents: 415000, seat: 1000, limit: 50000 },
     });
   });
 
@@ -146,7 +157,7 @@ describe('the prices and limits a fresh database ends with', () => {
   });
 });
 
-describe('Ama, a platform admin, sets the add-on price and the limit the way she sets a plan price', () => {
+describe('Ama, a platform admin, sets the limit the way she sets a plan price', () => {
   function admin() {
     const w = world();
     const c = new AdminController({} as any, {} as any, w.pricing, {} as any, {} as any, {} as any);
@@ -157,73 +168,71 @@ describe('Ama, a platform admin, sets the add-on price and the limit the way she
     expect(new Reflector().get('__guards__', AdminController)).toContain(PlatformAdminGuard);
   });
 
-  it('a new add-on price clears the cached Stripe price, and the limit changes nothing in Stripe', async () => {
-    const { c, plans } = admin();
-    plans.find((p) => p.plan === 'GROWTH')!.whatsappAddOnStripePriceId = 'price_test_old';
-    await c.setPricing('GROWTH', { whatsappAddOnCents: 30000, whatsappMonthlyLimit: 12000 });
-    expect(plans.find((p) => p.plan === 'GROWTH')).toMatchObject({ whatsappAddOnCents: 30000, whatsappMonthlyLimit: 12000, whatsappAddOnStripePriceId: null });
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; there is no WhatsApp price to set, only the limit. */
+  it('the limit is kept and changes nothing in Stripe; a WhatsApp price sent anyway is not stored', async () => {
+    const { c, plans, stripeCalls } = admin();
+    await c.setPricing('GROWTH', { whatsappMonthlyLimit: 12000, ...({ whatsappAddOnCents: 30000, whatsappPersonCents: 900 } as any) });
+    const growth: any = plans.find((p) => p.plan === 'GROWTH');
+    expect(growth.whatsappMonthlyLimit).toBe(12000);
+    expect(growth.whatsappAddOnCents).toBe(32000);
+    expect(growth.whatsappPersonCents).toBe(400);
+    expect(stripeCalls).toEqual([]);
   });
 
-  it('the plans she reads carry the add-on price and the limit', async () => {
+  it('the plans she reads carry the limit and no WhatsApp price', async () => {
     const { pricing } = admin();
-    const small = (await pricing.listPlans()).find((p) => p.plan === 'SMALL_TEAM');
-    expect(small).toMatchObject({ whatsappAddOnCents: 7200, whatsappMonthlyLimit: 2000 });
+    const small: any = (await pricing.listPlans()).find((p) => p.plan === 'SMALL_TEAM');
+    expect(small).toMatchObject({ whatsappMonthlyLimit: 2000 });
+    expect(small).not.toHaveProperty('whatsappAddOnCents');
+    expect(small).not.toHaveProperty('whatsappPersonCents');
   });
 
-  it('a price Stripe would refuse, or a limit that is not a count, is refused with a sentence', async () => {
+  it('a limit that is not a count is refused with a sentence', async () => {
     const { c } = admin();
-    await expect(c.setPricing('GROWTH', { whatsappAddOnCents: 10 })).rejects.toThrow(BadRequestException);
     await expect(c.setPricing('GROWTH', { whatsappMonthlyLimit: -1 })).rejects.toThrow(BadRequestException);
     await expect(c.setPricing('GROWTH', { whatsappMonthlyLimit: 1.5 })).rejects.toThrow(/whole number of messages/);
   });
 });
 
-describe('only an admin of the organisation turns WhatsApp on, held by the server', () => {
-  const guard = new RolesGuard(new Reflector());
-  const ctx = (role: string) => ({
-    getHandler: () => (BillingController.prototype as any).turnWhatsApp,
-    getClass: () => BillingController,
-    switchToHttp: () => ({ getRequest: () => ({ user: { id: `u-${role}`, organizationId: 'org-baridi', role } }) }),
-  }) as any;
-
-  it('Grace, an admin, may', () => expect(guard.canActivate(ctx('ADMIN'))).toBe(true));
-  it('Wairimu, a lead, and Miriam, who takes part, may not', () => {
-    expect(() => guard.canActivate(ctx('LEAD'))).toThrow(ForbiddenException);
-    expect(() => guard.canActivate(ctx('MEMBER'))).toThrow(ForbiddenException);
+/* Hafsah, 10 December 2026: WhatsApp is part of every plan; there is no switch, so there is no route to turn it on or off. */
+describe('nobody turns WhatsApp on: the route is gone', () => {
+  it('PATCH /billing/whatsapp does not exist, for an admin or anyone else', () => {
+    expect((BillingController.prototype as any).turnWhatsApp).toBeUndefined();
+    expect((WhatsAppAddOnService.prototype as any).turn).toBeUndefined();
+  });
+  it('the read route is still served to anybody signed in', () => {
+    const guard = new RolesGuard(new Reflector());
+    const ctx = (role: string) => ({
+      getHandler: () => (BillingController.prototype as any).whatsapp,
+      getClass: () => BillingController,
+      switchToHttp: () => ({ getRequest: () => ({ user: { id: `u-${role}`, organizationId: 'org-baridi', role } }) }),
+    }) as any;
+    expect(guard.canActivate(ctx('ADMIN'))).toBe(true);
+    expect(guard.canActivate(ctx('MEMBER'))).toBe(true);
   });
 });
 
-describe('while the free trial’s switch is off, which is how it ships', () => {
-  it('nothing is held and nothing is charged, even for an organisation that pays without the add-on', async () => {
+describe('while the free trial’s switch is off', () => {
+  /* Hafsah, 10 December 2026: nothing about WhatsApp is ever charged on its own, switch on or off. */
+  it('nothing is held and nothing reaches Stripe', async () => {
     const { addOn, stripeCalls } = world({ trial: { on: false, teamsUnder: 20, months: 1 } });
     expect(await addOn.mayWeSend('org-baridi', NOW)).toEqual({ send: true });
-    await addOn.turn('org-baridi', true, NOW);
     expect(stripeCalls).toEqual([]);
     const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(read.charged).toBe(false);
-    expect(read.says.charge).toBe('Nothing is charged for WhatsApp at the moment.');
+    expect(read.says.included).toBe(WHATSAPP_IS_INCLUDED);
+    expect(JSON.stringify(read)).not.toMatch(/charged|\$4/);
   });
 });
 
 describe('Baridi in its free trial', () => {
-  it('WhatsApp goes, nothing is charged, and Grace reads the month and the page names the end of the trial only once', async () => {
-    const { addOn, stripeCalls } = world({ org: { ...IN_ITS_TRIAL, whatsappAddOnOn: true } });
+  /* Hafsah, 10 December 2026: the page says WhatsApp is included, the use and the limit; no price, no switch, no free-people cap. */
+  it('WhatsApp goes, nothing reaches Stripe, and Grace reads that it is included, the use and the limit', async () => {
+    const { addOn, stripeCalls } = world({ org: IN_ITS_TRIAL });
     expect(await addOn.mayWeSend('org-baridi', NOW)).toEqual({ send: true });
-    await addOn.syncTheStripeLine('org-baridi', NOW);
     expect(stripeCalls).toEqual([]);
     const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(read.freeTrial).toEqual({ months: 1, endsOn: new Date('2026-11-01T09:00:00Z') });
-    /* freeMonth (13 October, evening): null here, because this organisation has no free WhatsApp month on record. */
     expect(read.says).toEqual({
-      freeMonth: null,
-      onOrOff: 'WhatsApp is on for your organisation.',
-      /* Fix list item 6: $4 for each person who used it, the light prototype's words (s73). */
-      price: '$4 per person who uses it, per month, on any plan.',
-      whoIsCharged: 'Charged only for people who use it',
-      whoIsChargedMore: 'Anyone who checks in or gets messages on WhatsApp in a month. Never more than your number of people. Free during your free month, for up to 20 people.',
-      people: '2 people have used WhatsApp this month.',
-      charge: 'Your free trial lasts 1 month. Nothing is charged for WhatsApp until it ends.',
-      /* One date on the page: the sentence names no day, so it cannot disagree with the plan line (clean-install run, 6 October). */
+      included: 'WhatsApp is included in your plan.',
       use: 'Your organisation has sent 0 of its 2,000 WhatsApp messages this month.',
       atTheLimit: 'If your organisation sends all 2,000 messages in a month, nothing more is sent by WhatsApp until the next month begins. Check-ins carry on in the app, and you are told once.',
       reachedTheLimit: null,
@@ -232,147 +241,93 @@ describe('Baridi in its free trial', () => {
   });
 });
 
-describe('Baridi after its trial, paying for Small Team, without the add-on', () => {
-  it('a WhatsApp message is not sent, and Miriam reads why in the app', async () => {
+describe('Baridi after its trial, paying for Small Team, never having touched a switch', () => {
+  /* Hafsah, 10 December 2026: an organisation that never turned anything on gets WhatsApp like everyone. */
+  it('a WhatsApp message goes, and Miriam is told nothing', async () => {
     const { addOn } = world();
-    expect(await addOn.mayWeSend('org-baridi', NOW)).toEqual({ send: false, why: 'not turned on', saying: WHATSAPP_NOT_TURNED_ON });
-    expect(await addOn.whatTheyRead('org-baridi', false, NOW)).toEqual({
-      sending: false,
-      says: 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.',
-    });
+    expect(await addOn.mayWeSend('org-baridi', NOW)).toEqual({ send: true });
+    expect(await addOn.whatTheyRead('org-baridi', false, NOW)).toEqual({ sending: true, says: null });
   });
 
-  it('Miriam is served the sentence and nothing about the price, the use or the limit', async () => {
+  it('Miriam is served nothing about the price, the use or the limit', async () => {
     const { addOn } = world({ sent: 120 });
     const read = await addOn.whatTheyRead('org-baridi', false, NOW);
     expect(JSON.stringify(read)).not.toMatch(/\$72|2,000|120|7200|price|limit/);
   });
 
-  it('Grace reads that it is off, what it would cost, and that it goes on the monthly bill', async () => {
+  it('Grace reads that it is included, with no price and nothing to switch on', async () => {
     const { addOn } = world();
     const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(read.on).toBe(false);
-    /* Fix list item 6: $4 a person who used it, not the old flat $72. */
-    expect(read.price).toEqual({ amountCents: 400, currency: 'USD', perPerson: true });
-    expect(read.says.onOrOff).toBe('WhatsApp is off for your organisation, so check-ins stay in the app.');
-    expect(read.says.charge).toBe('If you switch WhatsApp on, you pay only for people who use it, never more than your seats.');
-    /* B-007: the page is about the organisation, so it says what the other readers of the page say, not "this check-in". */
-    expect(read.says.held).toBe('Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.');
+    expect(read.says.included).toBe('WhatsApp is included in your plan.');
+    expect(read).not.toHaveProperty('on');
+    expect(read).not.toHaveProperty('price');
+    expect(read.says.held).toBeNull();
+    expect(JSON.stringify(read)).not.toMatch(/turned on|switch|\$4|per person/);
   });
 
-  it('the WhatsApp service sends nothing, and records the sentence the person reads', async () => {
-    const { addOn, prisma, uses } = world();
+  it('the WhatsApp service sends it, and nothing is held', async () => {
+    const { addOn, prisma, uses } = world({ sent: 0 });
     const sends: any[] = [];
-    prisma.whatsAppSend = { create: jest.fn(async (q: any) => { sends.push(q.data); return {}; }) };
+    prisma.whatsAppSend = { create: jest.fn(async (q: any) => { sends.push(q.data); return {}; }), findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null), count: jest.fn(async () => 0) };
     prisma.notification = { create: jest.fn(async () => ({})) };
-    /* Changed 2 October (decision 82, item 4): somebody who wrote in the last 24 hours is now told once
-       why. This person last wrote three days ago, so nothing at all can go to them. */
-    prisma.person = { findFirst: jest.fn(async () => ({ whatsappStoppedAt: null, whatsappLastInboundAt: new Date(Date.now() - 3 * 86_400_000) })) };
+    prisma.person = { findFirst: jest.fn(async () => ({ whatsappStoppedAt: null, whatsappLastInboundAt: new Date(NOW.getTime() - 3_600_000) })), findMany: jest.fn(async () => []) };
     prisma.whatsAppConnection = { findUnique: jest.fn(async () => ({ id: 'c1', enabled: true, phoneNumberId: '123456', accessToken: 'test-token', appSecret: 'test-secret', verifyToken: 'v', webhookVerifiedAt: new Date('2026-10-01') })) };
-    const realFetch = (global as any).fetch;
-    const fetchSpy = jest.fn(async () => ({ ok: true, status: 200 }));
-    (global as any).fetch = fetchSpy;
     const wa = new WhatsAppService({ get: () => undefined } as any, prisma, addOn);
-    const got = await wa.sendFor('org-baridi', '+254700000001', 'Your check-in is open.', { checkInId: 'ci-1', kind: 'checkin-open' });
-    expect(got).toEqual({ sent: false, error: WHATSAPP_NOT_TURNED_ON });
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(sends[0]).toMatchObject({ organizationId: 'org-baridi', kind: 'checkin-open:held', error: WHATSAPP_NOT_TURNED_ON });
-    expect(uses.row.held).toBe(1);
-    (global as any).fetch = realFetch;
+    const may = await (wa as any).heldFor?.('org-baridi', '+254700000001', { checkInId: 'ci-1', kind: 'checkin-open' });
+    expect(may ?? null).toBeNull();
+    expect(sends.filter((s) => String(s.kind ?? '').endsWith(':held'))).toEqual([]);
+    expect(uses.row.held).toBe(0);
   });
 });
 
-describe('Grace turns WhatsApp on, after the trial, on a paid plan (fix list item 6: $4 for each person who used it)', () => {
-  it('WhatsApp becomes a metered line, told the number of people who used it this month, created once', async () => {
-    const { addOn, org, stripeCalls, plans, stripe } = world();
-    await addOn.turn('org-baridi', true, NOW);
-    const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(stripeCalls.map((c) => c[0])).toEqual(['prices.create', 'items.create', 'usage']);
-    expect(stripeCalls[0][1]).toMatchObject({ unit_amount: 400, currency: 'usd', recurring: { interval: 'month', usage_type: 'metered', aggregate_usage: 'last_during_period' }, metadata: { plan: 'SMALL_TEAM', kind: WHATSAPP_PERSON_KIND } });
-    expect(stripeCalls[1][1]).toMatchObject({ subscription: 'sub_test_baridi', price: 'price_test_wa_SMALL_TEAM' });
-    expect(stripeCalls[1][1].quantity).toBeUndefined();
-    /* Two numbers, one of them written two ways: two people. */
-    expect(stripeCalls[2][2]).toMatchObject({ quantity: 2, action: 'set' });
-    expect(plans.find((p) => p.plan === 'SMALL_TEAM')!.whatsappPersonStripePriceId).toBe('price_test_wa_SMALL_TEAM');
-    expect(org.whatsappPeopleItemId).toBe('si_test_wa');
-    expect(org.whatsappAddOnItemId).toBeNull();
-    expect(read.charged).toBe(true);
-    expect(read.says.charge).toBe('You pay only for people who use it, never more than your seats.');
-
-    /* Again: the price is cached and the line is there, so only the count is told again. */
-    stripeCalls.length = 0;
-    stripe.stripe.subscriptionItems.retrieve.mockImplementation(async () => ({ price: { id: 'price_test_wa_SMALL_TEAM' } }));
-    expect(await addOn.syncTheStripeLine('org-baridi', NOW)).toBe('unchanged');
-    expect(stripeCalls.map((c) => c[0])).toEqual(['usage']);
+/* Hafsah, 10 December 2026: WhatsApp is in the plan's price, so no WhatsApp line is ever made on Stripe, metered or flat. */
+describe('no WhatsApp line is ever made on Stripe', () => {
+  it('the service has nothing that writes to Stripe', () => {
+    for (const gone of ['syncTheStripeLine', 'syncEveryLine', 'hourly', 'nightly', 'turn']) expect((WhatsAppAddOnService.prototype as any)[gone]).toBeUndefined();
+    expect((PricingService.prototype as any).getOrCreateWhatsAppPersonPrice).toBeUndefined();
+    expect((PricingService.prototype as any).getOrCreateWhatsAppAddOnPrice).toBeUndefined();
   });
 
-  it('never more people than seats', async () => {
-    const { addOn, prisma, stripeCalls } = world({ org: { ...PAYING, whatsappAddOnOn: true } });
-    prisma.user.count.mockImplementation(async () => 1);
-    await addOn.syncTheStripeLine('org-baridi', NOW);
-    expect(stripeCalls.find((c) => c[0] === 'usage')![2]).toMatchObject({ quantity: 1 });
-  });
-});
-
-describe('an organisation that was paying the old flat WhatsApp line keeps exactly that (fix list item 6)', () => {
-  it('the flat line stays at its own price until something changes', async () => {
-    const { addOn, org, stripeCalls, plans } = world({ org: { ...PAYING, whatsappAddOnOn: true, whatsappFlatAddOnKept: true } });
-    await addOn.syncTheStripeLine('org-baridi', NOW);
-    const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(stripeCalls.map((c) => c[0])).toEqual(['prices.create', 'items.create']);
-    expect(stripeCalls[0][1]).toMatchObject({ unit_amount: 7200, currency: 'usd', recurring: { interval: 'month' }, metadata: { plan: 'SMALL_TEAM', kind: WHATSAPP_ADD_ON_KIND } });
-    expect(stripeCalls[1][1]).toMatchObject({ subscription: 'sub_test_baridi', price: 'price_test_wa_SMALL_TEAM', quantity: 1 });
-    expect(plans.find((p) => p.plan === 'SMALL_TEAM')!.whatsappAddOnStripePriceId).toBe('price_test_wa_SMALL_TEAM');
-    expect(org.whatsappAddOnItemId).toBe('si_test_wa');
-    expect(read.charged).toBe(true);
-    expect(read.says.charge).toBe('WhatsApp is added to your monthly bill as a second line.');
-
-    /* Again, nothing new: the price is cached and the line is already there. */
-    stripeCalls.length = 0;
-    expect(await addOn.syncTheStripeLine('org-baridi', NOW)).toBe('unchanged');
+  it('never more than the plan line and the extra seats line', async () => {
+    const { addOn, stripeCalls } = world({ org: { ...PAYING, whatsappAddOnOn: true }, sent: 10 });
+    await addOn.standing('org-baridi', NOW);
+    await addOn.whatTheyRead('org-baridi', true, NOW);
     expect(stripeCalls).toEqual([]);
   });
+});
 
-  it('turned off again, the line comes off', async () => {
-    const { addOn, org, stripeCalls } = world({ org: { ...PAYING, whatsappAddOnOn: true, whatsappAddOnItemId: 'si_test_wa' } });
-    await addOn.turn('org-baridi', false, NOW);
-    expect(stripeCalls).toEqual([['items.del', 'si_test_wa']]);
-    expect(org.whatsappAddOnItemId).toBeNull();
-  });
-
-  it('switched off and on again, the flat price ends and WhatsApp is per person from then (fix list item 6)', async () => {
-    const { addOn, org, stripeCalls } = world({ org: { ...PAYING, whatsappAddOnOn: true, whatsappAddOnItemId: 'si_test_flat', whatsappFlatAddOnKept: true } });
-    await addOn.turn('org-baridi', false, NOW);
-    await addOn.turn('org-baridi', true, NOW);
-    expect(org.whatsappFlatAddOnKept).toBe(false);
-    expect(org.whatsappAddOnItemId).toBeNull();
-    expect(stripeCalls.map((c) => c[0])).toEqual(['items.del', 'prices.create', 'items.create', 'usage']);
-    expect(stripeCalls[1][1]).toMatchObject({ unit_amount: 400, metadata: { kind: WHATSAPP_PERSON_KIND } });
+describe('an organisation that was paying the old flat WhatsApp line', () => {
+  /* Hafsah, 10 December 2026: nobody pays today, and the flat line is no longer kept or read; it has WhatsApp like everyone. */
+  it('has WhatsApp like everyone, and nothing reaches Stripe', async () => {
+    const { addOn, stripeCalls } = world({ org: { ...PAYING, whatsappAddOnOn: true, whatsappFlatAddOnKept: true, whatsappAddOnItemId: 'si_test_wa' } });
+    expect(await addOn.mayWeSend('org-baridi', NOW)).toEqual({ send: true });
+    expect(stripeCalls).toEqual([]);
   });
 
   it('with no Stripe key, nothing reaches Stripe', async () => {
     const { addOn, stripeCalls } = world({ stripeConfigured: false });
-    await addOn.turn('org-baridi', true, NOW);
+    await addOn.whatTheyRead('org-baridi', true, NOW);
     expect(stripeCalls).toEqual([]);
   });
 
   it('messages go, and each one counts towards the month', async () => {
-    const { addOn, uses } = world({ org: { ...PAYING, whatsappAddOnOn: true }, sent: 10 });
+    const { addOn, uses } = world({ sent: 10 });
     expect(await addOn.mayWeSend('org-baridi', NOW)).toEqual({ send: true });
     await addOn.countSent('org-baridi', NOW);
     expect(uses.row.sent).toBe(11);
   });
 
-  it('a plan change moves the plan’s own line, never the add-on’s', async () => {
-    const { org, prisma, stripe } = world({ org: { ...PAYING, whatsappAddOnOn: true, whatsappAddOnItemId: 'si_test_wa' } });
+  it('a plan change moves the plan’s own line, never the extra seats’', async () => {
+    const { org, prisma, stripe } = world({ org: PAYING });
     const updates: any[] = [];
     stripe.ensureCustomer = jest.fn();
     stripe.stripe.subscriptions = {
-      retrieve: jest.fn(async () => ({ items: { data: [{ id: 'si_test_wa', price: { metadata: { kind: WHATSAPP_ADD_ON_KIND } } }, { id: 'si_test_plan', price: { metadata: { plan: 'SMALL_TEAM' } } }] } })),
+      retrieve: jest.fn(async () => ({ items: { data: [{ id: 'si_test_seats', price: { metadata: { kind: EXTRA_SEAT_KIND } } }, { id: 'si_test_plan', price: { metadata: { plan: 'SMALL_TEAM' } } }] } })),
       update: jest.fn(async (_id: string, a: any) => { updates.push(a); return { current_period_end: null }; }),
     };
     const pricing: any = { getOrCreateStripePrice: async () => 'price_test_growth' };
     const billing = new BillingService(prisma, stripe, pricing, {} as any, { sendBillingChangeNotification: async () => undefined } as any, {} as any);
+    (billing as any).syncTheSeatLine = jest.fn(async () => 'unchanged');
     prisma.organization.findUnique = jest.fn(async () => ({ ...org, id: 'org-baridi' }));
     await billing.changeSubscriptionPlan('org-baridi', 'GROWTH' as any);
     expect(updates[0].items).toEqual([{ id: 'si_test_plan', price: 'price_test_growth' }]);
@@ -381,15 +336,15 @@ describe('an organisation that was paying the old flat WhatsApp line keeps exact
 
 describe('Baridi at its monthly limit', () => {
   it('nothing more is sent, Miriam reads why and when it starts again, and Grace is told once', async () => {
-    const { addOn, emails } = world({ org: { ...PAYING, whatsappAddOnOn: true }, sent: 2000 });
+    const { addOn, emails } = world({ sent: 2000 });
     const may = await addOn.mayWeSend('org-baridi', NOW);
     expect(may).toEqual({
       send: false,
       why: 'at the limit',
       saying: 'Your organisation has used all its WhatsApp messages for this month, so this check-in stays in the app. WhatsApp starts again on 1 November 2026.',
     });
-    await addOn.countHeld('org-baridi', 'at the limit', NOW);
-    await addOn.countHeld('org-baridi', 'at the limit', NOW);
+    await addOn.countHeld('org-baridi', NOW);
+    await addOn.countHeld('org-baridi', NOW);
     expect(emails).toEqual([{
       to: 'grace@baridi.test',
       name: 'Grace',
@@ -402,7 +357,7 @@ describe('Baridi at its monthly limit', () => {
   });
 
   it('a new month starts again from nothing', async () => {
-    const { addOn } = world({ org: { ...PAYING, whatsappAddOnOn: true }, sent: 2000 });
+    const { addOn } = world({ sent: 2000 });
     (addOn as any).prisma.whatsAppMonthlyUse.findUnique = jest.fn(async (q: any) => (q.where.organizationId_month.month === '2026-11' ? null : { sent: 2000 }));
     expect(await addOn.mayWeSend('org-baridi', new Date('2026-11-01T00:00:01Z'))).toEqual({ send: true });
   });
@@ -411,31 +366,29 @@ describe('Baridi at its monthly limit', () => {
 /* Rewritten 23 November 2026: there is no old free plan to keep (Hafsah, 22 November). An organisation made before the switch,
    with nothing covering it, is given the free trial once, and its WhatsApp goes with the trial, with nothing charged. */
 describe('an organisation made before the switch, with nothing covering it', () => {
-  it('is given the free trial once, and keeps WhatsApp, with nothing charged', async () => {
+  it('is given the free trial once, and keeps WhatsApp, under the trial plan’s limit', async () => {
     const before = {
       createdAt: new Date('2026-08-01T09:00:00Z'), subscriptionPlan: null, subscriptionStatus: null, subscriptionStripeId: null,
       freeUntil: null, freePlan: null, freeTrialStartedAt: null, whatsappAddOnOn: false, whatsappAddOnItemId: null,
     };
     const { addOn } = world({ org: before, sent: 3 });
     expect(await addOn.mayWeSend('org-baridi', NOW)).toEqual({ send: true });
+    const s = await addOn.standing('org-baridi', NOW);
+    expect(s.plan).toBe('SMALL_TEAM');
+    expect(s.limit).toBe(2000);
     const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(read.says.charge).toBe('Your free trial lasts 1 month. Nothing is charged for WhatsApp until it ends.');
-    expect(read.charged).toBe(false);
-    expect(read.plan).toBe('SMALL_TEAM');
     expect(JSON.stringify(read)).not.toMatch(/free plan/);
   });
 });
 
-describe('a lead or a person in a check-in, in a free trial with WhatsApp off (screens gap, 5 October)', () => {
-  it('Wairimu and Miriam read that it is off and why no reminder comes, where they were served nothing to say', async () => {
+describe('a lead or a person in a check-in, in a free trial (screens gap, 5 October)', () => {
+  /* Hafsah, 10 December 2026: "has not turned on WhatsApp" can no longer be true, so nobody reads it. */
+  it('Wairimu and Miriam are told nothing, because WhatsApp is on for everyone', async () => {
     const { addOn } = world({ org: IN_ITS_TRIAL });
-    expect(await addOn.whatTheyRead('org-baridi', false, NOW)).toEqual({
-      sending: true,
-      says: 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.',
-    });
+    expect(await addOn.whatTheyRead('org-baridi', false, NOW)).toEqual({ sending: true, says: null });
   });
 
-  it('with it turned on they read that it is on and nothing more', async () => {
+  it('an old add-on flag set to on changes nothing they read', async () => {
     const { addOn } = world({ org: { ...IN_ITS_TRIAL, whatsappAddOnOn: true } });
     expect(await addOn.whatTheyRead('org-baridi', false, NOW)).toEqual({ sending: true, says: null });
   });

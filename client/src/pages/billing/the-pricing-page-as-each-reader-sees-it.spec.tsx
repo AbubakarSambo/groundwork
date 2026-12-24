@@ -91,28 +91,32 @@ describe('a visitor who is not signed in', () => {
   it('reads the one shared sentence and the trial’s card once it is switched on', async () => {
     m.pricing = { ...m.pricing, trial: { on: true, teamsUnder: 20, months: 1 } }
     renderIt()
-    await waitFor(() => expect(text()).toContain('Every team gets 1 month free, with WhatsApp for up to 20 people. No card required. Subscribe as your team grows.'))
+    await waitFor(() => expect(text()).toContain('Every team gets its first month free, WhatsApp included, no card required. Subscribe as your team grows.'))
     expect(text()).toContain('1 month free')
     expect(text()).toContain('$0 for 1 month')
     /* Changed 15 October (fix list item 6): the light prototype's own button, "Start your free month". */
     expect(text()).toContain('Start your free month')
     /* It opens Sign up, not Sign in (Hafsah, 26 November 2026). */
     expect(screen.getByRole('link', { name: 'Start your free month' })).toHaveAttribute('href', '/auth?mode=signup')
-    expect(text()).toContain('Everything on every plan, for as many people as you like, free for your first month. WhatsApp is free for up to 20 of them. No card required.')
+    expect(text()).toContain('Every team gets its first month free, WhatsApp included, no card required. Everything on every plan, for as many people as you like.')
   })
 
-  it('reads the seats each plan includes, +$5 an extra seat and WhatsApp at $4 a person, in the light prototype\'s words (fix list item 6)', async () => {
+  /* WhatsApp is part of every plan's price (Hafsah, 10 December 2026): each card says "WhatsApp included", never a price of its own. */
+  it('reads the seats each plan includes, the extra seat at the served price and WhatsApp included on every plan', async () => {
     m.pricing = {
       ...m.pricing,
       trial: { on: true, teamsUnder: 20, months: 1 },
-      plans: m.pricing.plans.map((p: any) => (p.amountCents == null ? p : { ...p, extraSeatCents: 500, whatsappPersonCents: 400 })),
+      plans: m.pricing.plans.map((p: any) => (p.amountCents == null ? p : { ...p, extraSeatCents: 1000 })),
     }
     renderIt()
     await waitFor(() => expect(text()).toContain('20 seats included'))
-    expect(text()).toContain('+$5 per extra seat')
-    expect(text()).toContain('WhatsApp: +$4 a month per person who uses it')
-    expect(text()).toContain('Every person on your team counts as a seat. Each plan includes a number of seats; add more any time for +$5 a seat a month. Unlimited check-ins and reports.')
-    expect(text()).toContain('Your team can check in on WhatsApp instead of the app. You pay only for people who use it: $4 a person a month, on any plan, never more than your seats. It is included in your free month.')
+    expect(text()).toContain('+$10 per extra seat')
+    /* Each of the five cards, besides the free month's own card and sentence. */
+    expect(text().split('20 seats included')[1].match(/WhatsApp included/g)?.length).toBeGreaterThanOrEqual(4)
+    expect(text().match(/WhatsApp included/g)!.length).toBeGreaterThanOrEqual(5)
+    expect(text()).toContain('Every person on your team counts as a seat. Each plan includes a number of seats; add more any time for +$10 a seat a month. Unlimited check-ins and reports.')
+    expect(text()).toContain('Your team can check in on WhatsApp instead of the app. It is included in every plan and in your free month.')
+    expect(text()).not.toMatch(/per person who uses it|\$4 a person/)
   })
 })
 
@@ -178,7 +182,7 @@ describe('the free month is said here as the app says it', () => {
     m.status = { subscription: { plan: null, status: null }, people: { count: 3, cap: 20 }, onTheHouse: { plan: 'SMALL_TEAM', until: '2026-12-20T00:00:00Z', freeTrial: true } }
     renderIt()
     await waitFor(() => expect(text()).toContain('1 month free'))
-    expect(text()).toContain('free for your first month')
+    expect(text()).toContain('first month free')
     expect(text()).not.toContain('Start free with 10 check-ins')
     expect(text()).not.toContain('Always')
   })

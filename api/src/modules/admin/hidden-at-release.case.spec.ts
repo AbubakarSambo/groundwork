@@ -150,7 +150,7 @@ describe('the Context tab\'s move to Ask Groundwork', () => {
 describe('plan and billing\'s new parts', () => {
   async function read(on: boolean, isAdmin: boolean) {
     const prisma: any = settings(on ? { 'release.planAndBillingNewParts': { on: true } } : {});
-    const svc = new WhatsAppAddOnService(prisma, {} as any, {} as any);
+    const svc = new WhatsAppAddOnService(prisma, {} as any);
     (svc as any).standing = async () => ({
       /* An organisation that pays for Starter: a free one is never told a plan's price (release blocker, 5 October). */
       sending: true, heldBecause: null, addOnOn: false, plan: 'STARTER', addOnCents: 2000, switchOn: false, onTheFreePlan: false,
@@ -163,20 +163,21 @@ describe('plan and billing\'s new parts', () => {
    * Plan and billing is no longer hidden by the release setting: an admin reads it, with the free month, the price, the use and
    * the limit, whether the setting is on or off. A member still never reads a price or a charge.
    */
-  it('shows an admin the WhatsApp part with the price, the use and the limit, whatever the release setting says', async () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('shows an admin the WhatsApp part, that it is included, the use and the limit, whatever the release setting says', async () => {
     for (const setting of [false, true]) {
       const admin: any = await read(setting, true);
-      /* Changed 15 October (fix list item 6): WhatsApp is $4 for each person who used it, in the light prototype's words. */
-      expect(admin.says.price).toContain('$4 per person who uses it');
+      expect(admin.says.included).toBe('WhatsApp is included in your plan.');
       expect(admin.says.use).toContain('3 of its 100 WhatsApp messages this month');
       expect(admin.says.atTheLimit).toContain('all 100 messages in a month');
-      expect('on' in admin).toBe(true);
+      expect(JSON.stringify(admin)).not.toMatch(/\$4|per person/);
     }
   });
   it('a member never reads a price or a charge, whatever the release setting says', async () => {
     for (const setting of [false, true]) {
       const member: any = await read(setting, false);
-      expect(member).toEqual({ sending: true, says: 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.' });
+      /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+      expect(member).toEqual({ sending: true, says: null });
       expect(JSON.stringify(member)).not.toMatch(/costs|charged|\$/);
       expect('on' in member).toBe(false);
     }

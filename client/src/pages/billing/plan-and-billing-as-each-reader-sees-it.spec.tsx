@@ -225,7 +225,7 @@ describe('Grace, with nothing covering her organisation', () => {
   it('reads the one shared trial sentence once the trial is switched on', async () => {
     m.pricing = { ...m.pricing, trial: TRIAL_ON }
     renderIt()
-    await waitFor(() => expect(text()).toContain('Every team gets 3 months free, with WhatsApp for up to 20 people. No card required.'))
+    await waitFor(() => expect(text()).toContain('Every team gets 3 months free, WhatsApp included, no card required.'))
   })
 })
 

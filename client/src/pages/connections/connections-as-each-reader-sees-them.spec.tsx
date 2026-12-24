@@ -245,109 +245,52 @@ describe('Grace, an admin, reads Connections', () => {
   })
 
   /*
-   * B-219 (REVIEW 4): THE PLATFORM SWITCH AND THE ORGANISATION'S OWN ADD-ON CAN DISAGREE, AND
-   * DID. Walked live at Riverbank: the platform switch (`whatsappOn`, which still gates whether
-   * this section shows at all) was on while Riverbank's own add-on (`billingApi.getWhatsApp().on`)
-   * was off - so this state is real, not academic, and Mira read no way to turn WhatsApp on about
-   * a setting that was genuinely off for her. An earlier note here called this state
-   * "unreachable", reasoning from the old code that tied the sentence to the same `whatsappOn` the
-   * section's own visibility already depends on - that reasoning no longer holds now that the
-   * sentence reads a different, independent fact.
+   * WHATSAPP IS PART OF EVERY PLAN (Hafsah, 10 December 2026). Updated 24 December 2026: these tests pinned the
+   * "has not turned on WhatsApp" sentence and its link to Plan and billing (B-219, reviews 4 to 6, and the free month of
+   * 15 October). There is no add-on to be off any more, so whatever Plan and billing would answer, Connections says the
+   * one true sentence, never the off sentence or a link to turn it on, and does not need to ask Plan and billing at all.
    */
-  /*
-   * B-219 (REVIEW 6): THE FIRST SENTENCE IS NOW SAID TO HER, AS THE ADMIN WHO CAN FIX IT - NOT THE
-   * SERVER'S OWN SENTENCE FOR SETTINGS, WHERE A MEMBER READS IT ABOUT THEMSELVES. And the "Plan and
-   * billing" link no longer shows here: at release the server serves every admin the minimal shape
-   * (no `says` object - `billingWhatsAppAdminShape` stays false, its default), so Plan and billing's
-   * own WhatsApp part - gated on that same admin shape - is not there for the link to go to, and
-   * showing it would have sent Mira and Esther to a page with no WhatsApp section on it at all
-   * (see the next test for the one case the link is real).
-   */
-  it('with WhatsApp on for Groundwork but the organisation’s own add-on off: told as hers to fix, with no dead link', async () => {
-    billingWhatsAppOn = false
-    billingWhatsAppSending = false
-    billingWhatsAppSays = 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.'
+  const NEVER_OFF = async () => {
     serve()
     open(GRACE)
     const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await within(wa).findByText('Your organisation has not turned on WhatsApp, so Groundwork does not send your people reminders or summaries on WhatsApp.')
-    expect(within(wa).queryByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')).toBeNull()
-    expect(within(wa).queryByText(/You can turn it on in/)).toBeNull()
+    await within(wa).findByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')
+    expect(within(wa).queryByText(/has not turned on WhatsApp|turn WhatsApp on|You can turn it on in/)).toBeNull()
     expect(within(wa).queryByRole('link', { name: 'Plan and billing' })).toBeNull()
+    expect(getWhatsAppMock).not.toHaveBeenCalled()
+  }
+
+  it('an organisation that never turned the old add-on on: Groundwork’s number, never an off sentence', async () => {
+    billingWhatsAppOn = false
+    billingWhatsAppSending = false
+    billingWhatsAppSays = 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.'
+    await NEVER_OFF()
   })
 
-  /*
-   * B-219 (REVIEW 5): MIRA'S ACTUAL SHAPE - `on` MISSING ENTIRELY (never `false`), `sending: false`.
-   * The minimal shape an ordinary admin reads never sends `on` at all (`whatTheyRead`'s own branch
-   * for everyone but a full admin read); only the test above forced `on: false` to pin the admin
-   * shape's own case. This is what Mira, at Riverbank, actually got back, checked live against the
-   * bed - the platform switch on, `on` undefined, `sending: false` - and (review 6) it must read
-   * exactly the same as the test above: told as hers to fix, no dead "Plan and billing" link.
-   */
-  it('Mira’s real shape - `on` missing, `sending: false` - is read as off too, with no dead link', async () => {
+  it('Mira’s old shape - `on` missing, `sending: false` - reads the same, with no link', async () => {
     billingWhatsAppOn = undefined
     billingWhatsAppSending = false
-    billingWhatsAppSays = 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.'
-    serve()
-    open(GRACE)
-    const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await within(wa).findByText('Your organisation has not turned on WhatsApp, so Groundwork does not send your people reminders or summaries on WhatsApp.')
-    expect(within(wa).queryByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')).toBeNull()
-    expect(within(wa).queryByRole('link', { name: 'Plan and billing' })).toBeNull()
+    await NEVER_OFF()
   })
 
-  /*
-   * B-219 (REVIEW 6): AND THE ONE CASE THE LINK IS REAL - PLAN AND BILLING HAS ACTUALLY TURNED ITS
-   * OWN WHATSAPP PART ON. Once the server serves the full admin shape (`says` an object, the same
-   * `isWhatsAppBillingAdmin` check BillingPage.tsx itself uses to draw that part), "You can turn it
-   * on in Plan and billing" is true again, and the link goes somewhere real.
-   */
-  it('once Plan and billing actually shows its WhatsApp part: the link is there too', async () => {
+  it('with the admin shape served, there is still nothing to turn on and no link', async () => {
     billingWhatsAppOn = false
     billingWhatsAppSending = false
-    billingWhatsAppSays = 'Turn WhatsApp on for your organisation.'
     billingWhatsAppAdminShape = true
-    serve()
-    open(GRACE)
-    const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await within(wa).findByText('Your organisation has not turned on WhatsApp, so Groundwork does not send your people reminders or summaries on WhatsApp.')
-    await within(wa).findByText(/You can turn it on in/)
-    expect(hrefOf(wa, 'Plan and billing')).toBe('/billing#billing-whatsapp')
+    await NEVER_OFF()
   })
 
-  /*
-   * LOCAL TEST OF STAGING, 15 OCTOBER: IN THE FREE MONTH THE ADD-ON SWITCH IS OFF AND WHATSAPP IS ON. Baridi Appliances read
-   * "Your organisation has not turned on WhatsApp" here and "WhatsApp is on for your organisation during its free month"
-   * on Plan and billing, and the opening message did go. Both read the server's one fact now.
-   */
-  it('in the free month, with the add-on switch still off: said as on, the same as Plan and billing', async () => {
+  it('in the free month: the same sentence as any other month', async () => {
     billingWhatsAppOn = false
     billingWhatsAppSending = true
     billingWhatsAppOnForOrg = true
-    billingWhatsAppSays = 'WhatsApp is on for your organisation during its free month.'
     billingWhatsAppAdminShape = true
-    serve()
-    open(GRACE)
-    const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await waitFor(() => expect(getWhatsAppMock).toHaveBeenCalled())
-    await within(wa).findByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')
-    expect(within(wa).queryByText(/has not turned on WhatsApp/)).toBeNull()
+    await NEVER_OFF()
   })
 
-  /*
-   * B-219 (REVIEW 4): AN ANSWER THE SERVER HAS NOT GIVEN YET IS NOT READ AS "OFF". The minimal
-   * shape `GET /billing/whatsapp` serves while `release.planAndBillingNewParts` is off - every
-   * admin in the sweep bed, checked live - carries no `on` field at all. Guessing "off" from its
-   * absence would have been exactly as wrong as the bug this fixes, just for a different reason;
-   * nothing is said until the server actually answers.
-   */
-  it('with no answer yet on the organisation’s own add-on: nothing extra is said', async () => {
+  it('with no answer from Plan and billing at all: the same sentence', async () => {
     billingWhatsAppOn = undefined
-    serve()
-    open(GRACE)
-    const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await waitFor(() => expect(getWhatsAppMock).toHaveBeenCalled())
-    expect(within(wa).queryByText(/turn WhatsApp on/)).toBeNull()
+    await NEVER_OFF()
   })
 
   it('while WhatsApp is not switched on, and she has no number of her own, the page does not mention it', async () => {

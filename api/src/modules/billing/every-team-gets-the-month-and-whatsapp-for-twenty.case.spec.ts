@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { WhatsAppAddOnService, theFreePeopleAreTaken } from './whatsapp-add-on.service';
+import { WhatsAppAddOnService } from './whatsapp-add-on.service';
 
 /**
  * EVERY TEAM GETS THE FREE MONTH, WHATEVER ITS SIZE, WITH WHATSAPP FREE FOR UP TO 20 PEOPLE (Hafsah, 25 November 2026).
@@ -9,45 +9,44 @@ import { WhatsAppAddOnService, theFreePeopleAreTaken } from './whatsapp-add-on.s
  * organisation already here that is not paying is brought up to it by a migration. During the month WhatsApp is free for
  * the trial's number of people: somebody already on it keeps it, and the next new number is told in plain words that the
  * check-in stays in the app.
+ *
+ * Rewritten 24 December 2026 (Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per
+ * person and the 20-person cap are gone). The free month is still given to every team; WhatsApp now has no cap of people in it.
  */
-const SINCE = new Date('2026-11-26T00:00:00Z');
 const NOW = new Date('2026-12-01T10:00:00Z');
 
 function rhea(numbersAlreadyOnIt: number) {
   const phones = Array.from({ length: numbersAlreadyOnIt }, (_, i) => ({ phone: `+2547000000${String(i).padStart(2, '0')}` }));
   const prisma: any = { whatsAppSend: { findMany: jest.fn(async () => phones) } };
-  const svc = new WhatsAppAddOnService(prisma, {} as any, {} as any);
-  jest.spyOn(svc, 'standing').mockResolvedValue({ sending: true, heldBecause: null, freePeople: { up: 20, since: SINCE } } as any);
+  const svc = new WhatsAppAddOnService(prisma, {} as any);
+  jest.spyOn(svc, 'standing').mockResolvedValue({ sending: true, heldBecause: null, plan: 'SMALL_TEAM', limit: 2000, month: '2026-12', sent: numbersAlreadyOnIt } as any);
   return svc;
 }
 
+/* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
 describe('WhatsApp in the free month', () => {
   it('the twentieth person gets it', async () => {
-    expect(await rhea(19).mayWeSend('org-rhea', NOW, '+254711111111')).toEqual({ send: true });
+    expect(await rhea(19).mayWeSend('org-rhea', NOW)).toEqual({ send: true });
   });
 
-  it('the twenty-first new person is told, in one full sentence, that the check-in stays in the app', async () => {
-    const got = await rhea(20).mayWeSend('org-rhea', NOW, '+254711111111');
-    expect(got).toEqual({ send: false, why: 'past the free people', saying: theFreePeopleAreTaken(20) });
-    expect(theFreePeopleAreTaken(20)).toBe(
-      "Your organisation's free month includes WhatsApp for 20 people, and 20 people already use it, so this check-in stays in the app. An admin can add WhatsApp to a plan so everybody gets it.",
-    );
+  it('the twenty-first and later people get WhatsApp too', async () => {
+    expect(await rhea(20).mayWeSend('org-rhea', NOW)).toEqual({ send: true });
+    expect(await rhea(60).mayWeSend('org-rhea', NOW)).toEqual({ send: true });
   });
 
   it('somebody already on WhatsApp keeps it, however many others there are', async () => {
-    expect(await rhea(20).mayWeSend('org-rhea', NOW, '+254700000003')).toEqual({ send: true });
+    expect(await rhea(20).mayWeSend('org-rhea', NOW)).toEqual({ send: true });
   });
 
-  it('a paying organisation has no free-people count, so nothing is held for it', async () => {
-    const svc = rhea(50);
-    jest.spyOn(svc, 'standing').mockResolvedValue({ sending: true, heldBecause: null, freePeople: null } as any);
-    expect(await svc.mayWeSend('org-paying', NOW, '+254711111111')).toEqual({ send: true });
+  it('a paying organisation has nothing held for it either', async () => {
+    expect(await rhea(50).mayWeSend('org-paying', NOW)).toEqual({ send: true });
   });
 
-  it('every message the product sends asks with the number it goes to', () => {
+  it('the sender asks only about the organisation, never about who the number is', () => {
     const src = readFileSync(join(__dirname, '../whatsapp/whatsapp.service.ts'), 'utf8');
-    expect(src).toContain('this.addOn.mayWeSend(organizationId, new Date(), to)');
-    expect(src).toContain('this.addOn.mayWeSend(o.id, new Date(), rawNumber)');
+    expect(src).toContain('this.addOn.mayWeSend(organizationId)');
+    expect(src).toContain('this.addOn.mayWeSend(o.id)');
+    expect(src).not.toContain('past the free people');
   });
 });
 

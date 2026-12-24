@@ -3,7 +3,7 @@ import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended
 import { isAWorkingDay } from '../grounds/which-days-this-team-works';
 import { leaveOfThePeopleOn, awayUntilOn, theirApprovedLeave } from '../suites/who-is-away';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
-import { NOT_TURNED_ON_QUIETLY, NOT_TODAY, OUTSIDE_THE_WINDOW, THEY_SAID_NOT_NOW, THEY_SAID_STOP } from '../whatsapp/a-message-outside-the-window';
+import { NOT_TODAY, OUTSIDE_THE_WINDOW, THEY_SAID_NOT_NOW, THEY_SAID_STOP } from '../whatsapp/a-message-outside-the-window';
 import { FIRST_CONTACT_NOT_APPROVED } from '../whatsapp/the-first-message-to-a-number';
 import { THEIR_KEYS_CANNOT_BE_OPENED } from '../whatsapp/an-organisations-own-keys';
 import { BY_EMAIL_NOTICE, BY_EMAIL_ROUTINE, THE_OPENING_EMAILS } from '../whatsapp/by-email-instead';
@@ -75,7 +75,6 @@ export function whatWhatsAppSaid(error: string | null | undefined, kind?: string
   if (e === OUTSIDE_THE_WINDOW) return 'because it was outside the 24-hour window and there is no approved template for this message';
   if (e === FIRST_CONTACT_NOT_APPROVED) return 'because it was the first message to this number and the first-contact template is not approved yet';
   if (e === THEY_SAID_STOP) return 'because the person had said STOP on WhatsApp';
-  if (e === NOT_TURNED_ON_QUIETLY) return 'because the organisation has not turned WhatsApp on';
   if (e === NOT_TODAY) return 'because Groundwork had already written to them as often as it may that day';
   if (e === THEY_SAID_NOT_NOW) return 'because the person had replied "Not now" that day';
   if (e === THEIR_KEYS_CANNOT_BE_OPENED) return "because the organisation's own WhatsApp key cannot be opened on this server";

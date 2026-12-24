@@ -17,7 +17,6 @@ import { theNumberIsOnlyADay } from '../conversation/a-day-is-not-a-target';
 import { readWhereEachPersonIsGettingStarted } from './getting-each-person-started';
 import { theShareTimeANewCheckInStartsWith, aTimeOfDay } from '../reports/a-report-shares-itself';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { fullNameToCall } from '../engagement/a-name-to-call-them';
 import { theAddressAndNameIn, theDomainOf } from '../../common/an-email-domain';
 import { theInvitedRowAsServed } from './the-invited-row-as-served';

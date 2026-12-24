@@ -1,6 +1,5 @@
 import { hasBeenToldOnce } from '../engagement/a-message-sent-once';
 import { anOpeningToldByEmailInstead } from '../whatsapp/by-email-instead';
-import { whatsAppIsOnFor } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
 
 /**
@@ -42,8 +41,6 @@ export async function theEmailOpeningShould(
   if (became === 'did-not-go') return 'send';
   const g = ci.participant.ground;
   if (keptOffThePhone(g)) return 'send';
-  const org = await Promise.resolve(prisma.organization?.findUnique?.({ where: { id: g.organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } })).catch(() => null);
-  if (!whatsAppIsOnFor(org)) return 'send';
   const person = ci.participant.email
     ? await Promise.resolve(prisma.person?.findFirst?.({ where: { organizationId: g.organizationId, email: { equals: ci.participant.email, mode: 'insensitive' }, active: true }, select: { phone: true, whatsappStoppedAt: true } })).catch(() => null)
     : null;

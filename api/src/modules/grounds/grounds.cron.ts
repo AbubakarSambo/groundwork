@@ -16,7 +16,7 @@ import { NOT_HELD_FOR_A_SEAT } from '../participants/held-for-a-seat';
 import { LeaveBoardService } from '../suites/the-leave-board.service';
 import { TimeSheetsService } from '../suites/the-time-sheets.service';
 import { SpendingService } from '../suites/the-spending.service';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { sendTheLeadsDailyNudges } from '../engagement/the-leads-daily-nudge';
 import { writeTheRisksEachMorning } from '../board/the-risk-writer';
 import { tellTheLeadsTheSameDay } from '../engagement/a-risk-told-the-same-day';
@@ -996,7 +996,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       },
       ...page,
     }));
-    const turnedOn = await organisationsThatTurnedWhatsAppOn(this.prisma, this.whatsapp, waiting.map((c) => c.ground.organizationId));
+    const turnedOn = await organisationsWhereWhatsAppIsOn(this.whatsapp, waiting.map((c) => c.ground.organizationId));
     const leave = await leaveOfThePeopleOn(this.prisma, [...new Set(waiting.map((c) => c.groundId))]);
     const hoursSince = (d: Date | null | undefined) => (d ? (now.getTime() - new Date(d).getTime()) / 3_600_000 : null);
 
@@ -1404,7 +1404,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       },
       ...page,
     }), 200);
-    const turnedOn = await organisationsThatTurnedWhatsAppOn(this.prisma, this.whatsapp, soon.map((c) => c.ground.organizationId));
+    const turnedOn = await organisationsWhereWhatsAppIsOn(this.whatsapp, soon.map((c) => c.ground.organizationId));
     const leave = await leaveOfThePeopleOn(this.prisma, [...new Set(soon.map((c) => c.groundId))]);
     let sent = 0;
     for (const ci of soon) {
@@ -1469,7 +1469,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       take: 200,
     }).catch(() => []);
     if (!waiting.length) return { sent: 0 };
-    const turnedOn = await organisationsThatTurnedWhatsAppOn(this.prisma, this.whatsapp, waiting.map((c) => c.participant.ground.organizationId));
+    const turnedOn = await organisationsWhereWhatsAppIsOn(this.whatsapp, waiting.map((c) => c.participant.ground.organizationId));
     let sent = 0;
     for (const ci of waiting) {
       try {
