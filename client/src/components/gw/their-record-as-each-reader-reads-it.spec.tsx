@@ -109,7 +109,7 @@ describe('on My work', () => {
   it('with the direct morning off, nothing of it is drawn', async () => {
     const { record, ...off } = S.myWork['Aisha as Aisha']
     myWork(off)
-    expect(await screen.findByText('Aisha’s work')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
     expect(document.body.textContent).not.toContain('something was sold, paid or signed')
     expect(document.body.textContent).not.toContain('Groundwork told you')
   })

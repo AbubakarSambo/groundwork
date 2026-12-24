@@ -54,11 +54,13 @@ function layOutRow(row: HTMLElement, tabs: HTMLElement[], widths: number[], rowW
 const FIVE = [
   { key: 'board', label: 'Board', to: '/a' },
   { key: 'checkin', label: 'Check-in', to: '/b' },
-  { key: 'context', label: 'Context and resources', to: '/c' },
   { key: 'mywork', label: 'My work', to: '/d' },
+  { key: 'context', label: 'References and resources', to: '/c' },
   { key: 'people', label: 'People and setup', to: '/e' },
 ]
 // Roughly how wide each label actually draws, in the same order as FIVE.
+/* The row says the two long names short ("Files", "People") since 24 December, and puts My work before Files. */
+const SHOWN = ['Board', 'Check-in', 'My work', 'Files', 'People']
 const FIVE_WIDTHS = [70, 90, 180, 90, 150]
 
 describe('Tabs', () => {
@@ -71,7 +73,7 @@ describe('Tabs', () => {
       </MemoryRouter>
     )
     const row = screen.getByRole('tablist')
-    const tabs = FIVE.map(i => screen.getByRole('tab', { name: i.label }))
+    const tabs = SHOWN.map(name => screen.getByRole('tab', { name }))
     layOutRow(row, tabs, FIVE_WIDTHS, 390)
 
     expect(scrollTo).toHaveBeenCalled()
@@ -129,33 +131,33 @@ describe('Tabs', () => {
     it('lands exactly on the chosen tab\'s own start when the row has room to scroll that far', () => {
       const scrollTo = vi.fn()
       Element.prototype.scrollTo = scrollTo
-      const { rerender } = render(<MemoryRouter><Tabs label="Check-in" active="mywork" items={FIVE} /></MemoryRouter>)
+      const { rerender } = render(<MemoryRouter><Tabs label="Check-in" active="context" items={FIVE} /></MemoryRouter>)
       const row = screen.getByRole('tablist')
-      const tabs = FIVE.map(i => screen.getByRole('tab', { name: i.label }))
+      const tabs = SHOWN.map(name => screen.getByRole('tab', { name }))
       // Plenty of room: scrollWidth (580) against a narrow 120px viewport leaves a maximum scroll
-      // of 460 - comfortably past "My work"'s own start (340), so nothing clamps it short.
+      // of 460 - comfortably past "Files"'s own start (340), so nothing clamps it short.
       layOutRow(row, tabs, FIVE_WIDTHS, 120)
-      rerender(<MemoryRouter><Tabs label="Check-in" active="mywork" items={[...FIVE]} /></MemoryRouter>)
+      rerender(<MemoryRouter><Tabs label="Check-in" active="context" items={[...FIVE]} /></MemoryRouter>)
 
       const call = scrollTo.mock.calls[scrollTo.mock.calls.length - 1][0]
-      expect(call.left).toBe(340) // "My work"'s own offsetLeft: 70 (Board) + 90 (Check-in) + 180 (Context and resources)
+      expect(call.left).toBe(340) // "Files"'s own offsetLeft: 70 (Board) + 90 (Check-in) + 180 (My work)
     })
 
     it('rounds DOWN to the nearest whole tab when the chosen tab is too close to the end to reach its own start', () => {
       const scrollTo = vi.fn()
       Element.prototype.scrollTo = scrollTo
-      const { rerender } = render(<MemoryRouter><Tabs label="Check-in" active="mywork" items={FIVE} /></MemoryRouter>)
+      const { rerender } = render(<MemoryRouter><Tabs label="Check-in" active="context" items={FIVE} /></MemoryRouter>)
       const row = screen.getByRole('tablist')
-      const tabs = FIVE.map(i => screen.getByRole('tab', { name: i.label }))
+      const tabs = SHOWN.map(name => screen.getByRole('tab', { name }))
       // Pia, 390px: the row's total width (580) minus the viewport (390) leaves a maximum scroll of
-      // 190 - short of "My work"'s own 340. The old `inline: 'start'` clamped right there, landing
-      // mid-way through "Context and resources" (offsetLeft 160, 180 wide: 160..340 straddles 190).
-      // The fix must round DOWN to "context"'s own start (160), not stop at the clamped 190.
+      // 190 - short of "Files"'s own 340. The old `inline: 'start'` clamped right there, landing
+      // mid-way through "My work" (offsetLeft 160, 180 wide: 160..340 straddles 190).
+      // The fix must round DOWN to "My work"'s own start (160), not stop at the clamped 190.
       layOutRow(row, tabs, FIVE_WIDTHS, 390)
-      rerender(<MemoryRouter><Tabs label="Check-in" active="mywork" items={[...FIVE]} /></MemoryRouter>)
+      rerender(<MemoryRouter><Tabs label="Check-in" active="context" items={[...FIVE]} /></MemoryRouter>)
 
       const call = scrollTo.mock.calls[scrollTo.mock.calls.length - 1][0]
-      expect(call.left).toBe(160) // "Context and resources"'s own offsetLeft: 70+90
+      expect(call.left).toBe(160) // "My work"'s own offsetLeft: 70+90
       // Never a value that lands strictly inside a tab (e.g. the naive clamp of 190).
       expect(call.left).not.toBe(190)
     })

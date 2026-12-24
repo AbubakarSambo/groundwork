@@ -8,13 +8,15 @@ describe('the one sentence about the free trial', () => {
    */
   /* WhatsApp is part of every plan and of the free month, for everyone (Hafsah, 10 December 2026): no cap on people to say. */
   it('says the prototype\'s sentence from the numbers it is given', () => {
-    expect(theFreeTrialSentence({ on: true, teamsUnder: 20, months: 1 })).toBe('Every team gets its first month free, WhatsApp included, no card required.')
-    expect(theFreeTrialSentence({ on: true, teamsUnder: 25, months: 2 })).toBe('Every team gets 2 months free, WhatsApp included, no card required.')
+    expect(theFreeTrialSentence({ on: true, teamsUnder: 20, months: 1 })).toBe('Every team gets 1 month free, WhatsApp included. No card required.')
+    expect(theFreeTrialSentence({ on: true, teamsUnder: 25, months: 2 })).toBe('Every team gets 2 months free, WhatsApp included. No card required.')
   })
 
   it('says nothing while the trial is off, or when nothing came back', () => {
     expect(theFreeTrialSentence({ on: false, teamsUnder: 20, months: 1 })).toBeNull()
     expect(theFreeTrialSentence(undefined)).toBeNull()
-    expect(theFreeTrialSentence({ on: true, teamsUnder: 0, months: 1 })).toBeNull()
+    expect(theFreeTrialSentence({ on: true, months: 0 })).toBeNull()
+    /* Every team, any size (Hafsah, 10 December 2026): the sentence no longer waits for a team size from the server. */
+    expect(theFreeTrialSentence({ on: true, months: 1 })).toBe('Every team gets 1 month free, WhatsApp included. No card required.')
   })
 })

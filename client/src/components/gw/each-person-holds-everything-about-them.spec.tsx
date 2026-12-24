@@ -38,7 +38,7 @@ describe('each person holds everything about them', () => {
     expect(screen.getByText('You')).toBeTruthy()
     /* Changed 23 November 2026 (journey 4): a colleague with nothing on record is one line for a member, not a card of five empty
        parts. Miriam has nothing on record here. The lead still reads a card for everyone (the tests below). */
-    expect(screen.getByText('Nothing is on record yet for Miriam.')).toBeTruthy()
+    expect(screen.getByText('Nothing yet for Miriam.')).toBeTruthy()
     expect(screen.queryByText('Hafiz')).toBeNull()
     expect(document.body.textContent).not.toContain('Hafiz')
     /* Yours is open: the expectation, the number, the to-do and the ask are all on it. */
