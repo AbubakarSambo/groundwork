@@ -119,7 +119,7 @@ describe('the sales board as pictured, as Wairimu, who runs it', () => {
   it('reads the full "Last updated" sentence and every section open, with no boxes and no folded lines', async () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'LEAD' }
     renderBoard(board())
-    await screen.findByRole('region', { name: 'Every deal, day by day' })
+    await screen.findByRole('region', { name: 'Deals' })
     expect(screen.getByText(/^Last updated on Wednesday 23 September at \d{1,2}(:\d\d)?(am|pm)\.$/)).toBeTruthy() /* Changed in batch 2, group 6 (Hafsah, 4 November, issue 40): the status line stays, its explanation goes for everybody. */
     expect(screen.queryByText('Tap any line to see more')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Everything else' })).toBeNull()
@@ -130,7 +130,7 @@ describe('the sales board as pictured, as Wairimu, who runs it', () => {
   it('finds every deal under "Every deal, day by day", open, and the first one opened in full below', async () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'LEAD' }
     renderBoard(board())
-    const deals = await screen.findByRole('region', { name: 'Every deal, day by day' })
+    const deals = await screen.findByRole('region', { name: 'Deals' })
     expect(within(deals).getAllByText('Westgate Deli').length).toBeGreaterThan(0)
     expect(within(deals).getAllByText('Nyama Choma Palace').length).toBeGreaterThan(0)
     /* The one line under the deals saying anyone can correct what is about their own work (kept once a board). */
@@ -142,8 +142,8 @@ describe('the sales board as pictured, as Wairimu, who runs it', () => {
     /* Since Batch S a section is never a heading over nothing, so "What keeps coming up" is drawn only with something in it: the
        fixture now has one pattern, as board-as-lead.txt does. */
     renderBoard(board({ patterns: [{ id: 'pt-1', participantId: 'p-wairimu', code: 'A2', about: 'the work', yours: false, says: 'Price objections come up in most weeks.', who: 'Wairimu Kamau' }] }))
-    await screen.findByRole('region', { name: 'Every deal, day by day' })
-    const order = ['Every deal, day by day', 'What keeps coming up'].map((n) => screen.getByRole('region', { name: n }))
+    await screen.findByRole('region', { name: 'Deals' })
+    const order = ['Deals', 'What keeps coming up'].map((n) => screen.getByRole('region', { name: n }))
     expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
@@ -159,9 +159,9 @@ describe('the sales board, as Grace, an admin who reads it', () => {
     me = { id: 'u-grace', firstName: 'Grace', role: 'ADMIN' }
     renderBoard(board({ leadActions: [], readOnlyNote: 'You can read this check-in’s board and reports. Wairimu Kamau runs it.' }))
     expect(await screen.findByText('You can read this check-in’s board and reports. Wairimu Kamau runs it.')).toBeTruthy()
-    expect(await screen.findByRole('region', { name: 'Every deal, day by day' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Deals' })).toBeTruthy()
     expect(screen.getAllByText('Westgate Deli').length).toBeGreaterThan(0)
-    expect(screen.queryByRole('region', { name: 'What needs you in this check-in' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Do these first' })).toBeNull()
     expect(screen.queryByText('Share now')).toBeNull()
     expect(screen.queryByText('Record the decision')).toBeNull()
     expect(screen.getByRole('link', { name: 'See every other part of this board' })).toBeTruthy()

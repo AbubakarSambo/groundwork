@@ -16,7 +16,7 @@ import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { aPersonsSentenceForAServerError } from '@/lib/a-persons-sentence-for-a-server-error'
 import { ADoorYouCannotOpen } from '@/components/gw/a-door-you-cannot-open-says-so'
 import {
-  Page, PageTitle, Section, Panel, Stack, FieldRows, FieldRow, Button, Tag, Note, TextField, FieldLabel, SwitchRow, Held
+  Page, PageTitle, Section, Panel, Stack, FieldRows, FieldRow, Button, Tag, Note, TextField, FieldLabel, Held
 } from '@/components/gw/ui'
 
 const PLANS: SubscriptionPlan[] = ['STARTER', 'SMALL_TEAM', 'GROWTH', 'BUSINESS', 'SCALE', 'ENTERPRISE']
@@ -86,23 +86,15 @@ function ThingsWeDoByHand() {
     onError: () => toast.error('That did not send. What you wrote is still here - try again.'),
   })
 
-  /* SCREEN FAULT 4c, CHECKED: "Sahar Jamal, a partner at Groundwork" is not a prototype sample name
-     invented for a screenshot - she is a real, named member of Groundwork's own team (the "Partner,
-     coach and setup" on the public About page, docs/prototype/source/s19.js's `R.about`, and
-     about.txt), the actual person this paid "coach in the room" service names in the prototype's
-     own pricing page (s19.js). There is no served field for who she is - this is a fact about
-     Groundwork's own staff, the same kind of fact a company's own site names about itself, not
-     about the organisation using the product - so it stays hard-coded, same as the prototype has
-     it. A prior review (group 1) already checked this introduces her by name only after saying who
-     she is; see the "group 1 review fixes" tests below. */
+  /* No person's name is said here (24 December): whoever is free helps. The two subjects are the server's own. */
   const open: Record<string, string> = asked.data?.open ?? {}
   const rows = [
-    { subject: 'COACHING', title: 'A coach in the room', what: 'Sahar Jamal, a partner at Groundwork who coaches teams and helps them set up, reads the report with your team and turns what it found into a decision somebody owns.' },
-    { subject: 'HANDS_ON', title: 'Setting you up', what: 'A named person gets you running and trains your team during your first month.' },
+    { subject: 'COACHING', title: 'Going through a report', what: 'Someone from our team reads it with you and helps you decide what to do next.' },
+    { subject: 'HANDS_ON', title: 'Getting set up', what: 'Someone from our team sets you up and trains your people in your first month.' },
   ]
 
   return (
-    <Section heading="Things our team does by hand" note="These are not part of your plan. We tell you what they cost before anyone starts, and invoice you afterwards.">
+    <Section heading="Need more help?" note="This is not part of your plan. We’ll tell you the price before we start.">
       <Panel pad={false}>
         <FieldRows>
           {rows.map(r => (
@@ -147,12 +139,11 @@ export function BillingPage() {
      WhatsApp off across all of Groundwork, which no admin can act on. */
   const whatsappIsOn = useWhatsAppIsOn()
   const { data: whatsapp, isLoading: whatsappLoading } = useQuery({ queryKey: ['billing-whatsapp'], queryFn: billingApi.getWhatsApp, enabled: isAdmin && whatsappIsOn })
-  const setWhatsAppMut = useMutation({
-    mutationFn: (on: boolean) => billingApi.setWhatsApp(on),
-    onSuccess: (r) => qc.setQueryData(['billing-whatsapp'], r),
-    onError: (e: any) => toast.error(aPersonsSentenceForAServerError(e?.response?.data?.message, 'WhatsApp did not change. Try again.')),
-  })
 
+  const whatsappAdmin = isWhatsAppBillingAdmin(whatsapp) ? whatsapp : null
+  const sent = whatsappAdmin?.use
+  const whatsappUse = sent ? `${sent.sent.toLocaleString('en-US')}${sent.limit != null ? ` of ${sent.limit.toLocaleString('en-US')}` : ''} messages sent this month.` : null
+  const whatsappLimit = whatsappAdmin?.says.reachedTheLimit ?? whatsappAdmin?.says.atTheLimit ?? null
 
   function priceLabel(plan: SubscriptionPlan): string {
     const live = livePricing?.plans?.find(p => p.plan === plan)
@@ -243,7 +234,7 @@ export function BillingPage() {
   const orgName = (user as any)?.organization?.name?.trim() || (user as any)?.organizationName || ''
   const covers = whatCoversThem(billingStatus)
   /*
-   * SESSIONS ARE NOT COUNTED WHILE ANYTHING COVERS THE ORGANISATION (local test of staging, 15 October). Drop Access, in its
+   * SESSIONS ARE NOT COUNTED WHILE ANYTHING COVERS THE ORGANISATION (local test of staging, 15 October). Baridi Appliances, in its
    * free month, read "0 sessions left", "Free extension available" and "Add sessions" on a check-in with 55 of its 56
    * sessions still to come, while every other tab counted them. The server never counts a session while a plan or a free
    * run covers the organisation (billing.service.ts canStartSession, isCovered), so this page says what it says to a paying
@@ -420,50 +411,15 @@ export function BillingPage() {
       )}
 
       {/*
-       * WHATSAPP, THE PAID ADD-ON (decision 78, 2 October; U.6, platform gate added as screen
-       * fault 2). Two switches, read at two levels, both of which must be on before this page says
-       * a word about WhatsApp: the platform switch (`useWhatsAppIsOn`, GET /auth/whatsapp - the
-       * same one every other screen checks before naming it), and `release.planAndBillingNewParts`,
-       * as the server decides: while either is off, the query above is not even asked, `whatsapp`
-       * stays undefined, and `isWhatsAppBillingAdmin` reads false, so nothing here shows.
-       * Every price, limit and use figure is the server's own sentence (`whatsapp-add-on.service.ts`,
-       * "WHAT PLAN AND BILLING SAYS ABOUT WHATSAPP") - this draws `says` exactly as it comes and
-       * holds no number of its own.
-       *
-       * THE ALLOWANCE ONLY MEANS SOMETHING WHILE WHATSAPP IS ON (known issue U16): the server keeps
-       * serving an admin the full shape, `use`/`atTheLimit`/`reachedTheLimit` included, while
-       * `whatsapp.on` is false, because an admin who has just turned it off still needs the price
-       * and the switch itself to turn it back on. But "Your organisation has sent 0 of 500 WhatsApp
-       * messages this month" read next to a switch that is off is a number for an allowance nothing
-       * is drawing on. These three rows show only once the switch itself reads on.
+       * WHATSAPP IS PART OF EVERY PLAN (Hafsah, 10 December 2026): no switch, no price of its own and no limit on people. What is left to say
+       * is how many of the month's messages have gone, and the server's own sentence when they have run out.
        */}
-      {isWhatsAppBillingAdmin(whatsapp) && (
-        /* "WhatsApp check-ins", with the rate the server says beside it (fix list item 6, s73). */
-        <Section heading="WhatsApp check-ins" id="billing-whatsapp" note={month?.whatsappRate ?? undefined}>
+      {whatsappIsOn && (
+        <Section heading="WhatsApp" id="billing-whatsapp">
           <Panel>
-            <Stack gap={12}>
-              <SwitchRow
-                title={whatsapp.says.whoIsCharged ?? whatsapp.says.onOrOff}
-                detail={whatsapp.says.whoIsChargedMore ?? undefined}
-                /* The switch says whether it is on the subscription; during the free month it is on either way (13 October, evening). */
-                on={whatsapp.on}
-                onChange={(on) => setWhatsAppMut.mutate(on)}
-                disabled={setWhatsAppMut.isPending}
-              />
-              <FieldRows>
-                {whatsapp.says.whoIsCharged && <FieldRow label="Now" value={whatsapp.says.onOrOff} />}
-                {whatsapp.says.freeMonth && <FieldRow label="Free month" value={whatsapp.says.freeMonth} />}
-                {whatsapp.says.price && (!whatsapp.says.whoIsCharged || !month?.whatsappRate) && <FieldRow label="Price" value={whatsapp.says.price} />}
-                {whatsapp.says.people && <FieldRow label="People" value={whatsapp.says.people} />}
-                <FieldRow label="What is charged" value={whatsapp.says.charge} />
-                {whatsapp.on && <FieldRow label="This month" value={whatsapp.says.use} />}
-                {whatsapp.on && (whatsapp.says.reachedTheLimit ? (
-                  <FieldRow label="Reached" value={whatsapp.says.reachedTheLimit} />
-                ) : whatsapp.says.atTheLimit ? (
-                  <FieldRow label="At the limit" value={whatsapp.says.atTheLimit} />
-                ) : null)}
-              </FieldRows>
-            </Stack>
+            <p className="gwui-panel-text">It’s included in your plan, for everyone.</p>
+            {whatsappUse && <p className="gwui-panel-text-muted">{whatsappUse}</p>}
+            {whatsappLimit && <Note tone="amber">{whatsappLimit}</Note>}
           </Panel>
         </Section>
       )}
@@ -490,7 +446,7 @@ export function BillingPage() {
                         <td>{p.price}</td>
                         <td>{p.includes}</td>
                         <td>{p.extraSeats ?? ''}</td>
-                        <td>{p.whatsapp ?? ''}</td>
+                        <td>Included</td>
                         <td>{monthNow?.forYou[p.plan] ?? p.forYou ?? ''}</td>
                         <td>{mine ? <Tag tone="action">Your plan</Tag> : (
                           <Button kind="quiet" size="small" disabled={busy || isPaused} onClick={() => choosePlan(p.plan)}>{pending ? 'Opening…' : 'Move to this'}</Button>
@@ -528,7 +484,7 @@ export function BillingPage() {
                   <Panel key={plan} className={mine ? 'gwui-plan-card gwui-plan-card-mine' : 'gwui-plan-card'}>
                     <p className="gwui-plan-name">{PLAN_LABELS[plan]}</p>
                     <p className="gwui-plan-price">{priceFigure}{showsPerMonth && <span>/mo</span>}</p>
-                    <p className="gwui-plan-cap">{capLabel(plan)}</p>
+                    <p className="gwui-plan-cap">{[capLabel(plan), 'WhatsApp included'].filter(Boolean).join('. ')}</p>
                     {tooSmallFor(plan) && <Note tone="amber">{tooSmallFor(plan)}</Note>}
                     {/* tag("act","Your plan") in the prototype (s20.js/s21.js): the navy tag, not green. */}
                     {mine ? <Tag tone="action">Your plan</Tag> : (
@@ -636,11 +592,7 @@ export function BillingPage() {
              * check-ins have...".
              */}
             <p className="gwui-panel-text-muted">
-              {howManyCheckIns === 1
-                ? 'Your check-in has unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.'
-                : howManyCheckIns === 2
-                ? 'Both of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.'
-                : `All ${howManyCheckIns} of your check-ins have unlimited check-ins and reports on this plan. Nothing is counted or charged per check-in.`}
+              {howManyCheckIns === 1 ? 'You have 1 check-in running.' : `You have ${howManyCheckIns} check-ins running.`} Use them as often as you like. It costs nothing extra.
             </p>
           </Panel>
         ) : grounds.length === 0 ? (

@@ -23,7 +23,7 @@ describe('the Kasarani Foods v Pwani Mills example board', () => {
     expect(screen.getByText('More confident than the evidence allows')).toBeTruthy()
     expect(screen.getByText('This may change the strategy. It needs your review.')).toBeTruthy()
     expect(screen.getByText('Leila moves to another matter on Monday')).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'References and resources' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy()
     expect(screen.queryByText('Context')).toBeNull()
     noFolds(container)
   })

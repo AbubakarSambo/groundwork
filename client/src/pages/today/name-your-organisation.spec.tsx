@@ -45,7 +45,7 @@ describe('on Today', () => {
     expect(screen.queryByText('What is your organisation called?')).toBeNull()
   })
   it('an organisation with a real name is not asked', () => {
-    as('ADMIN', 'Drop Access'); show()
+    as('ADMIN', 'Baridi Appliances'); show()
     expect(screen.queryByText('What is your organisation called?')).toBeNull()
   })
   it('"Not now" hides it for now', () => {

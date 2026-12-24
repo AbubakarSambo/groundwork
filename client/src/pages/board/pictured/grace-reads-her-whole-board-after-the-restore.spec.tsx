@@ -117,7 +117,7 @@ describe('The matter board (M4, M5)', () => {
     wrap(<TheMatterBoard board={m} b={b} share={share} renderActions={(a: any) => <button>{a.label}</button>} onRecordTheDecision={() => undefined} />)
     expect(screen.getByText('Brian is waiting on you for guidance on the double-billing claim.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reply in your check-in' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Where this is heading' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'What should you do next?' })).toBeTruthy()
   })
 })
 

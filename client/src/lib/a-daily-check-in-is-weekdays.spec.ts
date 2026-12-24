@@ -5,7 +5,7 @@ import { whenTheyOpen } from '@/pages/enter/TheSetup'
 
 /**
  * A DAILY CHECK-IN IS MONDAY TO FRIDAY UNLESS THE LEAD SAYS OTHERWISE (Hafsah, 15 October 2026). In the local test of
- * staging's code, Drop Access's "Every day" made 90 check-ins with every weekend in them, running to 12 January 2027, and
+ * staging's code, Baridi Appliances's "Every day" made 90 check-ins with every weekend in them, running to 12 January 2027, and
  * Muchemi's "every working day until the end of the year" opened on Saturdays and Sundays and ended on 26 December.
  */
 const TODAY = new Date(2026, 9, 15) // Thursday 15 October 2026

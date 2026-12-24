@@ -70,7 +70,7 @@ describe('"Waiting on" is one sentence, and draws blockers[].holdingUp', () => {
   it('reads "This is waiting on the pipeline." and the engine\'s own holdingUp sentence', async () => {
     renderBoard()
     await screen.findByRole('heading', { name: 'Engineering release, test' })
-    const blockers = screen.getByRole('heading', { name: 'Blockers' }).closest('section') as HTMLElement
+    const blockers = screen.getByRole('heading', { name: 'What’s stuck' }).closest('section') as HTMLElement
     expect(within(blockers).getByText('Aisha Wanjiku is waiting on the pipeline for a fix for the pipeline.')).toBeTruthy()
     expect(screen.getAllByText('Aisha Wanjiku said that once it is cleared, "I will deploy the refund endpoint to staging on Thursday 1 October."')).toHaveLength(1)
     expect(screen.queryByText(/Waiting on:/)).toBeNull()

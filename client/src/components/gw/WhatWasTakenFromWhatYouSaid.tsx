@@ -67,7 +67,7 @@ export function WhatWasTakenFromWhatYouSaid({ rows, groundId, sessionNumber }: {
 
   return (
     <section style={{ marginTop: 16 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-sub-d)', marginBottom: 4 }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-sub-d)', marginBottom: 4 }}>
         Lines taken from what you said
       </div>
       {/* Eleven identical 'Not what I said' buttons made the one that mattered invisible. One control opens them. */}

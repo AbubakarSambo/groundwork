@@ -2068,7 +2068,7 @@ export function EntryChatPage() {
       if (saved.closed) setClosed(true)
       /* Her setup conversation comes back whichever step she left at. Restored only while setup was open, a lead who came back to
          the save card saved with none of her own words, so her setup was read from nothing and the target she gave never became a
-         target (Drop Access and RHEA Soil, 22 November). */
+         target (Baridi Appliances and Kilimo Traders, 22 November). */
       if ((saved as any).onboardingHistory) {
         setOnboardingHistory((saved as any).onboardingHistory)
         setOnboardingReady((saved as any).onboardingReady ?? false)
@@ -2247,7 +2247,7 @@ export function EntryChatPage() {
    * came back as "1 session planned" after a reload, with the conversation intact above it.
    */
   /* Her setup conversation is in every save, because `saveSession` writes the record whole: a save without it erased it, and the save
-     then sent none of her words, so the target she gave in setup was never read (Drop Access and RHEA Soil, 22 November). */
+     then sent none of her words, so the target she gave in setup was never read (Baridi Appliances and Kilimo Traders, 22 November). */
   function persistCheckin(h: Turn[], cl = false, rep = '') {
     saveSession({ scenario, history: h, closed: cl, report: rep, onboardingStep: ONBOARDING_STEPS, onboardingSelections, sessions, cadence, cadenceChosen, groundName, plannedFrom, thePeopleStep: thePeopleStepRules, anchorGroundLabel, schedule: theScheduleSoFar(), teamText: teamTextNow.current, onboardingHistory, onboardingReady } as any)
   }

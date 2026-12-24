@@ -66,12 +66,12 @@ describe('the read-only view, for an admin who neither runs nor takes part in th
 
   it('shows exactly three tabs - Board, Context, People and setup', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'People and setup' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'People' })).toBeTruthy())
     expect(screen.getByRole('tab', { name: 'Board' })).toBeTruthy()
     /* The third tab is named as it is pictured for everybody, now that Release 1B's switch has gone (it read "Documents" with
        the switch off). What an admin who is not in the check-in can open is unchanged: these three, and nothing else. */
-    expect(screen.getByRole('tab', { name: 'References and resources' })).toBeTruthy()
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Board', 'References and resources', 'People and setup'])
+    expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy()
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Board', 'Files', 'People'])
     expect(screen.queryByRole('tab', { name: 'Check-in' })).toBeNull()
     expect(screen.queryByRole('tab', { name: 'My work' })).toBeNull()
   })
@@ -91,7 +91,7 @@ describe('the read-only view, for an admin who neither runs nor takes part in th
 
   it('never shows "I have read this - sign it off" - removed for everyone', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'People and setup' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'People' })).toBeTruthy())
     expect(screen.queryByText(/sign it off/)).toBeNull()
     expect(screen.queryByText(/You have signed this off/)).toBeNull()
   })

@@ -50,7 +50,7 @@ export function NameYourOrganisation() {
         <p className="t-body">
           {user?.organizationName ? `It is called “${user.organizationName}” for now. ` : ''}Give it your organisation’s real name, so your team sees it everywhere.
         </p>
-        <TextField value={name} onChange={(e) => setName(e.target.value)} placeholder="For example, Drop Access" aria-label="Your organisation’s name"
+        <TextField value={name} onChange={(e) => setName(e.target.value)} placeholder="For example, Baridi Appliances" aria-label="Your organisation’s name"
           onKeyDown={(e) => { if (e.key === 'Enter' && ok) save.mutate(name.trim()) }} />
         <div className="gwui-invite-actions">
           <Button kind="primary" size="small" onClick={() => save.mutate(name.trim())} disabled={!ok || save.isPending}>{save.isPending ? 'Saving…' : 'Save the name'}</Button>

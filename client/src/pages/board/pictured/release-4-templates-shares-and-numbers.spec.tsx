@@ -37,14 +37,14 @@ describe('Release 4: the team\'s targets with each person\'s own', () => {
 describe('Release 4: the team\'s template', () => {
   it('shows how the team\'s work moves, stage by stage, from the template the lead attached', () => {
     draw(ENG, 'engineering release')
-    expect(screen.getByRole('heading', { name: 'How this team’s work moves' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'The steps your work goes through' })).toBeTruthy()
     const stages = screen.getByRole('list', { name: 'The stages, in order' })
     expect(within(stages).getAllByRole('listitem')[0].textContent).toMatch(/^1\. Planned/)
   })
 
   it('shows nothing where no template is attached', () => {
     draw(SUPPORT, 'support desk')
-    expect(screen.queryByRole('heading', { name: 'How this team’s work moves' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'The steps your work goes through' })).toBeNull()
   })
 })
 

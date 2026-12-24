@@ -7,7 +7,7 @@ import { PLAN_LABELS, formatDollars, type LivePricing, type SubscriptionPlan, ty
  * number of people, the server's own sentences are drawn as they come.
  */
 
-interface Row { plan: SubscriptionPlan; amountCents: number | null; memberCap: number | null; extraSeatCents: number | null; whatsappPersonCents: number | null }
+interface Row { plan: SubscriptionPlan; amountCents: number | null; memberCap: number | null; extraSeatCents: number | null }
 
 function rowsOf(pricing: LivePricing | undefined): Row[] {
   return (pricing?.plans ?? []).map((p) => ({
@@ -15,7 +15,6 @@ function rowsOf(pricing: LivePricing | undefined): Row[] {
     amountCents: p.amountCents,
     memberCap: p.memberCap,
     extraSeatCents: p.extraSeatCents ?? null,
-    whatsappPersonCents: p.whatsappPersonCents ?? null,
   }))
 }
 
@@ -66,21 +65,7 @@ export function theMonthFor(month: WhatAMonthSays, pricing: LivePricing | undefi
   const included = row.memberCap == null ? label : `${label}, ${row.memberCap} seats included${extra ? `, plus ${extra} extra at +${formatDollars(seat)} each` : ''}`
   const lines = [{ says: label, amount: formatDollars(row.amountCents) }]
   if (extra) lines.push({ says: `${extra} extra ${extra === 1 ? 'seat' : 'seats'} × ${formatDollars(seat)}`, amount: formatDollars(extra * seat) })
-  /* WhatsApp: the people who used it this month, never more than the people counted here. */
-  const n = month.numbers
-  const used = Math.min(n.whatsappUsedIt, people)
-  const per = row.whatsappPersonCents ?? 0
-  const who = `${used} ${used === 1 ? 'person' : 'people'} used it`
-  /* The old flat WhatsApp price holds only while no seat is added past the plan. */
-  const flat = extra === 0 ? n.whatsappFlatCents : null
-  const waCents = !n.whatsappOn || n.whatsappFree ? 0 : flat != null ? flat : used * per
-  const serverWa = month.lines?.[month.lines.length - 1]
-  lines.push(!n.whatsappOn
-    ? { says: 'WhatsApp: switched off', amount: formatDollars(0) }
-    : flat != null || n.whatsappFree
-      ? { says: (serverWa?.says ?? '').replace(/^WhatsApp: \d+ (person|people) used it/, `WhatsApp: ${who}`), amount: formatDollars(waCents) }
-      : { says: `WhatsApp: ${who} × ${formatDollars(per)}`, amount: formatDollars(waCents) })
-  const totalCents = row.amountCents + extra * seat + waCents
+  const totalCents = row.amountCents + extra * seat
   const total = { says: 'This month', amount: formatDollars(onTheHouse ? 0 : totalCents) }
 
   let cheaper: WhatAMonthSays['cheaper'] = null

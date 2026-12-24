@@ -10,7 +10,7 @@ import { groundsApi } from '@/api/grounds'
 
 /**
  * PEOPLE AND SETUP, AS EACH READER READS IT (Release 1B, pull request 1 of 3). The sales check-in of the B8 pictures,
- * "Sales team, Q4" at Drop Access, rendered from what the server serves each reader:
+ * "Sales team, Q4" at Baridi Appliances, rendered from what the server serves each reader:
  *  - Grace Achieng, who runs it, reads the whole page in the pictures' order, ending with "Decide how it ends";
  *  - Naomi, an admin who does not run it, reads the same page with "You can't end a check-in you don't run";
  *  - Mercy Wanjiru, a team member, reads only her short page;
@@ -39,7 +39,7 @@ vi.mock('@/api/billing', async () => {
 })
 
 const person = (id: string, userId: string | null, firstName: string, lastName: string, extra: any = {}) => ({
-  id, userId, email: `${firstName.toLowerCase()}@dropaccess.test`, partyType: id === 'p-grace' ? 'INITIATOR' : 'PARTICIPANT',
+  id, userId, email: `${firstName.toLowerCase()}@baridi.test`, partyType: id === 'p-grace' ? 'INITIATOR' : 'PARTICIPANT',
   invitedAt: '2026-10-10T08:00:00Z', inviteDeliveryStatus: 'DELIVERED', roleAsDescribed: null,
   user: userId ? { firstName, lastName } : null, ...extra,
 })
@@ -49,7 +49,7 @@ function theSalesCheckIn(over: Record<string, any> = {}) {
     id: 'g-sales', label: 'Sales team, Q4', status: 'AWAITING_PARTIES', scenario: 'OKR_ALIGNMENT', kindOfWork: 'sales team',
     timelineDays: 18, cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5], initiatorId: 'u-grace', createdAt: '2026-10-10T08:00:00Z',
     orgHasWhatsApp: true, overWhatsApp: null, chaseAfterDays: [1], tellTheLead: true, simplerWords: false, peopleWorkTogether: true,
-    peersVisibleToEachOther: true, reportSharesAt: null, organization: { name: 'Drop Access' }, release1bTabsOn: true,
+    peersVisibleToEachOther: true, reportSharesAt: null, organization: { name: 'Baridi Appliances' }, release1bTabsOn: true,
     participants: [
       person('p-grace', 'u-grace', 'Grace', 'Achieng', { roleAsDescribed: 'Sales lead' }),
       person('p-kevin', 'u-kevin', 'Kevin', 'Otieno', { roleAsDescribed: 'Rep, Nairobi hardware shops' }),
@@ -72,8 +72,8 @@ const SERVED_TO_GRACE = {
   sessions: '5 of 15 check-ins done. Check-ins already done are never removed.',
   joinedWithTheLink: '3 people have answered with it.',
   kindOfWork: 'sales team', kindsOffered: ['sales team', 'sales org'],
-  othersWithAccess: "The people above and the admins of Drop Access can see it. So can a lead in the same department, once the team's report is shared.",
-  runsIt: 'Grace Achieng', organisationName: 'Drop Access',
+  othersWithAccess: "The people above and the admins of Baridi Appliances can see it. So can a lead in the same department, once the team's report is shared.",
+  runsIt: 'Grace Achieng', organisationName: 'Baridi Appliances',
   roleDescribed: { 'p-grace': true, 'p-kevin': true, 'p-mercy': true, 'p-joseph': false, 'p-peter': true },
   /* 5 check-ins are done, so others have answered: the server says it is not a test any more (bug N6). */
   stillATest: false,
@@ -398,7 +398,7 @@ describe('who may see whom, as each reader reads the roster', () => {
     renderPage(props({ ground: hidden, user: { id: 'u-naomi' }, isInitiator: false, isOrgAdmin: true, viewerIsAParty: false }))
     await screen.findByText('5 people answer every weekday, until 30 October, on WhatsApp or here.')
     expect(screen.getAllByText('Somebody invited by email').length).toBeGreaterThan(0)
-    expect(document.body.textContent).not.toMatch(/@dropaccess\.test|A colleague|Zawadi/)
+    expect(document.body.textContent).not.toMatch(/@baridi\.test|A colleague|Zawadi/)
   })
 })
 

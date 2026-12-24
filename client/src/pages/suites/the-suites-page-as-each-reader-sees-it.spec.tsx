@@ -141,7 +141,7 @@ describe('Grace, an admin, reads the Suites page', () => {
     const allOn: SuitesForAnAdmin = { ...GRACES, groups: GRACES.groups.map(g => ({ ...g, suites: g.suites.map(s => ({ ...s, on: true })) })) }
     open(GRACE, allOn)
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(screen.getAllByRole('link', { name: 'Open its board' }).map(a => a.getAttribute('href'))).toEqual([
+    expect(screen.getAllByRole('link', { name: 'Open' }).map(a => a.getAttribute('href'))).toEqual([
       '/suite/onboard', '/suite/leave', '/suite/time', '/suite/reviews', '/suite/leaving', '/suite/roles',
       '/suite/spend', '/suite/todos', '/suite/customers', '/suite/equipment',
     ])
@@ -150,20 +150,20 @@ describe('Grace, an admin, reads the Suites page', () => {
   it('"Open its board" is on the onboarding suite once it is on, and goes to its board', async () => {
     open(GRACE, withOn('onboard'))
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(within(card('Onboarding')).getByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/onboard')
-    expect(screen.getAllByRole('link', { name: 'Open its board' })).toHaveLength(1)
+    expect(within(card('Onboarding')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/onboard')
+    expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(1)
   })
 
   it('"Open its board" is on leave requests too, once it is on', async () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(within(card('Leave requests')).getByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/leave')
+    expect(within(card('Leave requests')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/leave')
   })
 
   it('and not while it is off', async () => {
     open(GRACE, GRACES)
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(screen.queryByRole('link', { name: 'Open its board' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open' })).toBeNull()
   })
 
   /*
@@ -176,26 +176,26 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    expect(within(c).getByRole('button', { name: 'See or change its settings' })).toBeInTheDocument()
+    expect(within(c).getByRole('button', { name: 'Settings' })).toBeInTheDocument()
   })
 
   it('a suite that is on, with no questions, offers no such door - there is nothing to see', async () => {
     open(GRACE, withOn('todos'))
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(within(card('To-dos')).queryByRole('button', { name: 'See or change its settings' })).toBeNull()
+    expect(within(card('To-dos')).queryByRole('button', { name: 'Settings' })).toBeNull()
   })
 
   it('a suite that is off offers no such door either', async () => {
     open(GRACE, GRACES)
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(within(card('Leave requests')).queryByRole('button', { name: 'See or change its settings' })).toBeNull()
+    expect(within(card('Leave requests')).queryByRole('button', { name: 'Settings' })).toBeNull()
   })
 
   it('opens the same form, filled in with what is on record, and saves it with the switch left on', async () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    fireEvent.click(within(c).getByRole('button', { name: 'See or change its settings' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Settings' }))
     expect(within(c).getByText('Change your answers below, then save them.')).toBeInTheDocument()
     expect(within(c).getByLabelText('How many days of leave does each person have in a year?')).toHaveValue(21)
     expect(within(c).getByLabelText('Who approves a request for time off?')).toHaveValue('Their manager')
@@ -225,7 +225,7 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { daysAYear: 21, approver: 'u-g', workflow: 'manager' } as any))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    fireEvent.click(within(c).getByRole('button', { name: 'See or change its settings' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Settings' }))
     expect(within(c).getByText('Some of these were set up before this page existed, so they show blank below. Choose them now, and saving sets them from what you choose.')).toBeInTheDocument()
     expect(within(c).getByLabelText('How many days of leave does each person have in a year?')).toHaveValue(21)
     expect(within(c).getByLabelText('Who approves a request for time off?')).toHaveValue('')
@@ -237,7 +237,7 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { daysAYear: 21, approver: 'u-g', workflow: 'manager' } as any))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    fireEvent.click(within(c).getByRole('button', { name: 'See or change its settings' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Settings' }))
     fireEvent.change(within(c).getByLabelText('Who approves a request for time off?'), { target: { value: 'An admin' } })
     ;(suitesApi.switch as any).mockResolvedValue(withOn('leave', { days: 21, approver: 'An admin' }))
     fireEvent.click(within(c).getByRole('button', { name: 'Save' }))
@@ -248,7 +248,7 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    fireEvent.click(within(c).getByRole('button', { name: 'See or change its settings' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Settings' }))
     fireEvent.change(within(c).getByLabelText('How many days of leave does each person have in a year?'), { target: { value: '25' } })
     fireEvent.click(within(c).getByRole('button', { name: 'Cancel' }))
     expect(within(c).queryByText('Change your answers below, then save them.')).toBeNull()
@@ -382,19 +382,19 @@ describe('Wairimu, a lead, reads the Suites page', () => {
     open(WAIRIMU, WAIRIMUS)
     expect(await screen.findByText('The team tools your organisation has switched on. An admin switches them on or off.')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Time sheets', 'To-dos'])
-    expect(card('Time sheets').textContent).toBe('Time sheetsPeople say how many hours they spent, and on which client or project. Used for billing only.Open its board')
+    expect(card('Time sheets').textContent).toBe('Time sheetsPeople say how many hours they spent, and on which client or project. Used for billing only.Open')
     expect(screen.queryAllByRole('switch')).toHaveLength(0)
     expect(text()).not.toMatch(/Only admins see this page|Already part of Groundwork|\bOff\b/)
     /* U.17, time sheets and to-dos: both boards now exist, so both cards have the door. */
-    expect(within(card('Time sheets')).getByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/time')
-    expect(within(card('To-dos')).getByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/todos')
+    expect(within(card('Time sheets')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/time')
+    expect(within(card('To-dos')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/todos')
   })
 
   it('reads "Open its board" on onboarding, whose board is built', async () => {
     open(WAIRIMU, { reader: 'lead', suites: [...WAIRIMUS.suites, { key: 'onboard', name: 'Onboarding', line: 'A new person’s to-dos, and what each helper must do to set them up.' }] })
-    expect(await within(await screen.findByRole('region', { name: 'Onboarding' })).findByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/onboard')
+    expect(await within(await screen.findByRole('region', { name: 'Onboarding' })).findByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/onboard')
     /* Onboarding, time sheets and, since U.17's to-dos, to-dos all have boards. */
-    expect(screen.getAllByRole('link', { name: 'Open its board' })).toHaveLength(3)
+    expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(3)
   })
 
   it('says so plainly when none is on', async () => {

@@ -56,7 +56,7 @@ export function SplitOneTotalAcrossPeople({ groundId }: { groundId: string }) {
 
   return (
     <div className="gwui-rule gwui-pt-16 gwui-pr-16 gwui-pb-16 gwui-pl-16 gwui-mb-10" style={{ borderRadius: 12, background: 'white' }}>
-      <div className="gwui-fs-13-5 gwui-ink-dark gwui-mb-4" style={{ fontWeight: 700 }}>Split one total across people</div>
+      <div className="gwui-fs-13-5 gwui-ink-dark gwui-mb-4" style={{ fontWeight: 600 }}>Split one total across people</div>
       <div className="gwui-fs-13 gwui-ink-sub gwui-mb-12" style={{ lineHeight: '20px', maxWidth: '68ch' }}>
         Paste the export your CRM already gives you. First row the headings, then one row per
         person: their name, what they closed, and how long they have been doing the job. Nothing is
@@ -104,12 +104,12 @@ export function SplitOneTotalAcrossPeople({ groundId }: { groundId: string }) {
             {out.shares.map((s) => (
               <div key={s.key}>
                 <div className="gwui-gap-12" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                  <span className="gwui-fs-14 gwui-ink-dark" style={{ fontWeight: 700 }}>{s.key}</span>
+                  <span className="gwui-fs-14 gwui-ink-dark" style={{ fontWeight: 600 }}>{s.key}</span>
                   {/* Board review, 30 September, item 9: a bare number ("4100") beside a comma-
                       grouped one elsewhere on the board ("6,000") reads as two different systems.
                       Thousands take a comma everywhere - TargetsBand.tsx already does this with
                       `toLocaleString('en-GB')`, so this matches it. */}
-                  <span className="gwui-fs-15 gwui-ink-dark" style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{s.target.toLocaleString('en-GB')}</span>
+                  <span className="gwui-fs-15 gwui-ink-dark" style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{s.target.toLocaleString('en-GB')}</span>
                 </div>
                 <div className="gwui-fs-13 gwui-ink-sub" style={{ lineHeight: '20px', maxWidth: '68ch' }}>
                   {s.because}

@@ -91,7 +91,7 @@ export function DeliveredPanel({
         participant with no way at all to say what they did.
       */}
       <details style={{ marginBottom: 14 }}>
-        <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', listStyle: 'revert', marginBottom: 10 }}>
+        <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', listStyle: 'revert', marginBottom: 10 }}>
           Say what you delivered
         </summary>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 6 }}>

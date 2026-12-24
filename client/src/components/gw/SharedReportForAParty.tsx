@@ -76,7 +76,7 @@ export function SharedReportForAParty({
       {boardRenders && <div><Button kind="primary" onClick={() => onOpenBoard()}>Open the team board</Button></div>}
 
       <Section heading="This week">
-        <Button kind="quiet" onClick={() => onOpenWeek()}>What kept happening for three check-ins in a row or more</Button>
+        <Button kind="quiet" onClick={() => onOpenWeek()}>What keeps happening, check-in after check-in</Button>
       </Section>
 
       {mySessions.length > 0 && (

@@ -58,7 +58,7 @@ describe('B-150: the check-in header draws once, never twice', () => {
     )
     expect(await screen.findByRole('tab', { name: 'Board' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Check-ins' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'People and setup' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'People' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Weekly sales push, Nairobi' })).toBeTruthy()
   })
 
@@ -74,7 +74,7 @@ describe('B-150: the check-in header draws once, never twice', () => {
     )
     expect(await screen.findByText('Sales', { selector: 'strong, b, span, div, p' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Check-ins' })).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'People and setup' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'People' })).toBeNull()
     expect(screen.queryByRole('tab', { name: 'Context and resources' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Weekly sales push, Nairobi' })).toBeNull()
   })

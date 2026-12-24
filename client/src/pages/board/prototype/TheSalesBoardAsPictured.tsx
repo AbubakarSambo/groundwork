@@ -1,3 +1,6 @@
+import { TheGoal } from '../new/TheGoal'
+import { TheWorkList } from '../new/TheWorkList'
+import { saidPlainly } from '../new/in-plain-words'
 /**
  * THE SALES BOARD AS PICTURED (Hafsah, 21 November 2026), ON THE DESIGN SYSTEM (journey 3, 23 November 2026).
  *
@@ -12,18 +15,16 @@
  * Every slot is filled from the board the server served this reader, after every privacy wall (board.service.ts). Nothing here decides
  * who may read what.
  */
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
-import { Section, Panel, EdgeList, EdgeRow, Button, Tag, Table, Empty } from '@/components/gw/ui'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Section, Panel, EdgeList, EdgeRow, Button, Tag, Table, Empty, Placed } from '@/components/gw/ui'
 import { useQuery } from '@tanstack/react-query'
 import { checkInLinksApi } from '@/api/check-in-links'
 import { reportsApi } from '@/api/reports'
-import { WhatNeedsYou, TheTeamToday, Blockers, WhatKeepsComingUp, ReportedAgainstTheCriteria, WhoCheckedIn, firstName, calledOn, inWords } from './the-board-sections'
-import { CORRECT_IT_HERE } from '../pictured/TheBar'
+import { WhatNeedsYou, TheTeamToday, Blockers, WhatKeepsComingUp, ReportedAgainstTheCriteria, WhoCheckedIn, firstName, calledOn, capital } from './the-board-sections'
 import {
-  dealsByGroup, aShortDay, isoDay, lastContactIn, useWhatNeedsYou, soldAndProven, TheGoalAsItStands,
-  theLastSessionThisWeek, weekNumberOf, ISSUE_STEPS, NOTHING_BOOKED, WhereThisIsHeading,
+  dealsByGroup, WhereItIs, aShortDay, isoDay, useWhatNeedsYou, TheGoalAsItStands,
+  theLastSessionThisWeek, weekNumberOf, ISSUE_STEPS, WhereThisIsHeading,
 } from '../pictured/ThePicturedSalesBoard'
-import { css, DOT, DOT_FILL } from './the-prototype-markup'
 import './the-prototype-boards.css'
 
 type Any = any
@@ -102,10 +103,6 @@ export function theDays(r: Any, days: string[], today: string): ADay[] {
   }))
 }
 
-/** The lead's board draws each day as the prototype's 13px dot with its fill. */
-function theDots(r: Any, days: string[], today: string): string[] {
-  return theDays(r, days, today).map((d) => `${DOT}${DOT_FILL[d.fill]}${d.today ? DOT_FILL.today : ''}`)
-}
 
 /** The mark beside the stage: filled where a document, a photo or a payment shows it, ringed where it is somebody's word. */
 export const aMarkFor = (r: Any) => (r.mark === 'proven' || r.paymentRecord || r.signedOrder ? 'mk rec' : 'mk said')
@@ -133,27 +130,13 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
   const dealRows: Any[] = (deals?.rows ?? []).filter((r: Any) => r.kind === 'deal')
   const groups = dealsByGroup(deals)
   const needs = useWhatNeedsYou({ b, groundId, deals, sessionRows: p.sessionRows, readOnly: !lead })
-  const [openId, setOpenId] = useState<string | null>(null)
 
-  const ends = aLongDay(b.phaseSpine?.endsAt)
 
   /* ---------------------------------------------------------------- the question, the answer and the gap */
   const aim = (b.objectives ?? []).find((o: Any) => !o.ownerParticipantId && o.target != null) ?? null
-  const likely = (groups.likely ?? []).length
-  const possible: Any[] = groups.possible ?? []
-  const nextQuarter = (groups['next-quarter'] ?? []).length
-  const coolingOrCold = (groups.cooling ?? []).length + (groups.cold ?? []).length
-  const done = aim?.count ?? null
-  const target = aim?.target ?? null
-  const proven = aim?.fromTheDeals?.proven ?? null
   const gap = b.toCloseTheGap ?? null
-  const gapDeals: Any[] = gap?.deals?.length ? gap.deals.map((d: Any) => dealRows.find((r) => r.id === d.id) ?? d) : possible
-  const gapHeading: string | null = gap?.heading ?? (target != null && done != null && possible.length
-    ? (Math.max(0, target - done - likely) >= possible.length ? `To close the gap, all ${inWords(possible.length)} of these` : `To close the gap, ${inWords(Math.max(0, target - done - likely))} of these ${inWords(possible.length)}`)
-    : null)
 
   /* ---------------------------------------------------------------- the deals, in their groups */
-  const thirty = theThirtyWeekdays(today)
   const byId = new Map(dealRows.map((r) => [r.id, r]))
   const servedGroups: Any[] = deals?.groups ?? []
   const groupOrder = [...GROUP_ORDER.filter((g) => servedGroups.some((x) => x.group === g) || (groups[g] ?? []).length), ...servedGroups.map((x) => x.group).filter((g: string) => !GROUP_ORDER.includes(g))]
@@ -162,17 +145,15 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
     return ids.map((id) => byId.get(id)).filter(Boolean)
   }
   const inOrder = groupOrder.flatMap(rowsOf)
-  const open = (openId && byId.get(openId)) || inOrder[0] || null
-  const anyProof = inOrder.some((r) => aMarkFor(r) === 'mk rec')
 
   const sameDayAs = (a: string, d: Date) => isoDay(new Date(a)) === isoDay(d)
   const reportTitle = (r: Any) => {
-    if (!r.opened) return `Session ${r.sessionNumber}`
+    if (!r.opened) return `Check-in ${r.sessionNumber}`
     const day = aShortDay(r.opened)
     const when = sameDayAs(r.opened, now) ? `Today, ${day}` : sameDayAs(r.opened, new Date(now.getTime() - DAY)) ? `Yesterday, ${day}` : day
     /* Two sessions on one day are told apart by their number (the coordinator's check of 21 November: two "Yesterday, 20 Nov" rows). */
     const twin = p.sessionRows.some((x) => x !== r && x.opened && isoDay(new Date(x.opened)) === isoDay(new Date(r.opened)))
-    return twin ? `${when}, session ${r.sessionNumber}` : when
+    return twin ? `${when}, check-in ${r.sessionNumber}` : when
   }
   const movedOn = (r: Any): string => {
     const said = r.opened ? (b.whatMovedEachDay ?? {})[isoDay(new Date(r.opened))] : null
@@ -198,11 +179,14 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
   const { data: rounds } = useQuery({ queryKey: ['report-rounds', groundId], queryFn: () => reportsApi.rounds(groundId), enabled: !!groundId, retry: false })
   const moved: Any[] = rounds?.moved ?? []
 
+  /* Deals somebody says are won, with nothing to show it yet: the one thing a sales lead can turn into a real sale today. */
+  const saidWon: Any[] = groups['said-won'] ?? []
+  const whoSaid = [...new Set(saidWon.map((r) => firstName(r.owner)).filter(Boolean))]
+  /* Somebody on the team reads what they can do about their own. */
+  const mineToProve = b.canEditFrame === false ? saidWon.filter((r) => r.ownerParticipantId && r.ownerParticipantId === b.myParticipantId) : []
+  const unproven = mineToProve.length ? `You said ${mineToProve.length === 1 ? `${capital(mineToProve[0].name)} is won` : `${mineToProve.length} deals are won`}. Add a photo of the order or the payment.` : b.canEditFrame === false ? null : saidWon.length ? `${whoSaid.length === 1 ? `${whoSaid[0]} says` : 'The team says'} ${saidWon.length === 1 ? `${capital(saidWon[0].name)} is won` : `${saidWon.length} deals are won`}. Ask for proof.` : null
+
   /* A figure against its whole, as a share of 100 SVG units (the design system's bar). */
-  const share = (n: number) => (target ? Math.max(0, Math.min(100, (n / target) * 100)) : 0)
-  const provenShare = share(proven ?? done ?? 0)
-  const saidShare = share(Math.max(0, (done ?? 0) - (proven ?? done ?? 0)))
-  const likelyShare = share(likely)
   const nameIn = (pid: string | null | undefined, who: string | null | undefined) => (pid && pid === b.myParticipantId ? 'You' : firstName(who))
   const helpLines: string[] = (() => {
     const h = b.helpNobodyMentioned
@@ -218,146 +202,45 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
   return (
     <>
       {(b.headline || aim) && (
-        <div className="ds-grid ds-grid-2">
-          <div className="ds-pair">
-            {b.headline?.question && <p className="ds-text-secondary">{b.headline.question}</p>}
-            {b.headline?.answer && <p className="ds-text-title">{b.headline.answer}</p>}
-            <TheGoalAsItStands b={b} aim={aim} cls={{ label: 'ds-text-secondary', goal: 'ds-text-title', said: 'ds-text-body' }} />
-            {target != null && done != null && (
-              <svg className="ds-bar" viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label={`${done} of ${target} done, ${likely} more likely.`}>
-                <rect className="whole" x="0" y="0" width="100" height="16" />
-                <rect className="rec" x="0" y="0" width={provenShare} height="16" />
-                <rect className="act" x={provenShare} y="0" width={saidShare} height="16" />
-                <rect className="att" x={provenShare + saidShare} y="0" width={likelyShare} height="16" />
-              </svg>
-            )}
-            <p className="ds-spread ds-text-secondary">
-              {done != null && (aim?.fromTheDeals && aim.fromTheDeals.counts !== 'new leads'
-                ? <span>{soldAndProven(aim.fromTheDeals)}</span>
-                : <span><b className="ds-num">{done}</b> {aim?.name && /sale/i.test(aim.name) ? 'sold' : 'done'}</span>)}
-              <span><b className="ds-num">{likely}</b> likely</span>
-              <span><b className="ds-num">{possible.length}</b> possible</span>
-              <span><b className="ds-num">{nextQuarter}</b> next quarter, <b className="ds-num">{coolingOrCold}</b> cooling or cold</span>
-            </p>
-            <p className="ds-text-secondary">No chance-to-close percentages yet. They need a quarter of this team’s own results.</p>
-          </div>
-          {gapHeading && gapDeals.length > 0 && (
-            <Panel as="section" heading={gapHeading} aria-label={gapHeading}>
-              <EdgeList label={gapHeading}>
-                {gapDeals.map((d) => (
-                  <EdgeRow key={d.id} title={d.name} detail={d.nextStep ?? d.next ?? NOTHING_BOOKED} actions={<span className="ds-text-meta">{firstName(d.owner)}</span>} />
-                ))}
-              </EdgeList>
-            </Panel>
+        <TheGoal b={b} aim={aim} today={today} quiet={(groups.cooling ?? []).length + (groups.cold ?? []).length} unproven={unproven} legend={aim?.fromTheDeals ? [
+          { n: aim.fromTheDeals.proven ?? 0, says: 'paid', tone: 'good' }, { n: aim.fromTheDeals.shown ?? 0, says: 'on a signed order', tone: 'soon' },
+          { n: Math.max(0, (aim.fromTheDeals.sold ?? 0) - (aim.fromTheDeals.proven ?? 0) - (aim.fromTheDeals.shown ?? 0)), says: 'still need proof', tone: 'warn' },
+        ] : undefined}>
+          {b.headline?.answer && <p>{saidPlainly(b.headline.answer)}</p>}
+          <TheGoalAsItStands b={b} aim={aim} cls={{ label: 'ds-text-secondary', goal: 'ds-text-body', said: 'ds-text-body' }} />
+          {gap?.says && <p>{saidPlainly(gap.says)}</p>}
+          {gap?.heading && gap.deals.length > 0 && (
+            <div>
+              <p><b>{gap.heading}</b></p>
+              <ul className="ds-list ds-text-body">{gap.deals.map((d: Any) => <li key={d.id}>{[d.name, d.owner && firstName(d.owner)].filter(Boolean).join(', ')}</li>)}</ul>
+            </div>
           )}
-        </div>
+          <p>There are no chances of closing here yet. They need a quarter of this team’s own results.</p>
+        </TheGoal>
       )}
       {(aim?.assumes ?? []).length > 0 && (
-        <Panel as="section" id="assumes" heading={`What the target of ${Number(aim.target).toLocaleString('en-GB')} assumes`}>
+        <Placed as="What this target assumes"><Panel as="section" id="assumes" heading={`What the target of ${Number(aim.target).toLocaleString('en-GB')} assumes`}>
           <ul className="ds-list ds-text-body">
             {aim.assumes.map((a: string) => <li key={a}>{a}</li>)}
           </ul>
           <p className="ds-text-secondary">If one of these stops being true, the target needs a second look.</p>
-        </Panel>
+        </Panel></Placed>
       )}
       <WhatNeedsYou b={b} needs={needs} lead={lead} renderActions={p.renderActions} />
       {deals && (
-        <Section heading="Every deal, day by day" note="Grouped by what the proof says about closing this quarter." foot={inOrder.length ? CORRECT_IT_HERE : undefined}>
-          {inOrder.length === 0 ? <Empty>No deals have come up yet.</Empty> : (
-            <div className="gw-proto">
-              <div style={css('display:flex;gap:20px;flex-wrap:wrap;margin-bottom:12px')} className="t-small mut">
-                {anyProof && <span style={css('display:flex;gap:6px;align-items:center')}><i className="mk rec" />Contact with proof: a photo, a quote, a payment</span>}
-                <span style={css('display:flex;gap:6px;align-items:center')}><i className="mk said" />Contact in their words</span>
-                <span style={css('display:flex;gap:6px;align-items:center')}><i className="mk" style={css('box-shadow:inset 0 0 0 2px var(--act);background:var(--act-soft)')} />Next step booked</span>
-                <span style={css('display:flex;gap:6px;align-items:center')}><i className="mk none" />Follow-up, no reply</span>
-              </div>
-              <div className="panel scroll-x">
-                <div style={css('display:grid;grid-template-columns:210px 150px 90px repeat(30,13px) 1fr;column-gap:3px;padding:12px 18px;align-items:end;min-width:960px')}>
-                  <span className="t-tiny mut">Deal</span>
-                  <span className="t-tiny mut">Stage now</span>
-                  <span className="t-tiny mut">Last contact</span>
-                  {[0, 5, 10, 15, 20, 25].map((i) => <span key={i} className="t-tiny mut" style={css('grid-column:span 5')}>{aShortDay(`${thirty[i]}T12:00:00Z`)}</span>)}
-                  <span className="t-tiny mut" style={css('padding-left:12px')}>Next step</span>
-                </div>
-                {groupOrder.map((g) => {
-                  const words = theGroupWords(g, ends) ?? (() => { const s = servedGroups.find((x) => x.group === g); return s ? { heading: s.heading, reason: s.reason } : null })()
-                  const rows = rowsOf(g)
-                  if (!words || !rows.length) return null
-                  return (
-                    <Fragment key={g}>
-                      <div style={css('padding:14px 18px 6px;border-top:1px solid var(--rule);background:var(--paper);display:flex;gap:10px;align-items:baseline;min-width:960px')}>
-                        <b className="t-small">{words.heading}</b>
-                        <span className="t-tiny mut">{words.reason}</span>
-                      </div>
-                      {rows.map((r) => {
-                        const value = r.valueLine ?? r.value ?? null
-                        const next = r.group === 'cold' ? 'Stall rule reached' : r.nextStep ?? r.next ?? NOTHING_BOOKED
-                        const nextColour = r.group === 'cold' ? 'color:var(--con)' : r.nextStep || r.next ? 'color:var(--act)' : 'color:var(--att)'
-                        return (
-                          <div key={r.id} style={css('display:grid;grid-template-columns:210px 150px 90px repeat(30,13px) 1fr;column-gap:3px;align-items:center;padding:10px 18px;border-top:1px solid var(--rule);min-width:960px')}
-                            className={r.id === open?.id ? 'dealrow on' : 'dealrow'} role="button" tabIndex={0} aria-label={`Show ${r.name}`}
-                            onClick={() => setOpenId(r.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(r.id) } }}>
-                            <div>
-                              <b className="t-small">{r.name}</b>
-                              <div className="t-tiny mut">{[firstName(r.owner), value].filter(Boolean).join(', ')}</div>
-                            </div>
-                            <span className="t-small" style={css('display:flex;gap:6px;align-items:center')}><i className={aMarkFor(r)} />{r.stageSays ?? r.stage ?? 'Not contacted yet'}</span>
-                            <span className="t-tiny mut">{lastContactIn(r, today)}</span>
-                            {theDots(r, thirty, today).map((s, i) => <i key={i} style={css(s)} />)}
-                            <span className="t-small" style={css(`padding-left:12px;${nextColour}`)}>{next}</span>
-                          </div>
-                        )
-                      })}
-                    </Fragment>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-          {open && (
-            <div className="ds-grid ds-grid-3" id="dealdetail">
-              <Panel as="section" aria-label={open.name}>
-                <p className="ds-text-card">{open.name}</p>
-                <p className="ds-spread ds-text-secondary">
-                  {(open.valueLine ?? open.value) && <span className="ds-num">{open.valueLine ?? open.value}</span>}
-                  <Tag tone={aMarkFor(open) === 'mk rec' ? 'proven' : 'plain'}>{aMarkFor(open) === 'mk rec' ? 'Proven' : 'In their words'}</Tag>
-                  <span>{[firstName(open.owner), lastContactIn(open, today) ? `last contact ${lastContactIn(open, today)}` : null].filter(Boolean).join(', ')}</span>
-                </p>
-                {(open.groupSays ?? servedGroups.find((g) => (g.rowIds ?? []).includes(open.id))?.reason) && (
-                  <p className="ds-text-secondary"><b>Why it’s here.</b> {open.groupSays ?? servedGroups.find((g) => (g.rowIds ?? []).includes(open.id))?.reason}</p>
-                )}
-                {(open.criteria ?? []).map((c: Any) => <p key={c.criterion} className={c.met ? 'ds-text-secondary ds-note-rec' : 'ds-text-secondary'}>{`${c.met ? '✓' : '○'} ${c.label}`}</p>)}
-                <p className="ds-text-secondary ds-note-act"><b>Next:</b> {open.next ?? open.nextStep ?? NOTHING_BOOKED}</p>
-              </Panel>
-              <Panel as="section" heading="Contact history" aria-label="Contact history">
-                {(open.contactHistory ?? []).length ? (
-                  <div role="list" aria-label="Contact history">
-                    {open.contactHistory.slice(0, 5).map((c: Any) => (
-                      <div key={c.on} className="ds-when" role="listitem">
-                        <span className="ds-text-secondary ds-num">{aShortDay(`${c.on}T12:00:00Z`)}</span>
-                        <span className="ds-text-secondary">{/proof/i.test(c.how ?? '') ? 'With proof' : 'In their words'}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : <p className="ds-text-secondary">Nobody has spoken about it in a check-in yet.</p>}
-              </Panel>
-              {open.theirRead?.words && (
-                <Panel as="section" heading={open.theirRead.who === 'You' ? 'Your read, in your words' : `${firstName(open.theirRead.who)}’s read, in their words`}>
-                  <p className="ds-text-body">{`“${open.theirRead.words}”`}</p>
-                  <Button kind="quiet" onClick={() => p.navigate(`/grounds/${groundId}`)}>Not right? Tell the check-in</Button>
-                </Panel>
-              )}
-            </div>
-          )}
+        <Section heading="Every deal, day by day">
+          {inOrder.length === 0 ? <Empty>No deals yet. They show up here as people name them in their check-ins.</Empty>
+            : <TheWorkList section={{ ...deals, rows: inOrder }} today={today} me={b.myParticipantId ?? null} mineFirst={b.canEditFrame === false} groundId={groundId} one="deal" many="deals" onTellTheCheckIn={() => p.navigate(`/grounds/${groundId}`)} />}
         </Section>
       )}
       <TheTeamToday b={b} groundId={groundId} lead={lead} records={dealRows} today={today} />
       <Blockers b={b} blockers={blockers} records={dealRows} />
       <WhatKeepsComingUp b={b} />
       <ReportedAgainstTheCriteria b={b} />
-      <WhoCheckedIn b={b} />
+      {/* Already under each name in Your team. */}
+      {!(b.eachPersonToday ?? []).length && <WhoCheckedIn b={b} />}
       {(moved.length > 0 || workPlan.length > 0 || coaching.length > 0 || commitments.length > 0 || risks.length > 0 || lost.length > 0) && (
-        <details className="ds-fold">
+        <Placed as="Over time"><details className="ds-fold">
           <summary><span className="ds-text-section">Over time</span><span className="ds-btn ds-btn-link">Show</span></summary>
           <div className="ds-fold-body">
             {moved.length > 0 && (
@@ -423,10 +306,10 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
               </Section>
             )}
           </div>
-        </details>
+        </details></Placed>
       )}
       {firstReport && (
-        <Section heading="Reports" note="Every session has two: each person’s own, and the team’s once you share it." action={<Button kind="quiet" to={`/grounds/${groundId}?tab=report`}>Every session</Button>}>
+        <Section heading="Reports" note="Every check-in has two: each person’s own, and the team’s once you share it." action={<Button kind="quiet" to={`/grounds/${groundId}?tab=report`}>Every check-in</Button>}>
           <EdgeList label="Reports">
             {[firstReport, 'this-week', secondReport].filter(Boolean).map((r: Any) => {
               if (r === 'this-week') return (
@@ -471,11 +354,7 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
               const at = Math.max(0, ISSUE_STEPS.indexOf(i.step))
               return (
                 <Panel as="section" key={i.id} heading={i.title}>
-                  <p className="ds-spread" aria-label="Where it is">
-                    {ISSUE_STEPS.map((s, n) => n === at
-                      ? <span key={s} aria-current="step"><Tag tone="action">{`${s} (now)`}</Tag></span>
-                      : <Tag key={s} tone={n < at ? 'proven' : 'plain'}>{n < at ? `✓ ${s}` : s}</Tag>)}
-                  </p>
+                  <WhereItIs at={at} />
                   {i.next && <p className="ds-text-secondary"><b>{`Next: ${i.next}`}</b></p>}
                   {i.conversation ? (
                     <>

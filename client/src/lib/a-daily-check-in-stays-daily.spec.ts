@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { theScheduleTheySaid } from './the-schedule-they-said'
 
 /**
- * DROP ACCESS'S "DAILY" STAYED DAILY (local test, 15 October 2026). Hafsah's setup, in her own three answers. The third,
+ * BARIDI APPLIANCES'S "DAILY" STAYED DAILY (local test, 15 October 2026). Hafsah's setup, in her own three answers. The third,
  * about the weekly review she runs, turned the check-in weekly on Thursdays without asking.
  */
 const DROP = [

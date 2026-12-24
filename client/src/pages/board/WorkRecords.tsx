@@ -9,6 +9,7 @@ import { isASalesKind } from '@/lib/a-sales-kind'
 import { groundsApi } from '@/api/grounds'
 import { Link } from 'react-router-dom'
 import { Section, Panel, RowList, Row, Tag, Button, Modal, FieldLabel, TextField, TextArea, Select, StageTrack, ProofMark, Stack, Note, SubHeading, useTheDesignSystem } from '@/components/gw/ui'
+import { CORRECT_IT_HERE } from './pictured/TheBar'
 import { Confirm } from '@/components/gw/a-second-press-before-it-is-gone'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 
@@ -576,7 +577,7 @@ const WORK_HEAD_CLASS = 'gwui-work-head gwui-gap-14 gwui-pt-10 gwui-pr-16 gwui-p
     different ways. */
 function DealMarkAndName({ row }: { row: AServedWorkRow }) {
   return (
-    <div className="gwui-ink-text gwui-fs-16" style={{fontWeight: 700}}>
+    <div className="gwui-ink-text gwui-fs-16" style={{fontWeight: 600}}>
       {(row as any).mark && (row as any).mark !== 'none' && (
         <><ProofMark mark={(row as any).mark} />{' '}</>
       )}
@@ -895,7 +896,7 @@ function PartiesList({ rows, canEdit, leadFirstName, readerIsLead, onEdit }: {
           <Row key={row.id} columns="1fr" inset="record">
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}} role="row" aria-label={row.name}>
               <div>
-                <p className="gwui-ink-text gwui-fs-16" style={{fontWeight: 700}}>{row.name}</p>
+                <p className="gwui-ink-text gwui-fs-16" style={{fontWeight: 600}}>{row.name}</p>
                 {/* What the record says about this party, as the prototype does ("Pwani Mills, the other side"): each field's value, in words. */}
                 {Object.values(row.fields ?? {}).filter(Boolean).length > 0 && (
                   <p className="gwui-mt-2 gwui-fs-15 gwui-ink-sub">{atTheStartOf(Object.values(row.fields ?? {}).filter(Boolean).join('. '))}.</p>
@@ -934,7 +935,7 @@ function ThemesList({ rows, canEdit, leadFirstName, readerIsLead, onEdit }: {
             <Row key={row.id} columns="1fr" inset="record">
               <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}} role="row" aria-label={row.name}>
                 <div>
-                  <p className="gwui-ink-text gwui-fs-16" style={{fontWeight: 700}}>{`${i + 1}. ${row.name}`}</p>
+                  <p className="gwui-ink-text gwui-fs-16" style={{fontWeight: 600}}>{`${i + 1}. ${row.name}`}</p>
                   {details.length > 0 && (
                     <div className="gwui-mt-4">
                       <div className="gwui-fs-13 gwui-ink-muted">From how many said it, and who</div>
@@ -1247,7 +1248,7 @@ function WorkRecordSectionBlock({ groundId, kindOfWork, section, participants, l
       */}
       {isFounder && canEdit && (
         <div>
-          <Note tone="muted">Something here wrong? Anyone can correct what's about their own work in their check-in; the change and the original both show here.</Note>
+          <Note tone="muted">{CORRECT_IT_HERE}</Note>
         </div>
       )}
 
@@ -1423,7 +1424,7 @@ export function WorkRecordsSections({ groundId, kindOfWork, sections, participan
 function TheShapeOfTheWork({ stages, counts, itemNoun }: { stages: string[]; counts: Record<string, number>; itemNoun: string }) {
   return (
     <div className="pb-add-record">
-      <p className="gwui-mb-8 gwui-fs-16 gwui-ink-text" style={{fontWeight: 700}}>The shape of the work</p>
+      <p className="gwui-mb-8 gwui-fs-16 gwui-ink-text" style={{fontWeight: 600}}>The shape of the work</p>
       <StageTrack stages={stages} counts={counts} itemNoun={itemNoun} />
     </div>
   )

@@ -28,7 +28,7 @@ const THE_FIVE = [
      everything"), so the Resources panel it now carries has a name that says so. */
   { key: 'context', label: 'Context and resources' },
   { key: 'mywork', label: 'My work' },
-  { key: 'people', label: 'People and setup' },
+  { key: 'people', label: 'People' },
 ]
 
 describe('a tab click lands on the tab that was clicked', () => {

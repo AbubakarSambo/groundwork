@@ -30,6 +30,7 @@ const SRC = join(__dirname, '..')
  * decision, not a suppression - anything not here is a new orphan and fails.
  */
 const KNOWN: Record<string, string> = {
+  'billingApi.setWhatsApp': 'WhatsApp is in every plan (10 December 2026), so no screen switches it. Kept until the server takes PATCH /billing/whatsapp away.',
   'billingApi.applyContributorCode':
     'Org-level "activate billing without payment". With Stripe unwired this is the only way to put a customer on a paid footing, and it has no surface at either end. Awaiting her call on who gets codes and where it is entered.',
   'authApi.memberSignin':

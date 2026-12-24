@@ -1,3 +1,4 @@
+import { saidPlainly } from './new/in-plain-words'
 import { SEE_WHAT_EACH_PERSON_SAID } from '@/lib/see-what-each-person-said'
 import { AddSomething } from '@/components/gw/AddSomething'
 import { theRelease4Order } from './release-4-orders'
@@ -14,6 +15,9 @@ import { HowItIsGoing } from '@/components/gw/how-it-is-going'
 import { WhatToSettleTogether } from '@/components/gw/what-to-settle-together'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckInLinks } from './CheckInLinks'
+import { HowItsGoing } from './new/HowItsGoing'
+import { isoDay } from './pictured/ThePicturedSalesBoard'
+import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
 import { boardApi, type BoardPresent, type CoverageVariant, type AnAction, type StartingStateAtTheStart, type ChangeSinceLast, type NinetyDays } from '@/api/board'
 import { isASalesKind } from '@/lib/a-sales-kind'
 import { apiClient } from '@/api/client'
@@ -866,7 +870,7 @@ function DivergenceSectionBody({ heading, divergence, whyNothingYet, onlyOnePers
                     <Stack gap={4}>
                       {d.positions.filter((pos: any) => pos.view).map((pos: any, j: number) => (
                         <Text key={j} size="15" ink="text" lineHeight={1.55}>
-                          <div style={{fontWeight: 700}}>{pos.who ?? 'A colleague'}</div>
+                          <div style={{fontWeight: 600}}>{pos.who ?? 'A colleague'}</div>
                           <div className="gwui-ink-sub">{pos.view}</div>
                         </Text>
                       ))}
@@ -875,7 +879,7 @@ function DivergenceSectionBody({ heading, divergence, whyNothingYet, onlyOnePers
                 )}
                 {d.atStake && (
                   <div className="gwui-fs-15 gwui-ink-sub gwui-mt-5" style={{lineHeight: '23px'}}>
-                    <span className="gwui-fs-13 gwui-ink-subd gwui-mb-2" style={{letterSpacing: '.1px', fontWeight: 700, display: 'block'}}>Why it matters</span>
+                    <span className="gwui-fs-13 gwui-ink-subd gwui-mb-2" style={{letterSpacing: '.1px', fontWeight: 600, display: 'block'}}>Why it matters</span>
                     {d.atStake}
                   </div>
                 )}
@@ -1158,7 +1162,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
      */
     return (
       <div className="gwui-mt-48 gwui-mr-auto gwui-mb-48 gwui-ml-auto gwui-pt-0 gwui-pr-20 gwui-pb-0 gwui-pl-20" style={{maxWidth: 620, textAlign: 'center'}}>
-        <div className="gwui-fs-15 gwui-mb-6" style={{fontWeight: 700}}>{why.canRetry ? 'The board didn’t load' : 'This board could not be loaded.'}</div>
+        <div className="gwui-fs-15 gwui-mb-6" style={{fontWeight: 600}}>{why.canRetry ? 'The board didn’t load' : 'This board could not be loaded.'}</div>
         <div className="gwui-fs-15 gwui-ink-sub gwui-mb-16">
           {theConnection ? 'Nothing is lost. Your check-ins are saved.' : why.say}
         </div>
@@ -2130,7 +2134,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
             {b.canEditFrame && !onlyOnePersonHere && <SplitOneTotalAcrossPeople groundId={id!} />}
             <Stack gap={8}>
             {b.objectivesPrompt && (
-              <Callout tone="warning">{b.objectivesPrompt}</Callout>
+              <Callout tone="warning">{saidPlainly(b.objectivesPrompt)}</Callout>
             )}
             <Panel pad={false}>
               <RowList label="What the team is aiming for">
@@ -2148,7 +2152,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                 return (
                   <Row key={o.id} columns="1fr" inset="panel">
                     <FlexRow gap={12} align="center" wrap>
-                      <div className="gwui-fs-16" style={{flex: 1, fontWeight: 700, minWidth: 160}}>
+                      <div className="gwui-fs-16" style={{flex: 1, fontWeight: 600, minWidth: 160}}>
                         {o.name}
                         {o.isNew && <span className="gwui-ml-7"><Tag tone="plain">new</Tag></span>}
                         {/*
@@ -2236,7 +2240,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                               : (<><b className="gwui-ink-dark">{o.count.toLocaleString('en-GB')}</b>{` of ${o.target.toLocaleString('en-GB')}.`}</>)}
                           </div>
                           {/* What moved this check-in, as the quick read counts it (served as `delta`, R8-11): a fall is said as a fall, never "No change." */}
-                          <div className={`gwui-fs-13 ${o.delta > 0 ? 'gwui-ink-green' : 'gwui-ink-muted'}`} style={{fontWeight: 700, minWidth: 92, textAlign: 'right'}}>
+                          <div className={`gwui-fs-13 ${o.delta > 0 ? 'gwui-ink-green' : 'gwui-ink-muted'}`} style={{fontWeight: 600, minWidth: 92, textAlign: 'right'}}>
                             {o.delta > 0 ? `Up ${o.delta.toLocaleString('en-GB')} this check-in.` : o.delta < 0 ? `Down ${Math.abs(o.delta).toLocaleString('en-GB')} this check-in.` : 'No change this check-in.'}
                           </div>
                         </>
@@ -2313,7 +2317,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                             finger needs. `inline-flex`/`minHeight` grows the hit area; the pill's
                             own padding, border, colour and corner radius are unchanged.
                           */
-                          className="gwui-fs-13 gwui-pt-2 gwui-pr-9 gwui-pb-2 gwui-pl-9 gwui-rule-blue gwui-ink-blue" style={{fontWeight: 700, borderRadius: 11, background: 'var(--gw-blue-bg)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', minHeight: 44, boxSizing: 'border-box'}}
+                          className="gwui-fs-13 gwui-pt-2 gwui-pr-9 gwui-pb-2 gwui-pl-9 gwui-rule-blue gwui-ink-blue" style={{fontWeight: 600, borderRadius: 11, background: 'var(--gw-blue-bg)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', minHeight: 44, boxSizing: 'border-box'}}
                         >
                           Use {o.suggestedCount}
                         </button>
@@ -2808,6 +2812,8 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           />
           </PartBoundary>
         )}
+        {/* A situation's board opened on its first list, with nothing saying how it is going (24 December). */}
+        {picturedSituation && !isParticipantView && viewerRunsThisCheckIn && !b.headline && <HowItsGoing b={b} today={isoDay(theServersNow())} />}
         {!picturedCollections && !picturedMatter && ((picturedLead && picturedManyInTeams) || picturedOtherKind) && (
           <PartBoundary>
           <ThePicturedBoard
@@ -3061,7 +3067,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           work on next, what to ask each person, the work plan, and the rest) is one tap away rather than gone.
         */}
         {drawnAsPictured && (
-          <UIButton kind="quiet" to={`/grounds/${id}/board?whole=1`}>See every other part of this board</UIButton>
+          <Placed as="The whole board"><UIButton kind="quiet" to={`/grounds/${id}/board?whole=1`}>Show the whole board</UIButton></Placed>
         )}
         {!drawnAsPictured && (<>
 
@@ -3142,7 +3148,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           share; see where it draws instead, at the end of this page, for this kind alone. Every
           other kind of work keeps it exactly where the sales board review already placed it.
         */}
-        {!shown.checkInGrid && b.myParticipantId && kindOfWorkKey !== 'MarketView where next' && everySessionLink()}
+        {!shown.checkInGrid && b.myParticipantId && kindOfWorkKey !== 'MarketView where next' && <Placed as="Every session">{everySessionLink()}</Placed>}
 
         {/*
           FAULT 4 (live walk, 6 October 2026): FOR THE LEAD, "ARE WE MOVING TOGETHER?" COMES
@@ -3355,7 +3361,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                   {(b as any).theJudgement.whatThisCannotTellYou.map((w: { about: string; why?: string; toKnow?: string }, i: number) => (
                     <div key={i} className="gwui-panel-row">
                       <Stack gap={4}>
-                        <p className="gwui-panel-text" style={{ fontWeight: 700 }}>{w.about}</p>
+                        <p className="gwui-panel-text" style={{ fontWeight: 600 }}>{w.about}</p>
                         {w.why && <Note tone="muted">{w.why}</Note>}
                         {w.toKnow && <Note tone="muted">{w.toKnow}</Note>}
                       </Stack>
@@ -3985,7 +3991,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           <Section heading="What this sits under">
             <Panel>
               {b.cascade.parentNamed && (
-                <div className="gwui-fs-16 gwui-ink-text gwui-mb-6" style={{fontWeight: 700, lineHeight: '22px'}}>
+                <div className="gwui-fs-16 gwui-ink-text gwui-mb-6" style={{fontWeight: 600, lineHeight: '22px'}}>
                   {b.cascade.parentNamed}
                 </div>
               )}
@@ -4083,7 +4089,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                 {/* The aims run the full width; Panel takes no style, so the span lives on a wrapper. */}
                 <div style={{gridColumn: '1 / -1'}}>
                 <Panel pad={false}>
-                  <div className="gwui-pt-13 gwui-pr-15 gwui-pb-10 gwui-pl-15 gwui-fs-15 gwui-ink-dark gwui-rule-bottom" style={{fontWeight: 700}}>
+                  <div className="gwui-pt-13 gwui-pr-15 gwui-pb-10 gwui-pl-15 gwui-fs-15 gwui-ink-dark gwui-rule-bottom" style={{fontWeight: 600}}>
                     What people are trying to do
                   </div>
                   <div className="gwui-pt-2 gwui-pb-12">
@@ -4093,7 +4099,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                     ) : (b.whatTheRoomIsAbout.aims ?? []).map((a) => (
                       <Row key={a.aim} columns="1fr" inset="list">
                         <FlexRow gap={10} align="baseline">
-                          <div className="gwui-fs-16 gwui-ink-dark" style={{fontWeight: 700, flex: 1}}>{a.aim}</div>
+                          <div className="gwui-fs-16 gwui-ink-dark" style={{fontWeight: 600, flex: 1}}>{a.aim}</div>
                           <Tag>{a.held.length === 1 ? '1 person' : `${a.held.length} people`}</Tag>
                         </FlexRow>
                         <div className="gwui-fs-15 gwui-ink-sub gwui-mt-3" style={{lineHeight: '23px'}}>{a.held.join(', ')}</div>
@@ -4105,7 +4111,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                 </div>
                 {([['Places named', b.whatTheRoomIsAbout.places ?? []], ['What it is about', b.whatTheRoomIsAbout.things ?? []]] as const).map(([label, rows]) => (
                   <Panel key={label} pad={false}>
-                    <div className="gwui-pt-13 gwui-pr-15 gwui-pb-10 gwui-pl-15 gwui-fs-15 gwui-ink-dark gwui-rule-bottom" style={{fontWeight: 700}}>{label}</div>
+                    <div className="gwui-pt-13 gwui-pr-15 gwui-pb-10 gwui-pl-15 gwui-fs-15 gwui-ink-dark gwui-rule-bottom" style={{fontWeight: 600}}>{label}</div>
                     <div className="gwui-pt-2 gwui-pb-12">
                       <RowList label={label}>
                       {rows.length === 0 ? (
@@ -4113,7 +4119,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                       ) : rows.map((r) => (
                         <Row key={r.name} columns="1fr" inset="list">
                           <FlexRow gap={10} align="baseline">
-                            <div className="gwui-fs-16 gwui-ink-dark" style={{fontWeight: 700, flex: 1}}>{r.name}</div>
+                            <div className="gwui-fs-16 gwui-ink-dark" style={{fontWeight: 600, flex: 1}}>{r.name}</div>
                             <Tag>{r.named.length}</Tag>
                           </FlexRow>
                           <div className="gwui-fs-15 gwui-ink-sub gwui-mt-3" style={{lineHeight: '23px'}}>{r.named.join(', ')}</div>
@@ -4282,7 +4288,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                   <FlexRow gap={11} align="baseline">
                     <span className="gwui-fs-17 gwui-ink-navy" style={{fontFamily: 'var(--gw-font-name)', minWidth: 18}}>{i + 1}</span>
                     <div style={{flex: 1}}>
-                      <div className="gwui-ink-dark gwui-fs-16" style={{fontWeight: 700}}>{d.question}</div>
+                      <div className="gwui-ink-dark gwui-fs-16" style={{fontWeight: 600}}>{d.question}</div>
                       {d.why ? <div className="gwui-fs-15 gwui-ink-muted gwui-mt-2">{d.why}</div> : null}
                     </div>
                     {/* U.10: a name, not a verdict - the owner is who this is for, not a label on
@@ -4512,7 +4518,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
               {b.contribution.every((c) => !c.remitDefined) && b.contribution.length > 1 ? (
                 <div className="gwui-rule gwui-pt-12 gwui-pr-14 gwui-pb-12 gwui-pl-14 gwui-mt-9" style={{borderRadius: 12, background: 'var(--gw-bg)'}}>
                   <FlexRow gap={9} align="baseline" wrap>
-                    <span className="gwui-ink-dark gwui-fs-14" style={{fontWeight: 700}}>Everyone here</span>
+                    <span className="gwui-ink-dark gwui-fs-14" style={{fontWeight: 600}}>Everyone here</span>
                     {/* Board review, 30 September, item 7: a two-word tag beside a name, not a
                         sentence a person reads. */}
                     <Text size="13-5" ink="amber" weight={600} as="span">Nobody here has said what their role covers yet.</Text>
@@ -4534,7 +4540,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                 return (
                 <div key={c.participantId} className="gwui-rule gwui-pt-12 gwui-pr-14 gwui-pb-12 gwui-pl-14 gwui-mt-9" style={{borderRadius: 12, background: 'var(--gw-bg)'}}>
                   <FlexRow gap={9} align="baseline" wrap>
-                    <span className="gwui-ink-dark gwui-fs-14" style={{fontWeight: 700}}>{displayName}</span>
+                    <span className="gwui-ink-dark gwui-fs-14" style={{fontWeight: 600}}>{displayName}</span>
                     {/* "Your note" to the lead who wrote it, never to an admin (U.7 review). */}
                     {c.remitDefined
                       ? (b.canEditFrame && c.remit ? <TheLeadsNote role={c.remit} className="gwui-fs-13-5 gwui-ink-sub" /> : null)
@@ -4664,7 +4670,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                     {/* Re-review, 2 October: the reader's own row here still headed with their own
                         name - "Rukia Otieno" over her own card, on the board she herself was
                         reading - the same mistake "Who owns what" was fixed for. */}
-                    <span className="gwui-ink-dark gwui-fs-14" style={{fontWeight: 700}}>{isReader ? 'You' : nameOnTheBoard(b, r.participantId, r.name)}</span>
+                    <span className="gwui-ink-dark gwui-fs-14" style={{fontWeight: 600}}>{isReader ? 'You' : nameOnTheBoard(b, r.participantId, r.name)}</span>
                     {/* "ROLE LEVEL" read as a heading over a single word; it is a small note beside
                         the name, not a section of its own, so it no longer renders in capitals. */}
                     {/* Board review, 30 September, item 7: "at role level" is a fragment, not
@@ -4712,7 +4718,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                   */}
                   {r.what && (
                     <div className="gwui-mt-8 gwui-fs-15" style={{lineHeight: '22px'}}>
-                      <span className="gwui-fs-13 gwui-ink-subd gwui-mb-2" style={{letterSpacing: '.1px', fontWeight: 700, display: 'block'}}>What people said</span>
+                      <span className="gwui-fs-13 gwui-ink-subd gwui-mb-2" style={{letterSpacing: '.1px', fontWeight: 600, display: 'block'}}>What people said</span>
                       {r.what}
                     </div>
                   )}
@@ -4720,7 +4726,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                   {/* The signal is ALWAYS coupled to the reason it cannot self-determine. */}
                   {r.reasonText && (
                     <div className="gwui-mt-7 gwui-fs-15 gwui-rule gwui-pt-7 gwui-pr-10 gwui-pb-7 gwui-pl-10" style={{lineHeight: 1.4, background: 'white', borderRadius: 9}}>
-                      <span className="gwui-fs-13 gwui-ink-subd gwui-mb-2" style={{letterSpacing: '.1px', fontWeight: 700, display: 'block'}}>
+                      <span className="gwui-fs-13 gwui-ink-subd gwui-mb-2" style={{letterSpacing: '.1px', fontWeight: 600, display: 'block'}}>
                         Which of these this is
                       </span>
                       {r.reasonText}
@@ -4896,16 +4902,16 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                 <Text size="15" ink="muted">No availability poll yet.</Text>
               ) : (
                 <>
-                  <div className="gwui-fs-14 gwui-ink-dark gwui-pt-4 gwui-pr-0 gwui-pb-4 gwui-pl-0" style={{fontWeight: 700}}>
+                  <div className="gwui-fs-14 gwui-ink-dark gwui-pt-4 gwui-pr-0 gwui-pb-4 gwui-pl-0" style={{fontWeight: 600}}>
                     {b.poll.question}
-                    <span className="gwui-fs-13 gwui-ink-navy gwui-ml-8" style={{fontWeight: 700}}>tap your name to mark availability</span>
+                    <span className="gwui-fs-13 gwui-ink-navy gwui-ml-8" style={{fontWeight: 600}}>tap your name to mark availability</span>
                   </div>
                   {b.poll.options.map((o) => {
                     const max = Math.max(...b.poll!.options.map((x) => x.count))
                     const win = o.count === max && max > 0
                     return (
                       <FlexRow key={o.id} gap={10} align="center" className={`gwui-pt-8 gwui-pr-8 gwui-pb-8 gwui-pl-8 gwui-inner-row ${win ? 'gwui-win-row' : ''}`}>
-                        <div className="gwui-fs-16" style={{fontWeight: 700, minWidth: 110}}>{o.label}</div>
+                        <div className="gwui-fs-16" style={{fontWeight: 600, minWidth: 110}}>{o.label}</div>
                         {/* Only YOUR OWN availability is clickable. Everyone else is a
                             read-only indicator: the toggle endpoint acts on the caller,
                             so a clickable chip bearing someone else's name would set
@@ -4919,7 +4925,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                                 disabled={togglePoll.isPending}
                                 title="Toggle your own availability for this time"
                                 className={`gwui-fs-13 gwui-pt-3 gwui-pr-10 gwui-pb-3 gwui-pl-10 ${iCanMakeThis ? 'gwui-poll-chip-on' : 'gwui-poll-chip-off'}`}
-                                style={{fontWeight: 700, borderRadius: 13, cursor: togglePoll.isPending ? 'wait' : 'pointer', fontFamily: 'inherit'}}
+                                style={{fontWeight: 600, borderRadius: 13, cursor: togglePoll.isPending ? 'wait' : 'pointer', fontFamily: 'inherit'}}
                               >
                                 {iCanMakeThis ? '✓ you can make this' : 'I can make this'}
                               </button>
@@ -5091,7 +5097,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           the sales board review placed it, right after her own share - see above, where it is left
           out for this kind alone.
         */}
-        {kindOfWorkKey === 'MarketView where next' && !shown.checkInGrid && b.myParticipantId && everySessionLink()}
+        {kindOfWorkKey === 'MarketView where next' && !shown.checkInGrid && b.myParticipantId && <Placed as="Every session">{everySessionLink()}</Placed>}
 
         {/* No ask bar of the board's own (F5, the approved journey, stage 11): one Ask, from the header, which reads this check-in off the address. */}
         {/* As pictured, after the ask bar: only offers about the reader's own work (answer 5). */}

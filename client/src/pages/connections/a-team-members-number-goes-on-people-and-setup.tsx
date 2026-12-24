@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 /**
- * WHERE A TEAM MEMBER'S NUMBER GOES (Drop Access, 21 October 2026). The organisation's own-number setup is for a WhatsApp Business
+ * WHERE A TEAM MEMBER'S NUMBER GOES (Baridi Appliances, 21 October 2026). The organisation's own-number setup is for a WhatsApp Business
  * number. A lead who wants a team member to check in on WhatsApp adds their number on People and setup, in the check-in. The server
  * says this in its refusal; wherever it is shown, the words "People and setup" open the check-ins, where each one's People and setup is.
  */

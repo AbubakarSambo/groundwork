@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { HeadlineAndGap, TheOpenDeal } from './ThePicturedSalesBoard'
 
 /**
- * DROP ACCESS, AND HAFSAH'S ANSWERS OF 17 OCTOBER. Grace's tile read "25 done" over two won deals with proof (65 units).
+ * BARIDI APPLIANCES, AND HAFSAH'S ANSWERS OF 17 OCTOBER. Grace's tile read "25 done" over two won deals with proof (65 units).
  * The aim is now counted from the deals, and the tile reads as the picture does: "21 sold, 17 with proof of payment"
  * (board-as-lead.txt). And a customer's reply is on its deal: the Savannah Cafe card says Kevin is waiting on Jane.
  */

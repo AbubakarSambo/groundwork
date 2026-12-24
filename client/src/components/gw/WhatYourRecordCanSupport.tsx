@@ -117,8 +117,8 @@ export function WhatYourRecordCanSupport({
     <div style={{ background: 'white', border: '1px solid var(--gw-border)', borderRadius: 12, padding: '15px 17px' }}>
       <div>
         {/* REVIEW ROUND 3, ITEM 5: NOT SHOUTED IN CAPITALS. */}
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 3 }}>
-          Where what you have shared stands
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 3 }}>
+          How clear your check-ins have been
         </div>
         <div style={{ fontSize: 14, lineHeight: '22px', color: 'var(--gw-text)' }}>{read.says}</div>
         {going && (
@@ -182,7 +182,7 @@ export function WhatYourRecordCanSupport({
               named here, and they are the same three the card below asks for - so a person reading
               a short bar can see what a taller one would have taken.
             */}
-            How specific each check-in was. A bar fills with dates, numbers, and saying who you were
+            A taller bar means a clearer check-in. A bar fills with dates, numbers, and saying who you were
             waiting on. Dashed ones have not happened yet.
           </div>
         </div>

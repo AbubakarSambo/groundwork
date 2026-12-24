@@ -44,7 +44,7 @@ import { MARK_WORDS, readMark, type MarkKind } from './the-mark'
 export function Zone({ label }: { label: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '30px 2px 2px' }}>
-      <span style={{ fontSize: 13, letterSpacing: '.1px', fontWeight: 700, color: 'var(--gw-navy)' }}>{label}</span>
+      <span style={{ fontSize: 13, letterSpacing: '.1px', fontWeight: 600, color: 'var(--gw-navy)' }}>{label}</span>
       <span style={{ flex: 1, height: 1, background: 'var(--gw-border)' }} />
     </div>
   )
@@ -86,7 +86,7 @@ export function Sec({ title, src, n, on = 'light', size = 'default' }: { title: 
   if (board) {
     return (
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', margin: '28px 2px 10px', justifyContent: 'space-between' }}>
-        <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--gw-text)', margin: 0 }}>{title}</h2>
+        <h2 style={{ fontSize: 22, fontWeight: 600, color: 'var(--gw-text)', margin: 0 }}>{title}</h2>
         {src && <span style={{ fontSize: 13, color: 'var(--gw-sub)', textAlign: 'right', maxWidth: '100%' }}>{src}</span>}
       </div>
     )
@@ -105,7 +105,7 @@ export function Sec({ title, src, n, on = 'light', size = 'default' }: { title: 
         <span
           aria-hidden
           style={{
-            fontSize: 11, fontWeight: 700, lineHeight: '18px', width: 18, height: 18, flexShrink: 0,
+            fontSize: 11, fontWeight: 600, lineHeight: '18px', width: 18, height: 18, flexShrink: 0,
             borderRadius: 9, textAlign: 'center',
             background: dark ? 'rgba(255,255,255,.14)' : 'var(--gw-blue-bg)',
             color: dark ? 'rgba(255,255,255,.75)' : 'var(--gw-navy)',
@@ -114,7 +114,7 @@ export function Sec({ title, src, n, on = 'light', size = 'default' }: { title: 
           {n}
         </span>
       )}
-      <h2 style={{ fontSize: 14, letterSpacing: '.1px', color: dark ? 'rgba(255,255,255,.45)' : 'var(--gw-sub)', fontWeight: 700 }}>{title}</h2>
+      <h2 style={{ fontSize: 14, letterSpacing: '.1px', color: dark ? 'rgba(255,255,255,.45)' : 'var(--gw-sub)', fontWeight: 600 }}>{title}</h2>
       {/* Beside the title where it fits, on its own line where it does not, and still right-aligned. */}
       {src && (
         <span style={{
@@ -169,7 +169,7 @@ export function Pill({ children, tone = 'flat', outline = false }: { children: R
   const c = m[tone] ?? m.flat
   return (
     <span style={{
-      fontSize: 10, fontWeight: 700, padding: '2px 9px', borderRadius: 11, background: c.bg, color: c.fg, whiteSpace: 'nowrap',
+      fontSize: 10, fontWeight: 600, padding: '2px 9px', borderRadius: 11, background: c.bg, color: c.fg, whiteSpace: 'nowrap',
       border: outline ? `1px solid ${c.b}` : 'none',
     }}>
       {children}
@@ -188,7 +188,7 @@ export function Stat({ label, value, caption, tone }: { label: string; value: st
   const colour = tone === 'good' ? 'var(--gw-green-t)' : tone === 'warn' ? 'var(--gw-amber-t)' : tone === 'bad' ? 'var(--gw-red-t)' : 'var(--gw-navy)'
   return (
     <div style={{ background: 'white', border: '1px solid var(--gw-border)', borderRadius: 12, padding: '12px 14px', flex: 1, minWidth: 150 }}>
-      <div style={{ fontSize: 12, letterSpacing: '.1px', color: 'var(--gw-muted)', fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: 12, letterSpacing: '.1px', color: 'var(--gw-muted)', fontWeight: 600 }}>{label}</div>
       <div style={{ fontFamily: 'var(--gw-font-name)', fontSize: 24, marginTop: 5, lineHeight: 1, color: colour }}>{value}</div>
       {caption && <div style={{ fontSize: 12, color: 'var(--gw-sub)', marginTop: 4, lineHeight: '17px' }}>{caption}</div>}
     </div>
@@ -196,7 +196,7 @@ export function Stat({ label, value, caption, tone }: { label: string; value: st
 }
 
 export const td: React.CSSProperties = { padding: '9px 12px', textAlign: 'left', fontSize: 12, borderBottom: '1px solid var(--gw-border)' }
-export const btn: React.CSSProperties = { padding: '9px 16px', borderRadius: 7, background: 'var(--gw-navy)', color: 'white', fontSize: 13, fontWeight: 700, border: 'none', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-block' }
+export const btn: React.CSSProperties = { padding: '9px 16px', borderRadius: 7, background: 'var(--gw-navy)', color: 'white', fontSize: 13, fontWeight: 600, border: 'none', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-block' }
 export const miniBtn: React.CSSProperties = { width: 22, height: 22, borderRadius: 6, border: '1px solid var(--gw-border)', background: 'white', color: 'var(--gw-sub)', fontSize: 12, lineHeight: 1, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }
 export const btnGhost: React.CSSProperties = { padding: '9px 16px', borderRadius: 7, background: 'none', color: 'var(--gw-sub)', fontSize: 13, border: '1px solid var(--gw-border)', cursor: 'pointer', fontFamily: 'inherit' }
 

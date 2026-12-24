@@ -97,7 +97,7 @@ describe('the sales org’s Deal grid: filled, with stages, and a not-known Fore
        deal, day by day" (docs/prototype/screens/B5-the-board/board-as-lead.txt) - this component
        is only ever drawn from the Board page, so that heading, not the G1 example-check-ins
        page's different wording, is the one a reader of this board actually sees. */
-    const dealGrid = screen.getByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = screen.getByRole('region', { name: 'Deals' })
     expect(within(dealGrid).getByText('Nyama Choma Palace')).toBeTruthy()
     /*
      * BOARD REVIEW, SALES PIECE C, ITEM 3 (c): THE REP AND THE DEAL'S VALUE UNDER ITS NAME, AS
@@ -169,7 +169,7 @@ describe('the sales org’s Deal grid: filled, with stages, and a not-known Fore
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
     renderBoard(SALES_ORG)
     await screen.findByText('This check-in is about a sales organisation of several teams, and its deals.')
-    const dealGrid = screen.getByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = screen.getByRole('region', { name: 'Deals' })
     within(dealGrid).getAllByRole('button', { name: 'Change' })[0].click()
     expect(await screen.findByRole('button', { name: 'Remove this record' })).toBeTruthy()
     expect(screen.queryByText(/cannot be undone/)).toBeNull()
@@ -184,7 +184,7 @@ describe('the sales org’s Deal grid: filled, with stages, and a not-known Fore
     renderBoard({ ...SALES_ORG, myParticipantId: 'p-akinyi', canEditFrame: false })
     expect(await screen.findByRole('link', { name: 'Every check-in' })).toBeTruthy()
     expect(screen.queryByText('This check-in is about a sales organisation of several teams, and its deals.')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Every deal, day by day' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Deals' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Choose' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add a record' })).toBeNull()
@@ -255,7 +255,7 @@ describe('the founder’s own check-in: a Work plan with none yet', () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
     renderBoard(FOUNDER)
     expect(await screen.findByText('This is your own check-in as a founder, about your own commitments and decisions.')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Every item, and what shows it' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Items' })).toBeTruthy()
     expect(screen.getByText('No commitments and decisions have come up yet. You can add one below.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add one' })).toBeTruthy()
   })

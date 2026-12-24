@@ -95,7 +95,8 @@ describe('Q5, Q6, B-21, B-22: the team today, and what keeps coming up', () => {
   }
   it('on Sunday Grace reads each person\'s last check-in with its day, tagged "Last in 14 Oct", never "Hasn\'t checked in today"', () => {
     wrap(<TheTeamToday b={GRACE} deals={{ rows: [] }} today="2026-10-18" groundId="g1" />)
-    expect(text()).toContain('On Wednesday 14 October, Mercy said, “I quoted her KES 10,000 for the two units.”')
+    expect(text()).toContain('“I quoted her KES 10,000 for the two units.” 14 October')
+    expect(text()).not.toContain('Nobody is in yet today')
     expect(text()).toContain('Last in 14 Oct')
     expect(text()).not.toContain('Hasn’t checked in today')
     expect(text()).not.toContain('Not in yet')
@@ -134,7 +135,7 @@ describe('Q4, B-17 to B-20: the blocker cards', () => {
   it('Grace reads the samples card in first names, with what was tried, what was promised and what would clear it', () => {
     const b = { myParticipantId: 'p-grace', blockers: [{ id: 'w1', fromParticipantId: 'p-mercy', onParticipantId: 'p-joseph', on: 'Joseph', name: 'the samples for Tuskys Westgate', state: 'blocking', says: 'Mercy is waiting on Joseph for the samples for Tuskys Westgate.', raised: { says: '3 times, from 12 to 14 October.' }, holdingUp: 'Tuskys Westgate. Peter can make a decision once the samples come.', timeGiven: 'Joseph said Thursday 15 October. That day has passed, and nothing since says they came.', tried: 'Mercy called Joseph on 13 October.', proof: { says: 'Nothing on record proves it. It rests on what Mercy and Joseph both said.' }, wouldClearIt: 'Joseph brings the samples to Mercy. Then Peter at Tuskys Westgate can make a decision.' }] }
     wrap(<Blockers b={b} groundId="g1" />)
-    for (const said of ['Waiting on: Joseph', 'Raised: 3 times, from 12 to 14 October.', 'Affects: Tuskys Westgate. Peter can make a decision once the samples come.', 'Promised: Joseph said Thursday 15 October. That day has passed, and nothing since says they came.', 'Mercy called Joseph on 13 October.', 'What the proof shows: Nothing on record proves it. It rests on what Mercy and Joseph both said.', 'Would clear it: Joseph brings the samples to Mercy. Then Peter at Tuskys Westgate can make a decision.']) {
+    for (const said of ['Waiting on Joseph', 'Raised: 3 times, from 12 to 14 October.', 'Affects: Tuskys Westgate. Peter can make a decision once the samples come.', 'Promised: Joseph said Thursday 15 October. That day has passed, and nothing since says they came.', 'Mercy called Joseph on 13 October.', 'What the proof shows: Nothing on record proves it. It rests on what Mercy and Joseph both said.', 'Would clear it: Joseph brings the samples to Mercy. Then Peter at Tuskys Westgate can make a decision.']) {
       expect(text()).toContain(said)
     }
     expect(text()).not.toMatch(/Joseph Kariuki|Mercy Wairimu|A document backs|Tried:/)

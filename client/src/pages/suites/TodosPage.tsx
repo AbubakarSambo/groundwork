@@ -3,7 +3,7 @@ import { todosApi } from '@/api/suites'
 import type { TodoList } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
-import { Page, PageTitle, Section, Button, Note, Empty, RowList, Row, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Button, Note, Empty, OpenRow, OpenRows, Skeleton } from '@/components/gw/ui'
 import { SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
 
 /**
@@ -46,16 +46,10 @@ import { SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
  */
 const onDay = (day: string) => whenItWas(new Date(`${day}T00:00:00.000Z`), 'dayAndMonthLong', 'UTC')
 
-const decapitalise = (text: string) => (text.length ? text[0].toLowerCase() + text.slice(1) : text)
+const cap = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text)
 
-/** "Miriam said they would visit Westgate Deli on Friday, on 24 September.", unless the check-in's
- *  own name already ends with that date ("Help a new hire get started, from 27 September"), in
- *  which case the date is not said twice. */
-const todoSentence = (firstName: string, text: string, checkIn: string, on: string) => {
-  const day = onDay(on)
-  const said = `${firstName} said they would ${decapitalise(text)}`
-  return checkIn.trim().endsWith(day) ? `${said}.` : `${said}, on ${day}.`
-}
+/** "Miriam, 24 September", under what she said she would do. The date is left out where the check-in's own name already ends with it. */
+const whoSaidItWhen = (firstName: string, checkIn: string, on: string) => (checkIn.endsWith(onDay(on)) ? firstName : `${firstName}, ${onDay(on)}`)
 
 interface ACheckIn { id: string; name: string; todos: { id: string; text: string; on: string; person: { name: string; firstName: string } }[] }
 
@@ -121,13 +115,11 @@ export function TodosPage() {
       {data && checkIns.length === 0 && <Empty>No check-in has a to-do yet.</Empty>}
       {data && checkIns.map(ci => (
         <Section key={ci.id} heading={ci.name}>
-          <RowList label={ci.name}>
+          <OpenRows label={ci.name}>
             {ci.todos.map(t => (
-              <Row key={t.id} columns="minmax(0, 1fr)">
-                <p>{todoSentence(t.person.firstName, t.text, ci.name, t.on)}</p>
-              </Row>
+              <OpenRow key={t.id} round letters={t.person.name} name={cap(t.text)} sub={whoSaidItWhen(t.person.firstName, ci.name, t.on)} />
             ))}
-          </RowList>
+          </OpenRows>
         </Section>
       ))}
     </Page>

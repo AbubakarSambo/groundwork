@@ -64,11 +64,11 @@ describe('Still open, on the pictured boards', { timeout: 60000 }, () => {
     expect(within(still).getByText(STILL_OPEN.why)).toBeTruthy()
     expect(within(still).getByText('The person handling each of these can settle it.')).toBeTruthy()
     expect(screen.getAllByText(STILL_OPEN.question)).toHaveLength(1)
-    expect(within(sectionUnder('What needs you in this check-in')).queryByText(STILL_OPEN.question)).toBeNull()
+    expect(within(sectionUnder('Do these first')).queryByText(STILL_OPEN.question)).toBeNull()
     const text = container.textContent ?? ''
-    const needs = text.indexOf('What needs you in this check-in')
+    const needs = text.indexOf('Do these first')
     const open = text.indexOf('Still open')
-    const deals = text.indexOf('Every deal, day by day')
+    const deals = text.indexOf('Deals')
     expect(needs).toBeGreaterThanOrEqual(0)
     expect(needs).toBeLessThan(open)
     expect(open).toBeLessThan(deals)
@@ -76,7 +76,7 @@ describe('Still open, on the pictured boards', { timeout: 60000 }, () => {
 
   it('with nothing still open, the lead reads no "Still open" heading at all', async () => {
     renderIt(board, (ground as any).initiatorId)
-    await screen.findByRole('heading', { name: 'What needs you in this check-in' }, { timeout: 30000 })
+    await screen.findByRole('heading', { name: 'Do these first' }, { timeout: 30000 })
     expect(screen.queryByRole('heading', { name: 'Still open' })).toBeNull()
   })
 

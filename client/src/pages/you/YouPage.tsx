@@ -10,7 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useTheDesignPass } from '@/lib/the-design-pass'
 import { FlatWithThePass } from '@/components/gw/ui/FlatWithThePass'
 import {
-  Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, Held
+  Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, Held, Placed
 } from '@/components/gw/ui'
 import { whatTellsItApart } from '@/lib/tell-apart-the-same-name'
 import { WhereYouStandFromSuggestions } from '@/components/gw/Suggestions'
@@ -106,7 +106,7 @@ export function YouPage() {
           {data && (
             <TheYouBoard
               b={data}
-              yourData={<YourData />}
+              yourData={<Placed as="Your data"><YourData /></Placed>}
               more={(
                 <>
                   <YourLeave />

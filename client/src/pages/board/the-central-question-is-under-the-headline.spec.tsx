@@ -53,7 +53,7 @@ const BOARD = {
     centralQuestion: CENTRAL_QUESTION,
   },
   whereThisIsHeading: {
-    heading: 'Where this is heading', about: 'Set goals and keep the team on track',
+    heading: 'What should you do next?', about: 'Set goals and keep the team on track',
     outcomes: [], outcomesSays: 'Nothing has been counted for it yet.',
     signals: [], signalsSays: 'Nothing on record yet.',
     whatWouldSettleIt: [], whatWouldSettleItSays: 'Nothing would settle it yet.',
@@ -83,7 +83,7 @@ describe('the central question, under the headline, once', () => {
     const question = await screen.findAllByText(CENTRAL_QUESTION)
     expect(question.length).toBe(1)
 
-    const heading = screen.getByText('Where this is heading')
+    const heading = screen.getByText('What should you do next?')
     // DOCUMENT_POSITION_FOLLOWING: the heading comes after the question, in document order.
     // eslint-disable-next-line no-bitwise
     expect(question[0].compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

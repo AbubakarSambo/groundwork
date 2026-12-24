@@ -13,7 +13,7 @@ vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/toda
 
 /**
  * THE BOARD, SAID DIRECTLY (the direct morning, Hafsah, 20 October 2026). The boards are what the API served Grace Achieng (she runs
- * "Sales team, Q4" at Drop Access) and Kevin Omondi (a rep in it) on Tuesday 20 October in the morning, in the second night run.
+ * "Sales team, Q4" at Baridi Appliances) and Kevin Omondi (a rep in it) on Tuesday 20 October in the morning, in the second night run.
  *
  * OFF, every line reads as it did. ON, the notes that explain the board, say who sees what, or defend the product are gone, and
  * "today's team picture" is "today's team report". Nothing new is shown: every line Grace or Kevin reads with it on is a line they
@@ -130,7 +130,7 @@ describe('Grace’s board, as she runs "Sales team, Q4"', () => {
     for (const l of [...GONE_FOR_EVERYBODY_NOW, ...GONE_FOR_GRACE]) expect(on).not.toContain(l)
     expect(on).toContain('Last updated on Tuesday 20 October at 8am.')
     /* The deals, the target and what needs her are all still there. */
-    for (const l of ['Will we reach 120 units sold by 30 October?', 'What needs you in this check-in', 'Every deal, day by day', 'Lost deals, and why', 'The team today']) expect(on).toContain(l)
+    for (const l of ['Will we reach 120 units sold by 30 October?', 'Do these first', 'Deals', 'Lost deals, and why', 'Your team']) expect(on).toContain(l)
     for (const l of on) expect([...off, ...NEW_LINES]).toContain(l)
   })
 })

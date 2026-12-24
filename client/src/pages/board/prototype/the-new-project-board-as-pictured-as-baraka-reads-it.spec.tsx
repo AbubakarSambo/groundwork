@@ -60,14 +60,14 @@ describe('a new project ported from the prototype, as Baraka reads it', { timeou
 
   it('with it on, he reads the prototype\'s parts in its order and words, with this check-in\'s own records', async () => {
     const { container } = renderIt(true)
-    await screen.findByText('What needs you in this check-in', undefined, { timeout: 30000 })
+    await screen.findByText('Do these first', undefined, { timeout: 30000 })
     const text = container.textContent ?? ''
     /* Changed 24 November 2026: rebuilt on the design system. A part with nothing in it is not drawn (rule 10), so "Where each target
        stands" with no target is gone, and the Reports section's one link is "All N sessions" (bug 42), not a second "Every session". */
-    const order = ['What needs you in this check-in', 'Every incident, and what shows it', 'The team today', 'Who checked in',
-      'Blockers', 'Reports', 'Where this is heading']
+    const order = ['Do these first', 'Incidents', 'Your team', 'Who checked in',
+      'Blockers', 'Reports', 'What should you do next?']
     for (let i = 1; i < order.length; i++) expect(at(text, order[i - 1]), `${order[i - 1]} before ${order[i]}`).toBeLessThan(at(text, order[i]))
-    expect(text).not.toContain('Where each target stands')
+    expect(text).not.toContain('Targets')
     expect(text).toContain('The one thing slowing me down')
     expect(text).not.toContain('Baraka has')
     /* The word "ground" is never on screen: the targets prompt says "this check-in" (release test, 21 November 2026, bug 41). */

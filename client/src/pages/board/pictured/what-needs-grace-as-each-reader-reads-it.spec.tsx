@@ -14,7 +14,7 @@ vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/toda
 /**
  * WHAT NEEDS GRACE, ON HER BOARD AND IN THE TEAM'S REPORT (Hafsah, 17 October; board-as-lead.txt, team-report.txt).
  *
- * The payloads below are what the API served Grace Achieng and Mercy Wairimu in Drop Access (test) on 17 October, cut
+ * The payloads below are what the API served Grace Achieng and Mercy Wairimu in Baridi Appliances (test) on 17 October, cut
  * to the parts these two sections read. Grace reads Joseph's question about the KES 4,500 price as a decision, with
  * "Yes, agree to it" and "No", and the stalled Mama Pima Stores with "Ask Joseph". The same question is "One question to
  * answer" on the team's report, answered the same way. Mercy, who checks in, is sent none of it, so reads none of it,
@@ -60,7 +60,7 @@ describe('"What needs you in this check-in"', () => {
     aSpecsToday.share = todaysShareOfABoard(GRACE, 'g')
     wrap(<WhatNeedsYou b={GRACE} renderActions={renderActions} groundId={G} deals={null} sessionRows={SHARED_TODAY} />)
     const text = document.body.textContent ?? ''
-    expect(screen.getByRole('heading', { name: 'What needs you in this check-in' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Do these first' })).toBeTruthy()
     expect(screen.getByText('Decide whether to agree to the KES 4,500 price for Juja Hardware')).toBeTruthy()
     expect(screen.getByText('Joseph Kariuki asked you on 15 October and is still waiting for your answer. It decides the price on Joseph’s Juja Hardware deal.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Yes, agree to it' })).toBeTruthy()
@@ -75,7 +75,7 @@ describe('"What needs you in this check-in"', () => {
   it('Mercy, who checks in, reads nothing here, even with a quiet customer of her own', () => {
     aSpecsToday.share = todaysShareOfABoard(MERCY, 'g')
     wrap(<WhatNeedsYou b={MERCY} renderActions={renderActions} groundId={G} deals={MERCY.workRecords[0]} sessionRows={SHARED_TODAY} />)
-    expect(screen.queryByText('What needs you in this check-in')).toBeNull()
+    expect(screen.queryByText('Do these first')).toBeNull()
     expect(document.body.textContent).not.toMatch(/stall rule|Ask Mercy|agree to/i)
   })
 })

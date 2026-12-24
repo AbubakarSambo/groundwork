@@ -264,7 +264,6 @@ export function OrgMembersPage() {
       {designPass && (
         <>
           {/* "More about how people join" was the fold these two sat in: now their heading, with both shown. */}
-          <h2 className="t-h2">More about how people join</h2>
           <WhoCanJoin orgName={orgName} />
           <WhoCanOpenACheckIn orgName={orgName} />
           <Section heading="Help your team get started">

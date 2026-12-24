@@ -262,7 +262,7 @@ export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven,
               onMouseDown={(e) => { e.preventDefault(); void pick(p) }}
               style={{ padding: '8px 12px', cursor: 'pointer', borderTop: i ? '1px solid var(--gw-border)' : 'none', background: i === active ? 'var(--gw-bg)' : 'white' }}
             >
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--gw-text)' }}>{p.name}</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--gw-text)' }}>{p.name}</span>
               {roleAndTeam(p) && <span style={{ display: 'block', fontSize: 12, color: 'var(--gw-muted)' }}>{roleAndTeam(p)}</span>}
             </li>
           ))}

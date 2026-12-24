@@ -411,7 +411,7 @@ button, input, select, textarea { font-family: inherit; }
   border: 0;
   cursor: pointer;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   flex-shrink: 0;
   transition: background 0.1s;
 }
@@ -440,7 +440,7 @@ button, input, select, textarea { font-family: inherit; }
 
 .gw-logo {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: #0C447C;
   letter-spacing: -0.02em;
 }
@@ -449,7 +449,7 @@ button, input, select, textarea { font-family: inherit; }
   /* The kit's secondary button, small: the surface colour with a hairline drawn inside it. */
   min-height: 44px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--gw-text);
   cursor: pointer;
   padding: 0 12px;
@@ -472,7 +472,7 @@ button, input, select, textarea { font-family: inherit; }
   background: var(--gw-navy);
   color: white;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   border: 0;
   cursor: pointer;
   margin-top: 8px;
@@ -493,7 +493,7 @@ button, input, select, textarea { font-family: inherit; }
   background: var(--gw-card);
   color: var(--gw-text);
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   border: 0;
   box-shadow: var(--gw-hairline);
   cursor: pointer;
@@ -771,7 +771,7 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 999px;
   padding: 8px 12px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   font-family: inherit;
   transition: background 0.1s;
@@ -890,7 +890,7 @@ button, input, select, textarea { font-family: inherit; }
 .gw-skip {
   position: fixed; top: 8px; left: 8px; z-index: 1000;
   transform: translateY(-200%);
-  background: var(--gw-navy); color: white; font-size: 13px; font-weight: 700;
+  background: var(--gw-navy); color: white; font-size: 13px; font-weight: 600;
   padding: 8px 16px; border-radius: 8px; text-decoration: none; line-height: 20px;}
 .gw-skip:focus { transform: translateY(0); outline: 2px solid white; outline-offset: 2px; }
 
@@ -900,7 +900,7 @@ button, input, select, textarea { font-family: inherit; }
 /* The report's own manual: present, one line high, open on request. */
 .gw-legend > summary {
   list-style: none; cursor: pointer;
-  padding: 12px 0; font-size: 13px; font-weight: 700; color: var(--gw-sub);
+  padding: 12px 0; font-size: 13px; font-weight: 600; color: var(--gw-sub);
   display: flex; align-items: center; gap: 8px; line-height: 20px;}
 .gw-legend > summary::-webkit-details-marker { display: none; }
 .gw-legend > summary::after { content: 'â€º'; font-size: 14px; line-height: 1; color: var(--gw-muted); }
@@ -912,7 +912,7 @@ button, input, select, textarea { font-family: inherit; }
 /* The report's own manual: present, one line high, opened on request. */
 .gw-legend > summary {
   list-style: none; cursor: pointer;
-  padding: 12px 0; font-size: 13px; font-weight: 700; color: var(--gw-sub);
+  padding: 12px 0; font-size: 13px; font-weight: 600; color: var(--gw-sub);
   display: flex; align-items: center; gap: 8px; line-height: 20px;}
 .gw-legend > summary::-webkit-details-marker { display: none; }
 .gw-legend > summary::after { content: '\203A'; font-size: 14px; line-height: 1; color: var(--gw-muted); }
@@ -937,8 +937,8 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
    Small       14.5, and Tiny 13: never smaller than 13
    The two Literata sizes step down on a phone so a long name still fits in the width. */
 
-.gw-t-h2    { font-family: var(--gw-font-ui); font-size: 21px; line-height: 28px; font-weight: 700; }
-.gw-t-h3    { font-family: var(--gw-font-ui); font-size: 18px; line-height: 23px; font-weight: 700; }
+.gw-t-h2    { font-family: var(--gw-font-ui); font-size: 21px; line-height: 28px; font-weight: 600; }
+.gw-t-h3    { font-family: var(--gw-font-ui); font-size: 18px; line-height: 23px; font-weight: 600; }
 .gw-t-body  { font-size: 16px; line-height: 1.5; }
 .gw-t-small { font-size: 14px; line-height: 22px; }
 
@@ -949,7 +949,7 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
    Buttons are at least 44px tall, which is a thumb, and say exactly what happens. */
 .gw-b {
   min-height: 44px; padding: 0 16px; border-radius: 8px; border: 0;
-  font: inherit; font-family: var(--gw-font-ui); font-size: 16px; font-weight: 700; line-height: 19px;
+  font: inherit; font-family: var(--gw-font-ui); font-size: 16px; font-weight: 600; line-height: 19px;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   cursor: pointer; white-space: nowrap; text-decoration: none; text-align: center;
   transition: background .1s;
@@ -978,7 +978,7 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
 /* A tag is a short fact about a thing, never a label on a person. Each colour means one thing. */
 .gw-tag {
   display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 8px;
-  border-radius: 999px; font-size: 14px; font-weight: 700; line-height: 17px; white-space: nowrap;
+  border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 17px; white-space: nowrap;
 }
 .gw-tag-proven    { background: var(--gw-green-bg); color: var(--gw-green-t); box-shadow: inset 0 0 0 1px var(--gw-green-b); }
 .gw-tag-attention { background: var(--gw-amber-bg); color: var(--gw-amber-t); box-shadow: inset 0 0 0 1px var(--gw-amber-b); }
@@ -997,7 +997,7 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
 .gw-need-ready  .gw-need-edge { background: var(--gw-green-t); }
 .gw-need-decide .gw-need-edge { background: var(--gw-navy); }
 .gw-need-look   .gw-need-edge { background: var(--gw-amber-t); }
-.gw-need-h { font-size: 18px; font-weight: 700; line-height: 22px; color: var(--gw-text); overflow-wrap: anywhere; }
+.gw-need-h { font-size: 18px; font-weight: 600; line-height: 22px; color: var(--gw-text); overflow-wrap: anywhere; }
 .gw-need-s { font-size: 14px; line-height: 22px; color: var(--gw-sub); margin-top: 2px; overflow-wrap: anywhere; }
 .gw-need-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 640px) {
@@ -1044,20 +1044,23 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
 .gw-rl { background: var(--gw-page); border-right: 1px solid var(--gw-border); color: var(--gw-text); font-family: var(--gw-font-ui); }
 .gw-rl-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 12px 12px 8px; flex-shrink: 0; }
 .gw-rl-top.folded { flex-direction: column; padding: 12px 0 8px; }
-.gw-rl-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--gw-navy); text-decoration: none; font-size: 18px; font-weight: 700; letter-spacing: -.02em; min-height: 44px; line-height: 26px;}
+.gw-rl-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--gw-navy); text-decoration: none; font-size: 18px; font-weight: 600; letter-spacing: -.02em; min-height: 44px; line-height: 26px;}
 .gw-rl-ic, .gw-rl-top .gw-tap44 { width: 44px; height: 44px; border-radius: 8px; border: 0; background: transparent; color: var(--gw-sub); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font: inherit; font-size: 18px; flex: none; }
 .gw-rl-ic:hover, .gw-rl-top .gw-tap44:hover { background: var(--gw-card); color: var(--gw-text); }
 /* The speech bubble beside the mark (D1): drawn pressed while Ask Groundwork is open beside the page. */
 .gw-ask-open[aria-expanded="true"] { background: var(--gw-card); color: var(--gw-navy); }
 .gw-rl-org { margin: 4px 8px 8px; display: flex; align-items: center; gap: 8px; padding: 8px 8px; border-radius: 8px; border: 1px solid var(--gw-border); background: var(--gw-card); cursor: pointer; font: inherit; color: var(--gw-text); text-align: left; width: calc(100% - 20px); }
-.gw-rl-org:focus-visible, .gw-rl-me:focus-visible, .gw-rl-menu-item:focus-visible, .gw-ci-row:focus-visible, .gw-rl-nav:focus-visible, .gw-rl-fold:focus-visible, .gw-rl-h-link:focus-visible { outline: 3px solid var(--gw-focus-ring); outline-offset: 1px; }
-.gw-rl-sq { width: 30px; height: 30px; border-radius: 8px; background: var(--gw-navy); color: var(--gw-white); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; line-height: 20px;}
-.gw-rl-org-name { display: block; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 23px;}
+/* SELECTED IS A PALE FILL; KEYBOARD FOCUS IS A RING DRAWN INSIDE THE ROW, ON :focus-visible ONLY.
+   The ring sat 1px outside the row, where the selected row's own fill met it, so a selected row the
+   keyboard had reached read as a second, heavier kind of selected. Inside the row it reads as focus. */
+.gw-rl-org:focus-visible, .gw-rl-me:focus-visible, .gw-rl-menu-item:focus-visible, .gw-ci-row:focus-visible, .gw-rl-nav:focus-visible, .gw-rl-fold:focus-visible, .gw-rl-h-link:focus-visible, .gw-rl-jump:focus-visible, .gw-pin:focus-visible { outline: 2px solid var(--gw-focus-ring); outline-offset: -2px; }
+.gw-rl-sq { width: 30px; height: 30px; border-radius: 8px; background: var(--gw-navy); color: var(--gw-white); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex: none; line-height: 20px;}
+.gw-rl-org-name { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 23px;}
 .gw-rl-org-role { display: block; font-size: 13px; color: var(--gw-sub); line-height: 20px;}
 .gw-rl-start { padding: 0 8px 8px; flex-shrink: 0; }
 .gw-rl-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
 .gw-rl-scroll.folded { align-items: center; padding: 4px 0; gap: 4px; }
-.gw-rl-h { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px; font-size: 13px; font-weight: 700; color: var(--gw-sub); line-height: 20px;}
+.gw-rl-h { display: flex; align-items: center; justify-content: space-between; padding: var(--ds-space-8) 8px 0; font-size: 13px; font-weight: 600; color: var(--gw-sub); line-height: 20px;}
 .gw-rl-h-link { color: var(--gw-sub); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .gw-rl-h-link:hover { color: var(--gw-text); text-decoration: underline; }
 .gw-rl-list { list-style: none; display: flex; flex-direction: column; gap: 2px; }
@@ -1091,14 +1094,16 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
 .gw-ci-row { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; min-height: 44px; padding: 8px 8px 8px 8px; border-radius: 8px; text-decoration: none; color: var(--gw-text); font-size: 14px; line-height: 20px; }
 .gw-ci-row:hover { background: var(--gw-card); }
 /* The prototype's selected check-in (.ci-row.on): a light blue tint and bold, no box around it. */
-.gw-ci-row.on { background: var(--gw-blue-bg); font-weight: 700; }
+.gw-ci-row.on { background: var(--gw-blue-bg); font-weight: 600; }
 .gw-ci-row.closed { color: var(--gw-sub); }
 .gw-ci-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-top: 4px; background: var(--gw-rule-2); }
 .gw-ci-dot-turn { background: var(--gw-green-t); }
 .gw-ci-dot-late { background: var(--gw-red-t); }
-/* Long names wrap rather than being cut off: a name that loses its end is a different name. */
-.gw-ci-nm { flex: 1 1 110px; min-width: 110px; overflow-wrap: break-word; word-break: normal; }
-.gw-rail-bdg { flex: none; font-size: 13px; font-weight: 700; line-height: 16px; border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
+/* ONE LINE A ROW (screenshot audit 17 December, 9.x). Long names wrapped to two lines, so rows had
+   uneven heights. The name now ends in an ellipsis, and the whole name is still on the row's
+   tooltip and in what a screen reader hears (its aria-label). */
+.gw-ci-nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gw-rail-bdg { flex: none; font-size: 12px; font-weight: 600; line-height: 18px; border-radius: 9px; padding: 0 6px; white-space: nowrap; }
 .gw-rail-bdg-turn { background: var(--gw-green-t); color: var(--gw-white); }
 .gw-rail-bdg-late { background: var(--gw-red-bg); color: var(--gw-red-t); box-shadow: inset 0 0 0 1px var(--gw-red-b); }
 .gw-rail-bdg-proven { background: var(--gw-green-bg); color: var(--gw-green-t); }
@@ -1106,29 +1111,29 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
 .gw-rail-bdg-plain { background: var(--gw-bg); color: var(--gw-sub); }
 .gw-rename { border: 0; background: none; color: var(--gw-sub); cursor: pointer; font-size: 13px; line-height: 1; flex-shrink: 0; font-family: inherit; }
 .gw-rl-rename-input { width: 100%; border: 1px solid var(--rule2-crisp); border-radius: 8px; background: var(--gw-card); color: var(--gw-text); font: inherit; font-size: 14px; padding: 4px 8px; line-height: 23px;}
-.gw-rl-fold { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px; margin-top: 8px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--gw-sub); cursor: pointer; text-align: left; border-radius: 8px; line-height: 20px;}
+.gw-rl-fold { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px; margin-top: 8px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--gw-sub); cursor: pointer; text-align: left; border-radius: 8px; line-height: 20px;}
 .gw-rl-fold:hover { color: var(--gw-text); background: var(--gw-card); }
 .gw-rl-nav { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; border-radius: 8px; font-size: 14px; color: var(--gw-text); text-decoration: none; line-height: 23px;}
 .gw-rl-nav svg { color: var(--gw-sub); flex: none; }
 .gw-rl-nav:hover { background: var(--gw-card); }
-.gw-rl-nav.on { background: var(--gw-card); font-weight: 700; box-shadow: inset 0 0 0 1px var(--gw-border); }
+.gw-rl-nav.on { background: var(--gw-card); font-weight: 600; box-shadow: inset 0 0 0 1px var(--gw-border); }
 .gw-rl-nav.on svg { color: var(--gw-navy); }
 .gw-rl-nav.icon { width: 44px; height: 44px; padding: 0; justify-content: center; }
 /* Today's count (C1): a round amber mark with the number, at the end of the row. */
-.gw-rl-count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--gw-amber-t); color: var(--gw-white); font-size: 13px; font-weight: 700; line-height: 20px;}
+.gw-rl-count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--gw-amber-t); color: var(--gw-white); font-size: 13px; font-weight: 600; line-height: 20px;}
 .gw-rl-needs { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gw-border); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.gw-rl-ini { width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; text-decoration: none; line-height: 20px;}
+.gw-rl-ini { width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; text-decoration: none; line-height: 20px;}
 .gw-rl-ini.turn { background: var(--gw-green-t); color: var(--gw-white); }
 .gw-rl-ini.late { background: var(--gw-red-bg); color: var(--gw-red-t); box-shadow: inset 0 0 0 1px var(--gw-red-b); }
 .gw-rl-entry { padding: 8px 8px; border-radius: 8px; background: var(--gw-card); border: 1px solid var(--gw-border); margin-bottom: 4px; font-size: 14px; line-height: 23px;}
 .gw-rl-foot { border-top: 1px solid var(--gw-border); padding: 8px; flex-shrink: 0; }
 .gw-rl-me { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 8px; align-items: center; width: 100%; min-height: 44px; border-radius: 8px; padding: 2px; }
 .gw-rl-me:hover { background: var(--gw-card); }
-.gw-rl-av { width: 34px; height: 34px; border-radius: 50%; background: var(--gw-blue-bg); color: var(--gw-navy); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex: none; }
+.gw-rl-av { width: 34px; height: 34px; border-radius: 50%; background: var(--gw-blue-bg); color: var(--gw-navy); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex: none; }
 .gw-rl-menu { position: fixed; z-index: 60; width: 280px; max-width: calc(100vw - 20px); background: var(--gw-card); border: 1px solid var(--gw-rule-2); border-radius: 12px; box-shadow: var(--gw-shadow-menu); padding: 4px; display: flex; flex-direction: column; }
 .gw-rl-menu-org { top: 118px; }
 .gw-rl-menu-me { bottom: 70px; width: 236px; }
-.gw-rl-menu-h { font-size: 13px; font-weight: 700; color: var(--gw-sub); padding: 8px 8px 4px; line-height: 20px;}
+.gw-rl-menu-h { font-size: 13px; font-weight: 600; color: var(--gw-sub); padding: 8px 8px 4px; line-height: 20px;}
 .gw-rl-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 8px; border-radius: 8px; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--gw-text); text-decoration: none; cursor: pointer; text-align: left; line-height: 23px;}
 .gw-rl-menu-item b { display: block; font-size: 14px; line-height: 23px;}
 .gw-rl-menu-item:hover:not(.static) { background: var(--gw-page); }
@@ -1149,7 +1154,7 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
 /* â”€â”€ "MORE" ON A PHONE, AND THE BOTTOM BAR (A1, layout-phone and more-menu-phone) â”€â”€ */
 
 .gw-phone-bar-item { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 4px; font-size: 13px; line-height: 14px; color: var(--gw-sub); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gw-phone-bar-item.on { color: var(--gw-text); font-weight: 700; }
+.gw-phone-bar-item.on { color: var(--gw-text); font-weight: 600; }
 .gw-phone-bar-item.start { color: var(--gw-navy); }
 .gw-phone-bar-item:focus-visible { outline: 3px solid var(--gw-focus-ring); outline-offset: -3px; }
 /* Five words in the bar since Chat came (U.14): on the narrowest phones each gets a fifth of the width, so a little smaller. */
@@ -1165,7 +1170,7 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
 .gw-jump { width: 100%; max-width: 560px; background: var(--gw-card); border: 1px solid var(--gw-rule-2); border-radius: var(--gw-radius-pop); box-shadow: var(--gw-shadow-modal); overflow: hidden; display: flex; flex-direction: column; max-height: 70vh; }
 .gw-jump-input { border: 0; border-bottom: 1px solid var(--gw-border); padding: 16px 16px; font: inherit; font-size: 18px; color: var(--gw-text); background: var(--gw-card); outline: none; min-width: 0; line-height: 26px;}
 .gw-jump-list { overflow-y: auto; padding: 4px; }
-.gw-jump-h { font-size: 13px; font-weight: 700; color: var(--gw-sub); padding: 8px 12px 4px; line-height: 20px;}
+.gw-jump-h { font-size: 13px; font-weight: 600; color: var(--gw-sub); padding: 8px 12px 4px; line-height: 20px;}
 .gw-jump-item { display: flex; flex-direction: column; gap: 2px; min-height: 44px; justify-content: center; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--gw-text); overflow-wrap: anywhere; line-height: 23px;}
 .gw-jump-item span { font-size: 13px; color: var(--gw-sub); line-height: 20px;}
 .gw-jump-item.on { background: var(--gw-page); box-shadow: inset 0 0 0 1px var(--gw-border); }
@@ -1181,14 +1186,14 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
    the cream page, a Literata heading and one plain sentence. Sign-in adds the dark panel. */
 
 .gw-auth-fld { margin-bottom: 16px; }
-.gw-auth-label { display: block; font-size: 14px; font-weight: 700; color: var(--gw-text); margin-bottom: 8px; line-height: 23px;}
+.gw-auth-label { display: block; font-size: 14px; font-weight: 600; color: var(--gw-text); margin-bottom: 8px; line-height: 23px;}
 .gw-auth-input { width: 100%; min-height: 48px; padding: 0 16px; font: inherit; font-size: 16px; color: var(--gw-text); background: var(--gw-white); border: 1px solid var(--rule2-crisp); border-radius: 8px; outline: none; }
 .gw-auth-input:focus { border-color: var(--gw-navy); }
 .gw-auth-input::placeholder { color: var(--gw-muted); }
 
 .gw-auth-actions { display: grid; gap: 8px; margin-top: 4px; }
 
-.gw-auth-link { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; font-weight: 700; color: var(--gw-navy); cursor: pointer; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; line-height: 23px;}
+.gw-auth-link { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--gw-navy); cursor: pointer; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; line-height: 23px;}
 .gw-auth-link:hover { text-decoration: underline; }
 .gw-auth-link:focus-visible { outline: 3px solid var(--gw-focus-ring); outline-offset: 2px; border-radius: 8px; }
 .gw-auth-small { font-size: 14px; line-height: 23px; color: var(--gw-sub); margin: 16px 0 0; }
@@ -1204,7 +1209,7 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
 .gw-org-row-text span { font-size: 14px; color: var(--gw-sub); line-height: 23px;}
 .gw-org-row-new { margin-left: auto; flex: none; }
 .gw-org-rows-foot { text-align: center; margin: 16px 0 0; }
-.gw-rl-menu-join { color: var(--gw-navy); font-weight: 700; }
+.gw-rl-menu-join { color: var(--gw-navy); font-weight: 600; }
 
 /* The invitation's facts (A3, join-invite.txt): "What it asks", "Who sees your answers". */
 
@@ -1292,11 +1297,11 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: 'â
   text-decoration: none; white-space: nowrap; background: none; border: none;
   border-bottom: 2px solid transparent; cursor: pointer; font-family: inherit;
 }
-.gwui-ci-tab-on { font-weight: 700; color: var(--gw-text); border-bottom-color: var(--gw-navy); }
+.gwui-ci-tab-on { font-weight: 600; color: var(--gw-text); border-bottom-color: var(--gw-navy); }
 /* SCREEN FAULT 10: 32px tall on a phone, below the 40px floor every other tappable row control
    already has - same technique as `.gwui-plain-link`/`.gwui-open-link`, on this class's own name. */
 
 .gwui-ci-tab { min-height: 44px; display: inline-flex; align-items: center; }
 
 /* Bold inside bold is still the loaded bold (700), never a weight the font does not have (crisp text, 25 October). */
-b, strong { font-weight: 700; }
+b, strong { font-weight: 600; }

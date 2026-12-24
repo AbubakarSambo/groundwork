@@ -63,7 +63,7 @@ const refusal = (status: number, message: string) => Object.assign(new Error(Str
    of the page's prior .gw-leave-row class - found by its list's accessible name instead. */
 const rows = () => {
   const list = screen.queryByRole('list', { name: 'Waiting for approval' })
-  return list ? ([...list.querySelectorAll('li')] as HTMLElement[]) : []
+  return list ? ([...list.querySelectorAll('[role="listitem"]')] as HTMLElement[]) : []
 }
 const text = () => document.body.textContent ?? ''
 
@@ -100,7 +100,7 @@ describe('Wairimu, the lead who approves, reads the leave board', () => {
     open(WAIRIMU, WAIRIMUS)
     const region = await screen.findByRole('region', { name: 'Who’s off' })
     expect(within(region).getByText('The next two weeks')).toBeInTheDocument()
-    expect([...region.querySelectorAll('li')].map(li => [...li.children].map(c => c.textContent))).toEqual([
+    expect([...region.querySelectorAll('[role="listitem"]')].map(li => [...li.children].map(c => c.textContent))).toEqual([
       ['Brian Mwangi', 'Mon 5 Oct', 'Annual leave'],
       ['Grace Achieng', 'Thu 8 to Fri 9 Oct', 'Annual leave'],
     ])
@@ -197,7 +197,7 @@ describe('Wairimu, the lead who approves, reads the leave board', () => {
       { id: 'o2', name: 'Grace Achieng', startsOn: '2026-10-08', endsOn: '2026-10-09', kind: 'annual' },
     ] })
     const region = await screen.findByRole('region', { name: 'Who’s off' })
-    expect([...region.querySelectorAll('li')].map(li => [...li.children].map(c => c.textContent))).toEqual([
+    expect([...region.querySelectorAll('[role="listitem"]')].map(li => [...li.children].map(c => c.textContent))).toEqual([
       ['Brian Mwangi', 'Mon 5 Oct', 'Sick leave'],
       ['Grace Achieng', 'Thu 8 to Fri 9 Oct', 'Annual leave'],
     ])

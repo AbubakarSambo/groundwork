@@ -1,3 +1,4 @@
+import { aFirstName } from '@/lib/a-first-name'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { whoHasAnsweredOnTheBoard } from '@/lib/the-one-count'
 import { Section, Panel, EdgeList, EdgeRow, Tag, ShowAll, Empty, useTheDesignSystem } from '@/components/gw/ui'
@@ -128,7 +129,7 @@ export function TheSituationsWorkPlan({ b }: { b: Any }) {
  * The situation boards' "What each person said" and "What is known, what is believed, and what nobody knows yet" (release-8-situations
  * accounts and picture), in one place, so the sales board's first screen draws the same sections (F5 part 3).
  */
-const firstNameOf = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+const firstNameOf = (n: string | null | undefined) => aFirstName(n) || ''
 const wordsOf = (text: string) => String(text ?? '').replace(/^[^"“]*?said,\s*/i, '').replace(/^["“]|["”]$/g, '').trim()
 
 export function whoAnsweredThisRound(b: Any): { answered: Set<string>; open: number | null } {

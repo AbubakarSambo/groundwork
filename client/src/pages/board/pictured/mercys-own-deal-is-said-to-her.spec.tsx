@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TheOpenDeal } from './ThePicturedSalesBoard'
 
 /**
- * THE DROP ACCESS SHORT RUN (gw_sweep_drop3), ITEM 14. Mercy opened her own Tuskys Westgate and read "Mercy’s account" and "Mercy,
+ * THE BARIDI APPLIANCES SHORT RUN (gw_sweep_drop3), ITEM 14. Mercy opened her own Tuskys Westgate and read "Mercy’s account" and "Mercy,
  * last contact 4 days ago" above "Your read, in your words". Her own deal is said to her as hers, in one voice.
  */
 vi.mock('@/api/reports', () => ({ reportsApi: { sharing: vi.fn(async () => null), release: vi.fn(), hold: vi.fn() } }))

@@ -1,3 +1,4 @@
+import { OpenRow, OpenRows } from '@/components/gw/ui/OpenRow'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -33,7 +34,7 @@ export function DirectionPage() {
         <div className="views" role="tablist" aria-label="Direction">
           <a role="tab" href="#company" aria-selected={tab === 'company'} className={tab === 'company' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('company') }}>Company</a>
           {d.teams.map((t) => <a key={t.groundId} role="tab" href={`#${t.groundId}`} aria-selected={tab === t.groundId} className={tab === t.groundId ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab(t.groundId) }}>{t.title}</a>)}
-          <a role="tab" href="#loop" aria-selected={tab === 'loop'} className={tab === 'loop' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('loop') }}>The loop</a>
+          <a role="tab" href="#loop" aria-selected={tab === 'loop'} className={tab === 'loop' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('loop') }}>Check it still works</a>
         </div>
       )}
       {!d && !editing && <Note>{q.data.mayChange ? 'There is no direction yet.' : 'Nobody has set the company’s direction yet.'}</Note>}
@@ -52,7 +53,7 @@ function TheCompany({ d }: { d: NonNullable<DirectionRead['direction']> }) {
   return (
     <>
       <Section heading="Now">
-        <div className="g4">{d.now.map((x) => <div key={x.title} className="panel pad gw-col-6"><b>{x.title}</b><p className="t-small">{x.says}</p></div>)}</div>
+        <TheDirectionNow now={d.now} />
       </Section>
       <Section heading="What changed" note={d.setOn}>
         {/* One element beside the number (fix plan, pattern 8): the label and the text were two grid cells, so the text fell into the number's 22px column, one word per line. */}
@@ -170,7 +171,7 @@ function SetTheDirection({ current, onDone }: { current: DirectionRead; onDone: 
     mutationFn: () => directionApi.setNew({ now, whatChanged: changed, teams: Object.entries(means).filter(([, v]) => v.trim()).map(([groundId, v]) => ({ groundId, means: v })) }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['direction'] }); toast.success('The direction is set. Each team’s lead is asked to approve what it means for them.'); onDone() }, onError: fail,
   })
-  const NOW: [string, string][] = [['achieve', 'What we’re trying to achieve'], ['why', 'Why it matters'], ['believe', 'What we currently believe'], ['learned', 'What we’ve learned so far'], ['mattersMost', 'What matters most right now'], ['whoOwns', 'Who owns what']]
+  const NOW: [string, string][] = [['achieve', 'What we’re trying to achieve'], ['why', 'Why it matters'], ['believe', 'What we think is true'], ['learned', 'What we’ve learned so far'], ['mattersMost', 'What matters most right now'], ['whoOwns', 'Who owns what']]
   const CH: [string, string][] = [['assumed', 'What we assumed'], ['showedNotTrue', 'What showed it wasn’t true'], ['learned', 'What we learned'], ['decided', 'What we decided'], ['newDirection', 'The new direction']]
   return (
     <form className="panel pad gw-col-10" aria-label="Set the direction" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
@@ -188,7 +189,7 @@ function SetTheDirection({ current, onDone }: { current: DirectionRead; onDone: 
 function TheLoop({ d }: { d: NonNullable<DirectionRead['direction']> }) {
   return (
     <>
-      <Section heading="The loop" note="Every two weeks">
+      <Section heading="Is it still working?" note="Every two weeks">
         <p className="t-body">Every two weeks Groundwork checks whether the organisation has realigned: whether each team has agreed what the direction means for them, whether work still serves the old priority, and whether any goal still on the board no longer makes sense. The next check is on {d.nextCheckOn}. When the direction changes, each lead writes their team’s brief first, then each person recommits, and nobody is judged against the old plan.</p>
       </Section>
       <Section heading="Revisions">
@@ -197,6 +198,18 @@ function TheLoop({ d }: { d: NonNullable<DirectionRead['direction']> }) {
           {d.revisions.map((r) => <EdgeRow key={r.version} kind="look" reason={null} title={`Version ${r.version}, set on ${r.setOn}`} detail={r.says || 'An earlier direction.'} />)}
         </EdgeList>
       </Section>
+    </>
+  )
+}
+
+/** The direction in one sentence, said big, with why under it. The rest is there to tap. */
+function TheDirectionNow({ now }: { now: { title: string; says: string }[] }) {
+  const [aim, why, ...rest] = now
+  if (!aim) return null
+  return (
+    <>
+      <div className="nl-aim"><small>{aim.title}</small><p>{aim.says}</p>{why && <><small>{why.title}</small><span>{why.says}</span></>}</div>
+      {rest.length > 0 && <OpenRows label="More about the direction">{rest.map((x) => <OpenRow key={x.title} name={<>{x.title}</>}><p>{x.says}</p></OpenRow>)}</OpenRows>}
     </>
   )
 }

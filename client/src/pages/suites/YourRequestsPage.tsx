@@ -216,11 +216,12 @@ function ARequest<L>({ r, answer, queryKey }: { r: YourRequest; answer: (id: str
         <p className="gwui-panel-text">{r.where}</p>
         {r.questions.map((line, i) => <p key={i} className="gwui-panel-text">{line}</p>)}
         {r.declinedBecause && <p className="gwui-panel-text">{r.declinedBecause}</p>}
+        {r.questionWaiting && <p className="gwui-panel-text"><b>{`${r.questionWaiting.askedBy} asks, “${r.questionWaiting.question}”`}</b></p>}
         {r.questionWaiting && (
           <form className="gwui-suite-ask" onSubmit={e => { e.preventDefault(); if (text.trim()) send.mutate() }}>
             <div className="gwui-suite-q">
               <FieldLabel htmlFor={fieldId}>Your answer</FieldLabel>
-              <TextArea id={fieldId} rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={1000} />
+              <TextArea id={fieldId} rows={1} value={text} onChange={e => setText(e.target.value)} maxLength={1000} />
             </div>
             <div className="gwui-edge-acts">
               <Button kind="secondary" size="small" type="submit" disabled={!text.trim() || send.isPending}>Send your answer</Button>

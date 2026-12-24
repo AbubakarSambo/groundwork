@@ -8,7 +8,7 @@ import { boardApi } from '@/api/board'
 
 /**
  * THE TEAM'S REPORT AS GRACE READS IT, ON RELEASE 1'S SALES CHECK-IN (Hafsah's points 15, 16 and 18, and "What each person
- * did", 18 October 2026; sales-team-report.txt). The report below is what the API served Grace Achieng in Drop Access (test)
+ * did", 18 October 2026; sales-team-report.txt). The report below is what the API served Grace Achieng in Baridi Appliances (test)
  * for session 5, cut to the parts this page reads: the title by its day, In short from the deals, what moved, each person's
  * short line with their own words behind "Open a person", and no "Why the numbers don’t match" where the record cannot work
  * it out. With the switch off the server sends none of it, and the page reads as before.
@@ -78,7 +78,7 @@ describe('the team’s report, as Grace reads it', () => {
     expect(screen.queryByText('Why the numbers don’t match')).toBeNull()
   })
 
-  it('under What moved, a deal says the stage it reached and the line about it, never a budget nobody gave (Drop Access, 18 October)', async () => {
+  it('under What moved, a deal says the stage it reached and the line about it, never a budget nobody gave (Baridi Appliances, 18 October)', async () => {
     /* gw_sweep_drop3: Mama Mboga Mart's latest sentence on the board was "Mama Mboga Mart didn't state a budget.", and What moved showed it. */
     const says = 'Now quoted. Mercy said, "I quoted her KES 10,000 for the two units."'
     vi.mocked(boardApi.get).mockResolvedValue({ ...BOARD, workRecords: [{ ...BOARD.workRecords[0], rows: [
@@ -116,7 +116,7 @@ describe('the team’s report, as Grace reads it', () => {
   })
 
   /*
-   * 14 October on the test bed (Drop Access short run, 18 October): the board as the API served it to Grace. Mercy's and
+   * 14 October on the test bed (Baridi Appliances short run, 18 October): the board as the API served it to Grace. Mercy's and
    * Joseph's "him" is named from the line before in their check-in; Kevin's is named nowhere, so his own words stay, in
    * quotation marks; Greenfield's "they'll pay then" is what happened, never Mercy's "Will do".
    */

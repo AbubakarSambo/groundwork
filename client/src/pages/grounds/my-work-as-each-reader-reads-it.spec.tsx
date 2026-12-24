@@ -10,7 +10,7 @@ import { ContextPage } from '@/components/gw/ContextPage'
 
 /**
  * MY WORK, AS EACH READER READS IT (Release 1B, pull request 3 of 3). The sales check-in of the B7 pictures, "Sales team, Q4" at
- * Drop Access, rendered from what the server serves each reader (the payloads are the server's, word for word, as
+ * Baridi Appliances, rendered from what the server serves each reader (the payloads are the server's, word for word, as
  * api/src/modules/board/my-work-as-each-reader-is-served-it.spec.ts proves them):
  *  - Mercy reads her own page, in the second person, the seven behaviours with the library's words, and her own reports;
  *  - Grace reads Mercy's page with Mercy's name, chooses whose work to read, reads her own note for Mercy, and none of Mercy's

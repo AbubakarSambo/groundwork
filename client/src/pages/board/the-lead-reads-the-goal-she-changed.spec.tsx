@@ -1,5 +1,5 @@
 /**
- * BUG N1 (Drop Access, final run of 22 November 2026). Wairimu changed the team's goal in Ask to a waitlist of shops, because the freezers
+ * BUG N1 (Baridi Appliances, final run of 22 November 2026). Wairimu changed the team's goal in Ask to a waitlist of shops, because the freezers
  * are out of stock. Amani's board said the new goal and when and why it changed. Wairimu's own board, with the design switch on and off,
  * said none of it: the top of her sales board was the deal pipeline and an empty bar. She now reads the goal, what stops the work and the
  * change, from what the engine serves her (objective `changed` and glance.inTheWay.stopped), each sentence once.

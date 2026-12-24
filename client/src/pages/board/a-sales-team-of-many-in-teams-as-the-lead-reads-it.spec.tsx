@@ -44,12 +44,12 @@ it('draws each target, what needs the lead, every sale and the work by team', as
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Where each target stands')).toBeTruthy()
+  expect(await screen.findByText('Targets')).toBeTruthy()
   expect(screen.getByText('87 of 100')).toBeTruthy()
   expect(screen.getByText('Rep2: visits without the shop’s name, for 2 weeks in a row')).toBeTruthy()
   expect(screen.getByText('2 people have not been told their target')).toBeTruthy()
   expect(screen.getByText('They are Rep3 and Rep4. This comes from the targets.')).toBeTruthy()
-  expect(screen.getByText('Every sale, and what shows it')).toBeTruthy()
+  expect(screen.getByText('Sales')).toBeTruthy()
   expect(screen.getAllByText('Gikomba Cold Store').length).toBeGreaterThan(0)
   expect(screen.getByText('A document backs it')).toBeTruthy()
   expect(screen.getByText('By team')).toBeTruthy()
@@ -77,7 +77,7 @@ it('draws an engineering release the same way, with every task and what shows it
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Every task, and what shows it')).toBeTruthy()
+  expect(await screen.findByText('Tasks')).toBeTruthy()
   expect(screen.getByText('Task')).toBeTruthy()
   expect(screen.getByText('Owner')).toBeTruthy()
   expect(screen.getByText('Reported vs evidence, stage by stage')).toBeTruthy()
@@ -103,9 +103,9 @@ it('draws a support desk the same way, with every ticket and where the helpdesk 
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Every ticket, and what shows it')).toBeTruthy()
+  expect(await screen.findByText('Tickets')).toBeTruthy()
   expect(screen.getByText('Agent')).toBeTruthy()
-  expect(screen.getByText('Volume from the helpdesk, causes from the check-ins')).toBeTruthy()
+  expect(screen.getByText('How many tickets, and why')).toBeTruthy()
   expect(screen.getByText('Groundwork does not keep this yet. It needs the ticket counts from the helpdesk itself.')).toBeTruthy()
 })
 
@@ -127,7 +127,7 @@ it('draws a training programme the same way, with every trader group and the wor
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Every trader, and what shows it')).toBeTruthy()
+  expect(await screen.findByText('Traders')).toBeTruthy()
   expect(screen.getByText('Officer')).toBeTruthy()
   /* The drop-off by session is now one section with the women's share by county, as programme.jpg draws it (programme family, pilot). */
   expect(screen.getByText('Women’s share by county, and drop-off by check-in')).toBeTruthy()
@@ -155,10 +155,10 @@ it('draws a founder’s own check-in with every item, no row per person, and the
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Every item, and what shows it')).toBeTruthy()
+  expect(await screen.findByText('Items')).toBeTruthy()
   expect(screen.getByText('You')).toBeTruthy()
   expect(screen.queryByText('send the board update')).toBeNull()
-  expect(screen.queryByText('The team today')).toBeNull()
+  expect(screen.queryByText('Your team')).toBeNull()
 })
 
 it('draws a lending cohort with where it stands, every trader, and what keeps coming up as the cohort’s own question (loans-board.jpg)', async () => {
@@ -182,7 +182,7 @@ it('draws a lending cohort with where it stands, every trader, and what keeps co
   )
   expect(await screen.findByText('Where the cohort stands')).toBeTruthy()
   expect(screen.getByText('The loan records show 1 loan behind on repayment.')).toBeTruthy()
-  expect(screen.getByText('Every trader, and what shows it')).toBeTruthy()
+  expect(screen.getByText('Traders')).toBeTruthy()
   /* The cohort's patterns heading is the plain 'What keeps coming up' ('the model' was jargon), and 'Support given' is not drawn while nothing on record says what support was given. */
   expect(screen.queryByText('One person, a place, or the model?')).toBeNull()
   expect(screen.queryByText('Support given, and whether it helped')).toBeNull()
@@ -266,7 +266,7 @@ it('draws numbers from the systems beside what people said (mvq4-board.jpg)', as
     </QueryClientProvider>,
   )
   expect(await screen.findByText('So far it is 31 of the 40 paying subscribers.')).toBeTruthy()
-  expect(screen.queryByText('Where each target stands')).toBeNull()
+  expect(screen.queryByText('Targets')).toBeNull()
   expect(screen.getByText('What the systems show')).toBeTruthy()
   const paid = screen.getByText('Paid subscriptions this quarter').closest('tr') as HTMLElement
   expect(paid.textContent).toContain('31')

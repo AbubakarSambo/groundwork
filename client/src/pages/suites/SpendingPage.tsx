@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { spendApi, type SpendBoard, type SpendWaiting } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
-import { Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, FieldLabel, Select, TextField, TextArea, Tag, ExampleExchange, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Panel, Button, Note, Empty, FieldLabel, Select, TextField, TextArea, ExampleExchange, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import { AskAQuestion } from './AskAQuestion'
 import { ApprovalStepsByAmount } from './ApprovalStepsByAmount'
 import { maySeeSuites, SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
@@ -97,9 +97,9 @@ export function SpendingPage() {
             {(data.waiting ?? []).length === 0
               ? <Empty>Nothing is waiting for a yes or no.</Empty>
               : (
-                <RowList label="Waiting for a yes or no">
+                <OpenRows label="Waiting for a yes or no">
                   {(data.waiting ?? []).map(w => <ARequest key={w.id} w={w} board={data} />)}
-                </RowList>
+                </OpenRows>
               )}
           </Section>
 
@@ -107,23 +107,15 @@ export function SpendingPage() {
             {(data.budgets ?? []).length === 0
               ? <Empty>No budget is set for this month.</Empty>
               : (
-                <Panel>
-                  <table className="gwui-record-table">
-                    <thead>
-                      <tr><th scope="col">Team</th><th scope="col">Budget</th><th scope="col">Spent so far</th><th scope="col">Left</th></tr>
-                    </thead>
-                    <tbody>
-                      {(data.budgets ?? []).map(b => (
-                        <tr key={b.team}>
-                          <th scope="row">{b.team}</th>
-                          <td>{money(b.budget)}</td>
-                          <td>{money(b.spent)}</td>
-                          <td>{b.left >= 0 ? money(b.left) : `${money(-b.left)} over`}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </Panel>
+                <div role="list" aria-label="Each team’s budget this month" className="nl-ors">
+                  {(data.budgets ?? []).map(b => (
+                    <div key={b.team} role="listitem" className="nl-or nl-budget">
+                      <p className="nl-deal-top"><b>{b.team}</b><span className={b.left < 0 ? 'nl-quiet' : ''}>{b.left >= 0 ? `${money(b.left)} left` : `${money(-b.left)} over`}</span></p>
+                      <span className="nl-goal-bar" role="img" aria-label={`${money(b.spent)} of ${money(b.budget)} spent`}><i className={b.left < 0 ? 'nl-warn' : 'nl-soon'} style={{ width: `${b.budget ? Math.min(100, (b.spent / b.budget) * 100) : 0}%` }} /></span>
+                      <p className="nl-about">{`${money(b.spent)} spent of ${money(b.budget)}`}</p>
+                    </div>
+                  ))}
+                </div>
               )}
             <p className="gwui-panel-text-muted">Spending comes from the requests people make here.</p>
           </Section>
@@ -166,13 +158,17 @@ function ARequest({ w, board }: { w: SpendWaiting; board: SpendBoard }) {
      wrong capitalisation on "The Mwangi agency" (fault 1) in the first place. */
   const known = whatToKnow(w, board.currency, board.limit)
   return (
-    <Row columns="minmax(0, 1fr) auto">
+    <OpenRow name={w.name} round show={declining} sub={w.what} side={money(w.amount)}
+      act={w.mayDecide && !declining && (
+        <>
+          <Button kind="secondary" size="small" onClick={() => decide.mutate('approve')} disabled={decide.isPending} aria-label={`Approve ${w.firstName}’s request`}>Approve</Button>
+          <Button kind="quiet" size="small" onClick={() => setDeclining(true)} disabled={decide.isPending} aria-label={`Decline ${w.firstName}’s request`}>Decline</Button>
+          {w.over && <span className="nl-quiet">Over the budget</span>}
+        </>
+      )}>
       <div>
-        <b>{w.says}</b>
-        {/* B-155: the tag ran straight into the sentence on both sides with no space
-            ("...the Mombasa depotLabels", then the tag ran into the next line too), because
-            nothing separated the three inline pieces. */}
-        {w.category && <> <Tag>{w.category}</Tag>{' '}</>}
+        <p className="gwui-panel-text">{w.says}</p>
+        {w.category && <p className="gwui-panel-text">{w.category}</p>}
         {known && <p className="gwui-panel-text">{known}</p>}
         <p className="gwui-panel-text">{w.where}</p>
         {w.attached && <p className="gwui-panel-text">{w.attached}</p>}
@@ -202,15 +198,7 @@ function ARequest({ w, board }: { w: SpendWaiting; board: SpendBoard }) {
         )}
         {problem && <Note tone="error">{problem}</Note>}
       </div>
-      {w.mayDecide && !declining && (
-        <div className="gwui-edge-acts">
-          <Button kind="secondary" size="small" onClick={() => decide.mutate('approve')} disabled={decide.isPending}
-            aria-label={`Approve ${w.firstName}’s request`}>Approve</Button>
-          <Button kind="quiet" size="small" onClick={() => setDeclining(true)} disabled={decide.isPending}
-            aria-label={`Decline ${w.firstName}’s request`}>Decline</Button>
-        </div>
-      )}
-    </Row>
+    </OpenRow>
   )
 }
 

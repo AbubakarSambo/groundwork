@@ -1,5 +1,5 @@
 /**
- * A SALES CHECK-IN, OF EITHER SALES KIND (Release 1). "sales team" is one team selling (Drop Access); "sales org" is a sales
+ * A SALES CHECK-IN, OF EITHER SALES KIND (Release 1). "sales team" is one team selling (Baridi Appliances); "sales org" is a sales
  * organisation of several teams. Both are drawn the same sales board until Release 4 draws the sales organisation's own, as
  * the server serves them (api board/the-kind-of-work.ts, isASalesKind). Ask this, never `=== 'sales org'`.
  *

@@ -8,7 +8,7 @@ import { groundTabs, checkInHeaderTabs } from './ground-tabs'
 
 /**
  * REFERENCES AND RESOURCES, AS EACH READER READS IT (Release 1B, pull request 2 of 3). The sales check-in of the B6 pictures,
- * "Sales team, Q4" at Drop Access, rendered from what the server serves each reader (the payloads are the server's, word for
+ * "Sales team, Q4" at Baridi Appliances, rendered from what the server serves each reader (the payloads are the server's, word for
  * word, as references-and-resources-as-each-reader-is-served-it.spec.ts proves them):
  *  - Grace Achieng, who runs it, reads every section in the pictures' order, with Add, her suggestions and People;
  *  - Kevin, a team member, reads the same sections without Add, suggestions or People, and only his own evidence;

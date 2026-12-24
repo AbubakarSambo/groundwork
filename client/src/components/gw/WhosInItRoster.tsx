@@ -88,7 +88,7 @@ export function WhosInItRoster({
 
   return (
     <div>
-      <p className="gwui-panel-text" style={{ fontWeight: 700 }}>
+      <p className="gwui-panel-text" style={{ fontWeight: 600 }}>
         {whosInItSays(counted)}
       </p>
 

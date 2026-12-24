@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { useNavigate } from 'react-router-dom'
 import { askApi, type AskBlock, type AskReply } from '@/api/ask'
 import { groundsApi } from '@/api/grounds'
 import { ConversationCard } from './ui/ConversationCard'
@@ -99,6 +100,7 @@ export function BetweenCheckIns({ groundLabel, myCheckIns, groundId, canChangeTh
   const [asking, setAsking] = useState(false)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const next = theNextOne(myCheckIns, null)
 
   const { data: notes = [] } = useQuery({
@@ -165,7 +167,8 @@ export function BetweenCheckIns({ groundLabel, myCheckIns, groundId, canChangeTh
       <ConversationCard
         header={<TheCheckInHeader title={groundLabel} underTitle={next.openId ? 'Your next check-in is open' : 'No check-in open right now'} />}
         after={canChangeTheRhythm && onGoToSetup ? <Button kind="quiet" onClick={onGoToSetup}>Change how often this runs</Button> : undefined}
-        footer={
+        footer={mode !== 'note' ? undefined : (
+          <>
           <Composer
             value={draft}
             onChange={setDraft}
@@ -173,10 +176,13 @@ export function BetweenCheckIns({ groundLabel, myCheckIns, groundId, canChangeTh
             onSend={send}
             disabled={mode === 'note' ? addNote.isPending : asking}
             sendDisabled={!draft.trim() || (mode === 'note' ? addNote.isPending : asking)}
+            autoFocus
             placeholder={WRITE_ANYTHING_YOU_WANT_ME_TO_REMEMBER}
             sendLabel={mode === 'note' ? 'Save' : 'Send'}
           />
-        }
+          <button type="button" className="ds-btn ds-btn-link nl-note" onClick={() => { setMode('ask'); setDraft('') }}>Cancel</button>
+          </>
+        )}
       >
         <Bubble mine={false}>
           {next.openId ? 'Anything I can help with before you start?' : `${next.says ? `${next.says} ` : ''}Anything I can help with in the meantime?`}
@@ -185,9 +191,11 @@ export function BetweenCheckIns({ groundLabel, myCheckIns, groundId, canChangeTh
           label="Anything I can help with in the meantime?"
           stacked
           disabled={asking}
-          items={['What am I missing?', 'Review my goals', 'What did I say I’d do?', 'Add a note for next time']}
+          items={['What am I missing?', 'Review my goals', 'What did I say I’d do?', 'Ask something else', 'Leave a note for next time']}
           onPick={(item) => {
-            if (item === 'Add a note for next time') { setMode('note'); return }
+            /* Any other question belongs in Ask, the one place to ask. */
+            if (item === 'Ask something else') { navigate(`/chat?ground=${groundId}`); return }
+            if (item === 'Leave a note for next time') { setMode('note'); return }
             void ask(item)
           }}
         />

@@ -1,3 +1,4 @@
+import { aFirstName } from '@/lib/a-first-name'
 import { Skeleton } from '@/components/gw/ui/Skeleton'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -26,7 +27,7 @@ import { TheirPartOfYourTeam } from './pictured/YourTeamPersonByPerson'
  */
 type Any = any
 
-const firstName = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+const firstName = (n: string | null | undefined) => aFirstName(n) || ''
 const initials = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase()
 const DAY = 86_400_000
 const isoDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
@@ -145,7 +146,7 @@ export function ThePersonPage() {
               )
             })}
           </div>
-        ) : <Panel><p className="gwui-panel-text">{`No deal of ${first}’s is on record yet.`}</p></Panel>}
+        ) : <Panel><p className="gwui-panel-text">{`${first} has no deals yet.`}</p></Panel>}
       </Section>
       )}
 
@@ -170,7 +171,7 @@ export function ThePersonPage() {
       </Section>
 
       <div className="pb-two">
-        <Section heading="Signals">
+        <Section heading="What keeps happening">
           <Panel>
             {patterns.length ? patterns.map((p) => (
               <div key={p.id} className="pb-signal-box">
@@ -183,19 +184,19 @@ export function ThePersonPage() {
                   </div>
                 )}
               </div>
-            )) : <p className="gwui-panel-text">Nothing has come up three check-ins in a row yet.</p>}
+            )) : <p className="gwui-panel-text">Nothing has come up again and again yet.</p>}
           </Panel>
         </Section>
-        <Section heading={`What ${first} has kept to`}>
+        <Section heading={`Did ${first} do what they promised?`}>
           <Panel>
             {history?.says && <p className="gwui-panel-text">{history.says}</p>}
             {promised.map((p) => <p className="gwui-panel-text" key={p}>{p}</p>)}
-            {!history?.says && !promised.length && <p className="gwui-panel-text">{`Nothing ${first} said they would do is on record yet.`}</p>}
+            {!history?.says && !promised.length && <p className="gwui-panel-text">{`${first} hasn’t promised to do anything yet.`}</p>}
           </Panel>
         </Section>
       </div>
 
-      <Section heading="What to probe them on" >
+      <Section heading="What to ask them about" >
         <Panel>
           {(probe?.probe ?? []).length
             ? probe.probe.map((q: string) => <p className="pb-read" key={q}>{q}</p>)

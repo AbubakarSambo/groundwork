@@ -5,7 +5,7 @@ import { reviewsApi, type NextReview, type YourReview, type AppealToDecide, type
 import { useAuthStore } from '@/stores/auth'
 import { useSuitesOnForYou } from '@/hooks/useSuitesOnForYou'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
-import { Page, PageTitle, Section, Panel, Button, Note, Empty, Tag, RowList, Row, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Panel, Button, Note, Empty, Tag, RowList, Row, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import { maySeeSuites, SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
 
 /**
@@ -133,21 +133,9 @@ export function ReviewsBoardPage() {
       )}
       {months.map(m => (
         <Section key={m} heading="The next reviews" note={monthOf(`${m}-01`)}>
-          <Panel>
-            <table className="gwui-record-table">
-              <thead>
-                <tr>
-                  <th scope="col">Person</th>
-                  <th scope="col">Written with</th>
-                  <th scope="col">Where it stands</th>
-                  <th scope="col"><span className="gwui-sr-only">What you can do</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {data!.next.filter(n => n.dueOn.startsWith(m)).map(n => <AReviewRow key={n.dueId} n={n} />)}
-              </tbody>
-            </table>
-          </Panel>
+          <OpenRows label={`Reviews, ${monthOf(`${m}-01`)}`}>
+            {data!.next.filter(n => n.dueOn.startsWith(m)).map(n => <AReviewRow key={n.dueId} n={n} />)}
+          </OpenRows>
         </Section>
       ))}
       {(data?.startNow ?? []).length > 0 && (
@@ -186,26 +174,16 @@ function AReviewRow({ n }: { n: NextReview }) {
     onSuccess: (r) => go(`/suite/reviews/${r.id}`),
     onError: (e: any) => setProblem(e?.response?.data?.message || DID_NOT_GO),
   })
+  const by = n.writtenWithSays ?? n.writtenWith
   return (
-    <tr>
-      <th scope="row"><span className="gwui-record-table-label" aria-hidden="true">Person</span>{n.name}</th>
-      <td>
-        {(n.writtenWithSays ?? n.writtenWith) && <span className="gwui-record-table-label" aria-hidden="true">Written with</span>}
-        {n.writtenWithSays ?? n.writtenWith ?? ''}
-      </td>
-      <td>
-        {n.standsSays}
-        {n.proposal && <p className="gwui-panel-text-muted">{n.proposal}</p>}
-        {problem && <span role="alert"> {problem}</span>}
-      </td>
-      <td>
+    <OpenRow round name={n.name} sub={[n.standsSays, by && `Written with ${by}`].filter(Boolean).map((x) => String(x).replace(/\.$/, '')).join('. ')} side={!n.reviewId && n.stands === 'not-yet' ? <Tag>Not yet</Tag> : null}
+      act={(n.reviewId || n.proposal || problem || (n.mayStart && n.stands !== 'not-yet')) && <>
         {n.reviewId
           ? <Link className="gwui-plain-link" to={`/suite/reviews/${n.reviewId}`} aria-label={`Open ${n.name}’s review`}>Open the review</Link>
-          : n.stands === 'not-yet'
-            ? <Tag>Not yet</Tag>
-            : n.mayStart && <Button kind="secondary" size="small" onClick={() => start.mutate()} disabled={start.isPending} aria-label={`Start ${n.name}’s review`}>Start it</Button>}
-      </td>
-    </tr>
+          : n.stands !== 'not-yet' && n.mayStart && <Button kind="secondary" size="small" onClick={() => start.mutate()} disabled={start.isPending} aria-label={`Start ${n.name}’s review`}>Start it</Button>}
+        {n.proposal && <p className="gwui-panel-text-muted">{n.proposal}</p>}
+        {problem && <span role="alert"> {problem}</span>}
+      </>} />
   )
 }
 

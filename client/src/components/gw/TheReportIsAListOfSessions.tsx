@@ -1,3 +1,5 @@
+import { TheRing } from '@/components/gw/ui/ThingsToDo'
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { Tag } from './kit'
@@ -113,79 +115,38 @@ export function TheReportIsAListOfSessions({
   const navigate = useNavigate()
 
   return (
-    <section aria-labelledby="every-session">
-      <h2 id="every-session" style={{ fontSize: 17, fontWeight: 700, margin: '0 0 4px', color: 'var(--gw-text)' }}>{EVERY_SESSION.heading}</h2>
-
-      {boardRenders && (
-        <button
-          onClick={onOpenBoard}
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
-            background: 'white', color: 'var(--gw-text)', border: '1px solid var(--gw-border)',
-            borderRadius: 10, padding: '14px 16px', marginBottom: 12, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-          }}
-        >
-          <span>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{EVERY_SESSION.board}</span>
-            <span style={{ display: 'block', fontSize: 13, color: 'var(--gw-sub)', marginTop: 2 }}>{EVERY_SESSION.boardSub}</span>
-          </span>
-          <span aria-hidden style={{ fontSize: 14, color: 'var(--gw-navy)' }}>&rarr;</span>
-        </button>
-      )}
-
-      {onOpenWeek && (
-        <button
-          onClick={onOpenWeek}
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
-            background: 'white', color: 'var(--gw-text)', border: '1px solid var(--gw-border)',
-            borderRadius: 10, padding: '14px 16px', marginBottom: 12, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-          }}
-        >
-          <span>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>This week</span>
-            <span style={{ display: 'block', fontSize: 13, color: 'var(--gw-sub)', marginTop: 2 }}>What kept happening for three check-ins in a row or more</span>
-          </span>
-          <span aria-hidden style={{ fontSize: 14, color: 'var(--gw-navy)' }}>&rarr;</span>
-        </button>
-      )}
-
-      {rows.length === 0 ? (
-        <div style={{ border: '1px solid var(--gw-border)', borderRadius: 10, padding: 20, fontSize: 14, color: 'var(--gw-sub)', lineHeight: '22px' }}>
-          {EVERY_SESSION.nothingYet}
-        </div>
-      ) : (
-        <div style={{ border: '1px solid var(--gw-border)', borderRadius: 10, overflow: 'hidden' }}>
-          {rows.map((r, i) => (
-            <button
-              key={r.sessionNumber}
-              onClick={() => (r.myCheckInId ? navigate(`/checkin/${r.myCheckInId}/report`) : onOpenSession(r.sessionNumber))}
-              style={{
-                display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
-                gap: '6px 14px', padding: '13px 16px', background: 'white', border: 'none',
-                borderTop: i > 0 ? '1px solid var(--gw-border)' : undefined,
-                cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-              }}
-            >
-              <span style={{ minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 16px' }}>
-                <span style={{ fontSize: 15, fontWeight: 700 }}>Check-in {r.sessionNumber}</span>
-                {r.opened
-                  ? <span style={{ fontSize: 14, color: 'var(--gw-sub)' }}>{sessionDay(r.opened)}</span>
-                  : r.opensOn && <span style={{ fontSize: 14, color: 'var(--gw-sub)' }}>opens on {sessionDay(r.opensOn)}</span>}
-                {checkedIn(r.answered, r.total) && (
-                  <span style={{ fontSize: 14, color: 'var(--gw-sub)' }}>{checkedIn(r.answered, r.total)}</span>
-                )}
-                {!r.closed && r.waitingOn.length > 0 && (
-                  <span style={{ flexBasis: '100%', fontSize: 13, color: 'var(--gw-sub)' }}>{stillToCheckIn(r.waitingOn)}</span>
-                )}
-              </span>
-              <span style={{ whiteSpace: 'nowrap' }}>
-                <Tag tone={r.shared ? 'proven' : 'attention'}>{r.shared ? EVERY_SESSION.shared : EVERY_SESSION.notShared}</Tag>
-              </span>
-            </button>
-          ))}
+    <section aria-labelledby="every-session" className="ds-section">
+      <h2 id="every-session" className="ds-text-section">{EVERY_SESSION.heading}</h2>
+      {(boardRenders || onOpenWeek) && (
+        <div className="nl-ors">
+          {boardRenders && (<AWayIn name={EVERY_SESSION.board} sub={EVERY_SESSION.boardSub} onClick={onOpenBoard} />)}
+          {onOpenWeek && <AWayIn name="This week" sub="What keeps happening, check-in after check-in" onClick={onOpenWeek} />}
         </div>
       )}
+      <div className="nl-ors nl-sessions">
+        {rows.length === 0 ? <p className="nl-nothing">{EVERY_SESSION.nothingYet}</p> : rows.map((r) => {
+          const when = r.opened ? sessionDay(r.opened) : r.opensOn ? `opens on ${sessionDay(r.opensOn)}` : null, count = checkedIn(r.answered, r.total)
+          return (
+            <AWayIn key={r.sessionNumber} ring={r.answered != null && r.total ? [r.answered, r.total] : undefined} name={`Check-in ${r.sessionNumber}`} onClick={() => (r.myCheckInId ? navigate(`/checkin/${r.myCheckInId}/report`) : onOpenSession(r.sessionNumber))}
+              sub={<>{when && <span>{when}</span>}{when && count && <span>. </span>}{count && <span>{count}</span>}{(when || count) && '.'}{!r.closed && r.waitingOn.length > 0 && <span className="nl-block">{stillToCheckIn(r.waitingOn)}</span>}</>}
+              side={<Tag tone={r.shared ? 'proven' : 'attention'}>{r.shared ? EVERY_SESSION.shared : EVERY_SESSION.notShared}</Tag>} />
+          )
+        })}
+      </div>
     </section>
+  )
+}
+
+/** One row that opens a page. */
+function AWayIn({ ring, name, sub, side, onClick }: { /** How many of how many have checked in, as a ring. */ ring?: [number, number]; name: string; sub?: ReactNode; side?: ReactNode; onClick: () => void }) {
+  return (
+    <div className="nl-or">
+      <button type="button" className="nl-or-head" onClick={onClick}>
+        {ring && <TheRing n={ring[0]} of={ring[1]} />}
+        <span className="nl-or-main"><b>{name}</b>{sub && <span>{sub}</span>}</span>
+        {side && <span className="nl-or-side">{side}</span>}
+        <svg className="nl-chev" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+      </button>
+    </div>
   )
 }

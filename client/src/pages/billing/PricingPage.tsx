@@ -11,12 +11,12 @@ const PLANS: SubscriptionPlan[] = ['STARTER', 'SMALL_TEAM', 'GROWTH', 'BUSINESS'
 
 /* The prototype's words, from docs/prototype/screens/F2-billing/pricing.txt. */
 const PLAN_DESCRIPTIONS: Record<SubscriptionPlan, string> = {
-  STARTER: 'For small teams getting what each person says written down.',
-  SMALL_TEAM: 'For growing teams running multiple check-ins at once.',
-  GROWTH: 'For organisations running Groundwork across departments or client groups.',
-  BUSINESS: 'For larger organisations with multiple teams and check-ins in flight.',
-  SCALE: 'For organisations running Groundwork across many teams at once.',
-  ENTERPRISE: 'For organisations with custom needs, volume pricing, or dedicated support.',
+  STARTER: 'For one small team.',
+  SMALL_TEAM: 'For a growing team with a few check-ins.',
+  GROWTH: 'For several departments or client groups.',
+  BUSINESS: 'For a larger organisation with many teams.',
+  SCALE: 'For hundreds of people across many teams.',
+  ENTERPRISE: 'For anything bigger, or if you need something special.',
 }
 
 
@@ -54,7 +54,7 @@ export function PricingPage() {
    * told so here too, in the same words as everywhere; the setting's own numbers are used where it has them.
    */
   const onAFreeMonth = !!user && status?.onTheHouse?.freeTrial === true
-  const trialShown = livePricing?.trial?.on ? livePricing.trial : (onAFreeMonth || livePricing?.anchorTrial?.on === true) ? { on: true, teamsUnder: livePricing?.trial?.teamsUnder ?? 20, months: livePricing?.anchorTrial?.on ? livePricing.anchorTrial.months : livePricing?.trial?.months ?? 1 } : livePricing?.trial
+  const trialShown = livePricing?.trial?.on ? livePricing.trial : (onAFreeMonth || livePricing?.anchorTrial?.on === true) ? { on: true, months: livePricing?.anchorTrial?.on ? livePricing.anchorTrial.months : livePricing?.trial?.months ?? 1 } : livePricing?.trial
   /* The shared sentence, or nothing while the trial is off. */
   const trialSentence = theFreeTrialSentence(trialShown)
   const trialLength = trialShown?.months === 1 ? '1 month' : `${trialShown?.months ?? 0} months`
@@ -79,11 +79,10 @@ export function PricingPage() {
     if (cap != null && seatCents != null) return `${cap.toLocaleString('en-US')} seats included`
     return formatMemberCap(cap)
   }
-  /* The extra seat and WhatsApp per person, from the plan rows (Admin, System, Pricing). Said only when served. */
+  /* The extra seat, from the plan rows (Admin, System, Pricing). Said only when served. */
   /* Only once the new pricing is switched on, with the free trial (release step 13a); until then the plans are as before. */
   const newPricing = !!trialShown?.on
   const seatCents = newPricing ? livePricing?.plans?.find(p => p.extraSeatCents != null)?.extraSeatCents ?? null : null
-  const personCents = newPricing ? livePricing?.plans?.find(p => p.whatsappPersonCents != null)?.whatsappPersonCents ?? null : null
   const oneMonth = trialShown?.months === 1
 
   const subscribeMut = useMutation({
@@ -105,8 +104,8 @@ export function PricingPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--gw-page)', padding: '48px 24px 80px' }}>
-      <div style={{ maxWidth: 900, margin: '0 auto' }}>
+    <div className="nl-price">
+      <div>
 
         {/*
           B-162: A SIGNED-OUT VISITOR HAD NO WAY OFF THIS PAGE BUT THE BROWSER'S OWN BACK BUTTON.
@@ -116,7 +115,7 @@ export function PricingPage() {
           back into the product instead, matching what B-046 already notes about this page losing
           the side menu.
         */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--gw-space-section)' }}>
+        <div className="nl-price-bar">
           <Mark />
           {user ? (
             <Link to="/today" className="gwui-plain-link">Go to your check-ins</Link>
@@ -128,18 +127,8 @@ export function PricingPage() {
           )}
         </div>
 
-        {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: 'var(--gw-space-section)' }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-navy)', letterSpacing: '.06em', textTransform: 'uppercase', marginBottom: 'var(--gw-space-block)' }}>
-            Pricing
-          </div>
-          <h1 style={{ fontSize: 32, fontWeight: 700, color: 'var(--gw-navy)', letterSpacing: '-.02em', marginBottom: 'var(--gw-space-block)', lineHeight: '38px' }}>
-            Pricing
-          </h1>
-          <p style={{ fontSize: 15, color: 'var(--gw-sub)', maxWidth: 520, margin: '0 auto', lineHeight: '25px' }}>
-            {trialSentence ?? ''} Subscribe as your team grows. Unlimited check-ins and reports on every plan.
-          </p>
-        </div>
+        <h1 className="nl-price-h">Pricing</h1>
+        <p className="nl-price-p">Check in and read reports as often as you like, on every plan.</p>
 
         {/*
           THE FREE TRIAL, ONLY WHILE BILLING GIVES IT (U.19). The same setting switches the sentence
@@ -147,88 +136,53 @@ export function PricingPage() {
           true. Its offer is said in the one shared sentence; the numbers are the setting's.
         */}
         {trialSentence && trialShown && (
-          <div style={{ background: 'var(--gw-card)', border: '1px solid var(--gw-navy)', borderRadius: 14, padding: '28px 32px', marginBottom: 'var(--gw-space-section)' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 24, flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: 220 }}>
-                <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--gw-navy)', margin: '0 0 4px' }}>{trialLength} free</h2>
-                <div style={{ fontSize: 13, color: 'var(--gw-sub)', marginBottom: 'var(--gw-space-block)' }}>{`Every team, any size, with WhatsApp for up to ${trialShown.teamsUnder} people`}</div>
-                <p style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '21px', margin: 0 }}>
-                  {oneMonth
-                    ? `Everything on every plan, for as many people as you like, free for your first month. WhatsApp is free for up to ${trialShown.teamsUnder} of them. No card required. Unlimited check-ins and reports. After your free month, subscribe to keep going.`
-                    : `${trialSentence} After ${trialLength}, subscribe to keep going.`}
-                </p>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--gw-navy)' }}>{`$0 for ${trialLength}`}</div>
-                {!user && (
-                  /* Sign up, not Sign in: the free month starts with a new organisation (Hafsah, 26 November 2026). */
-                  <Link to="/auth?mode=signup" className="btn pri" style={{ marginTop: 'var(--gw-space-block)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
-                    {oneMonth ? 'Start your free month' : `Start your free ${trialLength}`}
-                  </Link>
-                )}
-              </div>
-            </div>
+          <div className="nl-price-card nl-price-free">
+            <div className="nl-price-top"><h2>{trialLength} free</h2><b>{`$0 for ${trialLength}`}</b></div>
+            <p>
+              {oneMonth
+                ? 'Everything, for as many people as you like, WhatsApp included. No card needed.'
+                : `${trialSentence} After ${trialLength}, subscribe to keep going.`}
+            </p>
+            {!user && (
+              /* Sign up, not Sign in: the free month starts with a new organisation (Hafsah, 26 November 2026). */
+              <Link to="/auth?mode=signup" className="btn pri">{oneMonth ? 'Start your free month' : `Start your free ${trialLength}`}</Link>
+            )}
           </div>
         )}
 
-        {/* Subscription plans */}
-        <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--gw-navy)', marginBottom: 'var(--gw-space-line)' }}>
-          Subscribe as your team grows
-        </h2>
-        <p style={{ fontSize: 13, color: 'var(--gw-sub)', marginBottom: 'var(--gw-space-section)', lineHeight: '21px' }}>
+        <h2 className="nl-price-h2">Subscribe as your team grows</h2>
+        <p className="nl-price-p">
           {seatCents != null
-            ? `Every person on your team counts as a seat. Each plan includes a number of seats; add more any time for +${formatDollars(seatCents)} a seat a month. Unlimited check-ins and reports.`
+            ? `Every person on your team counts as a seat. Each plan includes a number of seats; add more any time for ${formatDollars(seatCents)} a month each.`
             : 'Every person on your team counts toward your plan. One flat monthly rate, unlimited everything.'}
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 'var(--gw-space-section)' }}>
+        {/* The plans, one under the other in one card, so the prices read down one line. */}
+        <div className="nl-price-card nl-price-plans">
           {PLANS.map((plan) => (
-            <div key={plan} style={{ background: 'var(--gw-card)', border: '1px solid var(--rule2-crisp)', borderRadius: 14, padding: '24px 20px', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gw-navy)', marginBottom: 'var(--gw-space-line)' }}>{PLAN_LABELS[plan]}</div>
-              <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--gw-navy)', marginBottom: 'var(--gw-space-line)' }}>{priceLabel(plan)}</div>
-              <div style={{ fontSize: 11, color: 'var(--gw-sub)', marginBottom: 'var(--gw-space-block)', minHeight: 15 }}>
-                {capLabel(plan)}
-                {seatCents != null && <><br /><b>{`+${formatDollars(seatCents)} per extra seat`}</b></>}
-                {personCents != null && <><br />{`WhatsApp: +${formatDollars(personCents)} a month per person who uses it`}</>}
-              </div>
-              <p style={{ fontSize: 12, color: 'var(--gw-sub)', lineHeight: '19px', marginBottom: 'var(--gw-space-block)', flexGrow: 1 }}>
-                {PLAN_DESCRIPTIONS[plan]}
+            <div key={plan} className="nl-price-plan">
+              <div className="nl-price-top"><h3>{PLAN_LABELS[plan]}</h3><b>{priceLabel(plan)}</b></div>
+              <p>{PLAN_DESCRIPTIONS[plan]}</p>
+              <p className="nl-price-small">
+                {capLabel(plan) ? `${capLabel(plan).replace(/ included$/, '')} and WhatsApp included` : 'WhatsApp included'}
               </p>
-              <button className="btn pri"
-                onClick={() => handleSubscribe(plan)}
-                disabled={subscribeMut.isPending && subscribingPlan === plan}
-              >
+              <button className="btn sec" onClick={() => handleSubscribe(plan)} disabled={subscribeMut.isPending && subscribingPlan === plan} aria-label={`Subscribe to ${PLAN_LABELS[plan]}`}>
                 {subscribeMut.isPending && subscribingPlan === plan ? 'Loading...' : 'Subscribe'}
               </button>
             </div>
           ))}
+          <div className="nl-price-plan">
+            <div className="nl-price-top"><h3>Enterprise</h3></div>
+            <p>{PLAN_DESCRIPTIONS.ENTERPRISE}</p>
+            <a className="btn sec" href="mailto:hello@myground.work">Contact us</a>
+          </div>
         </div>
 
-        {/* WhatsApp, explained once (fix list item 6, the light prototype's s74, word for word). */}
-        {personCents != null && (
-          <div style={{ background: 'var(--gw-card)', border: '1px solid var(--rule2-crisp)', borderRadius: 14, padding: '20px 24px', marginBottom: 'var(--gw-space-section)' }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gw-navy)', marginBottom: 'var(--gw-space-line)' }}>WhatsApp check-ins, on any plan</div>
-            <p style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '21px', margin: 0 }}>
-              {`Your team can check in on WhatsApp instead of the app. You pay only for people who use it: ${formatDollars(personCents)} a person a month, on any plan, never more than your seats.${trialSentence ? ' It is included in your free month.' : ''}`}
-            </p>
-          </div>
-        )}
-
-        {/* Enterprise: the prototype's in-product plans page paints this panel with its --chat
-            cream (docs/prototype/source/s16.js), which is our --gw-bg (#F7F1E5). #FAF5EA (--band) is
-            the marketing site's alone. */}
-        <div style={{ background: 'var(--gw-bg)', border: '1px solid var(--rule2-crisp)', borderRadius: 14, padding: '24px 28px', marginBottom: 'var(--gw-space-section)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gw-navy)', marginBottom: 'var(--gw-space-line)' }}>Enterprise</div>
-            <p style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '21px', marginBottom: 'var(--gw-space-line)' }}>
-              {PLAN_DESCRIPTIONS.ENTERPRISE}
-            </p>
-          </div>
-          <a className="btn sec" href="mailto:hello@myground.work" >
-            Contact us
-          </a>
+        {/* WhatsApp, explained once. It is part of every plan and of the free month (Hafsah, 10 December 2026). */}
+        <div className="nl-price-card">
+          <h3>WhatsApp is included</h3>
+          <p>Your team can check in on WhatsApp instead of this app. It’s part of every plan and of your free month. Nobody has to download anything.</p>
         </div>
-
       </div>
     </div>
   )

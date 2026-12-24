@@ -1,5 +1,8 @@
 import React, { createContext, useContext } from 'react'
 import { Link } from 'react-router-dom'
+import { useWhereTheReaderIs } from '@/lib/where-the-reader-is'
+import { InTabs } from './InTabs'
+import { howThisPageIsTabbed } from './how-each-page-is-tabbed'
 import { InTheDesignSystem } from './the-design-system'
 import './gw-ui.css'
 
@@ -34,6 +37,9 @@ export function Page({ narrow, title, crumbs, lede, action, side, children }: {
   children: React.ReactNode
 }) {
   const nested = useContext(InsideAPage)
+  const at = useWhereTheReaderIs()
+  const how = howThisPageIsTabbed(at.pathname, new URLSearchParams(at.search).get('tab'))
+  if (how) children = <InTabs how={how}>{children}</InTabs>
   if (title !== undefined) {
     const body = <div className="ds-page-body">{children}</div>
     /*

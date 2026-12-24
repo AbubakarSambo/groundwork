@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { TheEndCard } from './TheEndCard'
 import { TheCheckInHeader } from './TheCheckInHeader'
 import { ConversationCard } from '@/components/gw/ui/ConversationCard'
@@ -66,13 +66,14 @@ describe('the end card, as check-in-end-card.jpg draws it', () => {
 
   it('reads what goes in the record, line by line, each with where it comes from and a way to say it is wrong', () => {
     card()
-    expect(screen.getByRole('heading', { name: 'What goes in your record' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Here’s what I wrote down. Is it right?' })).toBeTruthy()
     const rows = screen.getAllByRole('listitem').filter((li) => li.classList.contains('ds-row'))
     expect(rows.map((r) => r.textContent)).toEqual([
       'Mama Njeri signed an order for 40 cartons on Tuesday.You gave this from memory. Nothing written backs it yet.That’s not right',
       'I will visit Duka Bora again on Thursday with the price list.You said you will do this. I will ask you how it went.That’s not right',
     ])
     /* Rule 9: the row's action is a link on its right, never a button on every row. */
+    fireEvent.click(screen.getByRole('button', { name: 'Change it' }))
     for (const r of rows) expect(within(r).getByRole('button', { name: 'That’s not right' })).toHaveClass('ds-btn-link')
   })
 
@@ -82,6 +83,6 @@ describe('the end card, as check-in-end-card.jpg draws it', () => {
     expect(screen.getByRole('heading', { name: 'What happens next' })).toBeTruthy()
     expect(screen.getByText(/^If you have something written/).tagName).toBe('LI')
     const main = screen.getAllByRole('button').filter((b) => b.classList.contains('ds-btn-main'))
-    expect(main.map((b) => b.textContent)).toEqual(['That’s right, finish'])
+    expect(main.map((b) => b.textContent)).toEqual(['Yes, that’s right'])
   })
 })

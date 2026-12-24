@@ -14,7 +14,7 @@ import { ReferencesAndResourcesPage } from './ReferencesAndResources'
 import { MyWorkPage } from './MyWorkPage'
 import { REFERENCES_AND_RESOURCES } from '@/lib/the-references-tab'
 import { YourWork } from '@/components/gw/checkin/YourWork'
-import { Note, Callout, Button, Panel, Stack, Empty, Folded, Modal, Skeleton } from '@/components/gw/ui'
+import { Note, Callout, Button, Panel, Stack, Empty, Modal, Skeleton } from '@/components/gw/ui'
 import { theClosingAfterYourFirstCheckIn, takeTheFirstCheckInClosing, theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { GroundGone } from '@/components/gw/GroundGone'
 import { useAuthStore } from '@/stores/auth'
@@ -1389,7 +1389,7 @@ export function GroundAdminPage() {
     })
 
   return (
-    <div className="gwui-page-shell">
+    <div className={tab === 'chat' ? 'gwui-page-shell nl nl-check-in' : 'gwui-page-shell'}>
       {/*
         HAFSAH, 30 SEPTEMBER, THE SETTING ROW, ITEM 3: THE SHARED PAGE FRAME, NOT A NARROWER ONE OF
         THIS PAGE'S OWN.
@@ -1659,7 +1659,7 @@ export function GroundAdminPage() {
             })()}
           />
         )}
-        {/* WHAT NEEDS THE LEAD, AT THE TOP OF HER CHECK-IN (Rhea call, 25 November 2026: Clinton and Leah could not find where to approve
+        {/* WHAT NEEDS THE LEAD, AT THE TOP OF HER CHECK-IN (Kilimo call, 25 November 2026: Clinton and Leah could not find where to approve
             their targets). The targets read from a plan or her own check-in wait for her yes in one list, which no tab drew any more. Nothing
             is drawn when nothing waits. */}
         {isInitiator && tab !== 'chat' && <WaitingForYouToConfirm groundId={id!} heading="Needs you" />}
@@ -1946,11 +1946,11 @@ export function GroundAdminPage() {
               screen's one navy button is the header's own "Your check-in".
             */}
             {isInitiator && (
-              <SendTheReportToEveryone
+              <details className="nl-fold-card"><summary>Send this check-in’s report</summary><SendTheReportToEveryone
                 groundId={id!}
                 participants={(ground.participants ?? []) as any[]}
                 answered={new Set(((ground.checkIns ?? []) as any[]).filter((c) => c.status === 'COMPLETED' && c.sessionNumber === Math.max(1, roundDone > 0 ? openRound : openRound - 1)).map((c) => c.participantId))}
-              />
+              /></details>
             )}
 
             {/*
@@ -1967,16 +1967,14 @@ export function GroundAdminPage() {
             */}
             {/* Folded, under the board and the session list: it is the exception, not the page. */}
             {isInitiator && (ground as any).report && !(ground as any).report.releasedAt && (
-              <Folded summary="Closing a check-in early">
+              <details className="nl-fold-card"><summary>Close this check-in early</summary>
                 <Note>
-                  When the last person answers, the report goes out to everybody on its own - you do
-                  not have to do anything. If you need to stop waiting, you can close this check-in
-                  now and publish what there is. It will be missing whoever has not answered.
+                  When the last person answers, the report goes out to everybody on its own. Don’t want to wait? You can close this check-in and share what there is. Anyone who hasn’t answered will be left out.
                 </Note>
                 {!showReleaseConfirm ? (
                   <Stack gap={10}>
                     <Button kind="quiet" size="small" onClick={() => setShowReleaseConfirm(true)}>
-                      Close this check-in now and publish what there is
+                      Close it and share what there is
                     </Button>
                   </Stack>
                 ) : (
@@ -1999,7 +1997,7 @@ export function GroundAdminPage() {
                     </div>
                   </Stack>
                 )}
-              </Folded>
+              </details>
             )}
           </Stack>
         )}

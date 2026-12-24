@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { customersApi } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
-import { Page, PageTitle, Panel, Button, Note, Empty, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Button, Note, Empty, Skeleton, OpenRow, OpenRows, Tag } from '@/components/gw/ui'
 import { SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
 
 /**
@@ -71,23 +71,12 @@ export function CustomersPage() {
         </Empty>
       )}
       {data && (data.customers ?? []).length > 0 && (
-        <Panel>
-          <table className="gwui-record-table">
-            <thead>
-              <tr><th scope="col">Customer</th><th scope="col">Where it stands</th><th scope="col">Who owns it</th><th scope="col">Last contact</th></tr>
-            </thead>
-            <tbody>
-              {(data.customers ?? []).map(c => (
-                <tr key={c.id}>
-                  <th scope="row">{c.name}</th>
-                  <td>{c.standing ?? ''}</td>
-                  <td>{c.owner ?? ''}</td>
-                  <td>{c.lastContact ? onDay(c.lastContact) : ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
+        <OpenRows label="Customers">
+          {(data.customers ?? []).map(c => (
+            <OpenRow key={c.id} name={c.name} side={c.standing ? <Tag>{c.standing}</Tag> : null}
+              sub={[c.owner, c.lastContact && `${c.owner ? 'last' : 'Last'} contact ${onDay(c.lastContact)}`].filter(Boolean).join(', ')} />
+          ))}
+        </OpenRows>
       )}
     </Page>
   )

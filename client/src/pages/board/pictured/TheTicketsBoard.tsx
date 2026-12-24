@@ -1,11 +1,12 @@
-import { useState } from 'react'
-import { Section, Tag, Table, Button, Dot } from '@/components/gw/ui'
-import { TheBar, CORRECT_IT_HERE } from './TheBar'
+import { aFirstName } from '@/lib/a-first-name'
+import { TheWorkList } from '../new/TheWorkList'
+import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
+import { isoDay } from './ThePicturedSalesBoard'
+import { Section } from '@/components/gw/ui'
 import './pictured-board.css'
 
 type Any = any
-const firstName = (n: unknown) => String(n ?? '').trim().split(/\s+/)[0] ?? ''
-const NOT_SAID = 'Not said yet'
+const firstName = (n: unknown) => aFirstName(n)
 
 /**
  * THE TICKETS FAMILY (support.jpg, ops.jpg, eng.jpg): tickets, incidents and tasks are one shape, a piece of work that moves through
@@ -73,8 +74,6 @@ export const theTicketGrid = (b: Any): Any | null => (b.workRecords ?? []).find(
 
 const said = (r: Any, label: string): string => String(r.fields?.[label] ?? '').trim()
 
-/** Where a record stands now: its stage where the kind has stages, else what the person said about where it stands. */
-const stageOf = (r: Any): string => String(r.stage ?? '').trim() || said(r, 'Where it stands')
 
 /** A figure as a share of a whole, only where the person gave it as "26 of 42" or as a percent ("60% done", "88%"); otherwise none, and nothing is drawn. */
 export const shareOf = (v: string): { n: number; of: number } | null => {
@@ -84,93 +83,20 @@ export const shareOf = (v: string): { n: number; of: number } | null => {
   return m ? { n: Math.min(100, Number(m[1])), of: 100 } : null
 }
 
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 
-/** A detail cell: each label that has been said, or "Not said yet". A percent is also drawn as a ringed bar, since it is somebody's word. */
-function Detail({ r, labels, asBar }: { r: Any; labels: string[]; asBar?: boolean }) {
-  const held = labels.filter((l) => said(r, l))
-  if (!held.length) return <>{NOT_SAID}</>
-  if (labels.length === 1) {
-    const v = said(r, labels[0])
-    const share = asBar ? shareOf(v) : null
-    return <>{v}{share && <TheBar form="stage" of={share.of} said={share.n} label={`${labels[0]}, ${share.n} of ${share.of}, said and not shown by a document`} />}</>
-  }
-  return <>{held.map((l) => <span className="pb-row-more" key={l}><b>{l}</b> {said(r, l)}</span>)}</>
-}
 
-/**
- * THE DETAIL OF ONE RECORD (eng.jpg "Payment integration: Change, Test, Deploy"; support.jpg and ops.jpg the same): the record the lead
- * selected, with each detail its people said word for word, "Not said yet" for one nobody said, what happens next, and how it is known.
- * The first record is open at the start, as in the pictures. Nothing here is worked out.
- */
-function TheOpenRecord({ r, t }: { r: Any; t: ATicketKind }) {
-  const proofed = r.mark === 'proven'
-  const next = r.nextStep ?? r.next ?? said(r, 'Next step')
-  return (
-    <div className="pb-card pb-open-record" aria-label={`The detail of ${r.name}`}>
-      <div className="pb-card-top"><h3 className="pb-card-h">{r.name}</h3></div>
-      <dl className="pb-record-card">
-        {t.card.map((l) => <div key={l}><dt>{l}</dt><dd>{said(r, l) || NOT_SAID}</dd></div>)}
-      </dl>
-      <p className="pb-sub">{next ? `Next, ${String(next).charAt(0).toLowerCase()}${String(next).slice(1).replace(/[.]+$/, '')}.` : 'What happens next has not been said yet.'}</p>
-      <p className="pb-sub">{proofed ? 'A document backs this record.' : `${firstName(r.saidBy ?? r.owner) || 'Somebody'} said this, and no document backs it yet.`}</p>
-    </div>
-  )
-}
 
 /**
  * EVERY TICKET, INCIDENT OR TASK, AND WHAT SHOWS IT: one open table, a row for each record on the board. Above it, the count as one
  * bar (filled for what a document backs, ringed for what somebody said) and one chip for each stage somebody said.
  */
-export function EveryTicketAndWhatShowsIt({ section, kindOfWork, groundId, me }: { section: Any; kindOfWork: string; groundId: string; me: string | null }) {
+export function EveryTicketAndWhatShowsIt({ section, kindOfWork, groundId, me, mineFirst }: { mineFirst?: boolean; section: Any; kindOfWork: string; groundId: string; me: string | null }) {
   const t = TICKET_KINDS[kindOfWork]
   const rows: Any[] = (section.rows ?? []).filter((r: Any) => r.kind !== 'county')
-  const [openId, setOpenId] = useState<string | null>(null)
   if (!t || !rows.length) return null
-  const open = rows.find((r) => r.id === openId) ?? rows[0]
-  const stages: string[] = Array.isArray(section.stages) ? section.stages : []
-  const proven = rows.filter((r) => r.mark === 'proven').length
-  const columns = [
-    { key: 'item', header: t.one.charAt(0).toUpperCase() + t.one.slice(1), rowHeader: true, width: '15%' },
-    { key: 'who', header: t.who, width: '10%' },
-    { key: 'stage', header: 'Stage now', width: '13%' },
-    ...t.columns.map((c, i) => ({ key: `d${i}`, header: c.header, width: `${Math.floor(40 / t.columns.length)}%` })),
-    { key: 'shows', header: 'What shows it', width: '10%' },
-    { key: 'next', header: 'Next', width: '12%' },
-  ]
   return (
-    <Section heading={t.heading} >
-      <div className="pb-ticket-count">
-        <TheBar of={rows.length} shown={proven} said={rows.length - proven} label={`${plural(rows.length, t.one, t.many)}, ${proven} shown by a document`} />
-      </div>
-      <div className="pb-ticket-table">
-      <Table
-        caption={`Each ${t.one}, with what shows it and what happens next`}
-        phone="stack"
-        what={t.many}
-        columns={columns}
-        rows={rows.map((r) => {
-          const proofed = r.mark === 'proven'
-          const place = said(r, t.place)
-          const stage = stageOf(r)
-          const at = stage && stages.length ? stages.indexOf(stage) : -1
-          const row: Record<string, any> = {
-            item: <><Dot filled={proofed} /><button type="button" className="pb-pick" aria-pressed={r.id === open.id} onClick={() => setOpenId(r.id)}>{r.name}</button>{t.size && said(r, t.size) ? ` (${said(r, t.size)})` : ''}</>,
-            who: <><b>{me && r.ownerParticipantId === me ? 'You' : r.owner ? firstName(r.owner) : 'Nobody yet'}</b>{place && <div className="pb-sub">{place}</div>}</>,
-            stage: stage
-              ? <>{<Tag tone={proofed ? 'proven' : 'plain'}>{stage}</Tag>}{at >= 0 && <TheBar form="stage" of={stages.length} said={at + 1} shown={proofed ? at + 1 : 0} label={`${stage}, stage ${at + 1} of ${stages.length}${proofed ? ', shown by a document' : ', said and not shown by a document'}`} />}</>
-              : NOT_SAID,
-            shows: proofed ? 'A document backs it' : `${firstName(r.saidBy ?? r.owner) || 'Somebody'} said it`,
-            next: r.nextStep ?? r.next ?? (said(r, 'Next step') || NOT_SAID),
-          }
-          t.columns.forEach((c, i) => { row[`d${i}`] = <Detail r={r} labels={c.labels} asBar={c.asBar} /> })
-          return row
-        })}
-      />
-      </div>
-      <TheOpenRecord r={open} t={t} />
-      <div style={{ textAlign: 'center' }}><Button kind="quiet" to={`/grounds/${groundId}`}>Not right? Tell the check-in</Button></div>
-      <p className="pb-foot">{CORRECT_IT_HERE}</p>
+    <Section heading={t.heading}>
+      <TheWorkList section={{ ...section, rows }} today={isoDay(theServersNow())} me={me} mineFirst={mineFirst} groundId={groundId} one={t.one} many={t.many} wants={t.card} />
     </Section>
   )
 }
@@ -189,29 +115,21 @@ export function EachAreaOfTheWork({ b }: { b: Any }) {
   const heading = a.heading === 'By area' && b.kindOfWork === 'engineering release' ? t.area.heading : (a.heading ?? t.area.heading)
   return (
     <Section heading={heading}>
-      <div className="pb-area-cards">
+      <div className="ds-rows" role="list" aria-label={heading}>
         {a.areas.map((x: Any) => {
           const rs: Any[] = (x.recordIds ?? []).map((id: string) => byId.get(id)).filter(Boolean)
           const who = [...new Set(rs.map((r) => firstName(r.owner)).filter(Boolean))]
+          /* Only what somebody has said: an area with no figures says how it is going, not that nothing was said three times. */
+          const figures = t.area.labels.map((l) => ({ l, v: [...new Set(rs.map((r) => said(r, l)).filter(Boolean))].join('; ') })).filter((f) => f.v)
           return (
-            <div className="pb-card" key={x.area}>
-              <div className="pb-card-top"><h3 className="pb-card-h">{x.area}</h3></div>
-              <div className="pb-area-figures">
-                <div className="pb-area-figure">{Number.isFinite(x.records) && <><b>{Number(x.records).toLocaleString('en-GB')}</b><span>{x.records === 1 ? t.one : t.many}</span></>}</div>
-                {t.area.labels.map((l) => {
-                  const values = [...new Set(rs.map((r) => said(r, l)).filter(Boolean))]
-                  const share = values.length === 1 ? shareOf(values[0]) : null
-                  return (
-                    <div className="pb-area-figure" key={l}>
-                      {values.length ? <b className={values.join('; ').length > 14 ? 'pb-area-words' : undefined}>{values.join('; ')}</b> : <span className="pb-area-none">{NOT_SAID}</span>}
-                      <span>{l}</span>
-                      {share && <TheBar form="stage" of={share.of} said={share.n} label={`${l}, ${share.n} of ${share.of}, said and not shown by a document`} />}
-                    </div>
-                  )
-                })}
+            <div className="ds-row" role="listitem" key={x.area}>
+              <div className="ds-row-main">
+                <p className="ds-text-card">{x.area}</p>
+                {x.says && <p className="ds-text-secondary">{x.says}</p>}
+                {figures.length > 0 && <p className="ds-text-secondary">{figures.map((f) => `${f.l} ${f.v}`).join(', ')}</p>}
+                {who.length > 0 && !who.every((w) => String(x.says ?? '').includes(w)) && <p className="ds-text-secondary">{who.join(', ')}</p>}
               </div>
-              <p className="pb-sub">{x.says}</p>
-              {who.length > 0 && <p className="pb-sub"><b>{who.join(', ')}</b></p>}
+              {Number(x.records) > 0 && <span className="nl-amount">{`${Number(x.records).toLocaleString('en-GB')} ${x.records === 1 ? t.one : t.many}`}</span>}
             </div>
           )
         })}

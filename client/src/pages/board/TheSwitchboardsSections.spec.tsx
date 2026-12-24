@@ -135,7 +135,7 @@ describe('the switchboard’s 22 sections: the 13 now served, as the lead reads 
     expect(screen.getByText('Who is busy and who is free')).toBeTruthy()
     expect(screen.getByText(busyOrMoving.eachPerson[0].says)).toBeTruthy()
     expect(screen.getByText(busyOrMoving.cannotTellYou)).toBeTruthy()
-    expect(screen.getByText('What needs you in this check-in')).toBeTruthy()
+    expect(screen.getByText('Do these first')).toBeTruthy()
     expect(screen.getByText(leadActions[0].says)).toBeTruthy()
     expect(screen.getByText('What each side promised')).toBeTruthy()
     expect(screen.getByText('Where this could end up')).toBeTruthy()
@@ -188,7 +188,7 @@ describe('the switchboard’s 22 sections: as a participant reads them', () => {
     expect(screen.getByText('Contradictions')).toBeTruthy()
     /* Never drawn for a participant: the server itself never sends these two to one, but the page's
        own `shown.*` gate is checked here too, so a future bug that sent them cannot surface them. */
-    expect(screen.queryByText('What needs you in this check-in')).toBeNull()
+    expect(screen.queryByText('Do these first')).toBeNull()
     expect(screen.queryByText('Questions for you')).toBeNull()
     expect(screen.queryByText('Who is busy and who is free')).toBeNull()
     expect(screen.queryByText('Where this could end up')).toBeNull()
@@ -205,7 +205,7 @@ describe('the switchboard’s 22 sections: as a participant reads them', () => {
   it('never shows "What needs you in this check-in" to a participant, even if the server sent it', async () => {
     renderBoard({ ...AS_KWAME, leadActions: [{ id: 'l2', says: 'You need to get back to somebody.', because: 'Said on 1 September.' }] })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
-    expect(screen.queryByText('What needs you in this check-in')).toBeNull()
+    expect(screen.queryByText('Do these first')).toBeNull()
   })
 })
 
@@ -227,7 +227,7 @@ describe('"What needs you in this check-in" keeps a row even when "Work plan" sa
     renderBoard({ ...AS_THE_LEAD, leadActions: duplicateLeadActions })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
     expect(screen.getByText('Work plan')).toBeTruthy()
-    const section = screen.getByText('What needs you in this check-in').closest('section') as HTMLElement
+    const section = screen.getByText('Do these first').closest('section') as HTMLElement
     expect(within(section).getByText(workPlan[0].says)).toBeTruthy()
   })
 })
@@ -279,17 +279,17 @@ describe('"Decisions needed" moves for the lead, stays for everyone else', () =>
     me = { id: 'u-bisi', firstName: 'Bisi', role: 'MEMBER' }
     renderBoard({ ...AS_THE_LEAD, sections: ['decisions'], decisions })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
-    const needsYou = screen.getByText('What needs you in this check-in').closest('section') as HTMLElement
+    const needsYou = screen.getByText('Do these first').closest('section') as HTMLElement
     expect(within(needsYou).getByText(decisions[0].question)).toBeTruthy()
-    expect(screen.queryByText('Decisions needed')).toBeNull()
+    expect(screen.queryByText('You need to decide')).toBeNull()
   })
 
   it('for a participant, "Decisions needed" is still its own section, as before', async () => {
     me = { id: 'u-kwame', firstName: 'Kwame', role: 'MEMBER' }
     renderBoard({ ...AS_KWAME, sections: ['decisions'], decisions })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
-    expect(screen.getByText('Decisions needed')).toBeTruthy()
-    const section = screen.getByText('Decisions needed').closest('section') as HTMLElement
+    expect(screen.getByText('You need to decide')).toBeTruthy()
+    const section = screen.getByText('You need to decide').closest('section') as HTMLElement
     expect(within(section).getByText(decisions[0].question)).toBeTruthy()
   })
 })
@@ -301,7 +301,7 @@ describe('the switchboard’s 22 sections: never a heading with nothing under it
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
     for (const heading of [
       'What could go wrong', 'Work plan', 'Timeline', 'What each person has done so far', 'Blockers',
-      'Evidence index', 'Who is busy and who is free', 'What needs you in this check-in', 'What each side promised',
+      'Evidence index', 'Who is busy and who is free', 'Do these first', 'What each side promised',
       'Where this could end up', 'Contradictions', 'Questions for you',
     ]) {
       expect(screen.queryByText(heading)).toBeNull()

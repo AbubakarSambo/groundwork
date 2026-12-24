@@ -146,7 +146,7 @@ export default function ConversationPreviewPage() {
         />
         <div style={{ height: 28 }} />
 
-        <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 10 }}>
           As it opens (check-in-start.txt)
         </h2>
         <ConversationFrame
@@ -156,7 +156,7 @@ export default function ConversationPreviewPage() {
 
         <div style={{ height: 40 }} />
 
-        <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 10 }}>
           Part-way through, with suggested answers (check-in-phone.txt, a 375px phone)
         </h2>
         <ConversationFrame
@@ -167,7 +167,7 @@ export default function ConversationPreviewPage() {
 
         <div style={{ height: 40 }} />
 
-        <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 10 }}>
           The end card (check-in-end-card.txt)
         </h2>
         <ConversationFrame

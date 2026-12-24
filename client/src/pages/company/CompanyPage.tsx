@@ -12,8 +12,7 @@ import { useTheDesignPass } from '@/lib/the-design-pass'
 import { mayOpenPeople } from '@/lib/who-may-open-people'
 import { ChooseAFile } from '@/components/gw/ChooseAFile'
 import {
-  Page as PageFrame, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, SubHeading, Skeleton, FieldLabel, TextField, TextArea,
-} from '@/components/gw/ui'
+  Page as PageFrame, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, SubHeading, Skeleton, FieldLabel, TextField, TextArea, Placed } from '@/components/gw/ui'
 import { ShowAll } from '@/components/gw/ui/ShowAll'
 import { TheDeskAsPictured } from './TheDeskAsPictured'
 import { Paged } from '@/components/gw/ui/Paged'
@@ -79,7 +78,7 @@ export function CompanyPage() {
             <>
               <div id="documents"><TheDocuments name={name} documents={page.desk?.documents ?? []} mayAdd={page.desk?.mayAdd === true} /></div>
               {toPeople
-                ? <p className="t-body">Everyone who works here, with their phone numbers, is on <Link to="/org/members">People</Link>.</p>
+                ? <Placed as="Who works here"><p className="t-body">Everyone who works here, with their phone numbers, is on <Link to="/org/members">People</Link>.</p></Placed>
                 : <div id="who-works-here"><TheDirectory people={page.desk?.directory ?? []} /></div>}
             </>
           )}

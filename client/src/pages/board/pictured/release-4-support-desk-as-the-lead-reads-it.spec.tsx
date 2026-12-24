@@ -31,7 +31,7 @@ describe('Release 4: the support desk, as its lead reads it', () => {
     draw()
     const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     /* The team today before every ticket, on the first screen, as on Grace's board (boards audit R4-1, 30 October). */
-    const want = ['Where each target stands', 'What needs you in this check-in', 'The team today', 'Every ticket, and what shows it', 'Volume from the helpdesk, causes from the check-ins', 'By queue', 'Who checked in', 'Blockers', 'What keeps coming up']
+    const want = ['Targets', 'Do these first', 'Your team', 'Tickets', 'How many tickets, and why', 'By queue', 'Who checked in', 'Blockers', 'What keeps coming up']
     expect(heads.filter((h) => want.includes(h ?? ''))).toEqual(want)
   })
 
@@ -47,7 +47,7 @@ describe('Release 4: the support desk, as its lead reads it', () => {
     const { container } = draw()
     expect(container.querySelectorAll('.pb-volume-tile').length).toBe(5)
     expect(screen.getByText('Billing bug after a plan change')).toBeTruthy()
-    const needs = screen.getByRole('heading', { name: 'What needs you in this check-in' }).closest('section')!
+    const needs = screen.getByRole('heading', { name: 'Do these first' }).closest('section')!
     expect(needs.textContent).not.toMatch(/Tom: /)
   })
 })

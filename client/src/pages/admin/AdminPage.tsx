@@ -1343,7 +1343,7 @@ export function EverySwitchOf({ org }: { org: Pick<OrgListItem, 'id' | 'name'> }
   )
 }
 
-function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
+export function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const filtered = orgs.filter(o =>
@@ -1372,8 +1372,8 @@ function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
                 {org.isInternal && <span style={{ fontSize: 10, fontWeight: 700, marginLeft: 6, padding: '1px 6px', borderRadius: 20, background: 'var(--gw-bg)', color: 'var(--gw-muted)', border: '1px solid var(--gw-border)' }}>ours - not counted</span>}
               </button>
               <div style={{ fontSize: 11, color: 'var(--gw-muted)' }}>
-                {org.groundCount} check-in{org.groundCount !== 1 ? 's' : ''} · {org.userCount} user{org.userCount !== 1 ? 's' : ''}
-                {org.lastActivity ? ` · last active ${timeAgo(org.lastActivity)}` : ' · no activity yet'}
+                {`It has ${org.groundCount} check-in${org.groundCount !== 1 ? 's' : ''} and ${org.userCount} ${org.userCount !== 1 ? 'people' : 'person'}. `}
+                {org.lastActivity ? `It was last active ${timeAgo(org.lastActivity)}.` : 'Nothing has happened in it yet.'}
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>

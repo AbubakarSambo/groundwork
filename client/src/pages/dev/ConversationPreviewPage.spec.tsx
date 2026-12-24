@@ -66,11 +66,11 @@ describe('the conversation preview page calls nothing', () => {
 
     // The end card: its parts and both buttons. The light prototype's s68 renames the first part "What goes in
     // your record" and folds the other two behind one line, without their numbers (sales-first.md, section 5).
-    expect(screen.getByText('What goes in your record')).toBeTruthy()
+    expect(screen.getByText('Here’s what I wrote down. Is it right?')).toBeTruthy()
     /* Changed 15 November 2026 (Hafsah): the fold "Why answering matters, and what happens next" is gone from the end card. */
     expect(screen.queryByText(/Why answering matters/)).toBeNull()
     expect(screen.getByText('What happens next')).toBeTruthy()
-    expect(screen.getByText('That’s right, finish')).toBeTruthy()
+    expect(screen.getByText('Yes, that’s right')).toBeTruthy()
     /* Changed in F5: "That’s not right" on each line in place of "Change something". */
     expect(screen.getAllByText('That’s not right').length).toBeGreaterThan(0)
     expect(screen.queryByText('Change something')).toBeNull()

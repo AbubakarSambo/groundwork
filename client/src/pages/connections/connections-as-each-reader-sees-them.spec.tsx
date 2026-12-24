@@ -316,7 +316,7 @@ describe('Grace, an admin, reads Connections', () => {
   })
 
   /*
-   * LOCAL TEST OF STAGING, 15 OCTOBER: IN THE FREE MONTH THE ADD-ON SWITCH IS OFF AND WHATSAPP IS ON. Drop Access read
+   * LOCAL TEST OF STAGING, 15 OCTOBER: IN THE FREE MONTH THE ADD-ON SWITCH IS OFF AND WHATSAPP IS ON. Baridi Appliances read
    * "Your organisation has not turned on WhatsApp" here and "WhatsApp is on for your organisation during its free month"
    * on Plan and billing, and the opening message did go. Both read the server's one fact now.
    */
@@ -367,7 +367,7 @@ describe('Grace, an admin, reads Connections', () => {
     expect(within(wa).getByText('Switched off')).toBeTruthy()
   })
 
-  it('a row switched on but never finished reads "Not finished", says Groundwork’s number is in use, and where a team member’s number goes (Drop Access, 21 October)', async () => {
+  it('a row switched on but never finished reads "Not finished", says Groundwork’s number is in use, and where a team member’s number goes (Baridi Appliances, 21 October)', async () => {
     const says = "Your organisation's own WhatsApp number is not finished, so Groundwork writes to your people from Groundwork's own WhatsApp number until it is."
     serve({ connection: { ...CONNECTED, displayNumber: '0712 345 678', webhookProvenAt: null, lastInboundAt: null, lastOutboundAt: null, inUse: false, notInUseSays: says } })
     open(GRACE)
@@ -377,7 +377,7 @@ describe('Grace, an admin, reads Connections', () => {
     expect(within(wa).getByText(says)).toBeTruthy()
     expect(wa.textContent).toContain("This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup.")
     expect(wa.textContent).not.toContain('Your people check in by replying to 0712 345 678')
-    expect(within(wa).getByRole('link', { name: 'People and setup' }).getAttribute('href')).toBe('/grounds')
+    expect(within(wa).getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/grounds')
   })
 
   it('"Your numbers", with only the rows something real stands behind', async () => {
@@ -592,10 +592,10 @@ describe('Grace, an admin, connects WhatsApp step by step', () => {
        because Groundwork's own number already works for everyone without any of this. */
     expect(screen.getByRole('heading', { name: 'Use your organisation’s own WhatsApp number' })).toBeTruthy()
     expect(screen.getByText('This is optional and advanced. Groundwork’s own number already works for everyone, without any of this. Most of it happens in Meta’s settings. You can stop at any step, and what you have entered is kept.')).toBeTruthy()
-    /* Five, not the prototype's three (Drop Access, 21 October): a connection is saved only with every key. */
+    /* Five, not the prototype's three (Baridi Appliances, 21 October): a connection is saved only with every key. */
     await screen.findByText('Paste five things from Meta')
     expect(screen.getByText((_t, el) => el?.tagName === 'P' && el.textContent === "This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup.")).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'People and setup' }).getAttribute('href')).toBe('/grounds')
+    expect(screen.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/grounds')
     for (const [label, hint] of [
       ['Phone number ID', 'You find it in Meta, under WhatsApp, then API Setup.'],
       ['Access token', 'Use a permanent token from a system user, not the one that lasts 24 hours. You find it in Meta, under Business Settings, then System users.'],
@@ -660,7 +660,7 @@ describe('Grace, an admin, connects WhatsApp step by step', () => {
     fireEvent.click(connect)
     await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent === why)).toBe(true))
     const alert = screen.getAllByRole('alert').find((a) => a.textContent === why)!
-    expect(within(alert).getByRole('link', { name: 'People and setup' }).getAttribute('href')).toBe('/grounds')
+    expect(within(alert).getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/grounds')
   })
 
   it('once saved, step 3 shows the address and token to copy, and waits for Meta', async () => {

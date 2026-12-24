@@ -20,7 +20,7 @@ describe('the Asset loans, cohort 3 example board', () => {
       'Asset loans, cohort 3', 'What needs you', 'Where the cohort stands', 'Every trader, and what shows it',
       'One person, a place, or the model?', 'Support given, and whether it helped', 'Where this is heading',
     ])
-    expect(screen.getByRole('tab', { name: 'References and resources' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy()
     expect(screen.queryByText('Context')).toBeNull()
     noFolds(container)
   })

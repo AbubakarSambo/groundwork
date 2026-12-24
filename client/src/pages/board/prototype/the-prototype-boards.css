@@ -213,8 +213,8 @@ html.design-pass .gw-proto h1,html.design-pass .gw-proto h2,html.design-pass .gw
 html.design-pass .gw-proto a{color:var(--act)}
 html.design-pass .gw-proto svg{max-width:100%}
 html.design-pass .gw-proto .t-title{font-family:var(--name);font-size:clamp(24px,3vw,30px);line-height:1.18;font-weight:500}
-html.design-pass .gw-proto .t-h2{font-size:21px;line-height:1.25;font-weight:700}
-html.design-pass .gw-proto .t-h3{font-size:18px;line-height:1.3;font-weight:700}
+html.design-pass .gw-proto .t-h2{font-size:21px;line-height:1.25;font-weight: 600}
+html.design-pass .gw-proto .t-h3{font-size:18px;line-height:1.3;font-weight: 600}
 html.design-pass .gw-proto .t-small{font-size:14.5px;line-height:1.45}
 html.design-pass .gw-proto .t-tiny{font-size:13px;line-height:1.4}
 html.design-pass .gw-proto .mut{color:var(--muted)}
@@ -237,14 +237,14 @@ html.design-pass .gw-proto .sp.att{background:var(--att)}
 html.design-pass .gw-proto .sp.act{background:var(--act)}
 html.design-pass .gw-proto .sp.con{background:var(--con)}
 html.design-pass .gw-proto .sp.ink{background:var(--ink)}
-html.design-pass .gw-proto .item .h{font-size:17px;font-weight:700;line-height:1.3}
+html.design-pass .gw-proto .item .h{font-size:17px;font-weight: 600;line-height:1.3}
 html.design-pass .gw-proto .item .s{font-size:15px;color:var(--muted);margin-top:2px}
 @media (max-width:640px){
 html.design-pass .gw-proto .item{grid-template-columns:4px minmax(0,1fr)}
 html.design-pass .gw-proto .item>.btn{grid-column:2}
 }
 html.design-pass .gw-proto .row{display:grid;gap:18px;padding:14px 0;border-top:1px solid var(--rule);align-items:center}
-html.design-pass .gw-proto .btn{min-height:44px;padding:0 18px;border-radius:8px;border:0;font:inherit;font-size:16px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;text-decoration:none;color:inherit}
+html.design-pass .gw-proto .btn{min-height:44px;padding:0 18px;border-radius:8px;border:0;font:inherit;font-size:16px;font-weight: 600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;text-decoration:none;color:inherit}
 html.design-pass .gw-proto .btn.pri{background:var(--ink);color:var(--on-ink)}
 html.design-pass .gw-proto .btn.sec{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--rule2)}
 html.design-pass .gw-proto .btn.quiet{background:transparent;color:var(--act);padding:0 8px}
@@ -266,7 +266,7 @@ html.design-pass .gw-proto .g3,html.design-pass .gw-proto .g4{grid-template-colu
 @media (max-width:640px){
 html.design-pass .gw-proto .g2,html.design-pass .gw-proto .g3,html.design-pass .gw-proto .g4{grid-template-columns:1fr}
 }
-html.design-pass .gw-proto .tag{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:13px;font-size:13.5px;font-weight:700;white-space:nowrap}
+html.design-pass .gw-proto .tag{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:13px;font-size:13.5px;font-weight: 600;white-space:nowrap}
 html.design-pass .gw-proto .tag.rec{background:var(--rec-soft);color:var(--rec)}
 html.design-pass .gw-proto .tag.att{background:var(--att-soft);color:var(--att)}
 html.design-pass .gw-proto .tag.act{background:var(--act-soft);color:var(--act)}
@@ -275,11 +275,11 @@ html.design-pass .gw-proto .tag.plain{background:var(--chat);color:var(--ink)}
 html.design-pass .gw-proto .crumb{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 html.design-pass .gw-proto .tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin-top:18px;overflow-x:auto}
 html.design-pass .gw-proto .tab{min-height:46px;padding:0 14px;display:inline-flex;align-items:center;font-size:16px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
-html.design-pass .gw-proto .tab.on{color:var(--ink);font-weight:700;border-bottom-color:var(--ink)}
+html.design-pass .gw-proto .tab.on{color:var(--ink);font-weight: 600;border-bottom-color:var(--ink)}
 html.design-pass .gw-proto .input{min-height:48px;border-radius:10px;border:1.5px solid var(--rule2);background:var(--surface);padding:0 16px;font:inherit;font-size:16px;color:var(--ink);width:100%;min-width:0}
 html.design-pass .gw-proto .seg{display:flex;gap:6px;flex-wrap:wrap}
 html.design-pass .gw-proto .seg button{min-height:40px;padding:0 14px;border-radius:8px;border:0;box-shadow:inset 0 0 0 1.5px var(--rule2);background:var(--surface);font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
-html.design-pass .gw-proto .seg button.on{background:var(--ink);color:var(--on-ink);box-shadow:none;font-weight:700}
+html.design-pass .gw-proto .seg button.on{background:var(--ink);color:var(--on-ink);box-shadow:none;font-weight: 600}
 html.design-pass .gw-proto .note{font-size:13.5px;color:var(--muted)}
 html.design-pass .gw-proto .scroll-x{overflow-x:auto}
 html.design-pass .gw-proto .gridrow{display:grid;column-gap:2px;align-items:center;padding:9px 16px;border-top:1px solid var(--rule);min-width:max-content;width:100%;background:transparent;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit;text-align:left;cursor:pointer}

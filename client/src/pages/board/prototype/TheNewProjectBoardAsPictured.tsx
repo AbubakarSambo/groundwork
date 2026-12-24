@@ -10,6 +10,9 @@
  * Every slot is the board the server served this reader. The prototype's tasks are this check-in's own records, named as the server
  * names what they hold ("incidents" for distribution operations, "tasks" for an engineering release).
  */
+import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
+import { HowItsGoing } from '../new/HowItsGoing'
+import { onlySaid, WhatPeopleRaised } from '../new/WhatPeopleRaised'
 import { Section, EdgeList, EdgeRow, Tag, Button } from '@/components/gw/ui'
 import { useWhatNeedsYou, isoDay, aShortDay, WhereThisIsHeading } from '../pictured/ThePicturedSalesBoard'
 import { WhatNeedsYou, WhereEachTargetStands, EveryRecordAndWhatShowsIt, TheTeamToday, WhoCheckedIn, Blockers, WhatKeepsComingUp } from './the-board-sections'
@@ -27,11 +30,13 @@ export interface TheNewProjectBoardAsPicturedProps {
 
 export function TheNewProjectBoardAsPictured(p: TheNewProjectBoardAsPicturedProps) {
   const { b, groundId } = p
-  const today = isoDay(new Date())
+  const today = isoDay(theServersNow())
   const records = ((b.workRecords ?? []) as Any[]).find((s) => s.state === 'filled' && (s.rows ?? []).length) ?? null
   const rows: Any[] = records?.rows ?? []
   const many: string = records?.holds ?? 'tasks' /* the prototype's own word where the server names none */
   const one = many.replace(/s$/, '')
+  /* A project's problems, said in a check-in and nothing more, are read as who said what (24 December). */
+  const raisedOnly = many === 'incidents' && onlySaid(rows)
   const needs = useWhatNeedsYou({ b, groundId, deals: null, sessionRows: p.sessionRows })
   const blockers: Any[] = (b.blockers ?? []).filter((x: Any) => x.state !== 'cleared')
   const [firstReport, secondReport] = p.sessionRows
@@ -41,25 +46,26 @@ export function TheNewProjectBoardAsPictured(p: TheNewProjectBoardAsPicturedProp
   return (
     <>
       <div className="ds-grid ds-grid-2">
-        <div className="ds-pair">
-          {headline?.question && <p className="ds-text-secondary">{headline.question}</p>}
-          {/* With nothing on record, "Every task, and what shows it" says so once, below. */}
-          {(headline?.answer || rows.length > 0) && <p className="ds-text-title">{headline?.answer ?? `${rows.length} ${rows.length === 1 ? one : many} on record so far.`}</p>}
-          {!headline && b.objectivesPrompt && <p className="ds-text-secondary">{b.objectivesPrompt}</p>}
-        </div>
+        {headline ? (
+          <div className="ds-pair">
+            {headline.question && <p className="ds-text-secondary">{headline.question}</p>}
+            {headline.answer && <p className="ds-text-title">{headline.answer}</p>}
+          </div>
+        ) : <HowItsGoing b={b} today={today} needsYou={needs.length} raised={raisedOnly ? `${rows.length === 1 ? 'One person raised a problem' : `People raised ${rows.length} problems`}. They’re under Work.` : null} />}
         <WhereEachTargetStands b={b} />
       </div>
       <WhatNeedsYou b={b} needs={needs} lead renderActions={p.renderActions} />
-      <EveryRecordAndWhatShowsIt b={b} groundId={groundId} rows={rows} one={one} many={many} owner="Owner" said="Their own word" navigate={p.navigate} />
+      {raisedOnly ? <Section heading="Every problem people raised"><WhatPeopleRaised rows={rows} me={b.myParticipantId ?? null} today={today} groundId={groundId} /></Section> : <EveryRecordAndWhatShowsIt b={b} groundId={groundId} rows={rows} one={one} many={many} owner="Owner" said="Their own word" navigate={p.navigate} />}
       <TheTeamToday b={b} groundId={groundId} lead today={today} />
-      <WhoCheckedIn b={b} />
+      {/* Already under each name in Your team. */}
+      {!(b.eachPersonToday ?? []).length && <WhoCheckedIn b={b} />}
       <Blockers b={b} blockers={blockers} />
       <WhatKeepsComingUp b={b} />
       {firstReport && (
-        <Section heading="Reports" note="Every session has two: each person’s own, and the team’s once you share it." action={<Button kind="quiet" to={`/grounds/${groundId}?tab=report`}>{sessions > 1 ? `All ${sessions} sessions` : 'Every session'}</Button>}>
+        <Section heading="Reports" note="Every check-in has two: each person’s own, and the team’s once you share it." action={<Button kind="quiet" to={`/grounds/${groundId}?tab=report`}>{sessions > 1 ? `All ${sessions} check-ins` : 'Every check-in'}</Button>}>
           <EdgeList label="Reports">
             {[firstReport, secondReport].filter(Boolean).map((r: Any) => (
-              <EdgeRow key={r.sessionNumber} title={r.opened ? `${aShortDay(r.opened)}, session ${r.sessionNumber}` : `Session ${r.sessionNumber}`}
+              <EdgeRow key={r.sessionNumber} title={r.opened ? `${aShortDay(r.opened)}, check-in ${r.sessionNumber}` : `Check-in ${r.sessionNumber}`}
                 detail={`${r.answered} of ${r.total} checked in.`}
                 actions={<>
                   <Tag tone={r.shared ? 'proven' : 'attention'}>{r.shared ? 'Shared' : 'Not shared'}</Tag>

@@ -66,13 +66,13 @@ describe('the sales board ported from the prototype, as Wairimu reads it', { tim
 
   it('with the switch off, none of the port is drawn', async () => {
     const { container } = renderIt(false)
-    await screen.findByRole('heading', { name: 'The team today' }, { timeout: 30000 })
+    await screen.findByRole('heading', { name: 'Your team' }, { timeout: 30000 })
     expect(container.querySelector('.gw-proto')).toBeNull()
   })
 
   it('with it on, she reads board-as-lead.txt\'s parts in its order, in its words', async () => {
     const { container } = renderIt(true)
-    await screen.findByRole('heading', { name: 'The team today' }, { timeout: 30000 })
+    await screen.findByRole('heading', { name: 'Your team' }, { timeout: 30000 })
     /* 23 November (journey 3): only the deal grid keeps the prototype's own markup; the rest is the design system's blocks. */
     expect(container.querySelector('.gw-proto .dealrow')).not.toBeNull()
     const text = container.textContent ?? ''
@@ -81,9 +81,9 @@ describe('the sales board ported from the prototype, as Wairimu reads it', { tim
     expect(text).toContain('Every Friday. Check-in 2 of 12. Runs until 28 January.')
     /* "Last updated on …" alone (journey 3): the sentence after it explains how the board works (design guide, rule 6; issue 40). */
     expect(text).not.toContain('The board only changes when something new comes in')
-    const order = ['Will we reach 40 new shops a week by 28 January 2027?', 'What needs you in this check-in', 'Every deal, day by day', 'The team today', 'Blockers',
-      'Reported vs criteria met, stage by stage', 'Who checked in', 'Over time', 'Reports', 'Every session',
-      'Open issues', 'Where this is heading']
+    const order = ['Will we reach 40 new shops a week by 28 January 2027?', 'Do these first', 'Deals', 'Your team', 'Blockers',
+      'Reported vs criteria met, stage by stage', 'Who checked in', 'Over time', 'Reports', 'Every check-in',
+      'Open issues', 'What should you do next?']
     /* "Help nobody mentioned" with nothing found is not drawn (journey 3, rule 10: an empty section is one line and an action, or nothing). */
     expect(text).not.toContain('Help nobody mentioned')
     /* The same for "What keeps coming up" while nothing has come up three check-ins running (this fixture has no pattern). */
@@ -115,8 +115,8 @@ describe('the sales board ported from the prototype, as Wairimu reads it', { tim
 
   it('the deals are grouped as the prototype groups them, each group with its reason', async () => {
     const { container } = renderIt(true)
-    await screen.findByRole('heading', { name: 'The team today' }, { timeout: 30000 })
-    const deals = section(container, 'Every deal, day by day').textContent ?? ''
+    await screen.findByRole('heading', { name: 'Your team' }, { timeout: 30000 })
+    const deals = section(container, 'Deals').textContent ?? ''
     expect(at(deals, 'Possible')).toBeLessThan(at(deals, 'quickmart'))
     expect(deals).toContain('Moving, but missing a criterion or recent contact')
     expect(at(deals, 'quickmart')).toBeLessThan(at(deals, 'Said to be won, not shown yet'))
@@ -128,9 +128,9 @@ describe('the sales board ported from the prototype, as Wairimu reads it', { tim
 
   it('the team and who checked in name the same people, the lead in neither, and each tag is about the work', async () => {
     const { container } = renderIt(true)
-    await screen.findByRole('heading', { name: 'The team today' }, { timeout: 30000 })
+    await screen.findByRole('heading', { name: 'Your team' }, { timeout: 30000 })
     /* 23 November (journey 3): both are the design system's tables, one row each, the person's name as the row's own heading. */
-    const team = [...section(container, 'The team today').querySelectorAll('th.ds-table-rowhead')].map((x) => x.textContent)
+    const team = [...section(container, 'Your team').querySelectorAll('th.ds-table-rowhead')].map((x) => x.textContent)
     const checkedIn = [...section(container, 'Who checked in').querySelectorAll('th.ds-table-rowhead')].map((x) => x.textContent)
     expect(team.length).toBe(5)
     expect([...checkedIn].sort()).toEqual([...team].sort())
@@ -143,12 +143,12 @@ describe('the sales board ported from the prototype, as Wairimu reads it', { tim
      "4 of 5" (release test, bug 42). Each row now reads the count the server serves for its session, as every other page does. */
   it('every report row reads the served count for its session, and two sessions on one day are told apart', async () => {
     const { container } = renderIt(true)
-    await screen.findByRole('heading', { name: 'The team today' }, { timeout: 30000 })
+    await screen.findByRole('heading', { name: 'Your team' }, { timeout: 30000 })
     const reports = section(container, 'Reports').textContent ?? ''
     const served = (n: number) => (board as any).theCount.bySession[String(n)]
     for (const n of [3, 4]) expect(reports).toContain(`${served(n).answered.length} of ${served(n).onTheCheckIn.length} checked in.`)
     /* One way to every session, "Every session", the section's action (journey 3: "All N sessions" beside it went to the same place). */
-    expect(reports).toContain('Every session')
+    expect(reports).toContain('Every check-in')
     expect(reports).toMatch(/session 4/)
     expect(reports).toMatch(/session 3/)
     expect(reports).not.toContain('check-ins')

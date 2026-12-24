@@ -123,7 +123,7 @@ it('Wairimu reads, before anybody has checked in, the check-inâ€™s header with â
   expect(screen.getByText('2 people. Every Monday.')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Your check-in' }).getAttribute('href')).toBe('/grounds/g1')
   /* The third tab is "References and resources" for everybody since Release 1B's switch went (eb43a349d). */
-  for (const tab of ['Board', 'Check-in', 'References and resources', 'My work', 'People and setup']) expect(screen.getByText(tab)).toBeTruthy()
+  for (const tab of ['Board', 'Check-in', 'Files', 'My work', 'People']) expect(screen.getByText(tab)).toBeTruthy()
 })
 
 /* salesorg-team-report.jpg: a sales organisation of more than ten people reads "What each person said"; one sales team, "What each person did". */

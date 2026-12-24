@@ -64,7 +64,7 @@ export function OutcomeFeedback({ groundId }: { groundId: string }) {
       )}
 
       {/* Plain: no label above it and no privacy line under it (audit of the check-in pages, 15 November 2026, row 25). Who sees the answer is the backend's rule. */}
-      <p className="gwui-fs-13 gwui-mb-10" style={{ fontWeight: 700 }}>Did this feel fair?</p>
+      <p className="gwui-fs-13 gwui-mb-10" style={{ fontWeight: 600 }}>Did this feel fair?</p>
 
       <textarea
         value={note}
@@ -81,7 +81,7 @@ export function OutcomeFeedback({ groundId }: { groundId: string }) {
           disabled={submit.isPending}
           onClick={() => submit.mutate(true)}
           className="gwui-rule-green-soft gwui-fs-13 gwui-ink-green gwui-pt-8 gwui-pb-8 gwui-pl-16 gwui-pr-16"
-          style={{ fontWeight: 700, background: 'var(--gw-green-bg)', borderRadius: 8, cursor: submit.isPending ? 'wait' : 'pointer', fontFamily: 'inherit' }}
+          style={{ fontWeight: 600, background: 'var(--gw-green-bg)', borderRadius: 8, cursor: submit.isPending ? 'wait' : 'pointer', fontFamily: 'inherit' }}
         >
           {submit.isPending && submit.variables === true ? 'Saving…' : 'It felt fair'}
         </button>
@@ -89,7 +89,7 @@ export function OutcomeFeedback({ groundId }: { groundId: string }) {
           disabled={submit.isPending}
           onClick={() => submit.mutate(false)}
           className="gwui-rule-amber-soft gwui-fs-13 gwui-ink-amber gwui-pt-8 gwui-pb-8 gwui-pl-16 gwui-pr-16"
-          style={{ fontWeight: 700, background: 'var(--gw-amber-bg)', borderRadius: 8, cursor: submit.isPending ? 'wait' : 'pointer', fontFamily: 'inherit' }}
+          style={{ fontWeight: 600, background: 'var(--gw-amber-bg)', borderRadius: 8, cursor: submit.isPending ? 'wait' : 'pointer', fontFamily: 'inherit' }}
         >
           {submit.isPending && submit.variables === false ? 'Saving…' : 'It did not'}
         </button>

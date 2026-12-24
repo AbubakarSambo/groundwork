@@ -64,9 +64,9 @@ describe('between check-ins', () => {
     expect(screen.getByText('Anything I can help with in the meantime?')).toBeTruthy()
   })
 
-  it('offers the four chips, stacked, "Add a note for next time" (the next session may not be tomorrow\'s)', () => {
+  it('offers the four chips, stacked, "Leave a note for next time" (the next session may not be tomorrow\'s)', () => {
     mount()
-    for (const label of ['What am I missing?', 'Review my goals', 'What did I say I’d do?', 'Add a note for next time']) {
+    for (const label of ['What am I missing?', 'Review my goals', 'What did I say I’d do?', 'Leave a note for next time']) {
       expect(screen.getByRole('button', { name: label })).toBeTruthy()
     }
     expect(screen.queryByRole('button', { name: 'Add a note for tomorrow' })).toBeNull()
@@ -108,9 +108,9 @@ describe('between check-ins', () => {
     expect(screen.getByText('No check-in open right now')).toBeTruthy()
   })
 
-  it('"Add a note for next time" opens the private note box, not a question', async () => {
+  it('"Leave a note for next time" opens the private note box, not a question', async () => {
     mount()
-    await userEvent.click(screen.getByRole('button', { name: 'Add a note for next time' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Leave a note for next time' }))
     expect(askApi.ask).not.toHaveBeenCalled()
     expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy()
   })
@@ -119,20 +119,20 @@ describe('between check-ins', () => {
      rule (api/src/modules/conversation/a-note-is-not-the-record.spec.ts), the same whether or not the screen says it. */
   it('the note box, once opened, carries no privacy note on the screen', async () => {
     mount()
-    await userEvent.click(screen.getByRole('button', { name: 'Add a note for next time' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Leave a note for next time' }))
     await screen.findByRole('button', { name: 'Save' })
     expect(screen.queryByText(/Notes are yours alone/)).toBeNull()
   })
 
   /*
-   * RE-REVIEW BUG: "Add a note for next time" opened a SECOND box (GroundChat's own note
+   * RE-REVIEW BUG: "Leave a note for next time" opened a SECOND box (GroundChat's own note
    * composer) above the card's own footer composer, so "Ask, or add a note" and the note's own
    * textarea were both on screen at once. There is only one composer now: the chip switches it
    * into note mode.
    */
   it('does not show a second box - the one composer switches into note mode', async () => {
     mount()
-    await userEvent.click(screen.getByRole('button', { name: 'Add a note for next time' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Leave a note for next time' }))
     /* Only one textbox on the whole card, and it is the note one - not two. */
     expect(await screen.findAllByRole('textbox')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy()
@@ -142,13 +142,14 @@ describe('between check-ins', () => {
   it('saving a note calls the private note endpoint, not Ask Groundwork, and returns to ask mode', async () => {
     const { groundsApi } = await import('@/api/grounds')
     mount()
-    await userEvent.click(screen.getByRole('button', { name: 'Add a note for next time' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Leave a note for next time' }))
     const field = screen.getByPlaceholderText('Write anything you want me to remember')
     await userEvent.type(field, 'Ask about the Westgate visit')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(groundsApi.addMyNote).toHaveBeenCalledWith('g1', 'Ask about the Westgate visit')
     expect(askApi.ask).not.toHaveBeenCalled()
-    expect(await screen.findByPlaceholderText('Write anything you want me to remember')).toBeTruthy()
+    /* Saved, the box goes again: one chat, not two (23 December). */
+    await waitFor(() => expect(screen.queryByPlaceholderText('Write anything you want me to remember')).toBeNull())
   })
 
   it('"Change how often this runs" is reachable directly, under the card - not only from inside the note box', async () => {
@@ -165,19 +166,17 @@ describe('between check-ins', () => {
     expect(screen.queryByRole('button', { name: 'Change how often this runs' })).toBeNull()
   })
 
-  it('the composer says the one thing every box of this kind says', () => {
+  it('the box is not there until a note is asked for, and says the one thing every box of this kind says', async () => {
     mount()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Leave a note for next time' }))
     expect(screen.getByPlaceholderText('Write anything you want me to remember')).toBeTruthy()
   })
 
-  it('typing into the composer and sending asks Ask Groundwork, and the answer arrives as a bubble', async () => {
-    ;(askApi.ask as any).mockResolvedValue({ blocks: [{ type: 'text', body: 'Sure - here is what I have.' }], composedBy: 'model', lane: 'test' })
+  it('any other question goes to Chat, the one place to ask', async () => {
     mount()
-    const field = screen.getByPlaceholderText('Write anything you want me to remember')
-    await userEvent.type(field, 'How is Green Mart looking?')
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(askApi.ask).toHaveBeenCalledWith('How is Green Mart looking?', 'g1')
-    expect(await screen.findByText('Sure - here is what I have.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ask something else' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
   })
 
   /*
@@ -196,9 +195,7 @@ describe('between check-ins', () => {
       composedBy: 'model', lane: 'test',
     })
     mount()
-    const field = screen.getByPlaceholderText('Write anything you want me to remember')
-    await userEvent.type(field, 'I need leave from Monday to Friday next week.')
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('button', { name: 'What am I missing?' }))
     await screen.findByText('Shall I send it to Daniel to approve?')
     expect(screen.getAllByText('That is 5 working days, Monday 12 to Friday 16 October.')).toHaveLength(1)
   })

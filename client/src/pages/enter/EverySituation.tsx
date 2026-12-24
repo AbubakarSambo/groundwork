@@ -95,7 +95,7 @@ export function EverySituation({
 
         {THE_GROUPS_IN_ORDER.map((group) => (
           <section key={group.key} style={{ marginBottom: 22 }} aria-label={group.heading}>
-            <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--gw-text)', margin: '0 0 10px' }}>{group.heading}</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--gw-text)', margin: '0 0 10px' }}>{group.heading}</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
               {cardsUnder(group.key, alsoOffered).map((card) => {
                 const chosen = picked?.cardKey === card.cardKey
@@ -107,7 +107,7 @@ export function EverySituation({
                     aria-pressed={chosen}
                     onClick={() => (card.scenario === 'OPEN_READ' ? onDescribe() : setPicked(card))}
                   >
-                    <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 4 }}>{sentenceCase(card.label)}</span>
+                    <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 4 }}>{sentenceCase(card.label)}</span>
                     <span style={{ display: 'block', fontSize: 13, color: 'var(--gw-sub)', lineHeight: '19px' }}>{theOneLine(card)}</span>
                   </button>
                 )
@@ -118,7 +118,7 @@ export function EverySituation({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'white', border: '1px solid var(--gw-border)', borderRadius: 10, padding: '14px 18px' }}>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--gw-text)' }}>{EVERY_SITUATION.somethingElse}</div>
+            <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--gw-text)' }}>{EVERY_SITUATION.somethingElse}</div>
             <div style={{ fontSize: 14, color: 'var(--gw-sub)' }}>{EVERY_SITUATION.somethingElseHelp}</div>
           </div>
           <button type="button" className="gw-btn-sec" onClick={onDescribe}>{EVERY_SITUATION.describeIt}</button>
@@ -129,7 +129,7 @@ export function EverySituation({
       {picked && (
         <aside ref={panel} aria-label={EVERY_SITUATION.youPicked} style={{ flex: '0 1 320px', background: 'white', border: '1px solid var(--gw-text)', borderRadius: 10, padding: 20, position: 'sticky', top: 16 }}>
           <div style={{ fontSize: 12, color: 'var(--gw-sub)', marginBottom: 6 }}>{EVERY_SITUATION.youPicked}</div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 8 }}>{sentenceCase(picked.label)}</div>
+          <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 8 }}>{sentenceCase(picked.label)}</div>
           <p style={{ fontSize: 14, color: 'var(--gw-text)', lineHeight: 1.5, margin: '0 0 12px' }}>{theOneLine(picked)}</p>
           {HOW_IT_WORKS[picked.cardKey] && (
             <p style={{ fontSize: 14, color: 'var(--gw-text)', lineHeight: 1.5, margin: '0 0 12px' }}>{HOW_IT_WORKS[picked.cardKey]}</p>

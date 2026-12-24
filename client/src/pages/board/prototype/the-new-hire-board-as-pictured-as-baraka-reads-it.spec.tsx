@@ -64,7 +64,7 @@ describe('a new hire\'s first ninety days ported from the prototype, as Baraka r
     /* Changed 24 November 2026: the line is the board frame's, as on every board since journey 3: the lead is "you", and "Check-in", not "Session". */
     expect(text).toContain('Imani Hassan and you. Every other Friday. Check-in 2 of 6. Runs until 21 January.')
     const order = ['What was agreed at the start', 'Change since last check-in', 'The 90 days, in three steps', 'After 30 days: is Imani Hassan settled in?',
-      'Imani’s history', 'Where you both see it differently', 'Every session', 'Where this is heading', 'Keep on', 'Extend settling-in', 'Change the role', 'Part ways']
+      'Imani’s history', 'Where you both see it differently', 'Every check-in', 'What should you do next?', 'Keep on', 'Extend settling-in', 'Change the role', 'Part ways']
     for (let i = 1; i < order.length; i++) expect(at(text, order[i - 1]), `${order[i - 1]} before ${order[i]}`).toBeLessThan(at(text, order[i]))
     expect(text).toContain('Nothing was agreed at the start yet.')
     expect(text).toContain('You and Imani have not seen anything differently yet.')

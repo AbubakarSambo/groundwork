@@ -44,7 +44,7 @@ describe('reading a figure the way it was said', () => {
 describe('every group, and what shows it', () => {
   it('has a row for each group with its size beside its name, its county under the officer, and women and who came as said', () => {
     wrap(<EveryTicketAndWhatShowsIt section={section} kindOfWork="trader training programme" groundId="g-1" me={null} />)
-    expect(screen.getByRole('heading', { name: 'Every trader, and what shows it' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Traders' })).toBeTruthy()
     const table = screen.getByRole('table')
     expect(within(table).getAllByRole('row')).toHaveLength(4)
     const first = within(table).getAllByRole('row')[1].textContent ?? ''

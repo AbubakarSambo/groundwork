@@ -89,8 +89,8 @@ describe('the lead’s silent auto-open does not pull her away once she has move
     expect(opts.shouldNavigate()).toBe(true)
 
     /* She clicks over to another tab before the probe answers. */
-    fireEvent.click(await screen.findByRole('tab', { name: 'People and setup' }))
-    await screen.findByRole('tab', { name: 'People and setup', selected: true })
+    fireEvent.click(await screen.findByRole('tab', { name: 'People' }))
+    await screen.findByRole('tab', { name: 'People', selected: true })
 
     /* The SAME guard, read again now that she has moved on, says no. */
     expect(opts.shouldNavigate()).toBe(false)

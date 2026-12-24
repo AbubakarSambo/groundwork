@@ -131,7 +131,7 @@ export default function EndingPage() {
         &larr; Back to the board
       </Link>
       {ground?.label && (
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '12px 0 16px' }}>{ground.label}</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 600, margin: '12px 0 16px' }}>{ground.label}</h1>
       )}
       {theEndOfTheMonth && (
         <div style={{ marginBottom: 24 }}>

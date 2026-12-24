@@ -75,7 +75,7 @@ describe('Tabs', () => {
     layOutRow(row, tabs, FIVE_WIDTHS, 390)
 
     expect(scrollTo).toHaveBeenCalled()
-    const activeTab = screen.getByRole('tab', { name: 'People and setup' })
+    const activeTab = screen.getByRole('tab', { name: 'People' })
     expect(activeTab.getAttribute('aria-selected')).toBe('true')
   })
 

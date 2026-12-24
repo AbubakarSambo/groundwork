@@ -1,3 +1,4 @@
+import { keepTheNumberForWhenTheySignIn } from '@/lib/a-number-given-before-signing-in'
 import { useState, useEffect } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -157,6 +158,7 @@ export function AuthPage() {
   // workspace", derived from the address, and nobody was ever asked. W10-2.
   const [firstName, setFirstName] = useState('')
   const [orgName, setOrgName] = useState('')
+  const [phone, setPhone] = useState('')
   /*
    * AN EMAIL LINK, OR A PASSWORD, AT SIGN-UP (U.2, Hafsah's decision of 26 September). The link is
    * the default, as it has always been; choosing a password shows the two boxes and the rules.
@@ -545,6 +547,7 @@ export function AuthPage() {
       setError('')
       const wrong = whatIsWrongWithTheAddress(email)
       if (wrong) { setError(wrong); return }
+      keepTheNumberForWhenTheySignIn(email, phone)
       if (signInBy === 'password' && !meetsTodaysPasswordRules(newPassword, newConfirm, email)) {
         setError(newPassword !== newConfirm && meetsTodaysPasswordRules(newPassword, undefined, email)
           ? 'The two passwords are not the same. Type the same password in both boxes.'
@@ -578,6 +581,9 @@ export function AuthPage() {
             <AuthField id="signup-name" label="Your name" value={firstName} onChange={v => { setFirstName(v); clearNotices() }} autoFocus />
             {/* "Email", not "Work email": Hafsah's decision of 26 September. Nothing requires a company address. */}
             <AuthField id="signup-email" label="Email" type="email" autoComplete="email" value={email} onChange={v => { setEmail(v); clearNotices() }} />
+            {/* Kept in this browser and saved to them the moment they sign in, as the join pages do (24 December). */}
+            <AuthField id="signup-phone" label="Phone number" type={"tel" as "text"} autoComplete="tel" value={phone} onChange={v => { setPhone(v); clearNotices() }} />
+            <p className="gwui-field-help">With your country code, like +254 712 345 678. We’ll use it for your check-ins.</p>
             {/*
               ASKED, NOT GUESSED. Left empty this becomes "Sam's workspace" from the name. Optional,
               because a person signing up to try it should not be stopped by a naming decision.

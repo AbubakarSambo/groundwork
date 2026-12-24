@@ -12,6 +12,7 @@
  * more than one team", "What you say, and where the time goes" and "History" wait for their first entry, with no privacy note.
  * "What new people keep asking" is not drawn: nothing serves it yet, so it could only ever say it was empty.
  */
+import { OpenRow, OpenRows, Placed, Section } from '@/components/gw/ui'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { CompanyPage as Page, CompanyPriority } from '@/api/company'
@@ -35,16 +36,17 @@ export interface TheDeskAsPicturedProps {
   goals: ReactNode
 }
 
-function APriority({ pr }: { pr: CompanyPriority }) {
+type AQuestion = { id: string; observation: string; question: string; forWhom: string }
+const theQuestionFor = (pr: CompanyPriority, all: AQuestion[]) => all.find((o) => o.id.endsWith(pr.id) || o.question.includes(`“${pr.title}”`))
+
+function APriority({ pr, ask, askWith }: { pr: CompanyPriority; ask?: AQuestion; askWith: (q: string) => void }) {
   const tag = pr.reading?.tag ?? pr.tag
   const success = whatSuccessLooksLike(pr.measure, pr.target)
   return (
-    <div className="panel" style={css('padding:20px 22px;display:flex;flex-direction:column;gap:10px')}>
-      <div style={css('display:flex;justify-content:space-between;align-items:center;gap:10px')}>
-        <span className="t-small mut">{`Priority ${pr.number}`}</span>
-        {tag && <span className="tag att">{tag}</span>}
-      </div>
-      <h3 className="t-h3">{pr.title}</h3>
+    <OpenRow name={pr.title} sub={ask ? `${pr.owner ? `${pr.owner} owns it. ` : ''}No team is working on it yet.` : pr.owner ?? 'Nobody owns this yet'}
+      act={ask && <button type="button" className="btn quiet" title={ask.question} onClick={() => askWith(ask.question)}>{ask.forWhom === 'For you' ? 'Decide who should' : `Ask ${ask.forWhom.replace(/^For /, '').split(/[ ,]/)[0]} who should`}</button>} side={!ask && tag && <span className="tag att">{tag.replace(/^Nothing is moving it yet$/, 'Not started')}</span>}>
+      <p className="t-small">{`Priority ${pr.number}. ${tag ?? ''}`}</p>
+      {ask && <p className="t-small">{ask.observation}</p>}
       {pr.reading?.says && <p className="t-small">{pr.reading.says}</p>}
       {pr.owner && <p className="t-small">{`${pr.owner} is responsible for this.`}</p>}
       {success && <p className="t-small">{success}</p>}
@@ -66,7 +68,7 @@ function APriority({ pr }: { pr: CompanyPriority }) {
           ))}
         </div>
       )}
-    </div>
+    </OpenRow>
   )
 }
 
@@ -76,6 +78,9 @@ export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnPar
   const strategy = (page as any).strategy as { says: string; history?: { number: number; says: string; whatChanged: string | null }[] } | null | undefined
   const headerLine = [strategy?.says, page.line].filter(Boolean).join(' ')
   const history = strategy?.history ?? []
+  /* A question about a goal is asked on the goal, not listed again under all of them. */
+  const asks = page.notReaching ?? []
+  const others = asks.filter((o) => !priorities.some((pr) => theQuestionFor(pr, [o])))
   /* Arriving at #goals (from "Company context" or "Add or change a goal"), the page opens at the goals. */
   const { hash } = useLocation()
   useEffect(() => {
@@ -104,44 +109,34 @@ export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnPar
                 {links}
               </div>
             </div>
-            <nav className="tabs" aria-label="The Desk">
-              <a className="tab on" href="#strategy" aria-current="page">Is the strategy moving?</a>
-              {teams.startsWith('#') ? <a className="tab" href={teams}>Teams</a> : <Link className="tab" to={teams}>Teams</Link>}
-              {history.length > 0 && <a className="tab" href="#history">History</a>}
+            <nav aria-label="More about the organisation" style={css('display:flex;flex-wrap:wrap;gap:0 var(--ds-space-8);margin-top:var(--ds-space-8)')}>
+              {/* The prototype's "Company context" opens /company/context, where the strategy is set: on the Desk, its goals. */}
+              <Link className="btn quiet sm" to="/company/context">About the company</Link>
+              <button type="button" className="btn quiet sm" onClick={() => askWith('Is the strategy moving?')}>Ask about the strategy</button>
+              {links}
+              {teams.startsWith('#') ? <a className="btn quiet sm" href={teams}>Teams</a> : <Link className="btn quiet sm" to={teams}>Teams</Link>}
             </nav>
+
             <div id="strategy" style={css('display:flex;flex-direction:column;gap:44px;margin-top:28px')}>
               {priorities.length > 0 ? (
-                /* The prototype's three across, as its own narrow grids do (repeat(auto-fit,minmax(…,1fr))): fewer columns as the width
-                   drops, never a sideways scroll (Hafsah, 21 November, in an 800px pane). */
-                <section style={css('display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:stretch')}>
-                  {priorities.map((pr) => <APriority key={pr.id} pr={pr} />)}
-                </section>
+                <Section heading="What we’re working towards"><OpenRows label="What we’re working towards">{priorities.map((pr) => <APriority key={pr.id} pr={pr} ask={theQuestionFor(pr, asks)} askWith={askWith} />)}</OpenRows></Section>
               ) : (
                 <p className="t-small">No priorities yet.</p>
               )}
               {/* Where the strategy is set, from the strategy itself (Hafsah, 21 November): the one "Add or change a goal". */}
-              {goals}
-              {(page.notReaching ?? []).length > 0 && (
-                <section className="sec">
-                  <div className="sec-h"><h2 className="t-h2">Where the strategy isn’t reaching the work</h2><span className="t-small mut">Questions for the person who can answer each one</span></div>
-                  <div className="list">
-                    {page.notReaching!.map((o) => (
-                      <div key={o.id} className="item" style={css('grid-template-columns:4px minmax(0,1fr) 180px auto')}>
-                        <i className="sp act" />
-                        <div>
-                          <div className="h">{o.observation}</div>
-                          <div className="s">{o.question}</div>
-                        </div>
-                        <span className="t-small mut">{o.forWhom}</span>
-                        <button type="button" className="btn sec" onClick={() => askWith(o.question)}>{o.forWhom === 'For you' ? 'Decide' : 'Ask'}</button>
-                      </div>
+              <Placed as="Change a goal">{goals}</Placed>
+              {others.length > 0 && (
+                <Section heading="Goals nobody is working on" note="A question for the person who can answer it">
+                  <OpenRows label="Goals nobody is working on">
+                    {others.map((o) => (
+                      <OpenRow key={o.id} round letters={o.forWhom === 'For you' ? 'You' : String(o.forWhom ?? '').replace(/^For /, '').split(',')[0]} name={o.question} sub={o.forWhom}
+                        act={<button type="button" className="btn quiet" onClick={() => askWith(o.question)}>{o.forWhom === 'For you' ? 'Decide' : 'Ask'}</button>}><p>{o.observation}</p></OpenRow>
                     ))}
-                  </div>
-                </section>
+                  </OpenRows>
+                </Section>
               )}
               {(page.namedByTeams ?? []).map((n) => (
-                <section key={n.id} className="sec">
-                  <div className="sec-h"><h2 className="t-h2">Named by more than one team</h2><span className="t-small mut">Nobody on a single team would see this</span></div>
+                <Section key={n.id} heading="Named by more than one team" note="Nobody on a single team would see this">
                   <div className="panel pad" style={css('display:flex;flex-direction:column;gap:16px')}>
                     <div style={css('display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap')}>
                       <h3 className="t-h3">{n.title}</h3>
@@ -156,11 +151,10 @@ export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnPar
                       ))}
                     </div>
                   </div>
-                </section>
+                </Section>
               ))}
               {(page.saidAndShown ?? []).length > 0 && (
-                <section className="sec">
-                  <h2 className="t-h2">What you say, and where the time goes</h2>
+                <Section heading="What you say, and where the time goes">
                   <div>
                     <div style={css('display:grid;grid-template-columns:220px minmax(0,1fr) minmax(0,1fr);gap:24px;padding:14px 0;border-top:1px solid var(--rule)')}>
                       <span className="t-small mut" />
@@ -175,11 +169,10 @@ export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnPar
                       </div>
                     ))}
                   </div>
-                </section>
+                </Section>
               )}
               {(page.whatWeKeep?.items ?? []).length > 0 && (
-                <section className="sec">
-                  <div className="sec-h"><h2 className="t-h2">Kept from check-ins</h2></div>
+                <Section heading="Kept from check-ins">
                   <div className="panel pad">
                     {page.whatWeKeep!.items.map((k) => (
                       <div key={k.id} className="row" style={css('grid-template-columns:minmax(0,1fr);padding:12px 0')}>
@@ -190,14 +183,13 @@ export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnPar
                       </div>
                     ))}
                   </div>
-                </section>
+                </Section>
               )}
             </div>
           </div>
         </div>
         {history.length > 0 && (
-          <section className="sec" id="history" style={css('margin-top: 36px;')}>
-            <div className="sec-h"><h2 className="t-h2">History</h2></div>
+          <Section heading="History" id="history">
             <div className="panel pad">
               {history.map((h) => (
                 <div key={h.number} className="row" style={css('grid-template-columns:minmax(0,1fr);padding:12px 0')}>
@@ -205,10 +197,10 @@ export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnPar
                 </div>
               ))}
             </div>
-          </section>
+          </Section>
         )}
         {/* The Desk's own parts, each a section 36px apart, as the prototype spaces "What new people keep asking" (margin-top: 36px). */}
-        <div className="stack" style={css('gap:36px;margin-top:36px')}>{theDesksOwnParts}</div>
+        {theDesksOwnParts}
       </div>
     </div>
   )

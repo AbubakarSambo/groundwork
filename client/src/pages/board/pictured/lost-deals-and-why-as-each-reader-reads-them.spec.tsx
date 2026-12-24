@@ -6,9 +6,9 @@ import { EveryDealDayByDay, ReportedAgainstCriteria } from './ThePicturedSalesBo
 
 /**
  * LOST DEALS, AND WHY, AS EACH READER READS THEM (Hafsah, 18 October 2026: "Lost deals: add a lost stage"). This was the test of
- * Drop Access run 1, A5, where a dropped deal was one line at the foot of its group; Hafsah replaced that with a Lost stage and the
+ * Baridi Appliances run 1, A5, where a dropped deal was one line at the foot of its group; Hafsah replaced that with a Lost stage and the
  * prototype's "Lost deals, and why", so the same sections are read here as the server serves them on gw_sweep_drop10 (api:
- * drop-access-run-1-the-boards-facts.spec.ts): lost deals are not rows in any group, and each is one row under "Lost deals, and
+ * sales-run-1-the-boards-facts.spec.ts): lost deals are not rows in any group, and each is one row under "Lost deals, and
  * why". A rep is served only their own (a-participants-board-is-their-own).
  */
 const NOW = new Date('2026-10-26T08:15:00Z')
@@ -38,7 +38,7 @@ describe('Grace, who runs it', () => {
     expect(within(row).getByText('19 Oct')).toBeTruthy()
     expect(within(row).getByText('They already buy from Aqua Pure.')).toBeTruthy()
     expect(within(row).getByText('Kevin said it.')).toBeTruthy()
-    expect(within(row).getByText('Nothing on record teaches anything from it yet.')).toBeTruthy()
+    expect(within(row).getByText('Nothing to learn from it yet.')).toBeTruthy()
     /* A reason nobody gave is flagged, with How we work's rule as what it teaches. */
     const unknown = screen.getByText('Mama Oliech Butchery').closest('tr')!
     expect(unknown.className).toContain('pb-lost-unknown')

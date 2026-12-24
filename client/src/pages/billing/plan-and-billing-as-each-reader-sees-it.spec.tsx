@@ -261,7 +261,7 @@ describe('Grace, inside the free trial’s months', () => {
     expect(text()).not.toContain('Your free 3 months end on')
   })
 
-  /* Local test of staging, 15 October: Drop Access, in its free month, read "0 sessions left", "Free extension available"
+  /* Local test of staging, 15 October: Baridi Appliances, in its free month, read "0 sessions left", "Free extension available"
      and "Add sessions" on a check-in with 55 of its 56 sessions to come. Nothing counts a session while a free run covers them. */
   it('a check-in in the free months reads unlimited sessions, never "0 sessions left" or "Add sessions"', async () => {
     m.pricing = { ...m.pricing, trial: TRIAL_ON }

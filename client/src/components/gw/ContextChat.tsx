@@ -279,7 +279,7 @@ export function ContextChat({ groundId }: { groundId: string }) {
         account - which is the sentence that makes a person willing to use it at all.
       */
       <div style={{ background: 'white', border: '1px solid var(--gw-blue-b)', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-navy)', marginBottom: 3 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-navy)', marginBottom: 3 }}>
           The context chat
         </div>
         <div style={{ fontSize: 12, color: 'var(--gw-sub)', lineHeight: '19px', marginBottom: 11 }}>
@@ -316,7 +316,7 @@ export function ContextChat({ groundId }: { groundId: string }) {
           capitals. The prototype's own heading for this (B2-context, context.txt) is "Tell
           Groundwork how this team works", said at ordinary case and weight.
         */}
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-text)' }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gw-text)' }}>
           Tell Groundwork how this team works
         </div>
         {/* A quiet text link: the prototype's "Tell Groundwork how this team works" has no Close button. */}

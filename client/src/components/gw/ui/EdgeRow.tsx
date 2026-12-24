@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { useTheDesignSystem } from './the-design-system'
+import { firstSentence, isAPersonsName, useRowsOpenInPlace, whoAndWhen } from './rows-open-in-place'
 import './gw-ui.css'
 
 /**
@@ -59,6 +60,10 @@ export function EdgeRow({ kind, title, detail, actions, reason: givenReason, to 
    * title at 18px and its detail at 14px, then its actions on the right as links (blocks.css).
    */
   const ds = useTheDesignSystem()
+  const opens = useRowsOpenInPlace()
+  if (opens && !to && typeof title === 'string' && (title.length > 72 || (typeof detail === 'string' && detail.length > 90))) {
+    return <OpeningRow edge={edge} reason={reason} title={title} detail={detail} actions={actions} />
+  }
   if (ds) {
     return (
       <div className={kind ? 'ds-row ds-row-dotted' : 'ds-row'} role="listitem">
@@ -88,4 +93,27 @@ export function EdgeRow({ kind, title, detail, actions, reason: givenReason, to 
 export function EdgeList({ label, children }: { label: string; children: React.ReactNode }) {
   const ds = useTheDesignSystem()
   return <div className={ds ? 'ds-rows' : 'list'} role="list" aria-label={label}>{children}</div>
+}
+
+/** A long row on a board: its first words, who it waits for and by when. A tap opens the whole of it, with what you can press. */
+function OpeningRow({ edge, reason, title, detail, actions }: { edge: string; reason?: string | null; title: string; detail?: React.ReactNode; actions?: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false)
+  const said = typeof detail === 'string' ? detail : ''
+  const [first, rest] = firstSentence(title)
+  const line = whoAndWhen(`${title} ${said}`)
+  const person = isAPersonsName(title)
+  return (
+    <div className={`ds-row ds-row-dotted nl-opens${open ? ' nl-open' : ''}`} role="listitem">
+      {person ? <span className="nl-initials" aria-hidden>{title === 'You' ? 'You' : title.split(' ').map(w => w[0]).slice(0, 2).join('')}</span> : <i className={`ds-row-dot ${edge}`} aria-hidden />}
+      <div className="ds-row-main">
+        {reason && <span className="gwui-sr-only">{reason} </span>}
+        <p className="ds-text-card"><button type="button" className="ds-row-link" aria-expanded={open} onClick={() => setOpen(v => !v)}>{first}</button></p>
+        {line && !open && <p className={`ds-text-secondary nl-who${line.late ? ' nl-late' : ''}`} aria-hidden>{line.says}</p>}
+        {rest && <p className={`ds-text-body nl-whole${line ? '' : ' nl-peek'}`}>{rest}</p>}
+        {detail && <div className={`ds-text-secondary nl-whole${line || rest ? '' : ' nl-peek'}`}>{detail}</div>}
+        {actions && <div className="nl-row-act nl-acts-here">{actions}</div>}
+      </div>
+      <svg className="nl-chev" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+    </div>
+  )
 }

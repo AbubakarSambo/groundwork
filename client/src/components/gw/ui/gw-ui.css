@@ -164,7 +164,7 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
 /* ── MARK (prototype: the three bars and "Groundwork", .brand) ──────────── */
 .gwui-mark {
   display: inline-flex; align-items: center; gap: 8px; color: var(--gw-navy); text-decoration: none;
-  font-size: var(--ds-text-card); font-weight: 700; letter-spacing: -.01em; min-height: 44px;
+  font-size: var(--ds-text-card); font-weight: 600; letter-spacing: -.01em; min-height: 44px;
 }
 .gwui-mark:focus-visible { outline: 3px solid var(--gw-navy); outline-offset: 3px; border-radius: 8px; }
 /* GROUP 3 REVIEW, BATCH B: the mark, with one action beside it - a signed-out reader's "Sign in"
@@ -182,7 +182,7 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
 .gwui-callout-success { background: var(--gw-green-bg); color: var(--gw-green-t); }
 
 /* ── SUB-HEADING (join-invite.jpg: "What it asks", "Who sees your answers") ─────────── */
-.gwui-subheading { font-family: var(--gw-font-ui); font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-text); margin: 0 0 4px; }
+.gwui-subheading { font-family: var(--gw-font-ui); font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-text); margin: 0 0 4px; }
 .gwui-subheading-list { display: grid; gap: 16px; }
 /* SUB-HEADING'S DARK TONE (group 3, piece 5): a faint label on a dark panel, replacing kit.tsx's
    `Sec title=... on="dark"` (same rgba(255,255,255,.45) the old part used). */
@@ -218,7 +218,7 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
    the mark bold 16px (green ✓ for a done step, amber ○ for the one still to come). */
 .gwui-steps { list-style: none; margin: 0; padding: 16px 24px; border: 1px solid var(--gw-border); border-radius: 12px; background: var(--gw-card); display: grid; }
 .gwui-step { display: flex; align-items: center; gap: 12px; min-height: 38px; font-size: var(--ds-text-secondary); line-height: 22px; color: var(--gw-text); }
-.gwui-step-mark { width: 18px; flex: none; font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-amber-t); }
+.gwui-step-mark { width: 18px; flex: none; font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-amber-t); }
 .gwui-step-done .gwui-step-mark { color: var(--gw-green-t); }
 
 /* ── CHECK-IN HEADER (prototype: PageTitle + .tabs, 18px below) ─────────── */
@@ -276,18 +276,6 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
    active tab changes, but nothing is drawn under a tab that is not chosen. */
 .gwui-tabs {
   display: flex; gap: 4px; border-bottom: 1px solid var(--gw-border); overflow-x: auto;
-  /*
-   * B-203: ON A PHONE, THE TAB BEFORE THE CHOSEN ONE READ AS A HALF WORD ("eck-in").
-   *
-   * `Tabs.tsx` scrolls the chosen tab into view with `inline: 'nearest'` - the smallest scroll
-   * that makes it fully visible - which stops the row wherever that happens to land, often mid-word
-   * through whichever tab sits just off the edge. How far that is depends on each tab's own label
-   * length, so a fixed scroll distance would only fix "Check-in" and break the next label that is a
-   * different width. A fade at both edges reads as "more to scroll" however far the row has moved,
-   * and never leaves a half a word looking like a typo.
-   */
-  -webkit-mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
-  mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
 }
 .gwui-tab {
   min-height: 46px; padding: 0 12px; display: inline-flex; align-items: center;
@@ -295,7 +283,7 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
   border: 0; background: none; cursor: pointer; font: inherit;
   border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
 }
-.gwui-tab-on { color: var(--gw-text); font-weight: 700; border-bottom-color: var(--gw-navy); }
+.gwui-tab-on { color: var(--gw-text); font-weight: 600; border-bottom-color: var(--gw-navy); }
 
 /* SECTION, PANEL, BUTTON AND TAG are the prototype's own classes now (styles/prototype.css). */
 /* PANEL'S DARK TONE (group 3, piece 5): the same radius and padding, `--gw-dark` fill and white
@@ -316,7 +304,7 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
 
 /* ── EDGE LIST / EDGE ROW (prototype: .list, .item, .sp) ─────────────────── */
 
-.gwui-edge-h { font-size: var(--ds-text-card); font-weight: 700; line-height: 22px; color: var(--gw-text); overflow-wrap: anywhere; }
+.gwui-edge-h { font-size: var(--ds-text-card); font-weight: 600; line-height: 22px; color: var(--gw-text); overflow-wrap: anywhere; }
 
 .gwui-edge-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 640px) {
@@ -356,7 +344,7 @@ a.gwui-person-row:hover { background: var(--gw-page); }
 /* B-039: an 80-character name (no spaces long enough to wrap on their own, e.g. "AAAA...A
    BBBB...B") overflowed its column and clipped over the row's other text instead of wrapping,
    the same overflow `.gwui-person-email` already guards against below. */
-.gwui-person-name { font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-text); overflow-wrap: anywhere; }
+.gwui-person-name { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-text); overflow-wrap: anywhere; }
 .gwui-person-level { font-size: var(--ds-text-meta); color: var(--gw-sub); margin-top: 2px; line-height: 20px;}
 .gwui-person-email { font-size: var(--ds-text-secondary); color: var(--gw-sub); margin-top: 2px; overflow-wrap: anywhere; }
 .gwui-person-help {
@@ -453,7 +441,7 @@ a.gwui-person-row:hover { background: var(--gw-page); }
    on the right - "Anyone with an @domain email", "Baridi's invite link", "Check-ins wait for an
    admin") ─────────────────────────────────────────────────────────────── */
 .gwui-switch-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.gwui-switch-row-title { font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-text); }
+.gwui-switch-row-title { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-text); }
 .gwui-switch-row-detail { font-size: var(--ds-text-secondary); color: var(--gw-sub); margin-top: 4px; }
 
 /* ── BUTTON ROW (group 3, piece 5): two or more Buttons side by side, left-aligned, wrapping on a
@@ -497,7 +485,7 @@ a.gwui-person-row:hover { background: var(--gw-page); }
  * tap.
  */
 .gwui-plain-link {
-  font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-navy); background: none; border: 0;
+  font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-navy); background: none; border: 0;
   padding: 0; cursor: pointer; font-family: inherit; text-decoration: underline;
   /* 21 NOVEMBER (Hafsah, "Rather pick from a list? See every situation."): it grew itself to 44px with inline-flex, which pulled
      a link inside a sentence off the text's baseline and left the full stop floating. It stays inline now; the 44px tap target is
@@ -607,7 +595,7 @@ figure > figcaption.gwui-panel-row { padding-top: var(--gw-space-line); padding-
 /* ── AVATAR (prototype: .av) ─────────────────────────────────────────────── */
 .gwui-avatar {
   border-radius: 50%; background: var(--gw-blue-bg); color: var(--gw-navy);
-  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 600; flex: none;
 }
 
 /* ── FIELD ROW (prototype: `srow`, s5.js/s20.js/s21.js/s38.js - `<div class="row" style=
@@ -625,7 +613,7 @@ figure > figcaption.gwui-panel-row { padding-top: var(--gw-space-line); padding-
   display: grid; grid-template-columns: var(--gwui-field-label-w, 220px) minmax(0, 1fr) auto;
   gap: 16px; padding: 12px 0; border-top: 1px solid var(--gw-border); align-items: center;
 }
-.gwui-field-row-label { font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-text); }
+.gwui-field-row-label { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-text); }
 .gwui-field-row-value { font-size: var(--ds-text-body); color: var(--gw-text); min-width: 0; }
 /*
  * WIDTH CHECK, ITEM 2: THE EXPLANATION SQUEEZED TO ONE WORD PER LINE. A row's three columns -
@@ -656,16 +644,16 @@ figure > figcaption.gwui-panel-row { padding-top: var(--gw-space-line); padding-
   min-height: 44px; padding: 0 12px; border-radius: 8px; border: 0;
   box-shadow: inset 0 0 0 1px var(--rule2-crisp); background: var(--gw-card);
   font: inherit; font-family: var(--gw-font-ui); font-size: var(--ds-text-secondary); color: var(--gw-text); cursor: pointer; line-height: 23px;}
-.gwui-choice-on { background: var(--gw-navy); color: var(--gw-white); box-shadow: none; font-weight: 700; }
+.gwui-choice-on { background: var(--gw-navy); color: var(--gw-white); box-shadow: none; font-weight: 600; }
 /* The chosen option, marked without a second navy button on the page (walkthrough pass 2, item 4:
    sign-up's own "Create account" is already the one navy button). Same ink-outline mark "Choice
    cards" already use below for the same purpose. */
-.gwui-choice-on-quiet { background: var(--gw-card); color: var(--gw-text); box-shadow: inset 0 0 0 2px var(--gw-text); font-weight: 700; }
+.gwui-choice-on-quiet { background: var(--gw-card); color: var(--gw-text); box-shadow: inset 0 0 0 2px var(--gw-text); font-weight: 600; }
 .gwui-choice-stacked {
   min-height: 0; height: auto; text-align: left; padding: 12px 12px; display: flex; flex-direction: column; gap: 2px;
   width: 100%;
 }
-.gwui-choice-stacked .gwui-choice-title { font-weight: 700; font-size: var(--ds-text-secondary); line-height: 23px;}
+.gwui-choice-stacked .gwui-choice-title { font-weight: 600; font-size: var(--ds-text-secondary); line-height: 23px;}
 .gwui-choice-stacked .gwui-choice-desc { font-size: var(--ds-text-secondary); color: var(--gw-sub); }
 .gwui-choice-stacked.gwui-choice-on .gwui-choice-desc { color: rgba(255,255,255,.8); }
 
@@ -677,7 +665,7 @@ figure > figcaption.gwui-panel-row { padding-top: var(--gw-space-line); padding-
   display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 24px;
   padding: 24px 0; border-top: 1px solid var(--gw-border);
 }
-.gwui-setup-block-title { font-family: var(--gw-font-ui); font-size: var(--ds-text-card); line-height: 23px; font-weight: 700; color: var(--gw-text); margin: 0; }
+.gwui-setup-block-title { font-family: var(--gw-font-ui); font-size: var(--ds-text-card); line-height: 23px; font-weight: 600; color: var(--gw-text); margin: 0; }
 .gwui-setup-block-help { font-size: var(--ds-text-secondary); line-height: 20px; color: var(--gw-sub); margin: 4px 0 0; }
 .gwui-setup-block-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; font-size: var(--ds-text-secondary); line-height: 20px; color: var(--gw-text); }
 /* The blocks follow the width they are given, not the screen's: the same setup sits on a wide page
@@ -696,7 +684,7 @@ figure > figcaption.gwui-panel-row { padding-top: var(--gw-space-line); padding-
   font: inherit; box-shadow: none; outline: none;
 }
 .gwui-choice-card-on { box-shadow: inset 0 0 0 2px var(--gw-text); }
-.gwui-choice-card-title { font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-text); }
+.gwui-choice-card-title { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-text); }
 .gwui-choice-card-desc { font-size: var(--ds-text-secondary); color: var(--gw-sub); margin-top: 4px; line-height: 23px;}
 
 /* ── TOGGLE (prototype: a switch, on = --rec / green) ─────────────────────── */
@@ -718,7 +706,7 @@ figure > figcaption.gwui-panel-row { padding-top: var(--gw-space-line); padding-
  */
 
 /* ── FORM FIELDS (prototype: label.f, .input) ─────────────────────────────── */
-.gwui-field-label { display: flex; flex-direction: column; gap: 4px; font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-text); }
+.gwui-field-label { display: flex; flex-direction: column; gap: 4px; font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-text); }
 .gwui-input {
   min-height: 48px; border-radius: 8px; border: 1px solid var(--rule2-crisp); background: var(--gw-card);
   padding: 0 16px; font: inherit; font-family: var(--gw-font-ui); font-size: var(--ds-text-body); color: var(--gw-text);
@@ -782,7 +770,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-empty-line { font-size: var(--ds-text-secondary); color: var(--gw-sub); }
 .gwui-empty-panel { max-width: 640px; }
 .gwui-empty-panel-title {
-  font-family: var(--gw-font-ui); font-size: var(--ds-text-section); line-height: 26px; font-weight: 700; color: var(--gw-text); margin: 0 0 8px;
+  font-family: var(--gw-font-ui); font-size: var(--ds-text-section); line-height: 26px; font-weight: 600; color: var(--gw-text); margin: 0 0 8px;
 }
 .gwui-empty-panel-body { font-size: var(--ds-text-body); line-height: 1.5; color: var(--gw-sub); margin: 0; }
 .gwui-empty-panel-action { margin-top: 16px; }
@@ -806,10 +794,10 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-modal-head {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
 }
-.gwui-modal-title { margin: 0; font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-text); line-height: 22px; }
+.gwui-modal-title { margin: 0; font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-text); line-height: 22px; }
 .gwui-modal-close {
   flex-shrink: 0; background: none; border: none; padding: 4px 0; font-family: inherit;
-  font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-navy); cursor: pointer; text-decoration: underline; line-height: 20px;}
+  font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-navy); cursor: pointer; text-decoration: underline; line-height: 20px;}
 
 /* ── CONVERSATION CARD (prototype: .ci-focus, .ci-card, app.css) ─────────── */
 
@@ -846,7 +834,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
   display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center;
   font-size: var(--ds-text-meta); padding: 4px 8px; border-radius: 12px; white-space: nowrap;
   background: var(--gw-bg); color: var(--gw-sub); line-height: 20px;}
-.gwui-stage-track-name  { font-weight: 700; }
+.gwui-stage-track-name  { font-weight: 600; }
 .gwui-stage-track-count { font-weight: 500; }
 .gwui-stage-track-done    { background: var(--gw-green-bg); color: var(--gw-green-t); }
 
@@ -1042,7 +1030,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-wide-outline-btn {
   display: block; text-align: center; text-decoration: none;
   border: 1px solid var(--gw-dark); border-radius: 8px;
-  background: white; color: var(--gw-dark); font-weight: 700; font-family: inherit;
+  background: white; color: var(--gw-dark); font-weight: 600; font-family: inherit;
 }
 
 /* ── HOW IT IS GOING (the board's own headline, board review 30 September) ───────────────────
@@ -1053,12 +1041,12 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-how-story  { font-family: var(--gw-font-name); font-size: var(--ds-text-title); line-height: 41px; font-weight: 500; margin: 0 0 8px; color: var(--gwui-how-story); }
 .gwui-how-brief  { font-size: var(--ds-text-secondary); line-height: 1.5; margin: 0 0 8px; color: var(--gwui-how-brief); }
 .gwui-how-glance { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; font-size: var(--ds-text-secondary); }
-.gwui-how-strong { font-weight: 700; color: var(--gwui-how-strong); }
+.gwui-how-strong { font-weight: 600; color: var(--gwui-how-strong); }
 .gwui-how-people { color: var(--gwui-how-people); }
-.gwui-how-warn   { font-weight: 700; color: var(--gwui-how-warn); }
+.gwui-how-warn   { font-weight: 600; color: var(--gwui-how-warn); }
 
 /* ── WHAT TO SETTLE TOGETHER (board review, 30 September) ─────────────────────────────────── */
-.gwui-settle-label { font-size: var(--ds-text-meta); font-weight: 700; margin-bottom: 3px; color: var(--gwui-settle-label); line-height: 20px;}
+.gwui-settle-label { font-size: var(--ds-text-meta); font-weight: 600; margin-bottom: 3px; color: var(--gwui-settle-label); line-height: 20px;}
 .gwui-settle-body  { font-size: var(--ds-text-meta); line-height: 21px; max-width: 68ch; color: var(--gwui-settle-body); }
 .gwui-settle-note  { font-size: var(--ds-text-secondary); margin-top: 4px; color: var(--gwui-settle-note); }
 
@@ -1071,20 +1059,20 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-confirm-saying-caution { color: var(--gw-amber-t); }
 .gwui-confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .gwui-confirm-btn {
-  padding: 8px 12px; border-radius: 8px; border: none; font-size: var(--ds-text-secondary); font-weight: 700;
+  padding: 8px 12px; border-radius: 8px; border: none; font-size: var(--ds-text-secondary); font-weight: 600;
   font-family: inherit; cursor: pointer;
 }
 .gwui-confirm-btn:disabled { cursor: wait; }
 .gwui-confirm-btn-danger  { background: var(--gw-red-t); color: white; }
 .gwui-confirm-btn-caution { background: var(--gw-navy); color: white; }
-.gwui-confirm-btn-keep { border: 1px solid var(--gw-border); background: white; color: var(--gw-sub); font-weight: 700; }
+.gwui-confirm-btn-keep { border: 1px solid var(--gw-border); background: white; color: var(--gw-sub); font-weight: 600; }
 
 /* ── THE OTHER BOARDS YOU ARE IN (board review, 30 September) ─────────────────────────────── */
 .gwui-boards-switcher { position: relative; }
 .gwui-boards-trigger {
   display: flex; align-items: center; gap: 8px;
   background: white; border: 1px solid var(--gw-border); color: var(--gw-text);
-  border-radius: 8px; padding: 4px 8px; font-size: var(--ds-text-secondary); font-weight: 700;
+  border-radius: 8px; padding: 4px 8px; font-size: var(--ds-text-secondary); font-weight: 600;
   cursor: pointer; font-family: inherit;
 }
 /*
@@ -1106,7 +1094,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
   color: var(--gw-text); font-size: var(--ds-text-secondary); padding: 8px 8px; border-radius: 8px;
   cursor: pointer; font-family: inherit;
 }
-.gwui-boards-option-title { font-weight: 700; }
+.gwui-boards-option-title { font-weight: 600; }
 .gwui-boards-option-finding { color: var(--gw-sub); font-size: var(--ds-text-meta); line-height: 18px; margin-top: 2px; }
 
 /* ── GROUP 1 REBUILD: settings, billing, connections, tools, more ─────────────────────────── */
@@ -1125,7 +1113,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-plan-card { display: flex; flex-direction: column; gap: 8px; }
 .gwui-plan-card-mine { box-shadow: inset 0 0 0 2px var(--gw-navy); }
 .gwui-plan-card-enterprise { background: var(--gw-bg); }
-.gwui-plan-name { font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-text); margin: 0; }
+.gwui-plan-name { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-text); margin: 0; }
 .gwui-plan-price { font-family: var(--gw-font-name); font-size: var(--ds-text-big); color: var(--gw-text); margin: 0; }
 .gwui-plan-price span { font-size: var(--ds-text-big); color: var(--gw-sub); font-family: var(--gw-font-ui); }
 .gwui-plan-cap { font-size: var(--ds-text-secondary); color: var(--gw-sub); margin: 0; }
@@ -1156,7 +1144,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 
 /* A secret shown once (a new key, a signing secret). */
 .gwui-secret-box { background: var(--gw-amber-bg); border: 1px solid var(--gw-amber-b); border-radius: 8px; padding: 12px 12px; }
-.gwui-secret-box-label { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-amber-t); margin: 0 0 4px; line-height: 20px;}
+.gwui-secret-box-label { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-amber-t); margin: 0 0 4px; line-height: 20px;}
 .gwui-secret-box-value { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--ds-text-meta); word-break: break-all; color: var(--gw-text); margin: 0; line-height: 20px;}
 
 /* A list of checkboxes with a sentence under each (webhook events, key scopes). */
@@ -1173,7 +1161,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
   padding: 16px 24px; min-height: 44px;
 }
 .gwui-more-row + .gwui-more-row { border-top: 1px solid var(--gw-border); }
-.gwui-more-row b { font-size: var(--ds-text-body); font-weight: 700; }
+.gwui-more-row b { font-size: var(--ds-text-body); font-weight: 600; }
 
 /* A numbered set of steps, each opened as its own turn comes (Connect WhatsApp). Unlike `Steps`
    (a closed checklist of done/not-done facts), each step here carries its own body and a number
@@ -1183,13 +1171,13 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-numstep:first-child { border-top: none; padding-top: 0; }
 .gwui-numstep-num {
   flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-size: var(--ds-text-secondary); font-weight: 700; background: var(--gw-card); border: 1px solid var(--gw-border); color: var(--gw-sub);
+  font-size: var(--ds-text-secondary); font-weight: 600; background: var(--gw-card); border: 1px solid var(--gw-border); color: var(--gw-sub);
 }
 .gwui-numstep-num-done { background: var(--gw-green-t); border-color: var(--gw-green-t); color: var(--gw-white); }
 .gwui-numstep-num-now { background: var(--gw-navy); border-color: var(--gw-navy); color: var(--gw-white); }
 .gwui-numstep-body { flex: 1; min-width: 0; }
 .gwui-numstep-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.gwui-numstep-title { font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-text); margin: 0; }
+.gwui-numstep-title { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-text); margin: 0; }
 
 .gwui-numstep-content { margin-top: 12px; }
 
@@ -1201,7 +1189,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-console { border: 1px solid var(--gw-border); border-radius: 12px; overflow: hidden; background: var(--gw-white); }
 .gwui-console-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  background: var(--gw-navy); color: var(--gw-white); padding: 12px 16px; font-size: var(--ds-text-secondary); font-weight: 700;
+  background: var(--gw-navy); color: var(--gw-white); padding: 12px 16px; font-size: var(--ds-text-secondary); font-weight: 600;
 }
 .gwui-console-body { display: flex; min-height: 0; }
 .gwui-console-nav {
@@ -1209,15 +1197,15 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
   padding: 8px 0; display: flex; flex-direction: column;
 }
 .gwui-console-nav-item { padding: 8px 12px; font-size: var(--ds-text-secondary); color: var(--gw-sub); }
-.gwui-console-nav-item-active { background: var(--gw-white); color: var(--gw-text); font-weight: 700; border-right: 2px solid var(--gw-navy); }
+.gwui-console-nav-item-active { background: var(--gw-white); color: var(--gw-text); font-weight: 600; border-right: 2px solid var(--gw-navy); }
 .gwui-console-main { flex: 1; min-width: 0; padding: 16px 16px; }
 .gwui-console-main-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.gwui-console-main-title { font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-text); margin: 0; line-height: 23px;}
+.gwui-console-main-title { font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-text); margin: 0; line-height: 23px;}
 .gwui-console-main-from { font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px;}
 .gwui-console-main-sub { font-size: var(--ds-text-secondary); color: var(--gw-sub); margin: 4px 0 12px; }
 .gwui-console-deal { padding: 12px 0; border-top: 1px solid var(--gw-border); }
 .gwui-console-deal:first-of-type { border-top: none; padding-top: 0; }
-.gwui-console-deal-company { font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-text); }
+.gwui-console-deal-company { font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-text); }
 .gwui-console-deal-person { font-size: var(--ds-text-meta); color: var(--gw-sub); margin: 0 0 8px; line-height: 20px;}
 .gwui-console-dots { display: flex; align-items: center; gap: 8px; margin: 4px 0 4px; }
 .gwui-console-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gw-border); flex-shrink: 0; }
@@ -1232,7 +1220,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 /* ── EMBED WIDGET EXAMPLE (tools.txt: "Show Groundwork inside your own tool") ────────────────── */
 .gwui-embed-split { display: flex; min-height: 0; }
 .gwui-embed-host { flex: 1.4; min-width: 0; padding: 16px 16px; border-right: 1px solid var(--gw-border); background: var(--gw-bg); }
-.gwui-embed-host-title { font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-text); margin: 0 0 8px; }
+.gwui-embed-host-title { font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-text); margin: 0 0 8px; }
 .gwui-embed-table { display: flex; flex-direction: column; }
 /*
  * WIDTH CHECK, ITEM 4: FOUR CELLS WITH NOWHERE TO GO READ AS ONE GARBLED WORD ("Qualified$4,200"),
@@ -1245,15 +1233,15 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-embed-row { display: flex; flex-wrap: wrap; row-gap: 2px; gap: 8px; padding: 8px 0; border-top: 1px solid var(--gw-border); }
 .gwui-embed-row:first-child { border-top: none; }
 .gwui-embed-cell { font-size: var(--ds-text-meta); color: var(--gw-sub); flex: 1; min-width: 0; line-height: 20px;}
-.gwui-embed-cell-name { color: var(--gw-text); font-weight: 700; flex: 1.4; }
-.gwui-embed-cell-stage { color: var(--gw-amber-t); font-weight: 700; }
+.gwui-embed-cell-name { color: var(--gw-text); font-weight: 600; flex: 1.4; }
+.gwui-embed-cell-stage { color: var(--gw-amber-t); font-weight: 600; }
 .gwui-embed-cell-stage-on { color: var(--gw-green-t); }
 .gwui-embed-widget { flex: 1; min-width: 0; padding: 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .gwui-embed-widget-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px;}
-.gwui-embed-widget-brand { font-weight: 700; color: var(--gw-navy); letter-spacing: 0.04em; }
+.gwui-embed-widget-brand { font-weight: 600; color: var(--gw-navy); letter-spacing: 0.04em; }
 .gwui-embed-widget-msg { font-size: var(--ds-text-secondary); line-height: 1.5; color: var(--gw-text); background: var(--gw-bg); border-radius: 8px; padding: 12px 12px; margin: 0; }
 .gwui-embed-widget-replies { display: flex; gap: 8px; flex-wrap: wrap; }
-.gwui-embed-widget-reply { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-navy); border: 1px solid var(--gw-border); border-radius: 999px; padding: 4px 12px; line-height: 20px;}
+.gwui-embed-widget-reply { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-navy); border: 1px solid var(--gw-border); border-radius: 999px; padding: 4px 12px; line-height: 20px;}
 @media (max-width: 640px) {
   .gwui-embed-split { flex-direction: column; }
   .gwui-embed-host { border-right: none; border-bottom: 1px solid var(--gw-border); }
@@ -1278,9 +1266,9 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-wa-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; color: var(--gw-white); }
 .gwui-wa-avatar {
   flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.2);
-  display: flex; align-items: center; justify-content: center; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; font-weight: 600;
 }
-.gwui-wa-org { font-size: var(--ds-text-secondary); font-weight: 700; margin: 0; }
+.gwui-wa-org { font-size: var(--ds-text-secondary); font-weight: 600; margin: 0; }
 .gwui-wa-sub { font-size: var(--ds-text-meta); margin: 1px 0 0; opacity: .8; line-height: 20px;}
 .gwui-wa-body { background: var(--gw-bg); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .gwui-wa-bubble {
@@ -1316,14 +1304,14 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 }
 
 /* ── COMING UP (prototype: Today's own sidebar list, app.css) ───────────────────────────────── */
-.gwui-comingup-h { margin: 0 0 12px; font-family: var(--gw-font-ui); font-size: var(--ds-text-card); line-height: 23px; font-weight: 700; color: var(--gw-text); }
+.gwui-comingup-h { margin: 0 0 12px; font-family: var(--gw-font-ui); font-size: var(--ds-text-card); line-height: 23px; font-weight: 600; color: var(--gw-text); }
 
 /* ── WELCOME CARD AND "GET <ORGANISATION> GOING" (prototype: the admin's first-run doors and
    checklist, C1/A3, U.3 and U.5) ────────────────────────────────────────────────────────────── */
 .gwui-first-run { display: grid; gap: 12px; }
 .gwui-welcome-card { display: grid; gap: 12px; padding: 16px 16px; border-radius: 12px; background: var(--gw-white); box-shadow: inset 0 0 0 2px var(--gw-text); }
 .gwui-welcome-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.gwui-welcome-card-head h2 { margin: 0; font-family: var(--gw-font-name); font-size: var(--ds-text-section); font-weight: 700; color: var(--gw-text); }
+.gwui-welcome-card-head h2 { margin: 0; font-family: var(--gw-font-name); font-size: var(--ds-text-section); font-weight: 600; color: var(--gw-text); }
 .gwui-welcome-card-line { margin: 0; font-size: var(--ds-text-secondary); line-height: 1.5; color: var(--gw-sub); }
 .gwui-welcome-doors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
 .gwui-welcome-door { display: block; padding: 12px 12px; border: 1px solid var(--gw-border); border-radius: 8px; text-decoration: none; color: var(--gw-text); }
@@ -1332,11 +1320,11 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-welcome-door span { display: block; margin-top: 2px; font-size: var(--ds-text-secondary); color: var(--gw-sub); }
 .gwui-get-going { padding: 16px 16px; border: 1px solid var(--gw-border); border-radius: 12px; background: var(--gw-white); }
 .gwui-get-going-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-.gwui-get-going-head h2 { margin: 0; font-family: var(--gw-font-name); font-size: var(--ds-text-section); font-weight: 700; color: var(--gw-text); }
+.gwui-get-going-head h2 { margin: 0; font-family: var(--gw-font-name); font-size: var(--ds-text-section); font-weight: 600; color: var(--gw-text); }
 .gwui-get-going-head span { font-size: var(--ds-text-secondary); color: var(--gw-sub); }
 .gwui-get-going ul { list-style: none; margin: 0; padding: 0; }
 .gwui-get-going li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--gw-border); }
-.gwui-get-going-title { font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-text); }
+.gwui-get-going-title { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-text); }
 
 /* ── CHECK-INS TABLE (prototype: check-ins.txt, C1, U.5 group 2) ────────────────────────────── */
 .gwui-ci-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -1348,7 +1336,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ci-table tbody tr:first-child td { border-top: none; }
 .gwui-ci-table tbody tr { cursor: pointer; }
 .gwui-ci-table tbody tr:hover td { background: var(--gw-page); }
-.gwui-ci-table-name { display: block; font-size: var(--ds-text-card); font-weight: 700; color: var(--gw-text); text-decoration: none; line-height: 26px;}
+.gwui-ci-table-name { display: block; font-size: var(--ds-text-card); font-weight: 600; color: var(--gw-text); text-decoration: none; line-height: 26px;}
 .gwui-ci-table-name:hover, .gwui-ci-table-name:focus-visible { text-decoration: underline; }
 .gwui-ci-table-about { margin-top: 2px; font-size: var(--ds-text-secondary); color: var(--gw-sub); }
 .gwui-ci-table-also { margin-top: 2px; font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px;}
@@ -1381,7 +1369,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 
 /* ── WAITING FOR YOU (prototype: an admin's check-ins list, awaiting approval, C1, U.5 group 2) ── */
 .gwui-panel-caution { background: var(--gw-amber-bg); border-color: var(--gw-amber-b-soft); }
-.gwui-panel-caution h2 { margin: 0 0 4px; font-family: var(--gw-font-ui); font-size: var(--ds-text-card); line-height: 23px; font-weight: 700; color: var(--gw-amber-t); }
+.gwui-panel-caution h2 { margin: 0 0 4px; font-family: var(--gw-font-ui); font-size: var(--ds-text-card); line-height: 23px; font-weight: 600; color: var(--gw-amber-t); }
 .gwui-waiting-one { background: var(--gw-white); border: 1px solid var(--gw-border); border-radius: 8px; padding: 12px 12px; }
 .gwui-waiting-one + .gwui-waiting-one { margin-top: 8px; }
 .gwui-waiting-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
@@ -1414,7 +1402,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 /* ── ROW LIST / ROW (the You board's own lists, C2, U.12) ───────────────────────────────────── */
 .gwui-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--gw-border); }
 .gwui-row { display: grid; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--gw-border); font-size: var(--ds-text-secondary); line-height: 20px; color: var(--gw-text); }
-.gwui-row a { color: var(--gw-navy); font-weight: 700; text-decoration: none; }
+.gwui-row a { color: var(--gw-navy); font-weight: 600; text-decoration: none; }
 .gwui-row a:hover, .gwui-row a:focus-visible { text-decoration: underline; }
 /* A BUTTON STANDING ALONE AS A ROW'S OWN CHILD KEEPS ITS OWN WIDTH, NOT THE GRID'S (board task,
    batch 3, part 7): the same symptom `.gwui-person-row`'s own `justify-items: start` already
@@ -1462,7 +1450,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
    "The check-ins show" read as column headers. */
 .gwui-compare-table { width: 100%; border-collapse: collapse; font-size: var(--ds-text-secondary); line-height: 20px; color: var(--gw-text); }
 .gwui-compare-table th, .gwui-compare-table td { text-align: left; padding: 12px 8px 12px 0; border-top: 1px solid var(--gw-border); vertical-align: top; }
-.gwui-compare-table th { font-weight: 700; }
+.gwui-compare-table th { font-weight: 600; }
 @media (max-width: 900px) {
   .gwui-compare-table, .gwui-compare-table tbody, .gwui-compare-table tr, .gwui-compare-table th, .gwui-compare-table td { display: block; }
   .gwui-compare-table thead { display: none; }
@@ -1505,7 +1493,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-record-table { width: 100%; border-collapse: collapse; font-size: var(--ds-text-secondary); }
 .gwui-record-table th, .gwui-record-table td { text-align: left; vertical-align: top; padding: 12px 16px; border-top: 1px solid var(--gw-border); }
 .gwui-record-table thead th { border-top: 0; font-weight: 500; font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px;}
-.gwui-record-table tbody th { font-weight: 700; }
+.gwui-record-table tbody th { font-weight: 600; }
 .gwui-record-table .gwui-nobody { color: var(--gw-red-t); }
 /* The prototype's field (.input): 1.5px hairline in the rule colour, 10px corners, 16px type. Compact in a table row, still 44px to tap. */
 .gwui-record-table select, .gwui-record-table input { font: inherit; font-size: var(--ds-text-body); min-height: 44px; padding: 0 12px; border: 1px solid var(--rule2-crisp); border-radius: 8px; background: var(--gw-card); color: var(--gw-text); max-width: 100%; }
@@ -1523,7 +1511,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
  */
 .gwui-record-table-label { display: none; }
 @media (max-width: 860px) {
-  .gwui-record-table-label { display: block; font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-sub); margin-bottom: 2px; line-height: 20px;}
+  .gwui-record-table-label { display: block; font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-sub); margin-bottom: 2px; line-height: 20px;}
 }
 /* ── PROOF MARK (ProofMark.tsx; prototype: .mk/.mk-proven etc., app.css) - carried over unchanged
    from kit.tsx's gw-mk-*. ───────────────────────────────────────────────────────────────────── */
@@ -1563,10 +1551,10 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
    and a larger, bolder body, the exact values the one-off box this replaces already carried. */
 .gwui-callout-emphasis { background: var(--gw-blue-bg); border: 1px solid var(--gw-blue-b); padding: 16px 24px; }
 .gwui-callout-emphasis .gwui-callout-title { font-size: var(--ds-text-secondary); color: var(--gw-navy); letter-spacing: .4px; margin-bottom: 4px; }
-.gwui-callout-emphasis .gwui-callout-body { font-size: var(--ds-text-body); color: var(--gw-text); font-weight: 700; line-height: 25px; }
+.gwui-callout-emphasis .gwui-callout-body { font-size: var(--ds-text-body); color: var(--gw-text); font-weight: 600; line-height: 25px; }
 /* AuthNotice's own two-line shape, inside the same tinted box: a title above the sentence under
    it (signin.jpg's passwordless notice, "Check your email" over the sentence that follows). */
-.gwui-callout-title { font-weight: 700; margin: 0 0 2px; }
+.gwui-callout-title { font-weight: 600; margin: 0 0 2px; }
 .gwui-callout-body { margin: 0; }
 
 /* THE PASSWORD FIELD'S "SHOW" BUTTON (PasswordField.tsx; password.jpg, signup.jpg, reset.jpg). */
@@ -1575,7 +1563,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-password-show {
   position: absolute; top: 2px; right: 2px; bottom: 2px; min-width: 64px; padding: 0 12px;
   border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: var(--ds-text-secondary);
-  font-weight: 700; color: var(--gw-navy); cursor: pointer; line-height: 23px;}
+  font-weight: 600; color: var(--gw-navy); cursor: pointer; line-height: 23px;}
 .gwui-password-show:hover { text-decoration: underline; }
 .gwui-password-show:focus-visible { outline: 3px solid var(--gw-navy); outline-offset: -3px; }
 
@@ -1589,7 +1577,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-strength-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 8px; }
 .gwui-strength-bar span { height: 5px; border-radius: 8px; background: var(--gw-rule-2); }
 .gwui-strength-bar span.gwui-strength-on { background: var(--gw-green-t); }
-.gwui-strength-ok { font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-green-t); margin: 0; }
+.gwui-strength-ok { font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-green-t); margin: 0; }
 
 /* THE SIGN-IN SCREEN'S SPLIT LAYOUT (SplitPage.tsx; signin.jpg, the one A2 screen drawn this way). */
 /* The left half is the page colour (signin.jpg), not --gw-bg's soft-fill beige - that was the one
@@ -1636,7 +1624,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 
 .gwui-ci-menu { position: absolute; right: 0; top: 40px; z-index: 30; background: var(--gw-white); border: 1px solid var(--gw-border); border-radius: 12px; box-shadow: var(--gw-shadow-menu); padding: 4px; width: 260px; }
 .gwui-ci-menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 12px; border-radius: 8px; background: none; border: none; cursor: pointer; font-family: inherit; font-size: var(--ds-text-secondary); text-align: left; }
-.gwui-ci-menu-item-title { font-weight: 700; color: var(--gw-text); }
+.gwui-ci-menu-item-title { font-weight: 600; color: var(--gw-text); }
 .gwui-ci-menu-item-note { font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 19px; }
 
 /* A banner between the header and the scrolling conversation: a clarification notice, or that the
@@ -1700,7 +1688,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ci-finish-wrap { text-align: center; padding: 4px 0; }
 .gwui-ci-record-line { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
 .gwui-ci-record-list { display: flex; flex-direction: column; gap: 8px; }
-.gwui-ci-subject { font-size: var(--ds-text-secondary); line-height: 21px; color: var(--gw-text); margin: 0; font-weight: 700; }
+.gwui-ci-subject { font-size: var(--ds-text-secondary); line-height: 21px; color: var(--gw-text); margin: 0; font-weight: 600; }
 .gwui-ci-about { display: flex; flex-direction: column; }
 
 /* ── SETTING UP A CHECK-IN (group 3, piece 4, B1-starting-a-check-in) ───────
@@ -1721,7 +1709,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
    one-group, one-question, one-grid shape as a situation group. */
 .gwui-situation-group { margin-top: 24px; }
 .gwui-situation-group-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.gwui-situation-group-head h3 { font-size: var(--ds-text-body); font-weight: 700; margin: 0; letter-spacing: -.01em; color: var(--gw-text); }
+.gwui-situation-group-head h3 { font-size: var(--ds-text-body); font-weight: 600; margin: 0; letter-spacing: -.01em; color: var(--gw-text); }
 .gwui-situation-group-q { font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px; margin: 4px 0 12px; max-width: 62ch; }
 .gwui-situation-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 @media (min-width: 700px)  { .gwui-situation-grid { grid-template-columns: repeat(2, 1fr); } }
@@ -1749,21 +1737,21 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8' viewBox='0 0 10 8'%3E%3Cpath d='M1 4l3 3 5-6' stroke='white' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: center;
 }
-.gwui-situation-title { font-size: var(--ds-text-secondary); font-weight: 700; line-height: 18px; }
+.gwui-situation-title { font-size: var(--ds-text-secondary); font-weight: 600; line-height: 18px; }
 /* The left rule replaces a heading - it says "this is an example" without a label. */
 .gwui-situation-moment { font-size: var(--ds-text-meta); color: var(--gw-text); font-style: italic; line-height: 20px; margin: 0; padding-left: 8px; border-left: 2px solid var(--gw-border); }
 .gwui-situation-card-selected .gwui-situation-moment { border-left-color: var(--gw-navy); }
-.gwui-situation-more { align-self: flex-start; background: none; border: none; padding: 2px 0; cursor: pointer; font-family: inherit; font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-navy); line-height: 20px;}
+.gwui-situation-more { align-self: flex-start; background: none; border: none; padding: 2px 0; cursor: pointer; font-family: inherit; font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-navy); line-height: 20px;}
 .gwui-situation-more:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: 2px; border-radius: 8px; }
 .gwui-situation-arc { margin: 4px 0 0; padding: 8px 12px; background: var(--gw-paper-2); border-radius: 8px; display: grid; gap: 8px; }
-.gwui-situation-arc dt { font-size: var(--ds-text-meta); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gw-muted); margin-bottom: 1px; line-height: 20px;}
+.gwui-situation-arc dt { font-size: var(--ds-text-meta); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gw-muted); margin-bottom: 1px; line-height: 20px;}
 .gwui-situation-arc dd { margin: 0; font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px; }
 .gwui-situation-arc-warn dt { color: var(--gw-amber-t); }
 /* Cadence, length and count: three numbers a lead compares between two cards. */
 .gwui-situation-meta { display: flex; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--gw-border); }
 .gwui-situation-meta > div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-.gwui-situation-meta dt { font-size: var(--ds-text-meta); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gw-muted); margin: 0 0 1px; line-height: 17px; min-height: 24px; }
-.gwui-situation-meta dd { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-text); margin: 0; font-variant-numeric: tabular-nums; line-height: 20px;}
+.gwui-situation-meta dt { font-size: var(--ds-text-meta); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gw-muted); margin: 0 0 1px; line-height: 17px; min-height: 24px; }
+.gwui-situation-meta dd { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-text); margin: 0; font-variant-numeric: tabular-nums; line-height: 20px;}
 @media (max-width: 620px) {
   .gwui-situation-grid { grid-template-columns: 1fr; }
   .gwui-situation-meta { flex-wrap: wrap; gap: 8px; }
@@ -1781,7 +1769,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 @keyframes gwuiSpin { to { transform: rotate(360deg); } }
 .gwui-spinner { display: flex; align-items: center; gap: 8px; padding: 32px 0; color: var(--gw-sub); }
 .gwui-spinner-dot { width: 18px; height: 18px; border: 2px solid var(--gw-border); border-top-color: var(--gw-navy); border-radius: 50%; animation: gwuiSpin 0.7s linear infinite; }
-.gwui-situation-extra-note { font-size: var(--ds-text-meta); color: var(--gw-navy); font-weight: 700; margin-top: 2px; line-height: 20px;}
+.gwui-situation-extra-note { font-size: var(--ds-text-meta); color: var(--gw-navy); font-weight: 600; margin-top: 2px; line-height: 20px;}
 .gwui-cg-dimmed { opacity: 0.55; pointer-events: none; }
 .gwui-cg-checkbox-row { font-size: var(--ds-text-secondary); color: var(--gw-sub); display: flex; gap: 8px; align-items: flex-start; }
 
@@ -1795,13 +1783,13 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-phase-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
 .gwui-phase-step { display: flex; align-items: center; gap: 4px; }
 .gwui-phase-step-mark {
-  width: 20px; height: 20px; border-radius: 50%; font-size: var(--ds-text-meta); font-weight: 700;
+  width: 20px; height: 20px; border-radius: 50%; font-size: var(--ds-text-meta); font-weight: 600;
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--gw-border); color: var(--gw-muted); line-height: 20px;}
 .gwui-phase-step-mark.gwui-phase-step-current { background: var(--gw-navy); color: white; }
 .gwui-phase-step-mark.gwui-phase-step-done { background: var(--gw-green-b); color: white; }
 .gwui-phase-step-label { font-size: var(--ds-text-meta); font-weight: 500; color: var(--gw-muted); line-height: 20px;}
-.gwui-phase-step-label-current { font-weight: 700; color: var(--gw-text); }
+.gwui-phase-step-label-current { font-weight: 600; color: var(--gw-text); }
 .gwui-phase-step-arrow { color: var(--gw-border); font-size: var(--ds-text-meta); margin-left: 3px; line-height: 20px;}
 .gwui-phase-steps-hint { font-size: var(--ds-text-meta); color: var(--gw-sub); margin: 4px 0 0; line-height: 20px;}
 
@@ -1838,7 +1826,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 }
 .gwui-ec-session-back { flex-shrink: 0; }
 .gwui-ec-session-name-row { flex: 1 1 200px; min-width: 0; }
-.gwui-ec-session-name { font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-text); }
+.gwui-ec-session-name { font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-text); }
 .gwui-ec-session-status { font-size: var(--ds-text-meta); color: var(--gw-sub); display: flex; align-items: center; gap: 4px; margin-top: 2px; line-height: 20px;}
 .gwui-ec-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gw-green-live); display: inline-block; flex-shrink: 0; }
 .gwui-ec-sessions-count { flex-shrink: 0; text-align: right; }
@@ -1976,7 +1964,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 @media (max-width: 640px) {
   .gwui-ec-quick-actions-end { margin-left: 0; }
 }
-.gwui-ec-quick-action-navy { color: var(--gw-navy); font-weight: 700; }
+.gwui-ec-quick-action-navy { color: var(--gw-navy); font-weight: 600; }
 .gwui-ec-doc-pill { padding: 4px 16px; background: var(--gw-blue-bg); border-top: 1px solid var(--gw-blue-b); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .gwui-ec-doc-pill-name { font-size: var(--ds-text-meta); color: var(--gw-navy); flex: 1; line-height: 20px;}
 .gwui-ec-modal-actions { display: flex; gap: 8px; margin-top: 12px; }
@@ -1988,8 +1976,8 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ec-savecard-overlay-shown { opacity: 1; pointer-events: auto; visibility: visible; }
 .gwui-ec-savecard { width: 100%; max-width: 640px; background: white; border-radius: var(--gw-radius-pop); overflow: clip; box-shadow: var(--gw-shadow-modal); }
 .gwui-ec-savecard-header { background: var(--gw-dark); color: white; padding: 16px 24px 16px; }
-.gwui-ec-savecard-eyebrow { font-size: var(--ds-text-meta); color: var(--gw-green-b); font-weight: 700; margin-bottom: 4px; line-height: 20px;}
-.gwui-ec-savecard-title { font-size: var(--ds-text-card); font-weight: 700; letter-spacing: -.01em; line-height: 22px; }
+.gwui-ec-savecard-eyebrow { font-size: var(--ds-text-meta); color: var(--gw-green-b); font-weight: 600; margin-bottom: 4px; line-height: 20px;}
+.gwui-ec-savecard-title { font-size: var(--ds-text-card); font-weight: 600; letter-spacing: -.01em; line-height: 22px; }
 .gwui-ec-savecard-venn-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 4px; }
 .gwui-ec-savecard-venn-icon { flex-shrink: 0; margin-top: 2px; background: white; border-radius: 8px; padding: 2px 3px; }
 .gwui-ec-savecard-venn-text { font-size: var(--ds-text-meta); color: rgba(255,255,255,.6); line-height: 20px; }
@@ -2000,7 +1988,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ec-savecard-status { margin-bottom: 16px; }
 .gwui-ec-savecard-retry { background: var(--gw-clay-bg); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
 .gwui-ec-savecard-retry-text { flex: 1; font-size: var(--ds-text-meta); color: var(--gw-clay); line-height: 20px; }
-.gwui-ec-savecard-add-pending { font-size: var(--ds-text-meta); color: var(--gw-green-t); font-weight: 700; margin-top: 4px; line-height: 20px;}
+.gwui-ec-savecard-add-pending { font-size: var(--ds-text-meta); color: var(--gw-green-t); font-weight: 600; margin-top: 4px; line-height: 20px;}
 .gwui-ec-savecard-add-row { display: flex; gap: 4px; margin-top: 4px; }
 .gwui-ec-savecard-add-error { font-size: var(--ds-text-meta); color: var(--gw-red-t); margin-top: 4px; line-height: 20px;}
 .gwui-ec-savecard-whatnext { background: var(--gw-blue-bg); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
@@ -2008,10 +1996,10 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
    (check-in-end-card.txt) writes this heading in sentence case, not as a small label - so the
    uppercase transform is dropped; the rest of the heading's own styling (size, weight, colour,
    spacing) is unchanged. */
-.gwui-ec-savecard-whatnext-title { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-navy); margin-bottom: 8px; letter-spacing: .06em; line-height: 20px;}
+.gwui-ec-savecard-whatnext-title { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-navy); margin-bottom: 8px; letter-spacing: .06em; line-height: 20px;}
 .gwui-ec-savecard-whatnext-list { display: flex; flex-direction: column; gap: 8px; }
 .gwui-ec-savecard-whatnext-row { display: flex; gap: 8px; align-items: flex-start; }
-.gwui-ec-savecard-whatnext-num { width: 22px; height: 22px; border-radius: 50%; background: var(--gw-navy); color: white; font-size: var(--ds-text-meta); font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; line-height: 20px;}
+.gwui-ec-savecard-whatnext-num { width: 22px; height: 22px; border-radius: 50%; background: var(--gw-navy); color: white; font-size: var(--ds-text-meta); font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; line-height: 20px;}
 .gwui-ec-savecard-whatnext-text { font-size: var(--ds-text-meta); color: var(--gw-text); line-height: 20px; }
 .gwui-ec-savecard-section { margin-bottom: 16px; }
 /* SAVE STAYS IN VIEW (round 5: at phone width the signed-in lead's Save was far below the team box, and impatient leads left without
@@ -2021,19 +2009,19 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ec-savecard-helper { font-size: var(--ds-text-meta); color: var(--gw-muted); line-height: 20px; text-align: center; padding-top: 8px; }
 .gwui-ec-savecard-clear-row { text-align: center; padding-top: 4px; font-size: var(--ds-text-meta); color: var(--gw-muted); line-height: 20px;}
 .gwui-ec-savecard-clear-confirm { display: inline-flex; gap: 8px; align-items: center; }
-.gwui-ec-savecard-clear-danger { color: var(--gw-red-t); font-weight: 700; }
+.gwui-ec-savecard-clear-danger { color: var(--gw-red-t); font-weight: 600; }
 .gwui-ec-savecard-field { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
 .gwui-ec-savecard-field-error { border-color: var(--gw-danger); }
 .gwui-ec-savecard-error { font-size: var(--ds-text-meta); color: var(--gw-red-t); margin-bottom: 4px; line-height: 20px;}
 .gwui-ec-savecard-or-row { display: flex; align-items: center; gap: 8px; padding: 12px 0 8px; }
 .gwui-ec-savecard-or-text { font-size: var(--ds-text-meta); color: var(--gw-muted); line-height: 20px;}
 .gwui-ec-savecard-confirm-box { position: sticky; top: 8px; z-index: 5; background: var(--gw-green-bg); border: 1px solid var(--gw-green-b-soft); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
-.gwui-ec-savecard-confirm-title { font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-green-t); margin-bottom: 4px; }
+.gwui-ec-savecard-confirm-title { font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-green-t); margin-bottom: 4px; }
 .gwui-ec-savecard-confirm-body { font-size: var(--ds-text-meta); color: var(--gw-green-t); line-height: 21px; }
 .gwui-ec-savecard-confirm-sub { font-size: var(--ds-text-meta); color: var(--gw-green-t); line-height: 21px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gw-green-b-soft); }
 .gwui-ec-savecard-divider { border-top: 1px solid var(--gw-border); margin-bottom: 16px; }
 .gwui-ec-savecard-name-block { margin-bottom: 12px; }
-.gwui-ec-savecard-name-label { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-sub); margin-bottom: 4px; line-height: 20px;}
+.gwui-ec-savecard-name-label { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-sub); margin-bottom: 4px; line-height: 20px;}
 .gwui-ec-savecard-name-hint { font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px; }
 .gwui-ec-savecard-invite-block { border-bottom: 1px solid var(--gw-border); margin-bottom: 16px; padding-bottom: 16px; }
 .gwui-ec-savecard-invite-subtext { font-size: var(--ds-text-meta); color: var(--gw-muted); line-height: 20px; margin-bottom: 8px; }
@@ -2044,7 +2032,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ec-savecard-invite-chip { font-size: var(--ds-text-meta); color: var(--gw-green-t); background: var(--gw-green-bg); border-radius: 8px; padding: 4px 8px; line-height: 20px;}
 .gwui-ec-savecard-invite-context { background: var(--gw-paper-2); border: 1px solid var(--gw-border); border-radius: 8px; padding: 12px 12px; }
 .gwui-ec-savecard-invite-context-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-.gwui-ec-savecard-invite-context-name { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-text); line-height: 20px;}
+.gwui-ec-savecard-invite-context-name { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-text); line-height: 20px;}
 .gwui-ec-savecard-invite-context-more { font-size: var(--ds-text-meta); color: var(--gw-muted); line-height: 20px;}
 .gwui-ec-savecard-invite-context-ask { font-size: var(--ds-text-meta); color: var(--gw-sub); margin-bottom: 8px; line-height: 20px; }
 .gwui-ec-savecard-row-gap8 { display: flex; gap: 8px; }
@@ -2068,7 +2056,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ready-lines { max-height: 30dvh; overflow-y: auto; }
 .gwui-ec-invite-bar > .gwui-ready { flex: 1 1 auto; min-width: 0; }
 .gwui-ec-invite-bar-text { flex: 1; }
-.gwui-ec-invite-bar-title { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-text); line-height: 20px;}
+.gwui-ec-invite-bar-title { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-text); line-height: 20px;}
 .gwui-ec-invite-bar-sub { font-size: var(--ds-text-meta); color: var(--gw-sub); margin-top: 2px; line-height: 20px;}
 .gwui-ec-checkin-composer-wrap { max-width: 680px; width: 100%; margin: 0 auto; }
 .gwui-ec-fills-in { width: 300px; flex-shrink: 0; padding: 16px 16px 16px 0; overflow-y: auto; }
@@ -2116,9 +2104,9 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 
 /* The lead's own first-check-in briefing (showAdminBriefing - see the note above where this
    renders about why it may be unreachable today). */
-.gwui-ec-field-label { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-sub); margin-bottom: 4px; line-height: 20px;}
-.gwui-ec-card-title { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-text); margin-bottom: 2px; line-height: 20px;}
-.gwui-ec-card-title-700 { font-weight: 700; }
+.gwui-ec-field-label { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-sub); margin-bottom: 4px; line-height: 20px;}
+.gwui-ec-card-title { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-text); margin-bottom: 2px; line-height: 20px;}
+.gwui-ec-card-title-700 { font-weight: 600; }
 .gwui-ec-rule { flex: 1; height: 1px; background: var(--gw-border); }
 
 /* "Fills in as you talk" (FillsInAsYouTalk.tsx, B1's side panel on a wide screen) - its own
@@ -2128,10 +2116,10 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
    part already draws a ticked two-line row, so this is its own small addition, at the Row's own
    14.5px rather than the old sheet's 13px one-off (folding into the shared type scale, not copying
    the old pixel value forward). */
-.gwui-setrow-mark { font-weight: 700; }
+.gwui-setrow-mark { font-weight: 600; }
 .gwui-setrow-mark-set { color: var(--gw-green-t); }
 .gwui-setrow-mark-unset { color: var(--gw-muted); }
-.gwui-setrow-label { display: block; font-weight: 700; color: var(--gw-text); }
+.gwui-setrow-label { display: block; font-weight: 600; color: var(--gw-text); }
 .gwui-setrow-value { display: block; color: var(--gw-sub); line-height: 1.45; }
 .gwui-setrow-value-name { color: var(--gw-text); }
 .gwui-setrow-more { margin-top: 4px; }
@@ -2149,7 +2137,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
    second one Modal'd already in 4d-2). Both read the same way: a sentence, then two ways out. */
 .gwui-ec-confirm-overlay { position: fixed; inset: 0; background: rgba(10,22,40,0.55); z-index: 40; display: flex; align-items: center; justify-content: center; padding: 0 16px; }
 .gwui-ec-confirm-box { background: white; border-radius: 12px; padding: 24px; max-width: 380px; width: 100%; }
-.gwui-ec-confirm-title { font-size: var(--ds-text-body); font-weight: 700; color: var(--gw-dark); margin-bottom: 8px; }
+.gwui-ec-confirm-title { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-dark); margin-bottom: 8px; }
 .gwui-ec-confirm-body { font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 21px; margin-bottom: 16px; }
 .gwui-ec-confirm-actions { display: flex; gap: 8px; }
 .gwui-ec-confirm-actions > * { flex: 1; }
@@ -2213,8 +2201,8 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-sr-counted-item { font-size: var(--ds-text-meta); color: var(--gw-text); line-height: 20px;}
 .gwui-sr-counted-item.gwui-sr-muted { color: var(--gw-sub); }
 .gwui-sr-finding  { border-top: 1px solid var(--gw-border); padding: 16px 16px; background: var(--gw-amber-bg); }
-.gwui-sr-finding-label { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-amber-t); margin-bottom: 8px; line-height: 20px;}
-.gwui-sr .gwui-find     { font-size: var(--ds-text-body); line-height: 22px; font-weight: 700; color: var(--gw-text); margin: 0; max-width: 58ch; }
+.gwui-sr-finding-label { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-amber-t); margin-bottom: 8px; line-height: 20px;}
+.gwui-sr .gwui-find     { font-size: var(--ds-text-body); line-height: 22px; font-weight: 600; color: var(--gw-text); margin: 0; max-width: 58ch; }
 .gwui-sr .gwui-find-why { font-size: var(--ds-text-meta); line-height: 21px; color: var(--gw-amber-t); display: block; }
 .gwui-sr .gwui-find-why-basis { margin-top: 8px; }
 .gwui-sr .gwui-find-why-also  { margin-top: 4px; opacity: .85; }
@@ -2225,10 +2213,10 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 /* U.9 THIRD REVIEW: ONE CLASS, FOR ONE SENTENCE, NOT A FIGURE CLASS AND A CAPTION CLASS. Each tile
    used to be a big figure over a small caption; it is one sentence now, set at a size that reads
    as body text rather than as a scoreboard digit. */
-.gwui-sr .gwui-tile-txt { font-size: var(--ds-text-meta); font-weight: 700; line-height: 20px; color: var(--gw-text); }
+.gwui-sr .gwui-tile-txt { font-size: var(--ds-text-meta); font-weight: 600; line-height: 20px; color: var(--gw-text); }
 .gwui-sr .gwui-tile-good  { color: var(--gw-green-t); }
 .gwui-sr .gwui-tile-watch { color: var(--gw-amber-t); }
-.gwui-sr-parent   { margin: 0 0 4px; font-size: var(--ds-text-secondary); font-weight: 700; line-height: 20px; color: var(--gw-text); }
+.gwui-sr-parent   { margin: 0 0 4px; font-size: var(--ds-text-secondary); font-weight: 600; line-height: 20px; color: var(--gw-text); }
 .gwui-sr-why      { margin: 0; font-size: var(--ds-text-secondary); color: var(--gw-sub); max-width: 68ch; line-height: 22px; }
 .gwui-sr-quotes   { display: grid; gap: 12px; }
 .gwui-sr-quote    { font-size: var(--ds-text-secondary); font-style: italic; color: var(--gw-text); max-width: 68ch; line-height: 22px; }
@@ -2240,7 +2228,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-sr-source-line   { margin: 0; font-size: var(--ds-text-meta); font-style: italic; color: var(--gw-sub); max-width: 68ch; line-height: 21px; }
 .gwui-sr-toggle-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .gwui-sr-muted-inline { font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px;}
-.gwui-sr-item-title { font-size: var(--ds-text-meta); font-weight: 700; color: var(--gw-text); margin-bottom: 4px; line-height: 20px;}
+.gwui-sr-item-title { font-size: var(--ds-text-meta); font-weight: 600; color: var(--gw-text); margin-bottom: 4px; line-height: 20px;}
 .gwui-sr-muted-prose { font-size: var(--ds-text-meta); color: var(--gw-sub); max-width: 68ch; line-height: 21px; }
 .gwui-sr-section-note { font-size: var(--ds-text-meta); color: var(--gw-sub); max-width: 68ch; line-height: 21px; margin-top: 8px; }
 .gwui-sr-person-saying { font-size: var(--ds-text-meta); color: var(--gw-sub); max-width: 68ch; line-height: 21px; }
@@ -2255,7 +2243,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-sr-built-from { margin-top: 8px; }
 .gwui-sr-rests-on-item { margin-top: 12px; }
 @media (max-width: 640px) {
-  .gwui-sr .gwui-find     { font-size: var(--ds-text-secondary); line-height: 23px; font-weight: 700; }
+  .gwui-sr .gwui-find     { font-size: var(--ds-text-secondary); line-height: 23px; font-weight: 600; }
   .gwui-sr .gwui-find-why { font-size: var(--ds-text-meta); line-height: 20px;}
   /* Stacked, the divider is the rule ABOVE each tile, not a stripe down its left edge. */
   .gwui-sr .gwui-tile     { padding: 12px 16px; }
@@ -2281,7 +2269,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-fold > summary::-webkit-details-marker { display: none; }
 .gwui-fold > summary:hover { background: var(--gw-paper-2); }
 .gwui-fold > summary:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: -2px; }
-.gwui-fold-name { font-weight: 700; font-size: var(--ds-text-body); color: var(--gw-text); }
+.gwui-fold-name { font-weight: 600; font-size: var(--ds-text-body); color: var(--gw-text); }
 .gwui-fold-fact { font-size: var(--ds-text-secondary); color: var(--gw-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gwui-fold-chev { justify-self: end; font-size: var(--ds-text-card); color: var(--gw-sub); transition: transform .15s; }
 .gwui-fold[open] > summary .gwui-fold-chev, .gwui-box[open] > summary .gwui-fold-chev { transform: rotate(90deg); }
@@ -2299,7 +2287,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-box > summary:hover { background: var(--gw-paper-2); }
 .gwui-box > summary:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: -2px; }
 .gwui-box[open] > summary { border-bottom: 1px solid var(--gw-border); }
-.gwui-box-name { font-weight: 700; font-size: var(--ds-text-card); color: var(--gw-text); line-height: 26px;}
+.gwui-box-name { font-weight: 600; font-size: var(--ds-text-card); color: var(--gw-text); line-height: 26px;}
 .gwui-box-facts { font-size: var(--ds-text-secondary); color: var(--gw-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gwui-box-body { display: flex; flex-direction: column; }
 .gwui-box-body > .gwui-fold > summary.gwui-fold-sum { padding-left: 32px; }
@@ -2309,29 +2297,29 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-needs { border: 1px solid var(--gw-border); border-radius: 12px; background: var(--gw-card); overflow: hidden; }
 .gwui-need { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 16px; }
 .gwui-need + .gwui-need { border-top: 1px solid var(--gw-border); }
-.gwui-need-what { font-weight: 700; font-size: var(--ds-text-body); line-height: 22px; color: var(--gw-text); }
+.gwui-need-what { font-weight: 600; font-size: var(--ds-text-body); line-height: 22px; color: var(--gw-text); }
 .gwui-need-from { font-size: var(--ds-text-secondary); color: var(--gw-sub); margin-top: 3px; line-height: 20px; }
 .gwui-need-why { margin-top: 4px; }
-.gwui-need-why > summary { cursor: pointer; font-size: var(--ds-text-secondary); color: var(--gw-navy); list-style: none; font-weight: 700; }
+.gwui-need-why > summary { cursor: pointer; font-size: var(--ds-text-secondary); color: var(--gw-navy); list-style: none; font-weight: 600; }
 .gwui-need-why > summary::-webkit-details-marker { display: none; }
 .gwui-need-why > summary::before { content: "› "; }
 .gwui-need-quote { font-size: var(--ds-text-secondary); margin-top: 4px; color: var(--gw-text); line-height: 23px; }
 .gwui-need-btns { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .gwui-need-btn-main, .gwui-need-btn-quiet { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 /* "Show all" after three */
-.gwui-show-all { background: none; border: 0; color: var(--gw-navy); font: inherit; font-weight: 700; font-size: var(--ds-text-secondary); padding: 8px 0; cursor: pointer; align-self: flex-start; min-height: 44px; }
+.gwui-show-all { background: none; border: 0; color: var(--gw-navy); font: inherit; font-weight: 600; font-size: var(--ds-text-secondary); padding: 8px 0; cursor: pointer; align-self: flex-start; min-height: 44px; }
 .gwui-show-all:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: 2px; }
 /* Number tiles that swipe on a phone */
 .gwui-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .gwui-tile { border: 1px solid var(--gw-border); border-radius: 8px; padding: 12px 12px; background: var(--gw-card); }
 .gwui-tile-label { font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 20px;}
-.gwui-tile-value { font-size: var(--ds-text-section); margin-top: 4px; color: var(--gw-text); font-weight: 700; }
+.gwui-tile-value { font-size: var(--ds-text-section); margin-top: 4px; color: var(--gw-text); font-weight: 600; }
 .gwui-tile-sub { font-size: var(--ds-text-meta); color: var(--gw-sub); margin-top: 2px; line-height: 20px;}
 /* A small menu button for grouped actions */
 .gwui-menu { position: relative; display: inline-block; }
 .gwui-menu > summary { list-style: none; cursor: pointer; }
 .gwui-menu > summary::-webkit-details-marker { display: none; }
-.gwui-menu-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--gw-rule-2); border-radius: 8px; background: var(--gw-card); color: var(--gw-text); font-weight: 700; font-size: var(--ds-text-secondary); box-sizing: border-box; }
+.gwui-menu-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--gw-rule-2); border-radius: 8px; background: var(--gw-card); color: var(--gw-text); font-weight: 600; font-size: var(--ds-text-secondary); box-sizing: border-box; }
 .gwui-menu-btn::after { content: " ▾"; white-space: pre; }
 .gwui-menu-btn-main { background: var(--gw-navy); border-color: var(--gw-navy); color: var(--gw-white); }
 .gwui-menu-btn:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: 2px; }
@@ -2378,11 +2366,11 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-light-glance-rows { border: 1px solid var(--gw-border); border-radius: 12px; background: var(--gw-card); display: flex; flex-direction: column; }
 .gwui-light-glance-row { display: grid; grid-template-columns: minmax(170px, 240px) minmax(0, 1fr); gap: 12px; padding: 12px 16px; align-items: baseline; }
 .gwui-light-glance-row + .gwui-light-glance-row { border-top: 1px solid var(--gw-border); }
-.gwui-light-glance-name { font-weight: 700; font-size: var(--ds-text-body); color: var(--gw-text); }
+.gwui-light-glance-name { font-weight: 600; font-size: var(--ds-text-body); color: var(--gw-text); }
 .gwui-light-glance-fact { font-size: var(--ds-text-secondary); color: var(--gw-sub); line-height: 20px; }
 .gwui-light-glance-line { display: block; }
 .gwui-light-full { margin-top: 16px; }
-.gwui-light-full > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--gw-rule-2); border-radius: 8px; background: var(--gw-card); color: var(--gw-text); font-weight: 700; font-size: var(--ds-text-secondary); box-sizing: border-box; }
+.gwui-light-full > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--gw-rule-2); border-radius: 8px; background: var(--gw-card); color: var(--gw-text); font-weight: 600; font-size: var(--ds-text-secondary); box-sizing: border-box; }
 .gwui-light-full > summary::-webkit-details-marker { display: none; }
 .gwui-light-full > summary:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: 2px; }
 .gwui-light-full-body { margin-top: 4px; }
@@ -2393,7 +2381,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 
 /* ===== THE LIGHT REPORTS (docs/light-rebuild/sales-first.md, section 2; s60, s62 and the share menu in s71) ===== */
 .gwui-light-report-part { display: flex; flex-direction: column; gap: 12px; }
-.gwui-light-report-h { font-size: var(--ds-text-section); font-weight: 700; line-height: 27px; color: var(--gw-text); margin: 0; }
+.gwui-light-report-h { font-size: var(--ds-text-section); font-weight: 600; line-height: 27px; color: var(--gw-text); margin: 0; }
 .gwui-light-report-more-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .gwui-light-report-note { font-size: var(--ds-text-secondary); color: var(--gw-sub); }
 .gwui-light-report-share { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -2401,7 +2389,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-menu-item:hover { background: var(--gw-paper-2); }
 .gwui-menu-item:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: -2px; }
 .gwui-menu-item:disabled { color: var(--gw-sub); cursor: default; }
-.gwui-light-report-do { font-weight: 700; }
+.gwui-light-report-do { font-weight: 600; }
 .gwui-light-report-from { font-size: var(--ds-text-meta); color: var(--gw-sub); margin: 2px 0 0; line-height: 20px;}
 /* "Where each target stands" on the sales goals board: each target's figure on the right (sales-first.md, section 3) */
 .gwui-target-figure { margin-left: auto; text-align: right; }
@@ -2416,7 +2404,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 /* THE END CARD, LIGHT (sales-first.md, section 5): the next opening as one line, and the fold. */
 /* THE DONE PAGE'S "FOR TOMORROW" (sales-first.md, section 5), the soft green panel it had as "That's saved". */
 .gwui-done-tomorrow { background: var(--gw-green-bg); border: 1px solid var(--gw-green-b); border-radius: 12px; padding: 16px 16px; display: grid; gap: 8px; }
-.gwui-done-tomorrow-heading { margin: 0; font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-green-t); line-height: 23px;}
+.gwui-done-tomorrow-heading { margin: 0; font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-green-t); line-height: 23px;}
 /* THE LIGHT OWN REPORT (sales-first.md, sections 2 and 5): the mark on each of their lines. */
 .gwui-own-mark { display: inline-flex; align-items: center; align-self: center; }
 .gwui-own-more { display: grid; gap: 8px; }
@@ -2437,9 +2425,9 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ruled { border-top: 1px solid var(--gw-rule); }
 .gwui-ruled-row { border-bottom: 1px solid var(--gw-rule); }
 .gwui-person-part { border-bottom: 1px solid var(--gw-rule); padding: 16px 0; }
-.gwui-person-part-name { margin: 0; font-size: var(--ds-text-card); font-weight: 700; color: var(--gw-text); line-height: 26px;}
+.gwui-person-part-name { margin: 0; font-size: var(--ds-text-card); font-weight: 600; color: var(--gw-text); line-height: 26px;}
 .gwui-session-row-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 0; background: none; border: none; cursor: pointer; font-family: inherit; font-size: var(--ds-text-secondary); font-weight: 400; color: var(--gw-text); text-align: left; line-height: 23px;}
-.gwui-session-row-open { font-size: var(--ds-text-secondary); color: var(--gw-navy); font-weight: 700; flex-shrink: 0; }
+.gwui-session-row-open { font-size: var(--ds-text-secondary); color: var(--gw-navy); font-weight: 600; flex-shrink: 0; }
 .gwui-session-row-body { padding: 4px 0 16px; display: flex; flex-direction: column; gap: 12px; }
 /* B6, References and resources: the top band, a suggestion's compact row, and How we work's four parts side by side. */
 .gwui-ref-band { background: var(--gw-blue-bg); border-radius: 8px; padding: 8px 16px; }
@@ -2498,22 +2486,22 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-table-wrap { overflow-x: auto; padding: 8px 24px; }
 .gwui-table-wrap-stack { overflow-x: visible; }
 .gwui-table { width: 100%; border-collapse: collapse; font-size: var(--ds-text-secondary); line-height: 21px; color: var(--gw-text); }
-.gwui-table-caption { caption-side: top; text-align: left; font-size: var(--ds-text-secondary); font-weight: 700; padding: 12px 0 4px; }
+.gwui-table-caption { caption-side: top; text-align: left; font-size: var(--ds-text-secondary); font-weight: 600; padding: 12px 0 4px; }
 .gwui-table th { text-align: left; font-size: var(--ds-text-meta); font-weight: 400; color: var(--gw-sub); padding: 12px 16px 8px 0; border-bottom: 1px solid var(--gw-border); vertical-align: bottom; }
 .gwui-table td, .gwui-table th.gwui-table-rowhead { padding: 12px 16px 12px 0; vertical-align: top; border-top: 1px solid var(--gw-border); overflow-wrap: anywhere; }
-.gwui-table th.gwui-table-rowhead { font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-text); border-bottom: 0; }
+.gwui-table th.gwui-table-rowhead { font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-text); border-bottom: 0; }
 .gwui-table tbody tr:first-child td, .gwui-table tbody tr:first-child th.gwui-table-rowhead { border-top: 0; }
 .gwui-table thead.gwui-sr-only + tbody tr:first-child td, .gwui-table thead.gwui-sr-only + tbody tr:first-child th.gwui-table-rowhead { border-top: 1px solid var(--gw-border); }
 .gwui-table .gwui-table-num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; padding-left: 16px; }
-.gwui-table-total td, .gwui-table-total th.gwui-table-rowhead { border-top: 2px solid var(--gw-border); font-weight: 700; }
+.gwui-table-total td, .gwui-table-total th.gwui-table-rowhead { border-top: 2px solid var(--gw-border); font-weight: 600; }
 .gwui-table-hl td, .gwui-table-hl th.gwui-table-rowhead { background: var(--gw-amber-bg); }
 .gwui-table-hl td:first-child, .gwui-table-hl th:first-child { padding-left: 8px; }
 .gwui-table-hl td:last-child { padding-right: 8px; }
-.gwui-table-flag { display: block; margin-top: 4px; font-weight: 700; color: var(--gw-amber-t); }
+.gwui-table-flag { display: block; margin-top: 4px; font-weight: 600; color: var(--gw-amber-t); }
 .gwui-table-dot { display: inline-block; width: 12px; height: 12px; margin-right: 12px; border-radius: 50%; border: 2px solid var(--gw-text); box-sizing: border-box; vertical-align: -1px; flex: none; }
 .gwui-table-dot-on { background: var(--gw-green-t); border-color: var(--gw-green-t); }
 .gwui-table-sub { display: block; margin-top: 2px; font-size: var(--ds-text-meta); color: var(--gw-sub); }
-.gwui-table-lead { display: block; font-size: var(--ds-text-secondary); font-weight: 700; color: var(--gw-text); }
+.gwui-table-lead { display: block; font-size: var(--ds-text-secondary); font-weight: 600; color: var(--gw-text); }
 @media (max-width: 640px) {
   .gwui-table-wrap { padding: 4px 16px; }
   .gwui-table-stack thead { display: none; }
@@ -2536,7 +2524,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
    outcome cards, the line inside a table cell, and the dark card's words. */
 .gwui-scn-lead { font-family: var(--gw-font-name); font-size: var(--ds-text-title); line-height: 34px; color: var(--gw-text); margin: 4px 0 0; }
 .gwui-scn-outcomes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.gwui-scn-outcome { padding: 16px 16px; font-size: var(--ds-text-card); font-weight: 700; line-height: 22px; }
+.gwui-scn-outcome { padding: 16px 16px; font-size: var(--ds-text-card); font-weight: 600; line-height: 22px; }
 .gwui-table-inline { display: inline; }
 .gwui-table-indent { padding-left: 24px; }
 .gwui-table-foot { padding: 0 24px 16px; }
@@ -2557,18 +2545,18 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-tb-targets { list-style: none; margin: 0; padding: 0; }
 .gwui-tb-target { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--gw-border); }
 .gwui-tb-target:first-child { border-top: 0; }
-.gwui-tb-target-name { display: block; font-weight: 700; font-size: var(--ds-text-secondary); line-height: 21px; color: var(--gw-text); }
+.gwui-tb-target-name { display: block; font-weight: 600; font-size: var(--ds-text-secondary); line-height: 21px; color: var(--gw-text); }
 .gwui-tb-target-value { display: block; font-size: var(--ds-text-secondary); line-height: 21px; color: var(--gw-sub); }
 .gwui-tb-need { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--gw-border); }
 .gwui-tb-need:last-child { border-bottom: 1px solid var(--gw-border); }
 .gwui-tb-need-main { border-left: 3px solid var(--gw-navy); padding-left: 16px; min-width: 0; }
 .gwui-tb-need-amber .gwui-tb-need-main { border-left-color: var(--gw-amber-t); }
 .gwui-tb-need-dark .gwui-tb-need-main { border-left-color: var(--gw-text); }
-.gwui-tb-need-what { margin: 0; font-size: var(--ds-text-card); font-weight: 700; line-height: 24px; color: var(--gw-text); }
+.gwui-tb-need-what { margin: 0; font-size: var(--ds-text-card); font-weight: 600; line-height: 24px; color: var(--gw-text); }
 .gwui-tb-need-sub { margin: 0; font-size: var(--ds-text-secondary); line-height: 23px; color: var(--gw-sub); }
 .gwui-tb-need-sub .gwui-tb-chip { margin-left: 8px; }
-.gwui-tb-chip { display: inline-block; padding: 2px 12px; border-radius: 999px; background: var(--gw-amber-bg); font-size: var(--ds-text-secondary); font-weight: 700; line-height: 22px; color: var(--gw-text); }
-.gwui-tb-strip { display: block; margin-top: 4px; padding: 2px 16px; border-radius: 999px; background: var(--gw-amber-bg); font-size: var(--ds-text-secondary); font-weight: 700; line-height: 22px; color: var(--gw-text); }
+.gwui-tb-chip { display: inline-block; padding: 2px 12px; border-radius: 999px; background: var(--gw-amber-bg); font-size: var(--ds-text-secondary); font-weight: 600; line-height: 22px; color: var(--gw-text); }
+.gwui-tb-strip { display: block; margin-top: 4px; padding: 2px 16px; border-radius: 999px; background: var(--gw-amber-bg); font-size: var(--ds-text-secondary); font-weight: 600; line-height: 22px; color: var(--gw-text); }
 .gwui-tb-legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 12px; font-size: var(--ds-text-secondary); color: var(--gw-sub); }
 .gwui-tb-legend > span { display: inline-flex; align-items: center; }
 .gwui-tb-legend .gwui-table-dot { margin-right: 4px; }
@@ -2596,10 +2584,10 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-tb-who { display: grid; grid-template-columns: 112px auto; row-gap: 4px; align-items: center; font-size: var(--ds-text-secondary); color: var(--gw-text); margin: 0; }
 .gwui-tb-who dt { margin: 0; } .gwui-tb-who dd { margin: 0; }
 .gwui-tb-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.gwui-tb-card-title { margin: 0 0 8px; font-size: var(--ds-text-body); font-weight: 700; line-height: 22px; color: var(--gw-text); }
+.gwui-tb-card-title { margin: 0 0 8px; font-size: var(--ds-text-body); font-weight: 600; line-height: 22px; color: var(--gw-text); }
 .gwui-tb-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
 .gwui-tb-stat { display: block; }
-.gwui-tb-stat-n { display: block; font-size: var(--ds-text-card); font-weight: 700; line-height: 24px; color: var(--gw-text); }
+.gwui-tb-stat-n { display: block; font-size: var(--ds-text-card); font-weight: 600; line-height: 24px; color: var(--gw-text); }
 .gwui-tb-stat-l { display: block; font-size: var(--ds-text-meta); line-height: 19px; color: var(--gw-sub); }
 .gwui-tb-card-text { margin: 0 0 8px; font-size: var(--ds-text-secondary); line-height: 21px; color: var(--gw-text); }
 .gwui-tb-card-names { margin: 0; font-size: var(--ds-text-meta); line-height: 19px; color: var(--gw-sub); }
@@ -2618,7 +2606,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-tb-bars-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 110px; gap: 12px; align-items: center; font-size: var(--ds-text-secondary); color: var(--gw-text); }
 .gwui-tb-bars-track { height: 14px; border-radius: 8px; border: 2px solid var(--gw-text); background: var(--gw-card); box-sizing: border-box; overflow: hidden; }
 .gwui-tb-bars-fill { display: block; height: 100%; background: var(--gw-green-t); }
-.gwui-tb-heat { position: relative; display: block; min-height: 44px; box-sizing: border-box; line-height: 20px; min-width: 40px; padding: 12px 0; text-align: center; font-weight: 700; border-radius: 8px; background: var(--gw-amber-bg); }
+.gwui-tb-heat { position: relative; display: block; min-height: 44px; box-sizing: border-box; line-height: 20px; min-width: 40px; padding: 12px 0; text-align: center; font-weight: 600; border-radius: 8px; background: var(--gw-amber-bg); }
 .gwui-tb-heat-0 { background: var(--gw-amber-bg); opacity: .7; }
 .gwui-tb-heat-1 { background: #FDF1DC; color: var(--gw-amber-t); }
 .gwui-tb-heat-2 { background: var(--gw-red-bg); color: var(--gw-red-t); }
@@ -2634,7 +2622,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-tb-volume-src .gwui-table-dot { margin-right: 4px; }
 .gwui-tb-cause { padding: 4px 0 8px; }
 .gwui-tb-cause-row { display: flex; justify-content: space-between; font-size: var(--ds-text-secondary); font-weight: 400; color: var(--gw-text); }
-.gwui-tb-cause-row strong { font-weight: 700; }
+.gwui-tb-cause-row strong { font-weight: 600; }
 .gwui-tb-cause-track { display: block; height: 8px; border-radius: 8px; background: var(--gw-amber-bg); margin: 4px 0; overflow: hidden; }
 .gwui-tb-cause-fill { display: block; height: 100%; background: var(--gw-navy); }
 .gwui-tb-boards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -2670,7 +2658,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-scn-bar { height: 14px; margin-top: 16px; border-radius: 8px; background: var(--gw-bar-track); overflow: hidden; }
 .gwui-scn-bar > span { display: block; height: 100%; border-radius: 8px; background: var(--gw-green-t); }
 .gwui-scn-foot { margin: 12px 0 0; }
-.gwui-scn-needs-h { margin: 0 0 8px; font-size: var(--ds-text-card); line-height: 26px; font-weight: 700; color: var(--gw-text); }
+.gwui-scn-needs-h { margin: 0 0 8px; font-size: var(--ds-text-card); line-height: 26px; font-weight: 600; color: var(--gw-text); }
 .gwui-scn-needs { list-style: none; margin: 0; padding: 0; }
 .gwui-scn-needs > li { padding: 12px 0; border-top: 1px solid var(--gw-border); }
 .gwui-scn-needs > li .gwui-table-lead { font-size: var(--ds-text-secondary); }
@@ -2685,13 +2673,13 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-scn-patterns { list-style: none; margin: 0; padding: 0; }
 .gwui-scn-pattern { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0 12px 16px; border-left: 3px solid var(--gw-navy); border-bottom: 1px solid var(--gw-border); }
 .gwui-scn-pattern-attention { border-left-color: var(--gw-amber-t); }
-.gwui-scn-pattern-h { margin: 0; font-size: var(--ds-text-card); line-height: 24px; font-weight: 700; color: var(--gw-text); }
+.gwui-scn-pattern-h { margin: 0; font-size: var(--ds-text-card); line-height: 24px; font-weight: 600; color: var(--gw-text); }
 .gwui-scn-outcome-sub { display: block; margin-top: 4px; font-size: var(--ds-text-secondary); line-height: 21px; font-weight: 400; color: var(--gw-sub); }
 .gwui-scn-next { color: var(--gw-navy); }
 .gwui-scn-bare .gwui-table-wrap { padding: 0; }
 .gwui-scn-notice { padding: 16px 24px; }
 .panel.gwui-scn-notice-strong { border: 2px solid var(--gw-text); }
-.gwui-scn-notice-h { margin: 0 0 4px; font-size: var(--ds-text-card); line-height: 24px; font-weight: 700; color: var(--gw-text); }
+.gwui-scn-notice-h { margin: 0 0 4px; font-size: var(--ds-text-card); line-height: 24px; font-weight: 600; color: var(--gw-text); }
 .gwui-scn-notice-text { margin-bottom: 8px; font-size: var(--ds-text-body); line-height: 24px; }
 .gwui-scn-quote { font-family: var(--gw-font-name); font-size: var(--ds-text-body); line-height: 25px; color: var(--gw-text); margin: 4px 0 0; }
 .gwui-scn-cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 32px; }
@@ -2721,7 +2709,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-scb-edge-att::before { background: var(--gw-amber-t); }
 .gwui-scb-edge-dark::before { background: var(--gw-text); }
 .gwui-scb-need-text { margin: 0; font-size: var(--ds-text-secondary); line-height: 23px; color: var(--gw-sub); }
-.gwui-scb-from { display: inline-block; padding: 2px 8px; border-radius: 12px; background: var(--gw-slate); color: var(--gw-text); font-size: var(--ds-text-secondary); line-height: 20px; font-weight: 700; }
+.gwui-scb-from { display: inline-block; padding: 2px 8px; border-radius: 12px; background: var(--gw-slate); color: var(--gw-text); font-size: var(--ds-text-secondary); line-height: 20px; font-weight: 600; }
 .gwui-scb-from-wide { display: block; margin: 2px 0 0 4px; padding: 4px 8px; border-radius: 12px; }
 .gwui-scb-legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 0; font-size: var(--ds-text-secondary); }
 .gwui-scb-legend .gwui-table-dot { margin-right: 4px; }
@@ -2741,7 +2729,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-scb-next-box { width: 100%; box-sizing: border-box; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--gw-blue-bg); font-size: var(--ds-text-secondary); line-height: 21px; }
 .gwui-scb-next-box strong { color: var(--gw-navy); }
 .gwui-scb-linkbtn { background: none; border: 0; padding: 0 4px; font: inherit; font-size: var(--ds-text-secondary); color: var(--gw-navy); cursor: pointer; }
-.gwui-scb-linkbtn-bold { font-weight: 700; font-size: var(--ds-text-body); }
+.gwui-scb-linkbtn-bold { font-weight: 600; font-size: var(--ds-text-body); }
 .gwui-scb-pips { display: inline-flex; gap: 2.7px; vertical-align: middle; }
 .gwui-scb-pip { width: 9px; height: 20px; border-radius: 8px; border: 1px solid #D9CDB6; box-sizing: border-box; background: var(--gw-white); }
 .gwui-scb-pip-on { background: var(--gw-navy); border-color: var(--gw-navy); }

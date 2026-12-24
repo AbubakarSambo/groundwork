@@ -51,7 +51,7 @@ function open(user: any, served: TodoList | Error) {
 const refusal = (status: number, message: string) => Object.assign(new Error(String(status)), { response: { status, data: { message } } })
 const sections = () => screen.getAllByRole('region').map(r => [
   within(r).getByRole('heading').textContent,
-  [...r.querySelectorAll('li')].map(li => li.textContent),
+  [...r.querySelectorAll('.nl-or-main')].map(x => [...x.children].map(c => c.textContent).join(' ')),
 ])
 
 beforeEach(() => { vi.clearAllMocks() })
@@ -72,11 +72,11 @@ describe('Grace, an admin', () => {
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     expect(sections()).toEqual([
       ['Sales team, Q3', [
-        'Aisha said they would ask John Butchery’s owner for a buying date on Friday, on 23 September.',
-        'Miriam said they would visit Westgate Deli on Friday, on 24 September.',
-        'Wairimu said they would decide whether a price range counts as money ready, on 24 September.',
+        'Ask John Butchery’s owner for a buying date on Friday Aisha, 23 September',
+        'Visit Westgate Deli on Friday Miriam, 24 September',
+        'Decide whether a price range counts as money ready Wairimu, 24 September',
       ]],
-      ['Product course', ['Miriam said they would finish the product course, on 20 September.']],
+      ['Product course', ['Finish the product course Miriam, 20 September']],
     ])
   })
 
@@ -93,10 +93,10 @@ describe('Grace, an admin', () => {
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     const salesSection = screen.getByRole('heading', { name: 'Sales team, Q3' }).closest('section')!
     const courseSection = screen.getByRole('heading', { name: 'Product course' }).closest('section')!
-    expect(within(salesSection).getByText(/Miriam said they would visit Westgate Deli/)).toBeInTheDocument()
-    expect(within(courseSection).getByText(/Miriam said they would finish the product course/)).toBeInTheDocument()
-    expect(within(salesSection).queryByText(/finish the product course/)).toBeNull()
-    expect(within(courseSection).queryByText(/visit Westgate Deli/)).toBeNull()
+    expect(within(salesSection).getByText(/Visit Westgate Deli/)).toBeInTheDocument()
+    expect(within(courseSection).getByText(/Finish the product course/)).toBeInTheDocument()
+    expect(within(salesSection).queryByText(/Finish the product course/)).toBeNull()
+    expect(within(courseSection).queryByText(/Visit Westgate Deli/)).toBeNull()
   })
 
   /* The re-review: when the check-in's own name already ends with the same date ("Help a new hire
@@ -108,7 +108,7 @@ describe('Grace, an admin', () => {
       ] }],
     })
     await screen.findByRole('heading', { name: 'Help a new hire get started, from 27 September' })
-    expect(screen.getByText('Juma said they would ride Ngong Road with him again.')).toBeInTheDocument()
+    expect(screen.getByText('Ride Ngong Road with him again')).toBeInTheDocument()
   })
 
   it('draws the engine’s served shape, one list for each check-in with its people (7 October answer)', async () => {
@@ -124,8 +124,8 @@ describe('Grace, an admin', () => {
     })
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     expect(sections()).toEqual([
-      ['Sales team, Q3', ['Miriam said they would visit Westgate Deli on Friday, on 24 September.']],
-      ['Product course', ['Miriam said they would finish the product course, on 20 September.']],
+      ['Sales team, Q3', ['Visit Westgate Deli on Friday Miriam, 24 September']],
+      ['Product course', ['Finish the product course Miriam, 20 September']],
     ])
   })
 

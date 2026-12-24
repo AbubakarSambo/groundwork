@@ -1,3 +1,4 @@
+import { WhatItNeeds } from '@/components/gw/ui/CheckInsTable'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -62,7 +63,7 @@ function CheckInsRows({ rows }: { rows: { g: ListRow; reads: ReturnType<typeof h
           name={g.label}
           about={reads.about}
           forWhat={reads.forWhat}
-          needs={reads.needs && <Tag tone={reads.needs.tone}>{reads.needs.text}</Tag>}
+          needs={reads.needs && <WhatItNeeds text={reads.needs.text}><Tag tone={reads.needs.tone}>{reads.needs.text}</Tag></WhatItNeeds>}
           stands={reads.stands}
           standsTo={reads.standsTo}
           also={reads.also}
@@ -277,7 +278,7 @@ export function GroundsListPage() {
         </Section>
       )}
       {youreIn.length > 0 && (
-        <Section heading="You’re in" note={`${youreIn.length} open`} foot="You see these boards as a participant: the team’s picture once it’s shared, and your own part in full.">
+        <Section heading="You’re in" note={`${youreIn.length} open`} foot="You see all of your own work here, and the team’s report once it’s shared.">
           <CheckInsTable label="You’re in"><CheckInsRows rows={youreIn} /></CheckInsTable>
         </Section>
       )}

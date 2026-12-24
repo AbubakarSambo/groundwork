@@ -117,7 +117,7 @@ describe('B-226: pressing "Start my check-in" off the Check-in tab', () => {
     // Back to the tab it started on, "References and resources" for everybody since Release 1B's switch went (it read
     // "Documents" when this mocked ground had no `contextEnabled`), the same way a real reader would: the tab bar's own
     // button, not a reload.
-    fireEvent.click(screen.getByRole('tab', { name: 'References and resources' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Files' }))
     const btnAgain = await screen.findByRole('button', { name: 'Start my check-in' })
     fireEvent.click(btnAgain)
 

@@ -129,7 +129,7 @@ describe('the check-in’s page never names somebody with the lead’s note', ()
     expect(noNoteAsAName('lead, check-ins').length).toBeGreaterThan(0)
 
     /* "References and resources" (it was "Context and resources", drawn on the client from the ground): served now. */
-    expect(openTab(/^References and resources$/)).toBe(true)
+    expect(openTab(/^Files$/)).toBe(true)
     await waitFor(() => expect(document.body.textContent).toBeTruthy())
     noNoteAsAName('lead, references')
 
@@ -149,7 +149,7 @@ describe('the check-in’s page never names somebody with the lead’s note', ()
     /* From My work, where the tabs are drawn: a check-in that is due is the card alone, with no tab bar, and lists nobody. */
     renderAt('/grounds/g1/p?tab=record', '/grounds/:id/p', <GroundParticipantPage />)
     await waitFor(() => expect(screen.getAllByText(/Sales team, Q3/).length).toBeGreaterThan(0))
-    for (const tab of [null, /^My work$/, /^References and resources$/, /^People and setup$/]) {
+    for (const tab of [null, /^My work$/, /^Files$/, /^People$/]) {
       if (tab) expect(openTab(tab)).toBe(true)
       await waitFor(() => expect(document.body.textContent).toBeTruthy())
       expect(whereTheNoteIs()).toEqual({ asTheirNote: [], elsewhere: [] })

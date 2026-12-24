@@ -86,7 +86,7 @@ describe('the thin-record refusal is said in the conversation, not only in a toa
     fireEvent.change(box, { target: { value: 'Followed up with the client.' } })
     fireEvent.click(screen.getByRole('button', { name: /Send message/i }))
 
-    const finish = await screen.findByRole('button', { name: /That’s right, finish/i }, { timeout: 4000 })
+    const finish = await screen.findByRole('button', { name: /Yes, that’s right/i }, { timeout: 4000 })
     fireEvent.click(finish)
 
     // The plain, permanent sentence appears in the conversation.
@@ -100,7 +100,7 @@ describe('the thin-record refusal is said in the conversation, not only in a toa
     expect(screen.queryByText(/the record is still thin/i)).toBeNull()
 
     // The end card is gone, and the answer box is back and focused.
-    expect(screen.queryByRole('button', { name: /That’s right, finish/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Yes, that’s right/i })).toBeNull()
     await waitFor(() => {
       const box = screen.getByPlaceholderText(/Type your answer/i)
       expect(box).not.toBeDisabled()

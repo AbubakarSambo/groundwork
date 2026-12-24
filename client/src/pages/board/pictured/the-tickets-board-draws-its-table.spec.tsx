@@ -18,7 +18,7 @@ describe('support tickets', () => {
   ] }
   it('has one row for each ticket, with the queue under the agent and the cause as said', () => {
     draw('support desk', section)
-    expect(screen.getByRole('heading', { name: 'Every ticket, and what shows it' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Tickets' })).toBeTruthy()
     const rows = within(screen.getByRole('table')).getAllByRole('row')
     expect(rows).toHaveLength(3)
     const first = rows[1].textContent ?? ''

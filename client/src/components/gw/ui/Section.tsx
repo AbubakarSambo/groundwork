@@ -51,12 +51,13 @@ export function Section({ heading, note, action, foot, children, id, headingRef 
    * is kept after the action so nothing a caller wrote is lost, but a rebuilt section should not need it.
    */
   const ds = useTheDesignSystem()
+  const plainly = useContext(HowAHeadingIsSaid)
   const section = ds ? (
     <InsideASection.Provider value={true}>
     <section id={id} className="ds-section" aria-labelledby={headingId}>
       <div className="ds-section-head">
-        <h2 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="ds-text-section">{heading}</h2>
-        {note && <p className="ds-text-secondary">{note}</p>}
+        <h2 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="ds-text-section">{plainly ? plainly(heading) : heading}</h2>
+        {note && (plainly && note.length > 32 ? <details className="nl-i"><summary aria-label={`About ${plainly(heading)}`}>?</summary><p className="ds-text-secondary">{note}</p></details> : <p className="ds-text-secondary">{note}</p>)}
       </div>
       {children !== undefined && <div className="ds-section-body"><PartBoundary>{children}</PartBoundary></div>}
       {action && <div className="ds-section-action">{action}</div>}
@@ -89,6 +90,8 @@ export function Section({ heading, note, action, foot, children, id, headingRef 
 export type PlaceASection = (heading: string, section: React.ReactElement, extra: { note: string | null; key?: string }) => React.ReactNode
 export const SectionPlacement = createContext<null | PlaceASection>(null)
 const InsideASection = createContext(false)
+/** On a board, the headings and their notes are said in everyday words (pages/board/new/in-plain-words.ts). */
+export const HowAHeadingIsSaid = createContext<null | ((heading: string) => string)>(null)
 
 /**
  * The same placement, for a block that is not drawn as a `Section` (a panel of its own, such as

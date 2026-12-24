@@ -1,6 +1,6 @@
 import { theMatterWithoutTheClient } from '@/lib/the-matter-without-the-client'
 import type React from 'react'
-import { Section, Panel, Tag, ProofMark, Table } from '@/components/gw/ui'
+import { Section, Panel, Tag, ProofMark, Table, Placed } from '@/components/gw/ui'
 import type { TheCollectionsBoard as TheBoard, TheCollectionsTeamReport, TheCollectionsOwnReport } from '@/lib/collect-whats-owed'
 import './pictured-board.css'
 import { TheBar } from './TheBar'
@@ -52,7 +52,7 @@ export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTh
           <p className="pb-note">{c.answerFrom}</p>
         </div>
         {/* An office's "What needs you" is served to whoever runs it only: served empty with no sentence, it is not drawn. */}
-        {(c.needsYou.rows.length > 0 || !!c.needsYou.empty || fromToday.length > 0 || (c.needsYou.toConfirm ?? []).length > 0) && <Panel heading={c.needsYou.heading}>
+        {(c.needsYou.rows.length > 0 || !!c.needsYou.empty || fromToday.length > 0 || (c.needsYou.toConfirm ?? []).length > 0) && <Placed as="What needs you"><Panel heading={c.needsYou.heading}>
           {c.needsYou.rows.length ? c.needsYou.rows.map((r) => (
             <div className="pb-kv-list" key={r.title}>
               <p className="pb-card-h">{r.title}</p>
@@ -86,7 +86,7 @@ export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTh
               )}
             </div>
           ))}
-        </Panel>}
+        </Panel></Placed>}
       </section>
 
       {/* Who to chase, and the team's check-ins with a nudge for each, from her morning, served to her alone (boards audit C1). */}
@@ -190,20 +190,20 @@ export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTh
         <Section heading={c.heading.heading}>
           <div className="pb-heading">
             <div>
-              <h3 className="pb-small-h">The possible outcomes</h3>
+              <h3 className="pb-small-h">Your choices</h3>
               {c.heading.outcomes.length ? c.heading.outcomes.map((o) => (
                 <div className="pb-outcome" key={o.says}>{o.says}<span className="pb-outcome-sub">{o.more}</span></div>
               )) : <p className="gwui-panel-text">{c.heading.outcomesSays}</p>}
             </div>
             <div>
-              <h3 className="pb-small-h">The signals behind them</h3>
+              <h3 className="pb-small-h">Why</h3>
               {c.heading.signals.length ? c.heading.signals.map((s) => (
                 <div className="pb-signal" key={s.says} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, alignItems: 'start' }}>
                   <span><b>{s.says}</b><span className="pb-sub">{` ${s.from}.`}</span></span>
                   <Tag tone={s.tone === 'concern' ? 'concern' : 'attention'}>{s.tone === 'concern' ? 'Concern' : 'Watch'}</Tag>
                 </div>
               )) : <p className="gwui-panel-text">{c.heading.signalsSays}</p>}
-              <Panel heading="What would settle it"><p className="gwui-panel-text">{c.heading.whatWouldSettleIt}</p></Panel>
+              <Panel heading="What you still need to find out"><p className="gwui-panel-text">{c.heading.whatWouldSettleIt}</p></Panel>
               <div className="pb-decides">
                 <b>{c.heading.whoDecides}</b>
                 {onRecordTheDecision && <button type="button" className="btn sec" onClick={onRecordTheDecision}>Record the decision</button>}

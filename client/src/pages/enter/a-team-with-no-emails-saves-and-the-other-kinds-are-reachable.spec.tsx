@@ -7,7 +7,7 @@ import { EntryChatPage, THE_OPENING_QUESTION } from './EntryChatPage'
 import { addThroughTheTeamBox } from './a-team-read-in-a-spec'
 
 /*
- * HOTFIX, LIVE PILOT (RHEA onboarding). Two blockers in team check-in setup, as the admin read them.
+ * HOTFIX, LIVE PILOT (Kilimo onboarding). Two blockers in team check-in setup, as the admin read them.
  *
  * 1. Priscilla typed "Leah" and "Speranzer" with no emails, pressed "Save this", and read "This was not saved. Add an email for Leah and
  *    Speranzer, or take them off the list." Nothing could be saved or skipped. Skipping is always possible now: the save goes ahead and
@@ -29,7 +29,7 @@ vi.mock('@/api/entry', () => ({
 vi.mock('@/api/auth', () => ({ authApi: { entrySave: vi.fn(), colleagues: vi.fn().mockResolvedValue([]) } }))
 vi.mock('@/api/billing', () => ({ billingApi: { checkCanCreateGround: vi.fn().mockResolvedValue({ allowed: true }) } }))
 vi.mock('@/api/grounds', () => ({ groundsApi: { get: vi.fn(), addTheirWhatsAppNumber: vi.fn() } }))
-const asSomeone = vi.hoisted(() => ({ user: { id: 'u-priscilla', email: 'priscilla@rhea.test', firstName: 'Priscilla' } as any }))
+const asSomeone = vi.hoisted(() => ({ user: { id: 'u-priscilla', email: 'priscilla@kilimo.test', firstName: 'Priscilla' } as any }))
 vi.mock('@/stores/auth', () => {
   const useAuthStore: any = (sel: any) => sel({ user: asSomeone.user, isAuthenticated: true })
   useAuthStore.getState = () => ({ user: asSomeone.user, isAuthenticated: true })
@@ -65,7 +65,7 @@ async function toTheSaveCard() {
 const NOT_ON_IT = (who: string, are = true) => `${who} ${are ? 'are' : 'is'} not on the check-in yet, because there is no email for them. Add them under People when you have their emails.`
 
 describe('a name with no email never stops the save', () => {
-  beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); asSomeone.user = { id: 'u-priscilla', email: 'priscilla@rhea.test', firstName: 'Priscilla' } })
+  beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); asSomeone.user = { id: 'u-priscilla', email: 'priscilla@kilimo.test', firstName: 'Priscilla' } })
 
   it('two names and no emails: one press saves, nobody is invited, and the sentence says who is not on it', async () => {
     seed({ closed: false, names: ['Leah', 'Speranzer'] })
@@ -83,11 +83,11 @@ describe('a name with no email never stops the save', () => {
     seed({ closed: false, names: ['Leah', 'Speranzer', 'Brian'] })
     open()
     await toTheSaveCard()
-    addThroughTheTeamBox('Leah, leah@rhea.test\nSperanzer, +254 712 345 678\nBrian')
+    addThroughTheTeamBox('Leah, leah@kilimo.test\nSperanzer, +254 712 345 678\nBrian')
     fireEvent.click(screen.getByRole('button', { name: 'Save this' }))
     await waitFor(() => expect(entryApi.commit).toHaveBeenCalledTimes(1))
     const sent = (vi.mocked(entryApi.commit).mock.calls[0][0] as any).contributors
-    expect(sent.map((c: any) => c.email)).toEqual(['leah@rhea.test'])
+    expect(sent.map((c: any) => c.email)).toEqual(['leah@kilimo.test'])
     expect(toast.info).toHaveBeenCalledWith(NOT_ON_IT('Speranzer and Brian'), expect.anything())
   })
 
@@ -95,7 +95,7 @@ describe('a name with no email never stops the save', () => {
     seed({ closed: false, names: ['Leah', 'Speranzer'] })
     open()
     await toTheSaveCard()
-    addThroughTheTeamBox('Leah, leah@rhea.test')
+    addThroughTheTeamBox('Leah, leah@kilimo.test')
     fireEvent.click(screen.getByRole('button', { name: 'Save this' }))
     await waitFor(() => expect(entryApi.commit).toHaveBeenCalledTimes(1))
     expect(toast.info).toHaveBeenCalledWith(NOT_ON_IT('Speranzer', false), expect.anything())
@@ -106,8 +106,8 @@ describe('the other kinds of check-in are reachable while setting one up', () =>
   beforeEach(() => { localStorage.clear(); vi.clearAllMocks() })
 
   for (const who of [
-    { name: 'an admin', user: { id: 'u-priscilla', email: 'priscilla@rhea.test', firstName: 'Priscilla', role: 'ADMIN' } },
-    { name: 'a lead', user: { id: 'u-amina', email: 'amina@rhea.test', firstName: 'Amina', role: 'MEMBER' } },
+    { name: 'an admin', user: { id: 'u-priscilla', email: 'priscilla@kilimo.test', firstName: 'Priscilla', role: 'ADMIN' } },
+    { name: 'a lead', user: { id: 'u-amina', email: 'amina@kilimo.test', firstName: 'Amina', role: 'MEMBER' } },
   ]) {
     it(`for ${who.name}, "It’s something else" opens the list of every situation, and a pick changes only the kind`, async () => {
       asSomeone.user = who.user

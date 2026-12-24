@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { aSentenceAsARow } from './a-sentence-as-a-row'
 
-/* Rows from Grace's Today (Drop Access, test): one line of title, at most one line of detail, nothing lost. */
+/* Rows from Grace's Today (Baridi Appliances, test): one line of title, at most one line of detail, nothing lost. */
 describe('a sentence as a row', () => {
   it('splits at the first natural break', () => {
     expect(aSentenceAsARow('You are waiting on the reps for details on what happened to the 60 units, which was due on Monday 19 October and is six days late.'))

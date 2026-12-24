@@ -25,18 +25,19 @@ describe('the box under a finished check-in', () => {
 
   it('says the same thing to a participant and to the lead', () => {
     draw(false)
-    expect(screen.getByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Check in again' })).toBeNull()
   })
 
   it('gives the lead the same box, and a plain link to check in again', () => {
     draw(true)
-    expect(screen.getByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Check in again' })).toBeTruthy()
   })
 
   it('typing as the lead adds a note and does not open a check-in', async () => {
     draw(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Leave a note for next time' }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Ask Mercy about the school visit' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(groundsApi.addMyNote).toHaveBeenCalledWith('g1', 'Ask Mercy about the school visit'))

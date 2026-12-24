@@ -92,11 +92,11 @@ export const PLAN_LABELS: Record<SubscriptionPlan, string> = {
  * charged amount and the advertised amount were free to disagree.
  */
 export const FALLBACK_PLAN_PRICES_CENTS: Record<SubscriptionPlan, number | null> = {
-  STARTER: 2500,
-  SMALL_TEAM: 9000,
-  GROWTH: 40000,
-  BUSINESS: 90000,
-  SCALE: 165000,
+  STARTER: 5000,
+  SMALL_TEAM: 19000,
+  GROWTH: 90000,
+  BUSINESS: 215000,
+  SCALE: 415000,
   ENTERPRISE: null,
 }
 

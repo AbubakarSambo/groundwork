@@ -60,17 +60,17 @@ describe('a sales organisation\'s goals ported from the prototype, as Mira reads
 
   it('with it on, she reads the prototype\'s parts in its order and words, and nobody is called by half a sentence', async () => {
     const { container } = renderIt(true)
-    await screen.findByText('Every sale, and what shows it', undefined, { timeout: 30000 })
+    await screen.findByText('Sales', undefined, { timeout: 30000 })
     const text = container.textContent ?? ''
     /* Changed 24 November 2026: rebuilt on the design system inside the board's frame. Riverbank has no target, no stage, no team and
        nothing that keeps coming up yet, so those parts are not drawn (rule 10); the sentences that explained the screen are gone (rule 6);
        the one Ask is the header's. Every section that has something is still there, in salesorg.txt's order and words. */
-    const order = ['Every sale, and what shows it', 'The team today', 'Who checked in', 'Blockers',
+    const order = ['Sales', 'Your team', 'Who checked in', 'Blockers',
       'Each person’s own, the team’s once shared, and a weekly one', 'Your own report', 'Only you see it', 'This week', 'Patterns, once they’ve held for two weeks',
-      'Where this is heading', 'On course']
+      'What should you do next?', 'Carry on as you are']
     for (let i = 1; i < order.length; i++) expect(at(text, order[i - 1]), `${order[i - 1]} before ${order[i]}`).toBeLessThan(at(text, order[i]))
     expect(text).toContain('No sales are on record yet.')
-    for (const empty of ['Where each target stands', 'Reported vs criteria met', 'By team', 'Over time']) expect(text).not.toContain(empty)
+    for (const empty of ['Targets', 'Reported vs criteria met', 'By team', 'Over time']) expect(text).not.toContain(empty)
     expect(container.querySelector('.askdock')).toBeNull()
     /* Never the prototype's example numbers or people. */
     expect(text).not.toMatch(/Kamau|Gikomba|KES 8 million|87 of the 100/)
