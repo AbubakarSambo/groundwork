@@ -967,6 +967,7 @@ guard asks.
 | `.gwui-composer-aside` | `pages/chat/ChatPage.tsx` | "Answer on WhatsApp instead" inside the composer's own padding on a phone |
 | `.gwui-ec-panel-line`, `.gwui-ec-sounds-like` | `pages/enter/FillsInAsYouTalk.tsx`, `pages/enter/ThisSoundsLike.tsx` | setup's one-line panel bar on a phone and the "This sounds like" card (the approved journey, stages 2 and 3) |
 | `.gwui-light-glance-line` | `pages/board/TheLightSalesBoard.tsx` | each fact on the light board on its own line, never two joined with a dot (boards audit O1) |
+| `.gwui-sec-title` | `components/gw/ui/Section.tsx` (`count`), `pages/grounds/ReferencesAndResources.tsx` | A section's count said beside its heading (screenshot audit, 17 December 2026); the prototype's own `.sec-h` with the 8px and 4px gaps it uses elsewhere |
 
 ## Batch 2, group 5: the check-in in its tab (7 November 2026)
 - `gwui-ci-in-tab`, `gwui-ci-in-tab-frame`, `gwui-ci-tab-body`: the conversation drawn inside the Check-in tab, under the check-in's header and tabs. On a computer the card runs the full width beside the sidebar, like Slack, and each message keeps a reading width; on a phone it is the card it always was.
