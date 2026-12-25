@@ -1409,7 +1409,7 @@ export class AuthService {
     /* One builder. A field added to it cannot fail to reach this route now. */
     const belongsElsewhere = await this.belongsElsewhere(user.id, user.organizationId);
     return {
-      ...this.theUserShape(user as unknown as UserWithOrg, belongsElsewhere), orgCode: user.organization.slug, emailNotifications: user.emailNotifications,
+      ...this.theUserShape(user as unknown as UserWithOrg, belongsElsewhere, await this.theirRosterNumber(user.organizationId, user.id, user.email)), orgCode: user.organization.slug, emailNotifications: user.emailNotifications,
       /* THE ORGANISATION'S OWN DAY, FOR THE SCREENS (B-094; browser test, 20 October 2026): the zone every sentence the engine writes
          counts its days in, so a date the screen formats itself says the same day ("Session 3 opens on Monday 26 October", not Sunday
          25 in a reader's browser an hour or two behind). */
@@ -1450,7 +1450,7 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { organization: true } });
     if (!user) throw new BadRequestException('I could not find that sign-in, so sign in again and try once more.');
     const belongsElsewhere = await this.belongsElsewhere(user.id, user.organizationId);
-    return this.theUserShape(user as unknown as UserWithOrg, belongsElsewhere);
+    return this.theUserShape(user as unknown as UserWithOrg, belongsElsewhere, await this.theirRosterNumber(user.organizationId, user.id, user.email));
   }
 
   // --- helpers ---
@@ -1505,7 +1505,7 @@ export class AuthService {
     return {
       /* `via` reaches the back-office door: a session that began with an emailed link says 'link' (B16). */
       accessToken: this.generateToken(user, via),
-      user: this.theUserShape(user, await this.belongsElsewhere(user.id, user.organizationId)),
+      user: this.theUserShape(user, await this.belongsElsewhere(user.id, user.organizationId), await this.theirRosterNumber(user.organizationId, user.id, user.email)),
     };
   }
 
@@ -1520,7 +1520,7 @@ export class AuthService {
    * SEPARATE FROM `buildAuthResponse` RATHER THAN CALLING IT, because that one also mints an access
    * token, and fetching a profile is not a reason to issue a credential.
    */
-  private theUserShape(user: UserWithOrg, belongsElsewhere: boolean) {
+  private theUserShape(user: UserWithOrg, belongsElsewhere: boolean, rosterNumber: string | null) {
     const mayOpenACheckIn = mayOpen(
       { role: user.role },
       {
@@ -1535,7 +1535,7 @@ export class AuthService {
         lastName: user.lastName,
         /* Their own phone number: the sign-in's, else the one on their roster entry. Here, so every way of signing in carries it, and nobody
            who gave a number is asked for it again as they come in. This shape is only ever sent to the person it is about. */
-        phoneNumber: (user as any).phoneNumber ?? await this.theirRosterNumber(user.organizationId, user.id, user.email),
+        phoneNumber: (user as any).phoneNumber ?? rosterNumber,
         role: user.role,
         organizationId: user.organizationId,
         organizationName: user.organization.name,

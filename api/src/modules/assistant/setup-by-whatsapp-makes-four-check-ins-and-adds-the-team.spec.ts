@@ -93,7 +93,9 @@ function ebele(o: { whatsappOn?: boolean } = {}) {
   h.prisma.person.findFirst = jest.fn(async () => ({ id: 'p1', externalId: 'ebele-x', displayName: 'Ebele Dagogo', active: true, linkedUserId: 'ebele', email: 'ebele@halden.test', phone: null }));
   h.prisma.person.findMany = jest.fn(async ({ where }: any) => (where?.active === false ? [] : ROSTER));
   h.prisma.ground.findMany = jest.fn(async () => LIVE);
-  h.prisma.organization.findUnique = jest.fn(async () => ({ name: 'Halden', whatsappAddOnOn: o.whatsappOn === true, whatsappFreeUntil: null }));
+  h.prisma.organization.findUnique = jest.fn(async () => ({ name: 'Halden' }));
+  /* WhatsApp is part of every plan, so the platform's one switch is what says it is on. */
+  (h.service as any).whatsapp = { ...(h.service as any).whatsapp, isEnabled: async () => o.whatsappOn === true };
   h.prisma.user.findUnique = jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org-a', phoneNumber: null }));
   h.prisma.groundParticipant.findFirst = jest.fn(async () => ({ id: 'pp-lead-new', groundId: 'g-new-1' }));
   (h.service as any).truth = { forPerson: async () => ({ person: { externalId: 'ebele-x' }, sessions: { value: [] } }) };

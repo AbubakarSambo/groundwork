@@ -52,10 +52,6 @@ function everyPage(): { page: string; text: string }[] {
  */
 const ACCEPTED_OVERCLAIMS: { page: string; sentence: RegExp; leavesOpen: string }[] = [
   { page: 'pricing.astro', sentence: /no one sees anyone else's raw answers/, leavesOpen: 'P6B-001, the same sentence on the pricing page' },
-  /* A noun the product abandoned. There is no object called a Ground in the UI; the copy is frozen. */
-  { page: 'how-it-works.astro', sentence: /the rest of the Ground is measured against/, leavesOpen: 'P6B-005: "Ground" as a noun, which the product no longer uses (fix plan F10)' },
-  { page: 'how-it-works.astro', sentence: /the complete history of the Ground/, leavesOpen: 'P6B-005, the same noun' },
-  { page: 'how-it-works.astro', sentence: /The closed Ground stays on record/, leavesOpen: 'P6B-005, the same noun' },
 ];
 
 /** "Ground" as a noun, not the product's name. The product says check-in. */
@@ -124,13 +120,9 @@ describe('what the page promises about who sees what', () => {
      * reader to assume it is not. Which sentence carries it is a copy decision; that it is carried
      * is not.
      */
-<<<<<<< ours
-    expect(visibleCopy()).toMatch(/this is your report too\. The same one/i);
-=======
     /* Since 25 December it says who chooses when it is shared, and what it quotes. */
     expect(visibleCopy()).toMatch(/You choose when to share it\./i);
     expect(visibleCopy()).toMatch(/It quotes what people said about their own work/i);
->>>>>>> theirs
   });
 });
 
