@@ -520,7 +520,7 @@ export class AssistantService {
   private async theirOpenCheckIn(organizationId: string, userId: string | null): Promise<{ ground?: { label?: string | null } | null } | null> {
     if (!userId) return null;
     return Promise.resolve((this.prisma as any).checkIn?.findFirst?.({
-      where: { participant: { userId, ground: { organizationId, status: { notIn: ['RESOLVED', 'CLOSED', 'STALLED', 'PAUSED'] } } }, status: { in: ['NOT_STARTED', 'IN_PROGRESS'] }, isSetup: false, OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }] },
+      where: { participant: { userId, ground: { ...await this.theCheckInsReadHere(organizationId), status: { notIn: ['RESOLVED', 'CLOSED', 'STALLED', 'PAUSED'] } } }, status: { in: ['NOT_STARTED', 'IN_PROGRESS'] }, isSetup: false, OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }] },
       select: { ground: { select: { label: true } } }, orderBy: { createdAt: 'desc' },
     })).catch(() => null);
   }
@@ -600,7 +600,7 @@ export class AssistantService {
 
     /* A correction is checked against what they wrote, never shrugged at (a-correction-said-in-ask.ts, 26 October). */
     const theirTurns = async () => ((await Promise.resolve((this.prisma as any).conversationTurn?.findMany?.({
-      where: { role: 'PERSON', checkIn: { participant: { userId } } },
+      where: { role: 'PERSON', checkIn: { participant: { userId, ground: await this.theCheckInsReadHere(organizationId) } } },
       orderBy: { createdAt: 'desc' }, take: 200,
       select: { content: true, createdAt: true, checkInId: true, checkIn: { select: { participantId: true, ground: { select: { label: true } } } } },
     })).catch(() => [])) ?? []).map((t: any) => ({ text: String(t.content ?? ''), at: new Date(t.createdAt), label: t.checkIn?.ground?.label ?? null, checkInId: t.checkInId, participantId: t.checkIn?.participantId }));
@@ -1151,7 +1151,7 @@ export class AssistantService {
   /** Their own record, as the correction check reads it: their promises, their lines, and the numbers shown them with how each was counted. */
   private async whatTheRecordHoldsFor(organizationId: string, userId: string): Promise<WhatTheRecordHolds> {
     const db = this.prisma as any;
-    const places = ((await Promise.resolve(db.groundParticipant?.findMany?.({ where: { userId, ground: { organizationId } }, select: { id: true, groundId: true, ground: { select: { id: true, label: true, organizationId: true, kindOfWork: true, workStages: true, initiatorId: true } } } })).catch(() => [])) ?? []) as any[];
+    const places = ((await Promise.resolve(db.groundParticipant?.findMany?.({ where: { userId, ground: await this.theCheckInsReadHere(organizationId) }, select: { id: true, groundId: true, ground: { select: { id: true, label: true, organizationId: true, kindOfWork: true, workStages: true, initiatorId: true } } } })).catch(() => [])) ?? []) as any[];
     const label = new Map<string, string>(places.map((p) => [p.groundId, String(p.ground?.label ?? 'a check-in')]));
     const ids = places.map((p) => p.id);
     const day = (d: any) => (d ? aDaySaidInFull(new Date(d)) : '');
@@ -1235,7 +1235,7 @@ export class AssistantService {
 
   private async closeTheWaitsACorrectionEnds(organizationId: string, userId: string, message: string, checked: string): Promise<void> {
     const db = this.prisma as any;
-    const place = await Promise.resolve(db.groundParticipant?.findFirst?.({ where: { userId, ground: { organizationId } }, select: { groundId: true, user: { select: { firstName: true } } } })).catch(() => null);
+    const place = await Promise.resolve(db.groundParticipant?.findFirst?.({ where: { userId, ground: await this.theCheckInsReadHere(organizationId) }, select: { groundId: true, user: { select: { firstName: true } } } })).catch(() => null);
     if (!place?.groundId) return;
     await clearTheWaitsTheRecordEnds(db, this.engine as any, this.prompts as any, place.groundId, [{
       id: 'correction', who: String(place.user?.firstName ?? 'They'), kind: 'correction', where: 'a correction checked against the record',
@@ -1500,6 +1500,11 @@ export class AssistantService {
     };
   }
 
+  /** The check-ins of this organisation a question may read here: on WhatsApp, never one its lead keeps in the app (decision 82, item 7). */
+  private async theCheckInsReadHere(organizationId: string) {
+    return { organizationId, ...notAKeptCheckIn(await keptInTheApp(this.prisma as any, organizationId)) };
+  }
+
   /** A participant's `groundId` that is not a check-in kept in the app. Nothing in the app. */
   private notInAKeptCheckIn(kept: Set<string>): { groundId?: { notIn: string[] } | { in: string[] } } {
     const id = notAKeptCheckIn(kept).id;
@@ -1657,7 +1662,7 @@ export class AssistantService {
     const since = new Date(Date.now() - 15 * 60_000);
     const request = await theirNewestWaitingRequest(this.prisma, { organizationId, userId, since });
     if (!request?.id) return null;
-    const theirs = await this.prisma.groundParticipant.findMany({ where: { userId, ground: { organizationId } }, select: { id: true } });
+    const theirs = await this.prisma.groundParticipant.findMany({ where: { userId, ground: await this.theCheckInsReadHere(organizationId) }, select: { id: true } });
     const [doc] = theirs.length ? await this.prisma.groundDocument.findMany({
       where: { participantId: { in: theirs.map((p) => p.id) }, createdAt: { gte: since } },
       orderBy: { createdAt: 'desc' },
@@ -1690,7 +1695,7 @@ export class AssistantService {
     const person = await this.prisma.person.findFirst({ where: { id: personId, organizationId }, select: { linkedUserId: true } });
     if (!person?.linkedUserId) return false;
     const participants = await this.prisma.groundParticipant.findMany({
-      where: { userId: person.linkedUserId, ...(groundId ? { groundId } : {}) },
+      where: { userId: person.linkedUserId, ground: await this.theCheckInsReadHere(organizationId), ...(groundId ? { groundId } : {}) },
       select: { id: true },
     });
     if (!participants.length) return false;
@@ -1715,7 +1720,7 @@ export class AssistantService {
     });
     if (!person?.linkedUserId) return null;
     const participants = await this.prisma.groundParticipant.findMany({
-      where: { userId: person.linkedUserId, ...(groundId ? { groundId } : {}) },
+      where: { userId: person.linkedUserId, ground: await this.theCheckInsReadHere(organizationId), ...(groundId ? { groundId } : {}) },
       select: { id: true, groundId: true },
     });
     if (!participants.length) return null;
@@ -1753,7 +1758,7 @@ export class AssistantService {
     groundId?: string,
   ): Promise<{ documentId: string; groundId: string; text: string } | null> {
     const mine = await this.prisma.groundParticipant.findMany({
-      where: { userId, ...(groundId ? { groundId } : {}) },
+      where: { userId, ground: await this.theCheckInsReadHere(organizationId), ...(groundId ? { groundId } : {}) },
       select: { id: true, groundId: true },
     });
     if (!mine.length) return null;
@@ -5758,7 +5763,7 @@ export class AssistantService {
     purpose: 'context_line' | 'lead_note' | 'questions_for_people',
   ): Promise<{ id: string; label: string } | Reply> {
     const grounds = await this.prisma.ground.findMany({
-      where: { organizationId, status: { notIn: A_GROUND_IS_OVER } },
+      where: { ...await this.theCheckInsReadHere(organizationId), status: { notIn: A_GROUND_IS_OVER } },
       select: { id: true, label: true, createdAt: true, initiator: { select: { firstName: true } }, initiatorId: true, organizationId: true, scenario: true, createdByUserId: true, participants: { select: { userId: true } } },
     });
     const viewer = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true, organizationId: true } });
@@ -6592,7 +6597,7 @@ export class AssistantService {
   private async tickOffAToDo(organizationId: string, who: string | null, said: string): Promise<Reply> {
     if (!who) return rules('tick_off_a_to_do', text('I cannot see you in your organisation records, so I have no list to close anything on.'));
     const todos = await this.prisma.todo.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN' } });
-    const commitments = await withoutCommitmentsFromGoalsNotToldYet(this.prisma, await this.prisma.commitment.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN' } }));
+    const commitments = await withoutCommitmentsFromGoalsNotToldYet(this.prisma, await this.prisma.commitment.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN', ...notFromAKeptCheckIn(await keptInTheApp(this.prisma as any, organizationId), 'sourceGroundId') } }));
     const open = [
       ...todos.map((t: any) => ({ id: `todo:${t.id}`, text: t.text as string, dueSaid: (t.dueSaid ?? null) as string | null })),
       ...commitments.map((c: any) => ({ id: `commitment:${c.id}`, text: c.text as string, dueSaid: (c.dueSaid ?? null) as string | null })),
@@ -6640,12 +6645,12 @@ export class AssistantService {
    * move, whoever runs the check-in.
    */
   private async commitmentsIMayMove(organizationId: string, who: string, userId: string | null) {
-    const own = await withoutCommitmentsFromGoalsNotToldYet(this.prisma, await this.prisma.commitment.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN' } }));
+    const own = await withoutCommitmentsFromGoalsNotToldYet(this.prisma, await this.prisma.commitment.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN', ...notFromAKeptCheckIn(await keptInTheApp(this.prisma as any, organizationId), 'sourceGroundId') } }));
     const out: { id: string; text: string; dueAt: Date | null; dueSaid: string | null; ownerExternalId: string; mine: boolean }[] =
       (own as any[]).map((c) => ({ id: c.id, text: c.text, dueAt: c.dueAt ?? null, dueSaid: c.dueSaid ?? null, ownerExternalId: c.personExternalId, mine: true }));
     if (userId) {
       const setByMe = await this.prisma.personObjective.findMany({
-        where: { authoredBy: 'lead', status: 'OPEN', ground: { initiatorId: userId, organizationId } },
+        where: { authoredBy: 'lead', status: 'OPEN', ground: { ...await this.theCheckInsReadHere(organizationId), initiatorId: userId } },
         select: { id: true },
       });
       const ids = (setByMe as any[]).map((o) => o.id);

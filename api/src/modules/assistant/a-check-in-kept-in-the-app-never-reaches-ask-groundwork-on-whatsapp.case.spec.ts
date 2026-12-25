@@ -86,6 +86,14 @@ function aBaridi() {
       ].find((c) => groundIdAllowed(c.groundId, { id: where.participant.groundId })) ?? null),
     },
     contribution: { aggregate: jest.fn(async () => ({ _sum: { weight: 0 } })) },
+    todo: { findMany: jest.fn(async () => []) },
+    personObjective: { findMany: jest.fn(async () => []) },
+    /* What Femi wrote in each check-in, by the check-ins the read allows. */
+    conversationTurn: {
+      findMany: jest.fn(async ({ where }: any) => (where.checkIn.participant.userId === 'u-femi' ? GROUNDS : [])
+        .filter((g) => g.organizationId === (where.checkIn.participant.ground?.organizationId ?? g.organizationId) && groundIdAllowed(g.id, where.checkIn.participant.ground))
+        .map((g) => ({ content: SAID[g.id], createdAt: new Date('2026-09-28'), checkInId: `ci-${g.id}`, checkIn: { participantId: `gp-${g.id}`, ground: { label: g.label } } }))),
+    },
     subject: { findMany: jest.fn(async () => []) },
     knowledgeCard: { findMany: jest.fn(async () => []) },
     assistantProposal: { findFirst: jest.fn(async () => null), create: jest.fn(async ({ data }: any) => ({ id: 'pr', ...data })) },
@@ -190,5 +198,17 @@ describe('a check-in kept in the app, asked about on WhatsApp', () => {
     expect(noneOf(onThePhone)).toEqual([]);
     expect(onThePhone).toContain('call the Kilimani shops on Friday');
     expect(await aBaridi().ask('app', 'pe-femi', 'what did I commit to')).toContain(PIP_PROMISE);
+  });
+
+  /* 25 December 2026: these reads did not ask the rule, so a correction brought the plan's name and Femi's own words in it back on WhatsApp. */
+  it.each([
+    ['a correction', "That's not right, I said I missed the Westgate visit because my mother was in hospital."],
+    ['moving a day', 'move visit Westgate every Tuesday to 30 October'],
+    ['ticking something off', 'tick off visit Westgate every Tuesday'],
+  ])('%s: nothing from the plan is given on WhatsApp, and the app still answers from it', async (_what, said) => {
+    /* What they typed themselves may be said back; the plan's name and its record may not. */
+    const fromThePlan = (reply: string) => /Performance plan, Femi|28 September|Shall I|"visit Westgate every Tuesday" (to|as)/.test(reply);
+    expect(fromThePlan(await aBaridi().ask('app', 'pe-femi', said))).toBe(true);
+    expect(fromThePlan(await aBaridi().ask('whatsapp', 'pe-femi', said))).toBe(false);
   });
 });
