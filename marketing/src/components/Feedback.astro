@@ -91,7 +91,8 @@
             if (TEXT_REQUIRED[tab] && !text) { errEl.style.display=''; errEl.textContent='Please add a description before sending.'; return; }
             sendBtn.disabled = true; sendBtn.textContent = 'Sending…';
             try {
-              await fetch(`${API}/feedback`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({tab, pill, text: text||undefined, source:'marketing'}) });
+              const kept = await fetch(`${API}/feedback`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({tab, pill, text: text||undefined, source:'marketing'}) });
+              if (!kept.ok) throw new Error('not kept');
               confirmed = true; render();
               setTimeout(() => { confirmed=false; tab='reaction'; pill=null; open=false; panel.classList.remove('open'); updateBtnIcon(); }, 2800);
             } catch { sendBtn.disabled=false; sendBtn.textContent='Send'; errEl.style.display=''; errEl.textContent='Could not send. Please try again.'; }

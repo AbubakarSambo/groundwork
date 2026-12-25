@@ -40,19 +40,12 @@ function optionsOf(src: string, name: string): string[] {
   return [...body.matchAll(/'([^']+)'/g)].map(x => x[1])
 }
 
-describe('the options a person can pick are the options the server accepts', () => {
-  it('the reaction options match, in the same words', () => {
-    expect(optionsOf(WIDGET, 'REACTION_OPTIONS')).toEqual(optionsOf(SERVER, 'REACTION_PILLS'))
-  })
-
-  it('the build options match, in the same words', () => {
-    expect(optionsOf(WIDGET, 'BUILD_OPTIONS')).toEqual(optionsOf(SERVER, 'BUILD_PILLS'))
-  })
-
-  it('and neither list is empty, so a passing test means agreement and not absence', () => {
-    /** Two empty arrays are equal. That is the way this guard would rot into meaninglessness. */
-    expect(optionsOf(WIDGET, 'REACTION_OPTIONS').length).toBeGreaterThan(3)
-    expect(optionsOf(WIDGET, 'BUILD_OPTIONS').length).toBeGreaterThan(3)
+describe('the options a person can pick are offered, and short enough to be kept', () => {
+  /* The server no longer keeps a copy of the wording (it refused everything the website sent). It keeps what was pressed, up to 120 letters. */
+  it.each(['REACTION_OPTIONS', 'BUILD_OPTIONS'])('%s', (name) => {
+    const options = optionsOf(WIDGET, name)
+    expect(options.length).toBeGreaterThan(3)
+    for (const o of options) expect(o.length).toBeLessThanOrEqual(120)
   })
 })
 
@@ -74,7 +67,6 @@ describe('and the envelope matches too', () => {
 
   it('the free-text tab has a pill of its own rather than none', () => {
     expect(WIDGET).toContain("'Something went wrong'")
-    expect(SERVER).toContain("WENT_WRONG_PILL = 'Something went wrong'")
   })
 
   it('and it goes through the api module, not a raw post', () => {
