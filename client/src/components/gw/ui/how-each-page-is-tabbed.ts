@@ -30,7 +30,7 @@ const PAGES = [
   page(/^\/grounds\/[^/]+\/report\/week$/, [['This week', /^(The week in numbers|What this week|For you to do|For next week)/], ['Changes', /^What changed/], ['Patterns', /./]]),
   page(/^\/direction$/, [['Now', /^(Now|What changed|The direction)/], ['Teams', /^(What it means|Has the org)/], ['History', /./]]),
   page(/^\/(settings\/)?billing$/, [['Your plan', /^(Your plan|WhatsApp|Your check-ins|Stopping|This month)/], ['All plans', /^Plans/], ['Invoices', /^Invoices/], ['Help', /./]], 3, undefined, /^Stopping/),
-  page(/^\/org\/members$/, [['People', /^(Waiting|Everyone|Teams)/], ['Joining', /^(Who can join|Who can open|The invite|Somebody who)/], ['More', /./]]),
+  page(/^\/org\/members$/, [['People', /^(Invite people|Waiting|Everyone|Teams)/], ['Joining', /^(Who can join|Who can open|The invite|Somebody who)/], ['More', /./]]),
   page(/^\/org\/members\/[^/]+$/, [['Role', /^(Where they sit|Role|Team)/], ['Check-ins', /^(Across|Check-ins)/], ['Details', /./]]),
   page(/^\/settings$/, [['You', /^(You$|Password|This device|What we send|Your number)/], ['Organisation', /^(Organisation|Leaving)/], ['Your data', /./]]),
   page(/^\/settings\/connections$/, [['Numbers', /^(Your numbers|Notices|Figures)/], ['People and goals', /^(Your people|Your goals|Roles|Your handbook)/], ['More', /./]], 3, undefined, /./),

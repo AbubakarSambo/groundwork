@@ -1417,9 +1417,6 @@ export class AuthService {
       /* THE SERVER'S OWN NOW (Msingi round 6, R6-9): the setup card counted the first check-in's day from the browser's clock, so it said
          "Friday 11 December" for a check-in the server opens on 6 November. The screen counts from this, as the server does. */
       serverNow: theQuietHoursNow().toISOString(),
-      /* Their own WhatsApp number, on their own read only (reviewer, 14 October): Settings read "WhatsApp Not set" with
-         Kevin's number saved, because this route never sent it. The sign-in's number, else the one on their roster entry. */
-      phoneNumber: (user as any).phoneNumber ?? await this.theirRosterNumber(user.organizationId, user.id, user.email),
       /* True when they used the link in one of our emails. Settings says so, in the words of THE_SETTINGS_LABEL, and the switch turns it back on (decision 109). */
       emailsStoppedFromAMail: await new TheWaysToStopMail(this.prisma).stoppedFromAMail(user.email).catch(() => false),
       /* "Connect WhatsApp" for the person's own Settings, or null (decision 106 item 4). Only on their own read. */
@@ -1536,6 +1533,9 @@ export class AuthService {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        /* Their own phone number: the sign-in's, else the one on their roster entry. Here, so every way of signing in carries it, and nobody
+           who gave a number is asked for it again as they come in. This shape is only ever sent to the person it is about. */
+        phoneNumber: (user as any).phoneNumber ?? await this.theirRosterNumber(user.organizationId, user.id, user.email),
         role: user.role,
         organizationId: user.organizationId,
         organizationName: user.organization.name,
