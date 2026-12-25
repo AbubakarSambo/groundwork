@@ -38,7 +38,7 @@ export interface WhatSetupKnows {
   /** They said it runs until they end it (request 37). */
   runsUntilEnded?: boolean;
   yourRole?: string;
-  /** The name they gave in so many words ("Call it ..."). */
+  /** The name they gave the check-in, as the setup reading heard it, however they said it. */
   name?: string;
   /** The kind of check-in, read once from what they first said (or the card they picked). */
   classifiedScenario?: string;

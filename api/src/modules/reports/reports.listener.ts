@@ -15,6 +15,7 @@ import { GroundworkEvents, CheckInCompletedEvent, GroundActivatedEvent, Assessme
 import { GroundStatus, PartyType, ReportActivationStatus, CheckInStatus } from '@prisma/client';
 import { hasEnded, isHeld, hasStalled, isShut } from '../grounds/a-ground-that-has-ended';
 import { theTimeItSharesItself } from './a-report-shares-itself';
+import { isThisSessionReleased } from './each-sessions-picture-is-released-on-its-own';
 
 /**
  * Bridges domain events to report generation. Lives in the reports module so
@@ -133,10 +134,16 @@ export class ReportsListener {
        * at the first answers that make a round; the forty-eight who answer afterwards were told nothing.
        * The report they were promised exists, so it goes to them now. See tellThemTheReportIsReady.
        */
+      /*
+       * ONLY WHEN THIS SESSION HAS BEEN SHARED (Msingi round 9, R9-11). This read the report's first release, so from session 2 on,
+       * whoever finished first was told session 2's report was ready before it was shared, from what the first few had said: Kito and
+       * Tobi read "found nothing that people see differently", and Baraka, Imani and Lerato, told at the share, read "found one difference
+       * still open". Somebody finishing after the session was shared is still told.
+       */
       if (!allDone) {
         warm();
-        const rep = await this.prisma.report.findUnique({ where: { groundId: event.groundId }, select: { releasedAt: true } });
-        if (rep?.releasedAt && event.participantId) {
+        const rep = await this.prisma.report.findUnique({ where: { groundId: event.groundId }, select: { releasedAt: true, releasedSessions: true } as any });
+        if (isThisSessionReleased(rep as any, sessionNumber) && event.participantId) {
           await this.reports.tellThemTheReportIsReady(event.groundId, sessionNumber, event.participantId).catch((err: any) =>
             this.logger.warn(`Telling a late answerer on ${event.groundId} failed: ${err?.message}`),
           );

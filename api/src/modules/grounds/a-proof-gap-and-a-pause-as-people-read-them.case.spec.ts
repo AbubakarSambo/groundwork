@@ -85,9 +85,9 @@ describe('a target with nobody’s name on it is said by its number', () => {
   });
 });
 
-describe('what each round covers, said to the model', () => {
+describe('what each check-in covers, said to the model', () => {
   it('says the period once, as context, for a check-in that repeats', () => {
-    expect(thePeriodOfARound('WEEKLY', null)).toMatch(/^each round covers its own week\. A number a person gives in a round is their count for that week, so a different number in the next round is a new count for a new week: it is not a change to their target/);
+    expect(thePeriodOfARound('WEEKLY', null)).toMatch(/^each check-in covers its own week\. A number a person gives in a check-in is their count for that week, so a different number in the next check-in is a new count for a new week: it is not a change to their target/);
     expect(thePeriodOfARound('SEQUENTIAL', null)).toBeNull();
   });
 });

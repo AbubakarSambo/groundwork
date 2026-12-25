@@ -76,10 +76,14 @@ describe('the switch, as the screens read it', () => {
     const r = await world({ setting: 'yes', grounds: [q4], roles }).read('u-wanjiru');
     expect(r.addsContext).toBe(false);
   });
-  /* Changed on wip/next: the old chat is OFF unless its row says on (it was ON unless the row said off, decision 124, while Ask could not yet add a document or file a fact). */
-  it('and the read for the old chat says it is closed unless its own switch is turned on', async () => {
+  /* Changed on wip/next: the old chat was OFF unless its row said on. Changed again 2 December 2026: since 23 November (e385b0d9a, Hafsah,
+     22 November: nothing is switched off) it is ON unless its own row says off, so the switch still closes it. */
+  it('and the read for the old chat says it is open unless its own switch is turned off', async () => {
     const w = world({ grounds: [q4], roles });
-    expect((await w.read('u-wanjiru')).oldContextChatIsOpen).toBe(false);
+    expect((await w.read('u-wanjiru')).oldContextChatIsOpen).toBe(true);
+    const off = world({ grounds: [q4], roles });
+    off.prisma.platformSetting.findUnique = jest.fn(async ({ where }: any) => (where.key === 'release.oldContextChat' ? { value: { on: false } } : null));
+    expect((await off.read('u-wanjiru')).oldContextChatIsOpen).toBe(false);
     const on = world({ grounds: [q4], roles });
     on.prisma.platformSetting.findUnique = jest.fn(async ({ where }: any) => (where.key === 'release.oldContextChat' ? { value: { on: true } } : null));
     expect((await on.read('u-wanjiru')).oldContextChatIsOpen).toBe(true);

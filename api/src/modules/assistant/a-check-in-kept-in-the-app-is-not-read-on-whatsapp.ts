@@ -15,8 +15,17 @@ import { AsyncLocalStorage } from 'async_hooks';
  * the wording afterwards. In the app the set is always empty, so Ask Groundwork there is unchanged.
  */
 
+/*
+ * AND BY EMAIL, THROUGH THE SAME DOOR (Halden quarter test, round 2, change B). Email Ask took the web's road, with the web's wording, and the
+ * mail they replied to was dropped. A question by email now runs inside `byEmail`, with the quoted mail kept as what it replies to. Only
+ * WhatsApp leaves out a check-in kept in the app: that rule is about the phone (decision 82), and email is unchanged by it.
+ */
+export type AChannelWithNoScreen = 'whatsapp' | 'email';
+
 interface TheDoor {
-  whatsapp: true;
+  channel: AChannelWithNoScreen;
+  /** By email, the mail they replied to (the quoted part), read as what the question is about. */
+  thread?: string | null;
   /** The organisation's check-ins kept in the app, read once per question. */
   kept?: Map<string, Promise<Set<string>>>;
 }
@@ -25,12 +34,27 @@ const door = new AsyncLocalStorage<TheDoor>();
 
 /** Run one Ask Groundwork question as asked on WhatsApp. */
 export function onWhatsApp<T>(fn: () => Promise<T>): Promise<T> {
-  return door.run({ whatsapp: true, kept: new Map() }, fn);
+  return door.run({ channel: 'whatsapp', kept: new Map() }, fn);
+}
+
+/** Run one Ask Groundwork question as asked by email, with the mail it replies to. */
+export function byEmail<T>(fn: () => Promise<T>, thread?: string | null): Promise<T> {
+  return door.run({ channel: 'email', thread: thread?.trim() || null }, fn);
 }
 
 /** Whether the question being answered came in on WhatsApp. */
 export function askedOnWhatsApp(): boolean {
-  return !!door.getStore()?.whatsapp;
+  return door.getStore()?.channel === 'whatsapp';
+}
+
+/** Where the question being answered came in: the web, WhatsApp or email. */
+export function theChannel(): 'web' | AChannelWithNoScreen {
+  return door.getStore()?.channel ?? 'web';
+}
+
+/** By email, the mail they replied to. Null anywhere else. */
+export function theMailTheyRepliedTo(): string | null {
+  return door.getStore()?.thread ?? null;
 }
 
 type GroundReader = { ground: { findMany(args: any): Promise<{ id: string }[]> } };
@@ -41,7 +65,7 @@ type GroundReader = { ground: { findMany(args: any): Promise<{ id: string }[]> }
  */
 export async function keptInTheApp(prisma: GroundReader, organizationId: string): Promise<Set<string>> {
   const store = door.getStore();
-  if (!store?.whatsapp) return new Set();
+  if (store?.channel !== 'whatsapp') return new Set();
   const cache = store.kept ?? (store.kept = new Map());
   let found = cache.get(organizationId);
   if (!found) {

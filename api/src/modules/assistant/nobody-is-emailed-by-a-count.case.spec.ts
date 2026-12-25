@@ -74,7 +74,8 @@ describe('who would be asked', () => {
    roster id, which is checked against the roster. "Who should be in it" is now one of the things still missing, not a fixed question. */
 describe('the confirmation', () => {
   const people = [{ name: 'Adam', email: 'adam@x.co' }, { name: 'Kemi', email: 'kemi@x.co' }];
-  const back = saidBack({ updatesOn: 'Adam joining', people, cadence: 'WEEKLY', asked: 'confirm', said: [] });
+  /* Changed 1 December 2026 (Halden round 3, group 6): the set-up holds a list of new check-ins and changes now; the same promises hold for each. */
+  const back = saidBack({ newOnes: [{ updatesOn: 'Adam joining', people, cadence: 'WEEKLY' }], changes: [], asked: 'confirm', said: [] });
 
   it('names every single person who will be emailed', () => {
     expect(back).toContain('Adam (adam@x.co) and Kemi (kemi@x.co)');
@@ -91,13 +92,13 @@ describe('the confirmation', () => {
       { externalId: 'sam', displayName: 'Sam', email: 'sam@x.co', managerExternalId: null },
       { externalId: 'adam', displayName: 'Adam Bello', email: 'adam@x.co', managerExternalId: 'sam' },
     ];
-    expect(theTurnForTheModel({ people: [], asked: 'talking', said: [] }, roster, 'sam', 'my team')).toContain('- id adam: Adam Bello, reports to you, has an email address');
-    const taken = theModelsTurn({ reply: 'Right.', people: [{ id: 'adam', name: 'Adam' }] }, { people: [], asked: 'talking', said: [] }, roster, 'sam', 'my team');
-    expect(taken!.so.people).toEqual([{ name: 'Adam Bello', email: 'adam@x.co', id: 'adam' }]);
+    expect(theTurnForTheModel({ newOnes: [], changes: [], asked: 'talking', said: [] }, roster, 'sam', 'my team')).toContain('- id adam: Adam Bello, reports to you, has an email address');
+    const taken = theModelsTurn({ reply: 'Right.', newCheckIns: [{ people: [{ id: 'adam', name: 'Adam' }] }] }, { newOnes: [], changes: [], asked: 'talking', said: [] }, roster, 'sam', 'my team');
+    expect(taken!.so.newOnes[0].people).toEqual([{ name: 'Adam Bello', email: 'adam@x.co', id: 'adam' }]);
   });
 
   it('and asks who, rather than opening an empty one', () => {
-    const s = { updatesOn: 'x', people: [], cadence: 'WEEKLY' as const, asked: 'talking' as const, said: [] };
+    const s = { newOnes: [{ updatesOn: 'x', people: [], cadence: 'WEEKLY' as const }], changes: [], asked: 'talking' as const, said: [] };
     expect(readyToSayBack(s)).toBe(false);
     expect(whatIsStillMissing(s)).toEqual(['who should be in it']);
   });
@@ -139,7 +140,8 @@ describe('opening one is the same capability as starting one', () => {
   });
 });
 
-/* Batch S, S6: the opening is now openTheCheckInSetUpByTalking, which the setup reaches only on a yes to a say-back that names everybody. The same
+/* Changed 1 December 2026 (Halden round 3, group 6): the opening is now writeTheCheckInSetUp and openANewCheckIn, one for each new check-in.
+   Batch S, S6: the opening was openTheCheckInSetUpByTalking, which the setup reaches only on a yes to a say-back that names everybody. The same
    guards are read from it: the roster is read again, anybody who has gone is named, and nothing is sent when nobody can be reached. */
 describe('between the offer and the yes', () => {
   const fs = require('fs');
@@ -149,7 +151,7 @@ describe('between the offer and the yes', () => {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
   const branch = source.slice(
-    source.indexOf('private async openTheCheckInSetUpByTalking'),
+    source.indexOf('private async writeTheCheckInSetUp'),
     source.indexOf('private async resolveParkedDocument'),
   );
 
@@ -165,13 +167,13 @@ describe('between the offer and the yes', () => {
   });
 
   it('and nothing is sent when nobody can be reached', () => {
-    expect(branch).toMatch(/none of those people can be reached now/);
+    expect(branch).toMatch(/none of those people can be reached now/i);
   });
 });
 
 describe('a yes with nobody named', () => {
   it('has nothing to say yes to: the say-back is never reached with nobody in it, or with somebody who cannot be reached', () => {
-    expect(readyToSayBack({ updatesOn: 'x', people: [], cadence: 'WEEKLY', asked: 'talking', said: [] })).toBe(false);
-    expect(readyToSayBack({ updatesOn: 'x', people: [{ name: 'Adam' }], cadence: 'WEEKLY', asked: 'talking', said: [] })).toBe(false);
+    expect(readyToSayBack({ newOnes: [{ updatesOn: 'x', people: [], cadence: 'WEEKLY' }], changes: [], asked: 'talking', said: [] })).toBe(false);
+    expect(readyToSayBack({ newOnes: [{ updatesOn: 'x', people: [{ name: 'Adam' }], cadence: 'WEEKLY' }], changes: [], asked: 'talking', said: [] })).toBe(false);
   });
 });

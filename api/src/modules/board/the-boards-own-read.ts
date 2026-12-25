@@ -146,7 +146,7 @@ export function theRecordFromTheBoard(board: Record<string, any>): ASegment[] {
     }
   }
   for (const b of (board.blockers ?? []) as any[]) add(b.name);
-  for (const d of (board.decisions ?? []) as any[]) { add(d.question); add(d.why); }
+  for (const d of [...(board.decisions ?? []), ...(board.stillOpen ?? [])] as any[]) { add(d.question); add(d.why); }
   for (const d of (board.divergence?.items ?? []) as any[]) add(typeof d === 'string' ? d : d?.says ?? d?.text ?? d?.topic);
   for (const t of (board.divergence?.stillOpen ?? []) as any[]) add(t);
   for (const n of (board.whatTheSystemsShow?.numbers ?? board.whatTheVisitLogShows?.numbers ?? []) as any[]) add(n.says, true);

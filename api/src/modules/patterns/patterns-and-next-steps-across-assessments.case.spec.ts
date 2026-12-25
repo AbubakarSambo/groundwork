@@ -32,7 +32,7 @@ describe('what the record shows is counted from distinct items, never from one c
 
   it('two promised days missed, in two check-ins, hold, and name each check-in, day and their words', () => {
     const [p] = holds([slipped(1), slipped(2)]);
-    expect(p).toMatchObject({ key: 'slipping-promises', kind: 'needs work', saying: 'Amani has let 2 promised days pass without the work done.' });
+    expect(p).toMatchObject({ key: 'slipping-promises', kind: 'needs work', saying: 'Amani has let two promised days pass without the work done.' });
     expect(p.instances).toEqual([1, 2].map((n) => ({ checkInId: `ci-${n}`, sessionNumber: n, on: `2026-11-0${n}`, item: `call client-${n}`, words: [`About client-${n}`], saidWordForWord: true })));
   });
 
@@ -119,7 +119,7 @@ describe('strengths, load, role and focus', () => {
   it('kept promises and proved work make quiet excellence, with nothing to work on', () => {
     const xs = [1, 2, 3].map((n) => seen(n, (a) => { a.comparedWithLastTime.promisesDue = [due(`k-${n}`, 'kept')]; }));
     const r = holds(xs);
-    expect(r.map((p) => [p.key, p.kind, p.saying])).toEqual([['quiet-excellence', 'strength', 'Amani has kept 3 promises.']]);
+    expect(r.map((p) => [p.key, p.kind, p.saying])).toEqual([['quiet-excellence', 'strength', 'Amani has kept three promises.']]);
   });
 
   it('overload, a wait they acted on, a role that differs and effort away from the priorities', () => {
@@ -132,8 +132,8 @@ describe('strengths, load, role and focus', () => {
     }));
     const r = record(xs);
     expect(r.patterns.filter((p) => p.state === 'holds').map((p) => p.key).sort()).toEqual(['focus-away-from-the-priorities', 'overload', 'ownership', 'role-differs-from-given']);
-    expect(r.role?.saying).toBe('Amani\'s role is Sales rep. In 3 check-ins, the work Amani described was something else, such as runs the warehouse. For example, Amani said "I sorted the stock and ran the loading bay."');
-    expect(r.focus?.saying).toBe('Of the 9 pieces of work Amani talked about that can be set against the team\'s priorities, 3 served a priority and 6 did not. Most of it was about Stock, Sales.');
+    expect(r.role?.saying).toBe('Amani\'s role is Sales rep. In three check-ins, the work Amani described was something else, such as runs the warehouse. For example, Amani said "I sorted the stock and ran the loading bay."');
+    expect(r.focus?.saying).toBe('Of the nine pieces of work Amani talked about that can be set against the team\'s priorities, three served a priority and six did not. Most of it was about Stock, Sales.');
   });
 
   it('the same wait carried from one check-in to the next is one wait', () => {
@@ -179,7 +179,7 @@ describe('the next step for each pattern', () => {
     const [step] = theInterventionsAfter([], p, { checkInId: 'ci-3', sessionNumber: 3 });
     expect(step).toMatchObject({ step: 'praise', forWhom: 'the lead', theLeadDecides: false });
     /* (2 November 2026: each step names the person, never "them".) */
-    expect(step.says).toBe('Thank Amani for this. Amani has kept 3 promises.');
+    expect(step.says).toBe('Thank Amani for this. Amani has kept three promises.');
   });
 
   it('too much on never climbs past a conversation with the lead', () => {
@@ -191,5 +191,51 @@ describe('the next step for each pattern', () => {
 
   it('no step says a label about a person', () => {
     for (const s of run(2, 6)) expect(s.says).not.toMatch(/\b(PIP|exit|at risk|underperform|weak|poor performer|lazy)\b/i);
+  });
+});
+
+/*
+ * MSINGI ROUND 3, U15 (2 December 2026): Baraka read "Kito has shown proof for seven pieces of work." from two files. Everything Kito said in
+ * the message the cold room log came with was counted as proved work, "Cold room is a bit warm" and "It's normal when it's hot" among
+ * it. A piece of work proved is a claim that needed proof and has it, the same count the claims rarely proved are weighed against.
+ */
+describe('proof for a piece of work is counted only where the work needed proof', () => {
+  const kito = (n: number, claims: [string, boolean][], doc: string) => seen(n, (a) => {
+    a.claims = claims.map(([w, needsProof], i) => item(`k${n}-${i}`, w, { from: [1], proof: 'said', needsProof }));
+    a.documents = [item(`d${n}`, doc, { from: [1] })];
+  }, 'Kito Dube');
+  it('two files, beside seven things said, are not "proof for 7 pieces of work"', () => {
+    const r = record([
+      kito(1, [['Ledgerline fine this week', false], ['Cold room is a bit warm, 9 to 11', false], ["It's normal when it's hot, the compressor is old", false], ['Yoghurt and milk are moving fast anyway', false], ['County health people are coming on the 24th for the yearly inspection', false]], 'The cold room log'),
+      kito(2, [['County inspection done, we passed', true], ['They want the temperature written twice a day from now', false]], 'Inspection report NCG-INS-5521'),
+    ]);
+    const lines = r.patterns.map((p) => p.saying).join(' ');
+    expect(lines).not.toMatch(/proof for 7/);
+    expect(r.patterns.find((p) => p.key === 'quiet-excellence')?.instances.map((i) => i.item) ?? []).toEqual(['County inspection done, we passed']);
+  });
+  /* Group H, 6 December 2026: the read said "the compressor is old" needed proof and the photo proved it, so it counted as work. The read
+     now says which claims are work done (`isWork`), and only those count. */
+  it('a claim the read says is not work done is never proved work, whatever proves it', () => {
+    const proved = (n: number, claims: [string, boolean][]) => seen(n, (a) => {
+      a.claims = claims.map(([w, isWork], i) => item(`k${n}-${i}`, w, { from: [1], proof: 'proved', needsProof: true, isWork }));
+    }, 'Kito Dube');
+    const r = record([proved(1, [['The compressor is old', false], ['Yoghurt and milk are moving fast anyway', false], ['Nakuru stock count loaded', true]]), proved(2, [['Door seal fitted', true]])]);
+    expect(r.patterns.find((p) => p.key === 'quiet-excellence')?.instances.map((i) => i.item) ?? []).toEqual(['Nakuru stock count loaded', 'Door seal fitted']);
+  });
+});
+
+/*
+ * MSINGI ROUND 3, U16 (2 December 2026): Baraka read "Of the 12 pieces of work Kito talked about ..., 2 served a priority and 10 did
+ * not", all of it Kito handling the Nakuru cold room failure, the stock it cost and the inspection after it. The read decides whether
+ * a piece of work fits a priority, so it is told what a manager would see: dealing with something that went wrong in their own part of
+ * the work keeps what the priorities rest on. The file's words run (no PromptVersion is seeded), and the version the reports record is
+ * the file's hash, so a new hash proves the new words run.
+ */
+describe('handling a crisis in their own part of the work is not time away from the priorities', () => {
+  it('the read is told so, and the version that runs is the new one', () => {
+    const { THE_ASSESSMENT_PROMPT, theFilesPromptVersion } = require('../conversation/the-assessment');
+    expect(THE_ASSESSMENT_PROMPT).toContain('Dealing with something that went wrong in their own part of the work (a breakdown, stock at risk, an inspection, a loss) fits');
+    expect(theFilesPromptVersion()).toBe(theFilesPromptVersion(THE_ASSESSMENT_PROMPT));
+    expect(theFilesPromptVersion()).not.toBe(theFilesPromptVersion(THE_ASSESSMENT_PROMPT.replace(/ Dealing with something that went wrong[^']*?protects nothing the team holds\./, '')));
   });
 });

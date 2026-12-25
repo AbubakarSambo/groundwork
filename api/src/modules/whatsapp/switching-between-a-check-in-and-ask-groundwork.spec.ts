@@ -20,7 +20,7 @@ describe('"ask" and "back"', () => {
   it('"ask" moves the conversation to Ask Groundwork, and the person is told how to come back', async () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' } });
     await h.service.handle('org-1', h.message('ask'), 'ours');
-    expect(h.said).toEqual(['You are now talking to Ask Groundwork. Ask me anything about the company, your work or your check-ins. Write "back" to return to your check-in.']);
+    expect(h.said).toEqual(['You are now talking to your assistant. Ask me anything about the company, your work or your check-ins. Write "back" to return to your check-in.']);
     expect(h.thread()?.checkInId).toBe('ask:ci-1');
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
   });
@@ -33,6 +33,8 @@ describe('"ask" and "back"', () => {
 
   it('the next message goes to Ask Groundwork through its own entry, not into the check-in', async () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ask:ci-1' } });
+    /* Since round 3, group 5, a message in Ask is placed by the one reading like any other; the model reads this one as a question. */
+    h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'question', checkInId: null, stops: false }));
     await h.service.handle('org-1', h.message('How many leave days do I have left?'), 'ours');
     expect(h.assistant.respond).toHaveBeenCalledWith('org-1', 'person-1', 'How many leave days do I have left?');
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
@@ -67,7 +69,7 @@ describe('"switch"', () => {
   it('with one open, says so plainly', async () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' } });
     await h.service.handle('org-1', h.message('switch'), 'ours');
-    expect(h.said).toEqual(['You have one check-in open, "Sales team". Carry on here, or write "ask" to talk to Ask Groundwork.']);
+    expect(h.said).toEqual(['You have one check-in open, "Sales team". Carry on here, or write "ask" to talk to your assistant.']);
   });
 
   it("on Groundwork's number, a number in two organisations chooses again, then sees that organisation's check-ins", async () => {
@@ -81,18 +83,51 @@ describe('"switch"', () => {
     const prisma: any = { whatsAppOrganisationPick: {
       findUnique: jest.fn(async () => kept),
       update: jest.fn(async (q: any) => { kept = { ...kept, ...q.data }; return kept; }),
-      upsert: jest.fn(async () => kept),
+      upsert: jest.fn(async (q: any) => { kept = { ...kept, ...q.update }; return kept; }),
     } };
     const inbound: any = { handle: jest.fn(async () => undefined) };
     const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inbound);
     const body = (text: string) => ({ rawBody: Buffer.from('{}'), headers: {}, body: { entry: [{ changes: [{ value: { messages: [{ type: 'text', from: '2348012345678', text: { body: text } }] } }] }] } });
     await c.receive(body('switch') as any);
-    expect(sent).toEqual(["This number is on more than one organisation's roster. Which is this for? Reply with the number.\n1. Acme\n2. Baridi Appliances"]);
+    expect(sent).toEqual(['Your number is in two organisations on Groundwork. Which one is this message for? Reply with its number.\n1. Acme.\n2. Baridi Appliances.']);
     expect(inbound.handle).not.toHaveBeenCalled();
     await c.receive(body('2') as any);
     expect(kept.organizationId).toBe('b');
-    expect(sent[1]).toBe('Baridi Appliances. Carry on. What you write here goes to your check-in there. Write "switch" to choose again.');
-    expect(inbound.handle).toHaveBeenCalledWith('b', expect.objectContaining({ entry: expect.any(Array) }), 'ours');
+    expect(sent[1]).toBe('Thank you. Your messages now go to Baridi Appliances. To change it, write "switch".');
+    /* Then answered there as a "Hi" is: the check-in open for them, or their assistant. */
+    expect(inbound.handle).toHaveBeenCalledWith('b', expect.objectContaining({ entry: [{ changes: [{ value: { messages: [expect.objectContaining({ text: { body: 'Hi' } })] } }] }] }), 'ours');
+  });
+
+  it('is not asked which organisation when only one of them has a check-in open for her, and is asked with each told apart when both do (Ebele, 10 December 2026)', async () => {
+    const sent: string[] = [];
+    let openIn: Record<string, string[]> = { a: [], b: ['County expansion'] };
+    const whatsapp: any = {
+      isEnabled: jest.fn(async () => true), verifySignature: jest.fn(),
+      whichOrganisations: jest.fn(async () => [{ id: 'a', name: 'Halden' }, { id: 'b', name: 'Halden' }]),
+      whoIsOnTheNumber: jest.fn(async () => [{ organization: { id: 'a', name: 'Halden' }, userId: 'u-a', personId: null }, { organization: { id: 'b', name: 'Halden' }, userId: 'u-b', personId: null }]),
+      sendMessage: jest.fn(async (_to: string, text: string) => { sent.push(text); return { sent: true }; }),
+    };
+    const prisma: any = {
+      whatsAppOrganisationPick: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
+      organizationMembership: {
+        findUnique: jest.fn(async (q: any) => ({ createdAt: q.where.userId_organizationId.organizationId === 'a' ? new Date('2026-11-03T09:00:00Z') : new Date('2026-12-09T09:00:00Z') })),
+        count: jest.fn(async (q: any) => (q.where.organizationId === 'a' ? 2 : 14)),
+      },
+    };
+    const inbound: any = { handle: jest.fn(async () => undefined), openCheckInsFor: jest.fn(async (org: string) => openIn[org].map((label) => ({ id: `c-${org}`, label }))) };
+    const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inbound);
+    const body = (text: string) => ({ rawBody: Buffer.from('{}'), headers: {}, body: { entry: [{ changes: [{ value: { messages: [{ type: 'text', from: '254712345678', text: { body: text } }] } }] }] } });
+    await c.receive(body('Hi') as any);
+    expect(sent).toEqual([]);
+    expect(inbound.handle).toHaveBeenCalledWith('b', expect.anything(), 'ours');
+
+    openIn = { a: ['Agent activation'], b: ['County expansion'] };
+    await c.receive(body('Hi') as any);
+    expect(sent).toEqual([[
+      'Your number is in two organisations on Groundwork. Which one is this message for? Reply with its number.',
+      '1. Halden, which you joined on 3 November 2026. It has 2 people, and your check-in for Agent activation is open there.',
+      '2. Halden, which you joined on 9 December 2026. It has 14 people, and your check-in for County expansion is open there.',
+    ].join('\n')]);
   });
 });
 
@@ -101,7 +136,7 @@ describe('the words are said when a check-in starts on WhatsApp', () => {
     const h = anInboundHarness({ open: [{ ...SALES, status: 'NOT_STARTED' }] });
     await h.service.handle('org-1', h.message('hello'), 'ours');
     expect(h.said[0]).toBe(`Sales team, session 1. ${THE_WORDS()}\n\nWhat moved since last time?`);
-    expect(THE_WORDS()).toBe('You can write "ask" at any time to talk to Ask Groundwork, "back" to come back to your check-in, and "switch" to choose another check-in.');
+    expect(THE_WORDS()).toBe('You can write "ask" at any time to talk to your assistant, "back" to come back to your check-in, and "switch" to choose another check-in.');
   });
 });
 
@@ -124,41 +159,28 @@ describe('a leave, hours or spending request said during a check-in', () => {
     expect(looksLikeARequest(text)).toBeNull();
   });
 
-  it('is asked about once, in Hafsah\'s words, and nothing goes into the check-in yet', async () => {
-    const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' } });
-    await h.service.handle('org-1', h.message('I want leave on 20 October'), 'ours');
-    expect(h.said).toEqual(['Shall I treat this as a leave request?']);
-    expect(h.conversation.sendMessage).not.toHaveBeenCalled();
-    expect(h.assistant.respond).not.toHaveBeenCalled();
-  });
+  /* Changed 30 November 2026 (Halden round 2, change A): what the message is, is the one reading by the model, not "Shall I treat this as ...?" with her
+     words held. A request goes to Ask through its own entry, which says it back before anything is sent; something said to the check-in stays there. */
+  const reads = (h: any, kind: string) => { h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: kind, checkInId: null, stops: false })); };
 
-  it('yes hands it to Ask Groundwork through its own entry, which says it back before anything is sent', async () => {
+  it('a request read as one goes to Ask Groundwork through its own entry, and nothing goes into the check-in', async () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' } });
+    reads(h, 'ask');
     await h.service.handle('org-1', h.message('I need to spend 12,000 on fuel'), 'ours');
-    expect(h.said).toEqual(['Shall I treat this as a spending request?']);
-    await h.service.handle('org-1', h.message('yes'), 'ours');
     expect(h.assistant.respond).toHaveBeenCalledWith('org-1', 'person-1', 'I need to spend 12,000 on fuel');
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
-    expect(h.said[1]).toBe('Ask Groundwork answered.\n\nWrite "back" to return to your check-in.');
-    /* The confirmation the person gives next is Ask Groundwork's, not a check-in answer. */
-    expect(h.thread()?.checkInId).toBe('ask:ci-1');
+    /* Ask answers; that the check-in is still open is said once that day (a-check-in-still-open-is-said-once.spec.ts). */
+    expect(h.said).toEqual(['Ask Groundwork answered.\n\nYour check-in for Sales team is still open. Reply here to carry on with it.']);
+    expect(h.thread()?.checkInId).toBe('ci-1');
   });
 
-  it('no puts it in the check-in, as it would have gone before', async () => {
+  it('something said to the check-in stays there, and is never asked about', async () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' } });
-    await h.service.handle('org-1', h.message('log 6 hours on Atlas'), 'ours');
-    expect(h.said).toEqual(['Shall I treat this as hours?']);
-    await h.service.handle('org-1', h.message('no'), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'log 6 hours on Atlas', { door: 'whatsapp' });
+    reads(h, 'answer');
+    await h.service.handle('org-1', h.message('I was on leave on Monday, so the visit moved.'), 'ours');
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'I was on leave on Monday, so the visit moved.', { door: 'whatsapp' });
     expect(h.assistant.respond).not.toHaveBeenCalled();
-  });
-
-  it('anything else is asked again, so only the person\'s answer decides', async () => {
-    const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' } });
-    await h.service.handle('org-1', h.message('I want leave on 20 October'), 'ours');
-    await h.service.handle('org-1', h.message('hmm'), 'ours');
-    expect(h.said[1]).toBe('Please reply yes or no. Shall I treat this as a leave request?');
-    expect(h.conversation.sendMessage).not.toHaveBeenCalled();
+    expect(h.said.join('\n')).not.toMatch(/Shall I treat this as/);
   });
 });
 

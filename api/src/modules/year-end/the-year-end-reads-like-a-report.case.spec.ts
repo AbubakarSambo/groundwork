@@ -97,7 +97,9 @@ describe('no file shows a code, a file name outside the index, or an HTML entity
     expect(text).toContain('Each statement and its source');
     expect(text).toContain('The note for March says:');
     expect(text).toContain('The source is the note "Abuja office activity note, March 2026", forwarded on 11 November 2026.');
-    expect(text).toContain('The file is called activity-2026-03-March.txt.');
+    /* Changed in the group 15 review: a document is named by its one name (aDocumentsName), from its own heading, never by a second rule (R82). */
+    expect(text).toContain('This is the note "Abuja office activity note, March 2026", 11 November.');
+    expect(text).not.toMatch(/The file is called|It says:/);
   });
 });
 
@@ -129,7 +131,8 @@ describe('the presentation is a short leadership narrative', () => {
     expect(slides.length).toBeLessThanOrEqual(8);
     for (const s of slides) expect(s.lines.length).toBeLessThanOrEqual(6);
     const notes = slides.find((s) => s.title === 'What the monthly notes report, not yet proven')!;
-    expect(notes.lines[0]).toBe('March: Kano state office visit by Musa Ibrahim on 17 March. Letter from the Abuja office delivered and signed for by the Kano liaison officer.');
+    /* Changed in the group 15 review: with no writer, a month is the note's own first sentence quoted whole, never "March:" and a cut (R82). */
+    expect(notes.lines[0]).toBe('The note for March says, "Kano state office visit by Musa Ibrahim on 17 March."');
   });
 
   it('the register has plain columns and says who has each matter and where it comes from', async () => {

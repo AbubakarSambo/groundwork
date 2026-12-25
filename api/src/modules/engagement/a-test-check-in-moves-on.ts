@@ -6,6 +6,7 @@ import { theEngagementMoment } from './the-engagement-release-moment';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { aGroundIsTheAnchors, STARTED_FROM_THE_ANCHOR } from '../conversation/the-anchor-weekly-check-in';
 import { theAnchorScenarioIsOn } from '../admin/what-is-hidden-at-release';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * A TEST CHECK-IN MOVES TOWARD ONE SMALL REAL ONE (decision 109 item 8; engagement spec sections 8 and 9).
@@ -94,7 +95,7 @@ export async function sendTheTestCheckInMessages(
   let release: Date;
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
-    where: { status: { notIn: TERMINAL }, createdAt: { gte: release, lte: new Date(now.getTime() - THE_TRIAL_DAYS * DAY) } },
+    where: { status: { notIn: TERMINAL }, createdAt: { gte: release, lte: new Date(now.getTime() - THE_TRIAL_DAYS * DAY) }, ...inThisRunsOrganisation() },
     select: { id: true, label: true, scenario: true, startedFrom: true, createdAt: true, initiatorId: true },
     orderBy: { createdAt: 'asc' },
     ...page,

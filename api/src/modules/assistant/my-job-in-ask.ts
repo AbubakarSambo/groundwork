@@ -52,7 +52,7 @@ export function whatTheyToldUs(j: { roleName: string | null; owns: string | null
   if (j.dependedOnBy) lines.push(`You told me ${q(j.dependedOnBy)} depend on you.`);
   if (j.inTheWay) lines.push(`You told me what usually gets in your way is ${q(j.inTheWay)}.`);
   if (!lines.length) return NOTHING_KEPT_YET;
-  lines.push(j.roleMapShowsWhatYouOwn ? 'The role map shows what you own. Everything else here is private to you.' : 'All of this is private to you, and the role map does not show it.');
-  lines.push('To correct any of it, say for example "Change my job to account manager" or "I now own the Mombasa accounts", and I will say it back to you before I change anything.');
+  lines.push(j.roleMapShowsWhatYouOwn ? 'The role map shows what you own.' : 'The role map does not show it.');
+  lines.push('To correct any of it, say for example "Change my job to account manager" or "I now own the wholesale accounts", and I will say it back to you before I change anything.');
   return lines.join(' ');
 }

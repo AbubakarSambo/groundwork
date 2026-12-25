@@ -100,7 +100,8 @@ describe('the good ones are detected and kept, the same as the bad ones', () => 
       input_schema: { properties: { detections: { items: { properties: { code: { enum: string[] } } } } } };
     }).input_schema.properties.detections.items.properties.code.enum;
     for (const c of POSITIVE_CODES) expect(codes).toContain(c.code);
-    for (const c of BAD_FAITH_CODES) expect(codes).toContain(c.code);
+    /* R1 is read from what others say, never from one check-in (Halden round 3, group 13). */
+    for (const c of BAD_FAITH_CODES.filter((c) => !c.readFromOthers)) expect(codes).toContain(c.code);
   });
 
   it('the absorption family stays out until it has a label that is not "Good sign"', () => {

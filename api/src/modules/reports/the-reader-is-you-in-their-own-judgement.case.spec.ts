@@ -188,10 +188,12 @@ describe('on the board, each reader reads the difference about themselves as "yo
     expect(item.settledBy).toBe('You confirm the correct quarter-end date and share it with the team.');
     expect(item.positions[1].view).toBe('You review the individual targets that the participants are working towards.');
   });
+  /* Changed (round 8): Hafsah's decision of 22 November 2026 (d93923d06). Juma is an admin outside the check-in, so each side keeps who it is
+     and not what they said (theSidesWithoutTheirWords); what would settle it is Groundwork's own sentence, by name. */
   it('an admin reads everybody by name, and the verbs stay with the names', async () => {
     const b = await boardAs({ scenario: GroundScenario.OKR_ALIGNMENT, report }, ...JUMA);
     const item = b.divergence.items[0];
-    expect(item.positions[0].view).toBe('Baraka Otieno is blocked, has been waiting since the 8th, and is unsure how to proceed.');
+    expect(item.positions[0].view).toBeUndefined();
     expect(item.settledBy).toBe('Amina Wanjiru confirms the correct quarter-end date and shares it with the team.');
     expect(served(item)).not.toMatch(/\byou\b/i);
   });

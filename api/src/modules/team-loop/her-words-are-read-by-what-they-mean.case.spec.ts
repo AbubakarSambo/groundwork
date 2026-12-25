@@ -29,7 +29,10 @@ async function aWorld() {
     theWork: async (a: any) => (/update|summary/i.test(a.message) && !readARequestPlainly(a.message)?.kind?.startsWith('standing') ? 'HERE IS YOUR UPDATE NOW.' : null),
   };
   const hear = (message: string, userId = 'u-ebele') => hearHer(x.prisma, ports, { organizationId: ORG, userId, message, now: NOW });
-  return { ...x, hear, mind };
+  /* Round 3, group 5: a message shaped as a question reaches the standing instructions only once the one reading of the message
+     (who-a-message-is-for.ts) has read it as an instruction, and it then arrives as one (ExecutiveOnboardingService.anInstruction). */
+  const instructed = (message: string, userId = 'u-ebele') => x.service.hearAnInstruction({ organizationId: ORG, userId, message, now: NOW, readAsAnInstruction: true });
+  return { ...x, hear, instructed, mind };
 }
 
 const proposedNames = (x: any) => x.t.outreachContact.rows.filter((c: any) => c.state === 'proposed').map((c: any) => c.name);
@@ -148,7 +151,8 @@ describe('a standing instruction is understood in any words, and is read before 
   ];
   it.each(COLLECT)('%s', async (said, day) => {
     const x = await aWorld();
-    const back = await x.hear(said);
+    /* "Can you pull together ... by Friday?" is a question in shape, so it comes by the one reading's instruction road; the rest by her words. */
+    const back = /\?\s*$/.test(said) ? await x.instructed(said) : await x.hear(said);
     console.log(`SHE SAYS "${said}" AND READS\n${back}`);
     expect(back).toMatch(/^Ebele, I understand\. I will ask .* for their updates /);
     expect(back).toMatch(/Shall I go ahead\?$/);
@@ -193,7 +197,8 @@ describe('a standing instruction is understood in any words, and is read before 
   it('a matter handed to the team with no owner and no day is asked about once, in one question, and nothing is made', async () => {
     const x = await aWorld();
     await grantADelegate(x.prisma, { organizationId: ORG, principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', via: 'admin' });
-    const back = await x.hear("Madam said we should sort out the Kano thing before the visit and tell the Governor's office. Not sure who is doing what. Can you help?", 'u-amina');
+    /* It ends in a question, so the one reading's instruction road brings it (round 3, group 5). */
+    const back = await x.instructed("Madam said we should sort out the Kano thing before the visit and tell the Governor's office. Not sure who is doing what. Can you help?", 'u-amina');
     console.log(`AMINA READS\n${back}`);
     expect(back).toBe('Amina, I can follow up with the team on “the kano thing”. Who should take it, and by which day should it be done?');
     expect(x.t.persistentJob.rows.filter((j: any) => j.kind.startsWith('standing:'))).toHaveLength(0);

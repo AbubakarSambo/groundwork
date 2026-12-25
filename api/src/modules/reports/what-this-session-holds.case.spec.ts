@@ -72,10 +72,10 @@ describe('the worry line is whole sentences, never a piece joined to a count', (
   it('one worry, and no worry that fits', () => {
     expect(blockers({ worries: 1, theWorry: 'Diesel is N90,000 a month more.' }).sub)
       .toBe('Diesel is N90,000 a month more. It is the only worry on record, and no wait has been recorded against a named person.');
-    /* Changed 5 Oct 2026 (request 127 item 7): a count with no worry shown says why none is shown. */
-    expect(blockers({ worries: 4, theWorry: null }).sub).toBe('4 worries are on record. None was kept in the words it was said, so none is quoted here. No wait has been recorded against a named person.');
-    expect(blockers({ worries: 1, theWorry: null }).sub).toBe('1 worry is on record. It was not kept in the words it was said, so it is not quoted here. No wait has been recorded against a named person.');
-    expect(blockers({ worries: 4, theWorry: null, whyNoWorry: 'walled' }).sub).toBe('4 worries are on record. They are other people\'s words, so they are not shown to you. No wait has been recorded against a named person.');
+    /* Changed 6 December 2026 (second review of round 8): a count with no worry shown is said as the plain fact, never with why none is shown. */
+    expect(blockers({ worries: 4, theWorry: null }).sub).toBe('Four worries are on record. No wait has been recorded against a named person.');
+    expect(blockers({ worries: 1, theWorry: null }).sub).toBe('One worry is on record. No wait has been recorded against a named person.');
+    expect(blockers({ worries: 4, theWorry: null }).sub).toBe('Four worries are on record. No wait has been recorded against a named person.');
   });
 });
 

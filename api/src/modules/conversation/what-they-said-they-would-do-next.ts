@@ -36,6 +36,8 @@ export interface ACommitmentTheyMade {
   outcome?: string | null;
   /** The timing in their own words. Never parsed. */
   when?: string | null;
+  /** The moment of the message they said it in (the-assessment.ts, whenItWasSaid): the row is dated by it. */
+  saidAt?: string | null;
 }
 
 export const READ_WHAT_THEY_PROMISED = [
@@ -51,9 +53,11 @@ export const READ_WHAT_THEY_PROMISED = [
   '  - anything already done. That is a report, not a commitment.',
   '  - work in progress with no finish ("I am drafting the costs claim"), a hedge ("I would have to check that", "I was planning to", "maybe"), and a promise they say they missed ("I forgot to call Upper Hill"): none of these is a new promise.',
   '  - a few words that are not an action ("Today. I promise.", "Ask Grace today." where they had already said what to ask her).',
-  '  - anything somebody else is to do, including what they are waiting for.',
+  '  - anything somebody else is to do, including what they are waiting for. Read who will do it, however it is said: "Cement legal will come" is the lawyers\' to do, and "Draft for you to sign this week", said to the person who runs the check-in, is theirs to sign. Neither is this person\'s promise.',
   '  - anything the interviewer suggested that they did not take up in their own words.',
   '  - wishes and hopes with no action in them ("it would be good if the ministry moved faster").',
+  '  - what they already keep doing or do as part of the job, with nothing new to do ("I keep calling and texting them", "I am following up", "I will keep pushing", "conducting interviews", "general maintenance").',
+  '  - a promise to come back later with the answer ("I would have to get back to you", "I will come back to you on that"), and an aim or an outcome with no action of their own in it ("have a clear path for all of them").',
   '',
   'RULES:',
   '  - `action` is their words, trimmed to the action itself, at most twenty words. Never your paraphrase of what they ought to do.',
@@ -95,8 +99,8 @@ export function worthWritingDown(c: ACommitmentTheyMade): boolean {
   /* A hedge, a miss reported, or work in progress with no finish is not a new promise (fix plan, pattern 5; quarter test). */
   if (/^(?:i\s+)?(?:would have to|was planning to|might|may|maybe|could|forgot|i forgot)\b/i.test(text) || /\bforgot (?:my|the|to)\b/i.test(text)) return false;
   if (/^i\s+am\s+\w+ing\b/i.test(text) && !c.when) return false;
-  /* A sentence with no verb in it is a topic, not an action. */
-  return /\b(will|going to|am|is|are|call|write|send|meet|ask|arrange|set|get|follow|chase|draft|prepare|speak|visit|submit|confirm|book|escalate|check|review|finish|deliver|share|introduce)\b/i.test(text);
+  /* Whether it is an action at all is the read's to decide, by what they meant and in any language (READ_WHAT_THEY_PROMISED: "a few words that are not an action"). A list of English verbs here threw away "Nitampigia Mama Pima kesho" and "take the three approved forms to the head office" (eval:record, 18 December 2026). */
+  return true;
 }
 
 export const HOW_MANY_FROM_ONE_SESSION = 6;
@@ -108,7 +112,7 @@ export function theOnesToKeep(commitments: ACommitmentTheyMade[]): ACommitmentTh
     if (!worthWritingDown(c)) continue;
     const key = (c.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
     if (kept.some((k) => (k.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim() === key)) continue;
-    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null });
+    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null, saidAt: c.saidAt ?? null });
     if (kept.length >= HOW_MANY_FROM_ONE_SESSION) break;
   }
   return kept;

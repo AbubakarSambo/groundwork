@@ -118,7 +118,7 @@ describe('R2: Ask reads her record, with how far each line is proven', () => {
     const row: any = {
       version: 2, status: 'revised',
       content: {
-        year: 2026, principalName: 'Ebele Wali Abdulrahman', principalFirstName: 'Ebele', builtAt: '2026-11-20T05:15:00Z', gaps: [], questions: [], edits: [], shortened: [],
+        year: 2026, principalName: 'Ebele Dagogo Tamuno', principalFirstName: 'Ebele', builtAt: '2026-11-20T05:15:00Z', gaps: [], questions: [], edits: [], shortened: [],
         evidence: [
           { ref: 'F-aa11', kind: 'forwarded', label: 'a forwarded email', said: 'The Ministry of Industry approval is granted in principle. The signed letter is still outstanding.', at: '2026-11-13T10:00:00Z', title: 'Legal on the October approval' },
           { ref: 'D-bb22', kind: 'document', label: 'a document', said: 'Kogi State permit granted', at: '2026-05-25T10:00:00Z' },
@@ -216,7 +216,7 @@ describe('a concise, defensible answer straight away', () => {
 describe('what the question names is read first', () => {
   it('puts the lines of the person asked about at the top of the outstanding list', () => {
     const line = (key: string, owner: string, item: string) => ({ key, item, workstream: null, owner, actionNeeded: '', status: 'open', priority: 'high', dueOn: '2026-10-07', dueInferred: false, dependency: null, decision: null, refs: [], lastVerifiedAt: '2026-11-13', nextFollowUp: '', carryForward: true, resolution: null });
-    const row: any = { version: 6, status: 'revised', content: { year: 2026, principalName: 'Ebele Wali', principalFirstName: 'Ebele', builtAt: '2026-11-21T10:00:00Z', gaps: [], questions: [], edits: [], shortened: [], evidence: [], sections: [], register: [...Array.from({ length: 300 }, (_, i) => line(`h${i}`, 'Hauwa Bello', `Follow up nothing major in the state, week ${i}`)), line('a1', 'Ahmed Bako', 'Send the signed Ministry of Industry approval letter')] } };
+    const row: any = { version: 6, status: 'revised', content: { year: 2026, principalName: 'Ebele Dagogo', principalFirstName: 'Ebele', builtAt: '2026-11-21T10:00:00Z', gaps: [], questions: [], edits: [], shortened: [], evidence: [], sections: [], register: [...Array.from({ length: 300 }, (_, i) => line(`h${i}`, 'Hauwa Bello', `Follow up nothing major in the state, week ${i}`)), line('a1', 'Ahmed Bako', 'Send the signed Ministry of Industry approval letter')] } };
     const list = thePagesOfHerRecord(row, 'own', 'What has Ahmed failed to deliver?').find((p) => p.fileName === 'your outstanding list')!;
     expect(list.content.split('\n')[1]).toMatch(/^- Send the signed Ministry of Industry approval letter\. Owner Ahmed Bako\./);
   });

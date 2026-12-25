@@ -25,7 +25,7 @@ import {
   CoverageRead,
   classifyCoverageReason,
 } from './coverage';
-import { roleMapFor, priorFunctionFromRole } from './role-maps';
+import { roleMapFor } from './role-maps';
 import { aFunctionThatMayBeUsed } from './function-detection';
 import { anArticleSaidMidSentence } from './a-holder-in-their-own-words';
 
@@ -828,32 +828,8 @@ export function buildContribution(input: ReadInput, nameOf: NameOf): Contributio
       }
       if (map) {
         reasonParts.push(`Their work is read against what being on track means for ${map.label.charAt(0).toLowerCase()}${map.label.slice(1)}, which is ${map.onTrackMeans.charAt(0).toLowerCase()}${map.onTrackMeans.slice(1)}`);
-        /*
-         * AND WHERE THAT DISAGREES WITH THEIR STATED ROLE, SAY SO.
-         *
-         * `detectFunction` deliberately lets the ACCOUNT outrank the title - a title can be wrong
-         * and the record shows the real work - and it knocks confidence down when they clash. What
-         * it does not do is tell the reader.
-         *
-         * Seen on a real cohort: a hire whose role read "New sales hire, outbound" was read against
-         * "Support and customer-facing work" - "named customers unblocked, the repeated problem
-         * traced to a cause" - because her sessions were full of being blocked, while two
-         * colleagues with near-identical role text got "Sales and expansion". Her lead was deciding
-         * whether to keep her against the criteria for a different job, with nothing on the screen
-         * saying the yardstick had been swapped.
-         *
-         * The override stays. What changes is that the disagreement is visible, so a lead who knows
-         * the title is right can see the read is not.
-         */
-        const stated = priorFunctionFromRole(p.roleAsDescribed);
-        if (stated && stated.fn !== p.detectedFunction) {
-          const statedMap = roleMapFor(stated.fn as any);
-          reasonParts.push(
-            `Their stated role reads as ${(statedMap?.label ?? stated.fn.toLowerCase().replace(/_/g, ' '))}, and the account does not bear that out. `
-            + 'So they are being read against what the record shows rather than against the title. '
-            + 'If the title is right, that difference is the thing to look at first.',
-          );
-        }
+        /* The function is the role as described, mapped onto the library (a-job-is-read-from-what-they-do.ts), so there is no second
+           reading of the title for it to disagree with (Halden round 3, group 13). */
         if (!fnConfident) reasonParts.push('This read of their function is still provisional.');
       }
 

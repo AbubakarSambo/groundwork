@@ -44,9 +44,9 @@ function gemini() {
        */
       if (prompt === CHECK_IN_SETUP_PROMPT) {
         const said = /Their new message: ([\s\S]*)$/.exec(String(history?.[0]?.content ?? ''))?.[1] ?? '';
-        if (/freezers/.test(said)) return { reply: 'Who are your two reps? Give me an email address for each of them.', updatesOn: 'sales of 8 freezers and activation of 4 Drop Access points' };
-        if (/kito@/.test(said)) return { reply: 'How often should they check in?', people: [{ name: 'Kito Dube', email: 'kito@msingi.test' }, { name: 'Lerato Nkosi', email: 'lerato@msingi.test' }] };
-        if (/Every week/.test(said)) return { reply: '', cadence: 'WEEKLY' };
+        if (/freezers/.test(said)) return { reply: 'Who are your two reps? Give me an email address for each of them.', newCheckIns: [{ updatesOn: 'sales of 8 freezers and activation of 4 Drop Access points' }] };
+        if (/kito@/.test(said)) return { reply: 'How often should they check in?', newCheckIns: [{ people: [{ name: 'Kito Dube', email: 'kito@msingi.test' }, { name: 'Lerato Nkosi', email: 'lerato@msingi.test' }] }] };
+        if (/Every week/.test(said)) return { reply: '', newCheckIns: [{ cadence: 'WEEKLY' }] };
         return null;
       }
       /* Each person's own number: nobody is named in what she typed, so nobody's own. */

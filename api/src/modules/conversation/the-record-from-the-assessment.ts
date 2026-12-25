@@ -30,7 +30,7 @@
  * person only. Where the name matched nobody it stays in the assessment, for the lead alone, and is not a line. Something about a
  * person's wellbeing is never a line ('the person only').
  */
-import { theStandingOf, theWordsThatCannotBeTrue, THE_LEAD_AND_WHOM_IT_IS_ABOUT, type AnItem, type TheAssessment, type TheStanding } from './the-assessment';
+import { aPromiseOfTheirOwn, theStandingOf, theWordsThatCannotBeTrue, whenItWasSaid, THE_LEAD_AND_WHOM_IT_IS_ABOUT, type AnItem, type TheAssessment, type TheStanding } from './the-assessment';
 
 export type ARecordLineType = 'COMMITMENT' | 'PROGRESS' | 'WORRY' | 'SUCCESS_DEFINITION' | 'TIMEFRAME' | 'INTENT';
 
@@ -44,6 +44,12 @@ export interface ARecordLineFromTheAssessment {
   aboutParticipantId: string | null;
   /** How what was said stands, the assessment's one reading (theStandingOf): every board and report reader takes it from the line. */
   standing: TheStanding;
+  /**
+   * WHEN IT WAS SAID: the moment of the first message its words are in, else the earliest it came from (whenItWasSaid), and the line's row is dated by it (Msingi round 5,
+   * R5-8). Kito said the cold room was warm on 11 November; his session was closed by the clock on 12 November, the row was dated by the
+   * close, and Baraka read "This was raised once, on 12 November". Null only where no message it came from carries a moment.
+   */
+  saidAt: string | null;
 }
 
 /* In this order, so where two sections hold the same words the line takes the first one's kind: a promise is a promise
@@ -51,10 +57,10 @@ export interface ARecordLineFromTheAssessment {
    lead-only ones (observations, role signals, areas, disagreements, the team, risks, private notes) are not, and the item check
    below holds even if one were added. */
 const PROGRESS = () => 'PROGRESS' as const;
-/* A promise of their own is a COMMITMENT, unless the read says it cannot be true as said (a day already past when they said it): then it
+/* A promise of their own is a COMMITMENT (a status or a delivery read in the promises is what happened, PROGRESS: Msingi round 2, M18), unless the read says it cannot be true as said (a day already past when they said it): then it
    stays on the record as what they told us, and nothing reads it back as an open promise (theStandingOf, the-assessment.ts). */
 const THE_SECTIONS: { section: string; pick: (a: TheAssessment) => AnItem[]; type: (i: AnItem, cannot: Set<string>) => ARecordLineType; onlyWhatIsNew?: true }[] = [
-  { section: 'promises', pick: (a) => a.promises ?? [], type: (i, cannot) => ((i as any).byThePerson === true && theStandingOf(i, cannot) !== 'cannot be true' ? 'COMMITMENT' : 'PROGRESS') },
+  { section: 'promises', pick: (a) => a.promises ?? [], type: (i, cannot) => (aPromiseOfTheirOwn(i) && theStandingOf(i, cannot) !== 'cannot be true' ? 'COMMITMENT' : 'PROGRESS') },
   { section: 'blockers', pick: (a) => a.blockers ?? [], type: () => 'WORRY' },
   { section: 'decisions', pick: (a) => a.decisions ?? [], type: () => 'INTENT' },
   { section: 'targets', pick: (a) => a.targets ?? [], type: () => 'SUCCESS_DEFINITION' },
@@ -80,6 +86,9 @@ const THE_SECTIONS: { section: string; pick: (a: TheAssessment) => AnItem[]; typ
 const theFirmer = (a: TheStanding, b: TheStanding): TheStanding => (a === 'cannot be true' || b === 'cannot be true' ? 'cannot be true' : a === 'proved' || b === 'proved' ? 'proved' : 'said');
 
 const squash = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[.!?\s]+$/, '').replace(/\s+/g, ' ').trim();
+
+/** The earlier of two moments, either of which may be missing: only for two readings of the same words. */
+const theEarlier = (a: string | null, b: string | null): string | null => (a && b ? (a <= b ? a : b) : a ?? b);
 
 /**
  * The lines the assessment holds for the record, one per thing said: the same words in two sections are one line, and words
@@ -108,6 +117,7 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
         dimensionThreadKey: String((item as any).area ?? (item as any).previousItem ?? '').trim() || null,
         aboutParticipantId: about,
         standing: theStandingOf(item, cannot),
+        saidAt: whenItWasSaid(a, item, null),
       });
     }
   }
@@ -115,7 +125,15 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
   for (const c of candidates) {
     /* Two readings of the same words are one line, read by the fewest: a line about somebody stays about them. */
     const holder = kept.find((k) => k.key.includes(c.key) || (c.onlyWhatIsNew && c.key.includes(k.key)));
-    if (holder) { holder.aboutParticipantId = holder.aboutParticipantId ?? c.aboutParticipantId; holder.standing = theFirmer(holder.standing, c.standing); continue; }
+    /* The line is the holder's words, so it keeps the moment they were said: a shorter reading from an earlier message of a check-in that
+       was opened again does not move it back (Msingi round 7, R7-1). The same words read from two messages were said first in the
+       earlier one, whichever reading is listed first (Halden quarter, R7-15). */
+    if (holder) {
+      holder.aboutParticipantId = holder.aboutParticipantId ?? c.aboutParticipantId;
+      holder.standing = theFirmer(holder.standing, c.standing);
+      if (holder.key === c.key) holder.saidAt = theEarlier(holder.saidAt, c.saidAt);
+      continue;
+    }
     /* A longer line holding shorter ones kept before it takes the first one's place, and its kind. */
     const first = kept.findIndex((k) => c.key.includes(k.key));
     if (first < 0) { kept.push(c); continue; }

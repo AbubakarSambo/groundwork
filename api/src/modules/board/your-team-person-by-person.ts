@@ -162,7 +162,7 @@ export async function yourTeamPersonByPerson(
  */
 function theRecordForTheBoard(stored: AStoredPersonsRecord, first: string, label: string, kind: AKindOfCheckIn, stand: WhereTheyStand | null = null): TheRecordInWords {
   const said = theRecordInWords(stored.record, stored.coaching, { self: false, firstName: first }, label);
-  /* "Mercy needs coaching on ..." is coaching served: "Groundwork has not coached Mercy on anything yet." is never beside it (item 20). */
+  /* Something that needs work, at the top of their part, is coaching served: "Groundwork has not coached Mercy on anything yet." is never beside it (item 20). */
   const words = stand && (stand.standing === 'needs coaching' || stand.standing === 'needs a hard conversation') ? { ...said, coachingEmpty: null } : said;
   return kind === 'sales' ? words : { ...words, parts: words.parts.filter((p) => !/^What .+ said and what shows it$/.test(p.heading)) };
 }

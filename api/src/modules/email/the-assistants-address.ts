@@ -10,6 +10,8 @@
  * not agreed to be read by anything, and it keeps its own path (a-message-sent-to-us.ts).
  */
 
+import type { DeliveryContext } from './delivery.service';
+
 const DEFAULT_DOMAIN = 'myground.work';
 const LOCAL_PART = 'assistant';
 /* A slug is lower-case letters, digits and hyphens (Organization.slug). Anything else is not ours. */
@@ -54,4 +56,23 @@ export function whichOrganisationAmongThese(addresses: Array<string | null | und
     if (slug) return { slug, address: String(a).trim().toLowerCase() };
   }
   return null;
+}
+
+/**
+ * The assistant address of the organisation a reminder or an invitation belongs to, or null for everything else (sign-in links, lead
+ * invitations, billing). Read here, beside the address itself, so the email copy file holds copy and no lookups.
+ */
+export async function theAssistantTheyCanReplyTo(prisma: any, context?: DeliveryContext): Promise<string | null> {
+  if (!context || (context.kind !== 'REMINDER' && context.kind !== 'PARTICIPANT_INVITE')) return null;
+  try {
+    const found = context.participantId
+      ? await prisma.groundParticipant.findUnique({ where: { id: context.participantId }, select: { ground: { select: { organization: { select: { slug: true } } } } } })
+      : context.groundId
+        ? await prisma.ground.findUnique({ where: { id: context.groundId }, select: { organization: { select: { slug: true } } } })
+        : null;
+    const slug: string | undefined = (found?.ground ?? found)?.organization?.slug;
+    return slug ? theAssistantsAddress({ slug }) : null;
+  } catch {
+    return null;
+  }
 }

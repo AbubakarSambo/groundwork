@@ -31,8 +31,9 @@ describe('the auto-close sweep', () => {
     expect(body).toMatch(/await this\.conversation\.closeByTheClock\(checkIn\.id\)/);
   });
 
-  it('behaviourally: a stale session is closed by the clock, a fresh one is left alone', async () => {
+  it('behaviourally: a session quiet for twelve hours is closed by the clock, one still talking is left alone', async () => {
     const twoDaysAgo = new Date(Date.now() - 49 * 3600 * 1000);
+    const lastWord: Record<string, Date> = { stale: new Date(Date.now() - 13 * 3600 * 1000), fresh: new Date() };
     const prisma: any = {
       withAdvisoryLock: async (_k: number, fn: () => Promise<void>) => { await fn(); return true; },
       checkIn: {
@@ -42,7 +43,7 @@ describe('the auto-close sweep', () => {
         ]),
         update: jest.fn(),
       },
-      conversationTurn: { findFirst: jest.fn(async () => ({ createdAt: new Date() })) },
+      conversationTurn: { findFirst: jest.fn(async (q: any) => ({ createdAt: lastWord[q.where.checkInId], role: 'AI' })) },
     };
     const conversation: any = { closeByTheClock: jest.fn(async () => ({ status: 'completed', groundId: 'g' })) };
     const cron = new GroundsCron(prisma, {} as any, {} as any, { emit: jest.fn() } as any, {} as any, {} as any, conversation);
@@ -50,5 +51,37 @@ describe('the auto-close sweep', () => {
     expect(conversation.closeByTheClock).toHaveBeenCalledTimes(1);
     expect(conversation.closeByTheClock).toHaveBeenCalledWith('stale');
     expect(prisma.checkIn.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: CheckInStatus.COMPLETED }) }));
+  });
+
+  /*
+   * R5-11 (Msingi round 5). Lerato's session 1 opened on 4 November. On 9 November she wrote on WhatsApp that
+   * Kisumu was done, the model asked her a question about her job, and eleven seconds later the 48-hour age rule
+   * closed it and told her phone "has closed, because it has been open for two days". The conversation decides
+   * a check-in is over, not its age: a session the person is talking in stays open, and nothing tells her it closed.
+   */
+  it('a session opened two days ago stays open while the person is talking in it, and her phone is told nothing', async () => {
+    const now = Date.now();
+    const fiveDaysAgo = new Date(now - 118 * 3600 * 1000);
+    const turns = [
+      { role: 'AI', content: 'How did the Kisumu count go?', createdAt: fiveDaysAgo },
+      { role: 'PERSON', content: 'Kisumu is done.', createdAt: new Date(now - 20_000) },
+      { role: 'AI', content: 'Good. Which part of the count was yours, and who did the rest?', createdAt: new Date(now - 11_000) },
+    ];
+    const prisma: any = {
+      withAdvisoryLock: async (_k: number, fn: () => Promise<void>) => { await fn(); return true; },
+      platformSetting: { findUnique: jest.fn(async () => null) },
+      checkIn: {
+        findMany: jest.fn(async () => [{ id: 'lerato-1', groundId: 'g', participantId: 'lerato', sessionNumber: 1, startedAt: fiveDaysAgo, createdAt: fiveDaysAgo }]),
+        update: jest.fn(),
+      },
+      conversationTurn: { findFirst: jest.fn(async () => [...turns].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]) },
+      whatsAppSend: { findFirst: jest.fn(async () => ({ id: 'w1' })) },
+    };
+    const whatsapp: any = { sendFor: jest.fn(async () => ({ sent: true })) };
+    const conversation: any = { closeByTheClock: jest.fn(async () => ({ status: 'completed', groundId: 'g' })) };
+    const cron = new GroundsCron(prisma, {} as any, {} as any, { emit: jest.fn() } as any, {} as any, whatsapp, conversation);
+    await cron.autoCloseStaleCheckIns();
+    expect(conversation.closeByTheClock).not.toHaveBeenCalled();
+    expect(whatsapp.sendFor).not.toHaveBeenCalled();
   });
 });

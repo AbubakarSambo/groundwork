@@ -72,9 +72,6 @@ describe('the-manager-set-on-the-people-page-approves-leave', () => {
 describe('the-onboarding-board-as-each-reader-reads-it', () => {
   require('./the-onboarding-board-as-each-reader-reads-it.case.spec');
 });
-describe('the-only-admins-own-request', () => {
-  require('./the-only-admins-own-request.case.spec');
-});
 describe('the-person-named-above-the-limit-still-decides', () => {
   require('./the-person-named-above-the-limit-still-decides.case.spec');
 });

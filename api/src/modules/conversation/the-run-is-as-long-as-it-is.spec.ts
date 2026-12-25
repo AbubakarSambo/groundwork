@@ -29,12 +29,15 @@ describe('the session count reaches the prompt', () => {
   it('conversation.service actually calls totalSessionsFor', () => {
     // The regression exactly: imported, never called.
     /* E2 (13 October 2026): a daily check-in with no end said passes no total; every other one still passes totalSessionsFor. */
-    expect(SERVICE).toMatch(/totalSessions:\s*(?:aDailyCheckInWithNoEndSaid\(ground as any\) \? undefined : )?totalSessionsFor\(/);
+    /* Batch S (e35c4cbdb): the count has one owner, thePlannedSessionsOf, which the header's count reads too and which calls totalSessionsFor. */
+    expect(SERVICE).toMatch(/totalSessions:\s*(?:aDailyCheckInWithNoEndSaid\(ground as any\) \? undefined : )?thePlannedSessionsOf\(ground as any\)/);
   });
 
   it('and derives it from the same timeline and cadence the header uses', () => {
     /* Changed 2 November 2026 (twice a week): the count also takes the weekdays it meets on. */
-    expect(SERVICE).toMatch(/totalSessionsFor\(\s*ground\.timelineDays,\s*ground\.cadence,\s*ground\.cadenceDays\s*\)/);
+    const OWNER = readFileSync(join(__dirname, '..', 'grounds', 'this-sessions-count.ts'), 'utf8');
+    expect(OWNER).toMatch(/totalSessionsFor\(\s*g\.timelineDays as any,\s*g\.cadence as any,\s*g\.cadenceDays as any\s*\)/);
+    expect(OWNER).toMatch(/const planned = thePlannedSessionsOf\(g\)/);
   });
 });
 

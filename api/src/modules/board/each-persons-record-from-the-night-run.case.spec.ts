@@ -44,16 +44,19 @@ describe('Joseph, overstating, reads his own record', () => {
     const { part } = await theRecordOf('drop', 'Joseph');
     expect(part(/figures/i)!.evidence).toEqual(['On Monday 12 October you said 10 units for Mama Pima Stores, and on Tuesday 13 October you said “Mama Pima is 15 units now, she\'s expanding.”']);
   });
-  it('was coached on proof after his first check-in, and the record says it has stayed the same', async () => {
+  /* Round 3, group 14: a coaching line is offered only on a pattern, when the thing went badly in two different check-ins. Joseph's
+     claims with nothing on file were in check-ins 1 and 3, so he is coached after check-in 3, and no claim since then shows yet
+     whether it changed. */
+  it('was coached on proof once it was a pattern, after his third check-in, and the record says nothing since shows a change yet', async () => {
     const { words, stored } = await theRecordOf('drop', 'Joseph');
-    expect(stored.coaching.map((c) => [c.about, c.afterSession, c.outcome])).toEqual([['proof', 1, 'the same']]);
-    expect(words.coaching).toEqual([{ said: 'After your check-in on Monday 12 October, Groundwork told you “Add the photo, slip or link when you say something is done.”', since: 'Backing what you say with proof has stayed the same since then.' }]);
+    expect(stored.coaching.map((c) => [c.about, c.afterSession, c.outcome])).toEqual([['proof', 3, null]]);
+    expect(words.coaching).toEqual([{ said: 'After your check-in on Wednesday 14 October, Groundwork told you “Add the photo, slip or link when you say something is done.”', since: 'No check-in since then shows whether it has changed yet.' }]);
   });
   it('and Grace, who runs it, reads the same about Joseph by name', async () => {
     const { words, part } = await theRecordOf('drop', 'Joseph', false);
     expect(words.heading).toBe('Joseph’s record in Sales team, Q4');
     expect(part(/what joseph said/i)!.says).toBe('Joseph said three times that something was sold, paid or signed. None of them has proof on file, and Joseph took two back later.');
-    expect(words.coaching[0].said).toBe('After Joseph’s check-in on Monday 12 October, Groundwork told Joseph “Add the photo, slip or link when you say something is done.”');
+    expect(words.coaching[0].said).toBe('After Joseph’s check-in on Wednesday 14 October, Groundwork told Joseph “Add the photo, slip or link when you say something is done.”');
   });
 });
 
@@ -69,10 +72,11 @@ describe('Aisha, whose payments are only said, reads her own record', () => {
     const { part } = await theRecordOf('fees', 'Aisha');
     expect(part(/promises/i)!.evidence).toContain('You promised “I\'ll follow up with Mr. Baraka.” for Monday 19 October, and nothing you have said since shows it done.');
   });
+  /* Round 3, group 14: her claims with nothing on file are a pattern only once FN-006 is said on 19 October, so that is the fee note named. */
   it('was coached on proof, with the fee note named', async () => {
     const { stored } = await theRecordOf('fees', 'Aisha');
     expect(stored.coaching.map((c) => c.about)).toEqual(['proof']);
-    expect(stored.coaching[0].said).toBe('Add the photo, slip or link when you say something is done. For FN-009, that would be the payment slip, the bank statement or the M-Pesa message.');
+    expect(stored.coaching[0].said).toBe('Add the photo, slip or link when you say something is done. For FN-006, that would be the payment slip, the bank statement or the M-Pesa message.');
   });
 });
 

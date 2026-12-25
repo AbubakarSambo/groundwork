@@ -1,5 +1,5 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
-import { GroundsCron } from '../grounds/grounds.cron';
+import { GroundsCron, THE_MORNING_JOBS } from '../grounds/grounds.cron';
 import { EmailService } from './email.service';
 import { sendTheLeadsWeeklyLetters, theLeadsLetter, theWeekInSentences, type AWeekInOneCheckIn } from './the-leads-weekly-letter';
 import { whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
@@ -51,7 +51,8 @@ describe('the lead\'s weekly letter, as the lead reads it', () => {
       subject: 'Two things people said they would do were done; people are still waiting on three things',
       lines: [
         'Your team is starting to move.',
-        'This week, eight of ten people checked in. Four people said what they will do next. Two things people said they would do were done. People are still waiting on three things. Omar and Juma did not check in.',
+        /* Changed in the group 15 review (R12): the body keeps who did not check in, by name, and drops the counts the report's findings say in full. */
+        'Omar and Juma did not check in this week.',
       ],
       linkLabel: "See this week's picture",
       linkUrl: 'https://app.test/grounds/g-anchor/board',
@@ -93,13 +94,17 @@ describe('the words, in other weeks', () => {
   it('a quiet week says so and does not say the team is moving', () => {
     expect(theLeadsLetter([week({ notYet: ['you', 'Omar'] })])!.lines).toEqual(["Here is your team's week.", 'Nobody has checked in this week.']);
   });
-  it('everyone in, and single counts, read as a person would say them', () => {
-    expect(theWeekInSentences(week({ ofHowMany: 3, checkedIn: 3, saidWhatNext: 1, done: 1, waiting: 1 })).join(' ')).toBe(
-      'This week, all three people checked in. One person said what they will do next. One thing people said they would do was done. People are still waiting on one thing.');
+  /*
+   * Changed in the group 15 review (R12): this pinned only the counts ("all three people checked in", "One person said what they will do
+   * next", "One thing people said they would do was done"), which are gone from the body. With everyone in, nothing is said about who
+   * checked in; the subject still says the week's facts (theSubjectFor).
+   */
+  it('everyone in says no count at all', () => {
+    expect(theWeekInSentences(week({ ofHowMany: 3, checkedIn: 3, saidWhatNext: 1, done: 1, waiting: 1 }))).toEqual([]);
   });
-  it('names up to three who did not check in, then counts the rest, and the lead is "you"', () => {
-    expect(theWeekInSentences(week({ checkedIn: 1, notYet: ['you', 'Omar', 'Juma'] })).slice(-1)[0]).toBe('You, Omar and Juma did not check in.');
-    expect(theWeekInSentences(week({ checkedIn: 1, notYet: ['Omar', 'Juma', 'Femi', 'Bisi'] })).slice(-1)[0]).toBe('Omar, Juma and two others did not check in.');
+  it('names up to three who did not check in, then counts the rest, and the lead is "you", in one sentence', () => {
+    expect(theWeekInSentences(week({ checkedIn: 1, notYet: ['you', 'Omar', 'Juma'] }))).toEqual(['You, Omar and Juma did not check in this week.']);
+    expect(theWeekInSentences(week({ checkedIn: 1, notYet: ['Omar', 'Juma', 'Femi', 'Bisi'] }))).toEqual(['Omar, Juma and two others did not check in this week.']);
   });
   it('a check-in nobody can answer yet has no letter', () => {
     expect(theLeadsLetter([week({ ofHowMany: 0 })])).toBeNull();
@@ -145,10 +150,9 @@ describe('the job, behind the switch', () => {
     expect(c.prisma.ground.findMany).toHaveBeenCalled();
     expect(JSON.stringify(c.prisma.ground.findMany.mock.calls[0][0].where)).not.toContain('HELP_TEAM_UNDERSTAND');
   });
-  it('is scheduled for Friday at three in the afternoon in Lagos', () => {
-    const opts = Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', GroundsCron.prototype.sendTheLeadsWeeklyLetters);
-    expect(opts.cronTime).toBe('0 15 * * 5');
-    expect(opts.timeZone).toBe('Africa/Lagos');
+  /* Changed (Msingi round 7, R7-a): three in the afternoon where the organisation is, not in Lagos. */
+  it('is scheduled for Friday at three in the afternoon where the organisation is', () => {
+    expect(THE_MORNING_JOBS.find((j) => j.method === 'sendTheLeadsWeeklyLettersInner')).toMatchObject({ at: '15:00', days: [5] });
   });
 });
 

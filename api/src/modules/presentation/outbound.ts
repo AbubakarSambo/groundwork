@@ -262,14 +262,19 @@ export function withoutASubjectAndNothingElse(text: string): string {
   return kept.length ? kept.join(' ').trim() : text;
 }
 
+/*
+ * EVERY BROKEN OPENING GOES, NOT ONLY THE FIRST (Msingi round 8, R8-13, n40). Kito read "keep most of that 2.3m of dairy out of the bin
+ * is a real save. With county health arriving ...": the model had opened with two pieces of his own words, each with "is a real ..."
+ * stuck on behind it, and only the first was dropped. Broken openings now go one after another while a sentence is left after them.
+ */
 export function withoutAFragmentAtTheFront(text: string): string {
   const sentences = sentencesIn(text);
-  if (sentences.length < 2) return text;
-  const first = sentences[0].trim();
   /* A reply that opens on a small letter opens mid-sentence: nothing writes that on purpose. */
-  const startsMidSentence = /^[a-z]/.test(first);
-  if (!startsMidSentence && !aFragmentNotASentence(first)) return text;
-  return sentences.slice(1).join(' ').trim() || text;
+  const broken = (s: string) => /^[a-z]/.test(s.trim()) || aFragmentNotASentence(s.trim());
+  let from = 0;
+  while (from < sentences.length - 1 && broken(sentences[from])) from += 1;
+  if (!from) return text;
+  return sentences.slice(from).join(' ').trim() || text;
 }
 
 export function withoutRecordNarration(text: string): string {

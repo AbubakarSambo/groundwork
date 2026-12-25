@@ -28,6 +28,7 @@ import { howSolid } from './a-figure-nobody-can-check-says-so';
 import { theFactsOnRecord } from '../conversation/the-facts-on-record';
 import { whatMoreThanOnePersonNamed } from './what-more-than-one-person-named';
 import { isASalesKind } from '../board/the-kind-of-work';
+import { theAimsCountedNow } from '../board/an-aim-is-counted-now';
 import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { theStallRuleOnRecord } from '../board/the-stall-rule';
 import { theDealsOnRecord, theAimsTheDealsCount, theSalesStages, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
@@ -385,6 +386,19 @@ export class TheWeeklyReportService {
     }
 
     /*
+     * ANYWHERE ELSE, A TARGET THAT COUNTS THINGS ON RECORD IS THE ONE COUNT EVERY PAGE READS (theAimsCountedNow: the board, the main
+     * report and Today), never the number stored on the target (Msingi U5 and U6). The four depots read "0 of 4" here while the board
+     * counted three said live. It is not a sales count, so Release 1's sales switch never puts the stored number back.
+     */
+    if (!isASalesKind(ground.kindOfWork)) {
+      const counted = await theAimsCountedNow(this.prisma as any, { ...ground, id: groundId }, ((ground.objectives ?? []) as any[]).map((o) => ({ id: o.id, name: o.name, ownerParticipantId: o.ownerParticipantId ?? null, count: o.count, target: o.target })), at).catch(() => new Map());
+      for (const t of targets as any[]) {
+        const c = counted.get(t.id);
+        if (c) t.count = c.count;
+      }
+    }
+
+    /*
      * ON A "COLLECT WHAT'S OWED" CHECK-IN WHERE THE SWITCHBOARD PICKS THE COLLECTIONS BOARD (Release 2, pull request 2): the week's
      * bills, kept by participant id and the client's name, never a person's name (the-collections-reports). Served only while it is
      * still picked; anywhere else nothing is kept and the week is built exactly as before.
@@ -450,7 +464,7 @@ export class TheWeeklyReportService {
     const forTheLead = leadsItems.map((x) => {
       const id = String(x.id ?? '');
       const from = aBlockerFromBeforeTheWeek(whereItComesFrom(id), id.startsWith('handoff-') ? raisedAt.get(id.slice('handoff-'.length)) : null, start);
-      return { do: namesOff(x.decide), why: namesOff(x.why), ...(x.changes ? { changes: namesOff(x.changes) } : {}), from, ...(x.onlyATargetSaidAgain ? { onlyATargetSaidAgain: true as const } : {}), ...(id.startsWith('not-told-') ? { untoldGoal: true as const } : {}) };
+      return { do: namesOff(x.decide), why: namesOff(x.why), ...(x.changes ? { changes: namesOff(x.changes) } : {}), from, ...(x.onlyATargetSaidAgain ? { onlyATargetSaidAgain: true as const } : {}), ...(id.startsWith('not-told-') ? { untoldGoal: true as const } : {}), ...(Array.isArray(x.aboutIds) && x.aboutIds.length ? { aboutIds: x.aboutIds as string[] } : {}) };
     });
 
     const lastAt = done.map((c) => c.completedAt).filter(Boolean).map((d) => new Date(d)).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
@@ -721,7 +735,7 @@ export class TheWeeklyReportService {
         .map(({ onlyATargetSaidAgain: _o, untoldGoal: _u, ...t }) => forTheLeadToDo(t));
       /* On a sales check-in, each deal at the stall rule is hers to ask about, from the plan's own rule (Hafsah's point 25). */
       const stalled = facts.sales ? theStalledDealsToAskAbout(facts.sales, sayAs, zone) : [];
-      out.forNextWeek = [...ranked, ...kept, ...stalled].map((t) => ({ do: served(t.do), why: served(t.why), comesFrom: t.comesFrom }));
+      out.forNextWeek = [...ranked, ...kept, ...stalled].map((t) => ({ do: served(t.do), why: served(t.why), comesFrom: t.comesFrom, ...(t.aboutIds?.length ? { aboutIds: t.aboutIds } : {}) }));
       if (words) out.forNextWeekIsRanked = true;
     }
     else if (me) out.forNextWeek = facts.open.filter((c) => c.participantId === me.id).map(yourOwnToDo).filter((t): t is AThingToDo => !!t).slice(0, 5).map((t) => ({ do: served(t.do), why: t.why, comesFrom: t.comesFrom }));

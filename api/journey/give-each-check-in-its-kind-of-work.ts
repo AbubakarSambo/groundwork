@@ -4,12 +4,11 @@
  * A check-in made before the kinds of work existed has none, so it would be drawn from its situation's family
  * alone. Decision 91 says existing check-ins move to the new boards: each one is given the kind of work that fits it.
  *
- * It uses the one reading a new check-in gets at setup, never a second one: the same prompt
- * (THE_KIND_OF_WORK_PROMPT), the same words (theSetupWords: what the lead called it, said about it, and is working
+ * It uses the one reading a new check-in gets at setup, never a second one: the same reading
+ * (readTheSituationAndTheKind), the same words (theSetupWords: what the lead called it, said about it, and is working
  * toward), the same check on the answer (oneOfTheKinds: exactly one of the eleven, or nothing). The setup reading
- * runs from the file's prompt, not from a PromptVersion, so this does too. The model is asked with no randomness
- * (temperature 0 and a fixed seed), and every answer is kept in a cache file keyed by the prompt and the words, so
- * running it again costs nothing and gives the same answer.
+ * runs from the file's prompt, not from a PromptVersion, so this does too. Every answer is kept in a cache file keyed
+ * by the prompt with the words in it, so running it again costs nothing and gives the same answer.
  *
  * What it writes: only `kindOfWork`, and `kindOfWorkSetBy` = "read" beside it (so a lead can still change it, and a
  * later read may still update it, exactly as for a kind read at setup). It never touches people's words, schedules,
@@ -39,7 +38,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as readline from 'readline';
 import { hostOf, isOnThisMachine, theTypedHostMatches } from './stamp-said-word-for-word';
-import { THE_KIND_OF_WORK_PROMPT, THE_KIND_OF_WORK_SCHEMA, oneOfTheKinds, theSetupWords, type KindOfWork } from '../src/modules/board/the-kind-of-work';
+import { oneOfTheKinds, theSetupWords, type KindOfWork } from '../src/modules/board/the-kind-of-work';
+/* The kind is read by the one reading since 22 November 2026 (which-situation-this-is.ts); THE_KIND_OF_WORK_PROMPT is gone. */
+import { readTheSituationAndTheKind, theClassifierPrompt } from '../src/modules/entry/which-situation-this-is';
 
 export type WhatMayHappen =
   | { refused: true; why: string }
@@ -136,7 +137,8 @@ export async function writeTheKinds(prisma: any, plan: WhatWouldChange): Promise
 
 /** The answer kept for these words under this prompt, so a rerun asks nobody and gets the same answer. */
 export function theCacheKey(words: string): string {
-  return crypto.createHash('sha256').update(THE_KIND_OF_WORK_PROMPT).update('\n--\n').update(words).digest('hex');
+  /* The one reading's prompt carries the words, so the key is that prompt: a changed prompt asks again. */
+  return crypto.createHash('sha256').update(theClassifierPrompt(words)).digest('hex');
 }
 
 /** Wraps a reading so an answer is asked for once. `store` is the cache's contents; `save` is called after a new answer. */
@@ -237,12 +239,11 @@ if (require.main === module) {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const { AnthropicService } = require('../src/modules/conversation/anthropic.service');
       const model = new AnthropicService(new ConfigService({ gemini: {
-        projectId: process.env.GEMINI_PROJECT_ID, location: process.env.GEMINI_LOCATION, model: process.env.GEMINI_MODEL,
-        conversationModel: process.env.GEMINI_CONVERSATION_MODEL, maxTokens: parseInt(process.env.GEMINI_MAX_TOKENS || '8192', 10),
+        projectId: process.env.GEMINI_PROJECT_ID, model: process.env.GEMINI_MODEL,
       } }));
       return remembered(async (words) => {
-        const answer = await model.extract(THE_KIND_OF_WORK_PROMPT, [{ role: 'user', content: words }], THE_KIND_OF_WORK_SCHEMA, { temperature: 0, seed: 7 });
-        return (answer as { kind?: string } | null)?.kind ?? 'none';
+        const read = await readTheSituationAndTheKind(model, words);
+        return read?.kind ?? 'none';
       }, store, () => fs.writeFileSync(cacheFile, JSON.stringify(store, null, 1)));
     },
     ask: askOnTheKeyboard,

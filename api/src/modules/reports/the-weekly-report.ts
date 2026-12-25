@@ -98,13 +98,15 @@ export interface AWeeksCount {
   fromMemory: number;
 }
 
-export type WhereItComesFrom = 'a blocker' | 'a blocker that keeps coming back' | 'a disagreement' | 'something that kept happening' | 'the plan' | 'your own notes';
+export type WhereItComesFrom = 'a blocker' | 'a blocker that keeps coming back' | 'a disagreement' | 'something still open' | 'something that kept happening' | 'the plan' | 'your own notes';
 
 export interface AThingForTheLead {
   do: string;
   why: string;
   changes?: string;
   from: WhereItComesFrom;
+  /** The records it is about, as Today read them (ForTheLead.aboutIds), so Today says it once beside the same record's risk or wait. */
+  aboutIds?: string[];
   /** A difference on a sales check-in that is only a target said again (point 9): left out at the read where Release 1's switch is on. */
   onlyATargetSaidAgain?: true;
   /** A goal the lead set and has not told its person about (a-goal-not-told-stays-with-the-lead). */
@@ -464,6 +466,8 @@ export interface AThingToDo {
   why: string;
   /** "This comes from a blocker.", as the prototype says it. */
   comesFrom: string;
+  /** The records it is about, where it is about one on record (AThingForTheLead.aboutIds). */
+  aboutIds?: string[];
 }
 
 /*
@@ -476,6 +480,8 @@ export const COMES_FROM: Record<WhereItComesFrom | 'what you said you would do',
   'a blocker': 'This comes from a blocker.',
   'a blocker that keeps coming back': 'This comes from a blocker that keeps coming back.',
   'a disagreement': 'This comes from a disagreement in the team.',
+  /* Open without a disagreement (L8): a target nobody has taken on is not a disagreement in the team. */
+  'something still open': 'This is still open, and nobody has disagreed about it.',
   'something that kept happening': 'From a pattern',
   'the plan': 'This comes from the plan.',
   'your own notes': 'Decision needed',
@@ -492,6 +498,7 @@ export function aBlockerFromBeforeTheWeek(from: WhereItComesFrom, raisedAt: Date
 export function whereItComesFrom(id: string): WhereItComesFrom {
   if (id.startsWith('handoff-')) return 'a blocker';
   if (id.startsWith('difference-')) return 'a disagreement';
+  if (id.startsWith('still-open-')) return 'something still open';
   if (id.startsWith('pattern-talk-')) return 'something that kept happening';
   if (id.startsWith('note-')) return 'your own notes';
   return 'the plan';
@@ -501,7 +508,7 @@ export function forTheLeadToDo(t: AThingForTheLead): AThingToDo {
   /* A note written as a question ("Whether to hire a second driver") is something to decide. */
   const d = (t.do ?? '').trim();
   const doIt = /^(whether|how|what|which|who|when|where|if)\b/i.test(d) ? `Decide ${d.charAt(0).toLowerCase()}${d.slice(1)}` : d;
-  return { do: doIt, why: [t.why, t.changes].filter(Boolean).join(' '), comesFrom: COMES_FROM[t.from] };
+  return { do: doIt, why: [t.why, t.changes].filter(Boolean).join(' '), comesFrom: COMES_FROM[t.from], ...(t.aboutIds?.length ? { aboutIds: t.aboutIds } : {}) };
 }
 
 /** A person's own open commitment from this week, as something for them to do next week. */

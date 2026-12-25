@@ -15,6 +15,7 @@ import { ApprovalsQueueService } from './the-approvals-queue.service';
 import { itIsQuietNow, theSummaryByEmail, theSummaryOnWhatsApp, theSummaryParagraph } from './the-approvals-summary';
 import { NOT_TODAY, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { theirApprovedLeave, fallsInLeave } from './who-is-away';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * A REQUEST, TOLD ON WHATSAPP (decision 82, item 1).
@@ -172,7 +173,7 @@ export class ARequestToldOnWhatsApp {
   async theMorningSweep(now: Date = new Date()): Promise<{ whatsapp: number; email: number; held: number }> {
     const out = { whatsapp: 0, email: 0, held: 0 };
     if (!this.queue) return out;
-    const orgs = await this.prisma.organizationSuite.findMany({ where: { suite: { in: ['leave', 'spend'] }, isOn: true }, select: { organizationId: true } }).catch(() => []);
+    const orgs = await this.prisma.organizationSuite.findMany({ where: { suite: { in: ['leave', 'spend'] }, isOn: true, ...inThisRunsOrganisation() }, select: { organizationId: true } }).catch(() => []);
     for (const organizationId of [...new Set((orgs ?? []).map((o) => o.organizationId))]) {
       try {
         const everyone = await this.queue.whatWaitsForEveryone(organizationId, now);

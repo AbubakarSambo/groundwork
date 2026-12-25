@@ -152,42 +152,41 @@ describe('Today, "Since the last round"', () => {
   });
 });
 
-describe('Ask Groundwork, recalling what came of a check-in', () => {
-  const recallAs = async (linkedUserId: string, participantId: string) => {
+/*
+ * CHANGED 1 December 2026 (Halden round 3, group 5): the recall lane ("what did we agree?") is gone. Ask answers it on its one road, from the
+ * latest report as the report's own door serves it to the reader (whatTheLeadHasNotShared, tested above for every reader) and from the record,
+ * whose goals are read from the goal rows. The rule is checked on what the one road reads: Amina reads the goal she has not told Tobi about,
+ * Tobi never does, and he still reads the goal he was told and the team's.
+ */
+import { theRecordTheyMayRead } from '../assistant/a-question-is-answered-from-the-documents';
+describe('Ask Groundwork, answering from the record', () => {
+  const readAs = async (userId: string) => {
+    const table = (rows: any[]) => ({ findMany: jest.fn(async (q: any) => rows.filter((r) => !q?.where?.awareness || r.awareness === q.where.awareness)) });
     const prisma: any = {
-      person: { findFirst: jest.fn(async () => ({ id: 'p1', externalId: linkedUserId, email: `${linkedUserId}@x.test`, active: true, linkedUserId })) },
-      groundParticipant: {
-        findMany: jest.fn(async () => [{
-          id: participantId,
-          ground: {
-            id: 'g1', label: 'Engagement Director, first 90 days', initiatorId: AMINA, whoSeesTargets: 'EVERYBODY',
-            objectives: [{ name: UNTOLD, ownerParticipantId: 'p-tobi', target: null }],
-            personObjectives: GOALS.filter((g) => g.awareness === 'NOT_TOLD'),
-            participants: people().map((p) => ({ id: p.id, nameGiven: null, roleAsDescribed: null, remitAsGiven: null, partyType: p.partyType, user: p.user })),
-            report: { releasedAt: new Date(Date.now() - 3 * 86_400_000), centralQuestion: 'Can the renewals move to Tobi?', agreements: [SAID_IN_THE_REPORT, 'Everybody agreed to meet every Friday.'], divergences: [] },
-          },
-        }]),
-      },
-      assistantTurn: { count: jest.fn(async () => 5), createMany: jest.fn(async () => ({ count: 2 })) },
-      assistantProposal: { findFirst: jest.fn(async () => null), create: jest.fn(async () => ({})), update: jest.fn(async () => ({})) },
+      organization: { findUnique: jest.fn(async () => ({ personJudgementsOn: true })) },
+      ground: { findMany: jest.fn(async () => [{ id: 'g1', label: 'Engagement Director, first 90 days', initiatorId: AMINA }]) },
+      groundParticipant: { findMany: jest.fn(async ({ where }: any) => people().filter((p) => !where?.userId || p.userId === where.userId).map((p) => ({ id: p.id, userId: p.userId, email: p.email, nameGiven: null }))) },
+      user: { findMany: jest.fn(async () => people().map((p) => ({ id: p.userId, ...p.user }))) },
+      checkIn: { findMany: jest.fn(async () => []) },
+      workItem: { findMany: jest.fn(async () => []) },
+      itemEvidence: { findMany: jest.fn(async () => []) },
+      groundDocument: { findMany: jest.fn(async () => []) },
+      groundObjective: table([
+        { id: 'go1', name: UNTOLD, target: null, count: 0, ownerParticipantId: 'p-tobi', setByParticipantId: 'p-amina', createdAt: new Date('2026-09-04') },
+        { id: 'go2', name: TOLD, target: null, count: 0, ownerParticipantId: 'p-tobi', setByParticipantId: 'p-amina', createdAt: new Date('2026-09-04') },
+        { id: 'go3', name: 'Keep the team on one calendar.', target: null, count: 0, ownerParticipantId: null, setByParticipantId: 'p-amina', createdAt: new Date('2026-09-04') },
+      ]),
+      personObjective: table(GOALS),
     };
-    const service = new AssistantService(
-      prisma, { respond: jest.fn(async () => { throw new Error('model off'); }) } as any,
-      { retrieve: jest.fn(async () => ({ cards: [], truncated: false })) } as any, { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }) } as any,
-      { statusFor: async () => ({ roleName: null, gates: [], left: [] }) } as any, { pendingFor: async () => [], decide: async () => { throw new Error('n/a'); } } as any,
-      { start: async () => { throw new Error('n/a'); } } as any, { forPerson: async () => { throw new Error('n/a'); } } as any,
-      { read: async () => ({ read: false, because: 'n/a' }) } as any, { sendRoundDigest: async () => { throw new Error('n/a'); } } as any,
-      { create: async () => { throw new Error('n/a'); }, addParticipant: async () => { throw new Error('n/a'); } } as any,
-    );
-    const r: any = await service.respond('org1', 'p1', 'what did we agree?');
-    return r.blocks.filter((b: any) => b.type === 'text').map((b: any) => b.body).join('\n');
+    return JSON.stringify(await theRecordTheyMayRead(prisma, { organizationId: 'org1', userId }));
   };
 
-  it('Amina is reminded of it; Tobi is not, and still reads the rest', async () => {
-    expect(await recallAs(AMINA, 'p-amina')).toContain('renewal process');
-    const tobi = await recallAs(TOBI, 'p-tobi');
+  it('Amina reads the goal she has not told Tobi about; Tobi does not, and still reads the rest', async () => {
+    expect(await readAs(AMINA)).toContain('renewal process');
+    const tobi = await readAs(TOBI);
     expect(tobi).not.toContain('renewal process');
-    expect(tobi).toContain('Everybody agreed to meet every Friday.');
+    expect(tobi).toContain('Lead the client conversations fully');
+    expect(tobi).toContain('Keep the team on one calendar');
   });
 });
 

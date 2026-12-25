@@ -44,7 +44,7 @@ describe('a member with no suites on', () => {
   it('is never offered leave or spending, in the starters or the welcome', async () => {
     const r = await read(miriam, []);
     expect(r.starters).toEqual(['What did I say I would do?', 'What is my check-in for, and who reads it?', 'When is my next check-in?', "What are the company's priorities right now?"]);
-    expect(r.welcome).toBe('This is Ask Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins.');
+    expect(r.welcome).toBe('This is your assistant at Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins.');
     expect(JSON.stringify(r)).not.toMatch(/leave|spend/i);
   });
 });
@@ -67,7 +67,7 @@ describe('a guest', () => {
   it('is offered only what is about their own check-in, and is welcomed as a guest', async () => {
     const r = await read(gus, ['leave', 'spend'], true);
     expect(r.starters).toEqual(['What did I say I would do?', 'What is my check-in for, and who reads it?', 'When is my next check-in?']);
-    expect(r.welcome).toBe('This is Ask Baridi. You are a guest here, so I answer you only about your own check-in.');
+    expect(r.welcome).toBe('This is your assistant at Baridi. You are a guest here, so I answer you only about your own check-in.');
     expect(JSON.stringify(r.starters)).not.toMatch(/company|priorities|leave|spend|context/i);
   });
 });

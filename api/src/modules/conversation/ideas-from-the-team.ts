@@ -1,3 +1,4 @@
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 import { theAnchorScenarioIsOn } from '../admin/what-is-hidden-at-release';
 import { STARTED_FROM_THE_ANCHOR } from './the-anchor-weekly-check-in';
 import type { TheIdeaOfferInTheCheckIn, TheIdeasFromYourTeam } from '../entry/the-anchor-served-shapes';
@@ -217,7 +218,7 @@ const THE_FEELING_ABOUT_WHAT_THEY_SAID = /\b(?:to hear|that you raised|you raise
 export function withoutAskingWhatToCapture(reply: string): { text: string; cut: string[] } {
   const cut: string[] = [];
   const paragraphs = String(reply ?? '').split(/\n{2,}/).map((p) => {
-    const sentences = p.match(/[^.!?]+(?:[.!?]+["'”’)]*|$)/g) ?? [p];
+    const sentences = theSentencesWithTheSpaceAfter(p);
     return sentences.filter((x) => {
       const hit = ASKS_ABOUT_CAPTURING.test(x) || (ONLY_THE_FEELING.test(x) && !THE_FEELING_ABOUT_WHAT_THEY_SAID.test(x));
       if (hit) cut.push(x.trim());

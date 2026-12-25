@@ -21,7 +21,7 @@ import { readDuties } from './who-holds-each-duty';
 import { anyTimeRule, isAskedForHours, isBillable, lagosMonday, readTimeRules, stillNeedsHours, whereYouStand, theHoursRecordedSaid, aboveTheDaysLimit, isTheWeekLocked, type TimeRules } from './the-time-sheet-rules';
 import { draftTheWeek, readTheWeeksRecord, type AWeekDrafted } from './a-week-drafted-from-the-record';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const XLSX = require('xlsx') as typeof import('xlsx');
+import { xlsxOf, XLSX_TYPE } from '../files/one-builder-per-format';
 
 /** The words the server says when it refuses, in plain full sentences. */
 export const TIME_REFUSED = {
@@ -590,10 +590,8 @@ export class TimeSheetsService {
       const cell = (x: unknown) => { const t = String(x ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
       return { fileName: `billable-hours-${stamp}.csv`, contentType: 'text/csv; charset=utf-8', body: Buffer.from(`${all.map((row) => row.map(cell).join(',')).join('\n')}\n`, 'utf8') };
     }
-    const sheet = XLSX.utils.aoa_to_sheet(all);
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, 'Billable hours');
-    return { fileName: `billable-hours-${stamp}.xlsx`, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer };
+    /* The hours are totalled by a formula over the rows above it (one builder for every Excel file). */
+    return { fileName: `billable-hours-${stamp}.xlsx`, contentType: XLSX_TYPE, body: xlsxOf([{ name: 'Billable hours', rows: all, totals: [header.indexOf('Hours')] }]) };
   }
 
   /**

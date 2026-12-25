@@ -25,7 +25,17 @@ describe('how many have answered', () => {
       { id: 'b', userId: 'ub', partyType: 'PARTICIPANT', checkIns: [{ status: 'DECLINED' }] },
       { id: 'c', userId: 'uc', partyType: 'PARTICIPANT', checkIns: [] },
     ]), 'g', 2);
-    expect(r).toEqual({ answered: 2, expected: 3, expectedIds: ['a', 'b', 'c'], waitingOn: ['c'], completed: 1, declinedIds: ['b'], awayUntil: {}, notLetInIds: [], notJoinedIds: [] });
+    expect(r).toEqual({ answered: 2, expected: 3, expectedIds: ['a', 'b', 'c'], waitingOn: ['c'], completed: 1, answeredIds: ['a', 'b'], declinedIds: ['b'], awayUntil: {}, notLetInIds: [], notJoinedIds: [] });
+  });
+
+  /* Msingi rounds 5 to 7 (R5-17, R6-2): the lead's set-up is stored as a session 1 row and was read as the lead answering session 1, so
+     a one-person spend check-in read "All 2 of them have answered". A set-up is not an answer, whoever's rows the count is handed. */
+  it('a set-up conversation is not an answer to session one', async () => {
+    const lead = { id: 'lead', userId: 'ul', partyType: 'INITIATOR', checkIns: [{ status: 'COMPLETED', isSetup: true }] };
+    const fatuma = { id: 'fatuma', userId: 'uf', partyType: 'PARTICIPANT', checkIns: [{ status: 'COMPLETED' }] };
+    const r = await howManyHaveAnswered(rowsOf([lead, fatuma]), 'g', 1);
+    expect(r.expectedIds).toEqual(['fatuma']);
+    expect(r.answered).toBe(1);
   });
 
   it('in session one too, the lead is counted only when they answered it (decision 133)', async () => {

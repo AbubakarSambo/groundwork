@@ -1,8 +1,7 @@
 import { AssistantService } from './assistant.service';
-import { theRecordTheyMayRead, everyFigureIsInTheDocumentsOrSums, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
+import { theRecordTheyMayRead, theFiguresThatCannotBeChecked, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
 import { theRound15AsADatabase, R15, R15_FRIDAY_EVENING, thePersonOfRound15 } from '../board/the-round-15-bed';
 import { withNothing } from '../board/the-persons-record-bed';
-import { NOTHING_TO_PUT_FIRST } from './what-to-do-next';
 
 /**
  * WHAT ASK TOLD GRACE AND KEVIN IN POLISH ROUND 15 (Drop Access, Friday 16 October; the scorer's untrue lines U3, U4, U5 and U28).
@@ -25,7 +24,7 @@ describe('Ask counts the sales the way the board counts them (U3, U4)', () => {
     expect(doc.content).toContain('- Juja Hardware is sold by Joseph Kariuki, 2 units for KES 10,000. It is paid, and the M-Pesa code TGH5K2M9QX shows it.');
     expect(doc.content).toContain('- Savannah Cafe is sold by Kevin Omondi, 6 units for KES 30,000. It is paid, and the M-Pesa code RBT7Y3KQ2P shows it.');
     /* The answer Grace should have read passes the figure check against what Ask reads. */
-    expect(everyFigureIsInTheDocumentsOrSums('On the record, the team has sold 53 units with proof of payment, so it is 67 units away from the 120.', [doc])).toBe(true);
+    expect(theFiguresThatCannotBeChecked('On the record, the team has sold 53 units with proof of payment, so it is 67 units away from the 120.', [doc])).toEqual([]);
   });
   it('Kevin’s record holds his own 51 units with proof, and never Joseph’s sale or the team’s count', async () => {
     const doc = await recordAs(thePersonOfRound15('Kevin').userId);
@@ -74,18 +73,17 @@ const said = (reply: any) => (reply.blocks ?? []).filter((b: any) => b.type === 
 describe('“What did I promise?” and “What should I do next?” read the same promises (U5)', () => {
   it('Kevin is never told he has nothing open while the other lane lists two promises', async () => {
     const svc = anAssistantFor();
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): "What should I do next?" no longer has a lane of its own that could count the promises
+       differently; it is answered on Ask's one road from the same record. What is left to check is the one list of promises. */
     const promised = said(await svc.myCommitments(ORG, KEVIN.id));
-    const next = said(await svc.whatNext(ORG, KEVIN.externalId, KEVIN.linkedUserId));
+    expect(svc.whatNext).toBeUndefined();
     expect(promised).toContain('You said you would do 2 things that are still waiting.');
-    expect(next).not.toContain('You have no open commitments or to-dos');
-    expect(next).toMatch(/^Start with "I need to send a price list to Savannah Cafe/);
-    expect(next).toContain('After that, one more thing is open.');
   });
   it('promises the record shows were done are open in neither: Kevin sent the price list and the quote on 13 October', async () => {
     const svc = anAssistantFor([{ id: 'l1', participantId: 'p-kevin', type: 'PROGRESS', text: 'I sent [Savannah Cafe] the price list this morning. The owner, Jane, wants 6 units, so I sent her a quote for KES 30,000.', createdAt: new Date('2026-10-13T11:03:31Z') }]);
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): the what-next lane is gone (see above); the one list of promises still leaves done ones out. */
     const promised = said(await svc.myCommitments(ORG, KEVIN.id));
-    const next = said(await svc.whatNext(ORG, KEVIN.externalId, KEVIN.linkedUserId));
+    expect(svc.whatNext).toBeUndefined();
     expect(promised).toBe('You have not said you will do anything that is still waiting. When you say you will do something in a check-in, it shows up here.');
-    expect(next).toBe(NOTHING_TO_PUT_FIRST);
   });
 });

@@ -1,4 +1,5 @@
 import { aPersonWhoWasRemoved, REMOVED_FROM_THE_CHECK_IN_AT_SIGN_IN, REMOVED_FROM_THE_CHECK_IN_BY_LINK } from '../participants/held-for-a-seat';
+import { theQuietHoursNow } from '../../common/the-clock';
 import { theRoleThisPersonMayGive, theRolesTheyMayGive, howPeopleJoinHere, type AnInvitedRole } from '../users/the-role-an-invitation-gives';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { TheWaysToStopMail } from '../engagement/the-ways-to-stop-mail';
@@ -437,7 +438,7 @@ export class AuthService {
       const already = await this.prisma.user.findUnique({ where: { email: pending.email }, include: { organization: true } });
       if (already) {
         await this.prisma.pendingSignup.delete({ where: { id: pending.id } }).catch(() => undefined);
-        return goOnTo(await this.buildAuthResponse(already as unknown as UserWithOrg, 'link'), already.id);
+        return goOnTo(await this.buildAuthResponse(already as unknown as UserWithOrg, 'link'), pending.next);
       }
 
       /*
@@ -737,7 +738,7 @@ export class AuthService {
       return { user: tokenRecord.user };
     });
 
-    return goOnTo(await this.buildAuthResponse(user as unknown as UserWithOrg, 'link'), user.id);
+    return goOnTo(await this.buildAuthResponse(user as unknown as UserWithOrg, 'link'), tokenRecord.next);
   }
 
   async setPassword(dto: SetPasswordDto): Promise<AuthResponseDto> {
@@ -1413,6 +1414,9 @@ export class AuthService {
          counts its days in, so a date the screen formats itself says the same day ("Session 3 opens on Monday 26 October", not Sunday
          25 in a reader's browser an hour or two behind). */
       organizationTimeZone: (await theOrganisationsZone(this.prisma as any, user.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE,
+      /* THE SERVER'S OWN NOW (Msingi round 6, R6-9): the setup card counted the first check-in's day from the browser's clock, so it said
+         "Friday 11 December" for a check-in the server opens on 6 November. The screen counts from this, as the server does. */
+      serverNow: theQuietHoursNow().toISOString(),
       /* Their own WhatsApp number, on their own read only (reviewer, 14 October): Settings read "WhatsApp Not set" with
          Kevin's number saved, because this route never sent it. The sign-in's number, else the one on their roster entry. */
       phoneNumber: (user as any).phoneNumber ?? await this.theirRosterNumber(user.organizationId, user.id, user.email),

@@ -29,7 +29,8 @@ describe('the request the assessment sends the model', () => {
     expect(json.match(/"cannotBeTrue"/g)).toHaveLength(1);
     /* It was 306 fields with the three marks on every item; it is 215 with them said once. 222 since 22 November: a goal the lead changes
        carries the goals it replaces, why, and whether that stops the work (90da721ea), proven with the real model on the bed. */
-    expect(sizeOf(THE_ASSESSMENT_SCHEMA.input_schema)).toBeLessThanOrEqual(225);
+    /* 226 since staging's release of 6 December 2026 (b60842062), merged into this batch: the blocker follow-up line it shares with the rules. */
+    expect(sizeOf(THE_ASSESSMENT_SCHEMA.input_schema)).toBeLessThanOrEqual(226);
   });
 
   it('reads the marks back onto their items, so who may see a line and what cannot be true are read as before', () => {
@@ -72,10 +73,14 @@ describe('a conversation whose read failed', () => {
     return saved;
   };
 
-  it('is marked not read yet on the check-in, and keeps what the person said whole', async () => {
+  /* Changed 18 December 2026 (it said: and keeps what the person said whole). A message kept whole could be a complaint about the lead with
+     nothing left to mark it, so a read that cannot be made stores nothing in the sections; the words stay in the conversation, and the read
+     is owed and run again. */
+  it('is marked not read yet on the check-in, and stores nothing in the sections that it could not check', async () => {
     const column = await failed();
     expect(theReadIsStillToCome({ sessionReport: column })).toBe(true);
-    expect(column.everythingElse[0].words).toContain('We sold 30 units');
+    expect(column.everythingElse).toEqual([]);
+    expect(column.messages).toHaveLength(1);
   });
 
   it('is also still to come while the check-in owes the read, and is not once it has landed', () => {

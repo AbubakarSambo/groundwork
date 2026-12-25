@@ -72,6 +72,7 @@ describe('no email address, nor any piece of one, appears as a name in any messa
     const all = [lead.subject, lead.text, ...theAcrossWords('Wairimu', [quiet]).lines, letter.subject, ...letter.lines, what.subject, ...what.lines].join(' ').replace(/https:\/\/app\.test/g, '');
     expect(all).not.toMatch(ADDRESS_BITS);
     expect(all).not.toMatch(/Someone(,| and) Someone/);
-    expect(letter.lines.join(' ')).toContain('Omar and three others did not check in.');
+    /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+    expect(letter.lines.join(' ')).toContain('Omar and three others did not check in this week.');
   });
 });

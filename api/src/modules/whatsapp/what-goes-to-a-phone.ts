@@ -85,7 +85,6 @@ export function whenItIsDue(
       days: (ground as any).cadenceDays ?? null,
       workingDays: ground.workingDays ?? [],
       startedAt: new Date(ground.startsAt ?? ground.createdAt ?? openedAt),
-      startsNow: !ground.startsAt,
       zone: zone ?? null,
     }, new Date(openedAt));
     if (closes) return closes;

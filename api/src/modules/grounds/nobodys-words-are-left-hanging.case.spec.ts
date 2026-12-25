@@ -1,51 +1,60 @@
-import { GroundsCron } from './grounds.cron';
+import { GroundsCron, LEFT_WITHOUT_A_REPLY_FOR_MS, AN_ANSWER_TAKES_AT_MOST_MS } from './grounds.cron';
 import { CheckInStatus, TurnRole } from '@prisma/client';
 
 /**
- * NOBODY'S WORDS ARE LEFT HANGING WITHOUT ANYBODY KNOWING.
+ * NOBODY'S WORDS ARE LEFT WITHOUT A REPLY (Msingi round 6, R6-7).
  *
- * The person's turn is written, the model is called, the reply is written. A process that dies in
- * the middle leaves the first write with nothing after it, and the compensating delete never ran.
- * The two writes cannot be one transaction, so the fix is to be able to see it: a count, hourly,
- * of open sessions whose last word is the person's and an hour old. Ids only, never content.
+ * Changed from "the orphaned-turn counter": this sweep only logged an open session whose last word was the person's. It now answers it,
+ * through the same reply path, on their own channel (the whole path is proved in conversation/a-reply-that-fails-keeps-the-words.spec.ts,
+ * with the first model call timing out). Here: which sessions it answers, and which it leaves.
  */
-const hours = (n: number) => new Date(Date.now() - n * 3600_000);
+const minutes = (n: number) => new Date(Date.now() - n * 60_000);
 
-const cronWith = (lastTurnByCheckIn: Record<string, { role: TurnRole; createdAt: Date } | null>) => {
-  const warned: string[] = [];
+const cronWith = (lastTurnByCheckIn: Record<string, { role: TurnRole; createdAt: Date } | null>, thread: any = null) => {
+  const sendMessage = jest.fn(async (id: string) => ({ reply: `The reply for ${id}.`, sessionComplete: false }));
+  const sendFor = jest.fn(async () => ({ sent: true }));
   const prisma: any = {
-    checkIn: { findMany: jest.fn(async () => Object.keys(lastTurnByCheckIn).map((id) => ({ id }))) },
-    conversationTurn: { findFirst: jest.fn(async ({ where }: any) => lastTurnByCheckIn[where.checkInId]) },
+    checkIn: { findMany: jest.fn(async () => Object.keys(lastTurnByCheckIn).map((id) => ({ id, participant: { userId: `u-${id}` }, ground: { simplerWords: false } }))) },
+    conversationTurn: { findFirst: jest.fn(async ({ where }: any) => (lastTurnByCheckIn[where.checkInId] ? { ...lastTurnByCheckIn[where.checkInId], content: 'their words' } : null)) },
+    whatsAppThread: { findFirst: jest.fn(async () => thread) },
   };
-  const cron = new GroundsCron(prisma, {} as any, {} as any, { emit: jest.fn() } as any, {} as any, {} as any, {} as any);
-  (cron as any).logger = { warn: (m: string) => warned.push(m), log: jest.fn(), error: jest.fn(), debug: jest.fn() };
-  return { cron, prisma, warned };
+  const cron = new GroundsCron(prisma, {} as any, {} as any, { emit: jest.fn() } as any, {} as any, { sendFor } as any, { sendMessage } as any);
+  (cron as any).logger = { warn: jest.fn(), log: jest.fn(), error: jest.fn(), debug: jest.fn() };
+  return { cron, prisma, sendMessage, sendFor };
 };
 
-describe('the orphaned-turn counter', () => {
-  it('counts an open session whose last turn is the person, an hour or more old', async () => {
-    const { cron, warned } = cronWith({
-      hanging: { role: TurnRole.PERSON, createdAt: hours(2) },
-      answered: { role: TurnRole.AI, createdAt: hours(2) },
-      recent: { role: TurnRole.PERSON, createdAt: hours(0.2) },
+describe('words left without a reply', () => {
+  it('answers an open session whose last turn is the person\'s and waited more than five minutes, and leaves the others', async () => {
+    const { cron, sendMessage } = cronWith({
+      hanging: { role: TurnRole.PERSON, createdAt: minutes(30) },
+      answered: { role: TurnRole.AI, createdAt: minutes(30) },
+      recent: { role: TurnRole.PERSON, createdAt: minutes(1) },
     });
-    await cron.countOrphanedTurns();
-    expect(warned).toHaveLength(1);
-    expect(warned[0]).toMatch(/^1 check-in\(s\) hold a person's turn with no reply after an hour: hanging$/);
+    expect(await cron.answerTheTurnsLeftWithoutAReply()).toEqual({ answered: ['hanging'], stillWaiting: [] });
+    expect(sendMessage).toHaveBeenCalledWith('hanging', 'u-hanging', 'their words', { door: 'web', theirTurnLeftWithoutAReply: true });
   });
 
-  it('says nothing when there is nothing to say', async () => {
-    const { cron, warned } = cronWith({ answered: { role: TurnRole.AI, createdAt: hours(5) } });
-    await cron.countOrphanedTurns();
-    expect(warned).toHaveLength(0);
+  it('sends the reply to their phone when their WhatsApp thread is on that check-in', async () => {
+    const { cron, sendFor } = cronWith({ hanging: { role: TurnRole.PERSON, createdAt: minutes(30) } }, { organizationId: 'org1', phone: '+254700000001' });
+    await cron.answerTheTurnsLeftWithoutAReply();
+    expect(sendFor).toHaveBeenCalledWith('org1', '+254700000001', 'The reply for hanging.', { checkInId: 'hanging', kind: 'reply' });
   });
 
-  it('only looks at open sessions with an old person turn, and never selects content', async () => {
+  it('a reply that fails again is left for the next sweep', async () => {
+    const { cron, sendMessage } = cronWith({ hanging: { role: TurnRole.PERSON, createdAt: minutes(30) } });
+    sendMessage.mockRejectedValueOnce(new Error('Gemini respond() timed out after 45s'));
+    expect(await cron.answerTheTurnsLeftWithoutAReply()).toEqual({ answered: [], stillWaiting: ['hanging'] });
+  });
+
+  it('only looks at open sessions with a person\'s turn older than five minutes and younger than a day', async () => {
     const { cron, prisma } = cronWith({});
-    await cron.countOrphanedTurns();
+    const now = new Date();
+    await cron.answerTheTurnsLeftWithoutAReply(now);
     const where = prisma.checkIn.findMany.mock.calls[0][0].where;
     expect(where.status).toBe(CheckInStatus.IN_PROGRESS);
     expect(where.turns.some.role).toBe(TurnRole.PERSON);
-    expect(prisma.checkIn.findMany.mock.calls[0][0].select).toEqual({ id: true });
+    expect(where.turns.some.createdAt.lt.getTime()).toBe(now.getTime() - LEFT_WITHOUT_A_REPLY_FOR_MS);
+    /* And none whose answer is being worked on, on any copy, unless that has run past the longest an answer takes. */
+    expect(where.OR).toEqual([{ answeringSince: null }, { answeringSince: { lt: new Date(now.getTime() - AN_ANSWER_TAKES_AT_MOST_MS) } }]);
   });
 });

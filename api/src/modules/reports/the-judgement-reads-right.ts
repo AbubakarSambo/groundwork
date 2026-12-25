@@ -104,7 +104,14 @@ export function aPromiseSaidAsWhatWasPromised(text: string): string {
   });
 }
 
-/** Both, over the judgement as it is served. Nothing is ever left out. */
+/**
+ * A MOVE IS A STEP WITH WORDS (group H, 6 December 2026). The schema asks for a move with words, and the model still sent moves with an
+ * empty `move` and only a reason, which Baraka read as an empty step. A move with no words is not a move: it is never stored, and one
+ * stored before this is never served.
+ */
+export const aMoveWithWords = (m: unknown): boolean => !!m && typeof m === 'object' && typeof (m as any).move === 'string' && !!(m as any).move.trim();
+
+/** Both, over the judgement as it is served. Nothing else is left out. */
 export function aJudgementWithNoPieces<T>(judgement: T): T {
   const j: any = judgement;
   if (!j || typeof j !== 'object') return judgement;
@@ -113,7 +120,7 @@ export function aJudgementWithNoPieces<T>(judgement: T): T {
       : v && typeof v === 'object' && Object.prototype.toString.call(v) === '[object Object]' && (!v.constructor || v.constructor.name === 'Object')
         ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)])) : v);
   const out = fix(j);
-  if (Array.isArray(out.whatToDo)) out.whatToDo = out.whatToDo.map((m: any) => (m && typeof m === 'object' && typeof m.move === 'string' ? { ...m, move: aStepThatIsAStep(m.move) } : m));
+  if (Array.isArray(out.whatToDo)) out.whatToDo = out.whatToDo.filter(aMoveWithWords).map((m: any) => ({ ...m, move: aStepThatIsAStep(m.move) }));
   /* Nothing to put right: the same object, so a caller that passes it through is not handed a copy. */
   return (JSON.stringify(out) === JSON.stringify(j) ? judgement : out) as T;
 }

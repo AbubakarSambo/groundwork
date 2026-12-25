@@ -1,4 +1,5 @@
 import { WhatNeedsYouService } from './what-needs-you.service';
+import { theWeekSays } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 
 /**
  * B-097. While Halima waited to be let into Msingi Foods, and had been emailed about, Grace's Today said "Nothing needs you right now."
@@ -17,7 +18,9 @@ function setup(waiting: any[]) {
   };
   return new WhatNeedsYouService(prisma, grounds);
 }
-const HALIMA = { id: 'r1', email: 'halima@msingi.test', groundId: 'g1', requestedByUserId: 'u-baraka', user: { firstName: 'Halima', lastName: 'Yusuf' } };
+/* Asked yesterday: since 26 November (f2edfc937) somebody a lead adds checks in for a week while an admin decides, and the admin is told until when. */
+const ASKED = new Date(Date.now() - 24 * 3600 * 1000);
+const HALIMA = { id: 'r1', email: 'halima@msingi.test', groundId: 'g1', requestedByUserId: 'u-baraka', createdAt: ASKED, user: { firstName: 'Halima', lastName: 'Yusuf' } };
 
 describe('B-097: Today for the people who may let somebody in', () => {
   it('Grace, an admin, reads that Halima is waiting, who invited her, and where to go', async () => {
@@ -25,7 +28,7 @@ describe('B-097: Today for the people who may let somebody in', () => {
     expect(r.count).toBe(1);
     expect(r.needs[0]).toMatchObject({
       title: 'Halima Yusuf is waiting for you to let them into Msingi Foods.',
-      detail: 'Baraka invited Halima to Help my team understand.',
+      detail: `Baraka invited Halima to Help my team understand. ${theWeekSays(ASKED)}`,
       action: { label: 'Look at who is waiting', to: '/org/members' },
     });
   });

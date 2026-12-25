@@ -112,7 +112,9 @@ describe('after a check-in', () => {
     const { svc, prisma } = aService([SENT, { item: 3, happened: 'NOT_DONE' }]);
     expect(await svc.settleWhatTheySaidTheyWouldDo('ci2')).toBe(2);
     const where = prisma.groundCommitment.findMany.mock.calls[0][0].where;
-    expect(where).toMatchObject({ groundId: 'g1', participantId: 'p1', status: 'UNKNOWN', createdAt: { lt: new Date('2026-09-29T09:00:00Z') } });
+    /* Changed (round 3, whole suite): 3551514a5 (M18) dropped createdAt < startedAt on purpose, so a promise made earlier in the same
+       session is read against the message that delivers it. "Only if still open" is the status, and it is still asked. */
+    expect(where).toEqual({ groundId: 'g1', participantId: 'p1', status: 'UNKNOWN' });
     expect(prisma.groundCommitment.updateMany.mock.calls.map((c: any) => c[0])).toEqual([
       { where: { id: 'c1', status: 'UNKNOWN' }, data: { status: 'DONE', settledAt: expect.any(Date), settledInCheckInId: 'ci2', settledBy: 'SAID' } },
       { where: { id: 'c3', status: 'UNKNOWN' }, data: { status: 'NOT_DONE', settledAt: expect.any(Date), settledInCheckInId: 'ci2', settledBy: 'SAID' } },

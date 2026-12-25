@@ -41,6 +41,7 @@
  * the gap goes on its own. A gap left with nothing in it is removed rather than stored blank, and the
  * screen shows no heading over nothing.
  */
+import { theSentenceSpansOf } from '../../common/sentences';
 import { WORD_VALUES } from './a-number-written-as-a-word-is-a-number';
 import type { PersonFacts } from './the-facts-about-a-person';
 
@@ -158,7 +159,7 @@ const ATTAINMENT = /\b(?:exceed(?:s|ed|ing)?|surpass(?:es|ed|ing)?|outperform(?:
 /* Words that make it the opposite, a question, or the correction itself: "says he is ahead, but ...". */
 const NOT_PRAISE = /\b(?:not|never|no longer|isn't|hasn't|haven't|aren't|won't|whether|if|but|however|although|though|whereas|yet|only|believes?|thinks?|claims?|feels?)\b|n't\b/i;
 
-const sentencesOf = (t: string): string[] => (t ?? '').split(/(?<=[.!?])\s+(?=["“A-Z])/).filter((s) => s.trim());
+const sentencesOf = (t: string): string[] => theSentenceSpansOf(t ?? '').map((s) => s.text);
 /* Their own words, in quotation marks, are theirs: only the product's own sentence is judged. */
 const withoutTheirWords = (t: string): string => (t ?? '').replace(/["“][^"”]*["”]/g, ' ');
 

@@ -58,9 +58,12 @@ describe('a wait on a thing is not said as a wait on somebody', () => {
 
   it('the lead reads each wait in full sentences', async () => {
     const b = await boardAs({ dependencies: WAITS, report: REPORT }, ...AMINA);
-    expect(b.risks.map((r: any) => r.says)).toEqual(expect.arrayContaining([
-      'Rukia Mwangi cannot move on the data structure decision, and nobody has been named to provide it.',
-      'Baraka Otieno is waiting for owners with dates for the API format, and nobody has been named to provide it. That waits on a decision on who owns them.',
+    /* Changed 1 December 2026 (Halden round 3, group 11, rule 3): the board's risks come from the risk writer's one store and hold no wait;
+       each wait is said, in full sentences, under Blockers. */
+    expect(b.risks).toBeUndefined();
+    expect(b.blockers.map((r: any) => r.says)).toEqual(expect.arrayContaining([
+      'Rukia Mwangi is waiting for the data structure decision.',
+      'Baraka Otieno is waiting for owners with dates for the API format. That waits on a decision on who owns them.',
     ]));
     expect(b.decisions).toEqual(expect.arrayContaining([
       /* A fix to the pipeline is something to provide, not a decision (item 21): it no longer says "so it needs deciding". */
@@ -77,7 +80,9 @@ describe('a wait on a thing is not said as a wait on somebody', () => {
      "You are waiting on the pipeline fix, so it needs deciding." among the decisions. */
   it('the person waiting reads it as theirs, and is not served the lead\'s list of decisions', async () => {
     const b = await boardAs({ dependencies: WAITS, report: REPORT }, ...RUKIA);
-    expect(b.risks.map((r: any) => r.says)).toContain('You cannot move on the data structure decision, and nobody has been named to provide it.');
+    /* Changed 1 December 2026 (group 11, rule 3): her own waits are hers under Blockers; they are not risks. */
+    expect(b.risks).toBeUndefined();
+    expect(b.blockers.map((x: any) => x.says)).toEqual(expect.arrayContaining([expect.stringMatching(/^You are waiting for the data structure decision\./)]));
     expect(b.blockers.map((x: any) => x.says)).toEqual(expect.arrayContaining([expect.stringMatching(/^You are waiting for the pipeline fix\./)]));
     expect(b.decisions).toBeUndefined();
   });
@@ -116,7 +121,7 @@ describe('the coaching probe names the person, and says "you" to the reader', ()
   it('a wait with no subject has one now', () => {
     const p = whatToProbe({ ...base, holdingUp: [], answeredThisSession: false, whoInASentence: 'Rukia Otieno', waitingOn: [{ what: 'the budget', who: 'Juma', daysOld: 4, escalated: false }] });
     expect(p.probe).toEqual([
-      'Rukia Otieno has not answered this check-in, so nothing below is from this round.',
+      'Rukia Otieno has not answered this check-in, so nothing below is from this check-in.',
       'Rukia Otieno has been waiting for 4 days on Juma for the budget.',
     ]);
   });

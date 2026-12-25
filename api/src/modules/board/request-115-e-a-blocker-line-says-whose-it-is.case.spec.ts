@@ -16,12 +16,18 @@ const setup = {
 const holdingUp = (board: any) => (board.blockers ?? []).find((b: any) => b.id === 'd-baraka')?.holdingUp;
 
 describe('request 115 (e): what a blocker holds up says whose words they are', () => {
-  it.each([['Amina, the lead', AMINA], ['the admin who set it up', SETUP_ADMIN], ['Juma, an admin who only reads', JUMA]])(
+  it.each([['Amina, the lead', AMINA], ['the admin who set it up', SETUP_ADMIN]])(
     '%s reads Baraka\'s words quoted as his', async (_who, reader) => {
       const board = await boardAs(setup as any, ...(reader as readonly [string, string]));
       expect(holdingUp(board)).toBe(`Baraka Otieno said that once it is cleared, "${THEN}"`);
     },
   );
+
+  /* Changed (round 8): Hafsah's decision of 22 November 2026, one rule for who reads people's exact words (d93923d06). Juma is an admin
+     outside the check-in, so he reads Groundwork's own words and never Baraka's line. This used to pin that he read it word for word. */
+  it('Juma, an admin who only reads, is not served Baraka\'s words', async () => {
+    expect(holdingUp(await boardAs(setup as any, ...JUMA)) ?? '').not.toContain(THEN);
+  });
 
   it('Baraka reads them as his own', async () => {
     expect(holdingUp(await boardAs(setup as any, ...BARAKA))).toBe(`You said that once it is cleared, "${THEN}"`);

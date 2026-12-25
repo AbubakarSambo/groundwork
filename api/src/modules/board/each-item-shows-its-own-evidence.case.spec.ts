@@ -14,7 +14,7 @@ const item = (id: string, name: string, more: Record<string, any> = {}) => ({
   addedByUserId: null, createdAt: new Date('2026-09-16T17:00:00Z'), updatedAt: new Date('2026-09-16T17:00:00Z'), ...more,
 });
 const EVIDENCE = [
-  { id: 'ev-ngozi', groundId: 'g-1', documentId: 'd-1', participantId: 'p-ngozi', workItemId: 'w-ngozi', readAs: 'A signed order', countsAsProof: true, shows: 'An order for 25 units, signed 13 September.', createdAt: new Date('2026-09-16T10:00:00Z') },
+  { id: 'ev-ngozi', groundId: 'g-1', documentId: 'd-1', participantId: 'p-ngozi', workItemId: 'w-ngozi', readAs: 'A signed order', countsAs: 'A signed order', countsAsProof: true, shows: 'An order for 25 units, signed 13 September.', createdAt: new Date('2026-09-16T10:00:00Z') },
   { id: 'ev-femi', groundId: 'g-1', documentId: 'd-2', participantId: 'p-femi', workItemId: 'w-femi', readAs: 'A photo', countsAsProof: false, shows: 'A cold room at the kitchen.', createdAt: new Date('2026-09-17T10:00:00Z') },
 ];
 const RUN = (switchOn: boolean | undefined): Setup => ({

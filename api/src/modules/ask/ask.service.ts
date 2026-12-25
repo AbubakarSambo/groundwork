@@ -1,3 +1,4 @@
+import type { TheReading } from '../assistant/who-a-message-is-for';
 import { askName, askNameOf, askFirstWelcome, ASK_CAPTION, theAssistantsTitle, theAssistantsCaption, ASK_ADD_LINE, ASK_ADMIN_ADD_LINE, askStartersFor } from '../assistant/ask-name';
 import { readDuties, whoHolds } from '../suites/who-holds-each-duty';
 import { contextIsInAskGroundwork, theOldContextChatIsOpen } from '../admin/what-is-hidden-at-release';
@@ -633,7 +634,7 @@ export class AskService {
    * guest, a participant, or the lead's own message with no `groundId`, is answered exactly as
    * before: `openedFrom` is read, found not to apply, and quietly ignored - never refused.
    */
-  async ask(asker: Asker, input: { message: string; groundId?: string; openedFrom?: 'check_in_setup' }) {
+  async ask(asker: Asker, input: { message: string; groundId?: string; openedFrom?: 'check_in_setup'; byEmail?: { thread?: string | null; reading?: TheReading | null } }) {
     await this.checkTheCheckIn(asker, input.groundId);
     if (await this.isAGuest(asker)) return this.answerTheGuest(asker, input);
     const me = await this.whoIsAsking(asker);
@@ -641,6 +642,8 @@ export class AskService {
       const may = await this.grounds.mayOpenSetupChatFor(input.groundId, asker.userId, asker.organizationId);
       if (may) return this.assistant.respond(asker.organizationId, me.id, input.message, input.groundId, true);
     }
+    /* By email, the one road WhatsApp takes, written for email (Halden quarter test, round 2, change B). */
+    if (input.byEmail) return this.assistant.respondByEmail(asker.organizationId, me.id, input.message, input.byEmail.thread, input.byEmail.reading ?? null);
     /* `groundId` is read only by the `add_context` lane - see AssistantService.respond. */
     return this.assistant.respond(asker.organizationId, me.id, input.message, input.groundId);
   }

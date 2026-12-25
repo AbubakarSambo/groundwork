@@ -2,6 +2,7 @@ import { boardAs } from './the-switchboards-sections-harness';
 import { theShortRun, reader, R, pidOf } from './the-short-run-harness';
 import { whatTheOwnerSaidOfEachDeal } from './what-the-owner-said-of-each-deal';
 import { whatTheBoardAsksOfTheLead } from '../grounds/what-the-board-asks-of-the-lead';
+import { whatNeedsYouSaidOnce } from '../grounds/what-needs-you-said-once';
 import { theStallRuleAsALine, theStallRuleDeclined, theStallRuleIn } from './the-stall-rule';
 
 /**
@@ -185,13 +186,24 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
       expect(theStallRuleIn([{ text: 'We drop a deal after five working days with no reply.' }])).toEqual({ days: 5, declined: false });
     });
 
-    it('Today counts what the board shows under What needs you, and nothing more', () => {
-      const today = whatTheBoardAsksOfTheLead(grace, { id: 'g-1', organizationId: 'org-1', label: 'Sales team, Q4' });
+    /*
+     * Changed 6 December 2026 (R7-4, the one list): the board draws Today's share, so this is Today's list for her board, each thing once. Her
+     * own open promises and the targets with nobody's name on them are on it as they are on the board; her morning's two price lines are the
+     * same waits as the first two decisions, so they are said once, with the decisions' Yes and No.
+     */
+    it('Today lists what the board shows under What needs you, each thing once, with its buttons', () => {
+      const today = whatNeedsYouSaidOnce({ organizationId: 'org-1', first: [], needs: whatTheBoardAsksOfTheLead(grace, { id: 'g-1', organizationId: 'org-1', label: 'Sales team, Q4' }), outstanding: null, forTheLead: null });
       expect(today.map((n) => n.title)).toEqual([
         'Decide whether Juja Hardware can have 5 units at KES 4,500 each',
         'Decide whether Mama Pima Stores can have 10 units for KES 38,000, which is KES 12,000 off',
         'Do you want to drop a deal after 3 working days with no answer?',
+        expect.stringMatching(/^In check-in 1, you said, "I'm going to be following up more closely/),
+        expect.stringMatching(/^In check-in 1, you said, "I'm also going to remind Mercy/),
+        "Nobody's name is on the targets of 120 and 30.",
       ]);
+      expect(today[5].detail).toBe('Say whose each one is.');
+      expect(today.map((n) => n.title).join(' ')).not.toMatch(/Juja Hardware wants|Decide KES 12,000|can see|\(the target/);
+      expect((today[0].boardAction as any)?.choices?.length).toBeGreaterThan(0);
     });
 
     it('no rep is asked the lead\'s decisions, or reads the stall card about a colleague', () => {

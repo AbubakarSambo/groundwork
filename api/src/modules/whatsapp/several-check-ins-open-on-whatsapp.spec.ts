@@ -46,7 +46,7 @@ describe('Amina, with two check-ins open', () => {
       ],
     });
     await h.service.handle('org-1', h.message('START'), 'ours');
-    expect(h.conversation.open).toHaveBeenCalledWith('ci-renewals', 'u-1');
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-renewals', 'u-1', undefined); /* START opens it with no words of theirs to take in (round 3, group 4). */
   });
 
   it('answering a question of Renewals: her answer goes to Renewals, and the reply is sent as about Renewals', async () => {
@@ -69,7 +69,7 @@ describe('Amina, with two check-ins open', () => {
     expect(h.said).toEqual(['Your check-in is complete and on record.\n\nYou also have "Renewals" open. Reply START when you are ready to begin it.']);
     expect(h.sent[h.sent.length - 1].context).toMatchObject({ checkInId: 'ci-renewals' });
     await h.service.handle('org-1', h.message('START'), 'ours');
-    expect(h.conversation.open).toHaveBeenCalledWith('ci-renewals', 'u-1');
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-renewals', 'u-1', undefined); /* START opens it with no words of theirs to take in (round 3, group 4). */
   });
 
   it('"switch" still gives the numbered list', async () => {

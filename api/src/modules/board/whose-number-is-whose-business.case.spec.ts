@@ -69,6 +69,14 @@ describe('and the lead is told where the setting is doing nothing', () => {
     expect(whatTheLeadShouldKnow([{ name: 'Paying companies', target: 50, ownerParticipantId: null }], 'their own')).toBeNull();
   });
 
+  it('says nothing where the one number is the team\'s and the other aim has no number (Msingi round 7, Today rows 4 and 8)', () => {
+    /* Baraka's "move 4 depots" beside "Baraka knows where each depot really stands": one number, the team's. Nobody's name was missing. */
+    expect(whatTheLeadShouldKnow([
+      { name: 'The team is aiming to move 4 depots onto Ledgerline.', target: 4, ownerParticipantId: null },
+      { name: 'Baraka knows where each depot really stands and what is in the way.', target: null, ownerParticipantId: null },
+    ], 'their own')).toBeNull();
+  });
+
   it('and nothing at all where the wall is the choice', () => {
     expect(whatTheLeadShouldKnow(partly, 'everybody')).toBeNull();
   });

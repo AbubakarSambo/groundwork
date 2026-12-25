@@ -24,7 +24,7 @@
  */
 
 /** This block's version, kept beside `promptVersionId` on what it wrote. Raise it when a block below changes. */
-export const THE_DIRECT_MORNING_BLOCKS = 'the-direct-morning-blocks-1';
+export const THE_DIRECT_MORNING_BLOCKS = 'the-direct-morning-blocks-2';
 
 const IT_COMES_LAST =
   'THE DIRECT MORNING. This organisation reads its reports written straight. This block comes last on purpose: it overrides every earlier line, stored or not, about voice, style, framing and what may be recommended. It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting accounts, inferences, numbers or what a person said in private.';
@@ -48,7 +48,7 @@ export const THE_DIRECT_TEAM_REPORT = [
   SAY_IT_STRAIGHT,
   '',
   'FIELD BY FIELD, THE SAME FIELDS AS BEFORE:',
-  '- sharedPicture: two to four sentences. Say first how the work stands against the target, with the numbers and the day it is due. Then say the one thing that most needs doing.',
+  '- sharedPicture: two to four sentences. Say first how the work stands against the target, with the numbers and the day it is due. Then say the one thing that most needs doing. Where you are given THE ITEMS ON THE BOARD, say first what the lead asked to be told about them, then one plain sentence for each item that is not done and needs a step, whichever check-in it came in.',
   '- agreements: what everybody counts or does the same way, one plain sentence each, with the number or the day.',
   '- divergences: each topic is one sentence saying who said which. settledBy is the next step that settles it, with who and by when. atStake is what it costs the target, with the number.',
   '- centralQuestion: the one question the team must answer this week to move the target, naming the customer, the number or the day.',

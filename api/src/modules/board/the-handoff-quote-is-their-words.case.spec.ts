@@ -14,13 +14,26 @@ const record = (tried: string | null, due: string | null): Setup => ({
     { checkInId: 'c1-p-rukia', content: 'It should be by Friday' },
   ],
 });
-const because = (b: any) => b.risks[0].because as string;
+/* Changed 1 December 2026 (Halden round 3, group 11, rule 3): a wait is no longer one of the board's risks (they are read from the risk
+   writer's one store), so the quoting rule is checked where the wait is said, on the blocker check, and the risks hold no wait at all. */
 const checks = (b: any) => (b.blockerCheck[0].checks as string[]).join(' ');
+const because = (b: any) => { expect(b.risks).toBeUndefined(); return checks(b); };
+
 /* Baraka is not among these: since request 105 (the prototype's B5, "Only yours") a person who checks in reads
    only the waits they are in, and this one is Rukia's on Finance. */
-const readers = [['Amina', AMINA], ['Rukia', RUKIA], ['Juma', JUMA]] as const;
+const readers = [['Amina', AMINA], ['Rukia', RUKIA]] as const;
 
 describe('the board quotes only exact words, as each reader reads it', () => {
+  /* Changed (round 8): Hafsah's decision of 22 November 2026 (d93923d06). Juma is an admin outside the check-in, so he reads the wait in
+     Groundwork's own words: Rukia's line is not served to him, and no check is left as an empty line. He used to be one of the readers below. */
+  it('Juma, an admin outside the check-in, reads the wait without Rukia\'s words and with no empty line', async () => {
+    const b = await boardAs(record("I've chased the committee four times in writing", 'by Friday'), ...JUMA);
+    const said = b.blockerCheck[0].checks as string[];
+    expect(said.join(' ')).not.toMatch(/chased the committee/);
+    expect(said.join(' ')).toContain('Finance holds it.');
+    expect(said.every((c) => c.trim().length > 0)).toBe(true);
+  });
+
   it('Baraka, who is not in the wait, is served none of it, quoted or not', async () => {
     const b = await boardAs(record("I've chased the committee four times in writing", 'by Friday'), ...BARAKA);
     expect(b.risks).toBeUndefined();

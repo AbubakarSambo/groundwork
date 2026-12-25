@@ -25,6 +25,8 @@ export interface DeliveryContext {
   heldFor?: 'quiet-hours';
   /** The Reply-To of a mail held for quiet hours, given back when it goes. */
   heldReplyTo?: string;
+  /** What a mail its sender writes again when it goes is written from (EmailService.writesAgainWhenItGoes), kept with it while it is held. */
+  writtenFrom?: Record<string, unknown>;
 }
 
 const INVITE_KINDS = new Set(['PARTICIPANT_INVITE', 'LEAD_INVITE', 'REMINDER']);

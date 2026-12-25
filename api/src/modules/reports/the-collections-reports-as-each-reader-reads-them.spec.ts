@@ -8,7 +8,7 @@ import { LENDER_LOANS } from '../grounds/__fixtures__/a-small-lender';
  * THE COLLECTIONS REPORTS, AS EACH PERSON READS THEM (Release 2, pull request 2 of 3; release plan, Part 2, full shape; weekly
  * numbers: collected this week, due, overdue, paid with proof). From the hand-written Muchemi & Co (test) and small lender (test).
  * Wanjiru and Halima, who run their check-ins, read the team's report on every bill; each other person reads their own report,
- * about their own bills only. With Release 2 off, a report is served exactly as it was.
+ * about their own bills only. Every board is on since 15 November, so the Release 2 switch no longer changes what is served.
  */
 const THE_REPORT = { inShort: 'As the report was stored.', sections: [] };
 const read = (groundId: string, n: number, userId: string, world = theCollectionsWorld()) =>
@@ -88,13 +88,18 @@ describe('each person\'s own report, about their own bills only', () => {
   });
 });
 
-describe('with Release 2 off, every report is served exactly as it was', () => {
+/* Every board is on (Hafsah, 15 November 2026: the switchboard no longer reads the organisation's switches; the-switchboard.ts,
+   theSwitchesOf). So an organisation whose Release 2 switch is off reads exactly what one with it on reads. */
+describe('with Release 2 off on the organisation, every reader still reads the collections reports', () => {
   it('for every reader', async () => {
-    const world = theCollectionsWorld({ release2On: false });
+    const off = theCollectionsWorld({ release2On: false });
     for (const [g, u] of [[MUCHEMI_FEE_NOTES.id, 'u-wanjiru'], [MUCHEMI_FEE_NOTES.id, 'u-brian'], [LENDER_LOANS.id, 'u-halima'], [LENDER_LOANS.id, 'u-musa']]) {
-      expect(await read(g, 3, u, world)).toEqual(THE_REPORT);
+      const served = await read(g, 3, u, off);
+      expect(served).toEqual(await read(g, 3, u));
+      expect(served).not.toEqual(THE_REPORT);
     }
-    expect(await theCollectionsWeekFor(thePrismaFor(world), MUCHEMI_FEE_NOTES.id, new Date('2026-10-18T23:00:00Z'), MUCHEMI_NOW)).toBeNull();
+    expect(await theCollectionsWeekFor(thePrismaFor(off), MUCHEMI_FEE_NOTES.id, new Date('2026-10-18T23:00:00Z'), MUCHEMI_NOW))
+      .toEqual(await theCollectionsWeekFor(thePrismaFor(theCollectionsWorld()), MUCHEMI_FEE_NOTES.id, new Date('2026-10-18T23:00:00Z'), MUCHEMI_NOW));
   });
 });
 
@@ -168,9 +173,9 @@ describe('the weekly report: the week in numbers counted from the bills', () => 
     expect(JSON.stringify(m)).not.toMatch(/Peter|Achieng/);
   });
 
-  it('where the switchboard no longer picks the collections board, the week reads as it always did', async () => {
+  it('with Release 2 off on the organisation, Wanjiru still reads the week counted from the bills (every board is on)', async () => {
     const w = await theWeek(MUCHEMI_FEE_NOTES.id, 'u-wanjiru', { release2On: false });
-    expect(w.inNumbers.map((f: any) => f.of)).not.toContain('collected this week');
-    expect(w.whatThisWeekShows).toBeUndefined();
+    expect(w.inNumbers.map((f: any) => f.of)).toContain('collected this week');
+    expect(w.whatThisWeekShows).toEqual((await theWeek(MUCHEMI_FEE_NOTES.id, 'u-wanjiru')).whatThisWeekShows);
   });
 });

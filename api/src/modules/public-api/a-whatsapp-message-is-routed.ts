@@ -1,3 +1,5 @@
+import { theDayItCame } from '../documents/a-documents-name';
+import { NOT_IN_A_RUNNING_CHECK_IN } from '../grounds/the-session-for-a-day';
 import { withoutRepeats } from '../engagement/a-sentence-said-twice';
 /**
  * HOW A WHATSAPP MESSAGE FINDS ITS CHECK-IN, AND HOW A REPORT READS AS A TEXT.
@@ -58,12 +60,12 @@ export function pickedOne(said: string, open: AnOpenCheckIn[]): AnOpenCheckIn | 
 }
 
 /**
- * WHAT A FILE IS CALLED IN THE SENTENCE THAT SAYS IT ARRIVED. A document keeps the name its sender
- * gave it. A photo has none, so it was stored under a name made from WhatsApp's message number
- * ("image-wamid.HBgM...png") and the person was told that name. They are told "Your photo" instead.
+ * WHAT A FILE IS CALLED IN THE SENTENCE THAT SAYS IT ARRIVED: what kind of thing it is, "Your photo" or "Your document". A photo has no
+ * name, so it was stored under one made from WhatsApp's message number ("image-wamid.HBgM...png") and the person was told that name. A
+ * stored file name is never said (Halden round 3, group 8; R20, R93): the file's own reply that follows names it by what it is, who sent
+ * it and the day (a-documents-name).
  */
-export function whatTheFileIsCalled(arrived: { fileName: string; named?: boolean; what?: string }): string {
-  if (arrived.named) return `"${arrived.fileName}"`;
+export function whatTheFileIsCalled(arrived: { what?: string }): string {
   return `Your ${arrived.what ?? 'file'}`;
 }
 
@@ -93,7 +95,15 @@ export function whatArrived(message: any): { kind: 'text'; text: string } | { ki
       const m = message[t];
       const mime: string = m.mime_type ?? 'application/octet-stream';
       const ext = mime.split('/')[1]?.split(';')[0] ?? 'bin';
-      return { kind: 'media', mediaId: m.id, mimeType: mime, fileName: m.filename ?? `${t}-${message.id ?? Date.now()}.${ext}`, caption: (m.caption ?? '').trim(), named: !!m.filename, what: t === 'image' ? 'photo' : t === 'audio' ? 'recording' : t === 'video' ? 'video' : 'document' };
+      const what = t === 'image' ? 'photo' : t === 'audio' ? 'recording' : t === 'video' ? 'video' : 'document';
+      /*
+       * A FILE WITH NO NAME IS STORED UNDER ONE A PERSON CAN READ (Halden round 3, group 8; R20, R72, M20). It was stored as
+       * "image-wamid.in.f377295b3b194180.jpeg", made from WhatsApp's message number, and that name reached people. It is now "photo sent on
+       * 3 November.jpeg": what it is and the day. Its readable name, once read, is what it shows (documents/a-documents-name).
+       */
+      const sent = Number(message.timestamp);
+      const day = theDayItCame(Number.isFinite(sent) && sent > 0 ? new Date(sent * 1000) : new Date());
+      return { kind: 'media', mediaId: m.id, mimeType: mime, fileName: m.filename ?? `${what} sent on ${day}.${ext}`, caption: (m.caption ?? '').trim(), named: !!m.filename, what };
     }
   }
   return { kind: 'other' };
@@ -246,15 +256,44 @@ export const NOT_NOW_SAYING = 'All right. I will not write to you first again to
 /* "end" and "end session" too, as the opening line says on the phone (26 October). Never "stop", which is WhatsApp's own opt-out. */
 export const A_FINISH_WORD = /^\s*(finish|complete|done|close|end|end session|end check-?in|end it)\s*[.!]?\s*$/i;
 
-/** Which organisation, when a number is on more than one roster. Same shape as the check-in list. */
-export function whichOrganisationAsText(orgs: { id: string; name: string }[]): string {
-  return ['This number is on more than one organisation\'s roster. Which is this for? Reply with the number.', ...orgs.map((o, i) => `${i + 1}. ${o.name}`)].join('\n');
+/** What tells one organisation from another for the person writing: when they joined it, how many people are in it, and what is open for them there. */
+export interface AnOrganisationTheyAreIn {
+  id: string;
+  name: string;
+  /** The day they joined it, already written for reading ("3 November 2026"). */
+  joinedOn?: string | null;
+  people?: number | null;
+  /** The check-ins open for them there right now, by name. */
+  open?: string[];
 }
 
-export function pickedOrganisation(text: string, orgs: { id: string; name: string }[]): { id: string; name: string } | null {
+const andJoined = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const howMany = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/**
+ * WHICH ORGANISATION, WHEN A NUMBER IS ON MORE THAN ONE (Hafsah, 10 December 2026). Ebele was asked "1. Halden 2. Halden" and could not
+ * answer it. Each is told apart by what she knows about it: when she joined, how many people are in it, and what is open for her there.
+ */
+/** One organisation, told apart from the others by when they joined it, how many people are in it, and what is open for them there. */
+export function anOrganisationSaid(o: AnOrganisationTheyAreIn): string {
+  const first = [o.name, o.joinedOn ? `which you joined on ${o.joinedOn}` : ''].filter(Boolean).join(', ');
+  const people = typeof o.people === 'number' ? `It has ${o.people} ${o.people === 1 ? 'person' : 'people'}` : '';
+  const open = o.open === undefined ? '' : o.open.length ? `your check-in for ${andJoined(o.open)} is open there` : 'nothing is open for you there right now';
+  const second = people && open ? `${people}, and ${open}.` : people ? `${people}.` : open ? `${open.charAt(0).toUpperCase()}${open.slice(1)}.` : '';
+  return `${first}.${second ? ` ${second}` : ''}`;
+}
+
+export function whichOrganisationAsText(orgs: AnOrganisationTheyAreIn[]): string {
+  const n = orgs.length;
+  return [`Your number is in ${howMany[n] ?? n} organisations on Groundwork. Which one is this message for? Reply with its number.`, ...orgs.map((o, i) => `${i + 1}. ${anOrganisationSaid(o)}`)].join('\n');
+}
+
+/** The answer to the list when no model reads it: a bare number, while the list is fresh. The model reads every other way of saying it (what-a-message-means-at-the-door.ts). */
+export function pickedOrganisation<T extends { id: string; name: string }>(text: string, orgs: T[]): T | null {
   const n = /^\s*\d{1,2}\s*$/.test(text ?? '') ? Number(text.trim()) : NaN;
   return Number.isInteger(n) && n >= 1 && n <= orgs.length ? orgs[n - 1] : null;
 }
+
 
 /* ---------------- switching between a check-in and Ask Groundwork (survey items 2 and 12) ---------------- */
 
@@ -291,11 +330,10 @@ export const NOW_ASKING = (ask: string = askName(null), fromOutside = false) => 
   ? `You are now talking to ${ask}. Ask me about your own check-ins and what you have sent. Write "back" to return to your check-in.`
   : `You are now talking to ${ask}. Ask me anything about the company, your work or your check-ins. Write "back" to return to your check-in.`;
 export const ASKING_NEEDS_A_ROSTER_ENTRY = (ask: string = askName(null)) => `${ask.charAt(0).toUpperCase()}${ask.slice(1)} needs your number on your organisation's roster. Ask your admin to add it, then write "ask" again.`;
-export const ASK_READS_WORDS = (ask: string = askName(null)) => `${ask.charAt(0).toUpperCase()}${ask.slice(1)} reads words here. Write "back" first, and then send the file to put it on your check-in.`;
 export const ONLY_ONE_OPEN = (label: string, ask: string = askName(null)) => `You have one check-in open, "${label}". Carry on here, or write "ask" to talk to ${ask}.`;
-export const NONE_OPEN = (ask: string = askName(null)) => `You have no check-in open right now. Write "ask" to talk to ${ask}.`;
+export const NONE_OPEN = (ask: string = askName(null)) => `${NOT_IN_A_RUNNING_CHECK_IN}. Write "ask" to talk to ${ask}.`;
 export const BACK_IN = (c: { label: string; sessionNumber: number }) => `You are back in your check-in. ${sessionHeader(c)} Carry on where you left off.`;
-export const BACK_TO_NOTHING = (ask: string = askName(null)) => `You have no check-in open right now, so there is nothing to go back to. ${ask.charAt(0).toUpperCase()}${ask.slice(1)} is still here.`;
+export const BACK_TO_NOTHING = (ask: string = askName(null)) => `${NOT_IN_A_RUNNING_CHECK_IN}, so there is nothing to go back to. ${ask.charAt(0).toUpperCase()}${ask.slice(1)} is still here.`;
 
 /** The thread remembers Ask Groundwork as "ask:" and the check-in to go back to, when there was one. */
 export const ASKING = 'ask:';
@@ -359,12 +397,3 @@ export function looksLikeARequest(text: string): ARequest | null {
 export function shallITreatThisAs(kind: ARequest): string {
   return kind === 'leave' ? 'Shall I treat this as a leave request?' : kind === 'spending' ? 'Shall I treat this as a spending request?' : 'Shall I treat this as hours?';
 }
-export const YES_OR_NO = (kind: ARequest) => `Please reply yes or no. ${shallITreatThisAs(kind)}`;
-
-/*
- * WORDS HELD FOR A YES OR A NO, AFTER TEN MINUTES WITH NO ANSWER. They go into the check-in they were
- * held from, as a "no" puts them, and the person is told so, in their own words.
- */
-export const HELD_WORDS_PUT_IN = (words: string) => `You did not answer my question within ten minutes, so I have added what you wrote earlier to your check-in: "${words}"`;
-/** The check-in the words were held from has closed since, so they are given back to the person. */
-export const heldWordsNotPut = (words: string, ask: string = askName(null)) => `What you wrote earlier was not added to a check-in, because that check-in is no longer open. You wrote: "${words}". You can send it again in your next check-in, or write "ask" to send it to ${ask}.`;

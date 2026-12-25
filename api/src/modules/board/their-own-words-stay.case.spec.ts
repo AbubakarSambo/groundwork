@@ -91,13 +91,14 @@ const whatRukiaSaid = (board: any): string[] =>
 const rukiasRow = (board: any) => (board.eachPerson ?? []).find((r: any) => r.participantId === 'p-rukia');
 
 describe('what Rukia said in her check-in, read by each person', () => {
-  it('Juma, an admin who only reads, reads every line she said, with only the file name hidden', async () => {
+  /* Changed (round 8): Hafsah's decision of 22 November 2026 (d93923d06). Juma is an admin outside the check-in, so he reads what kind of
+     thing Rukia said, in Groundwork's words, and none of her lines. This used to pin that he read every line she said. */
+  it('Juma, an admin who only reads, reads what kind of thing she said, with none of her lines and never the file name', async () => {
     const board = await boardAs('u-juma', 'ADMIN');
-    expect(whatRukiaSaid(board)).toEqual([
-      'Four shops for me.',
-      'Baraka has four shops in Westlands and Neema has four in Karen.',
-      'As a document says, four shops each by Friday.',
-    ]);
+    const row = ((board.whoOwnsWhat ?? []).find((r: any) => r.participantId === 'p-rukia')?.items ?? []).map((i: any) => i.text);
+    expect(row.length).toBeGreaterThan(0);
+    for (const t of row) expect(t).toMatch(/^Rukia Mwangi has /);
+    expect(JSON.stringify(board.whoOwnsWhat)).not.toMatch(/Four shops for me|Westlands/);
     expect(JSON.stringify(board)).not.toMatch(/team-plan/);
   });
 

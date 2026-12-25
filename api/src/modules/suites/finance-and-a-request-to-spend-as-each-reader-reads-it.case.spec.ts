@@ -167,7 +167,10 @@ describe('the file of approved requests to pay', () => {
     expect(rows).toEqual([
       expect.objectContaining({ 'Asked by': 'Fatuma Hassan', Amount: 212000, Currency: 'KES', 'Checked by finance': 'No' }),
       expect.objectContaining({ 'Asked by': 'Kamau Njenga', Amount: 12000, Currency: 'KES', 'Checked by finance': 'No', Category: 'Fuel' }),
+      /* Added 30 November 2026 (Halden round 2, change C): every Excel file Groundwork makes totals its figures by formula. */
+      { Request: 'Total', Amount: 224000 },
     ]);
+    expect(XLSX.read(file.body, { type: 'buffer', cellFormula: true }).Sheets['To pay'].G4.f).toBe('SUM(G2:G3)');
   });
 
   it('a paid request is not in it, and any other format is refused', async () => {

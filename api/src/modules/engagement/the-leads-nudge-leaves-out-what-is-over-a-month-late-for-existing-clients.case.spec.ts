@@ -80,14 +80,19 @@ describe('the lead\'s nudge, for an existing client: a wait open for more than a
     fromParticipantId: BISI.id, onParticipantId: OMAR.id,
     fromParticipant: { ...BISI }, onParticipant: { ...OMAR },
   });
-  it('leaves it out for a check-in made before the release, and keeps a younger one', async () => {
+  /*
+   * Changed 1 December 2026 (Halden round 3, group 11, rule 2): a wait open a long time was counted as a risk by a fixed rule, here and every
+   * morning. A wait is not a risk now, old or young, on any check-in: what is at risk is written by the risk writer from the record read
+   * against today. So nothing of either wait reaches her morning.
+   */
+  it('leaves it out for a check-in made before the release, and a younger one too, as no wait is a risk', async () => {
     const read = await morning([], { waits: [wait('w-old', 'g-old', 'the price list for Mombasa', '2026-08-20'), wait('w-young', 'g-old', 'the stock count for Kisumu', '2026-09-20')] });
     const risks = (read?.risks ?? []).join(' ');
     expect(risks).not.toContain('price list for Mombasa');
-    expect(risks).toContain('stock count for Kisumu');
+    expect(risks).not.toContain('stock count for Kisumu');
   });
-  it('keeps the same old wait on a check-in made since the release', async () => {
+  it('and the same old wait on a check-in made since the release', async () => {
     const read = await morning([], { waits: [{ ...wait('w-old2', 'g-new', 'the price list for Mombasa', '2026-08-20'), fromParticipantId: PEOPLE[2].id, fromParticipant: { ...PEOPLE[2] } }] });
-    expect((read?.risks ?? []).join(' ')).toContain('price list for Mombasa');
+    expect((read?.risks ?? []).join(' ')).not.toContain('price list for Mombasa');
   });
 });

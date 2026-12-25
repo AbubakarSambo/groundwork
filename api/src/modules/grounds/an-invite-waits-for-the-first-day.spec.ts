@@ -48,7 +48,7 @@ describe('adding somebody who has not started', () => {
 
   it('and does not claim they were notified', () => {
     // notifiedAt is the record that somebody was told they had been added. Nobody added silently.
-    expect(SERVICE).toMatch(/notifiedAt: theMailWaits \|\| heldForApproval \|\| !waitingForASeat\.room \? null : new Date\(\)/);
+    expect(SERVICE).toMatch(/notifiedAt: theMailWaits \|\| heldForApproval \|\| !waitingForASeat\.room \|\| emailFailed \? null : new Date\(\)/);
   });
 
   it('stores the start date so the timeline can use it', () => {

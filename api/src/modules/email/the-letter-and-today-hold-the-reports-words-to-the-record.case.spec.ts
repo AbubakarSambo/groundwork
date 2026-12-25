@@ -24,7 +24,7 @@ describe('the weekly letter and Today hold the report\'s words to the record', (
     expect(r!.toDo).toEqual([{ do: 'Ask Collins Odhiambo for the M-Pesa codes.', why: '' }]);
     expect(theRestOfTheWeekIn({ groundId: 'g-1', label: 'Kits', ofHowMany: 2, checkedIn: 1, notYet: [], saidWhatNext: 0, done: 0, waiting: 0, moved: r!.moved, toDo: r!.toDo }, 3)).toEqual([
       'Here is what moved this week. Collins Odhiambo reports selling six kits.',
-      'Here is what I would do this week.',
+      'Here is what needs you this week.',
       'Ask Collins Odhiambo for the M-Pesa codes.',
     ]);
   });

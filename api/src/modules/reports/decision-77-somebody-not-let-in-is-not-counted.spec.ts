@@ -20,6 +20,10 @@ const READERS: [string, string][] = [
   ['Grace, the admin who set it up', 'u-grace'],
 ];
 
+/* The count the report is served (page audit, 24 November, row 6: the picture's "N of M have answered" line is gone, and the count is said
+   once, from this list). */
+const theCount = (r: any) => `${r.counting.filter((c: any) => c.answered).length} of ${r.counting.length}`;
+
 function letFarajiIn(svc: any, w: any) {
   const faraji = w.ground.participants.find((p: any) => p.id === 'p-faraji');
   if (faraji) faraji.user.awaitingOrgApproval = false;
@@ -37,7 +41,7 @@ describe('decision 77: the session report does not count somebody an admin has n
     const { svc } = serviceFor('sales');
     const r = await theSessionReportAs(svc, userId, 1);
     expect(r.refused).toBeUndefined();
-    expect(r.pictureLines[0]).toBe('4 of 4 people have answered this session. There is enough here to talk about.');
+    expect(theCount(r)).toBe('4 of 4');
     expect(everyString(r).filter((s) => /\b4 of 5\b/.test(s))).toEqual([]);
   });
 
@@ -76,7 +80,7 @@ describe('decision 77: who is waiting to be let in is said apart from the count,
       anAdminSaidNo(svc);
       const r = await theSessionReportAs(svc, userId, 1);
       expect([userId, r.waitingToBeLetIn]).toEqual([userId, expected]);
-      expect(r.pictureLines[0]).toMatch(/^4 of 4 people have answered this session\./);
+      expect(theCount(r)).toBe('4 of 4');
       if (!expected) expect(everyString(r).filter((s) => /let in/.test(s))).toEqual([]);
     }
   });
@@ -96,7 +100,7 @@ describe('decision 77: once an admin lets him in, he is counted again', () => {
     const { svc, w } = serviceFor('sales');
     letFarajiIn(svc, w);
     const r = await theSessionReportAs(svc, userId, 1);
-    expect(r.pictureLines[0]).toBe('4 of 5 people have answered this session. There is enough here to talk about.');
+    expect(theCount(r)).toBe('4 of 5');
     expect(r.counting).toHaveLength(5);
     expect(r.counting.filter((c: any) => !c.answered)).toHaveLength(1);
   });

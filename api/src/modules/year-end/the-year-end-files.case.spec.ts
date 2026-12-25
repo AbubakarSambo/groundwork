@@ -73,8 +73,10 @@ describe('the files are valid, and open with the readers the product already has
     /* A short leadership narrative: a few slides, not the record read out. */
     expect(slides.length).toBeLessThanOrEqual(8);
     expect(slides[1]).toContain('The year in one slide');
-    expect(slides[1]).toContain("Ebele's record for 2026 has 1 matter settled with proof");
-    expect(slides.join(' ')).toContain('Revised brief to the ministry.');
+    /* Changed when the counts line was made short enough for a slide (check_files warned at 163 characters): the same counts, in one short sentence. */
+    expect(slides[1]).toContain("In 2026, Ebele's record shows 1 matter proven");
+    /* Changed in the group 15 review: where a line comes from is said inside its sentence, before the full stop (R82). */
+    expect(slides.join(' ')).toContain('Revised brief to the ministry (a pasted document, 21 October 2026).');
     expect(slides.join(' ')).not.toMatch(/\b[CDOTQRF]-[0-9a-z]{6,8}\b/);
     expect(slides.slice(-2)[0]).toContain('What is open and carried into 2027');
     expect(slides.slice(-1)[0]).toContain('What needs a decision');
@@ -83,8 +85,11 @@ describe('the files are valid, and open with the readers the product already has
   it('the register opens as a spreadsheet with every column, every row sourced or unverified, and the evidence index beside it', async () => {
     const c = await theContent();
     const xlsx = await oneFile('register_xlsx', c, V);
-    const book = XLSX.read(xlsx.content, { type: 'buffer' });
-    expect(book.SheetNames).toEqual(['About this file', 'Register', 'Evidence index']);
+    const book = XLSX.read(xlsx.content, { type: 'buffer', cellFormula: true });
+    /* Group 15 (R82): the register is laid out by the one register layout, and counted by status on a sheet of its own, by formula. */
+    expect(book.SheetNames).toEqual(['About this file', 'Register', 'How many, by status', 'Evidence index']);
+    const counts = book.Sheets['How many, by status'];
+    expect(String(counts.B2.f)).toMatch(/^COUNTIF\('Register'!\$E\$2:\$E\$\d+,"[^"]+"\)$/);
     const rows: any[][] = XLSX.utils.sheet_to_json(book.Sheets['Register'], { header: 1 });
     expect(rows[0]).toEqual(expect.arrayContaining(['Item', 'Owner', 'Action needed', 'Status', 'Due', 'Source', 'Last verified', 'Next follow-up', 'Carry into next year', 'Resolution']));
     const sourceCol = rows[0].indexOf('Source');
@@ -94,7 +99,8 @@ describe('the files are valid, and open with the readers the product already has
     for (const r of rows.slice(1)) { expect(String(r[sourceCol])).toMatch(/ on \d{1,2} [A-Z][a-z]+ 2026|^unverified$/); expect(String(r[sourceCol])).not.toMatch(/\b[CDOTQRF]-[0-9a-z]{6,8}\b|\.(txt|docx|xlsx|pdf)/); }
     expect(rows.slice(1).some((r) => r[ownerCol] === 'unconfirmed')).toBe(true);
     const evidence: any[][] = XLSX.utils.sheet_to_json(book.Sheets['Evidence index'], { header: 1 });
-    expect(evidence[0]).toEqual(['Source', 'Date', 'Kind', 'File name', 'What it says']);
+    /* Group 15 (R82): a document is named by what it is, never by the name it was stored under, so the column is "Document". */
+    expect(evidence[0]).toEqual(['Source', 'Date', 'Kind', 'Document', 'What it says']);
     expect(evidence.length - 1).toBe(c.evidence.length);
   });
 
@@ -111,7 +117,9 @@ describe('the files are valid, and open with the readers the product already has
     const c = await theContent();
     const text = (await mammoth.extractRawText({ buffer: (await oneFile('evidence_index', c, V)).content })).value;
     expect(text).toContain('Each statement and its source');
-    expect(text).toContain('A check-in on ');
+    /* Changed in the group 15 review: each source is a sentence, "This is a check-in on ...", and what it says follows in its own words (R82). */
+    expect(text).toContain('This is a check-in on ');
+    expect(text).not.toMatch(/It says:/);
     expect(text).not.toMatch(/\b[CDOTQRF]-[0-9a-z]{6,8}\b/);
     expect(new Set(c.evidence.map((e) => e.ref)).size).toBe(c.evidence.length);
   });
@@ -168,6 +176,6 @@ describe('every claim and every register row names its record, or says unverifie
     /* Round 6: the report opens with "What matters most", which says the same counts as sentences; the long count line stays on the slide and in the mail. */
     expect(text).toContain('What matters most');
     expect(text).toContain('1 matter is settled with proof. 1 matter was said to be done, with nothing yet to show it.');
-    expect(slidesOf(c, V)[1].lines[0]).toBe("Ebele's record for 2026 has 1 matter settled with proof, 1 matter reported as done without anything to show it, and 3 matters still open or waiting for a decision.");
+    expect(slidesOf(c, V)[1].lines[0]).toBe("In 2026, Ebele's record shows 1 matter proven, 1 said to be done but not shown and 3 still open.");
   });
 });

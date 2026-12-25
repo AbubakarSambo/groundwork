@@ -156,3 +156,74 @@ describe('extract() on the fast model', () => {
     expect(config().config.thinkingConfig).toBeUndefined();
   });
 });
+
+/*
+ * THE THINKING FIELD FOLLOWS THE MODEL'S FAMILY (22 December 2026). 2.5 takes a token budget; the 3
+ * and 4 models refuse it with "Thinking budget is not supported for this model. Use thinking level
+ * instead." (400) and take a named level instead, and on them reasoning is NOT drawn from
+ * maxOutputTokens, so that ceiling bounds nothing. `respondWithMedia` sent a budget to `this.model`,
+ * so any deployment whose GEMINI_MODEL is a 4 model has every document read refused by the provider.
+ *
+ * The 3/4 cases go through theThinking() directly, not through extract(): a 3 or 4 model is not in
+ * MODELS_WE_HAVE_TERMS_FOR, so the service refuses to construct on one at all, and a test that got
+ * past that would have to put a preview model on the data-terms list to do it. The mirror hazard -
+ * sending a level to 2.5, which fails the other way - is checked end to end, where it can be.
+ */
+describe('the thinking field follows the model family', () => {
+  const tool = { name: 'a_tool', description: 'd', input_schema: {} };
+
+  function svcWith(cfg: Record<string, string | undefined> = {}) {
+    const svc = new AnthropicService({ get: (k: string) => cfg[k] } as any);
+    const generateContent = jest.fn(async () => ({
+      candidates: [{ content: { parts: [{ functionCall: { name: 'a_tool', args: { ok: true } } }] } }],
+    }));
+    (svc as any).client = { models: { generateContent } };
+    return { svc, sent: () => (generateContent.mock.calls[0] as any[])[0] };
+  }
+
+  const thinkingFor = (model: string, budget?: number, cfg: Record<string, string | undefined> = {}) =>
+    (new AnthropicService({ get: (k: string) => cfg[k] } as any) as any).theThinking(model, budget);
+
+  it('sends a 4 model a level, never a budget, even when a budget is passed', () => {
+    // The spend this was opened for: on gemini-4 an unset budget means the family's default level
+    // with nothing bounding it. Measured 22 December: 12,000-18,000 thinking tokens a call.
+    expect(thinkingFor('gemini-4-neon')).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
+    expect(thinkingFor('gemini-4-neon', 2048)).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
+    expect(thinkingFor('gemini-4-neon', 2048).thinkingConfig).not.toHaveProperty('thinkingBudget');
+  });
+
+  it('honours GEMINI_THINKING_LEVEL when one is set', () => {
+    expect(thinkingFor('gemini-4-neon', undefined, { 'gemini.thinkingLevel': 'high' }))
+      .toEqual({ thinkingConfig: { thinkingLevel: 'HIGH' } });
+  });
+
+  it('sends 2.5 a budget, never a level, so the fix cannot regress by swapping the field for every model', () => {
+    expect(thinkingFor('gemini-2.5-pro', 2048)).toEqual({ thinkingConfig: { thinkingBudget: 2048 } });
+    expect(thinkingFor('gemini-2.5-flash', 0)).toEqual({ thinkingConfig: { thinkingBudget: 0 } });
+    expect(thinkingFor('gemini-2.5-pro', 2048).thinkingConfig).not.toHaveProperty('thinkingLevel');
+  });
+
+  it('leaves 2.5 with no thinking field at all when no budget is named', () => {
+    // Unset is deliberate on 2.5: pro's own default, and reasoning comes out of maxOutputTokens.
+    expect(thinkingFor('gemini-2.5-pro')).toEqual({});
+  });
+
+  it('a 2.5 report read is unchanged end to end: still no thinking field', async () => {
+    const { svc, sent } = svcWith();
+
+    await svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool);
+
+    expect(sent().model).toBe('gemini-2.5-pro');
+    expect(sent().config.thinkingConfig).toBeUndefined();
+  });
+
+  it('a 2.5 document read keeps its 2048 budget end to end', async () => {
+    const svc = new AnthropicService({ get: () => undefined } as any);
+    const generateContent = jest.fn(async () => ({ candidates: [{ content: { parts: [{ text: 'read' }] } }] }));
+    (svc as any).client = { models: { generateContent } };
+
+    await svc.respondWithMedia('sys', 'what is in this', { mimeType: 'application/pdf', base64: 'AA==' });
+
+    expect((generateContent.mock.calls[0] as any[])[0].config.thinkingConfig).toEqual({ thinkingBudget: 2048 });
+  });
+});

@@ -12,7 +12,7 @@ import { aSetupConversation } from './request-92-harness';
  */
 const RULE = "Every quote over 1 million needs Amina's sign-off";
 const SAID = `${RULE}, and doing well means every quote goes out within two days.`;
-const OFFER = `Shall I keep "${RULE}" as a rule for the whole organisation, so later check-ins and Ask Groundwork can use it?`;
+const OFFER = `Shall I keep "${RULE}" as a rule for the whole organisation, so later check-ins and your assistant can use it?`;
 
 function aMemoryTable(seedRows: any[] = []) {
   const rows: any[] = [...seedRows];
@@ -69,7 +69,7 @@ describe('the lead, while the question about doing well is waiting', () => {
     expect(memory.rows.filter((r) => r.status === 'KEPT')).toEqual([]);
     const kept: any = await service.applyContextProposal('g1', 'userLead', { said: '', offerId: out.proposal.thenOffer.offerId });
     /* Changed: the Company page is called the Desk now (S7; round 2, browser test row 40). */
-    expect(kept.say).toBe(`I have kept "${RULE}" as a rule for the whole organisation. Later check-ins and Ask Groundwork can now use it. You can see it on the Desk.`);
+    expect(kept.say).toBe(`I have kept "${RULE}" as a rule for the whole organisation. Later check-ins and your assistant can now use it. You can see it on the Desk.`);
     expect(memory.rows[0]).toMatchObject({ status: 'KEPT', keptById: 'userLead' });
   });
 

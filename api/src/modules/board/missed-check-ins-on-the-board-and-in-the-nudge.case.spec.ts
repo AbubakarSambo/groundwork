@@ -125,7 +125,10 @@ describe('with the direct morning on', () => {
     const onWait = on.risks.find((r) => r.includes('stock count'));
     const offWait = off.risks.find((r) => r.includes('stock count'));
     /* Changed 3 November (Hafsah, F2: silence is never a finding): "Not backed: no attempt to unblock mentioned" is gone everywhere, switch on or off. */
-    expect(offWait).toBe('Amani says the work is waiting on Brian for the stock count for Kisumu.');
-    expect(onWait).toBe('Amani says the work is waiting on Brian for the stock count for Kisumu.');
+    /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): Amani's account of the wait was said as a risk; a wait is not a risk now, so
+       it is not in her summary at all, switch on or off, and nothing says "Not backed". */
+    expect(offWait).toBeUndefined();
+    expect(onWait).toBeUndefined();
+    expect([...on.risks, ...off.risks].join(' ')).not.toMatch(/Not backed/);
   });
 });

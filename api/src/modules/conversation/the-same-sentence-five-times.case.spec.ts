@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
 import { join } from 'node:path';
 import { insteadOfAFiller, notTheSameAsLastTime, THE_SENTENCE_WE_SAID_FIVE_TIMES } from './the-same-sentence-five-times';
 import { wordsWeDoNotUse } from './words-we-do-not-use';
@@ -22,8 +23,8 @@ describe('the sentence we said five times', () => {
   });
 
   /* An acknowledgement on its own is a dead end, and being ignored is what she read. */
-  it('and whatever it says, it asks something', () => {
-    for (let turn = 0; turn < 8; turn += 1) expect(insteadOfAFiller(turn)).toMatch(/\?$/);
+  it('and it asks nothing fixed: a plain acknowledgement', () => {
+    for (let turn = 0; turn < 8; turn += 1) expect(insteadOfAFiller(turn)).toMatch(/^(?:Got it|Noted|That is down|Understood)\.$/);
   });
 
   it('and never twice running', () => {

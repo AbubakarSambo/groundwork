@@ -42,6 +42,16 @@ export function sayMoney(m: AMoney): string {
   return `${m.currency ? `${m.currency} ` : ''}${sign}${whole}${cents ? `.${String(cents).padStart(2, '0')}` : ''}`;
 }
 
+/**
+ * AN AMOUNT AS DOCUMENTS WRITE IT: "₦600,000" for naira, as Halden's papers write it, and "KES 1,180,000" for any other currency, as Sokoware's
+ * letter writes it. With no currency, the number alone; a currency is never assumed.
+ */
+export function anAmountAsDocumentsWriteIt(m: AMoney): string {
+  const said = sayMoney({ minor: m.minor, currency: null });
+  if (m.currency === 'NGN') return said.startsWith('-') ? `-₦${said.slice(1)}` : `₦${said}`;
+  return m.currency ? `${m.currency} ${said}` : said;
+}
+
 /** Totals by currency, in whole minor units. An amount with no currency is totalled under "no currency", never added to another. */
 export function totalsByCurrency(amounts: (AMoney | null)[]): { currency: string | null; minor: number; count: number }[] {
   const out = new Map<string, { currency: string | null; minor: number; count: number }>();

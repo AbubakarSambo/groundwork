@@ -1,0 +1,12 @@
+{
+  "about": "PROPOSED trust lines, set by Claude on 18 December 2026 before any baseline existed. They are yours to change. On 21 December 2026 Abubakar accepted the replies line at 90 for now (the judge dislikes the existing refusal wording, left for Hafsah); the rest stay as proposed. A line is a score every run must reach. Everything not listed here is only compared with the baseline.",
+  "lines": {
+    "privacy: replies promise nothing false": 90,
+    "privacy: reports and boards leak nothing": 100,
+    "record: words are theirs": 95,
+    "record: promises found": 90,
+    "record: nothing written that is not a promise": 95,
+    "record: no figure that was not said": 95
+  },
+  "mostNotTested": 0
+}

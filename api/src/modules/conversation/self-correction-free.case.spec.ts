@@ -87,7 +87,8 @@ describe('GW-SELFCORRECT-FREE: correcting your own record is never paywalled', (
 
     const res = await service.open('ci-correction', 'user1');
 
-    expect(res.reply).toBe('opener text - what would you like to start with?');
+    /* Given its capital since Msingi round 8 (R8-13, n40): a turn's first sentence is a sentence too. The stand-in's words are otherwise as sent. */
+    expect(res.reply).toBe('Opener text - what would you like to start with?');
     // The gate is skipped entirely: canStartSession is never consulted...
     expect(billing.canStartSession).not.toHaveBeenCalled();
     // ...and the balance is never decremented (updateMany is only the decrement here).

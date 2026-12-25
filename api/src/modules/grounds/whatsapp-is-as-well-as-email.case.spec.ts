@@ -25,7 +25,9 @@ const CRON = readFileSync(join(__dirname, 'grounds.cron.ts'), 'utf8')
 /** The session-ready sender only, so an unrelated notifier cannot satisfy or break these. */
 const BLOCK = (() => {
   const at = CRON.indexOf('const newlyOpen');
-  return CRON.slice(at, CRON.indexOf('async sendWhatsAppReminders(', at));
+  /* Changed (Msingi R7-a): the Lagos-hour wrapper sendWhatsAppReminders went when every morning job moved to the organisation's own hour, so
+     the block now ends at the sweep it always ended at, sendWhatsAppRemindersInner. Without it the block ran to the end of the file. */
+  return CRON.slice(at, CRON.indexOf('async sendWhatsAppRemindersInner(', at));
 })();
 const LISTENER = readFileSync(join(__dirname, '..', 'webhooks', 'webhooks.listener.ts'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')

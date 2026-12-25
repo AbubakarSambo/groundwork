@@ -10,6 +10,7 @@
  * each named field after it), and a sentence repeated exactly is dropped. Pure, no database, so
  * every report built through theSessionReport is read the same way, old rows included.
  */
+import { theSentenceSpansOf } from '../../common/sentences';
 
 /** A camelCase field name followed by a colon, as an engine key would be written: atStake:, settledBy:, whyItMatters:. */
 const A_FIELD_NAME = /(?:^|\s+)([a-z]+(?:[A-Z][a-z]*)+):\s*/g;
@@ -38,7 +39,7 @@ export function splitAtFieldNames(text: string): SplitApart {
 
 /** Drop a sentence that repeats one already said, exactly (case and outer spaces aside). The first stays. */
 export function withoutRepeatedSentences(text: string): string {
-  const sentences = text.split(/(?<=[.!?])\s+/);
+  const sentences = theSentenceSpansOf(text).map((s) => s.text);
   const seen = new Set<string>();
   const kept: string[] = [];
   for (const s of sentences) {

@@ -87,7 +87,8 @@ function makeService(opts: {
   const anthropic: any = {
     respond: jest.fn(async (fullSystem: string) => {
       capturedSystemPrompts.push(fullSystem);
-      return 'AI_REPLY';
+      /* Changed in the Halden round 3, group 12 review: the stand-in reply asks something. One that asks nothing is no longer sent as it is (the model is asked again, and then the check-in closes), which this spec, about the prompt, is not about. */
+      return 'What happened next?';
     }),
   };
 

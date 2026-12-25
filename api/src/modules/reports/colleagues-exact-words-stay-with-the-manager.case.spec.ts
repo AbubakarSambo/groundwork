@@ -1,5 +1,6 @@
 import { isEvaluationCheckIn, theSubjectOfAnEvaluationCheckIn, viewerIsTheSubjectOfAnEvaluationCheckIn } from './is-this-an-evaluation-check-in';
 import { whatEachPersonSaidForTheSubject, whoOwnsWhatForTheSubject, divergenceForTheSubject, withoutColleaguesQuotesForTheSubject, deeplyWithoutColleaguesQuotesForTheSubject } from './colleagues-exact-words-stay-with-the-manager';
+/* Changed 6 December (second review of round 8): in place of a side's words the person reads what is there as a plain fact, with no note on why their words are not (no privacy notes on a screen). */
 
 /**
  * PART 3, HAFSAH'S RULING, 30 SEPTEMBER 2026: in an evaluation check-in, the person being reviewed
@@ -126,7 +127,7 @@ describe('whatEachPersonSaidForTheSubject: colleagues\' lines are taken out; the
     expect(out[0]).toEqual(rows[0]);
     expect(out[1].lines).toEqual([]);
     expect(out[1]).not.toHaveProperty('lineMarks');
-    expect(out[1].saying).toContain('not shown to you here');
+    expect(out[1].saying).toBe('What was found is below.');
     expect(JSON.stringify(out)).not.toContain('escalations');
   });
 
@@ -168,14 +169,14 @@ describe('divergenceForTheSubject: a colleague\'s account of where they stand lo
     }];
     const out = divergenceForTheSubject(items, ['Ade Bello']);
     expect(out[0].positions[0].view).toBe('Says the deadline is still Friday.');
-    expect(out[0].positions[1].view).toContain('not shown to you here');
+    expect(out[0].positions[1].view).toBe('What was found is below.');
     expect(JSON.stringify(out)).not.toContain('Monday');
   });
 
   it('with no name given to match against, still leaves nothing unstripped as "theirs" by accident', () => {
     const items = [{ topic: 't', positions: [{ who: 'A colleague', view: 'Says something specific.' }] }];
     const out = divergenceForTheSubject(items);
-    expect(out[0].positions[0].view).toContain('not shown to you here');
+    expect(out[0].positions[0].view).toBe('What was found is below.');
   });
 });
 

@@ -31,8 +31,10 @@ describe('Contradictions, as each person reads them', () => {
     expect((await boardAs({ ...WITH_ONE, peersVisibleToEachOther: false }, ...FEMI)).contradictions).toBeUndefined();
   });
 
-  it('an admin who only reads an ordinary check-in reads what the lead reads', async () => {
-    expect(says(await boardAs(WITH_ONE, ...JUMA))).toEqual([AS_THE_LEAD_READS_IT]);
+  /* Changed 6 December (second review, group D item 1): Hafsah's decision of 22 November, an admin outside the check-in reads the same
+     contradiction in Groundwork's own words, without the words Kwame said his commitment in. */
+  it('an admin outside an ordinary check-in reads the same contradiction, without Kwame\'s words', async () => {
+    expect(says(await boardAs(WITH_ONE, ...JUMA))).toEqual(["Kwame Mensah's commitment was marked done in check-in 1, and in check-in 2 Kwame Mensah said it again as something still to do."]);
   });
 
   it('on an evaluation check-in, the admin who set it up reads it, a colleague does not, and an admin with no access reads nothing', async () => {

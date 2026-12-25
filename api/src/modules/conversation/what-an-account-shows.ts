@@ -1,3 +1,4 @@
+import { theSentencesOf } from '../../common/sentences';
 import { createHash } from 'crypto';
 import { situationInWords } from './setup-already-asked-this';
 
@@ -88,7 +89,7 @@ const liftedRunIn = (sentence: string, theirTurns: string[]): string | null => {
  * told rather than left with a gap that looks like the whole.
  */
 export function withoutTheirWords(text: string, theirTurns: string[]): { text: string; withheld: number } {
-  const sentences = text.match(/[^.!?]+[.!?]+["”’]?|[^.!?]+$/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
+  const sentences = theSentencesOf(text);
   const kept: string[] = [];
   let withheld = 0;
   for (const s of sentences) {

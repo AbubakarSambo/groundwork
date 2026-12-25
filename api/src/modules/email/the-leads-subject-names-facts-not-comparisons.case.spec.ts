@@ -14,10 +14,11 @@ const week = (over: Partial<AWeekInOneCheckIn> = {}): AWeekInOneCheckIn => ({
 const COMPARISON = /ahead|behind|best|worst|strong|weak|carrying|struggl|falling|slow|more than|less than|better|worse|rank/i;
 
 describe('the subject Wairimu reads', () => {
-  it('names a person when one person closed all of them, and when all the handoffs wait on one person, and says the same in the body', () => {
+  it('names a person when one person closed all of them, and when all the handoffs wait on one person, and the body does not count them again', () => {
     const l = theLeadsLetter([week()])!;
     expect(l.subject).toBe('Four things people said they would do were done, all by Abigail; people are still waiting on James for two things');
-    expect(l.lines.join(' ')).toContain('Four things people said they would do were done, all by Abigail. People are still waiting on James for two things.');
+    /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+    expect(l.lines.join(' ')).not.toMatch(/things people said they would do were done|still waiting on James for two things/);
     expect(l.subject + l.lines.join(' ')).not.toMatch(COMPARISON);
     expect(l.subject + l.lines.join(' ')).not.toMatch(/commitment/);
   });

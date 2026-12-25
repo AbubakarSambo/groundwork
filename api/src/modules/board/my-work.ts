@@ -5,7 +5,6 @@ import { theirWordsAsSaid, theWordsAlone, mayBeQuoted } from '../conversation/th
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { aWaitSomebodyElseChases } from './a-wait-somebody-else-chases';
 import { notABlockerTheyRaised } from './not-a-blocker-they-raised';
-import { whatTheyTriedFirst } from './what-they-tried-first';
 import { saidWhatTheyTried } from '../grounds/a-wait-is-the-speakers-account';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { theReferencesTemplateFor } from '../grounds/the-references-template';
@@ -113,7 +112,7 @@ export interface MyWorkServed {
   performing: { note: string; behaviours: ABehaviourRead[]; libraryNote: string };
   coaching: { better: ACoachingLine[]; keep: string[]; betterEmpty: string; keepEmpty: string };
   checkIns: { due: number; done: number; onTime: number; specific: number; heading: string; emptySays: string | null };
-  reports: { heading: string; items: { checkInId: string; when: string; line: string }[]; emptySays: string; private?: string } ;
+  reports: { heading: string; items: { checkInId: string; when: string; line: string }[]; emptySays: string; private?: boolean } ;
   items: {
     heading: string;
     note: string;
@@ -213,8 +212,6 @@ export interface TheRecordForOnePerson {
   timeZone: string;
   /** The check-in opens a session each working day, on these days (cadence DAILY). */
   daily?: { workingDays?: number[] | null } | null;
-  /** Their own words in their check-ins, to date what they said they tried (what-they-tried-first.ts). */
-  theirTurns?: { content: string; at: Date | string }[];
   /** Everybody's names in this check-in, to tell a wait on people here. */
   namesHere?: string[][];
   /** The person whose page it is runs the check-in. */
@@ -336,9 +333,8 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
   /* Not a blocker of theirs to have tried on: a wait a colleague here is chasing or has promised (a-wait-somebody-else-chases). */
   /* Nor a customer's own budget or approval, asking for a view, or waiting for a check-in (final check, item 2). */
   const raised = dedupeDependencies(r.raised.filter((d) => d.onParticipantId !== r.person.participantId && !aWaitSomebodyElseChases(String((d as any).what ?? ''), r.othersChase ?? []) && !notABlockerTheyRaised(d as any, { sales: words.sales, namesHere: r.namesHere, theLeadOnHerTeam: r.personRunsIt })) as any[]) as AHandoffRow[];
-  /* What they said they tried first: Peter's "I haven't done anything about that yet" was counted as something tried (Drop Access, second night run);
-     and something tried after it was raised was not tried first, read as their record reads it (what-they-tried-first.ts, final check items 6 and 18). */
-  const tried = raised.filter((d) => whatTheyTriedFirst(d as any, r.raised as any, r.theirTurns ?? [], r.timeZone).first);
+  /* What they said they tried: Peter's "I haven't done anything about that yet" is not something tried (Drop Access, second night run). */
+  const tried = raised.filter((d) => saidWhatTheyTried(d.triedSaid));
   const cleared = raised.filter((d) => d.status === 'CLEARED');
   const creditors = [...new Set(r.credits.map((c) => c.fromName ?? 'A colleague'))];
   const creditCheckIns = new Set(r.credits.map((c, i) => c.checkInId ?? `credit-${i}`)).size;
@@ -381,15 +377,19 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
         return read(b.key, strong ? 'Strength' : 'Needs work', happened, `${Your} ${words.itemsWord} today`);
       }
       case 'handling-blockers': {
-        if (raised.length < 2) return read(b.key, 'Not enough yet', '', null);
-        const strong = tried.length / raised.length >= 0.5;
+        /*
+         * A STRENGTH WHERE THEY SAID WHAT THEY TRIED, NEVER "NEEDS WORK" FOR SAYING NOTHING (Msingi round 8, R8-6). Imani, waiting on a
+         * colleague's count file, read that she raised blockers without trying anything. Layer 2, the one owner of what is said about how a
+         * person works, counts what they said they had tried as ownership and never counts silence against them; this reads it the same way.
+         */
+        if (raised.length < 2 || tried.length / raised.length < 0.5) return read(b.key, 'Not enough yet', '', null);
         const days = raised.map((d) => new Date(d.createdAt).getTime()).sort((a, b2) => a - b2);
         const from = aDay(new Date(days[0]), r.timeZone);
         const to = aDay(new Date(days[days.length - 1]), r.timeZone);
         const sameMonth = from.split(' ')[1] === to.split(' ')[1];
         const span = from === to ? `raised on ${from}` : `raised between ${sameMonth ? from.split(' ')[0] : from} and ${to}`;
-        const happened = `${You} raised ${plural(raised.length, 'blocker')} and said what ${self ? 'you' : first} had tried first on ${tried.length} of them.${cleared.length ? ` ${cleared.length} of them ${cleared.length === 1 ? 'is' : 'are'} cleared now.` : ''}`;
-        return read(b.key, strong ? 'Strength' : 'Needs work', happened, `${plural(raised.length, 'blocker')} ${span}`);
+        const happened = `${You} raised ${plural(raised.length, 'blocker')} and said what ${self ? 'you' : first} had tried on ${tried.length === raised.length ? 'all of them' : `${tried.length} of them`}.${cleared.length ? ` ${cleared.length} of them ${cleared.length === 1 ? 'is' : 'are'} cleared now.` : ''}`;
+        return read(b.key, 'Strength', happened, `${plural(raised.length, 'blocker')} ${span}`);
       }
       case 'working-on-the-right-things': {
         if (quietButChased.length) {
@@ -551,7 +551,8 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
         heading: `${first}’s reports`,
         items: [],
         emptySays: '',
-        private: `${first}’s own reports are ${first}’s alone, so they are not shown here.`,
+        /* A person's own reports are theirs: the panel is not drawn for anybody else, and nothing says why (no privacy notes on a screen). */
+        private: true,
       };
 
   /* ------------------------------------------------------------------ their items */
@@ -869,8 +870,6 @@ export async function readMyWork(
     now,
     timeZone,
     daily: String((ground as any).cadence ?? '').toUpperCase() === 'DAILY' ? { workingDays: (ground as any).workingDays ?? null } : null,
-    theirTurns: ((await (prisma.conversationTurn?.findMany?.({ where: { checkIn: { groundId: ground.id, participantId: pid }, role: 'PERSON' }, select: { content: true, createdAt: true }, orderBy: { createdAt: 'asc' } })?.catch?.(() => []) ?? [])) as any[] ?? [])
-      .map((x: any) => ({ content: String(x.content ?? ''), at: x.createdAt })),
     namesHere: participants.map((p: any) => [p.user?.firstName ?? '', p.user?.lastName ?? ''].filter(Boolean)),
     personRunsIt: !!person.userId && person.userId === ground.initiatorId,
   };

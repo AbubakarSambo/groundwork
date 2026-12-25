@@ -267,19 +267,39 @@ export function theBillAfter(onFile: ABillOnFile | null, kept: ABillKept, type: 
   return { stage: moved, fields, dueAt: due ? new Date(`${due}T00:00:00.000Z`) : null };
 }
 
-/** The check-in's collections type, where it is a "Collect what's owed" check-in and Release 2 is on for its organisation. */
-export async function theCollectionsTypeFor(prisma: any, groundId: string): Promise<{ type: ACollectionsType; billWord: string } | null> {
+/**
+ * AN OFFICE'S OPEN ITEMS ON THE COLLECTIONS BOARD (Hafsah, 27 November 2026). The `WorkItem.kind` of one item, written by the kind of
+ * work's own reading (the board listener's readTheRecordsFrom, with the-kind-of-work's AN_OFFICES_OPEN_ITEM), and the switchboard type
+ * whose board the collections board draws in the words of an item (an-offices-open-items.ts).
+ */
+export const OFFICE_ITEM = 'office item';
+export const OFFICE_ITEMS = 'office items' as const;
+export type ACollectionsBoardType = ACollectionsType | typeof OFFICE_ITEMS;
+
+/**
+ * WHICH COLLECTIONS BOARD A CHECK-IN HAS: the one reading of its type, for the board and for every money reader below. The two money
+ * types belong to a "Collect what's owed" check-in only; an office's open items is drawn in any situation, as its switchboard row says.
+ */
+export async function theCollectionsBoardTypeFor(prisma: any, groundId: string): Promise<{ type: typeof OFFICE_ITEMS; billWord: string } | { type: ACollectionsType; billWord: string } | null> {
   const g = await Promise.resolve(prisma?.ground?.findUnique?.({
     where: { id: groundId },
     select: { organizationId: true, scenario: true, label: true, brief: true, kindOfWork: true, kindOfWorkSetBy: true, checkInType: true, checkInTypeConfirmedAt: true },
   })).catch(() => null) as any;
-  if (!g || g.scenario !== 'COLLECTIONS') return null;
+  if (!g) return null;
   if (!(await theRelease2CollectionsIsOn(prisma, g.organizationId))) return null;
+  if (theTypeOnRecord(g).type === OFFICE_ITEMS) return { type: OFFICE_ITEMS, billWord: 'item' };
+  if (g.scenario !== 'COLLECTIONS') return null;
   const org = await Promise.resolve(prisma?.organization?.findUnique?.({ where: { id: g.organizationId }, select: { billWord: true } })).catch(() => null) as any;
   /* The type the lead confirmed or the check-in's kind of work holds; where neither, the one read from her words and the organisation (never stored). */
   const t = theTypeOnRecord(g).type ?? theTypeToOffer(g, { billWord: org?.billWord ?? null }).type;
   if (t !== 'invoices or fee notes' && t !== 'loans') return null;
   return { type: t, billWord: theWordForTheBill(org) };
+}
+
+/** The check-in's money type, where it is a "Collect what's owed" check-in: the bills and loans readers (the record writer, the morning, the reports) read only these. */
+export async function theCollectionsTypeFor(prisma: any, groundId: string): Promise<{ type: ACollectionsType; billWord: string } | null> {
+  const it = await theCollectionsBoardTypeFor(prisma, groundId);
+  return it && it.type !== OFFICE_ITEMS ? { type: it.type, billWord: it.billWord } : null;
 }
 
 /**
@@ -328,7 +348,7 @@ export async function fileTheBillsSaid(
       schema,
     );
     const kept = onlyBillsTheLinesSay(it.type, answer?.records ?? [], lines, people);
-    const proven = new Set(((await Promise.resolve(prisma.itemEvidence?.findMany?.({ where: { groundId: e.groundId, readAs: 'A payment', workItemId: { not: null } }, select: { workItemId: true } })).catch(() => [])) ?? []).map((x: any) => x.workItemId));
+    const proven = new Set(((await Promise.resolve(prisma.itemEvidence?.findMany?.({ where: { groundId: e.groundId, countsAs: 'A payment', workItemId: { not: null } }, select: { workItemId: true } })).catch(() => [])) ?? []).map((x: any) => x.workItemId));
     const at = new Map(lines.map((l) => [l.id, l.createdAt]));
     let written = 0;
     for (const k of kept) {

@@ -15,6 +15,8 @@ const CONVO = strip(readFileSync(join(__dirname, '..', 'conversation', 'conversa
 describe('what a document holds', () => {
   const held = {
     fileName: 'Sales team Q3 2026.xlsx',
+    /* Named by what it is, who sent it and the day (Halden round 3, group 8, R20): the stored file name is for downloading only. */
+    called: 'Q3 sales target sheet', sentBy: { participantId: 'p-lead', name: 'Ebele Dagogo Tamuno' }, sentOn: '2026-09-22T09:00:00Z',
     whatItIs: 'A quarterly sales target sheet, by rep.',
     forOnePerson: [
       { who: 'Dayo Adebayo', what: 'Q3 sales', target: 45_000_000, by: null },
@@ -36,13 +38,15 @@ describe('what a document holds', () => {
      * quarterly sales target sheet, by rep."). `aSentence` now turns a phrase with no verb of its own
      * into a full sentence in the product's voice - see what-a-document-holds.ts.
      */
-    expect(said.startsWith('Here is what I took from Sales team Q3 2026.xlsx. It looks like a quarterly sales target sheet, by rep.')).toBe(true);
+    expect(said.startsWith("Here is what I took from Ebele's Q3 sales target sheet, 22 September. It looks like a quarterly sales target sheet, by rep.")).toBe(true);
+    expect(said).not.toContain('Sales team Q3 2026.xlsx');
     expect(said).toContain('For everyone in this check-in, the target for Team sales is 153m.');
     /* Changed (B-014): the limit's name opens the sentence, so its capital is never mid-sentence. */
     expect(said).toContain('Credit ceiling must stay at or under 35 for everyone in this check-in.');
     expect(said).toContain("Dayo Adebayo's target for Q3 sales is 45m.");
     expect(said).toContain("Chika Nwosu's target for new dealers signed is 12 by end of Q3.");
-    expect(said).toContain('The date it sets for Quarter ends is 30 September.');
+    /* Its dates are no longer read back one by one (Halden round 3, group 8, R5, R31): only what a yes will write is said. */
+    expect(said).not.toMatch(/The date it sets for|30 September/);
     expect(said).toContain('One name in it, Musa Bello, is not on this check-in. Add them, and their numbers will go on too.');
   });
 
@@ -54,9 +58,10 @@ describe('what a document holds', () => {
     expect(said).toContain('2 names in it are not on this check-in. They are Musa Bello and Ada Obi.');
   });
 
-  it('asks whether that is right in the chat, and states it on a page', () => {
-    expect(theContextWeHave(held, { asking: true })!.trimEnd().endsWith('Is that right?')).toBe(true);
+  /* CHANGED IN HALDEN ROUND 3, GROUP 8 (R5, R31): "Is that right?" as a fixed closer went. The chat's file reply is the model's own sentences, with one question only where one is needed. */
+  it('never closes with a fixed "Is that right?", in the chat or on a page', () => {
     expect(theContextWeHave(held)).not.toContain('Is that right?');
+    expect(theContextWeHave(held, { willNoteIt: { visibility: 'OPEN' } })).not.toContain('Is that right?');
   });
 
   it('turns whatItIs into a full sentence, never the model\'s fragment on its own (the fragment fault, 30 Sep 2026)', () => {
@@ -118,11 +123,10 @@ describe('what a document holds', () => {
     /* Now with who is reading, so a person's own number reads "Your target" (request 92, point 7). */
     expect(DOCS).toContain('theContextWeHave: doc.holds ? theContextWeHave(doc.holds as any, { reader: { participantId: viewerParticipantId } }) : null');
     expect(DOCS.match(/holds: true/g)!.length).toBeGreaterThanOrEqual(3);
-    /* The chat, once: stamped as the words go out. */
+    /* The chat, once: stamped as the file's own reply goes out. */
     expect(CONVO).toContain('data: { holdsSaidAt: new Date() }');
-    expect(CONVO).toContain('holdsSaidAt: null');
-    /* In front of the opener, in front of an ordinary reply, and in front of the stream. */
-    expect(CONVO.match(/theContextNotYetSaid\(/g)!.length).toBeGreaterThanOrEqual(4);
+    /* CHANGED IN HALDEN ROUND 3, GROUP 8 (R21, R38): never carried in front of the opener, an ordinary reply or the stream any more; said in the file's own reply. */
+    expect(CONVO).not.toContain('theContextNotYetSaid(');
   });
 });
 
@@ -168,13 +172,14 @@ describe('who a name in a document is', () => {
 /** "Add them and their numbers go on too" - a promise nothing kept until the retry existed. */
 describe('the numbers waiting for a name to arrive', () => {
   it('are retried against the roster as it now is, and only by the lead', () => {
-    const fn = CONVO.slice(CONVO.indexOf('private async whatTheNewPeopleClaim('), CONVO.indexOf('private async theContextNotYetSaid('));
+    const fn = CONVO.slice(CONVO.indexOf('private async whatTheNewPeopleClaim('), CONVO.indexOf('private async theNumbersThatFoundTheirPerson('));
     expect(fn).toContain('if (!isLead) return null;');
     expect(fn).toContain('whoThisNameIs(name, people as any)');
     expect(fn).toContain('await this.putOwnedTargetsOnTheRecord(');
     /* A name that lands comes off the list, so it is not offered twice. */
     expect(fn).toContain('data: { holds: { ...holds, unmatched: stillWaiting } as any }');
-    expect(CONVO).toContain('const nowMatched = await this.whatTheNewPeopleClaim(');
+    expect(CONVO).toContain('return await this.whatTheNewPeopleClaim(checkIn.groundId, checkIn.participantId, isLead);');
+    expect(CONVO).toContain('const nowMatched = await this.theNumbersThatFoundTheirPerson(checkIn);');
   });
 });
 

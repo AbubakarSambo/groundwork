@@ -63,8 +63,10 @@ describe('Grace\'s morning summary', () => {
     const found = await whatIsOutstandingFor(aPrisma(), { userId: 'u-grace', organizationId: 'org', grounds: [SALES] }, { boards: {}, release: null }, NOW);
     const all = [...found.needsYou, ...found.overdueOnYourTeam, ...found.risks].map((t) => t.text).join('\n');
     expect(all).not.toMatch(/Ali|Kasarani/);
-    expect(all).toMatch(/waiting on Joseph for the sample units/);
-    expect(all).toMatch(/Kevin has been waiting on Jane for the deposit before anything is delivered/);
+    /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): the team's own waits were said as risks by a fixed rule (Mercy's account of a
+       wait on Joseph, Kevin's long wait on Jane). A wait is not a risk now: what is at risk is the risk writer's, from the one store. */
+    expect(found.risks.filter((t) => t.about?.kind === 'wait')).toEqual([]);
+    expect(all).not.toMatch(/waiting on Joseph for the sample units|waiting on Jane for the deposit/);
   });
 
   it('fills the same template, with only its words changed', async () => {
@@ -75,7 +77,8 @@ describe('Grace\'s morning summary', () => {
     /* Mercy's wait on Joseph is her account until Joseph's own promise confirms it (decision 137), so it reads as a risk here. */
     /* Changed 18 October (Drop Access run 1, item 18): a message no longer carries "Not backed: ... could have messaged ..." (clipped, judging, and untrue in the run); it says what was tried, in full with its day, or nothing. */
     /* Changed 22 November 2026 (release test, bug 34, commit 2b308fa48): this summary speaks with the morning's approved labels (Hafsah, 21 October: "Needs you today:", "Closing:", "Your team:"), the same as the direct morning, so the lead reads one shape every morning. A risk is said under "Your team:" with what is overdue, never with a label of its own. */
-    expect(t.params[1]).toBe('Your team: Mercy says the work is waiting on Joseph for the sample units. Kevin has been waiting on Jane for the deposit before anything is delivered since Wednesday 14 October.');
+    /* Changed 1 December 2026 (Halden round 3, group 11): with the waits no longer risks, nothing in Grace's record needs her this morning. */
+    expect(t.params[1]).toBe('');
     expect(TEMPLATES['lead-summary'].name).toBe('lead_daily_summary');
     expect(TEMPLATES['lead-summary'].body).toBe("Good morning {{1}}. Here is today's summary of your check-ins. {{2}} You can open your board for the full picture here {{3}} If you would rather not hear from us here again today, reply \"not now\".");
   });

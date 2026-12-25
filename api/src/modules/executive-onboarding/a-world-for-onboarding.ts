@@ -72,7 +72,7 @@ export function aWorldForOnboarding(now: Date = new Date('2026-11-10T09:00:00Z')
 
 export const ADMIN = 'u-grace';
 export const addEbele = (w: ReturnType<typeof aWorldForOnboarding>, over: Record<string, unknown> = {}) => ({
-  organizationId: ORG, byUserId: ADMIN, firstName: 'Ebele', lastName: 'Wali Abdulrahman', email: 'ebeledagogo@example.com', whatsappNumber: '+2348031112222',
+  organizationId: ORG, byUserId: ADMIN, firstName: 'Ebele', lastName: 'Dagogo Tamuno', email: 'ebeledagogo@example.com', whatsappNumber: '+2348031112222',
   officeName: 'Abuja office', brief: 'Bring together the Abuja office’s work, government engagements, outstanding commitments and the year-end report.',
   permissions: { dataHandling: true, teamOutreach: true, confidentialInformation: true, messaging: true }, now: w.now, ...over,
 });

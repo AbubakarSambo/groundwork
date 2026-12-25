@@ -11,11 +11,13 @@ import {
   type AboutAPerson, type AnAssessmentOf,
 } from './build-the-files';
 import { checkTheFile, fingerprintOf, theDay, type AFileToWrite, type AMemoryFile } from './the-memory-format';
+import { buildTheHistoryFile, HISTORY_KEY_PREFIX, type AHistoryDocument } from './the-organisations-history';
+import { afterTheHistoryChanged } from '../board/the-risk-writer';
 
 /**
  * THE ONE WRITER OF MEMORY FILES (docs/groundwork-memory-system.md, steps 2, sections 3, 6 and 8).
  *
- * WHAT IT DOES. Reads the assessments and the record, builds each file from scratch (never from the file's own previous version, because a
+ * WHAT IT DOES. Reads the assessments, the record and the documents kept as the organisation's history (history.md, Halden round 3, group 9), builds each file from scratch (never from the file's own previous version, because a
  * summary of a summary drifts), and writes a new version only when what it was built from has changed. Every version is kept.
  *
  * THE RULES IT KEEPS, in one place:
@@ -58,11 +60,20 @@ export class MemoryWriter {
     await this.rebuildGround(g.organizationId, e.groundId).catch((err: Error) => this.logger.warn(`Memory rebuild for a check-in failed: ${err.message}`));
   }
 
+  @OnEvent(GroundworkEvents.HISTORY_KEPT)
+  async onHistoryKept(e: { organizationId?: string }) {
+    if (!e?.organizationId) return;
+    await this.rebuildTheHistory(e.organizationId).catch((err: Error) => this.logger.warn(`Memory rebuild of the history failed: ${err.message}`));
+    /* The risk writer reads the history's lessons: once history.md is written, it reads each check-in again (Halden round 3, group 11). */
+    await afterTheHistoryChanged(this.prisma, e.organizationId).catch(() => undefined);
+  }
+
   /** Everything for one organisation, from scratch. The weekly job calls this. */
   async rebuildOrganisation(organizationId: string, now = new Date()): Promise<Record<TheOutcome, number>> {
     const tally: Record<TheOutcome, number> = { written: 0, unchanged: 0, refused: 0 };
     const add = (o: TheOutcome[]) => o.forEach((x) => { tally[x] += 1; });
     add(await this.rebuildTheOrganisationFile(organizationId, now));
+    add(await this.rebuildTheHistory(organizationId, now));
     const grounds: { id: string }[] = await (this.prisma as any).ground.findMany({ where: { organizationId, closedAt: null }, select: { id: true } });
     for (const g of grounds) add(await this.rebuildGround(organizationId, g.id, now));
     return tally;
@@ -98,6 +109,25 @@ export class MemoryWriter {
       }), now, 'The project was read again.'));
     }
     return out;
+  }
+
+  /**
+   * THE ORGANISATION'S HISTORY (the-organisations-history.ts): history.md, from the documents kept as history and nothing else, so nothing
+   * dated before the first check-in is lost. Who reads each line is the document's: who sent it, the leads and the admins, or everyone once it
+   * is on the Desk.
+   */
+  async rebuildTheHistory(organizationId: string, now = new Date()): Promise<TheOutcome[]> {
+    const p = this.prisma as any;
+    const [organization, rows] = await Promise.all([
+      p.organization.findUnique({ where: { id: organizationId }, select: { id: true, name: true } }),
+      Promise.resolve(p.deskDocument?.findMany?.({
+        where: { organizationId, key: { startsWith: HISTORY_KEY_PREFIX } },
+        select: { id: true, title: true, summary: true, periodSaid: true, periodFrom: true, periodTo: true, history: true, forEveryone: true, addedByUserId: true, createdAt: true },
+      })).then((r: any) => r ?? []).catch(() => []),
+    ]);
+    if (!organization) return [];
+    const file = buildTheHistoryFile(rows as AHistoryDocument[], organization.name ?? 'the organisation', now);
+    return file ? [await this.write(organizationId, file, now, 'A document about the past was kept.')] : [];
   }
 
   /** A team's book and the book of everyone on it. */

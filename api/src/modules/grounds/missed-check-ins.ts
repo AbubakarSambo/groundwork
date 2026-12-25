@@ -9,7 +9,8 @@ import { A_GROUND_NO_MESSAGE_IS_ABOUT } from './a-ground-that-has-ended';
 import { theConfirmedWaits } from './a-wait-is-the-speakers-account';
 import { whoHasNotJoinedYet } from './invited-not-joined-yet';
 import { isNotLetInYet } from './who-an-admin-did-not-let-in';
-import { aQuietSessionOnADayTheyCheckedIn } from '../board/a-day-they-checked-in';
+import { aQuietSessionOnADayTheyCheckedIn, theyAnsweredIn } from '../board/a-day-they-checked-in';
+import { withWhatTheySent, whatEachPersonSent } from '../board/did-they-say-anything';
 import { THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theSessionClock } from '../board/one-count-for-the-sessions';
 import { whenTheseOrganisationsPaused, thePausesThatAreOver } from '../billing/the-trial-grace';
@@ -48,6 +49,8 @@ export interface ASessionOfTheirs {
   closedReason?: string | null;
   /** Their first turn, if any (a clock close with a turn of theirs was not silent). */
   turns?: unknown[] | null;
+  /** The first thing they sent to the check-in in this session's window, where it holds no turn of theirs (board/did-they-say-anything.ts). */
+  sentInItsWindowAt?: Date | null;
   availableFrom?: Date | string | null;
   createdAt?: Date | string | null;
   completedAt?: Date | string | null;
@@ -84,11 +87,18 @@ const opensDaily = (p: { ground?: { cadence?: string | null } | null }) => Strin
  * closed only when it is finished. A decline is an answer (an-answer-includes-a-refusal.ts).
  */
 function whatBecameOf(s: ASessionOfTheirs, theClocksSession: number): 'answered' | 'missed' | 'open' {
-  const said = Array.isArray(s.turns) && s.turns.length > 0;
-  if (s.closedReason === CLOSED_BY_THE_CLOCK) return said ? 'answered' : 'missed';
-  if (s.status === CheckInStatus.COMPLETED || s.status === CheckInStatus.DECLINED) return 'answered';
+  /* Answered by the one owner (board/a-day-they-checked-in.ts), which also reads what they sent in its window (board/did-they-say-anything.ts). */
+  if (theyAnsweredIn(asItHappened(s))) return 'answered';
+  if (s.closedReason === CLOSED_BY_THE_CLOCK) return 'missed';
   return s.sessionNumber < theClocksSession ? 'missed' : 'open';
 }
+
+/** A session as the one owner of "answered" reads it: how many turns of theirs it holds, and the first. */
+const asItHappened = (s: ASessionOfTheirs) => {
+  const said = Array.isArray(s.turns) ? s.turns : null;
+  const first = said && said.length ? (said[0] as any)?.createdAt ?? null : null;
+  return { ...s, status: String(s.status), answers: said ? said.length : null, firstAnsweredAt: first, closedReason: s.closedReason ?? null } as any;
+};
 
 /** The session the one clock is at, for these rows alone, when the check-in's own clock is not given (theSessionClock). */
 const theClockOf = (rows: ASessionOfTheirs[], now: Date) =>
@@ -109,11 +119,6 @@ export function theirClosedSessions(rows: ASessionOfTheirs[], leave: Stretch[] =
    * one of six". On a check-in that opens each working day, a session closed with nothing from them, on a day they answered another, is
    * left out: that day they checked in.
    */
-  const asItHappened = (s: ASessionOfTheirs) => {
-    const said = Array.isArray(s.turns) ? s.turns : null;
-    const first = said && said.length ? (said[0] as any)?.createdAt ?? null : null;
-    return { ...s, answers: said ? said.length : null, firstAnsweredAt: first, closedReason: s.closedReason ?? null } as any;
-  };
   const theirs = sessions.map(asItHappened);
   sessions.forEach((s, i) => {
     const next = sessions.slice(i + 1).find((n) => n.sessionNumber > s.sessionNumber);
@@ -230,8 +235,10 @@ export async function whoHasMissedCheckIns(prisma: any, groundIds: string[], now
   const pausedSince = await whenTheseOrganisationsPaused(prisma, theirs.map((p) => p.ground?.organizationId), now);
   const pausesOver = await thePausesThatAreOver(prisma, theirs.map((p) => p.ground?.organizationId));
   const out: SomebodyWhoMissed[] = [];
+  /* What each of them sent to the check-in, so a session they sent something in the window of is no miss (board/did-they-say-anything.ts). */
+  const sent = await whatEachPersonSent(prisma, [...new Set(theirs.map((p) => p.groundId as string))]).catch(() => new Map<string, Date[]>());
   for (const p of theirs) {
-    const closed = theirClosedSessions(p.checkIns ?? [], leave.get(p.id) ?? [], now, { opensDaily: opensDaily(p), theClocksSession: clocks.get(p.groundId), pausedFrom: pausedSince.get(p.ground?.organizationId) ?? null, pausesOver: pausesOver.get(p.ground?.organizationId) ?? null, joinedAt: p.joinedAt ?? null, checkInBeganAt: began.get(p.groundId) ?? null });
+    const closed = theirClosedSessions(withWhatTheySent(p.checkIns ?? [], sent.get(p.id) ?? [], now), leave.get(p.id) ?? [], now, { opensDaily: opensDaily(p), theClocksSession: clocks.get(p.groundId), pausedFrom: pausedSince.get(p.ground?.organizationId) ?? null, pausesOver: pausesOver.get(p.ground?.organizationId) ?? null, joinedAt: p.joinedAt ?? null, checkInBeganAt: began.get(p.groundId) ?? null });
     const stand = whereTheyStand(closed);
     if (stand.stage === 0) continue;
     const latest = [...(p.checkIns ?? [])].filter((c: any) => !c.isSetup).sort((a: any, b: any) => b.sessionNumber - a.sessionNumber);
@@ -292,8 +299,9 @@ export async function whoMissedTheCheckInsJustBefore(prisma: any, groundId: stri
   const began = whenEachBegan(people ?? []);
   const pausedSince = await whenTheseOrganisationsPaused(prisma, theirs.map((p) => p.ground?.organizationId), now);
   const pausesOver = await thePausesThatAreOver(prisma, theirs.map((p) => p.ground?.organizationId));
+  const sent = await whatEachPersonSent(prisma, [groundId]).catch(() => new Map<string, Date[]>());
   for (const p of theirs) {
-    const run = theMissesJustBefore(p.checkIns ?? [], leave.get(p.id) ?? [], now, { opensDaily: opensDaily(p), theClocksSession: clocks.get(groundId), pausedFrom: pausedSince.get(p.ground?.organizationId) ?? null, pausesOver: pausesOver.get(p.ground?.organizationId) ?? null, joinedAt: p.joinedAt ?? null, checkInBeganAt: began.get(groundId) ?? null });
+    const run = theMissesJustBefore(withWhatTheySent(p.checkIns ?? [], sent.get(p.id) ?? [], now), leave.get(p.id) ?? [], now, { opensDaily: opensDaily(p), theClocksSession: clocks.get(groundId), pausedFrom: pausedSince.get(p.ground?.organizationId) ?? null, pausesOver: pausesOver.get(p.ground?.organizationId) ?? null, joinedAt: p.joinedAt ?? null, checkInBeganAt: began.get(groundId) ?? null });
     if (run.length) out.set(p.id, run);
   }
   return out;
@@ -436,7 +444,7 @@ export async function whatThePersonIsToldAboutMissing(prisma: any, userId: strin
   if (!mine.length) return [];
   /*
    * NOT WHILE THEY ARE AWAY (fix plan, pattern 4; quarter test, Mercy, 13 November). Today said "You've missed your last three check-ins"
-   * on a day of her approved leave, above "You are on leave until Friday 13 November, so this round does not wait for you". On leave, a
+   * on a day of her approved leave, above "You are on leave until Friday 13 November, so this check-in does not wait for you". On leave, a
    * person is not told about missing; they are told when they are back, if the misses still stand.
    */
   if (fallsInLeave(now, await theirApprovedLeave(prisma, userId, organizationId).catch(() => []))) return [];

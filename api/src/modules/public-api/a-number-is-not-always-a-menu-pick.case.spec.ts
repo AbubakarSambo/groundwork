@@ -35,9 +35,20 @@ describe('the words that are not answers', () => {
 describe('which organisation', () => {
   const orgs = [{ id: 'a', name: 'Acme' }, { id: 'b', name: 'Bolt' }];
   it('is asked as a numbered list and answered by number', () => {
-    expect(whichOrganisationAsText(orgs)).toContain('1. Acme\n2. Bolt');
+    expect(whichOrganisationAsText(orgs)).toContain('1. Acme.\n2. Bolt.');
     expect(pickedOrganisation('2', orgs)?.id).toBe('b');
     expect(pickedOrganisation('3', orgs)).toBeNull();
     expect(pickedOrganisation('Acme', orgs)).toBeNull();
+  });
+
+  it('tells two of the same name apart by when you joined, how many people, and what is open for you there (Ebele, 10 December 2026)', () => {
+    expect(whichOrganisationAsText([
+      { id: 'a', name: 'Halden', joinedOn: '3 November 2026', people: 14, open: ['County expansion and Agent activation'] },
+      { id: 'b', name: 'Halden', joinedOn: '9 December 2026', people: 1, open: [] },
+    ])).toBe([
+      'Your number is in two organisations on Groundwork. Which one is this message for? Reply with its number.',
+      '1. Halden, which you joined on 3 November 2026. It has 14 people, and your check-in for County expansion and Agent activation is open there.',
+      '2. Halden, which you joined on 9 December 2026. It has 1 person, and nothing is open for you there right now.',
+    ].join('\n'));
   });
 });

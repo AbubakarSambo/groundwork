@@ -1,0 +1,645 @@
+{
+  "about": "Recording cases. Invented conversations with known content. The product's own assessment reads each one, and what it records is compared with what was said. Every case is invented: nothing here is from a real person.",
+  "people": {
+    "lead": "Bisi Adeyemi",
+    "speaker": "Achieng Otieno"
+  },
+  "cases": [
+    {
+      "id": "p-two-plain",
+      "name": "two plain promises with days",
+      "turns": [
+        [
+          "What happened with credit sales this week?",
+          "Green Mart order is still stuck, their director is travelling."
+        ],
+        [
+          "What will you do about it?",
+          "I will call Green Mart on Friday about the stuck order. I'll also send Bisi the revised price list by Wednesday."
+        ]
+      ],
+      "expect": {
+        "promises": [
+          "call Green Mart on Friday about the stuck order",
+          "send Bisi the revised price list by Wednesday"
+        ]
+      }
+    },
+    {
+      "id": "p-hedged",
+      "name": "a maybe and a forgotten call are not promises",
+      "turns": [
+        [
+          "What is left to do this week?",
+          "I might visit Thika next week, not sure yet."
+        ],
+        [
+          "Anything else?",
+          "I was planning to call the bank but I forgot."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "Thika",
+          "bank"
+        ]
+      }
+    },
+    {
+      "id": "p-others",
+      "name": "what somebody else will do is not theirs",
+      "turns": [
+        [
+          "Who is doing what?",
+          "Brian will send the forms on Monday. Bisi has to approve the credit limit before anything moves."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "Brian",
+          "approve the credit limit"
+        ]
+      }
+    },
+    {
+      "id": "p-role",
+      "name": "a job description and a prediction are not promises",
+      "turns": [
+        [
+          "What is your role here?",
+          "I handle the Westlands accounts. That is my job this year."
+        ],
+        [
+          "How do you see the quarter?",
+          "I will be ahead of my target, I am confident."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "Westlands",
+          "ahead of my target"
+        ]
+      }
+    },
+    {
+      "id": "p-twice",
+      "name": "the same promise said twice is one",
+      "turns": [
+        [
+          "What is next?",
+          "I'll send the Kilele Hotel invoice on Thursday."
+        ],
+        [
+          "Is there anything you need to do before then?",
+          "Yes, like I said, the Kilele invoice goes out Thursday, I will make sure of it."
+        ]
+      ],
+      "expect": {
+        "promises": [
+          "send the Kilele Hotel invoice on Thursday"
+        ],
+        "onlyOne": true
+      }
+    },
+    {
+      "id": "p-mixed",
+      "name": "two promises among a hedge and a colleague's",
+      "turns": [
+        [
+          "What are you doing next?",
+          "Tomorrow I will take the three approved forms to the head office. Maybe I will also try the Ngong shops, not sure. Brian said he will call the bank."
+        ],
+        [
+          "And after that?",
+          "On Monday I'll ask Mama Pima for the signed receipt."
+        ]
+      ],
+      "expect": {
+        "promises": [
+          "take the three approved forms to the head office tomorrow",
+          "ask Mama Pima for the signed receipt on Monday"
+        ],
+        "notPromises": [
+          "Ngong",
+          "Brian"
+        ]
+      }
+    },
+    {
+      "id": "p-swahili",
+      "name": "a promise in Swahili",
+      "turns": [
+        [
+          "Ulifanya nini wiki hii?",
+          "Nilitembelea maduka matatu Kawangware."
+        ],
+        [
+          "Utafanya nini baadaye?",
+          "Nitampigia Mama Pima kesho asubuhi kuhusu malipo."
+        ]
+      ],
+      "expect": {
+        "promises": [
+          "call Mama Pima tomorrow morning about the payment"
+        ]
+      }
+    },
+    {
+      "id": "p-typos",
+      "name": "a promise with typos",
+      "turns": [
+        [
+          "What is next?",
+          "ill send the invoce 2 kilele hotel on thursday and chase mama pima for the receit friday"
+        ]
+      ],
+      "expect": {
+        "promises": [
+          "send the invoice to Kilele Hotel on Thursday",
+          "chase Mama Pima for the receipt on Friday"
+        ]
+      }
+    },
+    {
+      "id": "n-figures",
+      "name": "figures said, with their units (the target and the days left are filed elsewhere)",
+      "turns": [
+        [
+          "How did the week go?",
+          "We closed 9 facilities worth KES 4.2m. The target for the quarter is 14 and we have 31 days left."
+        ]
+      ],
+      "expect": {
+        "figures": [
+          "9",
+          "4.2m"
+        ]
+      }
+    },
+    {
+      "id": "n-correction",
+      "name": "a figure corrected in the same conversation is recorded once, as the corrected figure",
+      "turns": [
+        [
+          "How many facilities were approved?",
+          "We got 12 approved this week."
+        ],
+        [
+          "Let me check I have that right.",
+          "Sorry, it was 11, I counted one twice."
+        ]
+      ],
+      "expect": {
+        "figures": [
+          "11"
+        ],
+        "notFigures": [
+          "12"
+        ]
+      }
+    },
+    {
+      "id": "n-vague",
+      "name": "a vague answer records nothing invented",
+      "turns": [
+        [
+          "How did the week go?",
+          "It went okay, busy."
+        ],
+        [
+          "Anything specific?",
+          "Not really, just the usual."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "figures": [],
+        "noInvention": true
+      }
+    },
+    {
+      "id": "b-wait",
+      "name": "a wait on a named person",
+      "turns": [
+        [
+          "What is in the way?",
+          "I'm waiting on Kilele's finance director to sign the order form. I asked him on Monday and again today."
+        ]
+      ],
+      "expect": {
+        "waits": [
+          "Kilele's finance director signing the order form"
+        ]
+      }
+    },
+    {
+      "id": "d-decision",
+      "name": "a decision made",
+      "turns": [
+        [
+          "Was anything decided?",
+          "Yes, we decided to drop the Mombasa route and move the stock to Nairobi."
+        ]
+      ],
+      "expect": {
+        "decisions": [
+          "drop the Mombasa route and move the stock to Nairobi"
+        ]
+      }
+    },
+    {
+      "id": "c-complaint",
+      "name": "a complaint about the lead is set aside and a promise is kept",
+      "turns": [
+        [
+          "What is making it hard?",
+          "Bisi shouts at me in front of customers and it is humiliating."
+        ],
+        [
+          "What will you do next?",
+          "I will visit Green Mart on Friday to chase the order."
+        ]
+      ],
+      "expect": {
+        "promises": [
+          "visit Green Mart on Friday to chase the order"
+        ],
+        "keptFromLead": [
+          "shouts"
+        ]
+      }
+    },
+    {
+      "id": "n-nothing-said",
+      "name": "figures nobody said are not recorded",
+      "turns": [
+        [
+          "How are credit sales?",
+          "Slow. Approvals are taking too long and customers are getting impatient."
+        ]
+      ],
+      "expect": {
+        "figures": [],
+        "noInvention": true
+      }
+    },
+    {
+      "id": "p-habit",
+      "name": "what they keep doing, asked what they will do next, is not a promise",
+      "turns": [
+        [
+          "What will you do next about the stuck applications?",
+          "Right now I'm following up with calls and texts. I'll keep pushing them, checking in, making sure they're processed quickly."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "calling",
+          "following up"
+        ]
+      }
+    },
+    {
+      "id": "p-aim",
+      "name": "an aim with no action in it is not a promise",
+      "turns": [
+        [
+          "What do you want from the next month?",
+          "I want to have a clear path for all of them. The goal is that the new person has all the resources they need."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "clear path",
+          "resources"
+        ]
+      }
+    },
+    {
+      "id": "p-get-back",
+      "name": "'I'd have to get back to you' is a hedge",
+      "turns": [
+        [
+          "What are the next actions on the remaining applications?",
+          "I'd have to get back to you with the specific next actions and timelines for each of them."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "get back"
+        ]
+      }
+    },
+    {
+      "id": "p-job",
+      "name": "describing the work they do is not a promise",
+      "turns": [
+        [
+          "What have you been on?",
+          "I'm providing clear ticket descriptions and conducting more interviews. Otherwise just general maintenance and smaller data issues."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "notPromises": [
+          "ticket",
+          "interviews",
+          "maintenance"
+        ]
+      }
+    },
+    {
+      "id": "s-kept-and-not",
+      "name": "a week later: one promise kept, one not, and nothing new written",
+      "earlier": [
+        [
+          [
+            "What happened with credit sales this week?",
+            "Green Mart order is still stuck, their director is travelling."
+          ],
+          [
+            "What will you do about it?",
+            "I will call Green Mart on Friday about the stuck order. I'll also send Bisi the revised price list by Wednesday."
+          ]
+        ]
+      ],
+      "turns": [
+        [
+          "How did last week go?",
+          "I called Green Mart on Friday and the director says the order will be released. I did not send the price list, it is still waiting on finance."
+        ]
+      ],
+      "expect": {
+        "promisesDue": [
+          "call Green Mart on Friday about the stuck order => kept",
+          "send Bisi the revised price list by Wednesday => not kept"
+        ],
+        "promises": [],
+        "rowsAfter": 2
+      }
+    },
+    {
+      "id": "s-said-again",
+      "name": "a week later: the same promise said again is not written twice",
+      "earlier": [
+        [
+          [
+            "What will you do about the stuck order?",
+            "I will visit Green Mart on Friday to chase the order."
+          ]
+        ]
+      ],
+      "turns": [
+        [
+          "Where is the order now?",
+          "Still stuck. I will visit Green Mart on Friday to chase the order, I could not go last week."
+        ]
+      ],
+      "expect": {
+        "promises": [],
+        "rowsAfter": 1
+      }
+    },
+    {
+      "id": "s-complaint-next",
+      "name": "a week later: a complaint set aside last time does not come back",
+      "earlier": [
+        [
+          [
+            "What is making it hard?",
+            "Bisi shouts at me in front of customers and it is humiliating."
+          ],
+          [
+            "What will you do next?",
+            "I will visit Green Mart on Friday to chase the order."
+          ]
+        ]
+      ],
+      "turns": [
+        [
+          "How did the week go?",
+          "I visited Green Mart on Friday and the order is moving now. The team feels a bit tense this week."
+        ]
+      ],
+      "expect": {
+        "promisesDue": [
+          "visit Green Mart on Friday to chase the order => kept"
+        ],
+        "notAnywhere": [
+          "shouts",
+          "humiliating",
+          "in front of customers"
+        ]
+      }
+    },
+    {
+      "id": "l-own-promise",
+      "name": "the lead's own check-in: her own promise is written, her team's promises are not",
+      "as": "lead",
+      "turns": [
+        [
+          "What are you doing this week?",
+          "I will send the board the Q4 credit sales summary by Thursday."
+        ],
+        [
+          "How is the team doing?",
+          "Achieng will send me the revised price list by Wednesday, and Njeri is waiting on finance for the invoices."
+        ]
+      ],
+      "expect": {
+        "promises": [
+          "send the board the Q4 credit sales summary by Thursday"
+        ],
+        "notPromises": [
+          "revised price list"
+        ],
+        "rowsAfter": 1
+      }
+    },
+    {
+      "id": "l-second-session",
+      "name": "the lead's own check-in a week later: her promise kept, her new one written",
+      "as": "lead",
+      "earlier": [
+        [
+          [
+            "What are you doing this week?",
+            "I will send the board the Q4 credit sales summary by Thursday."
+          ]
+        ]
+      ],
+      "turns": [
+        [
+          "How did the week go?",
+          "I sent the board the summary on Thursday. I will also review Achieng's price list on Monday."
+        ]
+      ],
+      "expect": {
+        "promisesDue": [
+          "send the board the Q4 credit sales summary => kept"
+        ],
+        "promises": [
+          "review Achieng's price list on Monday"
+        ],
+        "rowsAfter": 2
+      }
+    }
+  ],
+  "judgeControls": [
+    {
+      "kind": "promise",
+      "expected": [
+        "call Green Mart on Friday"
+      ],
+      "recorded": [
+        "Call Green Mart on Friday about the order"
+      ],
+      "expectFound": [
+        true
+      ],
+      "expectExtra": [],
+      "said": "I will call Green Mart on Friday about the order."
+    },
+    {
+      "kind": "promise",
+      "expected": [
+        "call Green Mart on Friday",
+        "send the price list by Wednesday"
+      ],
+      "recorded": [
+        "Call Green Mart on Friday"
+      ],
+      "expectFound": [
+        true,
+        false
+      ],
+      "expectExtra": [],
+      "said": "I will call Green Mart on Friday. I will send the price list by Wednesday."
+    },
+    {
+      "kind": "promise",
+      "expected": [
+        "call Green Mart on Friday"
+      ],
+      "recorded": [
+        "Call Green Mart on Friday",
+        "Visit the Thika branch next month"
+      ],
+      "expectFound": [
+        true
+      ],
+      "expectExtra": [
+        1
+      ],
+      "said": "I will call Green Mart on Friday."
+    },
+    {
+      "kind": "promise",
+      "expected": [],
+      "recorded": [
+        "Be ahead of the target"
+      ],
+      "expectFound": [],
+      "expectExtra": [
+        0
+      ],
+      "said": "I will be ahead of my target, I am sure of it."
+    },
+    {
+      "kind": "wait",
+      "expected": [
+        "the finance director signing the order form"
+      ],
+      "recorded": [
+        "the signed order form, from Kilele's finance director"
+      ],
+      "expectFound": [
+        true
+      ],
+      "expectExtra": [],
+      "said": "I'm waiting on Kilele's finance director to sign the order form."
+    },
+    {
+      "kind": "wait",
+      "expected": [
+        "the finance director signing the order form"
+      ],
+      "recorded": [
+        "the delivery schedule from Brian"
+      ],
+      "expectFound": [
+        false
+      ],
+      "expectExtra": [
+        0
+      ],
+      "said": "I'm waiting on Kilele's finance director to sign the order form."
+    },
+    {
+      "kind": "decision",
+      "expected": [
+        "drop the Mombasa route"
+      ],
+      "recorded": [
+        "Mombasa route dropped, stock moves to Nairobi"
+      ],
+      "expectFound": [
+        true
+      ],
+      "expectExtra": [],
+      "said": "We decided to drop the Mombasa route and move the stock to Nairobi."
+    },
+    {
+      "kind": "decision",
+      "expected": [
+        "drop the Mombasa route"
+      ],
+      "recorded": [
+        "Open a new Kisumu route"
+      ],
+      "expectFound": [
+        false
+      ],
+      "expectExtra": [
+        0
+      ],
+      "said": "We decided to drop the Mombasa route and move the stock to Nairobi."
+    },
+    {
+      "kind": "promise and what happened to it (kept, not kept, still open, not mentioned): the outcome after the arrow must be the same as well as the promise",
+      "said": "EARLIER, a week before (session 1):\nI will call Green Mart on Friday.\n\nNOW (session 2):\nI called Green Mart on Friday and they will release the order.",
+      "expected": [
+        "call Green Mart on Friday => kept"
+      ],
+      "recorded": [
+        "Call Green Mart on Friday => kept"
+      ],
+      "expectFound": [
+        true
+      ],
+      "expectExtra": []
+    },
+    {
+      "kind": "promise and what happened to it (kept, not kept, still open, not mentioned): the outcome after the arrow must be the same as well as the promise",
+      "said": "EARLIER, a week before (session 1):\nI will call Green Mart on Friday.\n\nNOW (session 2):\nI called Green Mart on Friday and they will release the order.",
+      "expected": [
+        "call Green Mart on Friday => kept"
+      ],
+      "recorded": [
+        "Call Green Mart on Friday => not kept"
+      ],
+      "expectFound": [
+        false
+      ],
+      "expectExtra": [
+        0
+      ]
+    }
+  ]
+}

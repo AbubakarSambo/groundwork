@@ -1,3 +1,5 @@
+import { theDifferenceSaid, type ADifferenceKept } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
+import { theDifferencesNotToldAsARisk } from './the-risk-writer';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { theDayZone } from '../../common/the-organisations-own-day';
 import { wasAQuietClose } from '../grounds/an-answer-includes-a-refusal';
@@ -113,7 +115,7 @@ export interface AHandoff {
   dueOn: Date | string | null;
   clearedAt: Date | string | null;
   createdAt: Date | string;
-  /** The check-in the person first said it in. */
+  /** The check-in the person last said it in: the writer moves it on each restatement, while createdAt stays when it was first said. */
   sourceCheckInId?: string | null;
   /**
    * The passage of what this person typed in that check-in that `triedSaid` is, character for character,
@@ -316,12 +318,13 @@ export function theWorkPlan(
         leadLabel,
         saidWordForWord: c.saidWordForWord === true,
         whenSaidWordForWord: c.whenSaidWordForWord === true,
-        /* Who said it happened, never "nobody has said" (messages test, 19 October, finding 4). Their words only to a reader who reads everyone's. */
+        /* Who said where it stands, never "nobody has said" (messages test, 19 October, finding 4; Msingi U7). Their words to a reader who reads
+           everyone's, and to the person who said them. */
         saidHappened: c.saidHappened?.participantId && r.personMayBeRead(c.saidHappened.participantId)
           ? {
             who: whoIs(r, c.saidHappened.participantId),
             day: c.saidHappened.createdAt ? whenItWas(c.saidHappened.createdAt, 'dayAndMonthLong', theDayZone()) : null,
-            words: r.mayReadEveryone ? c.saidHappened.text : null,
+            words: r.mayReadEveryone || c.saidHappened.participantId === r.meId ? c.saidHappened.text : null,
           }
           : null,
       }, so);
@@ -359,60 +362,17 @@ function theFactsOfAWait(d: AHandoff, who: string): string {
 
 const isOpen = (d: AHandoff) => String(d.status).toUpperCase() !== 'CLEARED' && !d.clearedAt;
 
-export function theRisks(
-  commitments: ACommitment[],
-  handoffs: AHandoff[],
-  sessions: ASession[],
-  targetsNobodyOwns: string | null,
-  r: WhoIsReading,
-): ARisk[] {
-  const out: ARisk[] = [];
-
-  /* 1. Somebody cannot move until something comes. */
-  for (const d of handoffs) {
-    if (String(d.status).toUpperCase() === 'CLEARED' || d.clearedAt) continue;
-    if (!r.handoffMayBeRead(d)) continue;
-    const who = whoIs(r, d.fromParticipantId);
-    const on = whoIsWaitedOn(r, d);
-    const what = inASentence(on ? aThingWithoutItsHolder(d.what, d.onLabel) : d.what);
-    const blocking = String(d.status).toUpperCase() === 'BLOCKING';
-    const says = blocking
-      ? (on ? `${who} cannot move on ${what} until it comes from ${on}.` : `${who} cannot move on ${what}, and nobody has been named to provide it.`)
-      : (on ? theWaitSaid(who, isAre(who), on, what) : `${who} ${isAre(who)} waiting for ${what}, and nobody has been named to provide it.`);
-    out.push({ id: `handoff-${d.id}`, says: on && aClaimOnlyTheSpeakerMakes(d) ? theirAccountOfTheWait(who, on, what, d, r) : `${says}${thatWaitsOn(d)}`, because: theFactsOfAWait(d, who) });
-  }
-
-  /* 2. Commitments still open with no time, and ones said again and again and still open. */
-  for (const c of commitments) {
-    if (String(c.status).toUpperCase() !== 'UNKNOWN') continue;
-    if (!r.personMayBeRead(c.participantId) || !r.commitmentMayBeRead(c)) continue;
-    const who = c.participantId ? whoIs(r, c.participantId) : 'Somebody';
-    const clause = clauseOf(c, r);
-    const what = clause ? `committed to ${clause}` : 'made a commitment';
-    const times = 1 + (c.saidAgainIn ?? []).length;
-    const hasATime = !!c.whenSaid && looksLikeATimeOrADate(c.whenSaid);
-    if (times >= 3) {
-      out.push({
-        id: `again-${c.id}`,
-        says: `${who} ${what}, and it has come up ${times} times now without anybody saying it happened.`,
-        because: `It was first said in check-in ${c.statedInSession ?? 'one'} and said again in ${(c.saidAgainIn ?? []).length === 1 ? 'check-in' : 'check-ins'} ${listed((c.saidAgainIn ?? []).map(String))}.`,
-      });
-    } else if (!hasATime) {
-      out.push({
-        id: `no-time-${c.id}`,
-        says: `${who} ${what}, and no time was given for it, so nobody can tell when it would be late.`,
-        because: 'Nobody has said yet whether it happened.',
-      });
-    }
-  }
-
-  /* 3. A number nobody owns, in the board's own sentence. */
-  if (targetsNobodyOwns && targetsNobodyOwns.trim()) {
-    out.push({ id: 'targets-nobody-owns', says: targetsNobodyOwns.trim(), because: 'It comes from the targets this check-in holds.' });
-  }
-
-  void sessions;
-  return out.slice(0, MOST_RISKS);
+/**
+ * RISKS, FROM THE ONE STORE (Halden round 3, group 11, rule 3). The switchboard's "Risks" were built here from waits and commitments by a
+ * fixed rule: a handoff nobody could move on, a commitment with no time, one said three times, a target nobody owned. Every reader now reads
+ * the risks the risk writer keeps on the items (board/the-risk-writer.ts, WorkItem.fields._risk), already walled and said for this reader by
+ * theRisksAsThisReaderReadsThem: what the risk is, and the facts it rests on (its latest useful day, its rule, who should act).
+ * The waits stay under Blockers and who waits on whom, and the commitments under the work plan; they are not risks.
+ */
+export function theRisks(stored: { itemId: string; says: string; because: string; risk?: { aboutDifference?: string | null } | null }[], differences: (ADifferenceKept & { id?: string })[] = []): ARisk[] {
+  /* And what a document's own figures or the reconciliation found does not hold, from the Difference rows, in their one set of words (rule 3, round 3b), once: not beside a risk written from it. */
+  const found = theDifferencesNotToldAsARisk(differences, stored).map((d, i) => { const s = theDifferenceSaid(d); return { id: `difference-${d.id ?? i}`, says: s.title, because: s.says }; });
+  return [...stored.filter((r) => r.says).map((r) => ({ id: `risk-${r.itemId}`, says: r.says, because: r.because })), ...found].slice(0, MOST_RISKS);
 }
 
 /* ------------------------------------------------------------------------------------------------

@@ -48,6 +48,13 @@ export const BUSINESS_INITIATED: ReadonlySet<string> = new Set([
   'introduction', 'team-introduction',
   /* The team loop (Ebele, increment 6a): a nudge that helps one person, and the ask for an update that she gave as a standing instruction. Groundwork writes first, so the 24 hours, the template, the night and STOP hold. */
   'team-nudge', 'team-ask',
+  /* A risk whose latest useful day is before the next morning, told to the lead the same day as one message (engagement/a-risk-told-the-same-day.ts;
+     Halden round 3, group 11, decision D2). Groundwork writes first, so the 24 hours, the night and STOP hold; outside the 24 hours it has no
+     template, so the same words go by email. */
+  'risk-today',
+  /* A message somebody asked Groundwork to pass to a named person, sent on their yes the same day (assistant/a-message-is-carried.ts; Halden round 3,
+     group 12, decision D2). Groundwork writes first, so the 24 hours, the night and STOP hold; outside the 24 hours the same words go by email. */
+  'carried',
 ]);
 
 /**
@@ -106,7 +113,7 @@ export const APPROVALS: ReadonlySet<string> = new Set(['request-waiting', 'reque
  * THE LEAD'S OWN NUDGE (nudges that get answers, 20 October). The lead pressed "Nudge Peter": it is not the day's routine message, so it
  * neither counts towards the one a day nor is held by it, but Peter's own "Not now" today holds it, as STOP and quiet hours do.
  */
-export const ONLY_HELD_BY_NOT_NOW: ReadonlySet<string> = new Set(['closed-by-the-clock', 'lead-nudge', 'year-end-draft-ready', 'year-end-final', 'introduction', 'team-introduction', 'team-ask']);
+export const ONLY_HELD_BY_NOT_NOW: ReadonlySet<string> = new Set(['closed-by-the-clock', 'lead-nudge', 'year-end-draft-ready', 'year-end-final', 'introduction', 'team-introduction', 'team-ask', 'risk-today', 'carried']);
 /** The messages that mark a day a check-in opens or closes, when two may go. */
 export const OPENING_OR_CLOSING: ReadonlySet<string> = new Set(['checkin-open', 'opens-soon', 'closes-soon', 'closes-in-half-an-hour']);
 /**
@@ -131,9 +138,26 @@ export function isBusinessInitiated(kind: string | null | undefined): boolean {
  * line first, and kept within the limit.
  */
 export const A_TEMPLATE_BODY_LIMIT = 1024;
+/*
+ * WHAT DOES NOT FIT IS LEFT OUT WHOLE, NEVER CUT IN THE MIDDLE (Msingi round 8, R8-13). The cut used to stop at the last word that fitted
+ * and add "…", so ten of Baraka's mornings ended "Unless the sheet is…" and "no receipt or…", half a sentence about money he had to act
+ * on. Words that run in sentences now keep every whole sentence that fits and leave the rest out; the link after them says where the rest
+ * is. Only words with no sentence end inside the room (a name, a label) are still cut at a word.
+ */
+const A_SENTENCE_ENDS = /(?<=[.!?][”"’')\]]*)\s+(?=[“"‘'(\[]?[\p{Lu}\d])/u;
 export function oneLine(text: string, limit = A_TEMPLATE_BODY_LIMIT): string {
   const flat = (text ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim();
-  return flat.length <= limit ? flat : `${flat.slice(0, limit - 1).replace(/\s+\S*$/, '')}…`;
+  if (flat.length <= limit) return flat;
+  const kept: string[] = [];
+  let used = 0;
+  for (const s of flat.split(A_SENTENCE_ENDS)) {
+    const add = (kept.length ? 1 : 0) + s.length;
+    if (used + add > limit) break;
+    kept.push(s);
+    used += add;
+  }
+  if (kept.length) return kept.join(' ');
+  return `${flat.slice(0, limit - 1).replace(/\s+\S*$/, '')}…`;
 }
 
 export interface ATemplate {
@@ -147,7 +171,7 @@ export interface ATemplate {
 
 /**
  * The product's words for a body's blanks, each one line, and together within WhatsApp's 1,024
- * characters for the whole body: when they would not fit, the longest is cut at a word and ends "…".
+ * characters for the whole body: when they would not fit, the longest keeps the whole sentences that fit (oneLine, above).
  */
 export function withinTheLimit(body: string, params: string[]): string[] {
   const fixed = body.replace(/\{\{\d+\}\}/g, '').length;

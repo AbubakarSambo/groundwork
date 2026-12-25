@@ -1,43 +1,63 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { anInboundHarness } from '../whatsapp/a-whatsapp-inbound-harness';
+
 /**
- * Kevin, 13 October 2026 (polish round 1): his day's update, written before the 8am check-in opened, went to Ask and was lost. A message
- * that is not a request, a decision or a question, with nothing open and a check-in opening within eighteen hours, opens that one now.
+ * Kevin, 13 October 2026 (polish round 1): his day's update, written before the 8am check-in opened, went to Ask and was lost. Any message
+ * between check-ins that is an update is added to his record: his next check-in opens now with "What would you like to add?", and the update
+ * is its first answer.
+ *
+ * Changed 30 November 2026 (Halden round 2, change A): what the message is, is the one reading by the model (assistant/who-a-message-is-for.ts),
+ * not a count of four words, a list of pleasantries and a regular expression for requests. These read what Kevin and Groundwork see.
  */
+/*
+ * Changed 1 December 2026 (Halden round 3, group 4): it goes into his session for this period (grounds/the-session-for-a-day.ts), here the
+ * day's check-in that opens at 8, which is opened for it. Nothing is moved to open now, so no later period is used up.
+ */
+function kevin(reading: { is: string; checkInId?: string | null }) {
+  const h = anInboundHarness({ open: [], who: { personId: 'person-kevin', userId: 'u-kevin' } });
+  h.prisma.checkIn.update = jest.fn(async () => ({}));
+  /* No opening went to them as a message, so what they wrote is the first answer (the harness's send log does not read the kind). */
+  (h.service as any).thePersonalOpeningWentAsAMessage = jest.fn(async () => false);
+  (h.service as any).theirSessionsNow = jest.fn(async () => [{ id: 'ci-next', label: 'Sales team daily', status: 'NOT_STARTED', sessionNumber: 3 }]);
+  h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: reading.is, checkInId: reading.checkInId ?? null, stops: false }));
+  return h;
+}
+
 describe('an update sent before the check-in opens goes into it', () => {
-  const door = fs.readFileSync(path.join(__dirname, 'whatsapp-for-an-organisation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  /* Changed 26 October 2026 (Hafsah after round 3): any message between check-ins is added, so there is no eighteen-hour window and no two-hour wait. */
-  it('the WhatsApp door opens the next one with "What would you like to add?" before it reads what is open', () => {
-    const forward = door.indexOf('status: CheckInStatus.NOT_STARTED, isSetup: false');
-    expect(forward).toBeGreaterThan(-1);
-    expect(door.indexOf('data: { availableFrom: new Date() }')).toBeGreaterThan(forward);
-    expect(door.indexOf('this.conversation.open(later.id, userId, WHAT_WOULD_YOU_LIKE_TO_ADD)')).toBeGreaterThan(forward);
-    expect(door.indexOf('const open = everyOpen.filter')).toBeGreaterThan(forward);
+  it('the next one opens with "What would you like to add?" and the update is its first answer', async () => {
+    const h = kevin({ is: 'note' });
+    await h.service.handle('org-1', h.message('Visited Kilele Hotel, they want ten more units next month'), 'ours');
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-next', 'u-kevin', 'What would you like to add?');
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-next', 'u-kevin', 'Visited Kilele Hotel, they want ten more units next month', { door: 'whatsapp' });
+    expect(h.said.join('\n')).toContain('Thank you. What happens next?');
+    expect(h.prisma.checkIn.update).not.toHaveBeenCalled();
   });
-  it('never for a thank-you (polish round 2: "Thanks, talk tomorrow!" opened the next day)', () => {
-    const thanks = new RegExp(door.match(/const aPleasantry = [^;]*?\/(\^[^/]+)\/i\.test/)![1], 'i');
-    for (const t of ['Thanks, talk tomorrow!', 'Thank you', 'Okay great', 'Cheers']) expect(thanks.test(t)).toBe(true);
-    expect(thanks.test('Kilele Hotel wants ten more units next month')).toBe(false);
-  });
-  it('never for a request, a decision or a question', () => {
-    expect(door).toContain("!looksLikeARequest(arrived.text) && !aDecisionIn(arrived.text) && !/\\?\\s*$/.test(arrived.text.trim())");
+  it('a thank-you, a request or a question is Ask\'s, and opens nothing (polish round 2: "Thanks, talk tomorrow!" opened the next day)', async () => {
+    for (const t of ['Thanks, talk tomorrow!', 'Can I take Friday off?', 'Which payments are overdue?']) {
+      const h = kevin({ is: 'request' });
+      await h.service.handle('org-1', h.message(t), 'ours');
+      expect(h.conversation.open).not.toHaveBeenCalled();
+      expect(h.conversation.sendMessage).not.toHaveBeenCalled();
+      expect(h.said).toEqual(['Ask Groundwork answered.']);
+    }
   });
 });
 
 /** Mercy, polish round 2: her "yes" to Ask's "Shall I send it to an admin to approve?" opened her check-in, and the leave was never sent. */
 describe('a yes or no to what Ask just said back is Ask\'s', () => {
-  /* Batch S round 2, T2: one resolver now decides who a message is for (assistant/who-a-message-is-for.ts), Ask waiting first. The same
-     two promises are checked: it is asked before anything in the check-in reads the words, and Ask waits for fifteen minutes. */
-  const door = fs.readFileSync(path.join(__dirname, 'whatsapp-for-an-organisation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const assistant = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'assistant.service.ts'), 'utf8');
-  it('is sent to Ask before anything in the check-in reads it', () => {
-    const toAsk = door.indexOf('(await this.whoIsItFor(organizationId, who.personId, text, current.id, userId))');
-    expect(toAsk).toBeGreaterThan(-1);
-    expect(toAsk).toBeLessThan(door.indexOf('} else if (pending) {'));
+  it('is sent to Ask, and nothing in the check-in reads it', async () => {
+    const h = anInboundHarness({ open: [{ id: 'ci-1', label: 'Leave team', status: 'IN_PROGRESS' }] });
+    h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'request', checkInId: null, stops: false }));
+    await h.service.handle('org-1', h.message('yes'), 'ours');
+    expect(h.assistant.respond).toHaveBeenCalledTimes(1);
+    expect(h.conversation.sendMessage).not.toHaveBeenCalled();
   });
-  it('only while Ask waits, for fifteen minutes', () => {
+  it('what Ask said back is waiting for fifteen minutes, and the reading is told so', () => {
     expect(assistant).toContain("state: 'PARKED', createdAt: { gte: new Date(Date.now() - 15 * 60_000) }");
+    expect(assistant).toContain('Groundwork said this back and is waiting for their answer');
   });
 });
 

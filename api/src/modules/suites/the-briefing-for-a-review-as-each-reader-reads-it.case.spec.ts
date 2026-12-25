@@ -55,7 +55,7 @@ describe('Wairimu, who writes the review, reads her briefing', () => {
     const across = {
       patterns: [{
         key: 'slipping-promises', participantId: 'pa-sales', kind: 'needs work', state: 'holds', who: 'Aisha',
-        saying: 'Aisha has let 2 promised days pass without the work done.',
+        saying: 'Aisha has let two promised days pass without the work done.',
         instances: [
           { checkInId: 'c2', sessionNumber: 2, on: '2026-05-18', item: 'the price list', words: ['I have not sent the price list yet.'], saidWordForWord: true },
           { checkInId: 'c3', sessionNumber: 3, on: '2026-06-01', item: 'the Naivas call', words: ['I still have not called Naivas.'], saidWordForWord: true },
@@ -65,17 +65,17 @@ describe('Wairimu, who writes the review, reads her briefing', () => {
       role: null, focus: null, toAskNextTime: [],
     };
     const interventions = [{ key: 'slipping-promises', participantId: 'pa-sales', ladder: 'work', rung: 2, step: 'a conversation', forWhom: 'the lead', theLeadDecides: true,
-      says: 'Talk with Aisha about it. Aisha has let 2 promised days pass without the work done.', because: '', state: 'waiting for the lead',
+      says: 'Talk with Aisha about it. Aisha has let two promised days pass without the work done.', because: '', state: 'waiting for the lead',
       startedIn: { checkInId: 'c2', sessionNumber: 2 }, followedUp: [] }];
     const x = setup({ earlier: true, assessments: [{ participantId: 'pa-sales', sessionNumber: 3, sessionReport: { kind: 'assessment', version: 1, acrossTime: across, interventions } }] });
     const { id } = await x.svc.start(x.as('u-wairimu'), 'd-aisha');
     expect(((await x.svc.one(x.as('u-wairimu'), id)) as any).briefing.patterns).toEqual([{
-      heading: 'Aisha has let 2 promised days pass without the work done.',
+      heading: 'Aisha has let two promised days pass without the work done.',
       /* Their words in the product's one quotation form (their-words-as-said.ts), not straight marks. */
       whatHappened: 'On 18 May, the words were “I have not sent the price list yet”. On 1 June, the words were “I still have not called Naivas”.',
       howOften: 'This rests on 2 separate things from 2 check-ins.',
       checkIn: expect.any(String),
-      nextStep: 'Talk with Aisha about it. Aisha has let 2 promised days pass without the work done.',
+      nextStep: 'Talk with Aisha about it. Aisha has let two promised days pass without the work done.',
     }]);
     for (const u of ['u-grace', 'u-juma']) expect(((await x.svc.one(x.as(u), id)) as any).briefing.patterns).toEqual([]);
   });

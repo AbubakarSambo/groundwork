@@ -529,13 +529,13 @@ export async function theDealsOnRecord(prisma: any, groundId: string, opts: { pa
    * bought. Nothing written shows it yet, only what Kevin Omondi said." The evidence row filed on the deal is read here: a payment filed on
    * it is its payment record, a signed order its signed order, and either backs it. Only where the payment record is read.
    */
-  const filed: { workItemId: string; readAs: string; createdAt: Date }[] = opts.paymentRecord
+  const filed: { workItemId: string; countsAs: string; createdAt: Date }[] = opts.paymentRecord
     ? (((await Promise.resolve(prisma.itemEvidence?.findMany?.({
       where: { groundId, workItemId: { in: items.map((i) => i.id) }, countsAsProof: true },
-      select: { workItemId: true, readAs: true, createdAt: true },
-    })).catch(() => [])) ?? []) as any[]).map((e) => ({ workItemId: String(e.workItemId), readAs: String(e.readAs ?? ''), createdAt: new Date(e.createdAt) }))
+      select: { workItemId: true, countsAs: true, createdAt: true },
+    })).catch(() => [])) ?? []) as any[]).map((e) => ({ workItemId: String(e.workItemId), countsAs: String(e.countsAs ?? ''), createdAt: new Date(e.createdAt) }))
     : [];
-  const filedOn = (id: string, readAs: string) => filed.filter((e) => e.workItemId === id && e.readAs === readAs).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const filedOn = (id: string, countsAs: string) => filed.filter((e) => e.workItemId === id && e.countsAs === countsAs).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const out: ADealOnRecord[] = [];
   /* With Release 1's rules (the payment record read), the people at each customer and whether each deal was dropped, as the board reads them. */
   const peopleAt = opts.paymentRecord

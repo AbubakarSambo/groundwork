@@ -220,7 +220,7 @@ describe('Baridi in its free trial', () => {
       /* Fix list item 6: $4 for each person who used it, the light prototype's words (s73). */
       price: '$4 per person who uses it, per month, on any plan.',
       whoIsCharged: 'Charged only for people who use it',
-      whoIsChargedMore: 'Anyone who checks in or gets messages on WhatsApp in a month. Never more than your number of people. Free during your free month.',
+      whoIsChargedMore: 'Anyone who checks in or gets messages on WhatsApp in a month. Never more than your number of people. Free during your free month, for up to 20 people.',
       people: '2 people have used WhatsApp this month.',
       charge: 'Your free trial lasts 1 month. Nothing is charged for WhatsApp until it ends.',
       /* One date on the page: the sentence names no day, so it cannot disagree with the plan line (clean-install run, 6 October). */

@@ -20,8 +20,8 @@ export interface AStageOnRecord {
   stage: string;
   /** The day it was put at this stage, as an ISO time. */
   on: string;
-  /** Who put it there: a line said in a check-in, or the lead on the board. */
-  by: 'check-in' | 'board';
+  /** Who put it there: a line said in a check-in, the lead on the board, or a document that shows it (proof-filed-on-its-item.ts). */
+  by: 'check-in' | 'board' | 'document';
   /** The first entry of a deal kept before its stages were: where it stood then, not a move to it. */
   asOf?: boolean;
 }
@@ -35,7 +35,7 @@ export function theStagesKept(fields: unknown): AStageOnRecord[] {
   if (!Array.isArray(list)) return [];
   return list
     .filter((s: any) => s && typeof s.stage === 'string' && s.stage.trim() && typeof s.on === 'string' && !Number.isNaN(new Date(s.on).getTime()))
-    .map((s: any) => ({ stage: s.stage, on: s.on, by: s.by === 'board' ? 'board' : 'check-in', ...(s.asOf ? { asOf: true } : {}) }));
+    .map((s: any) => ({ stage: s.stage, on: s.on, by: s.by === 'board' || s.by === 'document' ? s.by : 'check-in', ...(s.asOf ? { asOf: true } : {}) }));
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
@@ -48,7 +48,7 @@ export function withTheStageKept(
   fields: unknown,
   stage: string | null | undefined,
   at: Date,
-  by: 'check-in' | 'board',
+  by: AStageOnRecord['by'],
   before?: { stage: string | null | undefined; since: Date | null } | null,
 ): Record<string, unknown> {
   const out = asObject(fields);

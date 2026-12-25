@@ -127,10 +127,10 @@ describe('the board reads how checkable the answers were, and nothing more', () 
     expect(served(await boardRatedAs('leastFlattering'))).toEqual([
       { who: 'Femi Adeyemi', reason: 'has not answered', says: 'Femi Adeyemi has not checked in yet.' },
       /* In name order within a reason; Miriam's first round had nothing checkable either. */
-      { who: 'Aisha Otieno', reason: 'nothing checkable', says: 'Nothing Aisha Otieno said this round can be checked yet. A number, a date or a document for what moved would change that.' },
-      { who: 'Miriam Wanjiku', reason: 'nothing checkable', says: 'Nothing Miriam Wanjiku said this round can be checked yet. This is the second week in a row. A number, a date or a document for what moved would change that.' },
+      { who: 'Aisha Otieno', reason: 'nothing checkable', says: 'Nothing Aisha Otieno said in this check-in can be checked yet. A number, a date or a document for what moved would change that.' },
+      { who: 'Miriam Wanjiku', reason: 'nothing checkable', says: 'Nothing Miriam Wanjiku said in this check-in can be checked yet. This is the second week in a row. A number, a date or a document for what moved would change that.' },
       /* Somebody with no name is "A colleague", never the lead's description of them (request 36). */
-      { who: 'A colleague', reason: 'nothing checkable', says: 'Nothing a colleague said this round can be checked yet. A number, a date or a document for what moved would change that.' },
+      { who: 'A colleague', reason: 'nothing checkable', says: 'Nothing a colleague said in this check-in can be checked yet. A number, a date or a document for what moved would change that.' },
     ]);
   });
 
@@ -138,7 +138,7 @@ describe('the board reads how checkable the answers were, and nothing more', () 
     const b = await boardRatedAs('leastFlattering');
     const miriam = (b.eachPerson ?? []).find((r: any) => r.who === 'Miriam Wanjiku');
     /* This rating has no proof part, so the ask is for a number or a date. See the unit spec for proof. */
-    expect(miriam.ask).toBe('Ask Miriam Wanjiku for a number or a date for what moved this round.');
+    expect(miriam.ask).toBe('Ask Miriam Wanjiku for a number or a date for what moved since the last check-in.');
   });
 
   it('no sentence rates or labels the person, and no raw rating value is served', async () => {

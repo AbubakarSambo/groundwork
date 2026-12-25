@@ -255,7 +255,9 @@ describe('who gets it, and how', () => {
 });
 
 describe('the risks', () => {
-  it('a target that is behind, a wait that has gone on a fortnight, and people who have gone quiet', async () => {
+  /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): a wait that has gone on a fortnight is no longer counted as a risk by a fixed
+     rule. What is at risk is written by the risk writer, from the record read against today, and said under what needs her. */
+  it('a target that is behind and people who have gone quiet, and a wait that has gone on a fortnight is not a risk', async () => {
     const m = aMorning({
       promises: [], waiting: false, quiet: true, phone: null,
       objectives: [{ id: 'o-1', name: '25 shops signed', target: 25, count: 4, direction: 'AIM', dueOn: day('2026-11-30') }],
@@ -265,10 +267,10 @@ describe('the risks', () => {
     await m.run();
     const risks: string[] = m.mails[0][2].risks;
     expect(risks[0]).toMatch(/^The target “25 shops signed” in “Sales team, Q3” is behind\. /);
-    expect(risks).toContain('Bisi says the work has been waiting on Omar for the price list since Monday 21 September.');
+    expect(risks.join(' ')).not.toMatch(/price list/);
     expect(risks).toContain('All three people in “Sales team, Q3” have not answered a check-in for more than a week.');
     /* CHANGED 20 NOVEMBER (run 6): the subject names the main item, then how many others there are, instead of only counting. */
-    expect(m.mails[0][1]).toBe('The target “25 shops signed” in “Sales team, Q3” is behind, and two other things are open');
+    expect(m.mails[0][1]).toBe('The target “25 shops signed” in “Sales team, Q3” is behind, and one other thing is open');
   });
 
   it('a decision somebody is waiting for her to make is hers, and is said with the day it began', async () => {
@@ -309,10 +311,11 @@ describe('the risks', () => {
       colleaguesPromises: [{ groundId: 'g-sales', participantId: 'p-omar', text: 'I will call the Naivas buyer.' }],
       waits: [{ id: 'w-3', groundId: 'g-sales', what: 'the stock count', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-01'), dueOn: day('2026-10-09'), blockerKind: null, fromParticipantId: 'p-kofi', onParticipantId: 'p-omar', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-omar'] }],
     });
-    await m.run();
+    /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): his account was said as a risk; a wait is not a risk now, so with nothing
+       else outstanding no morning goes, and nothing is ever marked late against Omar. */
+    expect(await m.run()).toEqual({ tried: 0 });
     const all = JSON.stringify(m.mails[0]?.[2] ?? {});
-    expect(m.mails[0][2].overdueOnYourTeam).toEqual([]);
-    expect(m.mails[0][2].risks).toEqual(['Kofi says the work is waiting on Omar for the stock count.']);
+    expect(m.mails).toEqual([]);
     expect(all).not.toMatch(/days late|due on/);
   });
 
@@ -440,18 +443,20 @@ describe('a wait is told only when it reads as a sentence', () => {
     expect(await m.run()).toEqual({ tried: 0 });
     expect(m.mails).toEqual([]);
   });
-  it('but one that is whole is', async () => {
+  /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): a whole one was said as a risk once it had gone on a fortnight. A wait is not a
+     risk now, so it is not told on its own either: the risk writer says what is at risk, from the record read against today. */
+  it('and one that is whole is not a risk either', async () => {
     const m = aMorning({ phone: null, promises: [], waiting: false, waits: [wait({})] });
-    await m.run();
-    expect(m.mails[0][2].risks).toEqual(['Bisi says the work has been waiting on Omar for the price list since Monday 21 September.']);
+    expect(await m.run()).toEqual({ tried: 0 });
+    expect(m.mails).toEqual([]);
   });
 
   /* Drop Access run 1, item 18, behind Release 1's switch: a message no longer carries "Not backed: ... could have messaged ..." (clipped,
      judging, and untrue in the run); it says what was tried, in full with its day, or nothing. */
-  it('with Release 1\'s switch on, the same wait carries no "Not backed:" note', async () => {
+  it('with Release 1\'s switch on, the same wait carries no "Not backed:" note, and is not told as a risk', async () => {
     const m = aMorning({ phone: null, promises: [], waiting: false, waits: [wait({})], releaseOne: true });
     await m.run();
-    expect(m.mails[0][2].risks).toEqual(['Bisi says the work has been waiting on Omar for the price list since Monday 21 September.']);
+    expect(JSON.stringify(m.mails)).not.toMatch(/Not backed|price list/);
   });
 });
 

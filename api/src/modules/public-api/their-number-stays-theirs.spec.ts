@@ -125,7 +125,8 @@ describe('the first message into a check-in that has not started', () => {
   const route = SRC.slice(SRC.indexOf('private async route('));
 
   it('says the header, the opener, and the answer to what they said', () => {
-    expect(route).toMatch(/const first = await this\.conversation\.open\(current\.id, userId!\);/);
+    /* Batch S (e35c4cbdb): open takes what to ask first when their message is already an answer; the call is the same. */
+    expect(route).toMatch(/const first = await this\.conversation\.open\(current\.id, userId!,/);
     /* The header, then the opener, in one string. Matched on fragments rather than on the
        whole template, because a template literal in a regex is how the last version of this
        assertion failed while the code was right. */
@@ -137,7 +138,7 @@ describe('the first message into a check-in that has not started', () => {
 
   /* A greeting on its own gets the opener and stops - there is nothing to answer yet. */
   it('and a greeting alone stops after the opener', () => {
-    expect(route).toMatch(/if \((?:A_GREETING_ALONE\.test\(text\)|isAGreetingOrARequestToStart\(text\))( \|\| beginning)?\) \{ await say\(reply\); return; \}/);
+    expect(route).toMatch(/if \((?:A_GREETING_ALONE\.test\(text\)|isAGreetingOrARequestToStart\(text\)|greetsOrStartsHere)( \|\| beginning)?\) \{ await say\(reply\); return; \}/);
   });
 });
 

@@ -119,7 +119,7 @@ describe('a person already let in who signs in by emailed link', () => {
     const { svc, made } = service({ existingUser: pia });
     jest.spyOn(svc as any, 'consumeToken').mockResolvedValue({ id: 't1', userId: 'u-pia', user: pia, next: null });
     const built = jest.spyOn(svc as any, 'buildAuthResponse').mockResolvedValue({ accessToken: 'a-session' });
-    jest.spyOn(svc as any, 'withPasswordSetup').mockImplementation(async (r: any) => r);
+    /* withPasswordSetup is gone since Batch S (e35c4cbdb): the link signs her in with no password step in between. */
     (svc as any).prisma.$transaction = async (fn: any) => fn({
       user: { update: jest.fn(async () => ({})) },
       emailVerificationToken: { update: jest.fn(async () => ({})) },

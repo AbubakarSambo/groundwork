@@ -218,7 +218,9 @@ describe('a sales check-in: deals and their stages', () => {
     expect(section(board, 'Deal grid')).toMatchObject({ state: 'none-yet', rows: [] });
   });
 
-  it("what Rukia said stays word for word for Juma, even with her hidden target's number in it", async () => {
+  /* Changed 6 December (second review, group D item 1): Hafsah's decision of 22 November, an admin outside the check-in reads no member's
+     exact words. Amina, who runs it, reads Rukia's line word for word, hidden number and all; Juma reads the deal without her line. */
+  it("what Rukia said stays word for word for Amina, even with her hidden target's number in it, and Juma, outside it, reads the deal without it", async () => {
     const hers: Setup = {
       ...SALES,
       objectives: [{ id: 'o-1', name: 'Freezers sold', target: 4, count: 1, prevCount: 1, ownerParticipantId: 'p-rukia', sortOrder: 1, assumes: [],
@@ -226,8 +228,11 @@ describe('a sales check-in: deals and their stages', () => {
       lines: [{ id: 'e-rukia', participantId: 'p-rukia', text: 'Four freezers for me: Nyama Choma Palace paid for one.' }],
       items: [item('w-1', 'deal', 'Nyama Choma Palace', { stage: 'Won', ownerParticipantId: 'p-rukia', sourceEntryId: 'e-rukia' })],
     };
+    expect(section(await boardAs(hers, ...AMINA), 'Deal grid').rows[0].said).toBe('Four freezers for me: Nyama Choma Palace paid for one.');
     const row = section(await boardAs(hers, ...JUMA), 'Deal grid').rows[0];
-    expect(row.said).toBe('Four freezers for me: Nyama Choma Palace paid for one.');
+    expect(row).toBeDefined();
+    expect(row.said).toBeUndefined();
+    expect(JSON.stringify(row)).not.toContain('Four freezers for me');
   });
 });
 
@@ -354,6 +359,7 @@ describe('records are read from what somebody said, and never invented', () => {
     expect(kept).toEqual([{
       kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', dueAt: new Date('2026-09-30T00:00:00.000Z'),
       fields: { Wants: 'A quote' }, sourceEntryId: 'e1', ownerParticipantId: 'p-rukia',
+      ownerNamed: false, sameAs: null, thing: null, merges: [],
     }]);
     expect(onlyRecordsTheLinesSay('sales org', [{ lineId: 'e1', kind: 'deal', name: 'Eastside Foods', stage: 'Signed' }], LINES, null)[0].stage).toBeNull();
   });
@@ -372,12 +378,14 @@ describe('records are read from what somebody said, and never invented', () => {
     };
     const anthropic: any = { extract: jest.fn(async () => ({ records: [
       { lineId: 'e1', kind: 'deal', name: 'Eastside Foods', stage: 'Qualified' },
-      { lineId: 'e2', kind: 'deal', name: 'Karen Butchery', stage: 'Pitched' },
+      /* The reading names the deal on record by its id (Halden round 3, group 8): nothing is matched on its exact name any more. */
+      { lineId: 'e2', kind: 'deal', name: 'Karen Butchery', stage: 'Pitched', sameAs: 'w-karen' },
       { lineId: 'e2', kind: 'deal', name: 'Made Up Traders', stage: 'Won' },
     ] })) };
     await new BoardListener(prisma, anthropic).onCheckInCompleted({ checkInId: 'c1', groundId: 'g-1', participantId: 'p-rukia', sessionNumber: 1 });
-    /* The stage it came onto the record at is kept with its day, so a later move can be counted (a-deals-stages-are-kept). */
-    expect(created).toEqual([{ groundId: 'g-1', kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', dueAt: null, fields: { _stages: [{ stage: 'Qualified', on: expect.any(String), by: 'check-in' }] }, sourceEntryId: 'e1', ownerParticipantId: 'p-rukia' }]);
+    /* The stage it came onto the record at is kept with its day, so a later move can be counted (a-deals-stages-are-kept). The item is
+       dated by the line it came from (createdAt, Msingi round 6, R5-8; a-line-is-dated-by-the-message-it-came-from.spec covers the day). */
+    expect(created).toEqual([{ groundId: 'g-1', kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', dueAt: null, fields: { _stages: [{ stage: 'Qualified', on: expect.any(String), by: 'check-in' }] }, sourceEntryId: 'e1', ownerParticipantId: 'p-rukia', createdAt: expect.any(Date) }]);
     /* Karen Butchery had nobody's name on it. Rukia saying it moved is a claim, put to the lead; it does not
        make the deal Rukia's (decision 76, item 3). */
     expect(updated).toHaveLength(1);
@@ -408,8 +416,8 @@ describe('records are read from what somebody said, and never invented', () => {
       },
     };
     const anthropic: any = { extract: jest.fn(async () => ({ records: [
-      { lineId: 'e1', kind: 'deal', name: 'Tuskys Westgate', stage: 'Won' },
-      { lineId: 'e2', kind: 'deal', name: 'Naivas Karen' },
+      { lineId: 'e1', kind: 'deal', name: 'Tuskys Westgate', stage: 'Won', sameAs: 'w-tuskys' },
+      { lineId: 'e2', kind: 'deal', name: 'Naivas Karen', sameAs: 'w-naivas' },
     ] })) };
     await new BoardListener(prisma, anthropic).onCheckInCompleted({ checkInId: 'c1', groundId: 'g-1', participantId: 'p-rukia', sessionNumber: 2 });
     const tuskys = updated.find((u) => u.where.id === 'w-tuskys').data;

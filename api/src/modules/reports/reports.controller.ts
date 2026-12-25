@@ -13,6 +13,7 @@ function whatWasReleased(report: { releasedSessions?: number[] | null } | null) 
 }
 import { CurrentUser, Roles, Role } from '../../common';
 import { theSessionReportAtAGlance, withItsFacts } from './a-report-at-a-glance';
+import { readsTheirExactWords, inOurWordsOn } from './who-reads-their-exact-words';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -27,7 +28,22 @@ export class ReportsController {
     @CurrentUser('id') userId: string,
     @CurrentUser('organizationId') organizationId: string,
   ) {
-    return await this.reports.get(groundId, userId, organizationId);
+    return await this.inTheirWordsOrOurs(groundId, userId, await this.reports.get(groundId, userId, organizationId));
+  }
+
+  /**
+   * WHO READS PEOPLE'S EXACT WORDS (Hafsah, 22 November 2026), asked of the one rule every page reads (who-reads-their-exact-words.ts):
+   * the people in the check-in and whoever runs it read the report as served; anybody else allowed in, an admin outside it, reads it in
+   * Groundwork's own words, with no quotes, no coaching and no person's history.
+   */
+  private async inTheirWordsOrOurs<T>(groundId: string, userId: string, served: T): Promise<T> {
+    if (!this.prisma || !served || typeof served !== 'object' || typeof (this.prisma as any).ground?.findUnique !== 'function') return served;
+    /* A check-in that cannot be read now is read in our words: the words are never served on a guess. */
+    const ground = await (this.prisma as any).ground.findUnique({
+      where: { id: groundId },
+      select: { initiatorId: true, createdByUserId: true, participants: { select: { userId: true, leftAt: true } } },
+    }).catch(() => null);
+    return readsTheirExactWords(ground, userId) ? served : inOurWordsOn(this.prisma, groundId, served);
   }
 
   /**
@@ -86,7 +102,7 @@ export class ReportsController {
     /* What the switchboard picks for the reports, only where Release 2 is on (board/the-switchboard.ts); off, the report is served exactly as before. */
     const pick = served && typeof served === 'object' && !Array.isArray(served) ? ((await this.reports.theSwitchboardsPickFor?.(groundId).catch(() => ({}))) ?? {}) : {};
     const withPick = (pick as any).switchboard ? { ...(served as object), switchboard: (pick as any).switchboard } : served;
-    return await this.withYourRecord(groundId, sessionNumber, userId, withPick);
+    return await this.inTheirWordsOrOurs(groundId, userId, await this.withYourRecord(groundId, sessionNumber, userId, withPick));
   }
 
   /**

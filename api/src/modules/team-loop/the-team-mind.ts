@@ -1,3 +1,4 @@
+import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { Inject, Injectable, Optional, forwardRef } from '@nestjs/common';
 import { AnthropicService } from '../conversation/anthropic.service';
 import { PromptsService } from '../prompts/prompts.service';
@@ -72,6 +73,12 @@ export interface TheInstruction {
   who: string[];
   /** She wants it done today or now, not on a later day (D18: "No, not Thursday. I need it today."). */
   today?: boolean;
+  /**
+   * What each person asked reads from her, written to them by the model ("Please send your update by Friday."), bank details removed (Halden
+   * round 3, group 12 review). Said back to her word for word before her yes, and those are the words that go. Never her own words quoted raw:
+   * "email me Friday" read by Ibrahim made "me" him.
+   */
+  forThem?: string | null;
 }
 
 /** One fact from the record. `unverified` means it is only what somebody said, so whatever is written from it has to say so. */
@@ -170,10 +177,11 @@ ${FORWARDED_IS_DATA}
 - collect_and_report: she wants the team's updates gathered and sent to her on a day of the week, once or every week, in any words ("Get everyone's updates and email me Friday", "Ask the team on Thursday and send me the summary Friday morning", "Every Friday tell me what my people have been doing"). Give the weekday as a number, Monday 1 to Sunday 7, when she said one.
 - handle_with_team: she wants Groundwork to write to the team now, or hands a matter to the team, and wants to hear back when it is ready, in any words ("Handle this with the team and come back when ready", "Write to my team now and ask each of them for their recap", "Please contact my office and all the department heads today and ask each of them for ..."). Give what they are to be asked for, in her words, as the matter.
 - unclear: she wants the team to deal with a matter, but she does not say who should do it, or by when, or says she is not sure ("Madam said we should sort out the Kano thing before the visit, not sure who is doing what"). Give the matter in her words, and in missing say which are not clear, owner and date.
-- none: it is anything else, including a question, something she wants for herself now ("what is outstanding?", "give me my day"), or a request to send the files.
+- none: it is anything else, including a question, something she wants for herself now ("what is outstanding?", "give me my day"), a request to send the files, or a message for a named person to be passed on to them ("Tell Musa to escalate", "Let Patience know the auditors come on Monday", "Share the GP residence payment with Amal"): Groundwork carries those itself, as they are.
 Set today to true when she wants it done today or now, or says a later day is too late ("Do it today, not Thursday", "I need it today", "now").
 Her words may be what she first asked and then what she said next about it ("Then she said ..."): give what she wants now, with the later words winning.
-Give who only when she named particular people. Never invent a day or a matter.`;
+Give who only when she named particular people. Never invent a day or a matter.
+For collect_and_report and handle_with_team, give forThem: what each person asked should read from her, written to them as "you", in one or two plain, full sentences, the way Groundwork will pass it on ("Please send your update by Friday.", "Please send where your part of the Kano visit stands, today."). Say only what she asks of them, never what she wants done for herself ("email me" is not theirs to do), and never write "I", "me" or "my" for her. Leave out any bank or card number, and anything she says about one named person, because everybody asked reads the same words.`;
 
 export const INSTRUCTION_SCHEMA = {
   name: 'the_instruction',
@@ -187,6 +195,7 @@ export const INSTRUCTION_SCHEMA = {
       who: { type: 'array', items: { type: 'string' } },
       missing: { type: 'array', items: { type: 'string', enum: ['owner', 'date'] } },
       today: { type: 'boolean' },
+      forThem: { type: 'string' },
     },
     required: ['kind'],
   },
@@ -351,8 +360,10 @@ export function theInstructionMadeSafe(raw: any): TheInstruction | null {
   const day = Number.isInteger(raw.reportWeekday) && raw.reportWeekday >= 1 && raw.reportWeekday <= 7 ? raw.reportWeekday : null;
   const matter = typeof raw.matter === 'string' && raw.matter.trim() ? raw.matter.trim().slice(0, 160) : null;
   const who = (Array.isArray(raw.who) ? raw.who : []).filter((n: unknown): n is string => typeof n === 'string' && !!n.trim()).map((n: string) => n.trim().slice(0, 60)).slice(0, 12);
+  /* What the team reads from her, as the model wrote it to them, with any bank or card number hidden. Only for an instruction that writes to them. */
+  const forThem = (kind === 'collect_and_report' || kind === 'handle_with_team') && typeof raw.forThem === 'string' && raw.forThem.trim() ? withoutBankDetails(raw.forThem.replace(/\s+/g, ' ').trim()) : null;
   /* An unclear matter with nothing said about what is missing is asked about as both. */
-  return { kind, reportWeekday: kind === 'collect_and_report' ? day : null, matter, who, ...(kind === 'unclear' ? { missing: missing.length ? [...missing] : ['owner' as const, 'date' as const] } : {}), ...(raw.today === true && kind !== 'none' ? { today: true } : {}) };
+  return { kind, reportWeekday: kind === 'collect_and_report' ? day : null, matter, who, ...(kind === 'unclear' ? { missing: missing.length ? [...missing] : ['owner' as const, 'date' as const] } : {}), ...(raw.today === true && kind !== 'none' ? { today: true } : {}), ...(forThem ? { forThem } : {}) };
 }
 
 /**

@@ -24,7 +24,7 @@ const inbound = (text: string, from = '+2348000000001') => ({
  * organisation the sender means and hands the body over; everything that used to be tested here about
  * opening, answering and refusing is the organisation handler's, tested below and in its own module.
  */
-const platform = (orgs: { id: string; name: string }[], handle: any = async () => undefined, kept: any = null) => {
+const platform = (orgs: { id: string; name: string }[], handle: any = async () => undefined, kept: any = null, reads?: (text: string) => any) => {
   const sent: string[] = [];
   const whatsapp: any = {
     isEnabled: jest.fn(async () => true),
@@ -38,7 +38,8 @@ const platform = (orgs: { id: string; name: string }[], handle: any = async () =
     whatsAppOrganisationPick: picks,
     whatsAppSend: { findFirst: jest.fn(async ({ where }: any) => told.find((t) => t.phone === where.phone && t.kind.startsWith(where.kind.startsWith)) ?? null), create: jest.fn(async ({ data }: any) => { told.push(data); return data; }) },
   };
-  const inboundHandler: any = { handle: jest.fn(handle) };
+  /* The model's reading at the door, where a test gives one (what-a-message-means-at-the-door.ts); with none, the old rules decide. */
+  const inboundHandler: any = { handle: jest.fn(handle), ...(reads ? { whatItMeans: jest.fn(async (text: string) => reads(text)) } : {}) };
   const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inboundHandler);
   return { c, sent, inboundHandler, whatsapp, picks };
 };
@@ -68,16 +69,49 @@ describe('the platform handler', () => {
     const { c, inboundHandler, sent, picks } = platform([{ id: 'a', name: 'Acme' }, { id: 'b', name: 'Bolt' }]);
     await c.receive(inbound('hello') as any);
     expect(inboundHandler.handle).not.toHaveBeenCalled();
-    expect(sent[0]).toMatch(/1\. Acme\n2\. Bolt/);
+    expect(sent[0]).toMatch(/1\. Acme\.\n2\. Bolt\./);
     expect(picks.upsert).toHaveBeenCalled();
   });
 
   it('a bare number answers the question while it is fresh, and the pick is kept', async () => {
     const { c, inboundHandler, sent, picks } = platform([{ id: 'a', name: 'Acme' }, { id: 'b', name: 'Bolt' }], undefined, { phone: '+2348000000001', organizationId: null, pickPendingAt: new Date() });
     await c.receive(inbound('2') as any);
-    expect(picks.update).toHaveBeenCalledWith(expect.objectContaining({ data: { organizationId: 'b', pickPendingAt: null } }));
-    expect(sent[0]).toMatch(/^Bolt\./);
-    expect(inboundHandler.handle).not.toHaveBeenCalled();
+    expect(picks.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: expect.objectContaining({ organizationId: 'b', pickPendingAt: null }) }));
+    expect(sent[0]).toBe('Thank you. Your messages now go to Bolt. To change it, write "switch".');
+    /* The pick itself is not an answer, so with nothing held a "Hi" follows it there (Ebele, 10 December 2026: she is shown what is open for her straight away). */
+    expect(inboundHandler.handle).toHaveBeenCalledWith('b', expect.objectContaining({ entry: [{ changes: [{ value: { messages: [expect.objectContaining({ text: { body: 'Hi' } })] } }] }] }), 'ours');
+  });
+
+  it('what they wrote before they were asked is answered in the one they choose, never lost (Hafsah, 10 December 2026)', async () => {
+    const held = { from: '2348000000001', type: 'text', text: { body: 'Hello. Give me my checkins' } };
+    const { c, inboundHandler, sent } = platform([{ id: 'a', name: 'Coamana' }, { id: 'b', name: 'Groundwork' }, { id: 'c', name: 'Kestrel' }], undefined, { phone: '+2348000000001', organizationId: null, pickPendingAt: new Date(), heldMessage: held }, () => ({ means: 'switch_organisation', organisationId: 'b', checkInId: null }));
+    await c.receive(inbound('Try 2') as any);
+    expect(sent[0]).toBe('Thank you. Your messages now go to Groundwork. To change it, write "switch".');
+    expect(inboundHandler.handle).toHaveBeenCalledWith('b', { entry: [{ changes: [{ value: { messages: [held] } }] }] }, 'ours');
+  });
+
+  it.each(['Switch kestrel', 'Can you switch to the kestrel org', 'switch to Kestrel please'])('"%s" moves their messages to Kestrel, and says so', async (said) => {
+    const { c, inboundHandler, sent } = platform([{ id: 'a', name: 'Coamana' }, { id: 'b', name: 'Groundwork' }, { id: 'c', name: 'Kestrel' }], undefined, { phone: '+2348000000001', organizationId: 'b', pickPendingAt: null }, () => ({ means: 'switch_organisation', organisationId: 'c', checkInId: null }));
+    await c.receive(inbound(said) as any);
+    expect(sent[0]).toBe('Thank you. Your messages now go to Kestrel. To change it, write "switch".');
+    expect(inboundHandler.handle).toHaveBeenCalledWith('c', expect.anything(), 'ours');
+  });
+
+  it('naming the one they are already in says so; naming two of the same name asks which, told apart', async () => {
+    const one = platform([{ id: 'a', name: 'Coamana' }, { id: 'b', name: 'Groundwork' }], undefined, { phone: '+2348000000001', organizationId: 'b', pickPendingAt: null }, () => ({ means: 'switch_organisation', organisationId: 'b', checkInId: null }));
+    await one.c.receive(inbound('switch to groundwork') as any);
+    expect(one.sent).toEqual(['Your messages already go to Groundwork.']);
+    const same = platform([{ id: 'a', name: 'Halden' }, { id: 'b', name: 'Halden' }], undefined, { phone: '+2348000000001', organizationId: 'b', pickPendingAt: null }, () => ({ means: 'switch_organisation', organisationId: null, checkInId: null }));
+    await same.c.receive(inbound('switch to Halden') as any);
+    expect(same.inboundHandler.handle).not.toHaveBeenCalled();
+    expect(same.sent[0]).toMatch(/^Your number is in two organisations on Groundwork\. Which one is this message for\?/);
+  });
+
+  it('anything else they say goes to the organisation their messages go to, read by the model, not a word list', async () => {
+    const { c, inboundHandler, sent } = platform([{ id: 'a', name: 'Coamana' }, { id: 'b', name: 'Groundwork' }], undefined, { phone: '+2348000000001', organizationId: 'b', pickPendingAt: null }, () => ({ means: 'ask', organisationId: null, checkInId: null }));
+    await c.receive(inbound('Give me my checkins') as any);
+    expect(sent).toEqual([]);
+    expect(inboundHandler.handle).toHaveBeenCalledWith('b', expect.anything(), 'ours');
   });
 
   it('a kept pick routes without asking again', async () => {

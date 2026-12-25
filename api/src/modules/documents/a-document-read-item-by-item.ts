@@ -23,7 +23,7 @@ import { theTargetForEveryone, theirTarget } from './a-target-named-target';
  * is found on none, it has no page. Nothing is guessed.
  */
 import type { WhatLanded } from './what-a-document-holds';
-import { byWhen, inTheMiddle, atTheStart, BANK_DETAILS_LEFT_OUT, dateSentence } from './what-a-document-holds';
+import { byWhen, atTheStart, BANK_DETAILS_LEFT_OUT } from './what-a-document-holds';
 import { HIDDEN } from './bank-details-are-never-kept';
 
 /** pdf-parse's own marker after each page: "-- 3 of 4 --". */
@@ -136,7 +136,11 @@ export const forEveryoneSentence = (t: { what: string; target: number; kind?: st
     : `For everyone in this check-in, ${theTargetForEveryone(t.what, fmt(t.target))}${byWhen(t.by)}.`;
 export const forOnePersonSentence = (t: { who: string; what: string; target: number; by?: string | null; asWritten?: string | null }, fmt0: (n: number) => string, fmt = (n: number) => t.asWritten || fmt0(n)) =>
   `${theirTarget(`${t.who}'s`, t.what, fmt(t.target))}${byWhen(t.by)}.`;
-export { dateSentence };
+/**
+ * A DATE IT GIVES, AS ONE PLAIN SENTENCE IN ITS OWN WORDS (Halden round 3, group 8). "The date it sets for Form M expiry is 31/12/2026."
+ * is gone with the field-by-field read-back; on the upload page's list of what it took, a date reads "Form M expiry is 31/12/2026."
+ */
+export const aDateItGives = (d: { what: string; when: string }): string => `${atTheStart(d.what.trim())} is ${d.when.trim().replace(/\.$/, '')}.`;
 
 /**
  * WHAT A PERSON READS UNDER "WHAT IT TOOK" AND "WHAT IT LEFT OUT". Built from `holds` when it is
@@ -163,7 +167,7 @@ export function aDocumentReadItemByItem(held: (WhatLanded & { pages?: number; pa
     })),
     ...(held.dates ?? []).map((d) => ({
       kind: 'a date' as const,
-      sentence: dateSentence(d),
+      sentence: aDateItGives(d),
       what: d.what,
       detail: d.when.trim().replace(/\.$/, ''),
       ...page(d as any),

@@ -53,6 +53,8 @@ describe('what Wairimu, a lead, and Grace, an admin, read in Ask', () => {
     s.engine = d.engine;
     s.knowledge = d.knowledge;
     s.librarian = null;
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): the one road now also reads where the asker stands, and logs what it could not read; a service made without its constructor is given the logger the constructor gives it. */
+    s.logger = { log: jest.fn(), warn: jest.fn() };
     return s;
   }
   const textOf = (reply: any) => reply.blocks.filter((b: any) => b.type === 'text').map((b: any) => b.body).join('\n');

@@ -58,7 +58,9 @@ describe('the board is wired to the same helpers', () => {
   it('and it is the whole row that goes through it, not a list of fields', () => {
     /* The field list was the bug in the report twice and on the board once. The row is replaced in
        place, so a column added to that table tomorrow is named the day it arrives. */
-    expect(CODE).toMatch(/\(ground as any\)\.report = askTheReportsDoor\(\s*this\.reports,\s*ground as any,/);
+    /* Round 8: the whole ground still goes in, with each difference's place marked so the board can keep the labels its sides were
+       stored with (withTheLabelsOfEachSide); no field of the row is read off before it. */
+    expect(CODE).toMatch(/\(ground as any\)\.report = askTheReportsDoor\(\s*this\.reports,\s*(?:withTheLabelsOfEachSide\()?ground as any(?:, labelsByPlace\))?,/);
   });
 
   it('and nothing reads the report row before that line', () => {

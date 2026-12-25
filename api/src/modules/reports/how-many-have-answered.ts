@@ -50,15 +50,22 @@ export interface SomebodyWhoMightAnswer {
   notJoinedYet?: boolean;
   user?: { awaitingOrgApproval?: boolean | null } | null;
   /** This session's rows for them, whatever the state. With `closedReason` and their person turns, a session the clock closed with nothing said is told apart. */
-  checkIns?: { status: string; sessionNumber?: number; closedReason?: string | null; turns?: unknown[] | null }[];
+  checkIns?: { status: string; sessionNumber?: number; closedReason?: string | null; isSetup?: boolean | null; turns?: unknown[] | null }[];
 }
+
+/*
+ * A SET-UP IS NOT AN ANSWER (Msingi rounds 5 to 7, R5-17 and R6-2). The lead's set-up conversation is stored as a session 1 row, and the
+ * one count read it as the lead answering session 1, so a one-person spend check-in told Baraka and Fatuma "All 2 of them have
+ * answered". The rule is said here, once, for every row any caller hands the count.
+ */
+const theirSessions = (p: SomebodyWhoMightAnswer) => (p.checkIns ?? []).filter((c) => !c.isSetup);
 
 /* A session the clock closed where the person said nothing is not an answer (57e7f40e5): the same rule as the query below, over rows in hand. */
 const theyAnswered = (p: SomebodyWhoMightAnswer, sessionNumber: number): boolean =>
-  (p.checkIns ?? []).some((c) => (c.sessionNumber ?? sessionNumber) === sessionNumber && (AN_ANSWER as string[]).includes(c.status) && !wasAQuietClose(c));
+  theirSessions(p).some((c) => (c.sessionNumber ?? sessionNumber) === sessionNumber && (AN_ANSWER as string[]).includes(c.status) && !wasAQuietClose(c));
 /* ...and it is closed, so nobody waits on them for it either. */
 const theClockClosedIt = (p: SomebodyWhoMightAnswer, sessionNumber: number): boolean =>
-  (p.checkIns ?? []).some((c) => (c.sessionNumber ?? sessionNumber) === sessionNumber && (AN_ANSWER as string[]).includes(c.status) && wasAQuietClose(c));
+  theirSessions(p).some((c) => (c.sessionNumber ?? sessionNumber) === sessionNumber && (AN_ANSWER as string[]).includes(c.status) && wasAQuietClose(c));
 
 export interface WhoHasAnswered {
   sessionNumber: number;
@@ -86,7 +93,7 @@ export function whoHasAnswered<T extends SomebodyWhoMightAnswer>(people: T[], se
     const did = theyAnswered(p, sessionNumber);
     /* Not on the check-in yet in this session: somebody added later, whose first session (in the team's numbering, inTheTeamsNumbering)
        comes after it. Olu, added in session 3, read "Juma, Neema and Olu haven't started yet" about session 2 (release test, 22 November). */
-    if (!did && (p.checkIns ?? []).length > 0 && (p.checkIns ?? []).every((c) => (c.sessionNumber ?? sessionNumber) > sessionNumber)) continue;
+    if (!did && theirSessions(p).length > 0 && theirSessions(p).every((c) => (c.sessionNumber ?? sessionNumber) > sessionNumber)) continue;
     if (p.managingOnly && theLeadOnlyAsks) continue;
     if (checksInOnlyWhenTheyChoose(p) && !did) continue;
     if (isHeldAtTheDoor(p) && !did) { out.notLetIn.push(p.id); continue; }
@@ -95,7 +102,7 @@ export function whoHasAnswered<T extends SomebodyWhoMightAnswer>(people: T[], se
     if (p.notJoinedYet === true && !did) out.notJoined.push(p.id);
     if (did) {
       out.answered.push(p.id);
-      if (!(p.checkIns ?? []).some((c) => (c.sessionNumber ?? sessionNumber) === sessionNumber && c.status === CheckInStatus.COMPLETED && !wasAQuietClose(c))) out.declined.push(p.id);
+      if (!theirSessions(p).some((c) => (c.sessionNumber ?? sessionNumber) === sessionNumber && c.status === CheckInStatus.COMPLETED && !wasAQuietClose(c))) out.declined.push(p.id);
     } else if (!theClockClosedIt(p, sessionNumber)) out.notYet.push(p.id);
   }
   return out;
@@ -124,6 +131,8 @@ export interface HowManyHaveAnswered {
   waitingOn: string[];
   /** Of those who answered, how many gave an account (COMPLETED) rather than declining. */
   completed: number;
+  /** Who answered, a decline included, in row order. */
+  answeredIds: string[];
   /** Who said no. A decline is an answer and is never counted as an account given. */
   declinedIds: string[];
   /** Participant ids of people an admin has not let in yet, who are not counted (decision 77). */
@@ -143,7 +152,7 @@ export async function howManyHaveAnswered(prisma: PrismaService, groundId: strin
       user: { select: { awaitingOrgApproval: true } },
       checkIns: {
         where: { sessionNumber, status: { in: AN_ANSWER } },
-        select: { status: true, sessionNumber: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } },
+        select: { status: true, sessionNumber: true, closedReason: true, isSetup: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } },
       },
     },
   } as any) as any[];
@@ -160,6 +169,7 @@ export async function howManyHaveAnswered(prisma: PrismaService, groundId: strin
     awayUntil: c.away,
     waitingOn: c.notYet,
     completed: c.answered.length - c.declined.length,
+    answeredIds: c.answered,
     declinedIds: c.declined,
     notLetInIds: c.notLetIn,
     notJoinedIds: c.notJoined,
@@ -201,7 +211,7 @@ export async function whoHasAnsweredInEachSession(prisma: any, groundId: string,
     select: {
       id: true, userId: true, partyType: true, managingOnly: true, cameThroughTheLink: true, acceptedAt: true,
       user: { select: { awaitingOrgApproval: true } },
-      checkIns: { select: { status: true, sessionNumber: true, closedReason: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } } } },
+      checkIns: { select: { status: true, sessionNumber: true, closedReason: true, isSetup: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } } } },
     },
   })).catch(() => [])) ?? []) as any[];
   const notJoined = await whoHasNotJoinedYet(prisma, rows).catch(() => new Set<string>());

@@ -15,7 +15,8 @@
  *
  * Still a blocker: a document, a price, a fix, an advice or a decision somebody must give before the person can do their own part
  * ("the signed verifying affidavit" from the client, "advice on how to proceed with their query" from Wanjiru, "the pricing for Juja
- * Hardware"). Those are what "try one thing first" is about.
+ * Hardware"). Which waits are blockers is a fact the lists read; nothing here judges the person (whether they tried anything first is no
+ * longer read anywhere: Msingi round 8, R8-6).
  */
 import { aWaitForTheirCheckIn } from '../conversation/a-wait-for-a-check-in-is-not-a-wait';
 

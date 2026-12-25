@@ -44,7 +44,7 @@ describe('request 122 (1): Today says what the board says needs the lead', () =>
     for (const a of board.leadActions as any[]) expect(titles).toContain(a.says);
     expect(titles.some((t) => /Baraka Mwangi, who is waiting on you for the discount/.test(t))).toBe(true);
     expect(titles.some((t) => /Amani Wekesa, who is waiting on you for the price list/.test(t))).toBe(true);
-    expect(r.needs.filter((n) => n.groundId === 'g-1' && n.onTheBoardToo).length).toBe((board.leadActions as any[]).length + (board.decisions as any[]).length);
+    expect(r.needs.filter((n) => n.groundId === 'g-1' && n.key.startsWith('board-')).length).toBe((board.leadActions as any[]).length + (board.decisions as any[]).length);
   });
 
   it('each item is under the board\'s own words, with the same reasons', async () => {
@@ -62,7 +62,7 @@ describe('request 122 (1): Today says what the board says needs the lead', () =>
     const { svc, boards } = today([listRow()]);
     const r = await svc.forReader('u-amani', 'amani@x.test', 'org-1', 'MEMBER');
     expect(boards.get).not.toHaveBeenCalled();
-    expect(r.needs.some((n) => n.onTheBoardToo)).toBe(false);
+    expect(r.needs.some((n) => n.key.startsWith('board-'))).toBe(false);
     expect(JSON.stringify(r)).not.toMatch(/who is waiting on you/);
     void AMANI;
   });
@@ -71,13 +71,13 @@ describe('request 122 (1): Today says what the board says needs the lead', () =>
     const { svc, boards } = today([listRow()]);
     const r = await svc.forReader('u-grace', 'grace@x.test', 'org-1', 'ADMIN');
     expect(boards.get).not.toHaveBeenCalled();
-    expect(r.needs.some((n) => n.onTheBoardToo)).toBe(false);
+    expect(r.needs.some((n) => n.key.startsWith('board-'))).toBe(false);
   });
 
   it('a board that cannot be read leaves Today as it was, with no error', async () => {
     const { svc, boards } = today([listRow()]);
     boards.get.mockRejectedValueOnce(new Error('no'));
     const r = await svc.forReader('u-rukia', 'rukia@x.test', 'org-1', 'MEMBER');
-    expect(r.needs.some((n) => n.onTheBoardToo)).toBe(false);
+    expect(r.needs.some((n) => n.key.startsWith('board-'))).toBe(false);
   });
 });

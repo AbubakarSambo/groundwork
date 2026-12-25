@@ -9,7 +9,8 @@ describe('"back" with no check-in open', () => {
   it('says there is nothing to go back to, and does not ask the assistant', async () => {
     const h = anInboundHarness({ open: [] });
     await h.service.handle('org-1', h.message('back'), 'ours');
-    expect(h.said).toEqual(['You have no check-in open right now, so there is nothing to go back to. Ask Groundwork is still here.']);
+    /* Changed 1 December 2026 (Halden round 3, group 4): said only to somebody in no running check-in, so it says that (grounds/the-session-for-a-day.ts). */
+    expect(h.said).toEqual(['You are not in a check-in that is running, so there is nothing to go back to. Your assistant is still here.']);
     expect(h.assistant.respond).not.toHaveBeenCalled();
   });
   it('a real question still goes to Ask Groundwork', async () => {

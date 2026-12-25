@@ -75,18 +75,18 @@ describe('"That\'s not right, it\'s two days" is answered on the line it names',
   const back = theReadBackFrom(ritas)!;
   /* What the probe returns, made safe: only an id it was handed. */
   const checked = theVerdictMadeSafe(
-    { verdict: 'backed', reply: 'You are right. I have changed it to Monday 16 and Tuesday 17.', lineId: 'c-rita#r1.dates.0', lineNowSays: 'off on Monday 16 and Tuesday 17' },
+    { verdict: 'backed', reply: 'You are right. I have changed it to Monday 16 and Tuesday 17.', lines: [{ id: 'c-rita#r1.dates.0', nowSays: 'off on Monday 16 and Tuesday 17' }] },
     { promises: [], lines: [], numbers: [], documents: [], firstName: 'Rita', facts: back.lines.map((l) => ({ id: l.id, says: l.says, who: 'You', on: 'this check-in' })) },
   )!;
   it('the probe ties it to the leave line, and says what it changed', () => {
-    expect(checked.line).toEqual({ id: 'c-rita#r1.dates.0', nowSays: 'off on Monday 16 and Tuesday 17' });
+    expect(checked.lines).toEqual([{ id: 'c-rita#r1.dates.0', nowSays: 'off on Monday 16 and Tuesday 17' }]);
     expect(checked.reply).toBe('You are right. I have changed it to Monday 16 and Tuesday 17.');
   });
   it('kept on the item, every page reads both days, and the reply is part of the assessment so the close keeps it', async () => {
     let column: any = theReadBackKeptOn(ritas, back.lines);
     const prisma: any = { checkIn: { findUnique: jest.fn(async () => ({ sessionReport: column })), update: jest.fn(async ({ data }: any) => { column = data.sessionReport; }) } };
-    await keepTheCorrectionOnItsItem(prisma, { checkInId: 'c-rita', itemId: 'r1.dates.0', nowSays: checked.line!.nowSays, backed: true, by: null, where: 'check-in' });
-    column = withTheReplyToTheReadBack(column, { turnId: 't3', words: "That's not right, it's two days", at: new Date('2026-11-12T10:05:00Z'), itemId: 'r1.dates.0', nowSays: checked.line!.nowSays, backed: true });
+    await keepTheCorrectionOnItsItem(prisma, { checkInId: 'c-rita', itemId: 'r1.dates.0', nowSays: checked.lines[0].nowSays, backed: true, by: null, where: 'check-in' });
+    column = withTheReplyToTheReadBack(column, { turnId: 't3', words: "That's not right, it's two days", at: new Date('2026-11-12T10:05:00Z'), itemId: 'r1.dates.0', nowSays: checked.lines[0].nowSays, backed: true });
     const words = theFactsIn(column, { kind: 'the person', participantId: 'p-rita' }).map((f) => f.words);
     expect(words).toContain('off on Monday 16 and Tuesday 17');
     expect(words).not.toContain('off on Tuesday 17');

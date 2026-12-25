@@ -52,7 +52,7 @@ export class Librarian {
   private inScope(files: AMemoryFile[], where: WhereYouAre, reader: TheReader): AMemoryFile[] {
     const own = new Set(reader.takesPartIn.values());
     return files
-      .filter((f) => f.kind === 'org' || f.kind === 'project' || !where.groundId || f.header.scope.groundId === where.groundId)
+      .filter((f) => f.kind === 'org' || f.kind === 'history' || f.kind === 'project' || !where.groundId || f.header.scope.groundId === where.groundId)
       /* What the reader owns comes first, then the organisation, then the rest. */
       .sort((a, b) => rank(a, own) - rank(b, own));
   }
@@ -131,7 +131,7 @@ export class Librarian {
 /** The reader's own book first, the organisation's next, then the rest. */
 function rank(f: AMemoryFile, own: Set<string>): number {
   if (f.header.scope.participantId && own.has(f.header.scope.participantId)) return 0;
-  if (f.kind === 'org') return 1;
+  if (f.kind === 'org' || f.kind === 'history') return 1;
   if (f.kind === 'team') return 2;
   return 3;
 }

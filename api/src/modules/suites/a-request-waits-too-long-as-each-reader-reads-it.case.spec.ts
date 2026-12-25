@@ -251,8 +251,10 @@ describe('once a day across every copy of the API', () => {
     let claimed = false;
     s.prisma.$executeRaw = jest.fn(async () => { if (claimed) return 0; claimed = true; return 1; });
     const cron = withTheCron(s);
-    expect(await cron.passOnTheRequestsThatWaitTooLong(WED)).toEqual({ passedOn: 2 });
-    expect(await cron.passOnTheRequestsThatWaitTooLong(WED)).toEqual({ passedOn: 0 });
+    /* Changed (Msingi round 7, R7-a): the pass-on goes at seven in the morning where the organisation is, and the clock is seven in Lagos. */
+    const WED_AT_SEVEN = new Date('2026-09-30T06:00:00Z');
+    expect(await cron.passOnTheRequestsThatWaitTooLong(WED_AT_SEVEN)).toEqual({ passedOn: 2 });
+    expect(await cron.passOnTheRequestsThatWaitTooLong(WED_AT_SEVEN)).toEqual({ passedOn: 0 });
     expect(s.told.waiting).toHaveBeenCalledTimes(2);
   });
 });

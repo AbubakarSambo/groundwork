@@ -71,18 +71,18 @@ describe('what is still unanswered, as a sentence for the reader', () => {
   it('the lead reads who was asked what, in plain words', async () => {
     const b = await boardAs({ gaps: one }, ...AMINA);
     expect(b.stillUnanswered).toEqual([
-      { who: 'Rukia Mwangi', what: 'How are you making your number?', says: 'In session 1, Rukia Mwangi was asked, "How are you making your number?" Rukia Mwangi has not answered it yet.', sinceRound: 1, certain: true },
+      { who: 'Rukia Mwangi', what: 'How are you making your number?', says: 'In check-in 1, Rukia Mwangi was asked, "How are you making your number?" Rukia Mwangi has not answered it yet.', sinceRound: 1, certain: true },
     ]);
   });
 
   it('a line nothing on record can confirm says so', async () => {
     const b = await boardAs({ gaps: [{ ...one[0], certain: false }] }, ...AMINA);
-    expect(b.stillUnanswered[0].says).toBe('In session 1, Rukia Mwangi was asked, "How are you making your number?" Nothing on record can confirm the answer yet.');
+    expect(b.stillUnanswered[0].says).toBe('In check-in 1, Rukia Mwangi was asked, "How are you making your number?" Nothing on record can confirm the answer yet.');
   });
 
   it('a line with no plain question still says nothing of the note', async () => {
     const b = await boardAs({ gaps: [{ ...one[0], what: 'a working note nobody has written a question for yet' }] }, ...AMINA);
-    expect(b.stillUnanswered[0].says).toBe('Rukia Mwangi has something from session 1 that is still not answered.');
+    expect(b.stillUnanswered[0].says).toBe('Rukia Mwangi has something from check-in 1 that is still not answered.');
     expect(JSON.stringify(b)).not.toContain('a working note nobody');
   });
 });

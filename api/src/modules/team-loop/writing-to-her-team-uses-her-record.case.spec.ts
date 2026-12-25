@@ -13,16 +13,20 @@ import { theirWorkNow } from './what-their-reply-says';
 const at = (day: number, hhmm: string) => new Date(`2026-11-${String(day).padStart(2, '0')}T${hhmm}:00Z`);
 const WRITE_TO_MY_TEAM = 'Write to my team now and ask each of them for their 2026 recap, outstanding matters, corrections and supporting documents. Do it today, not Thursday.';
 const MATTER = 'their 2026 recap, outstanding matters, corrections and supporting documents';
+/* What each of them reads from her, as the model writes it to them (the-team-mind.ts, forThem). */
+const FOR_THEM = 'Please send your 2026 recap today: what you achieved, what is still outstanding, any corrections, and the documents that show it.';
 
+/* Halden round 3, group 12: her words go with every ask, so the say-backs say so and the asks carry them. */
+/* Changed in the Halden round 3, group 12 review: the ask quoted her raw words ("Ebele wrote “Get everyone's updates and email me Friday.”", where "me" is Ebele to Ibrahim), cut at 400 characters, while she was told "as you wrote them". The model now writes what each person reads from her (forThem), and those exact words are said back before her yes. */
 describe('"Write to my team now ..." uses the people on her record', () => {
   it('says back who will be written to, how, and about what is open with each, and writes to nobody before her yes', async () => {
-    const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: { kind: 'handle_with_team', matter: MATTER, today: true } }), now: at(20, '10:20') });
+    const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: { kind: 'handle_with_team', matter: MATTER, today: true, forThem: FOR_THEM } }), now: at(20, '10:20') });
     const ibrahim = x.person('ibrahim@example.com');
     await x.t.commitment.create({ data: { organizationId: 'org-1', personExternalId: ibrahim.externalId, source: 'team_reply', text: 'Send the Ministry of Industry approval letter', dueSaid: 'tomorrow', state: 'OPEN' } });
     const back = await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: WRITE_TO_MY_TEAM, now: x.now });
     console.log(`WHAT EBELE READS\n${back}`);
     /* Changed 21 November 2026 (Batch E, N1 and N2): the people are named by how they will really be reached (Ibrahim has not written on WhatsApp in the last 24 hours, so he is written to by email), not one sentence each. For 64 people that sentence each was 9,024 characters, and a phone cut it off. What is open with each person is in their own ask, below. */
-    expect(back).toBe(`Ebele, I will write to 2 people on your record today, and ask each of them about ${MATTER}. I will write to Amina Yusuf and Ibrahim Sule by email. I will also ask each of them about anything still open with them. Nobody is asked for a document I already have. I will tell you as soon as they have answered, and this evening with whatever I have and who has not answered. Shall I go ahead?`);
+    expect(back).toBe(`Ebele, I will write to 2 people on your record today, and ask each of them about ${MATTER}. I will write to Amina Yusuf and Ibrahim Sule by email. I will also ask each of them about anything still open with them. Each of them will read this from you. “${FOR_THEM}” Nobody is asked for a document I already have. I will tell you as soon as they have answered, and this evening with whatever I have and who has not answered. Shall I go ahead?`);
     expect(back).not.toMatch(/Who should be in it|how do I reach/);
     expect(x.w.sent).toHaveLength(0);
 
@@ -31,7 +35,7 @@ describe('"Write to my team now ..." uses the people on her record', () => {
     expect((await sweep(at(20, '10:21'))).join()).toMatch(/asked 2/);
     const toIbrahim = x.w.sent.find((m) => m.to === '+2348035550101' || /Ibrahim/.test(m.text))!;
     console.log(`WHAT IBRAHIM READS\n${toIbrahim.text}`);
-    expect(toIbrahim.text).toMatch(/^Hello Ibrahim, Ebele asked me to collect the team's updates on their 2026 recap, outstanding matters, corrections and supporting documents today\. The record shows “Send the Ministry of Industry approval letter”, which you said for tomorrow, is still open with you\. Please tell me where it stands\./);
+    expect(toIbrahim.text).toMatch(/^Hello Ibrahim, Ebele asked me to collect the team's updates on their 2026 recap, outstanding matters, corrections and supporting documents today, and to give you this message\. “Please send your 2026 recap today: what you achieved, what is still outstanding, any corrections, and the documents that show it\.” The record shows “Send the Ministry of Industry approval letter”, which you said for tomorrow, is still open with you\. Please tell me where it stands\./);
     /* Asked for today: she hears the same evening, at five in the office's own time, whoever has answered. */
     expect(await sweep(at(20, '15:00'))).toEqual([]);
     expect((await sweep(at(20, '16:30'))).join()).toMatch(/told her/);
@@ -60,7 +64,7 @@ describe('"Write to my team now ..." uses the people on her record', () => {
   });
 
   it('only she can give one, and she is named by her own name', async () => {
-    const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: { kind: 'handle_with_team', matter: MATTER, today: true } }), now: at(20, '10:20') });
+    const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: { kind: 'handle_with_team', matter: MATTER, today: true, forThem: FOR_THEM } }), now: at(20, '10:20') });
     const { grantADelegate } = await import('../outstanding/a-delegate-acts-for-a-principal');
     await grantADelegate(x.prisma, { organizationId: 'org-1', principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', via: 'admin' });
     expect(await x.service.hearHer({ organizationId: 'org-1', userId: 'u-amina', message: WRITE_TO_MY_TEAM, now: x.now })).toBe('Only Ebele can give me an instruction like that.');
@@ -74,12 +78,12 @@ describe('"Write to my team now ..." uses the people on her record', () => {
  */
 describe('what she is told about who will be written to is what happens', () => {
   it('somebody who has had the day\'s message is named for tomorrow, is written to the next day, and is named in her update until then', async () => {
-    const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: { kind: 'handle_with_team', matter: MATTER, today: true } }), now: at(20, '10:20') });
+    const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: { kind: 'handle_with_team', matter: MATTER, today: true, forThem: FOR_THEM } }), now: at(20, '10:20') });
     const { aTable } = await import('../outstanding/an-organisation-for-an-executive');
     x.t.notification = aTable([{ channel: 'email', outcome: 'sent', toAddress: 'amina@example.com', sender: 'sendTheYearEndProgress', createdAt: at(20, '06:00') }]);
     const back = await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: WRITE_TO_MY_TEAM, now: x.now });
     console.log(`WHAT EBELE READS\n${back}`);
-    expect(back).toBe(`Ebele, I will write to Ibrahim Sule by email today, and ask them about ${MATTER}. Amina Yusuf has already had a message from me today, so I will write to them tomorrow morning. Nobody is asked for a document I already have. I will tell you as soon as they have answered. Shall I go ahead?`);
+    expect(back).toBe(`Ebele, I will write to Ibrahim Sule by email today, and ask them about ${MATTER}. Amina Yusuf has already had a message from me today, so I will write to them tomorrow morning. Ibrahim will read this from you. “${FOR_THEM}” Nobody is asked for a document I already have. I will tell you as soon as they have answered. Shall I go ahead?`);
     await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'Yes.', now: x.now });
     const sweep = (when: Date) => runTheStandingInstructions(x.prisma, (x.service as any).ports(), when);
     expect((await sweep(at(20, '10:21'))).join()).toMatch(/asked 1/);

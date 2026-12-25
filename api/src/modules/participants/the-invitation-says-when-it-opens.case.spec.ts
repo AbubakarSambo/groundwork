@@ -14,13 +14,23 @@ function previewWith(startsAt: Date | null, participantStartsAt: Date | null = n
 }
 
 describe('the invitation says when the first check-in opens', () => {
+  /* The first set day skips days nobody works, so the answers moved with the day the tests ran. The day is held (25 December 2026). */
+  beforeAll(() => { jest.useFakeTimers({ now: new Date('2026-12-10T09:00:00Z') }); });
+  afterAll(() => { jest.useRealTimers(); });
   it('when it opens later', async () => {
     const later = new Date(Date.now() + 8 * DAY);
     expect((await previewWith(later)).opensOn).toBe(later.toISOString());
   });
   it('from the person\'s own start when they have one', async () => {
     const theirs = new Date(Date.now() + 3 * DAY);
-    expect((await previewWith(new Date(Date.now() + 8 * DAY), theirs)).opensOn).toBe(theirs.toISOString());
+    expect((await previewWith(null, theirs)).opensOn).toBe(theirs.toISOString());
+  });
+  /* Updated (Msingi round 5, R5-1): their first session is written with the latest of their own start, the check-in's start and its first
+     set day (addParticipant), so the invitation says that same day. It said their own start even when the check-in itself started later. */
+  it('never before the check-in itself starts', async () => {
+    const theirs = new Date(Date.now() + 3 * DAY);
+    const the = new Date(Date.now() + 8 * DAY);
+    expect((await previewWith(the, theirs)).opensOn).toBe(the.toISOString());
   });
   it('and says nothing when it is already open', async () => {
     expect((await previewWith(new Date(Date.now() - DAY))).opensOn).toBeNull();

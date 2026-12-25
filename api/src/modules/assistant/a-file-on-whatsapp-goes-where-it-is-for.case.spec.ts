@@ -7,7 +7,7 @@ import { whatAFileIsFor, whatIsItFor, SHALL_I_ATTACH, KEPT_FOR_THE_REQUEST, theP
  * WhatsApp test, 20 November 2026, C2, C3 and C4. Every file was decided by whether a check-in was open:
  *   - Peter, a photo of a fuel receipt, "fuel for nakuru trip pls refund": "There is no check-in open to put that on. ..."
  *   - Grace, her leave-policy PDF, "our leave policy, add for everyone": the same.
- *   - Wairimu, a sales PDF, "use this in the report too": "Ask Msingi Foods reads words here. Write "back" first, ..."
+ *   - Wairimu, a sales PDF, "use this in the report too": "Ask Msingi Foods reads words here. Write "back" first, ..." (that reply is gone: a file in Ask now leaves Ask)
  * Now one decision, from what waits for the file and what they wrote with it.
  */
 const nothing: WhereAFileCouldGo = { checkIn: null, receipt: null, report: false, desk: null, spending: false };
@@ -54,16 +54,27 @@ describe('a file on WhatsApp goes where it is for', () => {
     expect(await whatAFileIsFor(said('report') as any, could, { ...PHOTO, caption: 'fuel for nakuru trip pls refund' })).toBe('unclear');
     expect(await whatAFileIsFor(undefined, could, { ...PHOTO, caption: 'fuel for nakuru trip pls refund' })).toBe('unclear');
     expect(whatIsItFor(PHOTO, could)).toBe('Your photo is here. What is it for? It can go on the Desk, for everyone at Msingi Foods or with a new request to spend money. Tell me which, in your own words.');
-    expect(whatIsItFor(PHOTO, nothing)).toBe('I have your photo, but there is nothing it can go with yet. No check-in of yours is open, and nothing of yours is waiting for a file. Tell me what it is for, and I will tell you where it can go.');
+    expect(whatIsItFor(PHOTO, nothing)).toBe('I have your photo, but there is nothing it can go with yet. You are not in a check-in that is running, and nothing of yours is waiting for a file. Tell me what it is for, and I will tell you where it can go.');
   });
 
-  it('on WhatsApp no file is refused before the decision: in Ask, with nothing open, and during a check-in', () => {
+  it("Patience's receipt during her check-in, which the model cannot place, goes on the check-in rather than asking (Halden quarter test)", async () => {
+    const inCheckIn = { ...nothing, checkIn: { label: 'Finance and admin reconciliation' } };
+    expect(await whatAFileIsFor(said('unclear') as any, inCheckIn, { ...PHOTO, caption: 'DHL courier receipt' })).toBe('check-in');
+    expect(await whatAFileIsFor(said('unclear') as any, inCheckIn, { fileName: 'cashbook-w03.xlsx', named: true, what: 'document', caption: '', words: 'Date Narration Debit Credit' })).toBe('check-in');
+  });
+
+  it('on WhatsApp no file is refused before the decision: a file in Ask leaves Ask and is decided with the check-in, with nothing open, and during a check-in', () => {
     const door = fs.readFileSync(path.join(__dirname, '../public-api/whatsapp-for-an-organisation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const decide = 'await this.aFileHasArrived(';
-    expect(door.split(decide).length - 1).toBe(3);
-    expect(door.indexOf(decide)).toBeLessThan(door.indexOf("if (arrived.kind !== 'text') { await say(ASK_READS_WORDS(ask)); return; }"));
-    expect(door.indexOf(decide, door.indexOf(decide) + 1)).toBeLessThan(door.indexOf("await say('There is no check-in open to put that on."));
-    expect(door).toContain("if (userId && this.reportsOnRequest && arrived.kind === 'text') {");
+    expect(door.split(decide).length - 1).toBe(2);
+    expect(door).not.toContain('ASK_READS_WORDS');
+    /* Changed 1 December 2026 (Halden round 3, group 4): with nothing open a file goes into the session of its period, decided as any file in a
+       check-in is; only somebody in no running check-in has it decided with no check-in, before they are told so. */
+    expect(door.indexOf(decide)).toBeLessThan(door.indexOf('await say(`${NOT_IN_A_RUNNING_CHECK_IN}, so I have not added that to one.`)'));
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): a report she has open no longer hears every text ahead of the one reading. It hears only
+       words the reading says are about a report, so a file still never reaches it before the decision. */
+    expect(door).not.toContain('this.reportsOnRequest.onWhatsApp(');
+    expect(door).toContain("if (r.is === 'document' && this.reportsOnRequest && c.userId) {");
   });
 });
 
@@ -132,6 +143,9 @@ describe('what each person reads when a file arrives on WhatsApp', () => {
     const m = ask({ role: 'MEMBER', modelSays: 'desk' });
     const got = await m.service.aFileArrived('org-msingi', 'p1', 'u-me', { fileName: 'Msingi leave policy.pdf', named: true, what: 'document', caption: 'our leave policy, add for everyone', mimeType: 'application/pdf', buffer: Buffer.from('x'), words: 'Annual leave.' }, { checkIn: null });
     expect(got.for).toBe('unclear');
-    expect(textOf(got.reply)).toBe('“Msingi leave policy.pdf” is here. What is it for? It can go with a new request to spend money. Tell me which, in your own words.');
+    /* CHANGED 1 December 2026 (Halden round 3, group 9): the organisation's history is a place for anybody's file about the past, so it is
+       named too. The Desk is still not offered to a member. */
+    expect(textOf(got.reply)).toBe('“Msingi leave policy.pdf” is here. What is it for? It can go with the history of Msingi Foods or with a new request to spend money. Tell me which, in your own words.');
+    expect(textOf(got.reply)).not.toMatch(/Desk/);
   });
 });

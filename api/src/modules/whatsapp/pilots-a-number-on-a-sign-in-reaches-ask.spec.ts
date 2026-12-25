@@ -23,7 +23,7 @@ describe('a number saved on People reaches Ask on WhatsApp', () => {
     await h.service.handle('org-1', h.message('ask'), 'ours');
     expect(made[0]).toMatchObject({ organizationId: 'org-1', linkedUserId: 'u-brian', email: 'brian@muchemi.test', givenName: 'Brian', active: true });
     expect(h.said.join(' ')).not.toMatch(/needs your number on your organisation's roster/);
-    expect(h.said[0]).toMatch(/^You are now talking to Ask Muchemi/);
+    expect(h.said[0]).toMatch(/^You are now talking to your assistant\./);
   });
 
   it('somebody the organisation switched off is not given a new entry', async () => {

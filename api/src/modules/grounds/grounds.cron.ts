@@ -2,6 +2,7 @@ import { inviteExpiryFrom } from '../participants/how-long-an-invite-lasts';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { pauseThoseNotLetInWithinAWeek } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
+import { AJobAtTheOrganisationsHour, inThisRunsOrganisation, runEachJobAtEachOrganisationsHour } from '../../common/at-each-organisations-own-hour';
 import { aTeamMembersOpeningFor } from '../conversation/the-one-thing-today';
 import { theSameWordsAgain, rememberTheWords, writeDownTheSkip } from '../engagement/never-the-same-words-twice';
 import { isHeldForTheNight } from '../whatsapp/quiet-hours-are-the-organisations';
@@ -17,6 +18,8 @@ import { TimeSheetsService } from '../suites/the-time-sheets.service';
 import { SpendingService } from '../suites/the-spending.service';
 import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { sendTheLeadsDailyNudges } from '../engagement/the-leads-daily-nudge';
+import { writeTheRisksEachMorning } from '../board/the-risk-writer';
+import { tellTheLeadsTheSameDay } from '../engagement/a-risk-told-the-same-day';
 import { sendTheMissedCheckInsToThePeople, theMissedNoticeToFold, rememberTheMissedNoticeTold } from '../engagement/missed-check-ins-told-first';
 import { sendTheAnchorWeeklyInsights } from '../whatsapp/the-anchor-weekly-insight';
 import { sendTheLeadsWeeklyLetters } from '../email/the-leads-weekly-letter';
@@ -39,6 +42,8 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService, CronLock } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { aFirstName, theSubjectOfOurReply, whatWeSayToTheirAnswer } from '../email/a-forward-from-a-team-member';
+import { theAssistantsAddress } from '../email/the-assistants-address';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
 import { whatToSendThisMorning, whichChase, whenItIsDue, itIsOverdue, itIsDueTomorrow, theTeamIsAlmostIn, yourViewMatters, itOpensSoon, MORNING_ORDER, itFollowsUpTheirPromise, theCheckInIsStillOpen } from '../whatsapp/what-goes-to-a-phone';
@@ -53,6 +58,7 @@ import { theFirstOpenDifference } from '../engagement/the-first-insight';
 import { ReportsService } from '../reports/reports.service';
 import { TheWeeklyReportService } from '../reports/the-weekly-report.service';
 import { ModuleRef } from '@nestjs/core';
+import { theShareOf } from './what-needs-you-said-once';
 import { sendHeresWhatIsNew as sendHeresWhatIsNewToLeads } from '../engagement/heres-what-is-new';
 import { theEngagementMoment } from '../engagement/the-engagement-release-moment';
 import { sendTheParticipantsWeeks } from '../engagement/the-participants-week';
@@ -75,11 +81,15 @@ import { GroundworkEvents, CheckInCompletedEvent } from '../../common';
 import { GroundStatus, CheckInStatus, TurnRole, PartyType, ReportActivationStatus } from '@prisma/client';
 import { PatternsService } from '../patterns/patterns.service';
 import { ConversationService } from '../conversation/conversation.service';
+import { asItReadsOnWhatsApp } from '../conversation/the-opening-line';
+import type { Door } from '../conversation/the-close-says-what-comes-next';
+import { endingWithoutTheFinishLine } from '../conversation/the-close-says-what-comes-next';
+import { theCheckInIsCompleteSaying } from './what-is-sent-in-simpler-words';
+
 import { WARN_BEFORE_IT_LAPSES_DAYS } from '../participants/how-long-an-invite-lasts';
 import { remindThemToCarryOn, warnTheirPhone, tellThemTheClockClosedIt, theLastRealTurn, THE_WARNING_TURN } from '../whatsapp/a-check-in-left-halfway';
 
 const INACTIVITY_AUTO_CLOSE_MS = 12 * 60 * 60 * 1000;     // 12 hours
-const MAX_SESSION_AGE_MS = 48 * 60 * 60 * 1000;            // 48 hours
 const WARNING_WINDOW_START_MS = 11 * 60 * 60 * 1000;       // 11h of inactivity
 const WARNING_WINDOW_END_MS = 11.5 * 60 * 60 * 1000;       // 11h30m of inactivity
 
@@ -119,6 +129,32 @@ const DAYS_OF_NOTICE = 7;
 const HELD: GroundStatus[] = A_GROUND_IS_HELD;
 const NUDGE_THROTTLE_DAYS = 3;
 const OPEN_STATUSES: CheckInStatus[] = [CheckInStatus.NOT_STARTED, CheckInStatus.IN_PROGRESS];
+
+/** How long their words wait for a reply before the clock answers them: longer than any reply's own tries take. */
+export const LEFT_WITHOUT_A_REPLY_FOR_MS = 5 * 60_000;
+/* The longest an answer is taken to be worked on. Past it, a copy that died while answering is taken to have stopped, and the clock
+   answers. Round 7's slowest reply took 56 minutes. */
+export const AN_ANSWER_TAKES_AT_MOST_MS = 60 * 60_000;
+
+/**
+ * THE MORNING'S MESSAGES AND WHEN EACH GOES, AS THE ORGANISATION READS A CLOCK (0 is Sunday). The order is the order they are tried in
+ * each organisation, and it matters: a person is sent one routine message a day and the first to ask gets it, so the once-ever and weekly
+ * insights go before the lead's daily nudge, and the nudge before the reminders (decision 120, and the note on the insights below).
+ */
+const WEEKDAYS = [1, 2, 3, 4, 5];
+export const THE_MORNING_JOBS: { name: string; at: string; days?: number[]; method: string }[] = [
+  { name: 'heres-what-is-new', at: '06:30', days: WEEKDAYS, method: 'sendHeresWhatIsNewInner' },
+  { name: 'anchor-weekly-insight', at: '06:30', days: [5], method: 'sendTheAnchorWeeklyInsightsInner' },
+  { name: 'test-check-in-moves-on', at: '08:10', days: [2], method: 'sendTheTestCheckInMessagesInner' },
+  { name: 'report-follow-up', at: '08:15', days: WEEKDAYS, method: 'sendTheReportFollowUpsInner' },
+  { name: 'what-groundwork-is-doing', at: '08:30', days: WEEKDAYS, method: 'sendWhatGroundworkIsDoingInner' },
+  { name: 'missed-check-ins', at: '08:40', method: 'sendTheMissedCheckInsInner' },
+  { name: 'who-has-gone-quiet', at: '08:45', days: [3], method: 'sendWhoHasGoneQuietInner' },
+  { name: 'lead-daily-summary', at: '09:00', method: 'sendTheLeadsDailyNudgesInner' },
+  { name: 'send-whatsapp-reminders', at: '09:30', method: 'sendWhatsAppRemindersInner' },
+  { name: 'participants-week', at: '12:15', days: [4], method: 'sendTheParticipantsWeeksInner' },
+  { name: 'lead-weekly-letter', at: '15:00', days: [5], method: 'sendTheLeadsWeeklyLettersInner' },
+];
 
 @Injectable()
 export class GroundsCron implements OnApplicationBootstrap {
@@ -482,44 +518,10 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * Gap #29 - Weekly concentration risk sweep (Monday 5:30 AM UTC).
-   * Runs detectConcentrationRisk() for every organisation that has at least one
-   * active ground, surfacing a CONCENTRATION_RISK detection when a single person
-   * is an active party in 3 or more grounds simultaneously.
-   *
-   * timeZone pinned to UTC for the same reason as weeklyPeriodBoundary above -
-   * it was previously implicit (server-local time, unset anywhere in config).
-   */
-  @Cron('30 5 * * 1', { timeZone: 'UTC' }) // Every Monday at 05:30 UTC
-  async weeklyConcentrationRisk() {
-    await onceAcrossCopies(this.prisma, 'weekly-concentration-risk', theWeek(), () => this.weeklyConcentrationRiskHere());
-  }
-
-  private async weeklyConcentrationRiskHere() {
-    // Collect distinct org IDs from active grounds.
-    const activeGrounds = await this.prisma.ground.findMany({
-      where: { status: { in: [GroundStatus.ACTIVE, GroundStatus.AWAITING_PARTIES, GroundStatus.REPORT_READY] } },
-      select: { organizationId: true },
-      distinct: ['organizationId'],
-    });
-
-    if (activeGrounds.length === 0) return;
-
-    this.logger.log(`Concentration risk sweep: checking ${activeGrounds.length} organisation(s).`);
-    for (const g of activeGrounds) {
-      try {
-        await this.patterns.detectConcentrationRisk(g.organizationId);
-      } catch (err: any) {
-        this.logger.error(`detectConcentrationRisk failed for org ${g.organizationId}: ${err.message}`);
-      }
-    }
-  }
-
-  /**
-   * Auto-closes stale IN_PROGRESS check-ins every 30 minutes.
-   * Two triggers:
-   *   1. 12+ hours of inactivity (no conversation turn in the window)
-   *   2. Session is 48+ hours old (absolute age guard)
+   * Auto-closes stale IN_PROGRESS check-ins every 30 minutes: 12+ hours of quiet since the last real word.
+   * The conversation decides a check-in is over, never its age (Msingi round 5, R5-11): a session two days
+   * old that the person has just written in is a conversation going on, so only quiet closes it. A 48-hour
+   * age rule used to close it eleven seconds after the model asked Lerato a question.
    * Fires CHECK_IN_COMPLETED so the existing reports listener handles any
    * synthesis logic - auto-close is source-transparent to downstream consumers.
    */
@@ -532,6 +534,10 @@ export class GroundsCron implements OnApplicationBootstrap {
     await this.prisma.withAdvisoryLock(CronLock.AUTO_CLOSE_CHECK_INS, async () => {
       await this.closeTheSessionsNobodyOpenedInner(new Date()).catch((err) =>
         this.logger.error(`Could not close the sessions nobody opened: ${err?.message ?? err}`));
+      /* A check-in finished once and opened again is read once its person has gone quiet, before any close below (R7-14). Awaited, so the
+         record holds their words before the next job runs, on this clock, which the test bed moves too. */
+      await Promise.resolve(this.conversation.readTheCheckInsOpenedAgainThatWentQuiet?.(new Date())).catch((err) =>
+        this.logger.error(`Could not read the check-ins opened again whose people have gone quiet: ${err?.message ?? err}`));
       await this.closeTheStaleOnes();
     });
   }
@@ -586,14 +592,9 @@ export class GroundsCron implements OnApplicationBootstrap {
           ? now.getTime() - latestTurn.createdAt.getTime()
           : sessionAgeMs;
 
-        const inactiveStale = lastActivityMs >= INACTIVITY_AUTO_CLOSE_MS;
-        const absoluteStale = sessionAgeMs >= MAX_SESSION_AGE_MS;
+        if (lastActivityMs < INACTIVITY_AUTO_CLOSE_MS) continue;
 
-        if (!inactiveStale && !absoluteStale) continue;
-
-        const reason = absoluteStale
-          ? `session age ${Math.round(sessionAgeMs / 3_600_000)}h >= 48h`
-          : `inactivity ${Math.round(lastActivityMs / 3_600_000)}h >= 12h`;
+        const reason = `inactivity ${Math.round(lastActivityMs / 3_600_000)}h >= 12h`;
 
         /*
          * THE CLOCK FINISHES A SESSION THE WAY A PERSON DOES. This used to write COMPLETED itself,
@@ -602,7 +603,7 @@ export class GroundsCron implements OnApplicationBootstrap {
          * this decides only that it is time. See ConversationService.closeByTheClock.
          */
         /* Their phone is told it closed, with what they said kept, before the report follows (a-check-in-left-halfway.ts). */
-        const toldTheirPhone = this.whatsapp && (await theHalfwayMessagesAreOn(this.prisma)) ? tellThemTheClockClosedIt(this.prisma, this.whatsapp, checkIn.id, absoluteStale ? 'age' : 'quiet').catch(() => false) : Promise.resolve(false);
+        const toldTheirPhone = this.whatsapp && (await theHalfwayMessagesAreOn(this.prisma)) ? tellThemTheClockClosedIt(this.prisma, this.whatsapp, checkIn.id).catch(() => false) : Promise.resolve(false);
         await toldTheirPhone;
         await this.conversation.closeByTheClock(checkIn.id);
 
@@ -617,36 +618,91 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * NOBODY'S WORDS ARE LEFT HANGING WITHOUT ANYBODY KNOWING.
+   * NOBODY'S WORDS ARE LEFT WITHOUT A REPLY (Msingi round 6, R6-7; this was a counter that only logged them).
    *
-   * Both message routes write the person's turn, call the model, then write the reply. If the model
-   * fails the person's turn is deleted so the record does not hold a question with no answer. If
-   * the PROCESS dies between the two writes - a deploy, a crash, a timeout at the edge - nothing
-   * runs the delete, and the person's turn sits there for ever with no reply after it. The two
-   * writes cannot share a transaction: the model call is between them and can take ten seconds.
+   * Both message routes keep the person's turn, call the model, then write the reply. When the model fails or runs past its deadline the
+   * turn is kept, and the person reads "That could not be answered just now" on WhatsApp, or nothing at all in a closed tab. When the
+   * process dies between the two writes, nothing is told at all. Either way their words sat with no reply after them, and only a log line
+   * knew.
    *
-   * So this counts them. Once an hour: every open session whose LAST turn is the person's and is
-   * more than an hour old. Ids only, never the words. Silent orphans were the problem; a counter
-   * that somebody can see is most of the fix.
+   * Now they are answered. Every five minutes, each open session whose last turn is the person's, more than five minutes old and less
+   * than a day, and with no answer being worked on for it on any copy of the API (`answeringSince`, which the one reply entry,
+   * `sendMessage`, sets for every message whatever way it came), is answered through that same entry, which answers the turn on record
+   * and never writes it again. The reply goes the way they last wrote (the turn's `door`): to their phone, to their email, or in the app,
+   * where the check-in shows it. A reply that fails again is tried at the next sweep.
    */
-  @Cron('30 * * * *', { timeZone: 'UTC' })
+  @Cron('*/5 * * * *', { timeZone: 'UTC' })
   async countOrphanedTurns() {
-    const anHourAgo = new Date(Date.now() - 3600_000);
-    const open = await this.prisma.checkIn.findMany({
-      where: { status: CheckInStatus.IN_PROGRESS, turns: { some: { role: TurnRole.PERSON, createdAt: { lt: anHourAgo } } } },
-      select: { id: true },
+    const now = new Date();
+    await onceAcrossCopies(this.prisma, 'answer-the-turns-left-without-a-reply', now.toISOString().slice(0, 15), () => this.answerTheTurnsLeftWithoutAReply(now));
+  }
+
+  async answerTheTurnsLeftWithoutAReply(now: Date = new Date()): Promise<{ answered: string[]; stillWaiting: string[] }> {
+    const leftFor = new Date(now.getTime() - LEFT_WITHOUT_A_REPLY_FOR_MS);
+    const tooLongAgo = new Date(now.getTime() - 24 * 3600_000);
+    /* An answer being worked on, on any copy of the API, is left to finish: their words are without a reply only when none is. */
+    const noAnswerIsBeingWorkedOn = { OR: [{ answeringSince: null }, { answeringSince: { lt: new Date(now.getTime() - AN_ANSWER_TAKES_AT_MOST_MS) } }] };
+    const open: any[] = await this.prisma.checkIn.findMany({
+      where: { status: CheckInStatus.IN_PROGRESS, ...noAnswerIsBeingWorkedOn, turns: { some: { role: TurnRole.PERSON, createdAt: { lt: leftFor, gt: tooLongAgo } } } },
+      select: {
+        id: true,
+        participant: { select: { userId: true, email: true, user: { select: { firstName: true, email: true } } } },
+        ground: { select: { simplerWords: true, organization: { select: { slug: true } } } },
+      },
     });
-    const orphaned: string[] = [];
+    const answered: string[] = [];
+    const stillWaiting: string[] = [];
     for (const c of open) {
-      const last = await this.prisma.conversationTurn.findFirst({
+      const last: any = await this.prisma.conversationTurn.findFirst({
         where: { checkInId: c.id },
         orderBy: { createdAt: 'desc' },
-        select: { role: true, createdAt: true },
+        select: { role: true, content: true, createdAt: true, door: true },
       });
-      if (last?.role === TurnRole.PERSON && last.createdAt < anHourAgo) orphaned.push(c.id);
+      if (last?.role !== TurnRole.PERSON || last.createdAt >= leftFor || !c.participant?.userId) continue;
+      /* Claimed the way a person's own message claims it (ConversationService.sendMessage), so a message of theirs arriving now, or a
+         second sweep, finds it being answered. A stand-in database with no updateMany is taken as claimed. */
+      const claimed = await Promise.resolve()
+        .then(() => this.prisma.checkIn.updateMany({ where: { id: c.id, ...noAnswerIsBeingWorkedOn }, data: { answeringSince: now } }))
+        .then((r: any) => r?.count ?? 1, () => 1);
+      if (!claimed) continue;
+      /* The way they last wrote. A turn kept before the way was written down came by WhatsApp when their thread is on this check-in. */
+      const thread = await Promise.resolve((this.prisma as any).whatsAppThread?.findFirst?.({ where: { checkInId: c.id }, select: { organizationId: true, phone: true } })).catch(() => null);
+      const door: Door = last.door ?? (thread ? 'whatsapp' : 'web');
+      try {
+        const r: any = await this.conversation.sendMessage(c.id, c.participant.userId, last.content, { door, theirTurnLeftWithoutAReply: true });
+        if (r?.reply) await this.sendTheReplyTheWayTheyWrote(c, door, thread, r);
+        answered.push(c.id);
+      } catch (err: any) {
+        stillWaiting.push(c.id);
+        this.logger.warn(`Check-in ${c.id}: the reply to words left without one failed again, and is tried at the next sweep. ${err?.message ?? err}`);
+      } finally {
+        await Promise.resolve().then(() => this.prisma.checkIn.updateMany({ where: { id: c.id, answeringSince: now }, data: { answeringSince: null } })).catch(() => undefined);
+      }
     }
-    if (orphaned.length > 0) {
-      this.logger.warn(`${orphaned.length} check-in(s) hold a person's turn with no reply after an hour: ${orphaned.join(', ')}`);
+    if (answered.length) this.logger.log(`Answered ${answered.length} check-in(s) whose last words had no reply: ${answered.join(', ')}`);
+    return { answered, stillWaiting };
+  }
+
+  /** The reply, sent the way the person last wrote: their phone, their email, or the app, where the check-in already shows it. */
+  private async sendTheReplyTheWayTheyWrote(c: any, door: Door, thread: { organizationId: string; phone: string } | null, r: { reply: string; sessionComplete?: boolean }) {
+    if (door === 'whatsapp' && thread) {
+      const said = r.sessionComplete
+        ? [endingWithoutTheFinishLine(r.reply), theCheckInIsCompleteSaying(c.ground?.simplerWords)].filter(Boolean).join('\n\n')
+        : r.reply;
+      await this.whatsapp.sendFor(thread.organizationId, thread.phone, asItReadsOnWhatsApp(said), { checkInId: c.id, kind: 'reply' } as any);
+      return;
+    }
+    if (door === 'email') {
+      const to = c.participant?.user?.email ?? c.participant?.email;
+      if (!to) return;
+      /* As the email route answers: their last mail to this check-in's subject, from the organisation's assistant's address. */
+      const mail: any = await Promise.resolve((this.prisma as any).inboundForward?.findFirst?.({ where: { checkInId: c.id }, orderBy: { receivedAt: 'desc' }, select: { subject: true } })).catch(() => null);
+      await this.email.sendTheAssistantsReply(
+        to,
+        theSubjectOfOurReply(mail?.subject ?? null),
+        whatWeSayToTheirAnswer(aFirstName(c.participant?.user?.firstName ?? null), r.reply),
+        theAssistantsAddress({ slug: c.ground?.organization?.slug ?? '' }),
+      );
     }
   }
 
@@ -743,9 +799,9 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * AN INVITATION THAT IS ABOUT TO LAPSE, AND ONE THAT HAS (NL-009). Nothing warned before a link
-   * lapsed, so a person who lost the mail quietly never arrived and the lead never knew. Two days out
-   * the invitee is told, with the link that still works; once it has lapsed the lead is told, once.
+   * AN INVITATION THAT IS ABOUT TO LAPSE (NL-009). Nothing warned before a link lapsed, so a person who
+   * lost the mail quietly never arrived and the lead never knew. Two days out the invitee is told, with
+   * the link that still works; once it has lapsed the lead reads it in her morning, once (group 11).
    */
   @Cron('0 7 * * *', { timeZone: 'UTC' })
   async tellThemBeforeAnInviteLapses() {
@@ -767,22 +823,12 @@ export class GroundsCron implements OnApplicationBootstrap {
           this.logger.warn(`Could not warn ${p.email} about a lapsing invite: ${err?.message}`);
         }
       }
-      const lapsed = await this.prisma.groundParticipant.findMany({
-        where: { userId: null, inviteToken: { not: null }, inviteLapsedToldAt: null, invitedAt: { not: null }, inviteTokenExpiresAt: { lte: now }, ground: { status: { notIn: TERMINAL } } },
-        select: { id: true, email: true, ground: { select: { id: true, label: true, initiator: { select: { email: true, firstName: true } } } } },
-        take: 200,
-      });
-      for (const p of lapsed) {
-        try {
-          if (p.ground.initiator?.email) {
-            await this.email.sendInviteLapsed(p.ground.initiator.email, p.ground.initiator.firstName, p.email, p.ground.label, `${frontend}/grounds/${p.ground.id}`);
-          }
-          await this.prisma.groundParticipant.update({ where: { id: p.id }, data: { inviteLapsedToldAt: now } });
-        } catch (err: any) {
-          this.logger.warn(`Could not tell the lead about a lapsed invite for ${p.email}: ${err?.message}`);
-        }
-      }
-      if (aboutToLapse.length || lapsed.length) this.logger.log(`Invite expiry: warned ${aboutToLapse.length}, told the lead about ${lapsed.length}.`);
+      /*
+       * ONE EMAIL PER LAPSED INVITATION GOES (Halden round 3, group 11, R32: five "invitation has lapsed" emails to Ebele on 14 September).
+       * A lapsed invitation is one line in the lead's morning now (engagement/the-direct-morning.ts, theInvitationsThatLapsed), said once
+       * and marked told when the morning goes.
+       */
+      if (aboutToLapse.length) this.logger.log(`Invite expiry: warned ${aboutToLapse.length}.`);
     }));
   }
 
@@ -935,18 +981,13 @@ export class GroundsCron implements OnApplicationBootstrap {
    * and the 24-hour window are the sender's (whatsapp.service.ts): outside the window it goes as the
    * approved template, and while that is not approved it is recorded as not sent, with the reason.
    */
-  @Cron('30 8 * * *', { timeZone: 'UTC' })
-  async sendWhatsAppReminders() {
-    await onceAcrossCopies(this.prisma, 'send-whatsapp-reminders', theDay(), () => this.sendWhatsAppRemindersInner());
-  }
-
   async sendWhatsAppRemindersInner(now: Date = new Date()): Promise<{ sent: number }> {
     const nameFor = theNamesOfReadersCheckIns(this.prisma);
     const waiting: any[] = await everyRowAPageAtATime((page) => this.prisma.checkIn.findMany({
       where: {
         status: CheckInStatus.NOT_STARTED,
         OR: [{ availableFrom: null }, { availableFrom: { lte: now } }],
-        participant: { userId: { not: null }, ...NOT_HELD_FOR_A_SEAT, ground: { status: { notIn: [...TERMINAL, ...HELD] } } },
+        participant: { userId: { not: null }, ...NOT_HELD_FOR_A_SEAT, ground: { status: { notIn: [...TERMINAL, ...HELD] }, ...inThisRunsOrganisation() } },
       },
       select: {
         id: true, groundId: true, sessionNumber: true, createdAt: true, availableFrom: true, participantId: true,
@@ -1054,7 +1095,19 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * THE LEAD'S DAILY NUDGE (decision 120), at nine in the morning in Lagos, half an hour before the WhatsApp reminders and an hour before the email ones, so it is the lead's one
+   * THE MORNING'S MESSAGES, EACH AT ITS HOUR WHERE THE ORGANISATION IS (Msingi round 7, R7-a). Every five minutes, each job in
+   * THE_MORNING_JOBS whose hour has come in an organisation runs for that organisation alone, once that day. See
+   * common/at-each-organisations-own-hour.ts.
+   */
+  @Cron('*/5 * * * *', { timeZone: 'UTC' })
+  async sendTheMorningsMessagesAtEachOrganisationsHour(now: Date = new Date()): Promise<string[]> {
+    const jobs: AJobAtTheOrganisationsHour[] = THE_MORNING_JOBS.map((j) => ({ ...j, run: () => (this as any)[j.method]() }));
+    return runEachJobAtEachOrganisationsHour(this.prisma, jobs, now)
+      .catch((err: any) => { this.logger.warn(`The morning's messages could not be run: ${err?.message ?? err}`); return []; });
+  }
+
+  /**
+   * THE LEAD'S DAILY NUDGE (decision 120), at nine in the morning where the organisation is, half an hour before the WhatsApp reminders and an hour before the email ones, so it is the lead's one
    * message of the day. It takes the place of the WhatsApp daily summary of decision 82 item 9: the same kind of message, the same limits (once a day, "not now", the 24 hours,
    * the template), with what is outstanding in place of the counts. It goes AFTER the lead's once-ever and weekly insights (what is new at half past six, the test check-in, the
    * follow-up after a report, what Groundwork is doing and who has gone quiet, from ten past eight to a quarter to nine): found on the test bed, a nudge that went first every
@@ -1062,13 +1115,8 @@ export class GroundsCron implements OnApplicationBootstrap {
    * this is. What it says and never says is in engagement/the-leads-daily-nudge.ts.
    */
   /**
-   * MISSED CHECK-INS, TOLD TO THE PERSON FIRST (decision 136), at twenty to nine in Lagos: once per run of misses, by email. See engagement/missed-check-ins-told-first.ts.
+   * MISSED CHECK-INS, TOLD TO THE PERSON FIRST (decision 136), at twenty to nine where the organisation is: once per run of misses, by email. See engagement/missed-check-ins-told-first.ts.
    */
-  @Cron('40 8 * * *', { timeZone: 'Africa/Lagos' })
-  async sendTheMissedCheckIns() {
-    await onceAcrossCopies(this.prisma, 'missed-check-ins', theDay(), () => this.sendTheMissedCheckInsInner());
-  }
-
   async sendTheMissedCheckInsInner(now: Date = new Date()): Promise<{ tried: number }> {
     const result = await sendTheMissedCheckInsToThePeople(
       { prisma: this.prisma, email: this.email as any, whatsapp: this.whatsapp as any, frontendUrl: this.config.get<string>('resend.frontendUrl') || '' },
@@ -1076,11 +1124,6 @@ export class GroundsCron implements OnApplicationBootstrap {
     ).catch((err: any) => { this.logger.warn(`The missed check-ins notices could not be sent: ${err?.message}`); return { tried: 0 }; });
     if (result.tried) this.logger.log(`Missed check-ins: ${result.tried} tried.`);
     return result;
-  }
-
-  @Cron('0 9 * * *', { timeZone: 'Africa/Lagos' })
-  async sendTheLeadsDailyNudges() {
-    await onceAcrossCopies(this.prisma, 'lead-daily-summary', theDay(), () => this.sendTheLeadsDailyNudgesInner());
   }
 
   async sendTheLeadsDailyNudgesInner(now: Date = new Date()): Promise<{ tried: number }> {
@@ -1118,19 +1161,46 @@ export class GroundsCron implements OnApplicationBootstrap {
     ).catch((err: any) => { this.logger.warn(`The direct mornings could not be sent: ${err?.message}`); return { tried: 0 }; });
   }
 
+  /**
+   * THE RISK WRITER, ONCE EACH MORNING (board/the-risk-writer.ts; Halden round 3, group 11): before any lead's morning goes (three in the
+   * morning UTC, before seven anywhere the product's organisations are), every check-in that keeps items is read again against the new day.
+   */
+  @Cron('0 3 * * *', { timeZone: 'UTC' })
+  async writeTheRisksThisMorning() {
+    await onceAcrossCopies(this.prisma, 'the-risk-writer', theDay(), () => this.writeTheRisksThisMorningInner());
+  }
+
+  async writeTheRisksThisMorningInner(now: Date = new Date()): Promise<number> {
+    let anthropic: any = null;
+    try {
+      if (this.moduleRef) { const { AnthropicService } = await import('../conversation/anthropic.service'); anthropic = this.moduleRef.get(AnthropicService, { strict: false }); }
+    } catch { anthropic = null; }
+    const n = await writeTheRisksEachMorning({ prisma: this.prisma, anthropic }, now).catch((err: any) => { this.logger.warn(`The risk writer could not run this morning: ${err?.message}`); return 0; });
+    if (n) this.logger.log(`The risk writer read ${n} check-in(s) this morning.`);
+    return n;
+  }
+
+  /**
+   * A RISK DUE BEFORE THE NEXT MORNING GOES THE SAME DAY, AS ONE MESSAGE (engagement/a-risk-told-the-same-day.ts; decision D2): every quarter
+   * hour, each risk due by today that neither her morning nor this has told her, once.
+   */
+  @Cron('*/15 * * * *', { timeZone: 'UTC' })
+  async tellTheRisksTheSameDay() {
+    await onceAcrossCopies(this.prisma, 'risk-today', new Date().toISOString().slice(0, 16), () => this.tellTheRisksTheSameDayInner());
+  }
+
+  async tellTheRisksTheSameDayInner(now: Date = new Date()): Promise<{ told: number }> {
+    return tellTheLeadsTheSameDay({ prisma: this.prisma, whatsapp: this.whatsapp as any, email: this.email as any, frontendUrl: this.config.get<string>('resend.frontendUrl') || '' }, now)
+      .catch((err: any) => { this.logger.warn(`The same-day risks could not be told: ${err?.message}`); return { told: 0 }; });
+  }
+
   /** The old name of the job, kept so the journeys and the test bed that call it by that name still run the one morning job. */
-  async sendTheLeadsDailySummaries() { return this.sendTheLeadsDailyNudges(); }
   async sendTheLeadsDailySummariesInner(now: Date = new Date()) { return this.sendTheLeadsDailyNudgesInner(now); }
 
   /**
-   * THE ANCHOR'S WEEKLY INSIGHT ON WHATSAPP (anchor piece 28), Friday at half past six in the morning in Lagos, before
+   * THE ANCHOR'S WEEKLY INSIGHT ON WHATSAPP (anchor piece 28), Friday at half past six in the morning where the organisation is, before
    * the daily summary at seven, which it replaces that day (decision 105 item 2). Only while the anchor switch is on.
    */
-  @Cron('30 6 * * 5', { timeZone: 'Africa/Lagos' })
-  async sendTheAnchorWeeklyInsights() {
-    await onceAcrossCopies(this.prisma, 'anchor-weekly-insight', theWeek(), () => this.sendTheAnchorWeeklyInsightsInner());
-  }
-
   async sendTheAnchorWeeklyInsightsInner(now: Date = new Date()): Promise<{ tried: number }> {
     const result = await sendTheAnchorWeeklyInsights(
       { prisma: this.prisma, whatsapp: this.whatsapp, frontendUrl: this.config.get<string>('resend.frontendUrl') || '' },
@@ -1153,15 +1223,10 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * THE LEAD'S WEEKLY LETTER BY EMAIL (anchor piece 29), Friday at three in the afternoon in Lagos, only
+   * THE LEAD'S WEEKLY LETTER BY EMAIL (anchor piece 29), Friday at three in the afternoon where the organisation is, only
    * while the anchor switch is on. One letter per lead, from the past seven days of the check-ins they
    * started from the anchor link. What it says and never says is in email/the-leads-weekly-letter.ts.
    */
-  @Cron('0 15 * * 5', { timeZone: 'Africa/Lagos' })
-  async sendTheLeadsWeeklyLetters() {
-    await onceAcrossCopies(this.prisma, 'lead-weekly-letter', theWeek(), () => this.sendTheLeadsWeeklyLettersInner());
-  }
-
   async sendTheLeadsWeeklyLettersInner(now: Date = theQuietHoursNow()): Promise<{ tried: number }> {
     /* Every lead's check-ins, not the anchor's alone (engagement spec section 24). The anchor's own are kept only while its switch is on. */
     const anchorIsOn = await theAnchorScenarioIsOn(this.prisma);
@@ -1170,11 +1235,23 @@ export class GroundsCron implements OnApplicationBootstrap {
     try {
       if (this.moduleRef) { const { BoardService } = await import('../board/board.service'); boards = this.moduleRef.get(BoardService, { strict: false }); }
     } catch { boards = undefined; }
+    /* The report as she opens it, for its first findings (R12). Found by name for the same reason: the reports module imports this one. */
+    let reports: { get(groundId: string, userId: string): Promise<any> } | undefined;
+    try {
+      if (this.moduleRef) { const { ReportsService } = await import('../reports/reports.service'); reports = this.moduleRef.get(ReportsService, { strict: false }); }
+    } catch { reports = undefined; }
+    /* What needs the lead in each check-in: her Today's share of it, the one list Today and the board read (R7-8). Found by name, as above. */
+    let today: { today(userId: string, email: string, organizationId: string, role: string): Promise<{ needs: any[] }> } | undefined;
+    try {
+      if (this.moduleRef) { const { WhatNeedsYouService } = await import('./what-needs-you.service'); today = this.moduleRef.get(WhatNeedsYouService, { strict: false }); }
+    } catch { today = undefined; }
     const result = await sendTheLeadsWeeklyLetters(
       {
         prisma: this.prisma, email: this.email, frontendUrl: this.config.get<string>('resend.frontendUrl') || '',
         everyCheckIn: { anchorIsOn, weeklyReport: (g, at) => this.theLeadsOwnWeeklyReport(g, at) },
+        ...(today ? { needsYou: (g: { id: string; initiatorId: string; organizationId?: string }) => this.theLeadsShareOfToday(today!, g) } : {}),
         ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}),
+        ...(reports ? { report: { get: (groundId: string, userId: string) => reports.get(groundId, userId) } } : {}),
       },
       now,
     ).catch((err: any) => { this.logger.warn(`The leads' weekly letters could not be sent: ${err?.message}`); return { tried: 0 }; });
@@ -1182,15 +1259,22 @@ export class GroundsCron implements OnApplicationBootstrap {
     return result;
   }
 
-  /**
-   * A TEST CHECK-IN MOVES TOWARD ONE SMALL REAL ONE (decision 109 item 8), Tuesday at ten past eight in Lagos, before the morning's reminders (see below). Once ever per lead; see
-   * engagement/a-test-check-in-moves-on.ts for what a test is and what is said.
-   */
-  @Cron('10 8 * * 2', { timeZone: 'Africa/Lagos' })
-  async sendTheTestCheckInMessages() {
-    await onceAcrossCopies(this.prisma, 'test-check-in-moves-on', theWeek(), () => this.sendTheTestCheckInMessagesInner());
+  /** The lead's Today, read as she reads it with the role she has in the check-in's organisation, and its share for one check-in (R7-8). */
+  private async theLeadsShareOfToday(today: { today(userId: string, email: string, organizationId: string, role: string): Promise<{ needs: any[] }> }, g: { id: string; initiatorId: string; organizationId?: string }): Promise<any[]> {
+    if (!g.organizationId) return [];
+    const [user, membership] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: g.initiatorId }, select: { email: true } }),
+      this.prisma.organizationMembership.findFirst({ where: { userId: g.initiatorId, organizationId: g.organizationId }, select: { role: true } }),
+    ]);
+    if (!user?.email) return [];
+    const read = await today.today(g.initiatorId, user.email, g.organizationId, String(membership?.role ?? 'MEMBER'));
+    return theShareOf(read.needs ?? [], g.id);
   }
 
+  /**
+   * A TEST CHECK-IN MOVES TOWARD ONE SMALL REAL ONE (decision 109 item 8), Tuesday at ten past eight where the organisation is, before the morning's reminders (see below). Once ever per lead; see
+   * engagement/a-test-check-in-moves-on.ts for what a test is and what is said.
+   */
   async sendTheTestCheckInMessagesInner(now: Date = new Date()): Promise<{ tried: number }> {
     const result = await sendTheTestCheckInMessages(
       { prisma: this.prisma, email: this.email, frontendUrl: this.config.get<string>('resend.frontendUrl') || '' },
@@ -1201,14 +1285,9 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * THE FOLLOW-UP AFTER A REPORT (decision 109; section 36, journey 6), at a quarter past eight in Lagos on weekdays, before the morning's reminders (see below): a week after a report went out, once, to a
+   * THE FOLLOW-UP AFTER A REPORT (decision 109; section 36, journey 6), at a quarter past eight where the organisation is on weekdays, before the morning's reminders (see below): a week after a report went out, once, to a
    * lead who has not opened a next session. See engagement/the-report-follow-up.ts.
    */
-  @Cron('15 8 * * 1-5', { timeZone: 'Africa/Lagos' })
-  async sendTheReportFollowUps() {
-    await onceAcrossCopies(this.prisma, 'report-follow-up', theDay(), () => this.sendTheReportFollowUpsInner());
-  }
-
   async sendTheReportFollowUpsInner(now: Date = new Date()): Promise<{ tried: number }> {
     const result = await sendTheReportFollowUps(
       {
@@ -1227,14 +1306,9 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * WHO HAS GONE QUIET (decision 109; section 36, journeys 7 and 9), Wednesday at a quarter to nine in Lagos, before the morning's reminders (see below): once a week to a lead, as an insight about the
+   * WHO HAS GONE QUIET (decision 109; section 36, journeys 7 and 9), Wednesday at a quarter to nine where the organisation is, before the morning's reminders (see below): once a week to a lead, as an insight about the
    * team or across her check-ins. See engagement/who-has-gone-quiet.ts.
    */
-  @Cron('45 8 * * 3', { timeZone: 'Africa/Lagos' })
-  async sendWhoHasGoneQuiet() {
-    await onceAcrossCopies(this.prisma, 'who-has-gone-quiet', theWeek(), () => this.sendWhoHasGoneQuietInner());
-  }
-
   async sendWhoHasGoneQuietInner(now: Date = new Date()): Promise<{ tried: number }> {
     const result = await sendWhoHasGoneQuietToLeads(
       { prisma: this.prisma, email: this.email, frontendUrl: this.config.get<string>('resend.frontendUrl') || '' },
@@ -1248,18 +1322,13 @@ export class GroundsCron implements OnApplicationBootstrap {
    * WHY THE LEAD'S INSIGHTS GO BEFORE THE MORNING'S REMINDERS (found on the test bed, 13 November). A person is sent one routine message a day (decision 109 item 6),
    * and the first to ask gets it. The reminders ran at 08:00 and 09:00 UTC and these at 09:00 to 10:30, so a lead who had a check-in of her own to answer was
    * reminded about it every morning, and the follow-up, the gone-quiet insight and "what Groundwork is doing" were refused that day and tried again the next, and
-   * never went. They now run from 07:10 to 07:45 UTC (ten past eight to a quarter to nine in Lagos, which is after quiet hours end there and in East Africa), ahead
+   * never went. They now run from ten past eight to a quarter to nine where the organisation is, after its quiet hours end, ahead
    * of the reminders.
    */
   /**
-   * INVITED, AND NOBODY HAS STARTED (engagement spec section 5; journey 3), weekdays at half past eight in Lagos, before the morning's reminders (see below). On the first reminder day it says that
+   * INVITED, AND NOBODY HAS STARTED (engagement spec section 5; journey 3), weekdays at half past eight where the organisation is, before the morning's reminders (see below). On the first reminder day it says that
    * Groundwork is about to remind them; on later days, who has been reminded. Once per check-in. See engagement/waiting-on-the-people-you-invited.ts.
    */
-  @Cron('30 8 * * 1-5', { timeZone: 'Africa/Lagos' })
-  async sendWhatGroundworkIsDoing() {
-    await onceAcrossCopies(this.prisma, 'what-groundwork-is-doing', theDay(), () => this.sendWhatGroundworkIsDoingInner());
-  }
-
   async sendWhatGroundworkIsDoingInner(now: Date = new Date()): Promise<{ tried: number }> {
     const result = await sendWhatGroundworkIsDoingToLeads(
       { prisma: this.prisma, email: this.email, frontendUrl: this.config.get<string>('resend.frontendUrl') || '' },
@@ -1270,15 +1339,10 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * "HERE IS WHAT IS NEW", ONCE, to a lead who was already here (decision 109 item 2), early on weekdays in Lagos, ahead of the chase. Once ever per lead,
+   * "HERE IS WHAT IS NEW", ONCE, to a lead who was already here (decision 109 item 2), early on weekdays where the organisation is, ahead of the chase. Once ever per lead,
    * and only about check-ins made before the release that are still going. See engagement/heres-what-is-new.ts.
    */
-  /* At half past six in Lagos: before the morning's reminders and summary, so that it is the lead's one message of the day and the chase is tried the next morning (it is announced once, and was held back for eight mornings by the chase going first). */
-  @Cron('30 6 * * 1-5', { timeZone: 'Africa/Lagos' })
-  async sendHeresWhatIsNew() {
-    await onceAcrossCopies(this.prisma, 'heres-what-is-new', theDay(), () => this.sendHeresWhatIsNewInner());
-  }
-
+  /* At half past six where the organisation is: before the morning's reminders and summary, so that it is the lead's one message of the day and the chase is tried the next morning (it is announced once, and was held back for eight mornings by the chase going first). */
   async sendHeresWhatIsNewInner(now: Date = new Date()): Promise<{ tried: number }> {
     const result = await sendHeresWhatIsNewToLeads(
       { prisma: this.prisma, email: this.email, frontendUrl: this.config.get<string>('resend.frontendUrl') || '' },
@@ -1289,14 +1353,9 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
-   * EVERY PERSON'S WEEK BY EMAIL (decision 109; spec 25), Thursday at a quarter past twelve in Lagos (not at the chase's hour), from their own You board and nothing else. See
+   * EVERY PERSON'S WEEK BY EMAIL (decision 109; spec 25), Thursday at a quarter past twelve where the organisation is (not at the chase's hour), from their own You board and nothing else. See
    * engagement/the-participants-week.ts.
    */
-  @Cron('15 12 * * 4', { timeZone: 'Africa/Lagos' })
-  async sendTheParticipantsWeeks() {
-    await onceAcrossCopies(this.prisma, 'participants-week', theWeek(), () => this.sendTheParticipantsWeeksInner());
-  }
-
   async sendTheParticipantsWeeksInner(now: Date = new Date()): Promise<{ tried: number }> {
     if (!this.yourBoard) return { tried: 0 };
     const result = await sendTheParticipantsWeeks(

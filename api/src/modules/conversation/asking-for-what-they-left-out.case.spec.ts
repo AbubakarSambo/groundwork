@@ -65,7 +65,7 @@ describe('asking for what somebody left out: part of a set', () => {
       [
         'WHAT THEY HAVE NOT SAID YET. Context for your next question, not a script: the question is yours to write, in plain words, one question.',
         '- Grace named three: Equity, KCB and Co-operative Bank. Peter has spoken about Equity only. Ask directly about the other two, KCB and Co-operative Bank, by name: which of them they can do, and if they cannot, that they say so. People often leave out what they cannot do, and a direct question is how it comes out.',
-        'Ask this before the next question in the plan. Ask it once: when they have answered, take the answer as it is, even if it is "I can\'t" or "I don\'t know", and do not ask for it again.',
+        'Ask this before the next question in the plan, but after anything new in their last message. Ask it once: when they have answered, take the answer as it is, even if it is "I can\'t" or "I don\'t know", and do not ask for it again.',
       ].join('\n'),
     );
   });
@@ -126,7 +126,7 @@ describe('asking for what somebody left out: a story without dates', () => {
       [
         'WHAT THEY HAVE NOT SAID YET. Context for your next question, not a script: the question is yours to write, in plain words, one question.',
         '- Hana described something that happened without saying when: "It significantly increased their support interactions with us." Ask when that happened, as a month or a date. The order things happened in is what the check-in is building.',
-        'Ask this before the next question in the plan. Ask it once: when they have answered, take the answer as it is, even if it is "I can\'t" or "I don\'t know", and do not ask for it again.',
+        'Ask this before the next question in the plan, but after anything new in their last message. Ask it once: when they have answered, take the answer as it is, even if it is "I can\'t" or "I don\'t know", and do not ask for it again.',
       ].join('\n'),
     );
   });
@@ -138,6 +138,12 @@ describe('asking for what somebody left out: a story without dates', () => {
       P("I know first-hand that Meridian's ticket volume increased from about nine a month to thirty-one in August, mostly about this one broken export. The rest is my interpretation."),
     ];
     expect(whatTheyToldWithoutWhen(dated)).toEqual([]);
+  });
+
+  it('round 9: "failed overnight" and "last night" say when, so nobody is asked what date it was', () => {
+    for (const said of ['The cold room compressor failed overnight, room is at 14. I am on my way.', 'The main server broke last night.']) {
+      expect(whatTheyToldWithoutWhen([G('How is it going?'), P(said)])).toEqual([]);
+    }
   });
 
   it('run 8: Tobi reported the account as healthy, and never said when', () => {

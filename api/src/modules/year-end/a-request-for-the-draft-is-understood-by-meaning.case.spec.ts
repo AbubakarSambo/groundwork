@@ -84,8 +84,10 @@ describe('the lifecycle sends it, to her only, once for each day', () => {
 });
 
 describe('the chat reaches the lifecycle before the router can misplace the words', () => {
-  it('the router would have placed "Please send me the draft" as send_me_that, and the service asks the lifecycle first', () => {
-    expect(route('Please send me the draft.').lane).toBe('send_me_that');
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): no rule on the words places a message on send_me_that any more (the one reading does), so
+     the router cannot misplace this; the lifecycle is still asked first. */
+  it('the router no longer places "Please send me the draft" on send_me_that, and the service asks the lifecycle first', () => {
+    expect(route('Please send me the draft.').lane).not.toBe('send_me_that');
     const { YearEndService } = require('./year-end.service');
     expect(YearEndService.isAboutTheDraft('Please send me the draft.')).toBe(true);
   });

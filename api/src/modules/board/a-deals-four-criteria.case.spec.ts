@@ -41,7 +41,7 @@ describe('filing: the deal-reading step files the four criteria on the deal, wit
       },
       groundObjective: { findMany: jest.fn(async () => []) },
     };
-    const anthropic: any = { extract: jest.fn(async () => ({ records: [{ lineId: 'e3', kind: 'deal', name: 'Tuskys Westgate', details: [{ label: 'Decision maker', value: 'Peter, the buyer' }] }] })) };
+    const anthropic: any = { extract: jest.fn(async () => ({ records: [{ lineId: 'e3', kind: 'deal', name: 'Tuskys Westgate', sameAs: 'w-tuskys', details: [{ label: 'Decision maker', value: 'Peter, the buyer' }] }] })) };
     await new BoardListener(prisma, anthropic).onCheckInCompleted({ checkInId: 'c3', groundId: 'g-1', participantId: 'p-mercy', sessionNumber: 3 });
     const fields = updated[0].data.fields;
     expect(fields['Decision maker']).toBe('Peter, the buyer');
@@ -75,7 +75,7 @@ describe('filing: the deal-reading step files the four criteria on the deal, wit
       },
       groundObjective: { findMany: jest.fn(async () => []) },
     };
-    const anthropic: any = { extract: jest.fn(async () => ({ records: [{ lineId: 'e1', kind: 'deal', name: 'Juja Hardware', stage: 'Need established', details: [{ label: 'Need', value: '5 units' }] }] })) };
+    const anthropic: any = { extract: jest.fn(async () => ({ records: [{ lineId: 'e1', kind: 'deal', name: 'Juja Hardware', sameAs: 'w-juja', stage: 'Need established', details: [{ label: 'Need', value: '5 units' }] }] })) };
     await new BoardListener(prisma, anthropic).onCheckInCompleted({ checkInId: 'c5', groundId: 'g-1', participantId: 'p-joseph', sessionNumber: 5 });
     expect(updated[0].data.stage).toBeUndefined();
     expect(updated[0].data.fields.Need).toBe('5 units');

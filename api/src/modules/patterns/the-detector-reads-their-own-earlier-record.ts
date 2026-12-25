@@ -1,4 +1,4 @@
-import { periodOf } from './period-of';
+import { periodOf, THE_SCHEDULE_FOR_A_PERIOD, theDayASessionOpened, type GroundForPeriod } from './period-of';
 
 /**
  * WHAT THIS PERSON THEMSELVES RECORDED IN THE LAST TWO PERIODS, FOR THE CODES THAT ONLY SHOW OVER TIME.
@@ -35,7 +35,8 @@ export interface AnEarlierLine {
     completedAt?: Date | null;
     startedAt?: Date | null;
     createdAt?: Date | null;
-    ground?: { cadence?: string | null } | null;
+    availableFrom?: Date | null;
+    ground?: GroundForPeriod | null;
   } | null;
 }
 
@@ -57,10 +58,7 @@ export function theirOwnEarlierRecord(lines: AnEarlierLine[], thisPeriod: number
     .filter((l) => l?.checkIn && l.text?.trim() && WHAT_IT_IS[l.type])
     .map((l) => ({
       line: l,
-      period: periodOf(
-        { sessionNumber: l.checkIn!.sessionNumber, when: l.checkIn!.completedAt ?? l.checkIn!.startedAt ?? l.checkIn!.createdAt },
-        l.checkIn!.ground,
-      ),
+      period: periodOf({ sessionNumber: l.checkIn!.sessionNumber, when: theDayASessionOpened(l.checkIn!) }, l.checkIn!.ground),
     }))
     .filter((x) => x.period < thisPeriod);
   if (!withPeriod.length) return '';
@@ -94,6 +92,6 @@ export const earlierRecordQuery = (participantId: string, sessionNumber: number)
   take: 120,
   select: {
     type: true, text: true, createdAt: true,
-    checkIn: { select: { sessionNumber: true, completedAt: true, startedAt: true, createdAt: true, ground: { select: { cadence: true, cadenceDays: true } } } },
+    checkIn: { select: { sessionNumber: true, completedAt: true, startedAt: true, createdAt: true, availableFrom: true, ground: { select: THE_SCHEDULE_FOR_A_PERIOD } } },
   },
 });

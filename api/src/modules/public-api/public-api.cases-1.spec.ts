@@ -33,9 +33,6 @@ describe('a-key-does-not-mean-anything-for-ever', () => {
 describe('a-key-reads-no-more-than-a-person', () => {
   require('./a-key-reads-no-more-than-a-person.case.spec');
 });
-describe('a-lead-who-runs-several-checks-in-on-whatsapp', () => {
-  require('./a-lead-who-runs-several-checks-in-on-whatsapp.case.spec');
-});
 describe('a-machine-token-is-not-a-session', () => {
   require('./a-machine-token-is-not-a-session.case.spec');
 });

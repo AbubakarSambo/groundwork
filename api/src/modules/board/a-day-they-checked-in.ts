@@ -34,6 +34,8 @@ export interface ASessionAsItHappened {
   answers?: number | null;
   /** When they first answered in it, where that was read. */
   firstAnsweredAt?: Date | string | null;
+  /** The first thing they sent to the check-in in this session's window, on a session with no turn of theirs (did-they-say-anything.ts). */
+  sentInItsWindowAt?: Date | string | null;
 }
 
 const DAY = 86_400_000;
@@ -54,6 +56,8 @@ export const theDayIn = (d: Date | string, zone: string): string =>
  * morning read "Kito hasn't checked in the last 5 times" while his board said Kito had (release test, 21 November 2026).
  */
 export function theyAnsweredIn(s: ASessionAsItHappened): boolean {
+  /* They sent something to the check-in while this session was the one to answer: answered, whatever its status (did-they-say-anything.ts). */
+  if (at(s.sentInItsWindowAt)) return true;
   const status = String(s.status ?? '').toUpperCase();
   if (status !== 'COMPLETED' && status !== 'DECLINED') return false;
   if (s.closedReason !== CLOSED_BY_THE_CLOCK) return true;
@@ -67,7 +71,7 @@ export const whenItOpened = (s: ASessionAsItHappened): Date | null => at(s.avail
 /** When they answered in it: their first answer, else when it was finished. Null when they did not answer. */
 export function whenTheyAnswered(s: ASessionAsItHappened): Date | null {
   if (!theyAnsweredIn(s)) return null;
-  return at(s.firstAnsweredAt) ?? at(s.completedAt);
+  return at(s.firstAnsweredAt) ?? at(s.sentInItsWindowAt) ?? at(s.completedAt);
 }
 
 /** The day this session is counted on: the day of their first answer, or, with no answer, the day it opened. */

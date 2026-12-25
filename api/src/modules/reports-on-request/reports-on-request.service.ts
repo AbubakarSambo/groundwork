@@ -13,7 +13,9 @@
  * keyed to one principal and one year, carry files and a register, and approve a draft that is sent on; this approves an outline that only
  * the person who asked ever reads.
  */
+import { whatWasDone } from '../assistant/what-was-done';
 import * as crypto from 'crypto';
+import { theReconciliationsForTheFile } from '../alignment/the-reconciliation-runs';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsService } from '../documents/documents.service';
@@ -21,12 +23,11 @@ import { AnthropicService } from '../conversation/anthropic.service';
 import { PromptsService } from '../prompts/prompts.service';
 import { GroundsService } from '../grounds/grounds.service';
 import { theAssistantsAddress } from '../email/the-assistants-address';
-import { understandTheMessage } from '../assistant/ask-understands-with-the-model';
 import {
   ADD_IT_HERE, COULD_NOT_WRITE_IT, NO_REPORT_KEPT, STOPPED, THE_OUTLINE_KEY, THE_OUTLINE_PROMPT, THE_OUTLINE_SCHEMA,
   READ_THEIR_WORDS_KEY, READ_THEIR_WORDS_PROMPT, aMaterialLabel, anOutlineMadeSafe, anOutlineWithoutTheModel, howToAddMore, theChosenSources, theOpening,
-  theOutlineAsked, theOutlineSaid, whatTheyMeanNow, whatWasAddedSaid,
-  type AMaterialVia, type ASection, type ASource, type AnExtractor, type TheChannel, type TheStage,
+  aFew, theOutlineAsked, theOutlineSaid, whatTheyMeanNow, whatWasAddedSaid,
+  type AMaterialVia, type ASection, type ASource, type AnExtractor, type TheChannel, type TheStage, type TheirWordsRead,
 } from './the-report-on-request';
 import { theSourcesThisReaderMayUse, type TheReader } from './the-sources-this-reader-may-use';
 import { theirReportIsTheYearEndDraft } from '../year-end/her-year-end-record';
@@ -39,22 +40,47 @@ import {
   READ_ACROSS_KEY, READ_ACROSS_PROMPT, READ_ACROSS_SCHEMA, WRITE_A_SECTION_KEY, WRITE_A_SECTION_PROMPT, WRITE_A_SECTION_SCHEMA, FRAME_THE_REPORT_KEY, FRAME_THE_REPORT_PROMPT, FRAME_THE_REPORT_SCHEMA,
   aWrittenReportFromTheReadings, shortIdsFor, theAcrossAsked, theAcrossMadeSafe, aSectionAsked, theFrameAsked, theReportPutTogether, type TheWrittenReport,
 } from './writing-the-report';
-import { beforeTheFinal, theReportFiles, theReportInTheChat } from './the-report-files';
+import { beforeTheFinal, nameOf, theFileOnWhatsApp, theFilesSaid, theReportFiles, theReportInTheChat, theReportOnWhatsApp, THE_USUAL_FILES, type WhereTheFilesWent } from './the-report-files';
+import { FORMATS, type AFormat } from '../files/one-builder-per-format';
+import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { dayWords } from '../year-end/the-year-end-content';
+import type { AnAttachment } from '../email/attachments';
+import type { TheWrittenReport as AWrittenReport } from './writing-the-report';
+
+
+/** A report that could not be written, said from the failed write (assistant/what-was-done.ts). */
+const theReportNotWritten = () => whatWasDone({ kind: 'not written', why: COULD_NOT_WRITE_IT });
 
 export const REPORT_ON_REQUEST_KIND = 'report_on_request';
 /** After a report: the offer to set up check-ins that ask the right people for what would close its gaps. */
 export const REPORT_GAPS_KIND = 'report_gaps_check_ins';
 
 /** Said while documents are still being read: the outline is planned from whole readings, so it waits. */
-export const STILL_WRITING = 'I am still writing the report you asked for. It takes a few minutes, and I will send it to you as soon as it is ready.';
+export const STILL_WRITING = 'I am still writing the report you asked for. I will send it to you as soon as it is ready, in a few minutes.';
 
 export const theyAreStillBeingRead = (left: number, total: number) =>
   `I am still reading ${left === 1 ? 'one' : left} of the ${total} documents you gave me. I plan the outline from all of each document, so ask me for it again in a few minutes.`;
 
-/** Said at once on their yes: the report takes minutes, and where it will come. */
-export const writingItNow = (documents: number, channel: TheChannel) =>
-  `Thank you. I am reading ${documents === 1 ? 'your document' : documents === 2 ? 'both documents' : `all ${documents} documents`} together and writing the report now. It takes a few minutes. ${channel === 'chat' ? 'I will put it here and email you the Word and Excel files when it is ready.' : 'I will email it to you, with the Word and Excel files, when it is ready.'}`;
+/** Said at once on their yes: the report takes minutes, what it is written from, and where the files they asked for will come. */
+export const writingItNow = (documents: number, channel: TheChannel, formats: AFormat[] = THE_USUAL_FILES, from: string[] = []) => {
+  const reading = documents
+    ? `I am reading ${documents === 1 ? 'your document' : documents === 2 ? 'both documents' : `all ${documents} documents`} together and writing the report now.`
+    : `I am writing the report now from ${aFew(from, 'other sources') || 'the record'}.`;
+  const where = channel === 'chat' ? `I will put it here and email you ${theFilesSaid(formats)} when it is ready.`
+    : channel === 'whatsapp' ? `I will send you ${theFilesSaid(formats)} here when it is ready.`
+      : `I will email it to you, with ${theFilesSaid(formats)}, when it is ready.`;
+  return `Thank you. ${reading} It will be ready in a few minutes. ${where}`;
+};
 const OPEN: TheStage[] = ['gathering', 'outline', 'writing'];
+/** A request still waiting on her: what a new request closes. One being written finishes and is delivered. */
+const WAITING_ON_HER: TheStage[] = ['gathering', 'outline'];
+const A_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Where the report goes back: the number she wrote from, or the address she mailed from and the subject, so the reply is in that thread. */
+export interface WhereToReply { phone?: string | null; email?: string | null; subject?: string | null }
+
+/** The kinds of file a request was asked for; none named is the usual Word and Excel files. */
+const formatsOf = (row: any): AFormat[] => { const f = (Array.isArray(row?.formats) ? row.formats : []).filter((x: any) => FORMATS.includes(x)); return f.length ? f : THE_USUAL_FILES; };
 
 export interface WhatWasSaid { said: string; /** Ask on the web opens the file picker for the report. */ upload?: boolean }
 export interface AFileToRead { name: string; mimeType: string; bytes: Buffer | null }
@@ -72,6 +98,7 @@ export class ReportsOnRequestService {
     @Optional() private readonly prompts?: PromptsService,
     @Optional() private readonly grounds?: GroundsService,
     @Optional() private readonly email?: EmailService,
+    @Optional() private readonly whatsapp?: WhatsAppService,
   ) {}
 
   /* ------------------------------------------------------------------ reading each document whole, once */
@@ -87,12 +114,17 @@ export class ReportsOnRequestService {
   }
   private letTheNextOneIn(): void { this.running--; this.waiting.shift()?.(); }
 
-  /** Read it as soon as there is room. Resolves when it has been read, or could not be. */
-  readSoon(materialId: string): Promise<void> {
+  /**
+   * Read it as soon as there is room. Resolves when it has been read, or could not be. A reading that came back with nothing (most often
+   * the provider saying "not this second") is tried again a minute later, up to three times, rather than waiting for a restart or for the
+   * person to write again (fix plan for reading documents, item 10).
+   */
+  readSoon(materialId: string, tries = 1): Promise<void> {
     const had = this.reading.get(materialId);
     if (had) return had;
     const done = this.aSlot()
-      .then(() => this.readOne(materialId).then(() => undefined))
+      .then(() => this.readOne(materialId))
+      .then((reading) => { if (!reading && tries < 3) setTimeout(() => void this.readSoon(materialId, tries + 1), 60_000).unref?.(); })
       .catch((err: any) => { this.logger.warn(`A document for a report could not be read: ${err?.message}`); })
       .finally(() => { this.letTheNextOneIn(); this.reading.delete(materialId); });
     this.reading.set(materialId, done);
@@ -191,31 +223,79 @@ export class ReportsOnRequestService {
 
   /* ------------------------------------------------------------------ the start */
 
-  /** They asked for a report. An open one is picked up where it stands; a report already written is sent again when that is what they mean. Null for a senior person: her report is the year-end draft (Batch D, R1). */
-  async start(a: { organizationId: string; userId: string; message: string; channel: TheChannel; about?: string | null }): Promise<WhatWasSaid | null> {
+  /**
+   * They asked for a report, so a new one starts, with the kinds of file they asked for (Halden quarter test, round 2, change C: one request of
+   * 10 November waited at its outline and every later request was added to it). One still waiting on her is closed, with a line saying so. A
+   * report already written is sent again when that is what they mean, as another kind of file if they asked. Asked for outright, with what it
+   * should cover, it is written straight away from what she may read. Null for a senior person: her report is the year-end draft (Batch D, R1).
+   */
+  async start(a: { organizationId: string; userId: string; message: string; channel: TheChannel; about?: string | null; replyTo?: WhereToReply | null }): Promise<WhatWasSaid | null> {
     if (await theirReportIsTheYearEndDraft(this.db, a.organizationId, a.userId).catch(() => false)) return null;
-    const open = await this.openRequestOf(a.organizationId, a.userId);
-    if (open) {
-      const said = await this.whereItStands(open, a.channel);
-      await this.park(a.organizationId, a.userId, open.id, said);
-      return { said };
-    }
     const built: any[] = (await this.db.reportOnRequest.findMany({ where: { organizationId: a.organizationId, userId: a.userId, status: 'built' }, orderBy: { builtAt: 'desc' }, take: 5 }).catch(() => [])) ?? [];
     const p = await this.prompt(READ_THEIR_WORDS_KEY, READ_THEIR_WORDS_PROMPT);
-    const means = await whatTheyMeanNow({ stage: 'new', message: a.message, written: built.map((b) => String(b.asked).slice(0, 120)), extract: this.extractor(), prompt: p.content });
-    if (means === 'again' && built.length) return { said: built[0].report ?? NO_REPORT_KEPT };
+    const read = await whatTheyMeanNow({ stage: 'new', message: a.message, written: built.map((b) => String(b.asked).slice(0, 120)), extract: this.extractor(), prompt: p.content });
+    if (read.means === 'again' && built.length) return { said: await this.again(built[0], read, a) };
+    const closed = await this.closeWhatWaits(a.organizationId, a.userId);
     const sources = await this.sources(a.organizationId, a.userId, null, a.channel);
     const kept: TheOutlineKept = { about: a.about ?? null, said: [], sections: null };
-    const row = await this.db.reportOnRequest.create({ data: { organizationId: a.organizationId, userId: a.userId, status: 'gathering', channel: a.channel, asked: String(a.message).slice(0, 2000), outline: kept as any } });
+    const row = await this.db.reportOnRequest.create({ data: { organizationId: a.organizationId, userId: a.userId, status: 'gathering', channel: a.channel, asked: String(a.message).slice(0, 2000), formats: read.formats, replyTo: (a.replyTo ?? null) as any, outline: kept as any } });
+    const said = await this.theFirstStep(row, kept, sources, read, a);
+    return { said: [closed, said].filter(Boolean).join('\n\n') };
+  }
+
+  private async theFirstStep(row: any, kept: TheOutlineKept, sources: ASource[], read: TheirWordsRead, a: { organizationId: string; userId: string; message: string; channel: TheChannel }): Promise<string> {
     const address = await this.address(a.organizationId);
+    /* Asked for outright: one outline, made and written from at once, so she gets the file without a step she did not ask for. */
+    if (read.means === 'writeNow') {
+      const outlined = await this.anOutline(row, kept, sources, a.message, a.userId);
+      const now: any = await this.db.reportOnRequest.findUnique({ where: { id: row.id } }).catch(() => null);
+      const after = (now?.outline ?? null) as TheOutlineKept | null;
+      return now?.status === 'outline' && after?.sections?.length ? this.write(now, after, a.channel) : outlined;
+    }
     /* Asked for the outline straight away ("show me the outline first and add a section on what is blocking us"): it is sent now, with how to add more (T8). */
-    if (means === 'ready' || means === 'change') {
-      const outlined = await this.anOutline({ ...row }, kept, sources, a.message, a.userId);
-      return { said: `${outlined}\n\n${howToAddMore(a.channel, address)}` };
+    if (read.means === 'ready' || read.means === 'change') {
+      const outlined = await this.anOutline(row, kept, sources, a.message, a.userId);
+      return `${outlined}\n\n${howToAddMore(a.channel, address)}`;
     }
     const said = theOpening(this.whatItCanDrawOn(sources), a.channel, address);
     await this.park(a.organizationId, a.userId, row.id, said);
-    return { said };
+    return said;
+  }
+
+  /**
+   * WHAT A NEW REQUEST CLOSES: a request still waiting on her, at its first step or its outline. It is closed in one line that says so, so a
+   * later request is never added to it. One she has not answered for two days or more says how long it waited.
+   */
+  private async closeWhatWaits(organizationId: string, userId: string): Promise<string | null> {
+    const waiting: any[] = (await this.db.reportOnRequest.findMany({ where: { organizationId, userId, status: { in: WAITING_ON_HER } } }).catch(() => [])) ?? [];
+    if (!waiting.length) return null;
+    const last = [...waiting].sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime())[0];
+    const days = Math.floor((Date.now() - new Date(last.updatedAt ?? last.createdAt).getTime()) / A_DAY_MS);
+    const which = `the report you asked for on ${dayWords(last.createdAt)}`;
+    /* Said closed only when the write closed it (assistant/what-was-done.ts). */
+    let closed = 0;
+    for (const w of waiting) {
+      const done = await this.db.reportOnRequest.update({ where: { id: w.id }, data: { status: 'stopped' } }).then(() => true).catch(() => false);
+      if (!done) continue;
+      closed += 1;
+      await this.unpark(organizationId, w.id, 'DECLINED');
+    }
+    if (!closed) return null;
+    if (days >= 2) return `The outline for ${which} waited ${days} days without an answer, so I have closed it and started on this one.`;
+    return `I have closed ${which}, which was still waiting for your answer, and started on this one. Ask me again if you still want it.`;
+  }
+
+  /** A report already written, sent again: as it was, or as the kinds of file they ask for now, made from the one record kept. */
+  private async again(row: any, read: TheirWordsRead, a: { channel: TheChannel; replyTo?: WhereToReply | null }): Promise<string> {
+    const written = row.written as AWrittenReport | null;
+    if (!read.formats.length || !written) return row.report ?? NO_REPORT_KEPT;
+    const on = new Date(row.builtAt ?? Date.now());
+    const replyTo = a.replyTo ?? row.replyTo ?? null;
+    await this.db.reportOnRequest.update({ where: { id: row.id }, data: { formats: read.formats, replyTo: replyTo as any } }).catch(() => undefined);
+    const files = await theReportFiles(written, on, read.formats);
+    const documents = written.sources.filter((s) => s.kind === 'material').length;
+    const went = await this.deliver({ ...row, replyTo }, written, files, read.formats, a.channel, on, documents);
+    return a.channel === 'whatsapp' ? theReportOnWhatsApp(written, read.formats, went) : theReportInTheChat(written, { on, documents, channel: a.channel, formats: read.formats, went });
   }
 
   private whatItCanDrawOn(sources: ASource[]) {
@@ -223,37 +303,39 @@ export class ReportsOnRequestService {
       checkIns: [...new Set(sources.filter((s) => s.kind === 'check_in').map((s) => s.name))],
       desk: sources.some((s) => s.kind === 'desk'),
       references: sources.some((s) => s.kind === 'references'),
+      documents: sources.filter((s) => s.kind === 'document').map((s) => s.name),
       added: sources.filter((s) => s.kind === 'material').map((s) => s.label),
     };
   }
 
-  private async whereItStands(open: any, channel: TheChannel): Promise<string> {
-    if (open.status === 'writing') return STILL_WRITING;
-    const sources = await this.sources(open.organizationId, open.userId, open.id, channel);
-    const kept = (open.outline ?? {}) as TheOutlineKept;
-    if (open.status === 'outline' && kept.sections?.length) return theOutlineSaid(kept.sections, sources, 'waiting');
-    return theOpening(this.whatItCanDrawOn(sources), channel, await this.address(open.organizationId));
-  }
-
   /* ------------------------------------------------------------------ their words at each step */
 
-  /** Their words, while a request is open. Null when the words are not about it, so whoever asked carries on as before. */
-  async hear(a: { organizationId: string; userId: string; message: string; channel: TheChannel }): Promise<WhatWasSaid | null> {
+  /**
+   * Their words, while a request is open. Null when the words are not about it, so whoever asked carries on as before. A request for a
+   * different report starts its own (start). Kinds of file they name change only what was asked for.
+   */
+  async hear(a: { organizationId: string; userId: string; message: string; channel: TheChannel; replyTo?: WhereToReply | null }): Promise<WhatWasSaid | null> {
     const open = await this.openRequestOf(a.organizationId, a.userId);
     if (!open) return null;
-    if (open.status === 'writing') return { said: STILL_WRITING };
     const kept = (open.outline ?? { about: null, said: [], sections: null }) as TheOutlineKept;
     const sources = await this.sources(a.organizationId, a.userId, open.id, a.channel);
     const p = await this.prompt(READ_THEIR_WORDS_KEY, READ_THEIR_WORDS_PROMPT);
-    const means = await whatTheyMeanNow({ stage: open.status, message: a.message, outline: kept.sections, sources, extract: this.extractor(), prompt: p.content });
+    const { means, formats } = await whatTheyMeanNow({ stage: open.status, message: a.message, outline: kept.sections, sources, extract: this.extractor(), prompt: p.content });
+    if (means === 'new') return this.start(a);
+    if (open.status === 'writing') return { said: STILL_WRITING };
     if (means === 'other' || means === 'again') return null;
+    if (formats.length || a.replyTo) {
+      const changed = { ...(formats.length ? { formats } : {}), ...(a.replyTo ? { replyTo: a.replyTo as any } : {}) };
+      await this.db.reportOnRequest.update({ where: { id: open.id }, data: changed });
+      Object.assign(open, changed);
+    }
     if (means === 'stop') {
       await this.db.reportOnRequest.update({ where: { id: open.id }, data: { status: 'stopped' } });
       await this.unpark(a.organizationId, open.id, 'DECLINED');
       return { said: STOPPED };
     }
     if (means === 'add') return a.channel === 'chat' ? { said: ADD_IT_HERE, upload: true } : { said: howToAddMore(a.channel, await this.address(a.organizationId)) };
-    if (means === 'approve' && open.status === 'outline' && kept.sections?.length) return { said: await this.write(open, kept, a.channel) };
+    if ((means === 'approve' || means === 'writeNow') && open.status === 'outline' && kept.sections?.length) return { said: await this.write(open, kept, a.channel) };
     /* A change and a go-ahead in one message: the outline is changed in their words, then written from it. */
     if (means === 'changeThenWrite' && open.status === 'outline') {
       const changed = await this.anOutline(open, kept, sources, a.message, a.userId);
@@ -288,7 +370,8 @@ export class ReportsOnRequestService {
       const p = await this.prompt(THE_OUTLINE_KEY, THE_OUTLINE_PROMPT);
       const raw = await extract(p.content, [{ role: 'user', content: theOutlineAsked({ asked, said, outline: before, sources }) }], THE_OUTLINE_SCHEMA, { fast: true }).catch(() => null);
       const safe = anOutlineMadeSafe(raw, sources);
-      if (safe) return safe;
+      /* An outline that names no source would write nothing: every section then draws on what she may read (her check-ins and the Desk count). */
+      if (safe) return safe.some((x) => x.sourceIds.length) ? safe : safe.map((x) => ({ ...x, sourceIds: sources.map((y) => y.id) }));
     }
     return before ?? anOutlineWithoutTheModel(sources);
   }
@@ -296,24 +379,26 @@ export class ReportsOnRequestService {
   /**
    * THE YES WRITES IT, FROM THE READINGS. Who may read what is asked again now, not trusted from when the outline was made: a source they can no
    * longer read is not used. The report is written in the background, because reading a whole set together and writing from it takes minutes:
-   * they are told so at once, and the report comes back in the chat they asked in, with the Word and Excel files emailed to them only.
+   * they are told so at once, and the report comes back where they asked, as the kinds of file they asked for, to them only.
    */
   private async write(open: any, kept: TheOutlineKept, channel: TheChannel): Promise<string> {
     const now = await this.sources(open.organizationId, open.userId, open.id, channel);
     const chosen = theChosenSources(kept.sections!, now);
-    if (!this.extractor() || !chosen.length) return COULD_NOT_WRITE_IT;
+    if (!this.extractor() || !chosen.length) return theReportNotWritten();
     await this.db.reportOnRequest.update({ where: { id: open.id }, data: { status: 'writing' } });
     await this.unpark(open.organizationId, open.id, 'ACCEPTED');
     const writing = this.writeItNow(open, kept, chosen, channel).catch(async (err: any) => {
       this.logger.error(`A report on request could not be written: ${err?.message}`);
       await this.db.reportOnRequest.update({ where: { id: open.id }, data: { status: 'outline' } }).catch(() => undefined);
-      await this.sayInTheChat(open, COULD_NOT_WRITE_IT).catch(() => undefined);
+      /* Said where she asked, from the failed write: on WhatsApp too, where nobody was told before. */
+      await this.sayInTheChat(open, theReportNotWritten()).catch(() => undefined);
+      if (channel === 'whatsapp') await this.sayOnWhatsApp(open, theReportNotWritten()).catch(() => undefined);
       return null;
     });
     this.writing.set(open.id, writing);
     void writing.finally(() => this.writing.delete(open.id));
     const documents = chosen.filter((s) => s.kind === 'material').length;
-    return writingItNow(documents, channel);
+    return writingItNow(documents, channel, formatsOf(open), chosen.map((c) => c.label));
   }
 
   /** Reports being written now, by request, so a test or a restart can wait for one. */
@@ -339,22 +424,69 @@ export class ReportsOnRequestService {
     const p = await this.prompt(FRAME_THE_REPORT_KEY, FRAME_THE_REPORT_PROMPT);
     const frame = await extract(p.content, [{ role: 'user', content: theFrameAsked({ asked: open.asked, sections, across, index }) }], FRAME_THE_REPORT_SCHEMA, { long: true }).catch(() => null);
     const raw = theReportPutTogether(frame, sections);
-    const evidence = index.flatMap(({ source }) => (source.reading?.figures ?? []).filter((f) => f.working).map((f) => ({ figure: f.what, value: f.value, where: f.where, working: f.working ?? '', source: source.name })));
+    const evidence = index.flatMap(({ source }) => (source.reading?.figures ?? []).filter((f) => f.working).map((f) => ({ figure: f.what, value: f.value, where: f.where, working: f.working ?? '', source: nameOf(source) })));
     const written = aWrittenReportFromTheReadings(raw, index, evidence);
     if (!written) throw new Error('the model wrote nothing that could be kept');
+    /* The Excel file's reconciliation comes from the Difference rows of the check-ins it draws on, already walled for this reader. */
+    const reconciled = chosen.filter((x) => x.id.startsWith('recon:')).map((x) => ({ id: x.id.slice('recon:'.length), name: x.name }));
+    if (reconciled.length) written.reconciliations = await theReconciliationsForTheFile(this.db, reconciled).catch(() => []);
     const on = new Date();
-    const who: any = await this.db.user.findUnique({ where: { id: open.userId }, select: { email: true } }).catch(() => null);
-    const files = await theReportFiles(written, on);
-    let emailedTo: string | null = null;
-    if (who?.email && this.email) {
-      const outcome = await this.email.sendTheYearEndFiles(who.email, written.title, theReportInTheChat(written, { on, documents: written.sources.length, emailedTo: null, channel: 'email' }), files, `report-on-request:${open.id}`, undefined, true).catch(() => null);
-      if (outcome === 'sent' || outcome === 'held') emailedTo = who.email;
-    }
-    const text = theReportInTheChat(written, { on, documents: chosen.filter((s) => s.kind === 'material').length || chosen.length, emailedTo, channel });
+    const formats = formatsOf(open);
+    const files = await theReportFiles(written, on, formats);
+    const documents = chosen.filter((s) => s.kind === 'material').length;
+    const went = await this.deliver(open, written, files, formats, channel, on, documents);
+    const text = theReportInTheChat(written, { on, documents, channel, formats, went });
     await this.db.reportOnRequest.update({ where: { id: open.id }, data: { status: 'built', report: text, written: written as any, builtAt: on, promptVersionId: p.id, sources: written.sources.map((s) => ({ id: s.id, kind: s.kind, label: s.label })) as any } });
     if (channel === 'chat') await this.sayInTheChat(open, text);
+    if (channel === 'whatsapp') await this.sayOnWhatsApp(open, theReportOnWhatsApp(written, formats, went));
     if (beforeTheFinal(written).length) await this.offerTheCheckIns(open, written).catch(() => undefined);
     return written;
+  }
+
+  /** The number she writes from: the one she asked on, else the one on her roster entry or her sign-in. */
+  private async herNumber(open: any): Promise<string | null> {
+    if (open.replyTo?.phone) return String(open.replyTo.phone);
+    const person: any = await this.db.person.findFirst({ where: { organizationId: open.organizationId, linkedUserId: open.userId }, select: { phone: true } }).catch(() => null);
+    if (person?.phone) return person.phone;
+    const user: any = await this.db.user.findUnique({ where: { id: open.userId }, select: { phoneNumber: true } }).catch(() => null);
+    return user?.phoneNumber ?? null;
+  }
+
+  /**
+   * THE FILES GO BACK WHERE SHE ASKED, AND TO HER ONLY. Asked on WhatsApp, each file is sent there as a document with one line saying what it
+   * is; and they are emailed to her too, when she has an address: asked by email, as the reply in that thread. What is said afterwards is only
+   * what really went (a false "sent" is the worst answer there is).
+   */
+  private async deliver(open: any, written: AWrittenReport, files: AnAttachment[], formats: AFormat[], channel: TheChannel, on: Date, documents: number): Promise<WhereTheFilesWent> {
+    const went: WhereTheFilesWent = { emailedTo: null, sentHere: [] };
+    if (channel === 'whatsapp' && this.whatsapp) {
+      const phone = await this.herNumber(open);
+      if (phone) {
+        const via = (await this.whatsapp.lastWroteTo(open.organizationId, phone).catch(() => null)) ?? 'theirs';
+        for (const [i, f] of files.entries()) {
+          const r = await this.whatsapp.sendFileOn(via, open.organizationId, phone, f, theFileOnWhatsApp(written, formats[i]), { kind: 'report-on-request', answering: `${open.id}:${on.getTime()}` }).catch(() => null);
+          if (r?.sent) went.sentHere.push(formats[i]);
+          else this.logger.warn(`A report file could not be sent on WhatsApp (status ${r?.status ?? 'none'}); the WhatsApp service records why.`);
+        }
+      }
+    }
+    const who: any = await this.db.user.findUnique({ where: { id: open.userId }, select: { email: true } }).catch(() => null);
+    const to = open.replyTo?.email ?? who?.email ?? null;
+    if (to && this.email) {
+      const subject = channel === 'email' && open.replyTo?.subject ? String(open.replyTo.subject) : written.title;
+      const body = theReportInTheChat(written, { on, documents, channel: 'email', formats, went: { emailedTo: null, sentHere: [], attached: true } });
+      const outcome = await this.email.sendTheYearEndFiles(to, subject, body, files, `report-on-request:${open.id}:${formats.join('-')}:${on.getTime()}`, (await this.address(open.organizationId)) ?? undefined, true).catch(() => null);
+      if (outcome === 'sent') went.emailedTo = to;
+    }
+    return went;
+  }
+
+  /** One line on WhatsApp after the files, on the number she wrote to. */
+  private async sayOnWhatsApp(open: any, text: string): Promise<void> {
+    const phone = this.whatsapp ? await this.herNumber(open) : null;
+    if (!phone || !this.whatsapp) return;
+    const via = (await this.whatsapp.lastWroteTo(open.organizationId, phone).catch(() => null)) ?? 'theirs';
+    await this.whatsapp.sendOn(via, open.organizationId, phone, text, { kind: 'report-on-request', answering: `${open.id}:said` }).catch(() => undefined);
   }
 
   /** The offer at the end of the report waits for their answer in Ask, so a yes starts the set-up (assistant.service.ts). */
@@ -419,16 +551,16 @@ export class ReportsOnRequestService {
 
   /**
    * A MAIL TO THE ASSISTANT. With a request open, a forward or anything attached is material for it, and their own words are heard as in the
-   * chat; at the first step, words that are not an instruction are kept too, since that is what they were asked to send. With none open, words
-   * that ask for a report (read by the model, as in Ask) start one. Null when it is none of these, and the mail goes on as before.
+   * chat; at the first step, words that are not an instruction are kept too, since that is what they were asked to send. Null when it is none of
+   * these, and the mail goes on to the one reading, which starts a report when that is what they asked for.
    */
-  async byEmail(a: { organizationId: string; userId: string; subject: string | null; newWords: string; wholeBody: string | null; hasFiles: boolean; files: () => Promise<AFileToRead[]> }): Promise<string | null> {
+  async byEmail(a: { organizationId: string; userId: string; subject: string | null; newWords: string; wholeBody: string | null; hasFiles: boolean; files: () => Promise<AFileToRead[]>; replyTo?: WhereToReply | null }): Promise<string | null> {
     const open = await this.openRequestOf(a.organizationId, a.userId);
     const forwarded = /^\s*(?:fwd?|fw)\s*:/i.test(a.subject ?? '') || /-{2,}\s*Forwarded message/i.test(a.wholeBody ?? '');
     const subject = String(a.subject ?? '').replace(/^\s*(?:(?:re|fwd?|fw)\s*:\s*)+/i, '').trim();
     const wordsOnly = !a.hasFiles && !forwarded && !!a.newWords.trim();
     if (open && wordsOnly) {
-      const heard = await this.hear({ organizationId: a.organizationId, userId: a.userId, message: a.newWords, channel: 'email' });
+      const heard = await this.hear({ organizationId: a.organizationId, userId: a.userId, message: a.newWords, channel: 'email', replyTo: a.replyTo });
       if (heard) return heard.said;
     }
     /* What they forward or attach while one is open is material for it, and so are their words while it is still gathering. */
@@ -436,21 +568,12 @@ export class ReportsOnRequestService {
       const added = await this.add({ organizationId: a.organizationId, userId: a.userId, via: 'email', files: await a.files(), words: (forwarded ? a.wholeBody : a.newWords)?.trim() ? { name: subject, text: `Subject ${subject || 'none'}\n\n${forwarded ? a.wholeBody : a.newWords}` } : null, channel: 'email' });
       return added?.said ?? null;
     }
-    /*
-     * A REPORT ASKED FOR BY MAIL, also while another waits for its outline to be checked (release test of 22 November 2026, 106): Wairimu's
-     * "can you write me a short report on how Sales team Q4 is going this month?" was not heard by the open one, and was answered "You have no
-     * check-in open right now". The subject is part of what they asked: "Quarterly report for the board" in the subject and "can you draft it"
-     * below was filed as a forwarded document, because only the words below were read (21 November 2026, item 106).
-     */
-    const asked = [subject, a.newWords.trim()].filter(Boolean).join('\n\n');
-    if (a.hasFiles || forwarded || !asked) return null;
-    const understood = await understandTheMessage(this.engine as any, this.prompts as any, asked).catch(() => null);
-    if (understood?.kind !== 'report') return null;
-    return (await this.start({ organizationId: a.organizationId, userId: a.userId, message: asked, channel: 'email', about: understood.about }))?.said ?? null;
+    /* A report asked for by mail with none open is decided by the one reading of the mail (assistant/who-a-message-is-for.ts), which starts it here (start). */
+    return null;
   }
 
   /** WHATSAPP. A document sent while a request is open is material for it; words are heard as in the chat. Null when no request is open, or the words are about something else. */
-  async onWhatsApp(a: { organizationId: string; userId: string; arrived: any; fetchMedia: (id: string) => Promise<{ buffer: Buffer; mimeType: string } | null> }): Promise<string | null> {
+  async onWhatsApp(a: { organizationId: string; userId: string; arrived: any; fetchMedia: (id: string) => Promise<{ buffer: Buffer; mimeType: string } | null>; from?: string | null }): Promise<string | null> {
     const open = await this.openRequestOf(a.organizationId, a.userId);
     if (!open) return null;
     if (a.arrived?.kind === 'media' && a.arrived.what !== 'recording') {
@@ -459,7 +582,7 @@ export class ReportsOnRequestService {
       const added = await this.add({ organizationId: a.organizationId, userId: a.userId, via: 'whatsapp', files: [{ name, mimeType: fetched?.mimeType ?? a.arrived.mimeType ?? 'application/octet-stream', bytes: fetched?.buffer ?? null }], channel: 'whatsapp' });
       return added?.said ?? null;
     }
-    if (a.arrived?.kind === 'text') return (await this.hear({ organizationId: a.organizationId, userId: a.userId, message: a.arrived.text, channel: 'whatsapp' }))?.said ?? null;
+    if (a.arrived?.kind === 'text') return (await this.hear({ organizationId: a.organizationId, userId: a.userId, message: a.arrived.text, channel: 'whatsapp', replyTo: a.from ? { phone: a.from } : null }))?.said ?? null;
     return null;
   }
 }

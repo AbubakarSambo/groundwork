@@ -1,4 +1,3 @@
-import { namesTheSameThing } from './confirmed-by-who-received-it';
 import { COUNTS_AS_A_SOURCE } from '../documents/what-kind-of-thing-a-document-is';
 
 /**
@@ -6,17 +5,27 @@ import { COUNTS_AS_A_SOURCE } from '../documents/what-kind-of-thing-a-document-i
  * proof, and until then they are the person's word").
  *
  * The first step settles a commitment from what the person says happened to it (what-happened-to-
- * what-they-said.ts). This is the second: a commitment is marked done when one of the same person's
- * own record lines says they delivered it, and that line is
+ * what-they-said.ts). This is the second: a commitment is marked done when a record line in the same
+ * check-in, by anybody, says it was delivered, and that line is
  *
- *   PROVEN     backed by a document the person added themselves (not generated notes, not the lead's
- *              plan, not a colleague's file: the same rule as the "Proven" mark, reports/how-a-line-
+ * BY ANYBODY (Halden round 3, group 8; scoring-c 1.4, M18). It was only the same person's own line, so
+ * Zainab's promise to reply to the MITI invitation stayed open for eleven weeks after Chinedu reported
+ * "Zainab sent the MITI RSVP on 8th", with the desk officer's reply attached, and Ask told Ebele the
+ * promise went unmentioned. Proof closes a promise whoever sent it; what counts as proof is unchanged.
+ *
+ *   PROVEN     backed by a document its speaker added themselves (not generated notes, not the lead's
+ *              plan, not somebody else's file: the same rule as the "Proven" mark, reports/how-a-line-
  *              is-known.ts), and the line is a thing that happened (PROGRESS), not a plan; or
  *   CONFIRMED  confirmed by the colleague who was waiting on it (conversation/confirmed-by-who-
  *              received-it.ts), which already means the line says it was delivered.
  *
- * and the line names the same thing as the commitment (the same check the confirmation uses), and
- * was written after the commitment was made. A line from before the promise cannot keep it.
+ * and the model reads that the line delivers that very promise, and the line was written after the
+ * commitment was made. A line from before the promise cannot keep it.
+ *
+ * WHICH PROMISE A LINE DELIVERS IS READ BY ITS MEANING, NEVER BY SHARED WORDS (Msingi round 2, M18). Code
+ * kept a pair only when the line and the promise shared a word, so Imani's "486 of 486, file attached",
+ * with the count sheet behind it, never kept her promise of the Kisumu count: not one word is the same.
+ * The model pairs them; code checks only the ids, the proof, the order and that each is used once.
  *
  * HOW IT WAS SETTLED IS KEPT (`settledBy`: SAID, PROVEN or CONFIRMED) so a screen can show the mark.
  * A commitment settled DONE on the person's word can be moved up to PROVEN or CONFIRMED by proof that
@@ -73,9 +82,9 @@ export function mayBeSettledByProof(c: ACommitmentProofMaySettle): boolean {
   return c.status === 'DONE' && (c.settledBy == null || c.settledBy === 'SAID');
 }
 
-export const WHICH_COMMITMENT_A_LINE_KEEPS_PROMPT = `You are given the things one person said they would do, numbered, and some of that same person's record lines, lettered. Each line is something they did, backed by a document or by the colleague who received it.
+export const WHICH_COMMITMENT_A_LINE_KEEPS_PROMPT = `You are given the things people in one check-in said they would do, numbered, each with who said it, and record lines from the same check-in, lettered, each with who said it. Each line is something that happened, backed by a document or by the colleague who received it.
 
-Pair a line with a thing they said they would do ONLY when the line says that very thing was done, delivered, sent or finished. A line about something else, a line that only plans it, or a line that says it is partly done or in progress is not a pair. Each thing and each line may be used at most once. When in doubt, leave it out. Most of the time there will be few pairs, or none.`;
+A line by anybody can keep a promise: "Amara sent the reply to the trade fair invitation on the 8th", said by a colleague with the organiser's answer attached, keeps Amara's promise to reply to that invitation. Pair a line with a thing somebody said they would do ONLY when the line says that very thing was done, delivered, sent or finished. Read what each means, not whether they share words: "all 120 invoices checked, list attached", with the list behind it, delivers a promise to go through the invoices, though no word is the same. A line about something else, a line that only plans it, or a line that says it is partly done or in progress is not a pair. Each thing and each line may be used at most once. When in doubt, leave it out. Most of the time there will be few pairs, or none.`;
 
 export const WHICH_COMMITMENT_A_LINE_KEEPS_SCHEMA = {
   name: 'emit_commitments_kept',
@@ -101,16 +110,18 @@ export const WHICH_COMMITMENT_A_LINE_KEEPS_SCHEMA = {
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 
-export function thePrompt(commitments: readonly { text: string }[], lines: readonly { text: string }[]): string {
-  return `WHAT THEY SAID THEY WOULD DO:\n${commitments.map((c, i) => `${i + 1}. ${c.text}`).join('\n')}\n\nWHAT THEY DID, BACKED:\n${lines.map((l, i) => `${letter(i)}. ${l.text}`).join('\n')}`;
+/** `who` names a person by their participant id, as the people in the check-in are called; somebody it cannot name is "Somebody". */
+export function thePrompt(commitments: readonly { text: string; participantId?: string | null }[], lines: readonly { text: string; participantId?: string | null }[], who: (participantId: string | null | undefined) => string = () => 'Somebody'): string {
+  return `WHAT PEOPLE SAID THEY WOULD DO:\n${commitments.map((c, i) => `${i + 1}. ${who(c.participantId)} said they would ${c.text}`).join('\n')}\n\nWHAT HAPPENED, BACKED:\n${lines.map((l, i) => `${letter(i)}. ${who(l.participantId)} said ${l.text}`).join('\n')}`;
 }
 
 const at = (d: Date | string) => new Date(d).getTime();
 
 /**
  * The settlements to write, from the model's pairs, each checked here: the commitment may still be
- * settled by proof, the line proves something, it is the same person's, it came after the promise,
- * and it names the same thing. One line keeps one commitment, and a commitment is settled once.
+ * settled by proof, the line proves something, it came after the promise, and it names the same thing.
+ * Whose line it is does not matter (the owner-only close is gone, Halden round 3, group 8). One line
+ * keeps one commitment, and a commitment is settled once.
  */
 export function theProofSettlements(
   commitments: readonly ACommitmentProofMaySettle[],
@@ -127,10 +138,10 @@ export function theProofSettlements(
     const li = typeof p?.line === 'string' && /^[A-Z]$/.test(p.line.trim().toUpperCase()) ? p.line.trim().toUpperCase().charCodeAt(0) - 65 : -1;
     const l = lines[li];
     if (!c || !l || usedC.has(c.id) || usedL.has(l.id)) continue;
-    if (!mayBeSettledByProof(c) || !c.participantId || c.participantId !== l.participantId) continue;
+    if (!mayBeSettledByProof(c) || !c.participantId) continue;
     if (!(at(l.createdAt) > at(c.createdAt))) continue;
     const proves = whatThisLineProves(l, whoAdded);
-    if (!proves || !namesTheSameThing(c.text, l.text)) continue;
+    if (!proves) continue;
     usedC.add(c.id);
     usedL.add(l.id);
     out.push({ id: c.id, settledBy: proves, lineId: l.id, wasOpen: c.status === 'UNKNOWN' });
