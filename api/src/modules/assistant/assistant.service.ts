@@ -1,4 +1,5 @@
 import { WhoIsWaitingAtTheDoorService } from '../participants/who-is-waiting-at-the-door.service';
+import { whatTheMessageMeans, type WhereTheyStand, type WhatTheyMeanAtTheDoor } from './what-a-message-means-at-the-door';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { theRolesTheyMayGive, howPeopleJoinHere } from '../users/the-role-an-invitation-gives';
 import { cleanText } from '../reports/what-the-record-actually-holds';
@@ -332,17 +333,6 @@ function whatIsWaitingSaid(needs: { title: string; detail: string | null }[]): s
   return [`${needs.length === 1 ? 'One thing is waiting' : `${needs.length} things are waiting`} for you.`, ...needs.map((n) => `- ${aNeedSaid(n)}`)].join('\n');
 }
 
-/**
- * WHEN THE MODEL READS A MESSAGE BEFORE IT IS ANSWERED. The one test, for a first message and for one answered again after a waiting step let it
- * go (release test of 21 November 2026: "How do I add someone to Groundwork?", after the leave set-up stepped aside, was answered from the
- * organisation's own rules, because only the first reading asked the model). Where the rules place nothing; a question long enough to ask two
- * things (staging check S12); "How do I ...", which is either how the product does something or how the organisation does (Batch S, S5); a
- * quarter or a year, which may be a report to draft (round 2, T8); and anything that reads as a correction.
- */
-function theModelReads(placedAt: string, message: string): boolean {
-  if (placedAt === 'unplaced' || placedAt === 'how_we_work' || placedAt === 'period_report') return true;
-  return (isAQuestion(message) && message.trim().split(/\s+/).length >= 10) || isACorrection(message);
-}
 
 @Injectable()
 export class AssistantService {
@@ -453,6 +443,11 @@ export class AssistantService {
   }
 
   /** Who a message is for while a check-in is open, the check-in or Ask, on any channel (who-a-message-is-for.ts). Never throws. */
+  /** What a message means at the door, read by the model before any rule, on every channel (what-a-message-means-at-the-door.ts). Null when the model gives no reading. */
+  async whatItMeans(message: string, where: WhereTheyStand): Promise<WhatTheyMeanAtTheDoor | null> {
+    return whatTheMessageMeans(this.engine as any, this.prompts as any, message, where).catch(() => null);
+  }
+
   async whoIsItFor(organizationId: string, personId: string, message: string, theCheckInAsked: string | null): Promise<ItIsFor> {
     try {
       return await whoTheMessageIsFor(this.engine as any, this.prompts as any, { message, askIsWaiting: await this.askIsWaitingFor(organizationId, personId), theCheckInAsked });
@@ -559,7 +554,8 @@ export class AssistantService {
       const said = await this.executive.hearHer({ organizationId, userId, message }).catch(() => null);
       if (said) return rules('her_setup', text(said));
     }
-    const understood = userId && theModelReads((await this.placed(organizationId, message)).lane, message)
+    /* MODEL FIRST (Hafsah, 10 December 2026): every message is read by the model before any lane's words are matched; the rules decide only where it gives no reading. */
+    const understood = userId
       ? await understandTheMessage(this.engine as any, this.prompts as any, message, null,
         /* The reader is read only where there is a model to read the message with it. */
         typeof (this.engine as any)?.extract === 'function' ? theDescriptionFor(await this.theReader(organizationId, personId, userId)) : undefined).catch(() => null)
@@ -746,7 +742,7 @@ export class AssistantService {
      * answered again here, without the reading respondInner made, so it fell to the word lists: "i want to apply for leaqve", after the
      * leave set-up stepped aside, was answered "I cannot answer that one yet". Where the rules place nothing, the model reads it here too.
      */
-    if (afterDrop && !understood && userId && who && theModelReads((await this.placed(organizationId, message)).lane, message)) {
+    if (afterDrop && !understood && userId && who) {
       understood = await understandTheMessage(this.engine as any, this.prompts as any, message, null,
         typeof (this.engine as any)?.extract === 'function' ? theDescriptionFor(await this.theReader(organizationId, personId, userId)) : undefined).catch(() => null);
     }
@@ -5301,7 +5297,18 @@ export class AssistantService {
             OR: [...(userId ? [{ userId }] : []), ...(email ? [{ email: { equals: email, mode: 'insensitive' } }] : [])],
             ground: { organizationId, status: { in: ['OPEN', 'AWAITING_PARTIES', 'REPORT_READY', 'ACTIVE'] } },
           },
-          select: { groundId: true, partyType: true },
+          select: { groundId: true, partyType: true, ground: { select: { label: true } } },
+        }), [] as any[])) ?? []
+      : [];
+    /* Which of them has a session open for this person right now, read as the WhatsApp door reads "open" (openCheckInsFor). */
+    const openNow: any[] = userId && links.length
+      ? (await read(() => this.prisma.checkIn.findMany({
+          where: {
+            participant: { userId, ground: { organizationId, id: { in: links.map((l) => l.groundId) } } },
+            status: { in: ['NOT_STARTED', 'IN_PROGRESS'] as any },
+            OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }],
+          },
+          select: { participant: { select: { groundId: true } } },
         }), [] as any[])) ?? []
       : [];
     const role = userId ? (await read(() => this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } }), null as any))?.role : null;
@@ -5331,6 +5338,11 @@ export class AssistantService {
       hasOneToUse: links.length > 0,
       leaveIsOn, spendingIsOn, hoursAreOn, contextIsHere,
       waitingForYou: (waiting ?? []).length,
+      theirCheckIns: [...new Map(links.filter((l) => l.ground?.label).map((l) => [l.groundId, l])).values()].map((l) => ({
+        label: String(l.ground.label),
+        runs: links.some((x) => x.groundId === l.groundId && x.partyType === 'INITIATOR'),
+        openNow: openNow.some((c) => c.participant?.groundId === l.groundId),
+      })),
     };
   }
 

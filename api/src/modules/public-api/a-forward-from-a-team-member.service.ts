@@ -104,11 +104,27 @@ export class AForwardFromATeamMemberService {
     /* Somebody on the roster with no account yet is joined the way WhatsApp joins them (one function owns it). */
     const userId = who.userId ?? (who.personId ? await this.whatsapp.theirCheckInAccount(org.id, who.personId).catch(() => null) : null);
     const open = userId ? await this.whatsapp.openCheckInsFor(org.id, userId) : [];
+    /*
+     * WHAT THEIR OWN WORDS MEAN, READ BY THE MODEL FIRST (Hafsah, 10 December 2026: "It should be model first", on email too). It was decided
+     * by the subject line: "Re:" went into the check-in, anything else to Ask. The model reads their new words beside the check-ins open
+     * for them and says whether it answers one (and which), or asks the assistant for something. With no reading, the subject line decides,
+     * as before. A forward, or a mail with files, is material, whatever its words.
+     */
+    const aForward = /^\s*fwd?:/i.test(f.subject ?? '') || f.attachments.length > 0;
+    const theirWords = f.body ? theNewWordsOnly(f.body) : '';
+    const reading = !aForward && theirWords.trim() && typeof (this.whatsapp as any).whatItMeans === 'function'
+      ? await (this.whatsapp as any).whatItMeans(theirWords, {
+        channel: 'email',
+        openCheckIns: open.map((c) => ({ id: c.id, label: c.label })),
+        listOffered: open.length > 1 && (await db.inboundForward.findFirst({ where: { organizationId: org.id, fromAddress: f.fromAddress, status: 'WHICH_ONE' }, select: { id: true } }).catch(() => null)) ? 'check_ins' : null,
+      }).catch(() => null)
+      : null;
+    const theOneTheyMean = reading?.checkInId ? open.find((c) => c.id === reading.checkInId) ?? null : null;
 
     /* THEIR ANSWER TO "WHICH ONE?" A short reply that names one of the check-ins we listed adds what they sent before to it. */
     if (!f.attachments.length && open.length > 1) {
       const held = await db.inboundForward.findFirst({ where: { organizationId: org.id, fromAddress: f.fromAddress, status: 'WHICH_ONE' }, orderBy: { receivedAt: 'desc' } });
-      const meant = held && Date.now() - new Date(held.receivedAt).getTime() < THE_QUESTION_STANDS_FOR_MS ? whichOneDidTheySay(f.body, open) : null;
+      const meant = held && Date.now() - new Date(held.receivedAt).getTime() < THE_QUESTION_STANDS_FOR_MS ? (reading ? theOneTheyMean : whichOneDidTheySay(f.body, open)) : null;
       if (held && meant && userId) {
         const earlier: AForward = { ...f, providerId: held.providerId, subject: held.subject, body: held.body, receivedAt: new Date(held.receivedAt), attachments: Array.isArray(held.attachments) ? held.attachments.map((a: any) => ({ id: a.id ?? null, fileName: a.fileName, mimeType: a.mimeType, size: null })) : [] };
         const files = await this.fetchTheFiles(earlier);
@@ -161,7 +177,8 @@ export class AForwardFromATeamMemberService {
      * its thread ("Re:") is their answer there (keep, below), and a new mail is a new message: Amina's "Which payments are overdue?" went
      * into her own check-in and was told "I need to understand your own part" (evaluation, 24 November 2026). A forward is material.
      */
-    if ((!open.length || !/^\s*re:/i.test(f.subject ?? '')) && !files.length && f.body && !/^\s*fwd?:/i.test(f.subject ?? '')) {
+    const forAsk = reading ? !open.length || ['ask', 'greeting', 'switch_organisation', 'not_now'].includes(reading.means) : !open.length || !/^\s*re:/i.test(f.subject ?? '');
+    if (forAsk && !files.length && f.body && !aForward) {
       const words = theNewWordsOnly(f.body);
       const reply = userId && this.ask ? await this.ask.ask({ userId, email: f.fromAddress, organizationId: org.id }, { message: words }).catch(() => null)
         : who.personId && this.assistant ? await this.assistant.respondOnWhatsApp(org.id, who.personId, words).catch(() => null) : null;
@@ -173,7 +190,8 @@ export class AForwardFromATeamMemberService {
       await this.email.sendTheAssistantsReply(f.fromAddress, subject, whatWeSayWhenNothingIsOpen(first), theAssistantsAddress(org));
       return 'nothing open';
     }
-    /* More than one open, and nothing ties this to one: asked, as WhatsApp asks, and what they sent is kept until they say. */
+    /* More than one open: the one their words are about, as the model read them; and when nothing ties it to one, asked, as WhatsApp asks, and what they sent is kept until they say. */
+    if (open.length > 1 && theOneTheyMean) return this.keep(org, who, userId, theOneTheyMean, f, files, before);
     if (open.length > 1) {
       await db.inboundForward.create({ data: { ...base, status: 'WHICH_ONE' } }).catch((err: any) => this.logger.warn(`Storing a forward failed: ${err?.message}`));
       await this.email.sendTheAssistantsReply(f.fromAddress, subject, whatWeSayWhenWeNeedToKnowWhich(first, open.map((c) => c.label)), theAssistantsAddress(org));
