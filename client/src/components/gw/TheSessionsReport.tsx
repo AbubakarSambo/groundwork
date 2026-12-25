@@ -1081,7 +1081,7 @@ export function TheSessionsReport({ groundId, sessionNumber, totalInThisRound, l
           {!final && lastChangedLine && lastChanged && (
             <div className="gwui-sr-row"><UpdatedLine short={whenTheBoardLastChangedInShort(lastChanged)} full={lastChangedLine} /></div>
           )}
-          {d.releaseThisSession && <ShareThisReport groundId={groundId} saying={d.releaseThisSession.saying ?? null} />}
+          {d.releaseThisSession && <ShareThisReport groundId={groundId} sessionNumber={d.releaseThisSession.sessionNumber} saying={d.releaseThisSession.saying ?? null} />}
           {directionJSX}
           {/* In short (s60): the finding, the four sentences at a glance, and where things stand (the mapping table: "Where things stand" goes to "In short"). */}
           <section className="gwui-sr-row gwui-light-report-part" aria-labelledby="gwui-sr-in-short">
@@ -1158,10 +1158,10 @@ export function TheSessionsReport({ groundId, sessionNumber, totalInThisRound, l
  * sends each person who answered a link, named or with the names taken out, so anonymous sharing still
  * goes through the one wrapper that does it. The server refuses anybody but the lead.
  */
-export function ShareThisReport({ groundId, saying }: { groundId: string; saying: string | null }) {
+export function ShareThisReport({ groundId, sessionNumber, saying }: { groundId: string; sessionNumber: number; saying: string | null }) {
   const qc = useQueryClient()
   const send = useMutation({
-    mutationFn: (as: 'NAMED' | 'ANONYMOUS') => reportsApi.sendToEveryone(groundId, as),
+    mutationFn: (as: 'NAMED' | 'ANONYMOUS') => reportsApi.sendToEveryone(groundId, as, sessionNumber),
     onSuccess: (r) => {
       toast.success(r.sent === 0 && r.alreadyTold > 0
         ? 'Everybody who asked for it already has it.'

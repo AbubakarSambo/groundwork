@@ -52,7 +52,7 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
   })
   const { data: board } = useQuery({ queryKey: ['board', groundId], queryFn: () => boardApi.get(groundId), retry: false })
   const share = useMutation({
-    mutationFn: (how: 'NAMED' | 'ANONYMOUS') => reportsApi.sendToEveryone(groundId, how),
+    mutationFn: (how: 'NAMED' | 'ANONYMOUS') => reportsApi.sendToEveryone(groundId, how, sessionNumber),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['session-shaped-report', groundId] })
       qc.invalidateQueries({ queryKey: ['ground', groundId] })

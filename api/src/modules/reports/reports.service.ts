@@ -5584,7 +5584,15 @@ happened, and what is in the way.`;
     });
   }
 
-  async release(groundId: string, organizationId: string, sharedBecauseLeadLeft?: Omit<SharedBecauseLeadLeft, 'at'>) {
+  /** The session a share is of: the one named, or the one the report holds now. One that has no report yet is refused. */
+  private async theSessionToShare(groundId: string, named?: number): Promise<number> {
+    const holdsNow = await theSessionTheReportHolds(this.prisma, groundId);
+    const session = named ?? holdsNow;
+    if (!Number.isInteger(session) || session < 1 || session > holdsNow) throw new BadRequestException('That check-in has no report to share yet.');
+    return session;
+  }
+
+  async release(groundId: string, organizationId: string, sharedBecauseLeadLeft?: Omit<SharedBecauseLeadLeft, 'at'>, theSession?: number) {
     const ground = await this.prisma.ground.findFirst({
       where: { id: groundId, organizationId },
       include: { participants: { include: { user: { select: { passwordHash: true } } } }, report: true },
@@ -5604,9 +5612,11 @@ happened, and what is in the way.`;
      * is read by writing it again now; one still being read holds the share, and its own finish shares it (the reports listener) or the
      * next quarter hour does (shareTheReportsWhoseTimeHasCome). Everybody is then told the same thing, at the same time.
      */
-    const roundNow = await theSessionTheReportHolds(this.prisma, groundId);
+    const roundNow = await this.theSessionToShare(groundId, theSession);
+    /* An earlier session is shared as it was kept when it closed, so only the one the report holds now is written again. */
+    const itIsTheOneHeld = roundNow === await theSessionTheReportHolds(this.prisma, groundId);
     const builtAt = (ground.report as any).builtAt ?? null;
-    if (await somethingNewCameIn(this.prisma, { groundId, builtAt }).catch(() => false) || (await theAnswersItHasNotRead(this.prisma, { groundId, builtAt }, roundNow)).cameInAfter > 0) {
+    if (itIsTheOneHeld && (await somethingNewCameIn(this.prisma, { groundId, builtAt }).catch(() => false) || (await theAnswersItHasNotRead(this.prisma, { groundId, builtAt }, roundNow)).cameInAfter > 0)) {
       await this.synthesize(groundId).catch((err: any) => this.logger.warn(`Writing the report of ${groundId} again before sharing it failed: ${err?.message}`));
     }
     if (!(await this.itHoldsEveryAnswerOf(groundId, roundNow))) return ground.report;
@@ -5614,11 +5624,12 @@ happened, and what is in the way.`;
      * EACH SESSION'S PICTURE IS RELEASED ON ITS OWN (decision 76, item 4). This returned early once
      * `releasedAt` was set, so the first release shared every later session too: a participant read
      * the report as it grew into session 2 while session 2 had not been shared. Now a release is of
-     * the session the report holds now, and a session already released is left as it is.
+     * the session named, or the one the report holds now where none is, and a session already released
+     * is left as it is. An earlier session is shared as it was kept when it closed.
      */
-    if (ground.report.releasedAt) {
-      if (isThisSessionReleased(ground.report as any, roundNow)) return ground.report; // already released
-      return this.releaseALaterSession(ground, groundId, roundNow, sharedBecauseLeadLeft);
+    if (isThisSessionReleased(ground.report as any, roundNow)) return ground.report; // already released
+    if (ground.report.releasedAt || !itIsTheOneHeld) {
+      return this.releaseOneSession(ground, groundId, roundNow, sharedBecauseLeadLeft);
     }
 
     // Send notification emails before stamping releasedAt so that if delivery
@@ -5662,14 +5673,14 @@ happened, and what is in the way.`;
   }
 
   /**
-   * A LATER SESSION'S PICTURE, RELEASED ON ITS OWN (decision 76, item 4).
+   * ONE SESSION'S PICTURE, RELEASED ON ITS OWN (decision 76, item 4).
    *
    * `releasedAt` stays the moment the report was first shared. The session is added to the ones
    * released, the people in it are told once (the same mail, once per person per session, that a
    * later round always sent from the listener), and the reads are worded for it, because a release
    * is something new (decision 7). Nothing is written again: the report is the one already kept.
    */
-  private async releaseALaterSession(ground: any, groundId: string, sessionNumber: number, sharedBecauseLeadLeft?: Omit<SharedBecauseLeadLeft, 'at'>) {
+  private async releaseOneSession(ground: any, groundId: string, sessionNumber: number, sharedBecauseLeadLeft?: Omit<SharedBecauseLeadLeft, 'at'>) {
     const told = await this.tellThemTheReportIsReady(groundId, sessionNumber, undefined, sharedBecauseLeadLeft?.sentence);
     if (told.attempted > 0 && told.failed === told.attempted) {
       throw new Error('All report notification emails failed - report not released. Retry to send notifications.');
@@ -5677,7 +5688,7 @@ happened, and what is in the way.`;
     if (sharedBecauseLeadLeft) await this.keepWhoSharedIt(ground, groundId, sharedBecauseLeadLeft);
     const released = await this.prisma.report.update({
       where: { groundId },
-      data: { releasedSessions: withThisSessionReleased(ground.report, sessionNumber) } as any,
+      data: { releasedAt: ground.report.releasedAt ?? new Date(), releasedSessions: withThisSessionReleased(ground.report, sessionNumber) } as any,
     });
     void this.wordTheReadsFor(groundId, sessionNumber).catch((err: any) => this.logger.warn(`Wording the reads after release failed for ${groundId}: ${err?.message}`));
     return released;
@@ -5861,28 +5872,30 @@ happened, and what is in the way.`;
    * controller. Who will get it is listed back, by name and address, so the lead can see the send
    * before and after it happens: `owed` is who has not been told yet, `told` who has.
    */
-  async sendToEveryone(groundId: string, userId: string, organizationId: string, as: HowItWasShared = 'NAMED'): Promise<{ sessionNumber: number; sent: number; failed: number; alreadyTold: number; notAsked: number; sharedAs: HowItWasShared }> {
+  async sendToEveryone(groundId: string, userId: string, organizationId: string, as: HowItWasShared = 'NAMED', theSession?: number): Promise<{ sessionNumber: number; sent: number; failed: number; alreadyTold: number; notAsked: number; sharedAs: HowItWasShared }> {
     const ground = await this.prisma.ground.findFirst({ where: { id: groundId, organizationId }, select: { id: true, initiatorId: true, report: { select: { releasedAt: true } } } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     if (ground.initiatorId !== userId) throw new ForbiddenException('Only the person running this check-in can send its report.');
     const completed = await this.prisma.checkIn.count({ where: { groundId, status: CheckInStatus.COMPLETED } });
     if (completed === 0) throw new BadRequestException('Nobody has answered yet, so there is no report to send.');
     if (!ground.report) await this.synthesize(groundId);
-    /* The session the report holds now, released if it is not yet (decision 76, item 4). */
-    await this.release(groundId, organizationId);
+    /* The session whose report the lead is reading when they press. It was always the newest, so pressing Share on check-in 1's report
+       shared check-in 3's (25 December 2026). A page that names none still shares the newest. */
+    const sessionNumber = await this.theSessionToShare(groundId, theSession);
     /*
-     * THE ORGANISER'S CHOICE, WRITTEN BEFORE A SINGLE MAIL GOES OUT.
+     * THE ORGANISER'S CHOICE, WRITTEN BEFORE A SINGLE MAIL GOES OUT, so before the release, which sends them.
      *
      * Written first on purpose: the link in the mail leads to a page that reads this column, so a
      * send that wrote it afterwards would race its own email. See what-the-respondents-get.
      */
     const sharedAs: HowItWasShared = isHowItWasShared(as) ? as : 'NAMED';
     await this.prisma.report.update({ where: { groundId }, data: { sharedAs } });
-    const sessionNumber = await this.prisma.checkIn.aggregate({ where: { groundId, status: CheckInStatus.COMPLETED }, _max: { sessionNumber: true } }).then((r) => r._max.sessionNumber ?? 1);
     const before = await this.prisma.reportNotice.count({ where: { groundId, sessionNumber } });
+    await this.release(groundId, organizationId, undefined, sessionNumber);
     const notAsked = await this.prisma.groundParticipant.count({ where: { groundId, wantsTheReport: false } });
     const r = await this.tellThemTheReportIsReady(groundId, sessionNumber);
-    return { sessionNumber, sent: r.attempted - r.failed, failed: r.failed, alreadyTold: before, notAsked, sharedAs };
+    const now = await this.prisma.reportNotice.count({ where: { groundId, sessionNumber } });
+    return { sessionNumber, sent: now - before, failed: r.failed, alreadyTold: before, notAsked, sharedAs };
   }
 
   /** Fetch the report. If released, returns full content for any party or the

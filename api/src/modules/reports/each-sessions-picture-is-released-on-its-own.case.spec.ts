@@ -277,3 +277,49 @@ describe('nothing released yet', () => {
     expect(read.rounds.rounds).toEqual([]);
   });
 });
+
+/**
+ * SHARE SHARES THE REPORT IT WAS PRESSED ON (25 December 2026). The lead read check-in 1's report, pressed "Share with the team", and
+ * check-in 3's was shared: the press named no check-in and the server took the newest.
+ */
+describe('the lead presses Share on one check-in\'s report', () => {
+  const nothingSharedYet = () => {
+    const h = serviceFor('sales');
+    Object.assign(h.w.report, { releasedAt: null, releasedSessions: [], sharedAs: null });
+    return { ...h, svc: h.svc as any, press: (body: { as?: string; sessionNumber?: number }) => h.controller.sendToEveryone('g1', 'u-lead', 'org1', body) };
+  };
+
+  it('shares check-in 1 when it is pressed on check-in 1, and check-in 2 stays unshared', async () => {
+    const { svc, w, press } = nothingSharedYet();
+    expect((await press({ as: 'NAMED', sessionNumber: 1 })).sessionNumber).toBe(1);
+    expect(w.report.releasedSessions).toEqual([1]);
+    expect(svc.tellThemTheReportIsReady.mock.calls.every((c: any[]) => c[1] === 1)).toBe(true);
+    /* No guide is written from the newer report the check-in holds. */
+    expect(svc.generatePostReportGuides).not.toHaveBeenCalled();
+    const read = await everythingSentTo(svc, 'u-amani');
+    expect(read.all).not.toMatch(SESSION_TWO_OF_THE_TEAM);
+    expect(read.one.released).toBe(true);
+    expect(read.two.released).toBe(false);
+  });
+
+  it.each([[{ sessionNumber: 2 }], [{}]])('shares check-in 2 when it is pressed there or the page names none (%j)', async (body) => {
+    const { w, press } = nothingSharedYet();
+    expect((await press(body)).sessionNumber).toBe(2);
+    expect(w.report.releasedSessions).toEqual([2]);
+  });
+
+  it.each([0, 3, 1.5, '1' as any])('refuses check-in %p, which has no report, and shares nothing', async (n) => {
+    const { svc, w, press } = nothingSharedYet();
+    await expect(press({ as: 'ANONYMOUS', sessionNumber: n })).rejects.toThrow('to share yet');
+    expect(w.report).toMatchObject({ releasedSessions: [], sharedAs: null });
+    expect(svc.tellThemTheReportIsReady).not.toHaveBeenCalled();
+  });
+
+  it('keeps "without names" before anybody is told, so no mail goes out with the names in', async () => {
+    const { svc, w, press } = nothingSharedYet();
+    const asTheyWereTold = new Set<unknown>();
+    svc.tellThemTheReportIsReady = jest.fn(async () => { asTheyWereTold.add((w.report as any).sharedAs); return { attempted: 0, failed: 0 }; });
+    await press({ as: 'ANONYMOUS', sessionNumber: 1 });
+    expect([...asTheyWereTold]).toEqual(['ANONYMOUS']);
+  });
+});
