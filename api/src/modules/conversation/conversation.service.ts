@@ -282,6 +282,7 @@ import { aDealsFigure, aCountOfPlacesVisited } from '../board/a-deals-units-are-
 import { theRecordLinesIn } from './the-record-from-the-assessment';
 import { mayReadTheLine, thePerson } from './who-may-read-a-line';
 import { whoHearsAComplaintAbout, whoWillSeeIt, aComplaintAboutTheLeadBlock } from './a-complaint-about-the-lead';
+import { whenTheyAskWhoSees } from '../email/who-sees-what-you-say';
 import { theWorkTheySaid, notARemarkAboutUs, ANSWER_THE_REMARK, aboutTheToolNotTheWork } from './a-remark-about-the-tool-is-not-the-work';
 import { nothingYet, withThisTurn, theHoleToAskAbout, acrossTheirSessions, type WhatWeHave, type Claim } from './what-we-have-so-far';
 import { newsComesBeforeTheQuestionsHanded } from './what-they-just-said-comes-first';
@@ -6388,6 +6389,10 @@ The ground will close toward one of these end states: ${endStates || 'the partie
       const people = await whoHearsAComplaintAbout(this.prisma, { organizationId: (ground as any).organizationId, leadUserId: (ground as any).initiatorId, personUserId: checkIn.participant.userId ?? null });
       return aComplaintAboutTheLeadBlock(leadFull, String(lead.firstName ?? ''), whoWillSeeIt(String(lead.firstName ?? leadFull), people, org?.name ?? null));
     })().catch(() => '');
+    const whoSeesBlock = await (async () => {
+      const g: any = await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { scenario: true, peersVisibleToEachOther: true, organization: { select: { name: true } }, initiator: { select: { firstName: true } } } } as any);
+      return whenTheyAskWhoSees(g, checkIn.participant.partyType === PartyType.INITIATOR);
+    })().catch(() => whenTheyAskWhoSees(null, checkIn.participant.partyType === PartyType.INITIATOR));
     const named: [string, string][] = [
       ['language', theirLanguage], ['intake', intakeBlock], ['pending', pendingLines.join('')], ['evidence', evidenceLines.join('')], ['theirWeek', theirWeek],
       ['howWeDoIt', howWeDoIt], ['style', styleBlock], ['clarification', clarificationContext], ['selfCorrection', selfCorrectionContext],
@@ -6621,7 +6626,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
       /* The engine's own rules, the person's language, and the few things every turn needs; the baseline's words follow, and its reminder is read last. */
       const theirFirstName = theFirstNameFrom((checkIn.participant as any)?.user?.firstName, (checkIn.participant as any)?.user?.lastName);
       /* Their lead, by first name (whoRunsIt, the one line every prompt has), so the question about what the lead is most concerned about uses a name and not "your lead". */
-      const theBaselineParts = [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, aComplaintBlock, [theirFirstName ? `The person you are talking with is ${theirFirstName}.` : '', whoRunsIt].filter(Boolean).join(' '), docContext, cannotBeMissed, askedLastTurn];
+      const theBaselineParts = [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, whoSeesBlock, aComplaintBlock, [theirFirstName ? `The person you are talking with is ${theirFirstName}.` : '', whoRunsIt].filter(Boolean).join(' '), docContext, cannotBeMissed, askedLastTurn];
       return theBaselineParts.filter(Boolean).join('\n\n');
     })();
     if (theBaselinePrompt) return theBaselinePrompt;
@@ -6638,10 +6643,10 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      */
     if (leanIsOnForThisProcess()) {
       const theLeanRules = [THE_LEAN_CORE, theirLanguage].filter(Boolean).join('\n\n');
-      return [THE_LEAN_CORE, theirLanguage, aComplaintBlock, whoRunsIt, intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, owedBlock, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, styleBlock, finalSessionContext, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, theJobThisTurn, roleConfirmationBlock, coachingBlock, patternProbeBlock, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday]
+      return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, owedBlock, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, styleBlock, finalSessionContext, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, theJobThisTurn, roleConfirmationBlock, coachingBlock, patternProbeBlock, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday]
         .filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theLeanRules, calledHere));
     }
-    return [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, aComplaintBlock, whoRunsIt, planBlock, disagreementBlock, recordAlreadyHolds, doesNotAddUp, theirDealsBlock, managingBlock, alreadyGiven, owedBlock, spineSoFar, intakeBlock, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, styleBlock, clarificationContext, selfCorrectionContext, finalSessionContext, howLongThisRuns, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, roleConfirmationBlock, coachingBlock, theOneThingBack, theFloorGiveBack, numbersAndOwners.whoCarries, numbersAndOwners.whereItStands, whoSecuredIt, oneThingToDoBetter, closeHeldLine, documentReadsDifferently, documentNotAsDescribed, theDifferencesToAsk, theRisksOnTheirWork, whereTheWorkStands, rhythmNow, dynamicContext, docContext, docPromptHint, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, burden, putThisToThem, askedWhenThisEnds, theJobThisTurn, theirHedge, theHole, salesGathers.last, heldBack, proofKindly, newsFirst, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn, patternProbeBlock].filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theRules, calledHere));
+    return [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, whoSeesBlock, aComplaintBlock, whoRunsIt, planBlock, disagreementBlock, recordAlreadyHolds, doesNotAddUp, theirDealsBlock, managingBlock, alreadyGiven, owedBlock, spineSoFar, intakeBlock, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, styleBlock, clarificationContext, selfCorrectionContext, finalSessionContext, howLongThisRuns, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, roleConfirmationBlock, coachingBlock, theOneThingBack, theFloorGiveBack, numbersAndOwners.whoCarries, numbersAndOwners.whereItStands, whoSecuredIt, oneThingToDoBetter, closeHeldLine, documentReadsDifferently, documentNotAsDescribed, theDifferencesToAsk, theRisksOnTheirWork, whereTheWorkStands, rhythmNow, dynamicContext, docContext, docPromptHint, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, burden, putThisToThem, askedWhenThisEnds, theJobThisTurn, theirHedge, theHole, salesGathers.last, heldBack, proofKindly, newsFirst, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn, patternProbeBlock].filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theRules, calledHere));
   }
 
   /**

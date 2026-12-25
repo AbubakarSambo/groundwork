@@ -19,6 +19,7 @@ import {
 } from './the-assessment';
 import { READ_WHAT_THEY_PROMISED } from './what-they-said-they-would-do-next';
 import { DEPENDENCY_EXTRACTION_PROMPT } from './prompt-library';
+import { THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 import { theCheckInRowAsServed } from './a-transcript-serves-only-what-is-theirs';
 import { GroundworkEvents } from '../../common/events';
 
@@ -31,18 +32,19 @@ const TURNS = [
   { id: 't5', role: 'PERSON', content: 'Also the van broke down twice, it cost us a day.' },
 ];
 
-function aWorld(opts: { answers: any[]; stored?: { id: string; content: string } | null; earlier?: any[]; sessionReport?: unknown; turns?: any[]; fail?: boolean } ) {
+function aWorld(opts: { answers: any[]; stored?: { id: string; content: string } | null; earlier?: any[]; sessionReport?: unknown; turns?: any[]; fail?: boolean; readFails?: boolean; againstFails?: boolean; against?: any; lead?: boolean } ) {
   const writes: any[] = [];
   const emitted: any[] = [];
   const logged: string[] = [];
   const calls: { system: string; content: string }[] = [];
+  const asked: string[] = [];
   const answers = [...opts.answers];
   const prisma: any = {
     checkIn: {
       findUnique: jest.fn(async ({ where }: any) => (where.id === 'ci-2'
         ? { id: 'ci-2', groundId: 'g', participantId: 'p-amani', sessionNumber: 2, startedAt: new Date('2026-11-02T08:00:00Z'), completedAt: new Date('2026-11-02T08:20:00Z'),
             whatWeHave: { claims: [{ said: 'I delivered 40 cartons', number: '40', measure: 'cartons' }] }, sessionReport: opts.sessionReport ?? null,
-            turns: opts.turns ?? TURNS, participant: { partyType: 'PARTICIPANT', nameGiven: null, roleAsDescribed: 'the weak link', user: { firstName: 'Amani', lastName: 'Wekesa', jobTitle: 'Sales rep' } }, ground: { label: 'Sales check-in' } }
+            turns: opts.turns ?? TURNS, participant: { partyType: opts.lead ? 'INITIATOR' : 'PARTICIPANT', nameGiven: null, roleAsDescribed: 'the weak link', user: { firstName: 'Amani', lastName: 'Wekesa', jobTitle: 'Sales rep' } }, ground: { label: 'Sales check-in' } }
         : { sessionReport: (opts.earlier ?? [])[0]?.sessionReport ?? null })),
       findMany: jest.fn(async () => opts.earlier ?? []),
       update: jest.fn(async (a: any) => { writes.push(a); return {}; }),
@@ -52,8 +54,14 @@ function aWorld(opts: { answers: any[]; stored?: { id: string; content: string }
   };
   const anthropic = {
     extract: jest.fn(async (system: string, history: any[]) => {
+      /* The question about what is said against the lead is its own call, beside the large read (what-they-say-against-the-lead.ts). */
+      if (system.startsWith("Below is one person's conversation")) {
+        asked.push(history[0].content);
+        if (opts.fail || opts.againstFails) throw new Error('the model is down');
+        return opts.against ?? { aboutTheLead: [] };
+      }
       calls.push({ system, content: history[0].content });
-      if (opts.fail) throw new Error('the model is down');
+      if (opts.fail || opts.readFails) throw new Error('the model is down');
       return answers.shift() ?? null;
     }),
   };
@@ -63,7 +71,7 @@ function aWorld(opts: { answers: any[]; stored?: { id: string; content: string }
     events: { emit: (e: string, p: unknown) => { emitted.push({ e, p }); } },
     logger: { log: (m: string) => logged.push(m), warn: (m: string) => logged.push(m) },
   };
-  return { deps, writes, emitted, logged, calls, anthropic };
+  return { deps, writes, emitted, logged, calls, asked, anthropic };
 }
 
 const FIRST = {
@@ -81,16 +89,18 @@ describe('the assessment of a check-in', () => {
   it('is one call, then a second only for the message the first left unmatched, and every message is accounted for', async () => {
     const w = aWorld({ answers: [FIRST, SECOND] });
     const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date(Date.now() - 5) }))!;
-    expect(w.anthropic.extract).toHaveBeenCalledTimes(2);
+    /* Two reads, and the question about what is said against the lead, asked several times at once (what-they-say-against-the-lead.ts). */
+    expect(w.anthropic.extract).toHaveBeenCalledTimes(2 + THE_TIMES_IT_IS_ASKED);
+    expect(w.calls).toHaveLength(2);
     /* The second read was given only message 4, the van. */
     expect(w.calls[1].content).toContain('[4] THE PERSON: Also the van broke down twice');
     expect(w.calls[1].content).not.toContain('[1] THE PERSON');
     expect(a.completeness).toEqual({ messages: 4, matchedByTheFirstRead: 3, addedByTheSecondRead: 1, keptWhole: 0, ready: true });
     expect(theUnmatched(a, a.messages)).toEqual([]);
     expect(a.messages.map((m) => m.turnId)).toEqual(['t1', 't3', 't4', 't5']);
-    expect(a.measure.modelCalls).toBe(2);
+    expect(a.measure.modelCalls).toBe(2 + THE_TIMES_IT_IS_ASKED);
     expect(a.measure.msFromCloseToReady).toBeGreaterThanOrEqual(0);
-    expect(w.logged.find((l) => l.startsWith('assessment-measure'))).toMatch(/calls=2 msFromClose=\d+ messages=4 matchedFirst=3 addedSecond=1 keptWhole=0/);
+    expect(w.logged.find((l) => l.startsWith('assessment-measure'))).toMatch(new RegExp(`calls=${2 + THE_TIMES_IT_IS_ASKED} msFromClose=\\d+ messages=4 matchedFirst=3 addedSecond=1 keptWhole=0`));
   });
 
   it('keeps whatever no read placed, whole and in their words, and is still ready', async () => {
@@ -163,12 +173,76 @@ describe('the assessment of a check-in', () => {
     expect(stored.calls[0].system).toBe('STORED WORDS');
   });
 
-  it('keeps every message whole when the model cannot be reached, and leaves the announcing to the caller', async () => {
+  /*
+   * CHANGED 18 December 2026 (it said: keeps every message whole when the model cannot be reached). Kept whole, a complaint about the lead
+   * went into the record with nothing left that could mark it, which is how one reached the lead's report. When the model cannot be reached
+   * nothing is stored in the sections; the words stay in the conversation, the read is owed, and it is run again.
+   */
+  it('stores nothing in the sections when the model cannot be reached, and leaves the announcing to the caller', async () => {
     const w = aWorld({ answers: [], fail: true });
     const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'closed by the clock', closedAt: new Date() }))!;
     expect(w.emitted).toEqual([]);
     expect(a.measure.modelFailed).toBe(true);
-    expect(a.everythingElse.map((i) => i.words)).toEqual(TURNS.filter((t) => t.role === 'PERSON').map((t) => t.content));
+    expect(a.everythingElse).toEqual([]);
+    expect(a.messages.map((m) => m.turnId)).toEqual(['t1', 't3', 't4', 't5']);
+  });
+
+  describe('what is said against the lead', () => {
+    const COMPLAINT = 'Bisi shouts at me in front of customers and it is humiliating.';
+    const turns = [
+      { id: 'u0', role: 'AI', content: 'What is making it hard?' },
+      { id: 'u1', role: 'PERSON', content: COMPLAINT },
+      { id: 'u2', role: 'AI', content: 'What will you do next?' },
+      { id: 'u3', role: 'PERSON', content: 'I will visit Green Mart on Friday.' },
+    ];
+    const against = { aboutTheLead: [{ words: COMPLAINT, from: [1], what: 'Bisi shouts at them in front of customers.' }] };
+    const allWords = (a: any) => JSON.stringify([a.claims, a.workUpdates, a.promises, a.blockers, a.everythingElse, a.observations]);
+
+    it('is asked on its own, several times at once, of the numbered conversation', async () => {
+      const w = aWorld({ answers: [{ summary: 'x', nothingToRecord: [1, 2] }], turns, against });
+      await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() });
+      expect(w.asked).toHaveLength(THE_TIMES_IT_IS_ASKED);
+      expect(w.asked[0]).toContain(`[1] They said: ${COMPLAINT}`);
+      expect(w.asked[0]).toContain('Groundwork asked: What is making it hard?');
+    });
+
+    it('is set aside, and kept whole for the person, even when the large read fails (a failed read kept every message whole, complaint included)', async () => {
+      const w = aWorld({ answers: [], turns, against, readFails: true });
+      const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+      expect(allWords(a)).not.toContain('humiliating');
+      expect(allWords(a)).toContain('Green Mart');
+      expect(a.keptFromTheLead!.items.map((i) => i.words)).toContain(COMPLAINT);
+      expect(a.measure.modelFailed).toBe(true);
+    });
+
+    it('counts any one of its answers, and is only not asked when every ask fails', async () => {
+      let n = 0;
+      const w = aWorld({ answers: [{ summary: 'x', nothingToRecord: [1, 2] }], turns });
+      const real = w.anthropic.extract.getMockImplementation()!;
+      w.anthropic.extract.mockImplementation(async (system: string, h: any[]) => {
+        if (!system.startsWith("Below is one person's conversation")) return real(system, h);
+        return n++ === 0 ? { aboutTheLead: [] } : against;
+      });
+      const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+      expect(a.keptFromTheLead!.items.map((i) => i.words)).toContain(COMPLAINT);
+      expect(a.measure.modelFailed).toBe(false);
+    });
+
+    it('is not asked of the lead, who has nobody to complain about', async () => {
+      const w = aWorld({ answers: [{ summary: 'x', nothingToRecord: [1, 2] }], turns, lead: true });
+      const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+      expect(w.asked).toEqual([]);
+      expect(a.keptFromTheLead ?? null).toBeNull();
+    });
+
+    it('when it cannot be asked, nothing of the conversation is stored where the lead reads, and the read is owed', async () => {
+      const w = aWorld({ answers: [FIRST, SECOND], againstFails: true });
+      const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+      expect(a.measure.modelFailed).toBe(true);
+      expect(a.claims).toEqual([]);
+      expect(a.everythingElse).toEqual([]);
+      expect(w.asked).toHaveLength(THE_TIMES_IT_IS_ASKED);
+    });
   });
 
   it('makes no call for a conversation where nothing was said (a session closed as missed), and is still announced', async () => {

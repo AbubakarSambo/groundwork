@@ -19,7 +19,8 @@ describe('the schema for one conversation', () => {
     expect(keys(s)).not.toEqual(expect.arrayContaining(['setup']));
     expect(keys(s)).not.toContain('comparedWithLastTime');
     expect(keys(s)).not.toContain('herUpdate');
-    expect(keys(s)).toContain('aboutTheLead');
+    /* Changed 18 December 2026: what is said against the lead is asked by a question of its own (what-they-say-against-the-lead.ts), not here. */
+    expect(keys(s)).not.toContain('aboutTheLead');
     expect(size(s.input_schema)).toBeLessThan(size(THE_ASSESSMENT_SCHEMA.input_schema) * 0.7);
   });
 
@@ -27,7 +28,7 @@ describe('the schema for one conversation', () => {
     expect(keys(theAssessmentSchemaFor({ hasSetup: false, compares: true, isTheLead: false }))).toContain('comparedWithLastTime');
   });
 
-  it('a lead in setup is asked for setup and her own update, and never for what is said against herself', () => {
+  it('a lead in setup is asked for setup and her own update', () => {
     const s = theAssessmentSchemaFor({ hasSetup: true, compares: false, isTheLead: true });
     expect(keys(s)).toEqual(expect.arrayContaining(['setup', 'herUpdate']));
     expect(keys(s)).not.toContain('aboutTheLead');
@@ -41,7 +42,8 @@ describe('the schema for one conversation', () => {
       expect(s.input_schema.required).toEqual(['summary', 'nothingToRecord']);
     }
     /* The full schema is untouched. */
-    expect(keys(THE_ASSESSMENT_SCHEMA)).toEqual(expect.arrayContaining(['setup', 'comparedWithLastTime', 'aboutTheLead', 'herUpdate']));
+    expect(keys(THE_ASSESSMENT_SCHEMA)).toEqual(expect.arrayContaining(['setup', 'comparedWithLastTime', 'herUpdate']));
+    expect(keys(THE_ASSESSMENT_SCHEMA)).not.toContain('aboutTheLead');
   });
 
   it('the assessment hands the model that schema, not the full one', async () => {

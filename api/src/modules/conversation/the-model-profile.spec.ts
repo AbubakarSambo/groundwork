@@ -81,7 +81,7 @@ describe('the model profile', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(src).not.toMatch(/A_CALL_WAITS|A_BACKGROUND_CALL_WAITS|A_HUNDRED_ACCOUNTS_WAIT|A_WORKBOOK_WAITS|OPENING_A_STREAM_WAITS/);
     /* The one number left is the health probe's own room for the word "ok", which is not a kind of call a person makes. */
-    expect(src.replace('maxOutputTokens: 1024, thinkingConfig', '')).not.toMatch(/maxOutputTokens: \d/);
+    expect(src.replace('maxOutputTokens: 1024, ...this.theThinking', '')).not.toMatch(/maxOutputTokens: \d/);
     expect(src).not.toMatch(/\b(8192|32768|65536)\b/);
     expect(src).not.toMatch(/\/\^gemini-2\\\./);
     expect(src).not.toMatch(/gemini\.(location|conversationModel|maxTokens)/);

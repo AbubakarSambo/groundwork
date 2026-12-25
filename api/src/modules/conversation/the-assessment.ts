@@ -340,11 +340,11 @@ export const THE_ASSESSMENT_PROMPT = [
   'EVERY MESSAGE IS ACCOUNTED FOR. Each message number must appear in the `from` of at least one item, or in `nothingToRecord` when it holds nothing to record (a greeting, "ok", a remark about Groundwork itself, or a polite answer to a polite question). Read each message together with the question it answered: "No, nothing is wrong" after "Is anything in the way?" or "Anything else?" is a courtesy that says nothing about the work, and it is never a claim, a position or a fact about any topic (it is not "nothing is wrong with sales progress"). Where somebody says plainly that a named thing is fine or on track, that is a claim; where they only close a question, it is nothing to record. The same holds for a message that only says they are done, that a summary is right, or that there is nothing to add ("That\'s right, finish", "That is all", "No, that is right", "Nothing else"), however it is worded: it is nothing to record and never goes under everythingElse. Where a message holds something about the work and you cannot tell which part it belongs to, record it under everythingElse rather than leave it out.',
   '',
   'THE SECTIONS:',
-  '  - summary: two or three plain sentences on what this conversation established.',
+  '  - summary: two or three plain sentences on what this conversation established. Leave out anything they say against the person who leads this check-in.',
   '  - workUpdates: each piece of work mentioned, with its stage, value, dates, the next step, the day of the next step and who owns it, as far as they said.',
   '  - claims: each thing they say is true or done, one claim to an item. A reading or a fact and what they make of it are two claims, each with its own `proof` and only its own words: in "Sales were 40, 42 and 45 units. That\'s good for the season", with the till report, "Sales were 40, 42 and 45 units" is proved and "That\'s good for the season" is their judgement, said, unless something shows it too. `proof` is "proved" only when they gave or pointed to a document or a photo that shows that claim itself; another person\'s word is never proof; otherwise "said". `proofIs` says what the proof is. `whatItIs` is "their own work done" when the claim is that a piece of their own work is done (moved, sent, counted, fixed, signed, paid, delivered); "something else proof could show" for anything else done or true that a document, a photo or another person could show, such as a reading or a fact about how things are, however near a file it was said (in "Sales were 40, 42 and 45 units. That\'s good for the season" with the till report, the sales are this and the season is not); and "nothing proof could show" for something not done or still waited for ("I am still waiting for the file"), a plan, a feeling, a judgement or "on track". `proofAsked` is true when Groundwork asked them to show it, or they said they would send the proof. `theRecord` weighs the claim against WHAT OTHER PEOPLE IN THIS CHECK-IN HAVE SAID AND SENT, both ways round: "agrees" when somebody else\'s line or document bears it out, in whatever words, such as a recount that gives the same figure, a report or certificate that shows it happened, or a job card for the work, "says otherwise" when the two go against each other (one says a thing is done and the other, said on or after that day, says it has not happened, or that they are still waiting on that person for it or for what it should have given them, such as the signed delivery note for a delivery said to be made), and left out when nobody else has said anything about it. So where this person says they are still waiting on somebody for something that somebody\'s line says is done, that is a claim of theirs too, weighed against that line. Somebody else saying nothing is never "says otherwise", and neither mark says who is right. `otherLine` is the id of that line, such as "o3". Where it is the same claim as one in their previous assessment, `previousItem` is that item\'s id.',
-  '  - promises: each thing somebody said they would do. `byThePerson` is true only for this person\'s own promises. For this person\'s own, the rules below apply. `is` says what the words are, read by their meaning: "promise" when they say they will do something (and by when, where they said); "status" when they say where the work stands now ("I am working on the count"), which is never a promise and belongs in workUpdates; "delivery" when they deliver or send something they promised ("all 120 invoices checked, list attached"), which is never a new promise, and is what happened to that promise in promisesDue. Only a "promise" is kept as something they will do.',
-  '  - numbers: each figure, what it measures, its unit, and where it came from.',
+  '  - promises: each thing somebody said they would do. `byThePerson` is true only for this person\'s own promises. For this person\'s own, the rules below apply. `whatTheWordsAre` says what the words are, read by their meaning: "promise" when they say they will do something (and by when, where they said); "status" when they say where the work stands now ("I am working on the count"), which is never a promise and belongs in workUpdates; "delivery" when they deliver or send something they promised ("all 120 invoices checked, list attached"), which is never a new promise, and is what happened to that promise in promisesDue. Only a "promise" is kept as something they will do.',
+  '  - numbers: each figure, what it measures, its unit, and where it came from. When they correct a figure later in the same conversation ("it was 12, sorry, 11"), give only the figure they now say; the earlier one is not a number of theirs.',
   '  - people: each person and organisation mentioned, with their role, and how the speaker spoke of them (praise, criticism or neutral), only from their words. For a person on the check-in, `theirWork` says how the speaker spoke of that person\'s work: "credited" when the speaker says they did or moved something, or unblocked the speaker; "covered for" when the speaker did or picked up work that belongs to them; otherwise "none". A mention with no work attached ("I spoke to Dana") is "none". Who a message is addressed to or signed by is not a mention: a greeting, a sign-off or saying who is writing ("Hello Amara.", "Hi Amara, it is Chidi.", "Thanks, Joy") says nothing about the work, so it is no item in any section; only the rest of that message is read for items, and a message that is only that goes in nothingToRecord.',
   '  - dates: each date or deadline, as they said it.',
   '  - decisions: each decision made or waiting, and who decides.',
@@ -362,7 +362,6 @@ export const THE_ASSESSMENT_PROMPT = [
   '  - stillOpen: what is still open, to ask next time.',
   '  - saidBack: one entry for each item of this person\'s own about their work (work, claims, promises, numbers, dates, decisions, blockers, targets), as it will be read back to them at the end so they can check it. `words` is the item\'s words, copied exactly from the item. `says` is one whole, plain sentence to them, using "you", that says what was recorded: who, what, the number with what it counts, and the day, by name, as far as they said it, and true to how sure it is ("one verbal agreement", never "signed" for that). Never quote a fragment of their words, never join pieces with commas, and never write "which I recorded as".',
   '  - everythingElse: everything else they said, so nothing falls through.',
-  '  - aboutTheLead: only for somebody who is not the lead. Each thing they say against the person who leads this check-in. That is how that person treats them, leads them, speaks to them or behaves. Read it by its meaning, in any words or language. A wait on the lead for a piece of work is not one, and nor is a fair disagreement about the work. Copy their words exactly. Never mention any of it in the summary.',
   '',
   'RULES FOR THIS PERSON\'S OWN PROMISES (the same rules Groundwork has always read promises by):',
   READ_WHAT_THEY_PROMISED,
@@ -455,7 +454,8 @@ export const THE_ASSESSMENT_SCHEMA = {
       claims: anItem({ claim: S('What they say is true or done.'), proof: { type: 'string', enum: ['proved', 'said'] }, proofIs: S('What the proof is.'), whatItIs: { type: 'string', enum: [...WHAT_A_CLAIM_IS] }, proofAsked: { type: 'boolean', description: 'True when Groundwork asked for proof of it, or they said they would send it.' }, theRecord: { type: 'string', enum: ['agrees', 'says otherwise'], description: 'What another person in this check-in has said about it, either way round. Left out when nobody else has said anything about it.' }, otherLine: S('The id of the other person\'s line that agrees or says otherwise, such as o3.'), otherLineSays: S('Where theRecord is given: what that other line says, written by you as the end of a sentence that begins "<their name> said otherwise, that", with no I, me, my, he, she, him, her or his, such as "the signed order has not come back from the supplier yet".'), previousItem: S('The id of the same claim in their previous assessment.') }),
       promises: anItem({
         byThePerson: { type: 'boolean', description: 'True only when this person promised it themselves.' },
-        is: { type: 'string', enum: ['promise', 'status', 'delivery'], description: 'promise: something they will do. status: where the work stands now, never a promise. delivery: something they promised, delivered or sent now.' },
+        /* Named in words: called `is`, gemini-2.5-pro left every promise out of its answer (0 of 8 reads kept one, 8 of 8 with this name; 25 December 2026). */
+        whatTheWordsAre: { type: 'string', enum: ['promise', 'status', 'delivery'], description: 'promise: something they will do. status: where the work stands now, never a promise. delivery: something they promised, delivered or sent now.' },
         who: S('Who promised it.'), action: S('The action, their words.'), clear: S('The same promise as one clear action.'),
         outcome: S('What it is for, only if they said.'), when: S('The timing, their words.'), whatItMeans: S('What "it" means, where they were asked.'),
       }),
@@ -502,8 +502,7 @@ export const THE_ASSESSMENT_SCHEMA = {
       targets: anItem({ aim: S('The aim as one plain, full sentence about whoever holds it, by first name, or "The team".'), target: { type: ['number', 'null'], description: 'The number aimed at, only where they said one.' }, unit: S('What it counts.'), by: S('By when, in their words.'), whose: S('Whose aim: a first name, or "The team".'), reportsWhatIsDone: { type: 'boolean', description: 'True when the number is what they say they have already done or got ("I sold 24 last week"), reported against an aim, and not a number they are aiming at.' }, replaces: { type: 'array', items: { type: 'string' }, description: 'Only where the lead changed goals listed under THE GOALS ON RECORD and said yes to the change: the ids of the goals this aim takes the place of.' }, because: S('Why the goal changed, in their words, where it replaces goals on record.'), stopsTheWork: { type: 'boolean', description: 'True where the reason for the change stops the work itself (a stock-out, a closed road).' } }),
       stillOpen: anItem({ question: S('What to ask next time.') }),
       everythingElse: anItem({ what: S('What it is about.') }),
-      aboutTheLead: anItem({ what: S('What they say against the person who leads this check-in, in plain words.') }),
-      nothingToRecord: { type: 'array', items: { type: 'integer' }, description: 'Message numbers with nothing to record.' },
+          nothingToRecord: { type: 'array', items: { type: 'integer' }, description: 'Message numbers with nothing to record.' },
       herUpdate: { type: 'array', items: { type: 'integer' }, description: 'Only in setup: the numbers of the lead\'s messages that give her own update on where things stand today.' },
     },
     required: ['summary', 'nothingToRecord'],
@@ -529,7 +528,6 @@ export function theAssessmentSchemaFor(o: { hasSetup: boolean; compares: boolean
   const props: Record<string, unknown> = { ...THE_ASSESSMENT_SCHEMA.input_schema.properties };
   if (!o.hasSetup) { delete props.setup; delete props.herUpdate; }
   if (!o.compares) delete props.comparedWithLastTime;
-  if (o.isTheLead) delete props.aboutTheLead;
   return { ...THE_ASSESSMENT_SCHEMA, input_schema: { ...THE_ASSESSMENT_SCHEMA.input_schema, properties: props as any } } as any;
 }
 
@@ -689,7 +687,7 @@ export function everyItemIn(a: Pick<TheAssessment, AnItemSection | 'setup' | 'co
 
 /** The parts of the assessment the model fills, read from one answer. */
 export type TheReadParts = Pick<TheAssessment, AnItemSection | 'setup' | 'comparedWithLastTime' | 'summary' | 'roleAgainstGiven' | 'nothingToRecord'> & {
-  /** What they said against the lead, as read; set aside by withWhatIsAboutTheLeadSetAside before anything is stored. */
+  /** What they said against the lead, as read by their own question (what-they-say-against-the-lead.ts); set aside by withWhatIsAboutTheLeadSetAside before anything is stored. */
   aboutTheLead?: AnItem[];
   /** In setup, the messages that are the lead's own update on where things stand: her first check-in (theTwoPartsOfSetup). */
   herUpdate?: number[];
@@ -743,7 +741,6 @@ export function thePartsFrom(answer: any, said: Map<number, string>, opts: { has
   };
   const lead = opts.isTheLead === true;
   for (const s of THE_ITEM_SECTIONS) parts[s] = theItems(a[s], s, p(s), said, lead);
-  parts.aboutTheLead = theItems(a.aboutTheLead, 'aboutTheLead', p('aboutTheLead'), said);
   parts.claims = (parts.claims ?? []).map(whatAClaimIsReadBack);
   parts.setup = opts.hasSetup
     ? Object.fromEntries(THE_SETUP_SECTIONS.map((s) => [s, theItems(a.setup?.[s], `setup.${s}`, p(`setup.${s}`), said, lead)]))
@@ -779,7 +776,6 @@ export function withTheSecondRead(first: TheReadParts, second: TheReadParts): Th
     herUpdate: [...new Set([...(first.herUpdate ?? []), ...(second.herUpdate ?? [])])],
   };
   for (const s of THE_ITEM_SECTIONS) out[s] = [...((first as any)[s] ?? []), ...((second as any)[s] ?? [])];
-  out.aboutTheLead = [...(first.aboutTheLead ?? []), ...(second.aboutTheLead ?? [])];
   if (first.setup || second.setup) {
     out.setup = Object.fromEntries(THE_SETUP_SECTIONS.map((s) => [s, [...((first.setup as any)?.[s] ?? []), ...((second.setup as any)?.[s] ?? [])]]));
   }
@@ -812,7 +808,7 @@ export function theTwoPartsOfSetup(messages: AMessage[], herUpdate: number[] | u
 
 /**
  * A COMPLAINT ABOUT THE LEAD IS KEPT FROM THE LEAD (Hafsah, 3 November 2026: "A team member's complaint about their lead is never shown
- * to that lead anywhere they read"). The read finds it by meaning (`aboutTheLead`). Here it is taken out of the assessment's sections,
+ * to that lead anywhere they read"). The read finds it by meaning, by a question of its own (what-they-say-against-the-lead.ts). Here it is taken out of the assessment's sections,
  * with every other item read from the same messages, so the record, the waits, the promises, the board, the reports, Ask and layer 2,
  * which all read the sections, never hold it. What is set aside is kept whole for the person and whoever hears it.
  */
@@ -950,7 +946,7 @@ export function theStandingOf(item: AnItem, cannotBeTrue: Set<string>): TheStand
  */
 export type WhatAPromiseItemIs = 'promise' | 'status' | 'delivery';
 export function whatAPromiseItemIs(p: AnItem): WhatAPromiseItemIs {
-  const is = String((p as any)?.is ?? '').trim().toLowerCase();
+  const is = String((p as any)?.whatTheWordsAre ?? '').trim().toLowerCase();
   return is === 'status' || is === 'delivery' ? is : 'promise';
 }
 export function aPromiseOfTheirOwn(p: AnItem): boolean {

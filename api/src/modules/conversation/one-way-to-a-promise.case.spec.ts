@@ -9,9 +9,14 @@ import { goalFromTarget, onePromiseOneState } from '../grounds/your-board';
  */
 describe('only a promise about the future is kept', () => {
   it('leaves out hedges, misses and work in progress with no finish', () => {
-    for (const action of ['I would have to check that', 'I was planning to follow up this week', 'I forgot my promise to call Upper Hill again', 'Forgot my promise to call Upper Hill again', 'I am drafting the costs claim', 'Today. I promise.']) {
+    for (const action of ['I would have to check that', 'I was planning to follow up this week', 'I forgot my promise to call Upper Hill again', 'Forgot my promise to call Upper Hill again', 'I am drafting the costs claim']) {
       expect({ action, kept: worthWritingDown({ action }) }).toEqual({ action, kept: false });
     }
+  });
+
+  /* Changed 18 December 2026: "Today. I promise." was refused by a list of English verbs, which also refused real promises in other languages. The read's own instruction now names it. */
+  it('tells the read to leave "Today. I promise." and the like, which are not an action', () => {
+    expect(READ_WHAT_THEY_PROMISED).toMatch(/"Today\. I promise\."/);
   });
 
   it('keeps a real promise, and work in progress said with when it will be done', () => {

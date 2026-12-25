@@ -51,6 +51,7 @@ function svc(me: { userId: string; role: string }) {
   const engine: any = {
     respond: jest.fn(async () => { throw new Error('model off for these tests'); }),
     extract: jest.fn(async (_s: string, history: any[], tool: any) => {
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'answer_from_the_documents') { given.push(String(history[0].content)); return { found: true, lead: 'Here is how the team is doing.' }; }
       return null;

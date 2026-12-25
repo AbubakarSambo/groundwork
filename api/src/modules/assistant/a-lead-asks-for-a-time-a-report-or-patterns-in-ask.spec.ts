@@ -40,6 +40,7 @@ function anAsk(opts: { waiting?: any[] } = {}) {
   const engine: any = theOneReadingAsTheOldFakeMeantIt({
     extract: jest.fn(async (_s: string, h: any[], schema: any) => {
       reached.push(schema?.name);
+      if (schema?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       if (schema?.name === 'what_they_mean') return READ_AS ?? { kind: 'question', about: null, parts: 1 };
       if (schema?.name === 'answer_from_the_documents') { given.push(String(h?.[0]?.content ?? '')); return FROM_THE_RECORD; }
       return null;

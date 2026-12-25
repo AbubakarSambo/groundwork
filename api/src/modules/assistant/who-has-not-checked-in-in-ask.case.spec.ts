@@ -49,6 +49,7 @@ function svc(me: { userId: string; role: string }) {
   const engine: any = {
     respond: jest.fn(async () => { throw new Error('no composing in this test'); }),
     extract: jest.fn(async (_s: string, history: any[], tool: any) => {
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'answer_from_the_documents') { given.push(String(history[0].content)); return { found: true, lead: 'Juma and Neema have not answered yet.' }; }
       return null;

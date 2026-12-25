@@ -56,7 +56,7 @@ async function theAssessment(): Promise<TheAssessment> {
       update: jest.fn(async (x: any) => { stored = x.data.sessionReport; return {}; }),
     },
   };
-  const a = await assessTheConversation({ prisma, anthropic: { extract: jest.fn(async () => THE_MODELS_ANSWER) as any }, prompts: null }, 'c-lerato', { howItEnded: 'closed by the clock', closedAt: new Date('2026-11-10T03:00:00Z') });
+  const a = await assessTheConversation({ prisma, anthropic: { extract: jest.fn(async (_s: string, _h: any[], tool?: any) => (tool?.name === 'record_what_is_said_against_the_lead' ? { aboutTheLead: [] } : THE_MODELS_ANSWER)) as any }, prompts: null }, 'c-lerato', { howItEnded: 'closed by the clock', closedAt: new Date('2026-11-10T03:00:00Z') });
   expect(stored).toBeTruthy();
   return a!;
 }

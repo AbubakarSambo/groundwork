@@ -14,6 +14,9 @@ function previewWith(startsAt: Date | null, participantStartsAt: Date | null = n
 }
 
 describe('the invitation says when the first check-in opens', () => {
+  /* The first set day skips days nobody works, so the answers moved with the day the tests ran. The day is held (25 December 2026). */
+  beforeAll(() => { jest.useFakeTimers({ now: new Date('2026-12-10T09:00:00Z') }); });
+  afterAll(() => { jest.useRealTimers(); });
   it('when it opens later', async () => {
     const later = new Date(Date.now() + 8 * DAY);
     expect((await previewWith(later)).opensOn).toBe(later.toISOString());

@@ -25,8 +25,29 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export const HOW_DO_I_CAN_BE_ASKED = 'You can also ask me how to do anything in Groundwork, for example "How do I change my phone number?". I will tell you where it is on screen, and do it for you when I can.';
 
+const andJoined = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/**
+ * THEIR OWN CHECK-INS COME FIRST (Hafsah, 10 December 2026). Ebele asked WhatsApp for her menu and was read her empty to-do list; she
+ * could not see her check-ins anywhere. What is open for them, what else they take part in, and what they run, in that order.
+ */
+export function theirCheckInsSaid(r: TheReader): string | null {
+  const all = r.theirCheckIns ?? [];
+  if (!all.length) return null;
+  const open = all.filter((c) => c.openNow).map((c) => c.label);
+  const waiting = all.filter((c) => !c.openNow && !c.runs).map((c) => c.label);
+  const runs = all.filter((c) => !c.openNow && c.runs).map((c) => c.label);
+  const out: string[] = [];
+  if (open.length === 1) out.push(`Your check-in for ${open[0]} is open now. Say "start my check-in" to answer it.`);
+  if (open.length > 1) out.push(`Your check-ins for ${andJoined(open)} are open now. Say "start my check-in" and the name of the one you want to answer.`);
+  if (waiting.length) out.push(`You ${open.length ? 'also ' : ''}take part in ${andJoined(waiting)}. ${waiting.length === 1 ? 'It is' : 'They are'} not open for you right now, and I will tell you when ${waiting.length === 1 ? 'it opens' : 'one opens'}.`);
+  if (runs.length) out.push(`You run ${andJoined(runs)}. Ask me how your team is doing on ${runs.length === 1 ? 'it' : 'one of them'}, or say "start my check-in" to do your own.`);
+  return out.join(' ');
+}
+
 export function whatYouCanAskSaid(r: TheReader): string {
-  const out: string[] = ['Here is what I can help you with.'];
+  const mine = theirCheckInsSaid(r);
+  const out: string[] = [...(mine ? [mine] : []), mine ? 'Here is what else I can help you with.' : 'Here is what I can help you with.'];
   const waiting = r.waitingForYou ?? 0;
   if (waiting > 0) out.push(`${plural(waiting, 'request waits', 'requests wait')} for you to approve. Ask me what is waiting for you to approve, or tell me to approve or decline one.`);
   for (const g of whatFitsThisReader(r).slice(0, HOW_MANY_ARE_OFFERED)) {

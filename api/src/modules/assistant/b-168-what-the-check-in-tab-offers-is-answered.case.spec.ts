@@ -18,6 +18,7 @@ describe('what is missing reaches the record', () => {
     const engine = {
       respond: jest.fn(async () => { throw new Error('no composing here'); }),
       extract: jest.fn(async (_s: string, _h: any[], tool: any) => {
+        if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
         if (tool?.name === 'what_they_mean') return { kind: 'question' };
         if (tool?.name === 'answer_from_the_documents') return { found: true, lead: 'Your record has no proof yet for the Westgate deal.' };
         return null;

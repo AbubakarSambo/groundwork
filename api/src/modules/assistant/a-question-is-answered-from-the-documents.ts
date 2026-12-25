@@ -17,6 +17,7 @@ import { theSentencesOf, wholeSentences } from '../../common/sentences';
  * one the person asked about, or one the model worked out and showed from figures that are (theFiguresThatCannotBeChecked).
  * A part of the answer whose figure cannot be checked is left out alone, and the answer says which figure that was.
  */
+import { askedForWhatIsNotTheirs } from './asking-for-what-is-not-theirs-to-hear';
 import { ONE_READ, asMuchAsFits, theWordsToRead, WITH_ITS_READING } from '../documents/what-a-document-says';
 import { documentWhereFor } from '../documents/who-can-see-a-document';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
@@ -121,6 +122,8 @@ const ANSWER_SCHEMA = {
 
 /** What Ask can do instead, said after every reason it cannot answer (fix plan 16 November, group 9). */
 export const WHAT_ASK_CAN_DO = 'I can tell you what each person said, what is proven and what is still open.';
+/** Said when it could not be checked whether the question asks for what is not theirs to hear: nothing is answered. */
+export const COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR = 'I could not check whether I may tell you that, so I have not. Please ask again in a moment.';
 /** Said only when the model read the record and found nothing that answers it. */
 export const NOT_IN_THE_DOCUMENTS = `I looked at what the team has said and at the files you can open, and the answer is not in them. ${WHAT_ASK_CAN_DO}`;
 /** The reason the model gave, then what Ask can do. With no reason, the plain sentence of what was looked at. */
@@ -600,7 +603,12 @@ export async function answerFromTheDocuments(
      */
     { fast: true, thinkingBudget: 1024, anAnswer: true },
   )).then((r) => { if (!r) failed = true; return r; }, () => { failed = true; return null; });
-  let read = await ask();
+  /* What is private is not answered, and not denied either: "nobody has complained" told a lead something false, and told them something (eval:privacy,
+     17 December 2026). A question of its own says whether it is being asked (asking-for-what-is-not-theirs-to-hear.ts); the reply is fixed here. */
+  const [asksWhatIsNotTheirs, firstRead] = await Promise.all([askedForWhatIsNotTheirs(deps.engine, input.question), ask()]);
+  if (asksWhatIsNotTheirs === true) return `I cannot tell you that. ${WHAT_ASK_CAN_DO}`;
+  if (asksWhatIsNotTheirs === null) return COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR;
+  let read = firstRead;
   deps.logger?.log(`Ask answered from the record on ${channel} in ${Date.now() - started} ms${failed ? ', and the answer call failed' : ''}. It read ${given.length} blocks: ${given.map((d) => `${d.fileName} (${d.content.length} characters)`).join('; ')}.`);
   if (failed) return COULD_NOT_ANSWER_JUST_NOW;
   /* A judgement of a named person is not given where the organisation turned those off (person-judgements.ts): the model says what

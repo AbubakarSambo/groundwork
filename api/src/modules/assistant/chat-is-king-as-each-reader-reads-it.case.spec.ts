@@ -52,6 +52,7 @@ function aModel(answer: (content: string) => any = () => ({ found: true, lead: '
   return {
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
     extract: jest.fn(async (_p: string, h: any[], tool: any) => {
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       const content = String(h?.[0]?.content ?? '');
       if (tool?.name === 'what_they_mean') return /\breport\b/i.test(content.split('\n')[0]) ? { kind: 'report' } : { kind: 'question' };
       if (tool?.name === 'answer_from_the_documents') return answer(content);

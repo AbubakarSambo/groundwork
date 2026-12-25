@@ -50,7 +50,7 @@ async function theAssessmentAtTheSecondClose(turns: any[], read: object) {
   const answers = [{ summary: 'Mercy is waiting on Joseph for the samples.', nothingToRecord: [], ...read }];
   const deps: any = {
     prisma,
-    anthropic: { extract: jest.fn(async () => answers.shift() ?? null) },
+    anthropic: { extract: jest.fn(async (_s: string, _h: any[], tool?: any) => (tool?.name === 'record_what_is_said_against_the_lead' ? { aboutTheLead: [] } : answers.shift() ?? null)) },
     prompts: { getActive: async () => null },
     events: { emit: () => undefined },
     logger: { log: () => undefined, warn: () => undefined },

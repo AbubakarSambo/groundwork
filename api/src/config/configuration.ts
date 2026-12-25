@@ -108,6 +108,8 @@ export const geminiConfig = registerAs("gemini", () => {
     /* Read from the profile, for the ops register, which may not import the engine. A model with no profile does not start (AnthropicService). */
     location: profile?.region,
     conversationModel: profile?.aPersonTalksTo,
+    /* How much a model that takes a level thinks (thinkingFor, anthropic.service.ts). Left unset it thinks with nothing bounding it, billed as output; low is the floor it serves. */
+    thinkingLevel: process.env.GEMINI_THINKING_LEVEL || "low",
   };
 });
 

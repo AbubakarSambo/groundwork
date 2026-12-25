@@ -212,7 +212,18 @@ export class Db {
       get(_t, key: string) {
         if (key === '$transaction') return async (fn: any) => (typeof fn === 'function' ? fn(client) : Promise.all(fn));
         if (key === 'withAdvisoryLock') return async (_l: any, fn: any) => fn();
-        if (key === '$queryRaw' || key === '$executeRaw' || key === '$queryRawUnsafe' || key === '$executeRawUnsafe') return async () => [];
+        /* A run's claim on its slot (once-across-copies.ts) is answered as the database answers it: written, and 1, only when the row held another slot. */
+        if (key === '$executeRaw') return async (sql: TemplateStringsArray, ...values: any[]) => {
+          if (!String(sql?.join?.('') ?? '').includes('INSERT INTO platform_settings')) return [];
+          const [settingKey, value] = values;
+          const list = (self.rows.platformSetting ??= []);
+          const row = list.find((r: any) => r.key === settingKey);
+          if (row && JSON.stringify(row.value) === value) return 0;
+          if (row) row.value = JSON.parse(value);
+          else list.push({ key: settingKey, value: JSON.parse(value), updatedAt: new Date() });
+          return 1;
+        };
+        if (key === '$queryRaw' || key === '$queryRawUnsafe' || key === '$executeRawUnsafe') return async () => [];
         if (typeof key !== 'string' || key.startsWith('$') || key === 'then') return undefined;
         if (!models.has(key)) models.set(key, self.model(key));
         return models.get(key);

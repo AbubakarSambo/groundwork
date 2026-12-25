@@ -1,4 +1,5 @@
 import { WhoIsWaitingAtTheDoorService } from '../participants/who-is-waiting-at-the-door.service';
+import { whatTheMessageMeans, type WhereTheyStand, type WhatTheyMeanAtTheDoor } from './what-a-message-means-at-the-door';
 import { theDifferencesThisReaderMayRead } from '../alignment/the-reconciliation-runs';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { theRolesTheyMayGive, howPeopleJoinHere } from '../users/the-role-an-invitation-gives';
@@ -302,6 +303,7 @@ function whatIsWaitingSaid(needs: { title: string; detail: string | null }[]): s
   return [`${needs.length === 1 ? 'One thing is waiting' : `${needs.length} things are waiting`} for you.`, ...needs.map((n) => `- ${aNeedSaid(n)}`)].join('\n');
 }
 
+
 @Injectable()
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
@@ -408,6 +410,11 @@ export class AssistantService {
     const reply = await this.resolveParked(organizationId, personId, me.externalId, parked, answer, { userId, pressed: true });
     await this.remember(organizationId, me.externalId, answer, reply).catch(() => undefined);
     return withoutComparisonsAnywhere(reply);
+  }
+
+  /** What a message means at the door (which organisation, start, switch, finish, not now), read by the model before any rule (what-a-message-means-at-the-door.ts). Null when the model gives no reading. */
+  async whatItMeans(message: string, where: WhereTheyStand): Promise<WhatTheyMeanAtTheDoor | null> {
+    return whatTheMessageMeans(this.engine as any, this.prompts as any, message, where).catch(() => null);
   }
 
   /**
@@ -629,7 +636,7 @@ export class AssistantService {
      */
     const reading = userId && !openedFromSetup ? await this.theReadingOf(organizationId, personId, message) : null;
     const understood = reading && reading.is !== 'unclear' ? reading.means ?? null : null;
-    if (userId && reading?.is === 'question' && !understood?.guide) return this.aQuestionAnsweredFromTheDocuments(organizationId, who, userId, groundId ?? null, message);
+    if (userId && reading?.is === 'question' && !understood?.guide && understood?.kind !== 'help') return this.aQuestionAnsweredFromTheDocuments(organizationId, who, userId, groundId ?? null, message);
     /* A report or a document asked for is a report on request on every channel: the one they have open hears it, or one starts. */
     if (userId && reading?.is === 'document' && this.reportsOnRequest) {
       const channel = askedOnWhatsApp() ? 'whatsapp' : 'chat';
@@ -821,7 +828,7 @@ export class AssistantService {
      */
     if (afterDrop && !understood && userId && who) {
       const r = await this.theReadingOf(organizationId, personId, message);
-      if (r.is === 'question' && !r.means?.guide) return this.aQuestionAnsweredFromTheDocuments(organizationId, who, userId, groundId ?? null, message);
+      if (r.is === 'question' && !r.means?.guide && r.means?.kind !== 'help') return this.aQuestionAnsweredFromTheDocuments(organizationId, who, userId, groundId ?? null, message);
       understood = r.is !== 'unclear' ? r.means ?? null : null;
     }
     if (understood?.kind === 'help') return this.whatYouCanAsk(organizationId, personId, userId ?? null);
@@ -4906,7 +4913,18 @@ export class AssistantService {
             OR: [...(userId ? [{ userId }] : []), ...(email ? [{ email: { equals: email, mode: 'insensitive' } }] : [])],
             ground: { organizationId, status: { in: ['OPEN', 'AWAITING_PARTIES', 'REPORT_READY', 'ACTIVE'] } },
           },
-          select: { groundId: true, partyType: true },
+          select: { groundId: true, partyType: true, ground: { select: { label: true } } },
+        }), [] as any[])) ?? []
+      : [];
+    /* Which of them has a session open for this person right now, read as the WhatsApp door reads "open" (openCheckInsFor). */
+    const openNow: any[] = userId && links.length
+      ? (await read(() => this.prisma.checkIn.findMany({
+          where: {
+            participant: { userId, ground: { organizationId, id: { in: links.map((l) => l.groundId) } } },
+            status: { in: ['NOT_STARTED', 'IN_PROGRESS'] as any },
+            OR: [{ availableFrom: null }, { availableFrom: { lte: new Date() } }],
+          },
+          select: { participant: { select: { groundId: true } } },
         }), [] as any[])) ?? []
       : [];
     const role = userId ? (await read(() => this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } }), null as any))?.role : null;
@@ -4936,6 +4954,11 @@ export class AssistantService {
       hasOneToUse: links.length > 0,
       leaveIsOn, spendingIsOn, hoursAreOn, contextIsHere,
       waitingForYou: (waiting ?? []).length,
+      theirCheckIns: [...new Map(links.filter((l) => l.ground?.label).map((l) => [l.groundId, l])).values()].map((l) => ({
+        label: String(l.ground.label),
+        runs: links.some((x) => x.groundId === l.groundId && x.partyType === 'INITIATOR'),
+        openNow: openNow.some((c) => c.participant?.groundId === l.groundId),
+      })),
     };
   }
 

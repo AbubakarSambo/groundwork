@@ -40,7 +40,7 @@ function leratosRead(answer: any) {
     groundParticipant: { findMany: jest.fn(async () => []) },
     groundDocument: { findMany: jest.fn(async () => []) },
   };
-  const anthropic = { extract: jest.fn(async (_s: string, h: any[]) => { given.push(h[0].content); return answer; }) };
+  const anthropic = { extract: jest.fn(async (_s: string, h: any[], tool?: any) => { if (tool?.name === 'record_what_is_said_against_the_lead') return { aboutTheLead: [] }; given.push(h[0].content); return answer; }) };
   return assessTheConversation({ prisma, anthropic: anthropic as any }, 'ci-l', { howItEnded: 'finished by the person', closedAt: new Date('2026-11-09T08:00:00Z') })
     .then((a) => ({ given: given[0], assessment: a as any }));
 }
@@ -118,7 +118,7 @@ describe('Imani\'s read weighs Lerato\'s claim, which was read before Imani spok
       groundParticipant: { findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null) },
       groundDocument: { findMany: jest.fn(async () => []) },
     };
-    const anthropic = { extract: jest.fn(async () => ({ summary: '', claims: [{ claim: 'Imani is still waiting for the count file.', words: 'I am waiting for the count file from Lerato', from: [1], proof: 'said', whatItIs: 'nothing proof could show', ...weighs }] })) };
+    const anthropic = { extract: jest.fn(async (_s: string, _h: any[], tool?: any) => (tool?.name === 'record_what_is_said_against_the_lead' ? { aboutTheLead: [] } : { summary: '', claims: [{ claim: 'Imani is still waiting for the count file.', words: 'I am waiting for the count file from Lerato', from: [1], proof: 'said', whatItIs: 'nothing proof could show', ...weighs }] })) };
     return assessTheConversation({ prisma, anthropic: anthropic as any }, 'ci-i', { howItEnded: 'finished by the person', closedAt: new Date('2026-11-12T00:31:00Z') }).then(() => stored['ci-l']);
   }
 

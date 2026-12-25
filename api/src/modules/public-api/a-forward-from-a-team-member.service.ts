@@ -135,7 +135,10 @@ export class AForwardFromATeamMemberService {
     /* THEIR ANSWER TO "WHICH ONE?" A short reply that names one of the check-ins we listed adds what they sent before to it. */
     if (!f.attachments.length && theirs.length > 1) {
       const held = await db.inboundForward.findFirst({ where: { organizationId: org.id, fromAddress: f.fromAddress, status: 'WHICH_ONE' }, orderBy: { receivedAt: 'desc' } });
-      const meant = held && new Date(f.receivedAt ?? Date.now()).getTime() - new Date(held.receivedAt).getTime() < THE_QUESTION_STANDS_FOR_MS ? whichOneDidTheySay(f.body, theirs) : null;
+      /* The model reads which one they mean ("the second one"); a name or a number they wrote settles it without it. */
+      const asked = held && userId && new Date(f.receivedAt ?? Date.now()).getTime() - new Date(held.receivedAt).getTime() < THE_QUESTION_STANDS_FOR_MS;
+      const read = asked && f.body && !whichOneDidTheySay(f.body, theirs) ? await this.whatsapp.whatItMeans?.(theNewWordsOnly(f.body), { channel: 'email', openCheckIns: theirs.map((c) => ({ id: c.id, label: c.label })), listOffered: 'check_ins' }) : null;
+      const meant = asked ? whichOneDidTheySay(f.body, theirs) ?? (read?.means === 'switch_check_in' ? theirs.find((c) => c.id === read.checkInId) ?? null : null) : null;
       if (held && meant && userId) {
         const earlier: AForward = { ...f, providerId: held.providerId, subject: held.subject, body: held.body, receivedAt: new Date(held.receivedAt), attachments: Array.isArray(held.attachments) ? held.attachments.map((a: any) => ({ id: a.id ?? null, fileName: a.fileName, mimeType: a.mimeType, size: null })) : [] };
         const files = await this.fetchTheFiles(earlier);

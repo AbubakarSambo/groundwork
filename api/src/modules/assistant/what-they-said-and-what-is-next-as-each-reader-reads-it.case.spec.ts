@@ -154,6 +154,7 @@ function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: 
   const engine: any = {
     respond: jest.fn(async () => { if (opts.model) return opts.model; throw new Error('model off for these tests'); }),
     extract: jest.fn(async (_system: string, messages: any[], tool: any) => {
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       if (tool?.name === 'what_the_message_is') return opts.reading === 'unclear' ? null : { is: 'question' };
       if (tool?.name === 'which_to_open') return { open: [] };
       if (tool?.name !== 'answer_from_the_documents') return null;

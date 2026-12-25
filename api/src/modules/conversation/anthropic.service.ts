@@ -202,24 +202,22 @@ export function houseStyle(text: string): string {
 // budget as maxOutputTokens. Bound thinking so it cannot consume the whole
 // budget and truncate the visible answer mid-sentence (observed in real
 // transcripts, e.g. "...pipeline reviews. What" cut off cold).
+//
+// Only the 2.x models take a number or draw thinking from that room: thinkingFor, below, sends each model the field it takes.
 const THINKING_BUDGET = 2048;
-
-// Conversational turns (respond / respondStream) use a much smaller thinking budget.
-// A chat reply does not need deep reasoning, and the 2048 budget was the dominant
-// latency cost on live turns (20-37s): thinking tokens are generated before the
-// visible answer, so they also block time-to-first-token. Report/synthesis (extract,
-// which sets no explicit budget) and document vision (respondWithMedia) keep the
-// deeper budget - a one-time spinner there is fine.
-const CONVERSATION_THINKING_BUDGET = 256;
 
 /**
  * A THINKING BUDGET, AS EACH MODEL TAKES IT. Every call says its budget in tokens and this is the one place it becomes the model's
  * setting, read from the model's profile (the-model-profile.ts): a number of tokens for the 2.x models, a level for gemini-4-neon,
  * which refuses a number (MINIMAL is refused too).
+ *
+ * A model that takes a level is always sent one, the same for every call (22 December 2026). Left unset it thinks with nothing bounding
+ * it: report synthesis on gemini-4-neon billed 12,000 to 18,000 thinking tokens for an answer of 600 to 2,500, 92% of billed output,
+ * because its thinking is billed as output outside maxOutputTokens. LOW is the floor it serves; GEMINI_THINKING_LEVEL raises it.
  */
-export function thinkingFor(model: string, budget: number): { thinkingBudget: number } | { thinkingLevel: ThinkingLevel } {
-  if (theModelProfile(model).thinking === 'tokens') return { thinkingBudget: budget };
-  return { thinkingLevel: budget <= CONVERSATION_THINKING_BUDGET ? ThinkingLevel.LOW : budget <= 1024 ? ThinkingLevel.MEDIUM : ThinkingLevel.HIGH };
+export function thinkingFor(model: string, budget?: number, level = 'low'): { thinkingBudget: number } | { thinkingLevel: ThinkingLevel } | undefined {
+  if (theModelProfile(model).thinking === 'tokens') return budget === undefined ? undefined : { thinkingBudget: budget };
+  return { thinkingLevel: level.toUpperCase() as ThinkingLevel };
 }
 
 /*
@@ -417,7 +415,7 @@ export class AnthropicService implements OnApplicationBootstrap {
       const res = await this.client.models.generateContent({
         model: this.conversationModel,
         contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ok' }] }],
-        config: { maxOutputTokens: 1024, thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn) },
+        config: { maxOutputTokens: 1024, ...this.theThinking(this.conversationModel, this.talking.thinksOnATurn) },
       });
       const ok = !!res?.text;
       if (ok) this.noteSuccess();
@@ -480,13 +478,13 @@ export class AnthropicService implements OnApplicationBootstrap {
       this.client.models.generateContentStream({
         model: this.conversationModel,
         ...this.withTheFixedInstructions(systemPrompt, contents, cached),
-        config: { abortSignal: stop.signal, ...this.theSystemOrTheCache(systemPrompt, cached), maxOutputTokens: this.talking.room.aTurn, thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn) },
+        config: { abortSignal: stop.signal, ...this.theSystemOrTheCache(systemPrompt, cached), maxOutputTokens: this.talking.room.aTurn, ...this.theThinking(this.conversationModel, this.talking.thinksOnATurn) },
       }).catch((err: any) => {
         /* A cache Gemini no longer has is forgotten, and this reply is asked the plain way. */
         if (!cached) throw err;
         this.fixedInstructions.forget(cached.name);
         this.logger.warn(`respondStream() with the cached instructions failed (${err?.message ?? err}); asking with them whole.`);
-        return this.client.models.generateContentStream({ model: this.conversationModel, contents, config: { abortSignal: stop.signal, systemInstruction: systemPrompt, maxOutputTokens: this.talking.room.aTurn, thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn) } });
+        return this.client.models.generateContentStream({ model: this.conversationModel, contents, config: { abortSignal: stop.signal, systemInstruction: systemPrompt, maxOutputTokens: this.talking.room.aTurn, ...this.theThinking(this.conversationModel, this.talking.thinksOnATurn) } });
       }),
       this.talking.waits.aTurn,
       'Gemini respondStream() did not open',
@@ -531,6 +529,15 @@ export class AnthropicService implements OnApplicationBootstrap {
         await new Promise((r) => setTimeout(r, BACKOFF_MS[attempt]));
       }
     }
+  }
+
+  /**
+   * HOW MUCH TO THINK, IN THE FIELD THIS MODEL TAKES (thinkingFor, above), with the level from GEMINI_THINKING_LEVEL. Nothing is sent only
+   * for a 2.x call that names no budget: its own default is moderate and drawn from maxOutputTokens (22 December 2026).
+   */
+  private theThinking(model: string, budget?: number): { thinkingConfig?: ReturnType<typeof thinkingFor> } {
+    const thinkingConfig = thinkingFor(model, budget, this.config?.get<string>('gemini.thinkingLevel') || undefined);
+    return thinkingConfig ? { thinkingConfig } : {};
   }
 
   /**
@@ -583,7 +590,7 @@ export class AnthropicService implements OnApplicationBootstrap {
               abortSignal: stop.signal,
               ...this.theSystemOrTheCache(systemPrompt, cached),
               maxOutputTokens: this.talking.room.aTurn,
-              thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn),
+              ...this.theThinking(this.conversationModel, this.talking.thinksOnATurn),
               ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
               ...(options.seed !== undefined ? { seed: options.seed } : {}),
             },
@@ -635,7 +642,7 @@ export class AnthropicService implements OnApplicationBootstrap {
                 { text: prompt },
               ],
             }],
-            config: { abortSignal: stop.signal, systemInstruction: systemPrompt, maxOutputTokens: this.reports.room.aRead, thinkingConfig: thinkingFor(this.model, THINKING_BUDGET) },
+            config: { abortSignal: stop.signal, systemInstruction: systemPrompt, maxOutputTokens: this.reports.room.aRead, ...this.theThinking(this.model, THINKING_BUDGET) },
           }),
           /* A document read is bigger than a chat turn and nobody is watching a composer for it. */
           this.reports.waits.aBackgroundRead,
@@ -782,7 +789,7 @@ export class AnthropicService implements OnApplicationBootstrap {
            */
           ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
           ...(options.seed !== undefined ? { seed: options.seed } : {}),
-          ...(thinkingBudget !== undefined ? { thinkingConfig: thinkingFor(theModel, thinkingBudget) } : {}),
+          ...this.theThinking(theModel, thinkingBudget),
           tools: [{ functionDeclarations: [this.convertTool(tool)] }],
           toolConfig: {
             functionCallingConfig: {

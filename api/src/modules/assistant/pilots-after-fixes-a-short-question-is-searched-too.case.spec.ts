@@ -16,7 +16,9 @@ function world(minutes = BIG_NEWER) {
     groundDocument: { findMany: jest.fn(async () => [...minutes, MATTER_LIST]) },
   };
   const engine = {
-    extract: jest.fn(async (_s: string, history: any[], tool: any) => {
+    extract: jest.fn(async (_s: string, history: any[], tool?: any) => {
+      /* Changed 19 December 2026: whether the question asks for what is not theirs to hear is a call of its own (asking-for-what-is-not-theirs-to-hear.ts). */
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       const content = history[0].content as string;
       /* The model picks what to open by what each file is, from one line each: the matter list, for a question about a defence. */
       if (tool?.name === 'which_to_open') {

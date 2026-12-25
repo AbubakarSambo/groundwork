@@ -11,6 +11,7 @@ async function answered(message: string) {
   const engine = {
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
     extract: jest.fn(async (_s: string, _h: any[], tool: any) => {
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       if (tool?.name === 'what_they_mean') return { kind: 'question' };
       if (tool?.name === 'answer_from_the_documents') return { found: true, lead: 'Amani is waiting on Baraka for the price list.' };
       return null;

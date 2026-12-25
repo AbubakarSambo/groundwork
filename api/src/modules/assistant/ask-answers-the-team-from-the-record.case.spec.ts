@@ -43,7 +43,8 @@ function gemini() {
   return {
     given,
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
-    extract: jest.fn(async (prompt: string, history: any[]) => {
+    extract: jest.fn(async (prompt: string, history: any[], tool?: any) => {
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       const content = String(history?.[0]?.content ?? '');
       if (/You read one message/.test(prompt)) {
         if (!/team goal/i.test(content)) return { kind: 'other' };

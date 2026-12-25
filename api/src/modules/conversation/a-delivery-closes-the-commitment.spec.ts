@@ -169,15 +169,15 @@ describe('what Baraka, who runs the check-in, reads after the delivery', () => {
 });
 
 describe('"I am working on the count" is where the work stands, never a promise', () => {
-  const STATUS = { id: 'pr1', words: 'I am working on the count', from: [2], whoMaySee: 'the people in this check-in', saidWordForWord: true, byThePerson: true, is: 'status', action: 'I am working on the count', when: 'by Friday' };
-  const DELIVERED = { id: 'pr2', words: DELIVERY, from: [3], whoMaySee: 'the people in this check-in', saidWordForWord: true, byThePerson: true, is: 'delivery', action: 'Send the count' };
-  const PROMISE = { id: 'pr3', words: 'I will send you the Kisumu count by Friday', from: [1], whoMaySee: 'the people in this check-in', saidWordForWord: true, byThePerson: true, is: 'promise', action: 'I will send you the Kisumu count', when: 'by Friday' };
+  const STATUS = { id: 'pr1', words: 'I am working on the count', from: [2], whoMaySee: 'the people in this check-in', saidWordForWord: true, byThePerson: true, whatTheWordsAre: 'status', action: 'I am working on the count', when: 'by Friday' };
+  const DELIVERED = { id: 'pr2', words: DELIVERY, from: [3], whoMaySee: 'the people in this check-in', saidWordForWord: true, byThePerson: true, whatTheWordsAre: 'delivery', action: 'Send the count' };
+  const PROMISE = { id: 'pr3', words: 'I will send you the Kisumu count by Friday', from: [1], whoMaySee: 'the people in this check-in', saidWordForWord: true, byThePerson: true, whatTheWordsAre: 'promise', action: 'I will send you the Kisumu count', when: 'by Friday' };
 
   it('the reading says what each item is, by its meaning, with this very case', () => {
     expect(THE_ASSESSMENT_PROMPT).toContain('"status" when they say where the work stands now ("I am working on the count"), which is never a promise');
     expect(THE_ASSESSMENT_PROMPT).toContain('"delivery" when they deliver or send something they promised ("all 120 invoices checked, list attached")');
     const promiseItem = (THE_ASSESSMENT_SCHEMA as any).input_schema.properties.promises.items.properties;
-    expect(promiseItem.is.enum).toEqual(['promise', 'status', 'delivery']);
+    expect(promiseItem.whatTheWordsAre.enum).toEqual(['promise', 'status', 'delivery']);
   });
 
   it('only the promise is kept as something Imani will do', () => {

@@ -259,7 +259,7 @@ describe('"What did I say about ...?" finds what she said in her own check-ins',
   const asAmani = (userId: string) => {
     const engine = {
       respond: jest.fn(async () => { throw new Error('no composing here'); }),
-      extract: jest.fn(async (_p: string, h: any[], tool: any) => (tool?.name === 'what_they_mean' ? { kind: 'question' }
+      extract: jest.fn(async (_p: string, h: any[], tool: any) => (tool?.name === 'is_it_theirs_to_hear' ? { notTheirs: false } : tool?.name === 'what_they_mean' ? { kind: 'question' }
         : tool?.name === 'answer_from_the_documents' ? { found: true, lead: String(h[0].content).includes(WORDS) ? `On the record, you said in "Sales team, Q3": ${WORDS}` : 'You have not mentioned the Green Mart proposal in your check-ins.' }
           : null)),
     };

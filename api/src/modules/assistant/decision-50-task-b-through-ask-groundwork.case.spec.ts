@@ -215,6 +215,7 @@ describe("item 13: a colleague asking Ask Groundwork about somebody else's targe
     const engine: any = {
       respond: jest.fn(async () => { throw new Error('model off for these tests'); }),
       extract: jest.fn(async (_s: string, history: any[], tool: any) => {
+        if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
         given.push(String(history?.[0]?.content ?? ''));
         if (tool?.name === 'what_the_message_is') return { is: 'question', means: { kind: 'question' } };
         if (tool?.name === 'answer_from_the_documents') return { found: true, lead: 'Ngozi is on track with her own goal: 5 approved facilities of her 8.' };

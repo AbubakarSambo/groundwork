@@ -84,6 +84,7 @@ function aBaridi(keptFirst = false) {
    */
   const engine: any = {
     extract: jest.fn(async (system: string, messages: any[], tool: any) => {
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`);
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'which_to_open') return { open: [] };

@@ -73,10 +73,14 @@ describe('a conversation whose read failed', () => {
     return saved;
   };
 
-  it('is marked not read yet on the check-in, and keeps what the person said whole', async () => {
+  /* Changed 18 December 2026 (it said: and keeps what the person said whole). A message kept whole could be a complaint about the lead with
+     nothing left to mark it, so a read that cannot be made stores nothing in the sections; the words stay in the conversation, and the read
+     is owed and run again. */
+  it('is marked not read yet on the check-in, and stores nothing in the sections that it could not check', async () => {
     const column = await failed();
     expect(theReadIsStillToCome({ sessionReport: column })).toBe(true);
-    expect(column.everythingElse[0].words).toContain('We sold 30 units');
+    expect(column.everythingElse).toEqual([]);
+    expect(column.messages).toHaveLength(1);
   });
 
   it('is also still to come while the check-in owes the read, and is not once it has landed', () => {

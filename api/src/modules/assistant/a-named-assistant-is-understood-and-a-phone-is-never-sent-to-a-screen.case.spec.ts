@@ -3,7 +3,7 @@ import { readAnAnswerAsAPersonWould } from '../team-loop/a-mind-that-reads-meani
 import { askGroundwork, textOf } from './request-92-harness';
 import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
 import { forSomeoneWithNoScreen, NOT_SURE_WHAT_YOU_MEAN, NO_SCREEN_PROMPT } from './a-reply-for-someone-with-no-screen';
-import { COULD_NOT_ANSWER_JUST_NOW } from './a-question-is-answered-from-the-documents';
+import { COULD_NOT_ANSWER_JUST_NOW, COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR } from './a-question-is-answered-from-the-documents';
 import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
 
 /**
@@ -119,7 +119,8 @@ describe('on a phone chat, Ask never sends anyone to a screen', () => {
     expect(text).not.toContain('\n- ');
     /* A question with the model off was told "I could not find that in what you have sent me", which was untrue: it was not looked for. Now it is
        told plainly the answer could not be worked out just now (change B). */
-    expect([NOT_SURE_WHAT_YOU_MEAN, COULD_NOT_ANSWER_JUST_NOW]).toContain(text);
+    /* With the model off, whether they may hear it cannot be checked either, and that is what is said (COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR). */
+    expect([NOT_SURE_WHAT_YOU_MEAN, COULD_NOT_ANSWER_JUST_NOW, COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR]).toContain(text);
   });
 
   /*

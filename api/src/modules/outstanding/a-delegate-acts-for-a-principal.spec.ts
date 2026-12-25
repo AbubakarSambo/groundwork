@@ -23,6 +23,7 @@ const QUESTIONS = ['What is outstanding?', 'What needs my decision?', 'Which ite
 function withAStandInModel(o: { assistant: any }) {
   const given: string[] = [];
   (o.assistant as any).engine.extract = jest.fn(async (_s: string, history: any[], tool: any) => {
+    if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
     if (tool?.name !== 'answer_from_the_documents') return null;
     const content = String(history[0].content);
     given.push(content);

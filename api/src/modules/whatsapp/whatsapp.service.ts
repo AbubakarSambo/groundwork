@@ -1169,6 +1169,11 @@ export class WhatsAppService implements OnModuleInit {
    * everything Groundwork starts outside the 24 hours recorded as not sent (Drop Access, October).
    * A message on our number, for an organisation that has its own, is ours too.
    */
+  /** Whether Groundwork may write first to a new number for this organisation: its first-contact template is approved and listed for the number it sends from. */
+  async canSendFirstContact(organizationId: string): Promise<boolean> {
+    return !!templateFor(FIRST_CONTACT, await this.approvedFor(organizationId));
+  }
+
   private async approvedFor(organizationId: string | null, via: WhichNumber = 'theirs'): Promise<readonly string[]> {
     if (organizationId && via === 'theirs') {
       const own = await this.prisma.whatsAppConnection
@@ -1449,7 +1454,7 @@ export class WhatsAppService implements OnModuleInit {
    * organisations" and "who is writing", so a number People shows is always one a message from it finds. A local form counts only in
    * its own country.
    */
-  private async whoIsOnTheNumber(rawNumber: string, organizationId?: string): Promise<SomebodyOnTheNumber[]> {
+  async whoIsOnTheNumber(rawNumber: string, organizationId?: string): Promise<SomebodyOnTheNumber[]> {
     const found = await whoIsReachedOnTheNumber(this.prisma, formsOfTheSameNumber(rawNumber), organizationId);
     const same: SomebodyOnTheNumber[] = [];
     for (const f of found) if (await theSameNumberHere(this.prisma, f.organization.id, f.number, rawNumber)) same.push(f);

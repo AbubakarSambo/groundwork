@@ -82,8 +82,11 @@ describe('the board’s patterns reach Ask, by the board’s own rule for who re
   });
 });
 
+const theirsToHear = (extract: jest.Mock) => async (...a: any[]) => (a[2]?.name === 'is_it_theirs_to_hear' ? { notTheirs: false } : extract(...a));
+
 describe('a timeout is not an answer', () => {
-  const ask = (extract: jest.Mock) => answerFromTheDocuments({ prisma: aPrisma(), engine: { extract } }, { organizationId: 'o', userId: 'u-lead', question: 'What is costing the Group money?' });
+  /* Whether it is theirs to hear is a call of its own, answered apart from the read these tests are about. */
+  const ask = (extract: jest.Mock) => answerFromTheDocuments({ prisma: aPrisma(), engine: { extract: theirsToHear(extract) } }, { organizationId: 'o', userId: 'u-lead', question: 'What is costing the Group money?' });
 
   it.each([
     ['the web', (f: () => Promise<string>) => f()],
@@ -120,7 +123,7 @@ describe('one answer, written for the channel', () => {
   };
   const answer = (on: (f: () => Promise<string>) => Promise<string>) => {
     const extract = jest.fn(async (..._a: any[]) => read);
-    return on(() => answerFromTheDocuments({ prisma: aPrisma(), engine: { extract } }, { organizationId: 'o', userId: 'u-lead', question: 'What is costing the Group money?' })).then((said) => ({ said, extract }));
+    return on(() => answerFromTheDocuments({ prisma: aPrisma(), engine: { extract: theirsToHear(extract) } }, { organizationId: 'o', userId: 'u-lead', question: 'What is costing the Group money?' })).then((said) => ({ said, extract }));
   };
   it('on WhatsApp it is short: the lead and at most three points, and the model is told so', async () => {
     const { said, extract } = await answer((f) => onWhatsApp(f));

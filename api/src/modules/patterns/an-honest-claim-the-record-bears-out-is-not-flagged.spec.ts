@@ -77,7 +77,7 @@ describe("Imani's read is handed what the others in the check-in sent, as everyb
         ]),
       },
     };
-    const anthropic = { extract: jest.fn(async (_s: string, h: any[]) => { given.push(h[0].content); return answer; }) };
+    const anthropic = { extract: jest.fn(async (_s: string, h: any[], tool?: any) => { if (tool?.name === 'record_what_is_said_against_the_lead') return { aboutTheLead: [] }; given.push(h[0].content); return answer; }) };
     return assessTheConversation({ prisma, anthropic: anthropic as any }, 'ci-3', { howItEnded: 'finished by the person', closedAt: new Date('2026-11-25T08:00:00Z') })
       .then((a) => ({ given: given[0], assessment: a as any }));
   }

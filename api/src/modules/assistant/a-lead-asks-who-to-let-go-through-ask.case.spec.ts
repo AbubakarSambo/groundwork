@@ -37,6 +37,8 @@ function anAsk(as: 'grace' | 'mercy', view: any = THE_VIEW) {
   /* CHANGED 1 December 2026 (Halden round 3, group 5): the stand-in says what each message means for the one reading, which now carries it. */
   const engine: any = theOneReadingAsTheOldFakeMeantIt({
     extract: jest.fn(async (_s: string, _h: any[], schema: any) => {
+      /* Changed 19 December 2026: whether the question asks for what is not theirs to hear is a call of its own (asking-for-what-is-not-theirs-to-hear.ts). */
+      if (schema?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       reached.push(schema?.name);
       if (schema?.name === 'what_they_mean') return READ_AS ?? { kind: 'question', about: null, parts: 1 };
       if (schema?.name === 'answer_from_the_documents') return view;
