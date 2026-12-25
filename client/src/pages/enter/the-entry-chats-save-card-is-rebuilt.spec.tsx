@@ -148,7 +148,7 @@ describe('the save card, anonymous, before saving', () => {
     fireEvent.submit(emailInput.closest('form')!)
     await waitFor(() => expect(authApi.entrySave).toHaveBeenCalledTimes(1))
     expect(await screen.findByText('Check your email')).toBeTruthy()
-    expect(screen.getByText('Name this situation')).toBeTruthy()
+    expect(screen.getByText('Name this check-in')).toBeTruthy()
     expect(screen.getByText('Invite people')).toBeTruthy()
     expectAtMostOnePrimaryButton(container)
   })

@@ -31,6 +31,7 @@ import {
 } from './CheckInPeopleAndSetup'
 import '@/pages/board/pictured/pictured-board.css'
 import { Paged } from '@/components/gw/ui/Paged'
+import { PhoneBox } from '@/components/gw/PhoneNumberField'
 
 /**
  * PEOPLE AND SETUP, AS THE PROTOTYPE DRAWS IT (docs/prototype/screens/A4-people-roles-and-access/check-in-people-and-setup.txt;
@@ -823,7 +824,7 @@ function TheirNumber({ groundId, participantId, name, phone, onDone }: { groundI
   }
   return (
     <Stack gap={4}>
-      <TextField aria-label={`Phone number for ${name}`} placeholder="0712 345 678" value={value} onChange={(e) => setValue(e.target.value)} />
+      <PhoneBox aria-label={`Phone number for ${name}`} placeholder="0712 345 678" value={value} onChange={(e) => setValue(e.target.value)} />
       <FlexRow gap={6} wrap>
         <Button size="small" kind="secondary" disabled={saving || !value.trim()} onClick={() => keep(value)}>{saving ? 'Saving…' : 'Keep the number'}</Button>
         {phone && <Button size="small" kind="quiet" disabled={saving} onClick={() => keep('')}>Remove</Button>}

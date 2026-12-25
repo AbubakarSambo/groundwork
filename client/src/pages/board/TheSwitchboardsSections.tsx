@@ -717,7 +717,7 @@ export function WhatYouNeedToDecideSection({ data }: { data: BoardPresent['whatY
           <div key={i} className="gwui-panel-row">
             <Stack gap={4}>
               <p className="gwui-panel-text" style={{ fontWeight: 700 }}>{item.question}</p>
-              <Note tone="muted">{item.why}</Note>
+              {item.why ? <Note tone="muted">{item.why}</Note> : null}
               <Note tone="muted">{item.owner}</Note>
             </Stack>
           </div>

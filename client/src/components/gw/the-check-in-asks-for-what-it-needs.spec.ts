@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import path from 'path'
+import { theClosingAsOneSentence } from '@/lib/the-closing-after-your-first-check-in'
 
 /**
  * "IT DIDN'T POINT ME TO THE SETUP. IT ALSO DIDN'T TELL ME HOW I SHOULD SET MY SESSIONS CADENCE."
@@ -31,7 +32,9 @@ const read = (...p: string[]) => strip(readFileSync(path.join(__dirname, ...p), 
 const BLOCK = read('WhatThisCheckInStillNeeds.tsx')
 const END = read('TheReportYouSawAtTheEnd.tsx')
 const ENTRY = read('../../pages/enter/EntryChatPage.tsx')
-const SESSION = read('../../pages/report/SessionReportPage.tsx')
+/* SessionReportPage.tsx, which showed this block on a check-in that already exists, went with the Batch S screens (20 November
+   2026), and nothing mounts WhatThisCheckInStillNeeds since. The lead's own check-in page is where it would be asked now. */
+const SESSION = read('../../pages/grounds/GroundAdminPage.tsx')
 const SERVICE = read('../../../../api/src/modules/grounds/grounds.service.ts')
 
 describe('what the check-in still needs', () => {
@@ -86,14 +89,27 @@ describe('and the flag it runs on', () => {
     expect(SETUP).toContain('{!p.cadenceChosen && ')
   })
 
+  /*
+   * CHANGED 2 DECEMBER 2026 (round 3 whole suite). These two read the block on SessionReportPage.tsx, gated on
+   * `(ground as any).cadenceChosen === false` and `amTheInitiator`. That page went with the Batch S screens (ef9a3d9de), and on a check-in
+   * that already exists the end of the lead's first check-in is now decision 133's one closing, on her own Check-in tab
+   * (lib/the-closing-after-your-first-check-in.ts): it says how often the team checks in, read off the check-in, and "Change how often"
+   * opens People and setup, where the rhythm is changed. The server serves `cadence: null` while nobody has chosen one, so the closing
+   * names no rhythm it would have to invent, and still offers the change. These check that screen, and the words the lead reads.
+   */
   it('and on a check-in that already exists', () => {
-    expect(SESSION).toContain("(ground as any).cadenceChosen === false")
+    expect(SESSION).toMatch(/const firstClosing = isInitiator && theFirstClosing/)
+    expect(SESSION).toContain("onClick={() => goTab('settings')}>{c.link}</button>")
+    expect(theClosingAsOneSentence({ cadence: 'WEEKLY', cadenceAnchorDay: 1 }, new Date(2026, 11, 2)))
+      .toBe("That's your first one done. Your team will check in every Monday. Change how often")
+    /* Nobody chose a rhythm, so the server sends none, and the lead is not told a default as if somebody had chosen it. */
+    expect(theClosingAsOneSentence({ cadence: null }, new Date(2026, 11, 2))).toBe("That's your first one done. Change how often")
   })
 
   it('offered only to whoever runs the check-in', () => {
     /* A party can change neither. Naming a setting somebody has no access to is worse than
-       silence. */
-    expect(SESSION).toContain('amTheInitiator')
-    expect(SESSION).toMatch(/partyType === 'INITIATOR'/)
+       silence. The closing is the lead's alone, and a team member's own Check-in tab is told it cannot change the rhythm. */
+    expect(SESSION).toMatch(/const firstClosing = isInitiator && theFirstClosing/)
+    expect(SESSION).toMatch(/<BetweenCheckIns[\s\S]{0,200}canChangeTheRhythm=\{false\}/)
   })
 })

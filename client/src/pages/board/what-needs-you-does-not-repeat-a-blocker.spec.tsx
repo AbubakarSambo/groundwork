@@ -2,8 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BoardPage, decisionDuplicatesALeadAction } from './BoardPage'
+import { BoardPage } from './BoardPage'
 import { boardApi } from '@/api/board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * BOARD REVIEW, SALES PIECE C, ITEM 8: ONE BLOCKER, NOT TWO ITEMS.
@@ -48,6 +50,8 @@ const DECISIONS = [
     why: 'Baraka Mwangi cannot move until this is decided.',
     owner: 'You',
     source: 'blocker' as const,
+    /* The wait it is, as board.service puts it on a blocker decision. */
+    ref: 'wait-d00f8473-1b51-454c-97dd-a5c8a373e5c3',
   },
   {
     question: 'People in this check-in said different things. There are different descriptions of what document signifies that a shop is successfully signed.',
@@ -83,49 +87,11 @@ function renderBoard() {
   )
 }
 
-describe('decisionDuplicatesALeadAction', () => {
-  it('matches a source:"blocker" decision to the lead action for the same dependency', () => {
-    expect(decisionDuplicatesALeadAction(DECISIONS[0], LEAD_ACTIONS, DEPENDENCIES)).toBe(true)
-  })
-  it('never matches a divergence decision', () => {
-    expect(decisionDuplicatesALeadAction(DECISIONS[1], LEAD_ACTIONS, DEPENDENCIES)).toBe(false)
-  })
-  it('does not merge when the dependency has neither a name nor a subject to check', () => {
-    const bare = [{ id: 'd00f8473-1b51-454c-97dd-a5c8a373e5c3', from: null, what: null }]
-    expect(decisionDuplicatesALeadAction(DECISIONS[0], LEAD_ACTIONS, bare)).toBe(false)
-  })
-
-  /*
-   * PROJECT BOARD REVIEW 1, FIX 1: "nobody-named-" ROWS DUPLICATE TOO. The real fixture
-   * (eng-lead-1440, NEW_PROJECT 555ac67d) shows the lead reading both "You need to find out who
-   * can provide owners with dates for the API format and the data structure, because nobody has
-   * been named yet..." (a `leadActions` row, id `nobody-named-9b41fa1c-...`) and "You are waiting
-   * for owners with dates for the API format and the data structure, and nobody has been named to
-   * provide it." (the matching `source: 'blocker'` decision). The dependency's `from` here is the
-   * lead's own name (Wanjiru Lead), so the decision reads "You", not the name - the match needs
-   * the reader's own name to see through that.
-   */
-  const NOBODY_NAMED_DEPENDENCIES = [
-    { id: '9b41fa1c-16b6-45db-959b-4d33b154341a', from: 'Wanjiru Lead', what: 'owners with dates for the API format and the data structure' },
-    { id: '06023673-d3fb-43ab-bc5c-59a6f95504c1', from: 'Aisha Wanjiku', what: 'the data structure decision' },
-  ]
-  const NOBODY_NAMED_LEAD_ACTIONS = [
-    { id: 'nobody-named-9b41fa1c-16b6-45db-959b-4d33b154341a', says: 'You need to find out who can provide owners with dates for the API format and the data structure, because nobody has been named yet. That waits on a decision on who owns them.' },
-    { id: 'nobody-named-06023673-d3fb-43ab-bc5c-59a6f95504c1', says: 'You need to find out who can provide the data structure decision Aisha Wanjiku is waiting for, because nobody has been named yet.' },
-  ]
-  const NOBODY_NAMED_DECISIONS = [
-    { question: 'You are waiting for owners with dates for the API format and the data structure, and nobody has been named to provide it.', why: 'You cannot move until it comes.', owner: 'Nobody has been named to provide it.', source: 'blocker' as const },
-    { question: 'Aisha Wanjiku is waiting on the data structure decision, so it needs deciding.', why: 'Aisha Wanjiku cannot move until this is decided.', owner: 'Nobody has been named to decide this.', source: 'blocker' as const },
-  ]
-
-  it('matches a "nobody-named-" lead action for the lead\'s own wait, read as "You"', () => {
-    expect(decisionDuplicatesALeadAction(NOBODY_NAMED_DECISIONS[0], NOBODY_NAMED_LEAD_ACTIONS, NOBODY_NAMED_DEPENDENCIES, 'Wanjiru Lead')).toBe(true)
-  })
-  it('matches a "nobody-named-" lead action for somebody else\'s wait, read by name', () => {
-    expect(decisionDuplicatesALeadAction(NOBODY_NAMED_DECISIONS[1], NOBODY_NAMED_LEAD_ACTIONS, NOBODY_NAMED_DEPENDENCIES, 'Wanjiru Lead')).toBe(true)
-  })
-})
-
+/*
+ * R7-4: the board no longer builds this list, so the board's own matcher (`decisionDuplicatesALeadAction`) and its unit tests are
+ * gone. The server keeps one line per wait where it puts the board's rows on Today (what-the-board-asks-of-the-lead.ts, proved in
+ * one-wait-one-line-on-today.spec.ts), and the board draws that. The board test below still reads the section as Wairimu does.
+ */
 describe('"What needs you in this check-in" does not repeat a blocker', () => {
   it('draws Baraka’s discount decision once, as the lead action, not again as a decision', async () => {
     renderBoard()

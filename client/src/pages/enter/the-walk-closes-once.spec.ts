@@ -13,36 +13,22 @@ describe('the setup chat closes once', () => {
   })
 })
 
-describe('the check-in gets a plain name from what Esther described', () => {
-  const esther = 'I run a field sales team of four selling solar home kits across Nyanza. I want a weekly check-in so I can see who sold what, with proof, and what is getting in their way.'
+/*
+ * Changed 2 December 2026 (Msingi round 3, M10): the name from what the lead described is the setup reading's now (api entry.service,
+ * `name`), in her own words, so a list of words here no longer names it "Sales updates" or "Operations updates". Baraka's "the new
+ * stock system, four depots" was named "Operations updates". What is left here is the fallback where the reading gave no name: the
+ * situation's own label, then the organisation, and never her own sentence.
+ */
+describe('the name falls back only where the setup reading gave none', () => {
+  const naomi = 'I run Ridge Bakery in Eldoret with seven staff: two bakers, three counter staff and two delivery riders. I want a weekly check-in to see what is going wrong with late orders and wasted bread, and who is carrying what.'
 
-  /* Changed 7 November 2026 (staging check S18): the name says what it is about, never how often ("Weekly" was read on a weekday check-in). */
-  it('is "Sales updates", never "A check-in at Lakeshore Solar"', () => {
-    expect(effectiveFallbackGroundName(undefined, [], esther, 'Lakeshore Solar')).toBe('Sales updates')
+  it('is never a title a list of words made from what she described', () => {
+    expect(effectiveFallbackGroundName('NEW_PROJECT', [], naomi, undefined)).toBe('Get a new project off to a good start')
+    expect(effectiveFallbackGroundName(undefined, [], naomi, 'Ridge Bakery')).toBe('A check-in at Ridge Bakery')
   })
 
   it('never carries her own sentence', () => {
-    const name = fallbackGroundName(undefined, 'Lakeshore Solar', "Daniel isn't hitting his targets this week")
-    expect(name).not.toContain('Daniel')
+    const name = fallbackGroundName(undefined, 'Lakeshore Solar')
     expect(name).toBe('A check-in at Lakeshore Solar')
-  })
-})
-
-/*
- * NIGHT QUALITY RUN 2, NAOMI'S WALK. The setup chat had settled on a new project, and her check-in stayed
- * "Get a new project off to a good start", the situation's own label, on every page: the name from what
- * she described was only tried after the label, so on the path the run took it was never reached.
- */
-describe('the check-in gets a plain name from what Naomi described, on the path the run took', () => {
-  const naomi = 'I run Ridge Bakery in Eldoret with seven staff: two bakers, three counter staff and two delivery riders. I want a weekly check-in to see what is going wrong with late orders and wasted bread, and who is carrying what.'
-
-  it('is "Operations updates", never the situation label, with the situation known', () => {
-    expect(effectiveFallbackGroundName('NEW_PROJECT', [], naomi, undefined)).toBe('Operations updates')
-    expect(fallbackGroundName('NEW_PROJECT', undefined, naomi)).toBe('Operations updates')
-  })
-
-  it('the placeholder "A check-in at Ridge Bakery" goes once she describes it', () => {
-    expect(effectiveFallbackGroundName(undefined, [], '', 'Ridge Bakery')).toBe('A check-in at Ridge Bakery')
-    expect(effectiveFallbackGroundName(undefined, [], naomi, 'Ridge Bakery')).toBe('Operations updates')
   })
 })

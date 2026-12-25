@@ -183,7 +183,8 @@ describe('which day it lands on (nothing-removed-screens.md item 2)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Thu' }))
     expect(saved().ad).toBe(4)
     expect(screen.getByRole('radio', { name: 'Thu' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByText('Check-ins open on Wed 1 July, Thu 2, Thu 9, Thu 16, Thu 23 and on from there, until 31 July, 6 check-ins in all.')).toBeTruthy()
+    /* Updated (Msingi round 5, R5-1): the first check-in is the first Thursday, 2 July, not the Wednesday it starts, so five in all. */
+    expect(screen.getByText('Check-ins open on Thu 2 July, Thu 9, Thu 16, Thu 23 and Thu 30, 5 check-ins in all.')).toBeTruthy()
   })
 
   /* Second round of the review: monthly and back to weekly dropped the Thursday she had chosen. */
@@ -257,51 +258,52 @@ describe('the chosen end, as the server will keep it (U.6 review)', () => {
 })
 
 /*
- * ITEM 5 (the walk, Sunday 11 October 2026, "every Monday"). With "Now", Hafsah decided (11 October):
- * the first check-in opens at once and stays open until the next set day at least half a cycle away,
- * so the list reads Sun 11 October, Mon 19, Mon 26, never Sun 11 and Mon 12 a day apart. With
- * Tomorrow or a date, the next check-in is the first set day after the start.
+ * ITEM 5 (the walk, Sunday 11 October 2026, "every Monday"). With Tomorrow or a date, the next check-in is the first set day after the
+ * start. UPDATED (Msingi round 5, R5-1, 3 December 2026): with "Now" the list used to start on the day it was set up and keep that first
+ * one open until the set day at least half a cycle away (Hafsah, 11 October), so a Friday check-in set up on a Sunday had its first
+ * Friday as check-in 2 and the Sunday one counted as missed. The first check-in is now the first set day on or after the start, whatever
+ * the start, so the list never starts on a day the team does not meet. Where the dates moved, the test says so.
  */
 describe('the dates after the start the lead chose follow the set day', () => {
   const SUNDAY_11 = new Date(2026, 9, 11, 16, 0)
-  it('Now, on a Sunday, every Monday: the first stays open until Monday 19', () => {
+  it('Now, on a Sunday, every Monday: the first is Monday 12 (it was Sunday 11, then Monday 19)', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Sun 11 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
+      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
   })
   it('Now, on the Monday itself', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: new Date(2026, 9, 12, 9, 0) }))
       .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
   })
-  it('Now, on Thursday 15: Monday 19 is 4 days away, at least half a week, so it is the next', () => {
+  it('Now, on Thursday 15: the first is Monday 19 (it was Thursday 15, then Monday 19)', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: new Date(2026, 9, 15, 9, 0) }))
-      .toBe('Check-ins open on Thu 15 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
+      .toBe('Check-ins open on Mon 19 October, Mon 26, Mon 2 November, Mon 9, Mon 16 and on from there.')
   })
-  it('Now, on Saturday 17: Monday 19 is less than half a week away, so the next is Monday 26', () => {
+  it('Now, on Saturday 17: the first is Monday 19 (it was Saturday 17, then Monday 26)', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: new Date(2026, 9, 17, 9, 0) }))
-      .toBe('Check-ins open on Sat 17 October, Mon 26, Mon 2 November, Mon 9, Mon 16 and on from there.')
+      .toBe('Check-ins open on Mon 19 October, Mon 26, Mon 2 November, Mon 9, Mon 16 and on from there.')
   })
-  it('Now, every other Monday, on a Sunday', () => {
+  it('Now, every other Monday, on a Sunday: the first is Monday 12, then a fortnight at a time (it was Sunday 11, then Monday 19)', () => {
     expect(whenTheyOpen({ cadence: 'FORTNIGHTLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Sun 11 October, Mon 19, Mon 2 November, Mon 16, Mon 30 and on from there.')
+      .toBe('Check-ins open on Mon 12 October, Mon 26, Mon 9 November, Mon 23, Mon 7 December and on from there.')
   })
   it('Tomorrow, a Monday', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '2026-10-12', endsOn: '', workingDays: [], today: SUNDAY_11 }))
       .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
   })
-  it('On a date, Wednesday 21', () => {
+  it('On a date, Wednesday 21: the first is Monday 26 (it was Wednesday 21)', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '2026-10-21', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Wed 21 October, Mon 26, Mon 2 November, Mon 9, Mon 16 and on from there.')
+      .toBe('Check-ins open on Mon 26 October, Mon 2 November, Mon 9, Mon 16, Mon 23 and on from there.')
   })
-  it('Now, monthly on the 20th, on the 11th: the 20th of this month is 9 days away, less than half a month', () => {
+  it('Now, monthly on the 20th, on the 11th: the first is the 20th of this month (it was Sunday 11, then 20 November)', () => {
     expect(whenTheyOpen({ cadence: 'MONTHLY', anchorDay: 20, startsOn: '', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Sun 11 October, Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February and on from there.')
+      .toBe('Check-ins open on Tue 20 October, Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February and on from there.')
   })
-  it('Now, monthly on the 20th, on the 25th: 20 November is 26 days away, at least half a month', () => {
+  it('Now, monthly on the 20th, on the 25th: the first is 20 November (it was Sunday 25 October)', () => {
     expect(whenTheyOpen({ cadence: 'MONTHLY', anchorDay: 20, startsOn: '', endsOn: '', workingDays: [], today: new Date(2026, 9, 25, 9, 0) }))
-      .toBe('Check-ins open on Sun 25 October, Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February and on from there.')
+      .toBe('Check-ins open on Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February, Sat 20 March and on from there.')
   })
-  it('On a date, monthly on the 20th, starting Monday 12: the 20th of the same month', () => {
+  it('On a date, monthly on the 20th, starting Monday 12: the first is the 20th of the same month (it was Monday 12)', () => {
     expect(whenTheyOpen({ cadence: 'MONTHLY', anchorDay: 20, startsOn: '2026-10-12', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Mon 12 October, Tue 20, Fri 20 November, Sun 20 December, Wed 20 January and on from there.')
+      .toBe('Check-ins open on Tue 20 October, Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February and on from there.')
   })
 })

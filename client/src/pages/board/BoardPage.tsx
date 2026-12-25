@@ -25,7 +25,8 @@ import { useAuthStore } from '@/stores/auth'
 import { toast } from 'sonner'
 // The board's own vocabulary now lives in components/gw/kit so every other page
 // can be rebuilt from it. Values unchanged: this is an extraction, not a redesign.
-import { todayApi, type Need } from '@/api/today'
+import { type Need } from '@/api/today'
+import { useTheLeadsShareOfToday } from '@/lib/the-leads-share-of-today'
 import { reportsApi } from '@/api/reports'
 import { HowThisHasMoved } from '@/components/gw/HowThisHasMoved'
 import { ResolutionPanel } from '@/components/gw/ResolutionPanel'
@@ -64,93 +65,13 @@ function nameOnTheBoard(b: { participants?: { id: string; name: string | null }[
   return atTheStart(words.get(participantId) ?? 'a colleague')
 }
 
-/**
- * A DECISION'S OWNER, SAID AS WORDS RATHER THAN STAPLED ON AS A BARE FRAGMENT.
- *
- * SECOND BOARD REVIEW, WORDING. `board.service.ts`'s `deriveDecisions` sends `owner` as a real
- * person's name when one is on record, and otherwise as one of a handful of fixed stand-ins for
- * "nobody is named for this" - 'Lead and team' (a divergence, or something the lead wrote down),
- * 'Nobody has been named to decide this.', or a dependency's own non-person label (its `onLabel`,
- * such as "the pipeline"). Read raw after the row's own sentence, each of those reads as a label
- * stuck on the end, not a sentence - and there is no fixed list of every label a dependency might
- * carry. The one fact the client can check is whether `owner` is a name actually on this check-in's
- * roster: when it is, this reads "This comes from {person}." (or "You" for the reader's own), the
- * prototype's own words (G1-example-check-ins); when it is not a person at all, it reads the
- * prototype's own tag for that case instead - "Decision needed" (eng.txt, ops.txt).
- *
- * PROJECT BOARD REVIEW 1, FIX 8: A BLOCKER SAYS WHERE IT COMES FROM, NOT "DECISION NEEDED". eng.txt
- * and ops.txt draw "Decision needed" only for a decision with no source to point to at all
- * ("Decide what the release will include if the other teams are late"); a decision whose `source`
- * is `'blocker'` - nobody named to decide it, or a non-person label like "the pipeline" - instead
- * reads "This comes from a blocker that keeps coming back." (eng.txt, ops.txt), the same way a
- * named person reads "This comes from {person}." "Decision needed" is kept for every other source
- * with no person on it.
- */
-function decisionOwnerTag(
-  owner: string,
-  participants: { name: string | null }[] | undefined,
-  myName: string | null,
-  source?: string,
-): string {
-  if (myName && owner === myName) return 'You'
-  const isPerson = (participants ?? []).some((p) => p.name && p.name === owner)
-  if (isPerson) return `This comes from ${owner}.`
-  return source === 'blocker' ? 'This comes from a blocker that keeps coming back.' : 'Decision needed'
-}
 
-/**
- * ONE BLOCKER, NOT TWO ITEMS UNDER "WHAT NEEDS YOU IN THIS CHECK-IN" (board review, sales piece C,
- * item 8). A dependency still waiting on the lead sends the SAME underlying blocker twice: once as
- * a `leadActions` row ("You need to get back to Baraka Mwangi, who is waiting on you for the
- * discount decision."), and again as a `source: 'blocker'` decision built from that same dependency
- * ("Baraka Mwangi is waiting on the discount decision, so it needs deciding.").
- *
- * MATCHED BY THE DEPENDENCY THEY ACTUALLY POINT AT, NOT BY GUESSING FROM THE PROSE.
- * `leadActions[].id` for this kind of row is always `waiting-on-the-lead-${dependency.id}` (the
- * server's own id, see board.service.ts) - a real pointer at one of `b.dependencies`, not text to
- * parse. `decisions` carries no id of its own, so a decision is matched to that SAME dependency
- * only through the two structured facts the dependency itself holds: who it is waiting on (`on`)
- * and what for (`what`), both of which the engine also wrote into the decision's own `question`.
- * Neither field is invented here; a decision with nothing to check against (no `on` and no `what`
- * on the dependency it would have to match) is never merged - "else don't merge".
- */
-const WAITING_ON_THE_LEAD_PREFIX = 'waiting-on-the-lead-'
-const NOBODY_NAMED_PREFIX = 'nobody-named-'
-
-export function decisionDuplicatesALeadAction(
-  decision: { question: string; source: string },
-  leadActions: { id: string }[] | undefined,
-  dependencies: { id: string; from: string | null; what: string | null }[] | undefined,
-  myName?: string | null,
-): boolean {
-  if (decision.source !== 'blocker' || !leadActions?.length || !dependencies?.length) return false
-  const dependencyById = new Map(dependencies.map((dep) => [dep.id, dep]))
-  return leadActions.some((la) => {
-    const prefix = la.id.startsWith(WAITING_ON_THE_LEAD_PREFIX)
-      ? WAITING_ON_THE_LEAD_PREFIX
-      : la.id.startsWith(NOBODY_NAMED_PREFIX)
-        ? NOBODY_NAMED_PREFIX
-        : null
-    if (!prefix) return false
-    const dep = dependencyById.get(la.id.slice(prefix.length))
-    if (!dep || (!dep.from && !dep.what)) return false
-    /* `from` is who the dependency is waiting on behalf of - the person named in both sentences
-       ("...Baraka Mwangi, who is waiting on you..." / "Baraka Mwangi is waiting on..."). `on` is
-       the lead themselves for every "waiting-on-the-lead" row, so it never distinguishes one
-       blocker from another and is not checked here. When the lead is themselves the one waiting
-       (a "nobody-named" row raised by the lead), the engine writes the decision as "You", not
-       their own name, so that also counts as the same who. */
-    const sameWho = !dep.from || decision.question.includes(dep.from) || (!!myName && dep.from === myName && decision.question.includes('You'))
-    const sameSubject = !dep.what || decision.question.toLowerCase().includes(dep.what.toLowerCase())
-    return sameWho && sameSubject
-  })
-}
 import { WhereEachPersonIs } from '@/components/gw/where-each-person-is'
 import { SplitOneTotalAcrossPeople } from '@/components/gw/split-one-total-across-people'
 import { WhatTheTargetAssumes } from '@/components/gw/TargetsBand'
 import { whenTheBoardLastChanged, whenTheBoardLastChangedInShort, whenItRanOutOfTime } from './when-the-board-last-changed'
 import { TheDirectMorning, useTheDirectMorning, isTheDirectMorningOn } from '@/lib/the-direct-morning'
-import { ThePicturedSalesBoard, theScheduleInWords, ThePicturedOwnDeals, GroundworkRecommends } from './pictured/ThePicturedSalesBoard'
+import { ThePicturedSalesBoard, theScheduleInWords, ThePicturedOwnDeals, GroundworkRecommends, StillOpen } from './pictured/ThePicturedSalesBoard'
 import { PROJECT_ORDER } from './release-5-orders'
 import { theSituationsOrder } from './pictured/TheSituationsSections'
 import { ThePicturedBoard, TheTemplateSection } from './pictured/ThePicturedBoard'
@@ -180,7 +101,7 @@ import { KindOfWorkBanner, WorkRecordsSections, YourOwnRecordsSections, sectionH
 import {
   RisksSection, WorkPlanSection, TimelineSection, PersonHistorySection, BlockersSection,
   EvidenceIndexSection, BusyOrMovingSection, ObligationsSection, ForecastSection,
-  ContradictionsSection, QuestionsForTheLeadSection, sameAsTheWorkPlan,
+  ContradictionsSection, QuestionsForTheLeadSection,
   HeadlineSection, WhereThisIsHeadingSection, standsTone, ByAreaSection, ReportedAgainstCriteriaSection,
   WhatEachLevelUnderstoodSection, WhatTheVisitLogShowsSection, TheCountiesSection,
   WhereTheCohortStandsSection, SupportGivenSection,
@@ -524,6 +445,8 @@ function useRunBoardAction(groundId: string) {
     },
     onSuccess: (data: any) => {
       qc.invalidateQueries({ queryKey: ['board', groundId] })
+      /* What needs the lead is Today's one list, so it is read again too (R7-4). */
+      qc.invalidateQueries({ queryKey: ['today'] })
       if (data?.saidBack) toast.success(data.saidBack)
     },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That didn’t save. Try again.'),
@@ -1020,9 +943,8 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
   const labelsHere = peopleLabels((groundForSignals as any)?.participants ?? [], { forTheLead: viewerRunsThisCheckIn })
   const labelInASentence = (p: any): string => labelsHere.get(p?.id) ?? personLabel(p)
 
-  /* What needs the lead here: Today's items for this check-in. See where it is drawn. */
-  const { data: today } = useQuery({ queryKey: ['today'], queryFn: todayApi.get, staleTime: 30_000, enabled: viewerRunsThisCheckIn, retry: false })
-  const needsHere = (today?.needs ?? []).filter((n: Need) => n.groundId === id && !n.onTheBoardToo)
+  /* What needs the lead here: Today's share for this check-in, the one list (R7-4). See where it is drawn. */
+  const needsHere = useTheLeadsShareOfToday(id, viewerRunsThisCheckIn)
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['board', id, variant],
@@ -1984,19 +1906,12 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
    * THE LAW FIRM MATTER BOARD, FIX 3: "NO DECISION TWICE." matter.txt's own "What you need to
    * decide" already reads a `decisions` row word for word (e.g. "Amani Wekesa is waiting for the
    * tax view, and nobody has been named to provide it.") - for this kind only, that same question
-   * is kept out of "What needs you in this check-in" too, the same way a decision already read as
-   * a lead action is kept out (`decisionDuplicatesALeadAction`, above). Matched on the decision's
-   * own `question`, the one field both sections carry unchanged from the engine.
+   * is kept out of "What needs you in this check-in" too. Matched on the decision's own `question`,
+   * the one field both sections carry unchanged from the engine.
    */
   const matterDecisionQuestionsAlreadyShown = kindOfWorkKey === 'a law firm matter'
     ? new Set(((b as any).whatYouNeedToDecide?.items ?? []).map((item: { question: string }) => item.question))
     : null
-  const decisionsForWhatNeedsYou = shown.decisions
-    ? b.decisions!.filter((d) =>
-        !decisionDuplicatesALeadAction(d, b.leadActions, b.dependencies, myName)
-        && !matterDecisionQuestionsAlreadyShown?.has(d.question),
-      )
-    : []
   /**
    * "EVERY SESSION", THE ONE LINK, DRAWN FROM ONE PLACE.
    *
@@ -2011,68 +1926,31 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
     <UIButton kind="quiet" to={`/grounds/${id}?tab=record`}>{EVERY_SESSION.heading}</UIButton>
   )
   const whatNeedsYouSection = () => {
-    const missedHere = viewerRunsThisCheckIn ? (b.missedCheckIns ?? []) : []
-    if (!(viewerRunsThisCheckIn && (missedHere.length > 0 || needsHere.length > 0 || (shown.leadActions && !sameAsTheWorkPlan(b.leadActions, b.workPlan, true)) || decisionsForWhatNeedsYou.length > 0))) return null
+    /* Today's share for this check-in, whole: the board builds no list of its own (R7-4). A matter's own decisions are read once, above. */
+    const rows = needsHere.filter((n: Need) => !matterDecisionQuestionsAlreadyShown?.has(n.title))
+    if (!(viewerRunsThisCheckIn && rows.length > 0)) return null
     return (
       <Section heading="What needs you in this check-in">
         <EdgeList label="What needs you in this check-in">
-          {/* MISSED CHECK-INS (decision 136): the server's own sentences, facts and what they do, served to the lead alone. */}
-          {missedHere.map((m) => (
-            <EdgeRow key={`missed-${m.participantId}`} kind="look" title={m.text} />
-          ))}
-          {needsHere.map((n: Need) => (
+          {/*
+            REQUEST 112 (b): EVERY ITEM GETS ITS OWN ACTION, FROM THE ENGINE'S OWN (board-as-lead.txt: "Yes, it counts" / "No",
+            "Ask him"). A row from the board's own rows carries the board's buttons (`boardAction`); every other row its link.
+          */}
+          {rows.map((n: Need) => (
             <EdgeRow
               key={n.key}
-              kind={n.kind}
+              kind={n.kind === 'decide' ? 'decide' : 'look'}
               title={n.title}
-              detail={n.detail ?? undefined}
-              actions={<UIButton kind="secondary" size="small" to={n.action.to}>{n.action.label}</UIButton>}
-            />
-          ))}
-          {/*
-            REQUEST 112 (b): EVERY ITEM GETS ITS OWN ACTION, FROM THE ENGINE'S OWN `action`
-            (board-as-lead.txt: "Yes, it counts" / "No", "Ask him"). `leadActions` and
-            `decisions` used to carry none at all, so every row fell back to the same quiet
-            "Open" text link to the Check-in tab - the engine now sends, per item, either real
-            choices with the route that keeps each answer, or one named button to where the
-            lead settles it. `ActionButtons` falls back to that same "Open" link on an older
-            server that sends no `action`.
-          */}
-          {shown.leadActions && !sameAsTheWorkPlan(b.leadActions, b.workPlan, true) && b.leadActions!.map((r) => (
-            <EdgeRow
-              key={r.id}
-              kind="look"
-              title={r.says}
-              detail={r.because ?? undefined}
-              actions={<ActionButtons groundId={id!} action={r.action} />}
-            />
-          ))}
-          {/*
-            ITEM 8: SKIP A DECISION THAT IS THE SAME BLOCKER AS A LEAD ACTION ABOVE. See
-            `decisionDuplicatesALeadAction`.
-          */}
-          {decisionsForWhatNeedsYou.map((d, i) => (
-            <EdgeRow
-              key={`decision-${i}`}
-              kind="decide"
-              title={d.question}
-              detail={(
+              detail={n.from ? (
                 <>
-                  {d.why}
-                  {/* U.10 re-review, item 1: a name, not a verdict - "You" to the reader
-                      themselves, kept from the old standalone "Decisions needed" section.
-
-                      SECOND BOARD REVIEW, WORDING: `d.owner` is not always a person. The
-                      engine sends it as a real name, or one of a handful of stuck-on fragments
-                      for a decision nobody is named for - "Lead and team" (a divergence, or one
-                      the lead wrote down), "Nobody has been named to decide this.", or a
-                      dependency's own non-person label such as "the pipeline". Stapled after
-                      the sentence as a bare fragment, all three read as a label, not words -
-                      see `decisionOwnerTag`. */}
-                  {d.owner && <span className="gwui-fs-13-5 gwui-ink-sub gwui-ml-7">{decisionOwnerTag(d.owner, b.participants, myName, d.source)}</span>}
+                  {n.detail}
+                  {/* Where a decision comes from, in words, as the server says it on the row (second board review). */}
+                  <span className="gwui-fs-13-5 gwui-ink-sub gwui-ml-7">{n.from}</span>
                 </>
-              )}
-              actions={<ActionButtons groundId={id!} action={d.action} />}
+              ) : (n.detail ?? undefined)}
+              actions={n.boardAction
+                ? <ActionButtons groundId={id!} action={n.boardAction as AnAction} />
+                : <UIButton kind="secondary" size="small" to={n.action.to}>{n.action.label}</UIButton>}
             />
           ))}
         </EdgeList>
@@ -2244,17 +2122,13 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
             note={viewerRunsThisCheckIn ? 'You set these targets.' : `${(groundForSignals as any)?.leadFirstName ?? 'The person running this check-in'} sets these targets.`}
           >
 
-            {/* The privacy setting is on and some numbers still have nobody's name on them, so
-                everybody can read those. Said to the only person who can fix it. */}
+            {/* A target with nobody's name on it is said once, on Today and so in this board's "What needs you" (R7-4). */}
             {/* One total, ten people, from the export they already have. Above the form, because
                 somebody with a team and a committed number reaches for this before typing.
                 NOT ON A ONE-PERSON CHECK-IN (the founder's own check-in board among them) - there
                 is nobody to split a total across. */}
             {b.canEditFrame && !onlyOnePersonHere && <SplitOneTotalAcrossPeople groundId={id!} />}
             <Stack gap={8}>
-            {b.targetsNobodyOwns && (
-              <Callout tone="warning">{b.targetsNobodyOwns}</Callout>
-            )}
             {b.objectivesPrompt && (
               <Callout tone="warning">{b.objectivesPrompt}</Callout>
             )}
@@ -2285,7 +2159,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                         {o.owner && (
                           /* Re-review, 30 September: to Rukia herself this read "Rukia Otieno's
                              own target" - the reader is "you" here too. */
-                          <div className="gwui-ink-sub gwui-fs-13-5 gwui-mt-2" style={{fontWeight: 400}}>
+                          <div className="ds-text-secondary gwui-mt-2">
                             {o.ownerParticipantId && o.ownerParticipantId === b.myParticipantId ? 'Your own target' : `${o.owner}’s own target`}
                           </div>
                         )}
@@ -2318,6 +2192,10 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                           sentence is the lead's own; it does not change or block the target.
                         */}
                         {o.notSettled && <span className="gwui-ml-7"><Tag tone="attention">definition not settled</Tag></span>}
+                        {/* What people said of the things it counts, and who holds which (U5, U6), in the server's own sentences. */}
+                        {o.fromTheItems && [o.fromTheItems.says, ...o.fromTheItems.shares].map((line) => (
+                          <div key={line} className="ds-text-secondary gwui-mt-2">{line}</div>
+                        ))}
                         {/* REQUEST 108 (b): the word for where this target stands, next to its name. */}
                         {(o as any).stands?.word && (
                           <>{' '}<Tag tone={standsTone((o as any).stands.word)}>{(o as any).stands.word}</Tag></>
@@ -2357,8 +2235,9 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                               ? (<><b className="gwui-ink-dark">{o.count.toLocaleString('en-GB')}</b>{` now, ${o.count > o.journey.start ? 'up' : 'down'} from ${o.journey.start.toLocaleString('en-GB')}. The aim is ${o.target.toLocaleString('en-GB')}.`}</>)
                               : (<><b className="gwui-ink-dark">{o.count.toLocaleString('en-GB')}</b>{` of ${o.target.toLocaleString('en-GB')}.`}</>)}
                           </div>
+                          {/* What moved this check-in, as the quick read counts it (served as `delta`, R8-11): a fall is said as a fall, never "No change." */}
                           <div className={`gwui-fs-13 ${o.delta > 0 ? 'gwui-ink-green' : 'gwui-ink-muted'}`} style={{fontWeight: 700, minWidth: 92, textAlign: 'right'}}>
-                            {o.delta > 0 ? `Up ${o.delta.toLocaleString('en-GB')} this check-in.` : 'No change.'}
+                            {o.delta > 0 ? `Up ${o.delta.toLocaleString('en-GB')} this check-in.` : o.delta < 0 ? `Down ${Math.abs(o.delta).toLocaleString('en-GB')} this check-in.` : 'No change this check-in.'}
                           </div>
                         </>
                       ) : (
@@ -2836,7 +2715,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
   if (designPass && b.family === 'ONBOARDING' && !groundId && !theWholeBoard && viewerRunsThisCheckIn && !isParticipantView) {
     return inTheFrame(
       <PartBoundary>
-        <TheNewHireBoardAsPictured b={b} groundId={id!} onRecordTheDecision={() => navigate(`/grounds/${id}/end`)} />
+        <TheNewHireBoardAsPictured b={b} groundId={id!} onRecordTheDecision={() => navigate(`/grounds/${id}/end`)} renderActions={(action) => <ActionButtons groundId={id!} action={action} />} sessionRows={sessionRows as any[]} />
       </PartBoundary>,
     )
   }
@@ -2911,6 +2790,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           <TheCollectionsBoard
             board={b.collections}
             b={b}
+            share={needsHere}
             onRecordTheDecision={viewerRunsThisCheckIn ? () => navigate(`/grounds/${id}/end`) : undefined}
             onAnswer={viewerRunsThisCheckIn ? (route) => answerOnTheCollectionsBoard.mutate(route) : undefined}
             answering={answerOnTheCollectionsBoard.isPending}
@@ -2922,6 +2802,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           <TheMatterBoard
             board={b.matter}
             b={b}
+            share={needsHere}
             renderActions={viewerRunsThisCheckIn ? (action) => <ActionButtons groundId={id!} action={action} /> : undefined}
             onRecordTheDecision={viewerRunsThisCheckIn ? () => navigate(`/grounds/${id}/end`) : undefined}
           />
@@ -2930,6 +2811,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
         {!picturedCollections && !picturedMatter && ((picturedLead && picturedManyInTeams) || picturedOtherKind) && (
           <PartBoundary>
           <ThePicturedBoard
+            runsIt={viewerRunsThisCheckIn && !isParticipantView}
             /* Release 4: the first screen is the headline with each target and what needs you; the rest is folded under its own heading. */
             /* A founder's own check-in has one person in it (founder-board.jpg): no team today, no areas, no row per person. */
             order={((picturedSituation
@@ -3022,6 +2904,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
         {!picturedCollections && !picturedMatter && picturedLead && situationOrder && (
           <PartBoundary>
           <ThePicturedBoard
+            runsIt={viewerRunsThisCheckIn && !isParticipantView}
             order={situationOrder as any}
             b={b}
             groundId={id!}
@@ -3078,6 +2961,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
         {!picturedCollections && !picturedMatter && picturedOnboarding && (
           <PartBoundary>
           <ThePicturedBoard
+            runsIt={viewerRunsThisCheckIn && !isParticipantView}
             /* Before anybody has answered (faith90-board.jpg) the board says it fills in after the first check-ins, and shows what was agreed and what is left to do. */
             order={(b.checkInGrid?.rows ?? []).length > 0 && !(b.checkInGrid?.rows ?? []).some((r: any) => Object.values(r.cells ?? {}).includes('done'))
               ? ['fillsIn', 'agreedAndApart', 'firstSteps', 'mayBeRelevant', 'heading']
@@ -3113,6 +2997,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
         {!picturedCollections && !picturedMatter && picturedMember && (
           <PartBoundary>
           <ThePicturedBoard
+            runsIt={viewerRunsThisCheckIn && !isParticipantView}
             order={['participantNote', 'priorities', 'yourPart', 'teamReport', 'companyBoard', 'everySession', 'otherBoards']}
             leadFirstName={(groundForSignals as any)?.leadFirstName ?? null}
             reportHeading={`The ${String(b.title ?? '').split(',')[0].trim().toLowerCase()} report`}
@@ -3132,6 +3017,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
         {!picturedCollections && !picturedMatter && picturedDecision && (
           <PartBoundary>
           <ThePicturedBoard
+            runsIt={viewerRunsThisCheckIn && !isParticipantView}
             order={['theDecision', 'accounts', 'knownBelievedUnknown', 'forYouToDecide', 'everySession', 'otherBoards', 'heading', 'recommends']}
             leadFirstName={(groundForSignals as any)?.leadFirstName ?? null}
             unknown={(((groundForSignals as any)?.contextItems ?? []) as any[]).filter((l) => l.kind === 'UNSETTLED' && !l.closedAt).map((l) => String(l.text ?? ''))}
@@ -3151,6 +3037,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
         {!picturedCollections && !picturedMatter && picturedPlan && (
           <PartBoundary>
           <ThePicturedBoard
+            runsIt={viewerRunsThisCheckIn && !isParticipantView}
             /* Release 8: the switchboard's purple sections for a plan to get back on track, after the kit picture's own. */
             order={['suggestion', 'theCase', ...((b as any).releaseEight ? ['whereTimeWent', 'evidenceIndex', 'busyOrMoving', 'contradictions', 'questionsForTheLead'] : []), 'everySession', 'otherBoards', 'heading', 'recommends'] as any}
             personId={planPersonId}
@@ -3373,6 +3260,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                   <Stack key={o.id} gap={2}>
                     <Note tone="muted">{o.name}</Note>
                     <Note tone="muted">{o.journey?.say ?? ''}</Note>
+                    {o.fromTheItems && [o.fromTheItems.says, ...o.fromTheItems.shares].map((line) => <Note key={line} tone="muted">{line}</Note>)}
                   </Stack>
                 ))}
               </Stack>
@@ -3485,7 +3373,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           THE BOARD. The usual call, further down, is skipped for this kind (see where it is
           called, below) - this is the only place it draws for a law firm matter, and only when it
           still has something to say once the decision matter.txt already read above is kept out
-          (`decisionsForWhatNeedsYou`).
+          (`matterDecisionQuestionsAlreadyShown`).
         */}
         {kindOfWorkKey === 'a law firm matter' && whatNeedsYouSection()}
         {kindOfWorkKey === 'a law firm matter' && groundworkRecommendsSection()}
@@ -4395,7 +4283,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                     <span className="gwui-fs-17 gwui-ink-navy" style={{fontFamily: 'var(--gw-font-name)', minWidth: 18}}>{i + 1}</span>
                     <div style={{flex: 1}}>
                       <div className="gwui-ink-dark gwui-fs-16" style={{fontWeight: 700}}>{d.question}</div>
-                      <div className="gwui-fs-15 gwui-ink-muted gwui-mt-2">{d.why}</div>
+                      {d.why ? <div className="gwui-fs-15 gwui-ink-muted gwui-mt-2">{d.why}</div> : null}
                     </div>
                     {/* U.10: a name, not a verdict - the owner is who this is for, not a label on
                         them. Re-review, 30 September: to that person themselves it is "You".
@@ -4412,6 +4300,8 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
             </Panel>
           </Section>
         )}
+        {/* What is still open and does not need the lead, for every reader (round 6, A8). */}
+        {has('decisions') && <StillOpen b={b} />}
 
         {/* ---------------------------------------------- against the plan */}
 
@@ -4481,7 +4371,8 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                           {b.family !== 'UPDATE' && !it.itsKindIsSaid && whatThisItemIs(it.type, p.participantId === b.myParticipantId, nameOnTheBoard(b, p.participantId, p.name)) && (
                             <Text size="13" ink="sub" as="span">{whatThisItemIs(it.type, p.participantId === b.myParticipantId, nameOnTheBoard(b, p.participantId, p.name))}</Text>
                           )}
-                          {it.sessionNumber && <Text size="13" ink="muted" as="span">Said in check-in {it.sessionNumber}.</Text>}
+                          {/* The day it was said, as the server reads it from the record, never the check-in a reopened line landed in (U-B). */}
+                          {it.saidOn && <Text size="13" ink="muted" as="span">Said on {it.saidOn}.</Text>}
                         </FlexRow>
                       </div>
                     )) })()}

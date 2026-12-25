@@ -6,6 +6,8 @@ import { BoardPage, isARouteToThisCheckIn } from './BoardPage'
 import { boardApi } from '@/api/board'
 import { apiClient } from '@/api/client'
 import { toast } from 'sonner'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * AN ACTION CALL GOES ONLY TO THIS CHECK-IN.

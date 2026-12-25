@@ -45,7 +45,9 @@ describe('a failed send puts the words back', () => {
     const at = CHAT.indexOf("setMsgs(v => v.filter(m => m.id !== localId))")
     expect(at).toBeGreaterThan(-1)
     /* Widened 3 November 2026: the sentence now sits inside whatTheServerSaid(...), so it starts past the old 220 characters. */
-    const around = CHAT.slice(at, at + 320)
+    /* Widened again (run 5, 19 November 2026): a check-in the server calls finished is answered in words first, so the
+       put-back sits after that branch. Still the first thing on any other failure. */
+    const around = CHAT.slice(at, at + 800)
     expect(around).toContain('setInput(message)')
     expect(around).toMatch(/back in the box/)
   })

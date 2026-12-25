@@ -80,8 +80,10 @@ describe('a glyph carries a name', () => {
     /* Moved from the dead ReportBody (ReportPage.tsx) to SessionReportPage.tsx, which is already
        the one session the download is for - see the comment at the top of ReportPage.tsx. */
     /* Batch 2, group 5: SessionReportPage.tsx is gone; your own report is drawn in My work (MyWorkPage.tsx). */
-    expect(read('pages/grounds/MyWorkPage.tsx')).toContain('aria-label={`Download your session ${row.sessionNumber} record`}')
-    expect(read('pages/grounds/GroundAdminPage.tsx')).toMatch(/aria-label=\{`Session \$\{ci\.sessionNumber\}:/)
+    /* Batch S (20 November 2026): one session is "check-in N" on these labels, and the session chips moved to People and setup
+       (PeopleAndSetupAsPictured.tsx). Still each named for its target. */
+    expect(read('pages/grounds/MyWorkPage.tsx')).toContain('aria-label={`Download your check-in ${row.sessionNumber} record`}')
+    expect(read('pages/grounds/PeopleAndSetupAsPictured.tsx')).toMatch(/aria-label=\{`Check-in \$\{ci\.sessionNumber\}:/)
   })
   it('the session chip has a space in the string, not in the CSS', () => {
     /* U.6 review: the number is plannedNow (it follows how often it runs); the space rule is

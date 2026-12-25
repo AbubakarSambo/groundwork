@@ -7,7 +7,7 @@ import { documentsApi } from '@/api/documents'
 import { groundsApi } from '@/api/grounds'
 import { UPLOAD_ACCEPT_ATTR } from '@/lib/what-you-can-upload'
 import { whatTellsItApart } from '@/lib/tell-apart-the-same-name'
-import { askNameFor } from '@/lib/ask-name'
+import { theAssistantsTitle, theAssistantsCaption } from '@/lib/ask-name'
 import { useAuthStore } from '@/stores/auth'
 import { whatWentWrong, whyYouCannotSeeThis } from '@/pages/report/why-you-cannot-see-this'
 import { ProofMark } from './ui/ProofMark'
@@ -34,12 +34,11 @@ export const ADDING_A_FILE_FOR_EVERYONE = 'I want to add a document for the whol
 
 /**
  * THE NAME AND CAPTION, BEFORE `GET /ask` HAS ANSWERED (screen fault 5d). Loading, or held up by
- * a 429, used to show the bare "Ask Groundwork" with no caption at all - the organisation's own
- * name was already in hand (the signed-in person's own profile), and the caption is a fixed
- * sentence, decision 100, the same one `ASK_CAPTION` on the server always serves
- * (api/src/modules/assistant/ask-name.ts) - so neither needs to wait for this request to land.
+ * a 429, the panel already knows both from the signed-in person's own profile: "[first name]'s
+ * assistant" and "Helps you navigate your [organisation] Desk." (Hafsah's standards, 2 November
+ * 2026), the same words the server serves (api/src/modules/assistant/ask-name.ts), so nothing
+ * changes when the request lands.
  */
-const ASK_CAPTION_FALLBACK = 'Ask about the company, your work or your check-ins.'
 
 
 /**
@@ -527,7 +526,7 @@ export function AskGroundwork({
   }
 
   /* Named here once, so the header and the "is writing…" indicator always agree. */
-  const askDisplayName = page.data?.askName ?? askNameFor(orgName)
+  const askDisplayName = page.data?.askName ?? theAssistantsTitle(user?.firstName)
 
   /* The box's hint, in the prototype's words when Ask is about one check-in. */
   const hint = aboutId ? 'Ask about this check-in' : 'Ask a question'
@@ -564,7 +563,7 @@ export function AskGroundwork({
           </label>
         )}
         {/* The one line under the name (decision 100), served as it arrives. */}
-        <p className="ds-text-secondary">{page.data?.caption ?? ASK_CAPTION_FALLBACK}</p>
+        <p className="ds-text-secondary">{page.data?.caption ?? theAssistantsCaption(orgName)}</p>
       </header>
 
       <div className="ds-chat-body">

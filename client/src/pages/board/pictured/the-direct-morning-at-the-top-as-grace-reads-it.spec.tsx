@@ -7,6 +7,9 @@ import { WhatIsClosing } from './TheMorningOnTheBoard'
 import { TheCollectionsBoard } from './TheCollectionsBoard'
 import SERVED from './__fixtures__/the-direct-morning-served.json'
 import COLLECTIONS from './__fixtures__/collections-served.json'
+import { aSpecsToday, todaysShareOfABoard } from '@/test/todays-share-of-a-board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 vi.mock('@/api/reports', () => ({ reportsApi: { sharing: vi.fn(async () => null), release: vi.fn(), hold: vi.fn() } }))
 vi.mock('@/api/check-in-links', () => ({ checkInLinksApi: { get: vi.fn(async () => ({})) } }))
@@ -56,8 +59,7 @@ describe('Grace’s board, with her morning drawn where each line belongs', () =
     const b = {
       theMorning: { parts: [{ key: 'needsYou', heading: 'What needs you today', lines: [
         'Peter has been waiting on you since Thursday for a specific area to focus on.',
-        'People said different things about how sales are counted, so settle it with them.',
-      ], about: [{ ref: 'wait-1' }, { ref: 'People said different things about how sales are counted, so it needs settling.' }] }] },
+      ], about: [{ ref: 'wait-1' }] }] },
       decisions: [
         { question: 'Decide whether a price range counts as a budget', why: 'Brian and Miriam both raised it.', source: 'lead', action: { label: 'Decide it', choices: [{ label: 'Yes, it counts' }, { label: 'No' }] } },
         { question: 'People said different things about how sales are counted, so it needs settling.', why: 'What people said does not match.', source: 'divergence', action: { label: 'Open your check-in' } },
@@ -65,18 +67,24 @@ describe('Grace’s board, with her morning drawn where each line belongs', () =
       leadActions: [],
       participants: [],
     }
+    /*
+     * R7-4: the board draws Today's share, and her morning's lines are rows of Today (api what-a-board-puts-on-today.ts), so Peter's
+     * wait reaches the board through the share, once. Changed 6 December 2026: the morning line about the difference, whose ref was the
+     * decision's own question, is gone from this fixture: the server's morning never refers to a decision that way.
+     */
+    aSpecsToday.share = todaysShareOfABoard(b, 'g')
     wrap(<WhatNeedsYou b={b} renderActions={(a: any) => (a?.choices ?? []).map((c: any) => <button key={c.label}>{c.label}</button>)} groundId="g1" deals={null} sessionRows={[]} />)
     expect(screen.getByText('Decide whether a price range counts as a budget')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Yes, it counts' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'No' })).toBeTruthy()
-    expect(screen.getByText('Peter has been waiting on you since Thursday for a specific area to focus on.')).toBeTruthy()
-    /* The difference is the board's own decision, drawn once. */
-    expect(screen.queryByText('People said different things about how sales are counted, so settle it with them.')).toBeNull()
+    expect(screen.getAllByText('Peter has been waiting on you since Thursday for a specific area to focus on.')).toHaveLength(1)
+    expect(screen.getAllByText('People said different things about how sales are counted, so it needs settling.')).toHaveLength(1)
     expect(text()).not.toContain('Nothing needs you today.')
   })
 
   it('says "Nothing needs you today." only where nothing else needs her', () => {
     const b = { theMorning: { parts: [{ key: 'needsYou', heading: 'What needs you today', lines: [], none: 'Nothing needs you today.' }] }, decisions: [], leadActions: [], participants: [] }
+    aSpecsToday.share = todaysShareOfABoard(b, 'g')
     wrap(<WhatNeedsYou b={b} renderActions={() => null} groundId="g1" deals={null} sessionRows={[]} />)
     expect(screen.getByText('Nothing needs you today.')).toBeTruthy()
   })
@@ -95,7 +103,7 @@ describe('Grace’s board, with her morning drawn where each line belongs', () =
 describe('Wanjiru’s fee notes board, with her morning', () => {
   it('reads the wait on her beside the bills, who to chase, and the team, and no bill twice', () => {
     const board = (COLLECTIONS as any).boards.wanjiru
-    wrap(<TheCollectionsBoard board={board} b={fees} />)
+    wrap(<TheCollectionsBoard board={board} b={fees} share={todaysShareOfABoard(fees, fees.theMorning?.groundId ?? 'g')} />)
     expect(screen.getByText('Brian has been waiting on you since 12 October for guidance on how to proceed with the double-billing claim.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Who to chase' })).toBeTruthy()
     expect(screen.getByText('Jamii Clinics owes KES 180,000 on FN-007, and Aisha follows it up.')).toBeTruthy()
@@ -105,8 +113,8 @@ describe('Wanjiru’s fee notes board, with her morning', () => {
   it('draws a morning line about a bill only where the board has no row for that bill', () => {
     const board = { ...(COLLECTIONS as any).boards.wanjiru }
     board.needsYou = { ...board.needsYou, refs: board.needsYou.rows.map((_: any, i: number) => (i === 0 ? 'bill-x' : `bill-${i}`)) }
-    const b = { theMorning: { groundId: 'g', parts: [{ key: 'needsYou', heading: 'What needs you today', lines: ['A line about the first row’s bill.', 'Brian has been waiting on you.'], about: [{ ref: 'bill-x' }, { ref: 'wait-1' }] }] } }
-    wrap(<TheCollectionsBoard board={board} b={b} />)
+    const b = { theMorning: { groundId: 'g', parts: [{ key: 'needsYou', heading: 'What needs you today', lines: ['A line about the first row’s bill.', 'Brian has been waiting on you.'], about: [{ ref: 'bill-x' }, { ref: 'wait-w-brian' }] }] } }
+    wrap(<TheCollectionsBoard board={board} b={b} share={todaysShareOfABoard(b, 'g')} />)
     expect(screen.queryByText('A line about the first row’s bill.')).toBeNull()
     expect(screen.getByText('Brian has been waiting on you.')).toBeTruthy()
   })

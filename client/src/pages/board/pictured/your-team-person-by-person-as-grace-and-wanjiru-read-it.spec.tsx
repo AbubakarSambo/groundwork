@@ -12,7 +12,8 @@ import SERVED from './__fixtures__/your-team-served.json'
 /**
  * YOUR TEAM, PERSON BY PERSON, AS GRACE AND WANJIRU READ IT (Groundwork does the managing, part 2). The payload is what the API serves
  * them on Tuesday 20 October in the morning, from the second night run (api board/your-team-person-by-person-as-each-reader-reads-it.spec.ts
- * reads the same lines). Each person's part says where they stand with the evidence beside it, what they delivered with proof, their
+ * reads the same lines). Each person's part opens with what happened, from their record, and what would change it (changed 2 December
+ * 2026, Msingi round 3, L7: it said "Kevin is doing well." and "Joseph needs a hard conversation about ...", labels on a person), what they delivered with proof, their
  * record, and four taps that each say what they do before she confirms. A team member is never served `yourTeam`, so nothing is drawn.
  */
 const drop = (SERVED as any).drop
@@ -31,9 +32,12 @@ describe('Grace reads her team', () => {
     wrap(<YourTeamPersonByPerson groundId={drop.people[0] ? 'g-drop' : ''} team={drop} />)
     expect(screen.getByText('Your team, person by person')).toBeTruthy()
     for (const n of ['Kevin Omondi', 'Mercy Wairimu', 'Joseph Kariuki', 'Peter Njoroge']) expect(screen.getByText(n)).toBeTruthy()
-    expect(screen.getByText('Kevin is doing well.')).toBeTruthy()
     expect(screen.getByText('Kevin said four times that something was sold, paid or signed. Three of them have proof on file.')).toBeTruthy()
-    expect(screen.getByText('Joseph needs a hard conversation about saying things were done with nothing on file to show it.')).toBeTruthy()
+    expect(screen.getByText('Joseph said three times that something was sold, paid or signed. None of them has proof on file, and Joseph took two back later.')).toBeTruthy()
+    /* What would change it is said once, beside the line, and not again in the table. */
+    expect(screen.getAllByText('Adding the photo, slip or link when Joseph says something is done would change this.')).toHaveLength(1)
+    expect(screen.getAllByText('Joseph said three times that something was sold, paid or signed. None of them has proof on file, and Joseph took two back later.')).toHaveLength(1)
+    expect(document.body.textContent).not.toMatch(/needs coaching|needs a hard conversation|is doing well|is improving/)
     expect(screen.getByText('Backing what Joseph says with proof has stayed the same since then.')).toBeTruthy()
     expect(screen.getByText('Savannah Cafe is won for 6 units at KES 30,000, and the M-Pesa code RCD8M1LS4W shows it.')).toBeTruthy()
     expect(screen.getByText('Kevin said Roysambu Gym is won for KES 15,000, and nothing on file shows it yet.')).toBeTruthy()
@@ -80,12 +84,12 @@ describe('Grace reads her team', () => {
 })
 
 describe('Wanjiru reads her fee notes team', () => {
-  it('reads each person by their role, Njeri doing well with her bank slip and Aisha needing a hard conversation', () => {
+  it('reads each person by their role, what Njeri recorded with her bank slip and what Aisha said with nothing on file', () => {
     wrap(<YourTeamPersonByPerson groundId="g-fees" team={fees} />)
     expect(screen.getByText('Accounts')).toBeTruthy()
     expect(screen.getByText('What Njeri recorded as paid, with proof')).toBeTruthy()
-    expect(screen.getByText('Njeri is doing well.')).toBeTruthy()
-    expect(screen.getByText('Aisha needs a hard conversation about saying things were done with nothing on file to show it.')).toBeTruthy()
+    expect(screen.getByText('Njeri said once that something was sold, paid or signed, and it has proof on file.')).toBeTruthy()
+    expect(screen.getByText('Aisha said four times that something was sold, paid or signed. None of them has proof on file, and Aisha took one back later.')).toBeTruthy()
     expect(screen.getByText('On Monday 19 October Aisha said “FN-006 for Baraka Hardware has been paid.” Nothing on file shows it yet.')).toBeTruthy()
   })
 

@@ -410,6 +410,8 @@ function TheHeadlineAndEachTarget({ b, withoutTargets = false, withBar = false, 
                 <b>{whatATargetCounts(o.name)}</b>
                 {/* A limit not to go over reads as the picture's "7 of ≤ 5"; Release 4 only, so every other board reads as before. */}
                 <span className="pb-sub">{`${withItsUnit(o.count ?? 0, b.releaseFourTeams ? o.unit : null)} of ${b.releaseFourTeams && o.journey?.direction === 'down' ? '≤ ' : ''}${withItsUnit(o.target, b.releaseFourTeams ? o.unit : null)}`}</span>
+                {/* What people said of the things it counts, with its proof, and who holds which (U5, U6), in the server's own sentences. */}
+                {o.fromTheItems && [o.fromTheItems.says, ...(o.fromTheItems.shares ?? [])].map((line: string) => <span className="pb-sub" key={line}>{line}</span>)}
                 {/* A founder's money, runway and counts are their own words: each count against its target is one ringed bar, never filled by a word. */}
                 {barBesideEachTarget && o.count != null && Number(o.target) > 0 && (
                   <span className="pb-target-bar"><TheBar form="stage" of={Number(o.target)} said={Number(o.count)} label={`${whatATargetCounts(o.name)}, ${Number(o.count).toLocaleString('en-GB')} of ${Number(o.target).toLocaleString('en-GB')}, said and not shown by a document`} /></span>
@@ -772,7 +774,7 @@ export function ThePicturedBoard(p: PicturedBoardProps & { line?: string | null;
     headline: () => <HeadlineAndGap b={b} deals={deals} groups={groups} />,
     closing: () => <WhatIsClosing b={b} />,
     assumes: () => <WhatTheTargetAssumes b={b} />,
-    needsYou: () => <WhatNeedsYou b={b} renderActions={p.renderActions} groundId={p.groundId} deals={deals} sessionRows={p.sessionRows} manyInTeams={p.order.includes('everySale') && (!b.releaseFourTeams || b.kindOfWork === 'sales org')} heading={p.order.includes('cohortStands') || p.order.includes('systemsShow') ? 'What needs you' : undefined} />,
+    needsYou: () => <WhatNeedsYou readOnly={!!p.readOnly || !p.runsIt} b={b} renderActions={p.renderActions} groundId={p.groundId} deals={deals} sessionRows={p.sessionRows} manyInTeams={p.order.includes('everySale') && (!b.releaseFourTeams || b.kindOfWork === 'sales org')} heading={p.order.includes('cohortStands') || p.order.includes('systemsShow') ? 'What needs you' : undefined} />,
     deals: () => (deals ? <EveryDealDayByDay b={b} section={deals} now={now} groundId={p.groundId} /> : null),
     agreedAtTheStart: () => <WhatWasAgreedAtTheStart b={b} />,
     changeSinceLast: () => <ChangeSinceLastCheckIn b={b} />,

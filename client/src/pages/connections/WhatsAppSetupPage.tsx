@@ -11,6 +11,7 @@ import { THIS_IS_FOR_YOUR_OWN_NUMBER, WithPeopleAndSetupLinked } from './a-team-
 import {
   Page, PageTitle, Section, Panel, Stack, Button, Tag, TextField, FieldLabel, Note,
 } from '@/components/gw/ui'
+import { PhoneBox } from '@/components/gw/PhoneNumberField'
 
 /**
  * USE YOUR ORGANISATION'S OWN WHATSAPP NUMBER (F1, #/settings/whatsapp, group 1 of the screens
@@ -192,7 +193,7 @@ export function WhatsAppSetupPage() {
         return (
           <form onSubmit={e => { e.preventDefault(); if (to.trim()) test.mutate() }}>
             <div className="gwui-invite-actions">
-              <TextField placeholder="+2348012345678" value={to} onChange={e => setTo(e.target.value)} aria-label="Number to send a test to" />
+              <PhoneBox placeholder="+2348012345678" value={to} onChange={e => setTo(e.target.value)} aria-label="Number to send a test to" />
               <Button kind="secondary" type="submit" disabled={!to.trim() || test.isPending}>{test.isPending ? 'Sending…' : 'Send a test message'}</Button>
             </div>
           </form>

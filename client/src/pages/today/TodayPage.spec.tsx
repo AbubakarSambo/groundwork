@@ -12,7 +12,7 @@ import { useAuthStore } from '@/stores/auth'
  * reader (GET /today, see api/src/modules/grounds/what-needs-you.spec.ts for what each reader is
  * given). Wording from today-lead.txt, today-admin.txt and today-participant-with-groundwork-message.txt.
  */
-vi.mock('@/api/today', () => ({ todayApi: { get: vi.fn(), everywhere: vi.fn(), outstanding: vi.fn().mockResolvedValue(null) } }))
+vi.mock('@/api/today', () => ({ todayApi: { get: vi.fn(), everywhere: vi.fn() } }))
 import { todayApi } from '@/api/today'
 
 const MORNING = new Date(2026, 8, 23, 9, 0)
@@ -61,9 +61,6 @@ beforeEach(() => {
   vi.restoreAllMocks()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(MORNING)
-  /* Reset between tests: a test that gives the lead's daily nudge its own outstanding items must
-     not leak into the next one, which expects the server's ordinary "nothing outstanding" (null). */
-  ;(todayApi.outstanding as any).mockReset().mockResolvedValue(null)
 })
 afterEach(() => { vi.useRealTimers() })
 
@@ -142,66 +139,37 @@ describe('Today, as the lead', () => {
 })
 
 /**
- * THE LEAD'S DAILY NUDGE'S OWN LINK (decision 120, GET /today/outstanding): "Needs you", "Overdue
- * on your team" and "Risks", every sentence already worded by the server.
+ * THE LEAD'S DAILY SUMMARY, ON TODAY (decision 120), ONE LIST OWNED BY THE SERVER (Msingi round 5, R5-2).
  *
- * UPDATED 24 October (Hafsah: the prototype's structure, same sections in the same order): the prototype's Today has one
- * list, "What needs you", most important first. The nudge's three lists are rows of it, after the ones Today serves, in
- * the order served, never sections of their own. Every sentence is still drawn, once.
+ * UPDATED 3 December 2026: the page used to read GET /today/outstanding itself and merge its sentences into GET /today's rows by their
+ * words, while the side menu counted only GET /today's rows ("10 things need you" beside "14 things"). The server now serves one list with
+ * the summary's sentences already in it, each said once (api what-needs-you-said-once.ts), so these tests give the page that list and read
+ * that it draws every row, in the order served, with the served count, and merges nothing of its own.
  */
-describe('Today: the lead’s daily nudge, "to see everything"', () => {
-  it('draws all three lists, in the order served, as rows of What needs you', async () => {
-    ;(todayApi.outstanding as any).mockResolvedValue({
-      needsYou: ['Kofi is waiting on you for the pricing for Q4 since Thursday 8 October.'],
-      overdueOnYourTeam: ['Omar committed to “send the price list” by Tuesday 6 October, and it is six days late.'],
-      risks: ['Bisi has been waiting on Omar for the price list since Monday 21 September.'],
-    })
-    open(WAIRIMU, LEAD_READ)
-    /* Each as a row: one line of title, the rest as its detail (Hafsah, 25 October). */
+describe('Today: the lead’s daily summary, as rows of the one list', () => {
+  const summaryRow = (key: string, title: string, to = '/grounds/s') => ({ key, kind: 'look', title, detail: null, action: { label: 'Open it', to }, groundId: 's', organizationId: 'o', onTheBoardToo: true })
+  const WITH_THE_SUMMARY = {
+    ...LEAD_READ,
+    count: 6,
+    needs: [
+      ...LEAD_READ.needs,
+      summaryRow('outstanding-needs-you-0', 'Kofi is waiting on you for the pricing for Q4 since Thursday 8 October.'),
+      summaryRow('outstanding-overdue-0', 'Omar committed to “send the price list” by Tuesday 6 October, and it is six days late.'),
+      summaryRow('outstanding-risks-0', 'Bisi has been waiting on Omar for the price list since Monday 21 September.'),
+    ],
+  }
+  it('draws every row in the order served, each as one line of title and its detail, with the served count', async () => {
+    open(WAIRIMU, WITH_THE_SUMMARY)
     await screen.findByText('Kofi is waiting on you for the pricing for Q4.')
     expect(screen.getByText('Since Thursday 8 October.')).toBeTruthy()
     const titles = rows().map(r => r.title)
     const at = (t: string) => titles.indexOf(t)
     expect(at('Kofi is waiting on you for the pricing for Q4.')).toBeLessThan(at('Omar committed to “send the price list” by Tuesday 6 October.'))
     expect(at('Omar committed to “send the price list” by Tuesday 6 October.')).toBeLessThan(at('Bisi has been waiting on Omar for the price list.'))
+    expect(titles).toHaveLength(6)
+    expect(screen.getByText('6 things, most important first')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Needs you' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Risks' })).toBeNull()
-  })
-
-  it('adds a row for each sentence served, and none for an empty list', async () => {
-    ;(todayApi.outstanding as any).mockResolvedValue({ needsYou: [], overdueOnYourTeam: ['Omar is six days late.'], risks: [] })
-    open(WAIRIMU, LEAD_READ)
-    await screen.findByText('Omar is six days late.')
-    expect(rows().filter(r => r.title === 'Omar is six days late.')).toHaveLength(1)
-    expect(screen.getByText('4 things, most important first')).toBeTruthy()
-  })
-
-  it('draws nothing for a member, since the server gives her null', async () => {
-    ;(todayApi.outstanding as any).mockResolvedValue(null)
-    open(MIRIAM, PARTICIPANT_READ)
-    await screen.findByText('Wednesday 23 September. Your check-in for Sales team, Q3 is open.')
-    expect(screen.queryByRole('heading', { name: 'Needs you' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Overdue on your team' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Risks' })).toBeNull()
-  })
-
-  it('does not say twice, under "Needs you", a sentence "What needs you" already says', async () => {
-    ;(todayApi.outstanding as any).mockResolvedValue({
-      needsYou: [
-        'Decide whether a price range counts as a budget',
-        'Kofi is waiting on you for the pricing for Q4 since Thursday 8 October.',
-      ],
-      overdueOnYourTeam: [],
-      risks: [],
-    })
-    open(WAIRIMU, {
-      ...LEAD_READ,
-      needs: [
-        { key: 'd', kind: 'decide', title: 'Decide whether a price range counts as a budget', detail: 'Brian and Miriam both raised it.', action: { label: 'Decide', to: '/x' }, groundId: 'g', organizationId: 'o' },
-      ],
-    })
-    expect(await screen.findByText('Kofi is waiting on you for the pricing for Q4.')).toBeTruthy()
-    expect(screen.getAllByText('Decide whether a price range counts as a budget')).toHaveLength(1)
   })
 })
 
@@ -346,28 +314,26 @@ describe('Today has one navy button', () => {
 })
 
 /*
- * THE LEAD'S TODAY ALSO DRAWS WHAT HER MAIL TELLS HER (request 198, b): nobody has started, and what
- * Groundwork would do this week. The sentences are the server's (what-the-lead-is-told-on-today.ts).
+ * THE LEAD'S TODAY ALSO DRAWS WHAT HER MAIL TELLS HER (request 198, b): nobody has started, and what Groundwork would do this week.
+ * UPDATED 3 December 2026 (R5-2): the server now serves these as rows of the one list (what-needs-you-said-once.ts), in the same words and
+ * with the same links the page used to build from `forTheLead`; the page draws them as served.
  */
 describe('the lead’s Today, with what her mail also tells her', () => {
-  const FOR_THE_LEAD = {
-    nobodyHasStarted: [{ groundId: 'd', label: 'Distributor review', subject: 'Nobody has started “Distributor review” yet, and Groundwork is following up', lines: ['You invited Kito and Lerato three days ago.', 'Groundwork is reminding them.'], linkLabel: 'See who has started', to: '/grounds/d' }],
-    whatIWouldDoThisWeek: [{ groundId: 's', label: 'Sales team, Q3', lines: ['Here is what I would do this week.', 'Ask Omar about the Naivas order, because it has been open for a fortnight.'] }],
-  }
-  /* Today is one list (Hafsah, 25 October: merge Needs you, Risks and From Groundwork into "What needs you", with no repeats): each is a row of it,
-     its title, one line of detail and its one action. */
+  const FROM_THE_MAIL = [
+    { key: 'started-d', kind: 'look', title: 'Nobody has started “Distributor review” yet, and Groundwork is following up', detail: 'You invited Kito and Lerato three days ago.', action: { label: 'See who has started', to: '/grounds/d' }, groundId: 'd', organizationId: 'o', onTheBoardToo: true },
+    { key: 'week-s', kind: 'look', title: 'Ask Omar about the Naivas order, because it has been open for a fortnight.', detail: 'In Sales team, Q3.', action: { label: 'Open', to: '/grounds/s' }, groundId: 's', organizationId: 'o', onTheBoardToo: true },
+  ]
   it('draws each as a row of What needs you, once, with its link, for the lead', async () => {
-    open(WAIRIMU, { ...LEAD_READ, forTheLead: FOR_THE_LEAD })
+    open(WAIRIMU, { ...LEAD_READ, count: 5, needs: [...LEAD_READ.needs, ...FROM_THE_MAIL] })
     const region = await screen.findByRole('list', { name: 'What needs you' })
     expect(within(region).getAllByText('Nobody has started “Distributor review” yet, and Groundwork is following up')).toHaveLength(1)
     expect(within(region).getByText('You invited Kito and Lerato three days ago.')).toBeInTheDocument()
     expect(within(region).getByRole('link', { name: 'See who has started' })).toHaveAttribute('href', '/grounds/d')
-    expect(within(region).getByText('Ask Omar about the Naivas order, because it has been open for a fortnight.')).toBeInTheDocument()
     expect(within(region).getByText('In Sales team, Q3.')).toBeInTheDocument()
     expect(within(region).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/grounds/s')
     expect(screen.queryByRole('list', { name: 'From Groundwork' })).toBeNull()
   })
-  it('draws nothing for a reader the server gave no key', async () => {
+  it('draws nothing for a reader the server gave none', async () => {
     open(MIRIAM, PARTICIPANT_READ)
     await screen.findByText('Your own report for Sales team, Q3')
     expect(screen.queryByRole('list', { name: 'From Groundwork' })).toBeNull()

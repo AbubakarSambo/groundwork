@@ -16,9 +16,10 @@ import { checkInLinksApi } from '@/api/check-in-links'
 import { TheDealsCanBeChanged, WhatShowsItBlock } from '../WorkRecords'
 import './pictured-board.css'
 import { useTheDirectMorning } from '@/lib/the-direct-morning'
+import { useTheLeadsShareOfToday } from '@/lib/the-leads-share-of-today'
 import { TheNudgeButton } from './TheNudgeButton'
 import { TheBar, CORRECT_IT_HERE } from './TheBar'
-import { theMorningLines, theMorningNeedsNotOnTheBoard, nothingNeedsYou, WhatIsClosing } from './TheMorningOnTheBoard'
+import { theMorningLines, nothingNeedsYou, WhatIsClosing } from './TheMorningOnTheBoard'
 import { theClocksSessionSaid } from '@/lib/the-one-count'
 import { EachAccountSideBySide, KnownBelievedUnknown } from './TheSituationsSections'
 
@@ -58,6 +59,12 @@ export interface PicturedBoardProps {
   yourTeam?: ReactNode
   /** An admin who only reads (read-only-view.jpg): the same board, with nothing to press that only whoever runs it may do. */
   readOnly?: boolean
+  /**
+   * The reader runs this check-in and is not reading it as a person who checks in (BoardPage: viewerRunsThisCheckIn and not the
+   * participant view). Only then is the lead's share of Today drawn under "What needs you" (R7-4, reviewer finding 5): a person who
+   * checks in, or an admin who does not run it, reads none of it. Left out, nobody's list is drawn.
+   */
+  runsIt?: boolean
 }
 
 /**
@@ -282,6 +289,7 @@ export interface ANeed { key: string; kind: 'decide' | 'look'; title: string; de
  */
 export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams = false, readOnly = false }: { b: Any; groundId: string; deals: Any; sessionRows: Any[]; manyInTeams?: boolean; readOnly?: boolean }): ANeed[] {
   const items: ANeed[] = []
+  const share = useTheLeadsShareOfToday(groundId, !readOnly)
   const qc = useQueryClient()
   const { data: sharing } = useQuery({ queryKey: ['report-sharing', groundId], queryFn: () => reportsApi.sharing(groundId), enabled: !readOnly && !!groundId, retry: false, staleTime: 30_000 })
   const afterSharing = () => { qc.invalidateQueries({ queryKey: ['report-sharing', groundId] }); qc.invalidateQueries({ queryKey: ['board', groundId] }); qc.invalidateQueries({ queryKey: ['report', groundId] }) }
@@ -312,24 +320,14 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
     })
   }
   /*
-   * A wait on the lead that a yes or a no answers, as the prototype's decision: the question, who asked and when, and
-   * "Yes, agree to it" and "No", which keep the answer and clear the wait (board-as-lead.txt). The server sends it to the lead alone.
+   * WHAT NEEDS HER IN THIS CHECK-IN IS TODAY'S SHARE OF IT (Msingi round 7, R7-4): the server's one list, in its order and words, each
+   * row with the board's own buttons where it came from the board's rows (a decision's "Yes, agree to it" and "No"). The board builds no
+   * list of its own from its rows any more, so it and Today cannot list different things. The server gives a reader only their own items.
    */
-  /* Each item this section draws, by the thing it is, so the lead's morning line about the same thing is not drawn beside it. */
-  const drawn = new Set<string>()
-  for (const a of (b.leadActions ?? []) as Any[]) {
-    if (!a?.decision?.question || !(a.action?.choices ?? []).length) continue
-    items.push({ key: `d-wait-${a.id}`, kind: 'decide', title: a.decision.question, detail: a.decision.why ?? undefined, action: a.action })
-    drawn.add(a.ref ?? a.id)
-  }
-  /*
-   * Each deal at the stall rule, with whose it is (board-as-lead.txt: "The stall rule you set says drop them.", "Ask him"),
-   * as the server words it for the lead alone, after every wall. The person is named, never "he" or "she".
-   */
-  for (const s of (b.atTheStallRule ?? []) as Any[]) {
+  for (const n of share) {
     items.push({
-      key: `stalled-${s.participantId}`, kind: 'look', title: s.title, detail: s.detail,
-      node: <Button kind="quiet" to={`/grounds/${groundId}?tab=context`}>{s.ask}</Button>,
+      key: `d-${n.key}`, kind: n.kind === 'decide' ? 'decide' : 'look', title: n.title, detail: n.detail ?? undefined,
+      ...(n.boardAction ? { action: n.boardAction } : { node: <Button kind="quiet" to={n.action.to}>{n.action.label}</Button> }),
     })
   }
   /*
@@ -347,28 +345,10 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
       })
     }
   }
-  /* The board's own decisions, always, each with what she can do about it ("Yes, it counts" and "No"; boards audit S2). */
-  for (const [i, d] of ((b.decisions ?? []) as Any[]).entries()) {
-    /* A wait is drawn once, as its own card under "Blockers" (what-needs-you-does-not-repeat-a-blocker). */
-    if (d.source === 'blocker') continue
-    /* A difference between people is followed under "Open issues" when that list is served. */
-    if (d.source === 'divergence' && (b.openIssues?.issues ?? []).length) continue
-    items.push({ key: `d-${i}`, kind: d.action?.choices?.length ? 'decide' : 'look', title: d.question, detail: d.why ?? undefined, action: d.action })
-    drawn.add(d.ref ?? d.question)
-  }
-  /* What she committed to and nobody has said happened, served to her alone (boards audit S4). */
-  for (const a of ((b.leadActions ?? []) as Any[]).filter((x: Any) => String(x.id ?? '').startsWith('own-'))) {
-    items.push({ key: `own-${a.id}`, kind: 'look', title: a.says, detail: a.because ?? undefined, action: a.action })
-    drawn.add(a.ref ?? a.id)
-  }
-  /* A target with nobody's name on it, the server's sentence to whoever runs it (boards audit S4). */
-  if (typeof b.targetsNobodyOwns === 'string' && b.targetsNobodyOwns.trim()) items.push({ key: 'targets-nobody-owns', kind: 'look', title: b.targetsNobodyOwns.trim() })
-  for (const m of b.missedCheckIns ?? []) items.push({ key: `m-${m.participantId}`, kind: 'look', title: m.text })
   if (manyInTeams) {
     /*
      * salesorg-board.jpg: on a large team the lead reads, here, what keeps coming up about each person's work
-     * (from the patterns the lead is already served, after each person's own turn) and the people not yet told
-     * a target the lead set (from the lead's own actions), each with a way to open it.
+     * (from the patterns the lead is already served, after each person's own turn), each with a way to open it.
      */
     for (const x of (b.patterns ?? []).filter((x: Any) => !x.yours && x.whatHappened && x.participantId)) {
       const who = firstName((b.participants ?? []).find((q: Any) => q.id === x.participantId)?.name)
@@ -380,24 +360,6 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
       })
     }
   }
-  /* The people not yet told a target she set, on every team, not only a team of more than ten (boards audit S4). */
-  {
-    const untold = (b.leadActions ?? []).filter((a: Any) => String(a.id ?? '').startsWith('tell-'))
-    if (untold.length) {
-      const names = untold.map((a: Any) => firstName((b.participants ?? []).find((q: Any) => `tell-${q.id}` === a.id || String(a.id).endsWith(q.id))?.name ?? String(a.says ?? '').replace(/^You need to talk (.+?) through.*$/, '$1'))).filter(Boolean)
-      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
-      items.push({
-        key: 'untold', kind: 'look', title: untold.length === 1 ? `${list} has not been told their target` : `${untold.length} people have not been told their target`,
-        detail: untold.length === 1 ? 'This comes from the targets.' : `They are ${list}. This comes from the targets.`,
-        node: <Button kind="quiet" to={`/grounds/${groundId}`}>Open</Button>,
-      })
-    }
-  }
-  /*
-   * HER MORNING'S NEEDS YOU LINES (Hafsah, 24 October), as the server's short rows (25 October), each only where this section has no
-   * item for the same thing, so nothing is said twice and no decision loses its buttons (boards audit S2).
-   */
-  theMorningNeedsNotOnTheBoard(b, drawn).forEach((l, i) => items.push({ key: `d-m${i}`, kind: 'look', title: l.row?.title ?? l.text, detail: l.row?.detail }))
   /* "Nothing needs you today." only where nothing here needs her, never beside a real item. */
   const none = nothingNeedsYou(b)
   if (!items.length && none) items.push({ key: 'nothing', kind: 'look', title: none })
@@ -408,13 +370,33 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
 
 export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, manyInTeams = false, heading = 'What needs you in this check-in', readOnly = false }: { b: Any; renderActions: (a: Any) => ReactNode; groundId: string; deals: Any; sessionRows: Any[]; manyInTeams?: boolean; heading?: string; readOnly?: boolean }) {
   const items = useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams, readOnly })
-  if (!items.length) return null
   return (
-    <Section heading={heading}>
-      <EdgeList label={heading}>
-        {items.map((it) => (
-          <EdgeRow key={it.key} kind={it.kind} title={it.title} detail={it.detail} actions={readOnly ? undefined : (it.node ?? (it.action ? renderActions(it.action) : undefined))} />
-        ))}
+    <>
+      {items.length > 0 && (
+        <Section heading={heading}>
+          <EdgeList label={heading}>
+            {items.map((it) => (
+              <EdgeRow key={it.key} kind={it.kind} title={it.title} detail={it.detail} actions={readOnly ? undefined : (it.node ?? (it.action ? renderActions(it.action) : undefined))} />
+            ))}
+          </EdgeList>
+        </Section>
+      )}
+      <StillOpen b={b} />
+    </>
+  )
+}
+
+/**
+ * WHAT IS STILL OPEN AND DOES NOT NEED THE LEAD (round 6, A8), straight after what does. The server serves these apart from
+ * `decisions`, so they are on the board without being counted as needing her.
+ */
+export function StillOpen({ b }: { b: Any }) {
+  const rows = ((b.stillOpen ?? []) as Any[]).filter((r) => typeof r?.question === 'string' && r.question.trim())
+  if (!rows.length) return null
+  return (
+    <Section heading="Still open" note="The person handling each of these can settle it.">
+      <EdgeList label="Still open">
+        {rows.map((r, i) => <EdgeRow key={`still-open-${i}`} kind="look" title={r.question} detail={r.why ?? undefined} />)}
       </EdgeList>
     </Section>
   )

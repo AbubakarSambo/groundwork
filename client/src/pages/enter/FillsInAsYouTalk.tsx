@@ -252,11 +252,11 @@ export function FillsInAsYouTalk(k: WhatSetupKnows) {
 
 export function ReadyToSend({ people, opens, onSend, onLater, sending, why, lines, onChange }: { people: number; opens: string; onSend: () => void; onLater?: () => void; sending: boolean; why?: string; lines?: string[]; onChange?: () => void }) {
   return (
-    <section aria-label={FILLS_IN.ready}>
+    <section aria-label={FILLS_IN.ready} className="gwui-ready">
       <Stack gap={6}>
         {lines && lines.length > 0 && (
           <div>
-            {lines.map((l) => <span key={l} className="gwui-setrow-value gwui-setrow-value-name">{l}</span>)}
+            <div className="gwui-ready-lines">{lines.map((l) => <span key={l} className="gwui-setrow-value gwui-setrow-value-name">{l}</span>)}</div>
             {onChange && <button type="button" className="gwui-plain-link" onClick={onChange}>{FILLS_IN.change}</button>}
           </div>
         )}

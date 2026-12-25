@@ -46,12 +46,12 @@ function mutationsIn(src: string): { name: string; block: string }[] {
  * entry with the reason written beside it.
  */
 const NOT_YET_REVIEWED = new Set([
-  'org/IntegrationsPage.tsx#askForAccess', 'org/IntegrationsPage.tsx#replay',
+  'org/IntegrationsPage.tsx#replay',
   'admin/AdminPage.tsx#toggle', 'admin/AdminPage.tsx#markAnswered', 'admin/AdminPage.tsx#markRead',
   'admin/ApiAccessPage.tsx#clearFlag',
-  'ops/OpsResourcesPage.tsx#recheck', 'ops/OpsCompanyPages.tsx#open', 'ops/OpsCompanyPages.tsx#decide',
+  'ops/OpsResourcesPage.tsx#recheck', 'ops/OpsCompanyPages.tsx#decide',
   'ops/OpsCompanyPages.tsx#push', 'ops/OpsPeoplePage.tsx#change', 'ops/OpsPeoplePage.tsx#setActive',
-  'ops/OpsBoardPage.tsx#close', 'ops/OpsBoardPage.tsx#decide', 'ops/OpsForm.tsx#save', 'ops/OpsForm.tsx#move',
+  'ops/OpsBoardPage.tsx#close', 'ops/OpsBoardPage.tsx#decide',
   '../components/InferenceReviewPanel.tsx#clarifyMut',
   '../components/gw/ExpectationsPanel.tsx#markShown', '../components/gw/ContextPage.tsx#deleteDoc',
 ])
@@ -61,8 +61,11 @@ const key = (file: string, name: string) => `${file.replace(join(__dirname) + '/
 describe('every mutation says what happened when it failed', () => {
   const silent: string[] = []
   for (const root of ROOTS) for (const f of walk(root)) {
-    for (const { name, block } of mutationsIn(readFileSync(f, 'utf8'))) {
-      if (!/onError/.test(block)) silent.push(key(f, name))
+    const src = readFileSync(f, 'utf8')
+    for (const { name, block } of mutationsIn(src)) {
+      /* Saying it on the page counts as much as a toast: a form that draws `name.isError` as a sentence beside itself (the Desk's
+         "Add a document" and "Add a goal") tells the person what happened where they are looking. */
+      if (!/onError/.test(block) && !new RegExp(`\\b${name}\\.isError\\b`).test(src)) silent.push(key(f, name))
     }
   }
 

@@ -139,7 +139,9 @@ describe('the sales board as pictured, as Wairimu, who runs it', () => {
 
   it('reads the sections in the picture’s order', async () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'LEAD' }
-    renderBoard(board())
+    /* Since Batch S a section is never a heading over nothing, so "What keeps coming up" is drawn only with something in it: the
+       fixture now has one pattern, as board-as-lead.txt does. */
+    renderBoard(board({ patterns: [{ id: 'pt-1', participantId: 'p-wairimu', code: 'A2', about: 'the work', yours: false, says: 'Price objections come up in most weeks.', who: 'Wairimu Kamau' }] }))
     await screen.findByRole('region', { name: 'Every deal, day by day' })
     const order = ['Every deal, day by day', 'What keeps coming up'].map((n) => screen.getByRole('region', { name: n }))
     expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

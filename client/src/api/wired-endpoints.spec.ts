@@ -33,11 +33,15 @@ const PROMPTS_API = read('api/prompts.ts')
  * MOVED FROM THE DEAD REPORT BODY (1 October 2026). `REPORT_PAGE` used to read `ReportPage.tsx`'s
  * `ReportBody`, which nothing has mounted since the Report tab became a list of sessions - see the
  * comment at the top of `ReportPage.tsx` for where each capability went. The download now lives on
- * `SESSION_REPORT_PAGE` and "did this feel fair" on `OUTCOME_FEEDBACK`.
+ * `MY_WORK_PAGE` (it was `SESSION_REPORT_PAGE`) and "did this feel fair" on `OUTCOME_FEEDBACK`.
  */
-const SESSION_REPORT_PAGE = read('pages/report/SessionReportPage.tsx')
+/* SessionReportPage.tsx went with the Batch S screens (20 November 2026); a person's own report, and its download, are on My work now
+   (MyWorkPage.tsx, YourReport). */
+const MY_WORK_PAGE = read('pages/grounds/MyWorkPage.tsx')
 const OUTCOME_FEEDBACK = read('components/gw/OutcomeFeedback.tsx')
-const ADMIN_PAGE = read('pages/grounds/GroundAdminPage.tsx')
+
+/* People and setup, where the lead copies an invite link since Batch 1 (PeopleAndSetupAsPictured.tsx). */
+const PEOPLE_AND_SETUP = read('pages/grounds/PeopleAndSetupAsPictured.tsx')
 const BOARD_PAGE = read('pages/board/BoardPage.tsx')
 const DASHBOARD = read('pages/admin/AdminDashboardPage.tsx')
 
@@ -48,8 +52,8 @@ describe('the invite link a lead can actually get to', () => {
   })
 
   it('a surface calls it', () => {
-    expect(ADMIN_PAGE).toMatch(/getParticipantInviteUrl/)
-    expect(ADMIN_PAGE).toMatch(/Copy invite link/)
+    expect(PEOPLE_AND_SETUP).toMatch(/getParticipantInviteUrl/)
+    expect(PEOPLE_AND_SETUP).toMatch(/Copy their invite link/)
   })
 
   it('is offered for anyone who has not joined, not only bounced invites', () => {
@@ -59,7 +63,7 @@ describe('the invite link a lead can actually get to', () => {
     //
     // WALKTHROUGH PASS 2, ITEM 1: NOT FOR SOMEBODY WITH NO SEAT. Their invitation has never gone
     // out, so there is no link yet to copy - `!p.awaitingSeat` was added alongside `!p.userId`.
-    expect(ADMIN_PAGE).toMatch(/isInitiator && !p\.userId && !p\.awaitingSeat && \(/)
+    expect(PEOPLE_AND_SETUP).toMatch(/isInitiator && !p\.userId && !p\.awaitingSeat \? \[\{ label: 'Copy their invite link'/)
   })
 })
 
@@ -77,18 +81,16 @@ describe('the record the report page promises is portable', () => {
   })
 
   it('the page that makes the promise offers it', () => {
-    expect(SESSION_REPORT_PAGE).toMatch(/conversationApi\.download/)
-    /*
-     * WORDING UPDATED (group 3's review, request batch A, fault 6): "portable and permanent" is
-     * work jargon. The page now says the same thing plainly - "This record is yours. You can keep
-     * your own copy, and it will always be here for you."
-     */
-    expect(SESSION_REPORT_PAGE).toMatch(/This record is yours\. You can keep your own copy/)
+    expect(MY_WORK_PAGE).toMatch(/conversationApi\.download/)
+    /* UPDATED (page audit of 24 November, no explaining sentences): the promise is the button itself, "Download your record". */
+    expect(MY_WORK_PAGE).toContain("'Download your record'")
   })
 
   it('offers it only for sessions that finished', () => {
-    // There is nothing settled to take away from a session still in progress.
-    expect(SESSION_REPORT_PAGE).toMatch(/data\?\.finishedAt && \(/)
+    // There is nothing settled to take away from a session still in progress. The download sits in the person's own report,
+    // which is opened only from their own served reports, one per finished session, and only on their own page.
+    expect(MY_WORK_PAGE).toMatch(/self && !served\.reports\.private && served\.reports\.items\.length > 0 && \(\s*<TheReportYouOpened/)
+    expect(MY_WORK_PAGE).toMatch(/<YourReport groundId=\{groundId\} chosen=\{chosen\} \/>/)
   })
 })
 
@@ -137,11 +139,17 @@ describe('did this feel fair - the only outcome signal there is', () => {
     expect(OUTCOME_FEEDBACK).toMatch(/onClick=\{\(\) => submit\.mutate\(false\)\}/)
     expect(OUTCOME_FEEDBACK).toMatch(/It did not/)
     // And the note must not be required to say no.
-    expect(OUTCOME_FEEDBACK).toMatch(/placeholder="Anything you want to add \(optional\)"/)
+    expect(OUTCOME_FEEDBACK).toMatch(/placeholder="Anything to add\?"/)
+    expect(OUTCOME_FEEDBACK).not.toMatch(/\brequired\b/)
   })
 
-  it('tells the person their answer is not shown to the other parties', () => {
-    expect(OUTCOME_FEEDBACK).toMatch(/not shown to the other parties/)
+  /* UPDATED (audit of the check-in pages, 15 November 2026, row 25, and the standards: no privacy notes on screens): the line
+     "Your answer is not shown to the other parties" is gone from the panel. Who sees the answer is the backend's rule
+     (outcome-feedback on the server), so what this checks now is that the panel sends the answer only to that endpoint and
+     shows nobody else's. */
+  it('sends the answer only to the outcome-feedback endpoint, and shows only your own answer back', () => {
+    expect(OUTCOME_FEEDBACK).toMatch(/outcomeFeedbackApi\.submit\(groundId, feltFair/)
+    expect(OUTCOME_FEEDBACK).toMatch(/You said this \{mine!\.feltFair/)
   })
 })
 

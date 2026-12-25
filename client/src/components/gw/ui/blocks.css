@@ -98,10 +98,9 @@
 .ds-stat { border-top: var(--ds-line) solid var(--ds-rule); padding-top: var(--ds-space-16); min-width: 0; }
 .ds-stat.ds-stat > * + * { margin-top: var(--ds-space-8); }
 
-/* ── TABS (rule 11): every tab fits at 390px, without scrolling ─────────────────────────────── */
-.ds-tabs { display: flex; border-bottom: var(--ds-line) solid var(--ds-rule); }
-.ds-tab { flex: 0 1 auto; min-width: 0; min-height: var(--ds-tap); padding: 0 var(--ds-space-16); display: inline-flex; align-items: center; background: none; border: 0; border-bottom: var(--ds-line-on) solid transparent; margin-bottom: calc(-1 * var(--ds-line)); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-muted); text-decoration: none; cursor: pointer; }
-.ds-word { white-space: nowrap; }
+/* ── TABS (rule 11): one line, each name whole; on a narrow screen the row scrolls sideways within itself ── */
+.ds-tabs { display: flex; border-bottom: var(--ds-line) solid var(--ds-rule); overflow-x: auto; overflow-y: hidden; }
+.ds-tab { flex: none; white-space: nowrap; min-height: var(--ds-tap); padding: 0 var(--ds-space-16); display: inline-flex; align-items: center; background: none; border: 0; border-bottom: var(--ds-line-on) solid transparent; margin-bottom: calc(-1 * var(--ds-line)); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-muted); text-decoration: none; cursor: pointer; }
 .ds-tab-on { color: var(--ds-ink); font-weight: var(--ds-weight-bold); border-bottom-color: var(--ds-navy); }
 
 /* ── EMPTY LINE (rule 10): one line and one action, the only thing centred (rule 4) ─────────── */
@@ -209,6 +208,10 @@
 /* ── TABS ROW: the tabs, and "Views" beside them on the same rule ─────────────────────────────── */
 .ds-tabs-row { display: flex; align-items: flex-end; gap: var(--ds-space-16); border-bottom: var(--ds-line) solid var(--ds-rule); }
 .ds-tabs-row > .ds-tabs { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+/* "Views" keeps its own width beside the tabs; the tabs scroll, it is never squeezed to a letter a line. */
+.ds-tabs-row > :not(.ds-tabs) { flex: none; }
+/* The Views menu opens leftwards from its button, which sits at the right end of the row, so it stays on a phone screen (Halden quarter test, R60). */
+.ds-tabs-row .gwui-boards-menu { left: auto; right: 0; }
 
 /* ── NOTE (rule 5): one line in secondary text; a colour only where something needs seeing ───── */
 .ds-note-con { color: var(--ds-con); }
@@ -272,8 +275,7 @@
   .ds-row-dotted { grid-template-columns: var(--ds-space-8) minmax(0, 1fr); column-gap: var(--ds-space-16); }
   .ds-row-dotted > .ds-row-actions { grid-column: 2; }
   .ds-row-actions { justify-content: flex-start; }
-  /* A tab is never narrower than its longest word, so two tabs never run into each other ("BoardCheck-in" at 375px). */
-  .ds-tab { flex: 1 1 auto; min-width: auto; justify-content: center; text-align: center; padding: 0 var(--ds-space-8); font-size: var(--ds-text-secondary); line-height: var(--ds-lh-secondary); }
+  .ds-tab { padding: 0 var(--ds-space-8); font-size: var(--ds-text-secondary); line-height: var(--ds-lh-secondary); }
   .ds-btn { white-space: normal; text-align: center; }
   .ds-table-stack thead { display: none; }
   .ds-table-stack, .ds-table-stack tbody, .ds-table-stack tfoot, .ds-table-stack tr, .ds-table-stack td, .ds-table-stack th { display: block; }

@@ -11,7 +11,7 @@ import { theSituationsOrder } from './TheSituationsSections'
 const draw = (b: any, runsIt: boolean) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter>
-      <ThePicturedBoard order={theSituationsOrder(b.situation, runsIt) as any} b={b} groundId="juma-test"
+      <ThePicturedBoard runsIt={runsIt} order={theSituationsOrder(b.situation, runsIt) as any} b={b} groundId="juma-test"
         sessionRows={[]} renderActions={() => null} overTime={null} recommendations={[]} onAnswerRecommendation={() => undefined}
         recommendationBusy={false} onRecordTheDecision={() => undefined} navigate={() => undefined} />
     </MemoryRouter>

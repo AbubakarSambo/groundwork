@@ -60,7 +60,7 @@ export function TheGoalsBoardAsPictured(p: TheGoalsBoardAsPicturedProps) {
         </div>
         <WhereEachTargetStands b={b} />
       </div>
-      <WhatNeedsYou needs={needs} lead renderActions={p.renderActions} />
+      <WhatNeedsYou b={b} needs={needs} lead renderActions={p.renderActions} />
       <EveryRecordAndWhatShowsIt b={b} groundId={groundId} rows={rows} one="sale" many="sales" owner="Rep" said="Rep said" navigate={p.navigate} />
       <TheTeamToday b={b} groundId={groundId} lead records={rows} today={today} />
       <ReportedAgainstTheCriteria b={b} heading={areas.length > 1 ? `Reported vs criteria met, across ${areas.length} teams` : undefined} />

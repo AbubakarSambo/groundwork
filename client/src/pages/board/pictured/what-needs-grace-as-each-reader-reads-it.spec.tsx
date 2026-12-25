@@ -7,6 +7,9 @@ import { ThePicturedTeamReport } from '../../report/pictured/ThePicturedTeamRepo
 import { reportsApi } from '@/api/reports'
 import { boardApi } from '@/api/board'
 import { apiClient } from '@/api/client'
+import { aSpecsToday, todaysShareOfABoard } from '@/test/todays-share-of-a-board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * WHAT NEEDS GRACE, ON HER BOARD AND IN THE TEAM'S REPORT (Hafsah, 17 October; board-as-lead.txt, team-report.txt).
@@ -54,6 +57,7 @@ const SHARED_TODAY = [{ sessionNumber: 4, shared: true, answered: 3 }]
 
 describe('"What needs you in this check-in"', () => {
   it('Grace reads the decision first, then the stalled deal, each in full sentences with its buttons', () => {
+    aSpecsToday.share = todaysShareOfABoard(GRACE, 'g')
     wrap(<WhatNeedsYou b={GRACE} renderActions={renderActions} groundId={G} deals={null} sessionRows={SHARED_TODAY} />)
     const text = document.body.textContent ?? ''
     expect(screen.getByRole('heading', { name: 'What needs you in this check-in' })).toBeTruthy()
@@ -69,6 +73,7 @@ describe('"What needs you in this check-in"', () => {
   })
 
   it('Mercy, who checks in, reads nothing here, even with a quiet customer of her own', () => {
+    aSpecsToday.share = todaysShareOfABoard(MERCY, 'g')
     wrap(<WhatNeedsYou b={MERCY} renderActions={renderActions} groundId={G} deals={MERCY.workRecords[0]} sessionRows={SHARED_TODAY} />)
     expect(screen.queryByText('What needs you in this check-in')).toBeNull()
     expect(document.body.textContent).not.toMatch(/stall rule|Ask Mercy|agree to/i)
@@ -84,6 +89,7 @@ describe('"What needs you" with Release 1’s sales board switched off', () => {
     { id: 'p', kind: 'deal', name: 'Mama Pima Stores', group: 'cold', owner: 'Joseph Kariuki', ownerParticipantId: 'p-joseph', notAnsweringSince: '2026-10-12', contactHistory: [{ on: '2026-10-13' }, { on: '2026-10-14' }] },
   ] }
   it('Grace reads the item the board had before: Joseph still following up a quiet lead, and "Ask Joseph"', () => {
+    aSpecsToday.share = todaysShareOfABoard({ decisions: [], leadActions: [], releaseOneSalesBoard: false }, 'g')
     wrap(<WhatNeedsYou b={{ decisions: [], leadActions: [], releaseOneSalesBoard: false }} renderActions={renderActions} groundId={G} deals={JOSEPHS} sessionRows={SHARED_TODAY} />)
     expect(screen.getByText('Joseph has followed up a lead with no reply for 2 check-ins')).toBeTruthy()
     expect(screen.getByText('The stall rule says drop it. Nothing on record says why Joseph is still following it up.')).toBeTruthy()
@@ -92,6 +98,7 @@ describe('"What needs you" with Release 1’s sales board switched off', () => {
   })
 
   it('with it on, Grace never reads the old item beside the new one', () => {
+    aSpecsToday.share = todaysShareOfABoard({ ...GRACE, releaseOneSalesBoard: true }, 'g')
     wrap(<WhatNeedsYou b={{ ...GRACE, releaseOneSalesBoard: true }} renderActions={renderActions} groundId={G} deals={JOSEPHS} sessionRows={SHARED_TODAY} />)
     expect(screen.getByText('Mama Pima Stores has not answered Joseph since 12 October')).toBeTruthy()
     expect(screen.queryByText('Joseph has followed up a lead with no reply for 2 check-ins')).toBeNull()

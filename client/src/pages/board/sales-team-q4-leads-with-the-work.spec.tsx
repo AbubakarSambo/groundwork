@@ -20,6 +20,8 @@ import groundAsWairimu from './__fixtures__/sales-team-q4-ground-as-wairimu.json
 import groundAsGrace from './__fixtures__/sales-team-q4-ground-as-grace.json'
 import groundWithItsKind from './__fixtures__/sales-team-q4-ground-as-wairimu-with-its-kind.json'
 import { groundsApi } from '@/api/grounds'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 const who = vi.hoisted(() => ({ me: { id: 'u-wairimu', firstName: 'Wairimu', role: 'LEAD' } as { id: string; firstName: string; role: string } }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: (sel: any) => sel({ user: who.me }) }))

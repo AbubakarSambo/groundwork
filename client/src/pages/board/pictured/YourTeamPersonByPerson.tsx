@@ -37,7 +37,9 @@ export function TheirPartOfYourTeam({ groundId, team, participantId }: { groundI
 }
 
 function ThePerson({ groundId, p }: { groundId: string; p: APersonOnYourBoard }) {
-  const otherCoaching = (p.record?.coaching ?? []).filter((c) => !p.whereTheyStand?.evidence.includes(c.said))
+  /* What is already said at the top of their part, what happened and what would change it, is not said again in the table. */
+  const atTheTop = p.whereTheyStand ? [p.whereTheyStand.says, ...p.whereTheyStand.evidence] : []
+  const otherCoaching = (p.record?.coaching ?? []).filter((c) => !atTheTop.includes(c.said))
   const list = (items: string[]) => <ul className="gwui-panel-list">{items.map((l) => <li key={l}>{l}</li>)}</ul>
   const rows: TableRow[] = [
     {
@@ -53,9 +55,8 @@ function ThePerson({ groundId, p }: { groundId: string; p: APersonOnYourBoard })
       about: part.heading,
       shows: (
         <Stack gap={6}>
-          {/* A sentence already beside where they stand is not said again. */}
-          {!p.whereTheyStand?.evidence.includes(part.says) && <Text size="14-5" as="p">{part.says}</Text>}
-          {part.toChange && <Callout tone="info">{part.toChange}</Callout>}
+          {!atTheTop.includes(part.says) && <Text size="14-5" as="p">{part.says}</Text>}
+          {part.toChange && !atTheTop.includes(part.toChange) && <Callout tone="info">{part.toChange}</Callout>}
           {part.evidence.length > 0 && list(part.evidence)}
         </Stack>
       ),

@@ -15,15 +15,18 @@ const SUNDAY = new Date(2026, 9, 11, 15, 0)
 describe('setup counts the sessions the server saves', () => {
   it('weekly on Mondays, "Now" on Sunday 11 October, until Sunday 29 November: 7', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '2026-11-29', workingDays: [], today: SUNDAY }))
-      .toBe('Check-ins open on Sun 11 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there, until 29 November, 7 check-ins in all.')
+      /* Updated (Msingi round 5, R5-1): the first check-in is the first Monday, 12 October, not the Sunday it was set up. Still 7. */
+      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there, until 29 November, 7 check-ins in all.')
   })
-  it('fortnightly on Mondays, until Monday 30 November: 5', () => {
+  /* Updated (Msingi round 5, R5-1): every other Monday from the first Monday, 12 October, so four. It listed Sunday 11 and Monday 19, a week apart. */
+  it('fortnightly on Mondays, until Monday 30 November: 4', () => {
     expect(whenTheyOpen({ cadence: 'FORTNIGHTLY', anchorDay: 1, startsOn: '', endsOn: '2026-11-30', workingDays: [], today: SUNDAY }))
-      .toBe('Check-ins open on Sun 11 October, Mon 19, Mon 2 November, Mon 16 and Mon 30, 5 check-ins in all.')
+      .toBe('Check-ins open on Mon 12 October, Mon 26, Mon 9 November and Mon 23, 4 check-ins in all.')
   })
   it('monthly on the 20th, until 15 January: 3', () => {
     expect(whenTheyOpen({ cadence: 'MONTHLY', anchorDay: 20, startsOn: '', endsOn: '2027-01-15', workingDays: [], today: SUNDAY }))
-      .toBe('Check-ins open on Sun 11 October, Fri 20 November and Sun 20 December, 3 check-ins in all.')
+      /* Updated (Msingi round 5, R5-1): the first is the 20th of this month, not the Sunday it was set up. Still 3. */
+      .toBe('Check-ins open on Tue 20 October, Fri 20 November and Sun 20 December, 3 check-ins in all.')
   })
 })
 

@@ -61,7 +61,8 @@ export const COLLECT_WHATS_OWED_FACTS = { cadence: 'Weekly', timelineDays: 90 } 
  */
 export type ACollectionsGroup = 'paid' | 'on-track' | 'behind-in-touch' | 'blocked' | 'not-heard' | 'on-event' | 'not-raised'
 export interface TheCollectionsBoard {
-  type: 'invoices or fee notes' | 'loans'
+  /** "office items": an office's open items, drawn in this shape in the words of an item (api/src/modules/board/an-offices-open-items.ts). */
+  type: 'invoices or fee notes' | 'loans' | 'office items'
   billWord: string
   question: string
   answer: string
@@ -81,9 +82,11 @@ export interface TheCollectionsBoard {
       id: string; group: ACollectionsGroup; who: string; matter: string | null; number: string | null; amount: string | null; followsUp: string | null
       fallsDue: string; payment: { says: string; mark: 'proven' | 'said' | 'none' }; repayment?: { says: string; tone: 'proven' | 'attention' | 'concern' }
       business?: string; sales?: string; inTheWay: string; next: string; proof: string[]
+      /** An office's open items only: who sent or asked for it, who raised it, and its other details as said. */
+      from?: string; raisedBy?: string; details?: { label: string; value: string }[]
     }[]
   }
-  patterns: { heading: string; note: string; rows: { title: string; says: string; tag: string }[]; empty: string | null; foot: string }
+  patterns: { heading: string; note: string; rows: { title: string; says: string; tag: string }[]; empty: string | null; foot: string | null }
   /** The lead's two sections: not served to a borrower (21 October), so not drawn for one. */
   followUp: { heading: string; rows: { what: string; howMany: string; whatFollowed: string }[]; empty: string | null } | null
   systems: { heading: string; says: string } | null

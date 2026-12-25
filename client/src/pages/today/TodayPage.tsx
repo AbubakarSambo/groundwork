@@ -5,7 +5,6 @@ import { boardApi } from '@/api/board'
 import { toast } from 'sonner'
 import { Link, useSearchParams } from 'react-router-dom'
 import { todayApi, type Need } from '@/api/today'
-import { outstandingNotAlreadyShown } from './outstanding-not-already-shown'
 import { withComingUpTellingTwoApart } from './tell-apart-coming-up'
 import { useAuthStore } from '@/stores/auth'
 import { Page, Section, EdgeList, EdgeRow, Button, Note, Empty, ComingUp, Panel, Held } from '@/components/gw/ui'
@@ -46,12 +45,10 @@ import { TheSetupNotSavedYet } from '@/components/gw/TheSetupNotSavedYet'
  * yesterday" with the deal ladder, "Your deals", and the chief executive's company priorities. Each
  * waits for the part of the product that holds it (see docs/morning-report-ui.md, U.5).
  *
- * THE LEAD'S DAILY NUDGE'S OWN LINK (decision 120, GET /today/outstanding): three more lists, "Needs
- * you", "Overdue on your team" and "Risks", every sentence already worded by the server. `null` for
- * anybody who is not a lead, or who has nothing outstanding, so a member sees nothing new here. A
- * heading whose list is empty is left out. A sentence "Needs you" shares with "What needs you" above
- * it (same wording, in whole or in part) is left out of "Needs you", so nothing is said twice
- * (outstanding-not-already-shown.ts).
+ * ONE LIST, ONE COUNT, OWNED BY THE SERVER (Msingi round 5, R5-2). "What needs you" is `needs` from
+ * GET /today as served: what needs you on each check-in, and for a lead what the daily summary and the
+ * mail add, each said once, most important first (what-needs-you-said-once.ts on the server). The page
+ * merges nothing; the side menu counts the same list, so the two always agree.
  *
  * REBUILT ON THE DESIGN SYSTEM (journey 3, 23 November 2026): `Page` with the greeting as its title. Before that, REBUILT FROM THE SHARED PARTS (group 2): `Greeting` for the big heading, in place of the old
  * `gw-t-greet`/`gw-today-line` classes; `Section` with its own `note` for "What needs you"; the
@@ -111,10 +108,6 @@ export function TodayPage() {
   const requestsLinkLabel = yourHours.isSuccess ? 'Your own requests' : 'Your own leave and spending requests'
   const grounds = useQuery({ queryKey: ['grounds'], queryFn: groundsApi.list, enabled: !!user && params.get('welcome') === '1', staleTime: 30_000 })
 
-  /* The lead's daily nudge's own link (decision 120): `null` for anybody who is not a lead, or who
-     has nothing outstanding - a member's query simply resolves to nothing drawn. */
-  const outstandingQuery = useQuery({ queryKey: ['today-outstanding'], queryFn: todayApi.outstanding, enabled: !!user, staleTime: 30_000 })
-
   /*
    * A PERSON'S OWN REVIEW APPEAL, ON TODAY (decision 113, engine workspace, 9 October: "the review
    * appeal is drawn" - "Not drawn yet: ... the person's card on Today (mayAppeal, appealSays)").
@@ -141,46 +134,13 @@ export function TodayPage() {
      queue filtered to this reader, and finance's item opens the requests for finance. */
   const comingUp = data?.comingUp ?? []
 
-  /* The lead's daily nudge's own link (decision 120). Every sentence is already worded by the
-     server; "Needs you" leaves out anything "What needs you" already says, in whole or in part, so
-     nothing is said twice (outstanding-not-already-shown.ts). */
-  const outstanding = outstandingQuery.data ?? null
-  const outstandingNeedsYou = outstanding ? outstandingNotAlreadyShown(needs, outstanding.needsYou, outstanding.about?.needsYou) : []
-  const overdueOnYourTeam = outstanding?.overdueOnYourTeam ?? []
-  const risks = outstanding?.risks ?? []
-  /* What the lead's mail also tells her (request 198, b): the server's own sentences and links, drawn once. Absent for everybody else. */
-  const nobodyHasStarted = data?.forTheLead?.nobodyHasStarted ?? []
-  const whatIWouldDo = data?.forTheLead?.whatIWouldDoThisWeek ?? []
-  /*
-   * ONE LIST, AS THE PROTOTYPE (C1): what needs you, what the lead's nudge adds, and what Groundwork would do, as rows of "What needs
-   * you", most important first, each said once. A row the list already has (the same title) is not added again.
-   */
-  type ARow = { key: string; kind: Need['kind']; title: string; detail?: string; action?: { label: string; to: string } }
-  /* A row is said once: the same title is not added again. Rows are never dropped for sharing words with another (restored, 30 October
-     2026: the word-overlap check dropped a different overdue item or risk, against "understand, don't match"). */
-  const seen = new Set<string>()
-  const once = (r: ARow) => {
-    const t = r.title.trim().toLowerCase()
-    if (seen.has(t)) return false
-    seen.add(t)
-    return true
-  }
-  needs.forEach((n: Need) => once({ key: n.key, kind: n.kind, title: n.title }))
-  const moreRows: ARow[] = [
-    ...nobodyHasStarted.map((n) => ({ key: `started-${n.groundId}`, kind: 'look' as const, title: n.subject, detail: n.lines[0], action: { label: n.linkLabel, to: n.to } })),
-    ...whatIWouldDo.map((w) => {
-      const things = w.lines.slice(1)
-      return { key: `week-${w.groundId}`, kind: 'look' as const, title: things[0] ?? w.lines[0], detail: things.length > 1 ? `In ${w.label}, and ${things.length - 1} more on its board.` : `In ${w.label}.`, action: { label: 'Open', to: `/grounds/${w.groundId}` } }
-    }),
-    ...[...outstandingNeedsYou, ...overdueOnYourTeam, ...risks].map((sentence) => ({ key: sentence, kind: 'look' as const, ...aSentenceAsARow(sentence) })),
-  ].filter(once)
   /*
    * A SETUP LEFT UNFINISHED IS THE FIRST THING THAT NEEDS YOU (Hafsah's blocker, 31 October 2026). Three leads in round 3 told the
    * setup about their team, left before saving, and came back here to "Nothing needs you right now". The lead's setup, kept on the
    * server and read by the one reader Check-ins also uses, is first, with the way back, on any device.
    */
   const unfinished = useAnUnfinishedSetup()
-  const allNeeds = needs.length + moreRows.length + (unfinished ? 1 : 0)
+  const allNeeds = needs.length + (unfinished ? 1 : 0)
   const lineNudge = data?.lineNudge ?? null
   /* "Send it to them again" (the approved journey, stage 8): the invitation's own resend, for each person the line says has not
      joined yet. The lead's own press, so nothing about when anything is sent changes. */
@@ -225,10 +185,6 @@ export function TodayPage() {
           {n.missedReason && <TheReasonYouMissed checkInId={n.missedReason.checkInId} given={n.missedReason.given} />}
         </>}
       />
-    )),
-    ...moreRows.map((r) => (
-      <EdgeRow key={r.key} kind={r.kind} title={r.title} detail={r.detail} to={r.action?.to}
-        actions={r.action ? <Button kind="quiet" to={r.action.to}>{r.action.label}</Button> : undefined} />
     )),
   ]
 
@@ -275,8 +231,7 @@ export function TodayPage() {
         {/* Appeals to decide (C3, U.13): an admin's only. The server refuses anybody else. */}
         {user?.role === 'ADMIN' && <AppealsToDecide />}
 
-        {/* ONE LIST, AS THE PROTOTYPE: what the lead's nudge adds (needs you, overdue on the team, risks) are rows in
-            "What needs you", most important first, never sections of their own. */}
+        {/* ONE LIST, AS THE PROTOTYPE: the server's one list, most important first, with its one count (the side menu's too). */}
         <Section heading="What needs you" note={allNeeds > 1 ? `${allNeeds} things, most important first` : undefined}
           action={<RequestLinks userId={user?.id} requests={{ show: aSuiteIsOnForYou, label: requestsLinkLabel }} />}>
           {data && allNeeds === 0 && <Empty>Nothing needs you right now.</Empty>}

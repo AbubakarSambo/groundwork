@@ -198,9 +198,11 @@ function YourCheckInsPanel({ served, judged, sessions, leadLinks }: { served: Se
 
 function YourReportsPanel({ served, self, onAllYourReports }: { served: Served; self: boolean; onAllYourReports?: () => void }) {
   const r = served.reports
+  /* Somebody else's own reports are theirs: nothing is drawn for them, and nothing says why. */
+  if (r.private) return null
   return (
     <Panel heading={r.heading}>
-      {r.private ? <Text size="secondary" as="p">{r.private}</Text> : r.items.length === 0 ? (
+      {r.items.length === 0 ? (
         <Text size="secondary" as="p">{r.emptySays}</Text>
       ) : (
         <>

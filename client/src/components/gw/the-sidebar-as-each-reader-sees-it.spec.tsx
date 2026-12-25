@@ -26,11 +26,14 @@ const GROUNDS = [
     id: 'g-turn', label: 'Coamana growth, Q3', status: 'AWAITING_PARTIES', initiatorId: 'u-lead',
     participants: [{ id: 'p1', userId: 'u-lead' }, { id: 'p2', userId: 'u-other' }],
     checkIns: [{ participantId: 'p1', sessionNumber: 1, status: 'IN_PROGRESS', availableFrom: past }],
+    /* Your turn is the server's since 22 November (7a87e3cff, yourTurnIn): the list serves it on each row and the rail reads it. */
+    yourTurn: { sessionNumber: 1, openedAt: past },
   },
   {
     id: 'g-late', label: 'Supplier review', status: 'AWAITING_PARTIES', initiatorId: 'u-x',
     participants: [{ id: 'p3', userId: 'u-lead' }, { id: 'p4', userId: 'u-x' }],
     checkIns: [{ participantId: 'p3', sessionNumber: 2, status: 'IN_PROGRESS', availableFrom: longAgo }],
+    yourTurn: { sessionNumber: 2, openedAt: longAgo },
   },
   {
     id: 'g-wait', label: 'Leadership, Q3', status: 'AWAITING_PARTIES', initiatorId: 'u-x',
@@ -127,7 +130,7 @@ describe('the sidebar, as a lead reads it', () => {
     expect(late.querySelector('.gw-rail-bdg-late')).not.toBeNull()
     expect(late.querySelector('.gw-ci-dot-late')).not.toBeNull()
     // In a sentence, from her side (this check-in has no plan, so no "of 12").
-    expect(late.getAttribute('title')).toMatch(/^Supplier review\. Your session 2 is \d+ days past its date\.$/)
+    expect(late.getAttribute('title')).toMatch(/^Supplier review\. Your check-in 2 is \d+ days past its date\.$/)
     expect(late).toHaveAccessibleName(late.getAttribute('title')!)
   })
 

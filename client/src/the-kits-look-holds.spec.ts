@@ -106,10 +106,9 @@ describe('a button is the kit button', () => {
    * launcher on the page that pictures a customer's site.
    */
   const ALLOWED: Record<string, number> = {
-    'pages/admin/AdminPage.tsx': 6, // on/off switches (6 since the Release 1B staff switch went, batch 1, 4 November 2026)
-    'pages/join/AnswerFirstPage.tsx': 1, // the round icon send beside the answer box
+    'pages/admin/AdminPage.tsx': 5, // on/off switches (5 since Batch S, 20 November 2026; 6 before)
     'pages/ops/TheAssistantAsACustomerSeesIt.tsx': 1, // the launcher on the pictured customer site
-    'components/gw/SharedReportForAParty.tsx': 1, // the board's own dark card, a way in rather than a button (the-board-reads-on-a-dark-ground.ts)
+    /* Gone since Batch S, so off the list: AnswerFirstPage.tsx's round send and SharedReportForAParty.tsx's dark card now use the kit. */
   }
   const openingTags = (s: string, name: string): string[] => {
     const out: string[] = []
@@ -153,15 +152,17 @@ describe('no drop shadow except on a pop-up', () => {
       return p === 'none' || p === '' || /^var\(--gw-hairline\)$/.test(p) || /^inset\b/.test(p) || /^0 0 0 [\d.]+px\b/.test(p)
     })
   /** Where a pop-up shadow is allowed: the four named tokens, used only on something above the page. */
-  const POP = /^var\(--gw-shadow-(menu|modal|toast|sheet)\)$/
+  /* --ds-shadow-panel is the design system's one panel shadow (styles/tokens.css, 23 November 2026), on the Ask drawer that opens over the page. */
+  const POP = /^var\(--gw-shadow-(menu|modal|toast|sheet)\)$|^var\(--ds-shadow-panel\)$/
   const POP_PLACES: Record<string, number> = {
     'index.css': 2, // the rail's menu, Jump to
     'components/gw/ui/gw-ui.css': 5, // the toast, the boards menu, a check-in's menu, the save card, a small menu
-    'components/gw/AppShell.tsx': 2, // the feedback window, the Ask sheet
+    'components/gw/AppShell.tsx': 1, // the feedback window (the Ask sheet is the drawer in blocks.css since the design system)
     'components/gw/HelpModal.tsx': 1,
     'styles/product.css': 1, // the + menu above the composer
     'pages/admin/AdminDashboardPage.tsx': 1, // the confirm window
     'pages/ops/TheAssistantAsACustomerSeesIt.tsx': 1, // the assistant's panel, open over the page
+    'components/gw/ui/blocks.css': 1, // the Ask drawer, open over the page (.ds-chat-drawer)
   }
 
   it('every shadow in the product is harmless or a named pop-up shadow, and pop-up shadows are only on pop-ups', () => {
@@ -178,7 +179,7 @@ describe('no drop shadow except on a pop-up', () => {
         }
       }
       for (const v of values) {
-        if (/^var\(--gw-shadow-/.test(v)) {
+        if (/^var\(--gw-shadow-|^var\(--ds-shadow-/.test(v)) {
           if (!POP.test(v)) drop.push(`${rel(f)}: ${v}`)
           else pop[rel(f)] = (pop[rel(f)] ?? 0) + 1
         } else if (!harmless(v) && !/\$\{/.test(v)) drop.push(`${rel(f)}: ${v}`)

@@ -174,11 +174,13 @@ describe('a name, the topic in plain words, never the lead\'s words (U.6 review)
    * test pins (the lead's pick first, then the settled situation) now lives inside
    * `theDefaultGroundName` itself, checked separately below.
    */
+  /* ONE SITE NOW (Halden quarter test, R61): the draft kept after the email sends `buildCommitPayload` itself, so its own copy of
+     this line, which had drifted and dropped the kind of work, is gone. */
   it('is handed the lead\'s pick first, then the settled situation, and never her words', async () => {
     const { readFileSync } = await import('fs')
     const { join } = await import('path')
     const src = readFileSync(join(__dirname, 'EntryChatPage.tsx'), 'utf8')
-    expect(src.match(/groundLabel: isAnchorDraft\(\)\s*\n\s*\? anchorGroundLabel\s*\n(?:\s*\/\*.*\*\/\s*\n)?\s*: \(groundName\.trim\(\) \|\| theDefaultGroundName\(\)\),/g)).toHaveLength(2)
+    expect(src.match(/groundLabel: isAnchorDraft\(\)\s*\n\s*\? anchorGroundLabel\s*\n(?:\s*\/\*.*\*\/\s*\n)?\s*: \(groundName\.trim\(\) \|\| theDefaultGroundName\(\)\),/g)).toHaveLength(1)
     /* Changed 22 November 2026: the people added under "Who's in it" now name a new hire's check-in too, read on the line before. */
     expect(src).toMatch(/function theDefaultGroundName\(\): string \{[\s\S]{0,600}?return effectiveFallbackGroundName\(\s*\n\s*theSituationTheLeadPicked\(\) \?\? onboardingSelections\.classifiedScenario,/)
     expect(src).not.toMatch(/fallbackGroundName\([^)]*onboardingSelections\.initial/)
@@ -228,8 +230,9 @@ describe('a name, the topic in plain words, never the lead\'s words (U.6 review)
    */
   it('names an ordinary check-in from what it is about, never after the lead', async () => {
     const { effectiveFallbackGroundName } = await import('./EntryChatPage')
-    expect(effectiveFallbackGroundName('NEW_PROJECT', [], 'A new project is starting.', undefined)).toBe('Project updates')
-    expect(effectiveFallbackGroundName('PULSE_CHECK', [], 'I want updates from my sales team on deals.', undefined)).toBe('Sales updates')
+    /* Changed 2 December 2026 (Msingi round 3, M10): what it is about is named by the setup reading, in the lead's words; here only the
+       situation's label is left, never a word list's "Project updates" or "Sales updates". */
+    expect(effectiveFallbackGroundName('NEW_PROJECT', [], 'A new project is starting.', undefined)).toBe('Get a new project off to a good start')
     expect(effectiveFallbackGroundName('PIP', ['Daniel'], 'Daniel is not delivering.', undefined)).toBe('Help someone get back on track')
     expect(effectiveFallbackGroundName('PIP', ['Daniel'], 'Daniel is not delivering.', undefined)).not.toMatch(/['’]s check-in/)
     /* The new hire's own rule stays: the check-in is about the new hire. */

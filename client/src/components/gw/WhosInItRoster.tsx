@@ -5,7 +5,7 @@ import { TheTeamBox, aLineFor, type APersonOnALine } from '@/components/gw/TheTe
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { ThisAddsASeat, useTheNextSeat } from '@/components/gw/this-adds-a-seat'
 import { useState } from 'react'
-import { PeopleTable, PersonRow, Tag, Button, TextField, Stack, type TagTone } from '@/components/gw/ui'
+import { PeopleTable, PersonRow, Tag, Button, Stack, type TagTone } from '@/components/gw/ui'
 import { groundsApi } from '@/api/grounds'
 import { aPersonsSentenceForAServerError } from '@/lib/a-persons-sentence-for-a-server-error'
 import { ShareSection } from '@/pages/grounds/ShareSection'
@@ -14,6 +14,7 @@ import { atTheStart, firstNameOrLabel, nameWithoutGuessing } from '@/lib/utils'
 import { initialsOf } from '@/pages/org/people-here'
 import { waitsForItsStart } from '@/lib/the-leads-note'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
+import { PhoneBox } from '@/components/gw/PhoneNumberField'
 
 /**
  * "WHO'S IN IT" (docs/prototype/screens/A4-people-roles-and-access/check-in-people-and-setup.txt).
@@ -441,7 +442,7 @@ export function AddPeopleForm({ isOrgAdmin, colleagues, participants, seats, sea
     return left
   }
 
-  /* A colleague picked from the names suggested as the lead types: on the check-in in one press, by id, as "Add everyone" adds them (the page says what happened). */
+  /* A colleague picked from the names suggested as the lead types: on the check-in in one press, by id, as "Add these people" adds them (the page says what happened). */
   async function onPick(person: { id: string; name: string }) {
     if (!groundId) return
     setAdding(true)
@@ -535,7 +536,7 @@ function TheirWhatsAppNumbersOpen({ groundId, people }: { groundId: string; peop
           </p>
           {editing === r.id ? (
             <Stack gap={6}>
-              <TextField aria-label={`WhatsApp number for ${r.name}`} placeholder="0712 345 678" value={phone} onChange={(e: any) => setPhone(e.target.value)} />
+              <PhoneBox aria-label={`WhatsApp number for ${r.name}`} placeholder="0712 345 678" value={phone} onChange={(e) => setPhone(e.target.value)} />
               <Button size="small" kind="secondary" disabled={saving || !phone.trim()} onClick={() => save(r.id, phone)}>{saving ? 'Saving…' : 'Keep the number'}</Button>
               <Button size="small" kind="quiet" onClick={() => { setEditing(null); setPhone('') }}>Cancel</Button>
             </Stack>

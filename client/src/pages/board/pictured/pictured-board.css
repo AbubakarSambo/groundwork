@@ -172,7 +172,7 @@
   .wrap:has(.pb, .pb-grid) .gwui-cih .gw-pt-row { flex-wrap: wrap; align-items: flex-end; }
   .wrap:has(.pb, .pb-grid) .gwui-cih .gw-pt-sub { font-size: 16px; display: block; overflow: visible; -webkit-line-clamp: unset; }
   .pb-head { gap: 24px; }
-  .pb-answer { font-size: 24px; }
+  .pb-answer { font-size: var(--ds-text-card); line-height: var(--ds-lh-card); }
   .pb-grid { overflow-x: visible; }
   .pb-grid table, .pb-grid tbody, .pb-grid tr, .pb-grid td { display: block; width: auto; }
   .pb-grid thead { display: none; }

@@ -26,7 +26,8 @@ function everyFile(dir: string, out: string[] = []): string[] {
 
 /* Everything `:root` and its friends declare. The source of truth, not a list kept here. */
 function tokensDefined(): Set<string> {
-  const css = readFileSync(join(SRC, 'index.css'), 'utf8')
+  /* index.css, and the kit's own :root in gw-ui.css, where the four spacing tokens are declared (Batch S, docs/spacing-audit-15-nov.md). */
+  const css = ['index.css', 'components/gw/ui/gw-ui.css'].map(f => readFileSync(join(SRC, f), 'utf8')).join('\n')
   return new Set((css.match(/--gw-[a-z0-9-]+(?=\s*:)/gi) ?? []).map(s => s.trim()))
 }
 

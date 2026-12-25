@@ -88,12 +88,23 @@ export function loadEntryHandover(): any | null {
  * order, and the server's copy is the one Today and Check-ins read.
  */
 let theServerCopy: Promise<unknown> = Promise.resolve()
+/**
+ * HOW MANY TIMES THIS PAGE HAS KEPT THE SETUP (Halden quarter test, round 1: the web setup's first typed answer was sometimes not
+ * taken). The server's copy is asked for when the page opens. A lead who typed her first answer before it came back had it kept
+ * here, and then the server's older answer was written over it and opened in its place, so what she typed was gone. A copy kept on
+ * this device after the server was asked is newer than anything the server could answer, so the server's answer is then not used.
+ */
+let timesKept = 0
+export function howManyTimesTheSetupWasKept(): number {
+  return timesKept
+}
 
 function signedIn(): boolean {
   try { return !!useAuthStore.getState?.()?.isAuthenticated } catch { return false }
 }
 
 export function keepTheSetup(record: Record<string, unknown>) {
+  timesKept += 1
   try { localStorage.setItem(SESSION_KEY, JSON.stringify(record)) } catch { /* the server copy still keeps it */ }
   if (!signedIn()) return
   theServerCopy = theServerCopy.then(() => entryApi.keepUnfinished(record)).catch(() => undefined)
@@ -135,8 +146,11 @@ export function useAnUnfinishedSetup(): { theirWords: string | null } | null {
     enabled: isSignedIn,
     refetchOnWindowFocus: false,
     queryFn: async () => {
+      const keptBefore = timesKept
       try {
         const setup = await entryApi.unfinished()
+        /* Something was kept here while the server was asked: this device's copy is the newer one and stands. */
+        if (timesKept !== keptBefore) { try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
         if (setup) { try { localStorage.setItem(SESSION_KEY, JSON.stringify(setup)) } catch { /* */ } }
         return setup ?? null
       } catch {

@@ -11,6 +11,9 @@ import NIGHT from '../__fixtures__/night-run-2-boards.json'
 import TEAM from './__fixtures__/your-team-served.json'
 import MATTER from './__fixtures__/matter-served.json'
 import './pictured-board.css'
+import { aSpecsToday, todaysShareOfABoard } from '@/test/todays-share-of-a-board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 vi.mock('@/api/reports', () => ({ reportsApi: { sharing: vi.fn(async () => null), release: vi.fn(), hold: vi.fn() } }))
 vi.mock('@/api/check-in-links', () => ({ checkInLinksApi: { get: vi.fn(async () => ({})) } }))
@@ -40,9 +43,12 @@ describe('The team today: who is delivering (S3)', () => {
 describe('What needs you: the lead’s own items (S2, S4, S11)', () => {
   it('Grace reads the people not yet told their target, a target nobody owns, and her own open promise, with no team-size condition', () => {
     const b = { ...grace, leadActions: [...grace.leadActions, { id: 'own-c1', says: 'In check-in 2, you said “I will do that now.” It has been open for 4 check-ins.', because: null, action: { label: 'Open your check-in' } }] }
+    aSpecsToday.share = todaysShareOfABoard(b, 'g')
     wrap(<WhatNeedsYou b={b} renderActions={(a: any) => <span>{a?.label}</span>} groundId="g" deals={null} sessionRows={[]} />)
     expect(text()).toContain('people have not been told their target')
-    expect(text()).toContain("One target has nobody's name on it, so everybody on this check-in can see it.")
+    /* Said plainly, by its number, with what to do and no note about who can see it (R7-4, reviewer finding 3). */
+    expect(text()).toMatch(/Nobody's name is on the targets? of [\d,]+(?: and [\d,]+)?\. ?Say whose (?:it is|each one is)\./)
+    expect(text()).not.toMatch(/can see it|everybody on this check-in/)
     expect(text()).toContain('In check-in 2, you said “I will do that now.” It has been open for 4 check-ins.')
   })
 })
@@ -106,7 +112,10 @@ describe('The matter board (M4, M5)', () => {
     const m = { ...(MATTER as any).matter.wanjiru, decide: { heading: 'What you need to decide', rows: [{ question: 'Brian is waiting on you for guidance on the double-billing claim.', why: 'They cannot move until it comes.', action: { label: 'Reply in your check-in' } }], empty: null } }
     /* A board with a piece of work on it (an empty board draws no outcomes and no 'Record the decision', 15 November 2026). */
     const b = { workRecords: [{ section: 'Work plan', rows: [{ id: 'w1' }] }], whereThisIsHeading: { heading: 'Where this is heading', outcomes: [], outcomesSays: 'No outcome is clear yet.', signals: [], signalsSays: 'No signal yet.', whatWouldSettleIt: [], whatWouldSettleItSays: 'Nothing on record yet.', whoDecides: 'You decide.' } }
-    wrap(<TheMatterBoard board={m} b={b} renderActions={(a: any) => <button>{a.label}</button>} onRecordTheDecision={() => undefined} />)
+    /* What she needs to decide is Today's share for the check-in (R7-4, reviewer finding 7), built by the server's own code from its decision. */
+    const share = todaysShareOfABoard({ decisions: [{ question: m.decide.rows[0].question, why: m.decide.rows[0].why, action: m.decide.rows[0].action }] }, 'g')
+    wrap(<TheMatterBoard board={m} b={b} share={share} renderActions={(a: any) => <button>{a.label}</button>} onRecordTheDecision={() => undefined} />)
+    expect(screen.getByText('Brian is waiting on you for guidance on the double-billing claim.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reply in your check-in' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Where this is heading' })).toBeTruthy()
   })

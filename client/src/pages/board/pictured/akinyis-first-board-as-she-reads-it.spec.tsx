@@ -39,7 +39,7 @@ const text = (node: React.ReactNode) => {
   const { container } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
   return (container.textContent ?? '').replace(/\s+/g, ' ')
 }
-const props = { groundId: 'g-deals', sessionRows: [], renderActions: () => null, overTime: null, recommendations: [], onAnswerRecommendation: () => undefined, recommendationBusy: false, onRecordTheDecision: () => undefined, navigate: () => undefined }
+const props = { runsIt: true, groundId: 'g-deals', sessionRows: [], renderActions: () => null, overTime: null, recommendations: [], onAnswerRecommendation: () => undefined, recommendationBusy: false, onRecordTheDecision: () => undefined, navigate: () => undefined }
 
 describe('Akinyi’s first board, the first screen', () => {
   for (const [name, node] of [

@@ -50,8 +50,10 @@ describe('a control is offered only to whoever can use it', () => {
      */
     const api = (f: string) =>
       readFileSync(join(__dirname, '../../api/src/modules/auth/', f), 'utf8')
-    expect(api('one-shape-for-a-person.spec.ts')).toContain('mayOpenCheckIns: mayOpen(')
-    expect(api('who-you-are-is-one-shape.spec.ts')).toContain('mayOpenCheckIns: mayOpen(')
+    /* UPDATED (release test bug 95, 22 November 2026): the rule is asked once and its yes or no and its reason are both read from
+       that one answer, so the field is `mayOpenACheckIn.may`. Still computed in the one shape, which is what this checks. */
+    expect(api('one-shape-for-a-person.spec.ts')).toContain('mayOpenCheckIns: mayOpenACheckIn.may')
+    expect(api('who-you-are-is-one-shape.case.spec.ts')).toContain('mayOpenCheckIns: mayOpenACheckIn.may')
     /* And the client still reads it the deliberate way. */
     expect(APP).toContain('user?.mayOpenCheckIns !== false')
   })

@@ -85,10 +85,12 @@ describe('the lead reading Kevin’s My work', () => {
   it('draws no one’s own report: it is Kevin’s alone', async () => {
     ;(groundsApi.myWork as any).mockResolvedValue({
       ...SERVED_TO_THE_LEAD, view: 'lead',
-      reports: { heading: 'Kevin’s reports', items: [], emptySays: 'No reports yet.', private: 'Each person’s own report is theirs alone.' },
+      reports: { heading: 'Kevin’s reports', items: [], emptySays: 'No reports yet.', private: true },
     })
     renderMyWork()
-    await screen.findByText('Each person’s own report is theirs alone.')
+    /* Changed 6 December (second review of round 8): Kevin's own reports are not drawn for the lead at all, and no note says why. */
+    await screen.findByText('Your check-ins')
+    expect(screen.queryByText('Kevin’s reports')).toBeNull()
     expect(screen.queryByTestId('own-report')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Your report' })).toBeNull()
   })

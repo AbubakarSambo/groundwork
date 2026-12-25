@@ -4,6 +4,7 @@ import { Choices, FieldLabel, Panel, Select, SetupBlock, SetupBlocks, Stack, Tex
 import { ordinal } from '@/components/gw/AnchorDayPicker'
 import { whenTheCheckInsLand, type Cadence } from '@/components/gw/when-the-check-ins-land'
 import { cadenceLabel } from '@/lib/cadence'
+import { theOrganisationsToday } from '@/lib/a-date-reads-the-same-everywhere'
 import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import type { ThePeopleStepRules } from '@/api/anchorShapes'
 
@@ -193,7 +194,7 @@ export function whenTheyOpen(a: { cadence: Cadence; anchorDay: number | null; st
   /* Setup page review, 13 October: the prototype's own word, "check-ins", not "sessions". */
   const sessionsInAll = `${inRange.length} check-in${inRange.length === 1 ? '' : 's'} in all`
   if (inRange.length <= 5) return `Check-ins open on ${list}, ${sessionsInAll}.`
-  return `Check-ins open on ${words.join(', ')} and on from there, until ${end.getDate()} ${MONTHS[end.getMonth()]}${end.getFullYear() !== (startsAt ?? a.today ?? new Date()).getFullYear() ? ` ${end.getFullYear()}` : ''}, ${sessionsInAll}.`
+  return `Check-ins open on ${words.join(', ')} and on from there, until ${end.getDate()} ${MONTHS[end.getMonth()]}${end.getFullYear() !== (startsAt ?? a.today ?? theOrganisationsToday()).getFullYear() ? ` ${end.getFullYear()}` : ''}, ${sessionsInAll}.`
 }
 
 /*
@@ -223,7 +224,7 @@ const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0]
  */
 export function thePlanInTheHeader(a: { planned: number; cadence: Cadence; runsUntilEnded: boolean; anchorDay: number | null; workingDays: number[]; startsOn: string; today?: Date }): string {
   if (a.runsUntilEnded && a.cadence !== 'ONE_TIME') {
-    const today = a.today ?? new Date()
+    const today = a.today ?? theOrganisationsToday()
     const startsOn = a.startsOn || iso(today)
     const rhythm = theRhythmInFull({ cadence: a.cadence, cadenceAnchorDay: a.anchorDay, workingDays: a.workingDays, startsAt: startsOn }, { untilEnded: true, stop: false })
     if (rhythm) return rhythm
@@ -267,7 +268,7 @@ export function TheSetup(p: {
   peopleNote?: string
   today?: Date
 }) {
-  const today = p.today ?? new Date()
+  const today = p.today ?? theOrganisationsToday()
   const tomorrow = tomorrowOf(today)
   const [pickingADate, setPickingADate] = useState(!!p.startsOn && p.startsOn !== tomorrow)
   const startMode = !p.startsOn ? 'now' : p.startsOn === tomorrow && !pickingADate ? 'tomorrow' : 'date'

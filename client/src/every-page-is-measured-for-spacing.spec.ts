@@ -21,6 +21,7 @@ const NOT_MEASURED_PREFIXES: Record<string, string> = {
   '/release-4-preview': 'a developer preview, only in a development build',
   '/scenario-boards': 'a developer preview, only in a development build',
   '/dev': 'a developer preview, only in a development build',
+  '/design': 'the design system\'s living reference, only in a development build',
 }
 const NOT_MEASURED_EXACT: Record<string, string> = {
   '/': 'sends the visitor to the page they belong on',

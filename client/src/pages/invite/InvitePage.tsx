@@ -1,5 +1,6 @@
 import { Skeleton } from '@/components/gw/ui/Skeleton'
 import { useEffect, useState } from 'react'
+import { THE_PRIVACY_PAGE } from '@/lib/marketing'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { InvitationExpired } from './InvitationExpired'
@@ -519,7 +520,7 @@ export function InvitePage() {
                     {/* The one sentence, served by the server, so this page never guesses who may read what. */}
                     <p className="gwui-panel-text">{preview.whoCanReadWhatYouSay}</p>
                     {/* Where answers are kept and who processes them is said on the public privacy page. */}
-                    <p className="gwui-panel-text"><a href="https://myground.work/privacy-and-ai" target="_blank" rel="noreferrer">How Groundwork handles your answers</a></p>
+                    <p className="gwui-panel-text"><a href={THE_PRIVACY_PAGE} target="_blank" rel="noreferrer">How Groundwork handles your answers</a></p>
                   </div>
                 )}
                 {/* "Your number" (U.20 ninth round): shown only when the server says WHO would see

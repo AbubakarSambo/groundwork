@@ -51,7 +51,8 @@ describe('a check-in is not named after a database value', () => {
     /* Since 21 November the people named may also be the ones added under "Who's in it" (`named`, before the call); the order of the
        situation is unchanged: the lead's pick first, then the classified situation. */
     expect(chat).toMatch(/function theDefaultGroundName\(\): string \{[\s\S]{0,700}?return effectiveFallbackGroundName\(\s*\n\s*theSituationTheLeadPicked\(\) \?\? onboardingSelections\.classifiedScenario,/)
-    expect(chat).toMatch(/return fallbackGroundName\(situation, where, saidSoFar\)/)
+    /* Changed 2 December 2026 (Msingi round 3, M10): the fallback no longer reads what she said; the setup reading names it from that. */
+    expect(chat).toMatch(/return fallbackGroundName\(situation, where\)/)
     expect(chat).not.toMatch(/fallbackGroundName\([^)]*onboardingSelections\.initial/)
     /* And the raw key is turned into words rather than printed: "NEW_HIRE" is not a name. */
     expect(chat).toMatch(/\.replace\(\/_\/g, ' '\)/)

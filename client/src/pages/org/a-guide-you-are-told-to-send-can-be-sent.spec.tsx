@@ -10,8 +10,8 @@ import { LeadsGuidePage } from './LeadsGuidePage'
  *
  * The page said "Send this link to your team" and offered nothing to send it with, and it was linked
  * from exactly one admin-only screen - so the leads it was written for, who are not admins, could not
- * find it before their first check-in. The instruction now has a control, and the check-in screen a
- * lead actually looks at links to it while nobody has finished a session.
+ * find it before their first check-in. The instruction now has a control. The check-in screen linked to it for a while; since
+ * 2 December 2026 it is sent from People, as the prototype draws it (see the second test).
  */
 const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, '')
 const ADMIN = strip(readFileSync(join(__dirname, '..', 'grounds', 'GroundAdminPage.tsx'), 'utf8'))
@@ -30,32 +30,17 @@ describe('the lead guide', () => {
     expect(await screen.findByRole('button', { name: 'Copied ✓' })).toBeTruthy()
   })
 
-  it('is linked from the check-in screen before the first session, not only from the admin roster', () => {
+  /*
+   * CHANGED 2 DECEMBER 2026 (round 3 whole suite). This pinned a "Read how to run one" link on the lead's Check-in tab while nobody had
+   * finished a session. Hafsah's batch 2, group 5 (items 3b, 42 and 53, landed with the Batch S screens, ef9a3d9de) made the Check-in tab
+   * the conversation alone, and named that link among what went (the-check-in-tab-is-the-conversation.spec.tsx, which replaced
+   * GroundAdminPage.theGuideLinkIsItsOwnLine). The prototype matches: the lead's check-in screens carry no guide link, the guide is sent from
+   * People ("Send your team the guide", people.txt), and its address opens for any lead who is signed in (App.tsx). So this now checks
+   * the screen as it is: People sends it, as a link and as a button, and the Check-in tab does not draw it.
+   */
+  it('is sent from People, as the prototype draws it, and the check-in tab is the conversation alone', () => {
     expect(MEMBERS).toContain("navigate('/org/guide')")
-    /*
-     * HAFSAH, 30 SEPTEMBER: "HOW TO RUN ONE" ONLY GOES TO ANOTHER PAGE, SO IT IS A LINK NOW, NOT A
-     * BUTTON WITH A navigate() CALL STANDING IN FOR ONE - checked here directly, since there is no
-     * `navigate(...)` call left on this control to search for. The People page's own "Send the
-     * guide" (MEMBERS, above) is unchanged: it is a real button there, matching the prototype's own
-     * people.txt.
-     */
-    expect(ADMIN).toContain("to=\"/org/guide\"")
-    /*
-     * The link is for the moment before the first session; after that the page is a reference, not
-     * a briefing. U.10 PICTURE-CHECK ROUND 7, ITEM 3: the header's "pieces side by side" became one
-     * plain-sentence paragraph, and the "How to run one" link now sits inside a fragment after that
-     * sentence rather than directly after the `sessionsDone === 0` gate - the gate itself, and the
-     * `!ended` addition (no guide link once the check-in has finished), are unchanged in spirit.
-     */
-    expect(ADMIN).toMatch(/sessionsDone === 0 && !ended && \(/)
-    /*
-     * UPDATED (group 3, piece 5, the header rebuild): `TextAction` was `kit.tsx`'s own old quiet
-     * link, drawn with inline styles; this control is now a plain `react-router-dom` `Link` with
-     * the shared part's own class for a quiet text link, `.gwui-plain-link` (CLAUDE.md: "a quiet
-     * text link is .gwui-plain-link") - still a real `<Link>` to the same address, which is the
-     * fact this test protects, and no `kit.tsx` import left on this control.
-     */
-    expect(ADMIN).toMatch(/<Link className="gwui-plain-link" to="\/org\/guide"/)
-    expect(ADMIN).not.toMatch(/<TextAction to="\/org\/guide"/)
+    expect(MEMBERS).toMatch(/<Link className="gwui-plain-link" to="\/org\/guide">Send the guide<\/Link>/)
+    expect(ADMIN).not.toContain('/org/guide')
   })
 })

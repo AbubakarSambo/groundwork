@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { policyApi } from '@/api/policy'
-import { askNameFor } from '@/lib/ask-name'
 import { Page, PageTitle, Section, Note, EdgeList, EdgeRow, Panel, Button } from '@/components/gw/ui'
 import { useAuthStore } from '@/stores/auth'
 import { NotFoundPage } from '@/pages/notfound/NotFoundPage'
@@ -62,7 +61,9 @@ export function SetUpFromYourDocumentsPage() {
           {a.waitsOn && <p className="t-small t-red">{a.waitsOn}</p>}
         </Panel>
       ))}
-      <p className="t-small">{s.noDocuments.replace(/Ask .*\.$/, '')}<Link to="/chat" className="gw-link">{org ? askNameFor(org) : 'Ask'}</Link>.</p>
+      {/* The server's own sentence, whole, is the way to the assistant: no name is cut out of it and put back (round 3: once the
+          assistant stopped being "Ask [organisation]", the cut missed and the name was said twice). */}
+      <p className="t-small"><Link to="/chat" className="gw-link">{s.noDocuments}</Link></p>
       <Link to="/policies" className="gw-link t-small gw-start">See the policy board</Link>
     </Page>
   )

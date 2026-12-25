@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { whenTheCheckInsLand, sayTheDate, whatIsSetAndWhatIsNot, theNextDayTheyWork, WEEKDAYS } from './when-the-check-ins-land'
+import { theClosingAsOneSentence } from '../../lib/the-closing-after-your-first-check-in'
 
 // 13 Sep 2026 is a Sunday.
 const sunday = () => new Date(2026, 8, 13)
@@ -47,5 +48,14 @@ describe('the form says what it produces', () => {
     const s = whatIsSetAndWhatIsNot({ name: 'Support response', cadenceChosen: true, startsAt: sunday(), workingDays: WEEKDAYS, peopleAdded: 3 })
     expect(s).toContain('3 people')
     expect(s).toContain('only open on the days you picked')
+  })
+
+  /* Msingi round 5, R5-1: "every Friday" set up on Sunday 1 November starts on Friday 6 November, the team's first Friday, never on the
+     Sunday; and the lead's closing says that day. */
+  it('starts a weekly Friday check-in set up on a Sunday on the first Friday', () => {
+    const dates = whenTheCheckInsLand({ cadence: 'WEEKLY', anchorDay: 5, startsAt: null, workingDays: WEEKDAYS, today: new Date(2026, 10, 1, 9, 4), howMany: 3 })
+    expect(dates.map(sayTheDate)).toEqual(['Friday 6 Nov', 'Friday 13 Nov', 'Friday 20 Nov'])
+    expect(theClosingAsOneSentence({ cadence: 'WEEKLY', cadenceAnchorDay: 5, createdAt: new Date(2026, 10, 1, 9, 4).toISOString(), workingDays: WEEKDAYS }, new Date(2026, 10, 1, 9, 30)))
+      .toBe("That's your first one done. Your team's first check-in opens on Friday 6 November, then every Friday. Change how often")
   })
 })

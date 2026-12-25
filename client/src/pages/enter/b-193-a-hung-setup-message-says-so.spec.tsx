@@ -71,4 +71,32 @@ describe('the set-up chat: a stream that never answers', () => {
     expect(toast.error).not.toHaveBeenCalled()
     expect(await screen.findByDisplayValue('A new hire starting Monday')).toBeTruthy()
   })
+
+  /*
+   * MSINGI ROUND 6 (R6-1): the server was still asking the model again when this screen gave up at 45 seconds. The server now says it is
+   * still working every ten seconds, and the wait counts from the last thing it said.
+   */
+  it('waits while the server says it is still working, and shows the reply when it comes', async () => {
+    onboardStream.mockImplementationOnce((...a: unknown[]) => {
+      const onAlive = a[5] as () => void
+      const onDelta = a[3] as (t: string) => void
+      return new Promise((resolve) => {
+        const tick = setInterval(() => onAlive(), 10_000)
+        setTimeout(() => {
+          clearInterval(tick)
+          onDelta('Who sends you the spend each week?')
+          resolve({ reply: 'Who sends you the spend each week?', extracted: {}, ready: false, needsPeople: false })
+        }, 70_000)
+      })
+    })
+    openStart()
+    const field = await screen.findByLabelText('What do you need updates on, or want to track?')
+    fireEvent.change(field, { target: { value: 'The depots spend each week' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+    await vi.advanceTimersByTimeAsync(71_000)
+
+    expect(screen.queryByText(/conversation could not be reached just now/i)).toBeNull()
+    expect(await screen.findByText('Who sends you the spend each week?')).toBeTruthy()
+  })
 })

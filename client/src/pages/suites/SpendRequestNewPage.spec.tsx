@@ -115,13 +115,13 @@ describe('Ask to spend money', () => {
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
   })
 
-  it('on a 404 with no message, says plainly it could not be sent from here yet, and names Ask by the organisation', async () => {
+  it('on a 404 with no message, says plainly it could not be sent from here yet, and names the assistant', async () => {
     ;(fileARequestApi.spending as any).mockRejectedValue(refusal(404))
     open()
     fireEvent.change(await screen.findByLabelText('Amount'), { target: { value: '4000' } })
     fireEvent.change(screen.getByLabelText('What it is for'), { target: { value: 'the workshop' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await screen.findByText('This request could not be sent from here yet. You can ask for it in Ask Sokoni Fresh instead.')).toBeInTheDocument()
+    expect(await screen.findByText('This request could not be sent from here yet. You can ask your assistant for it instead.')).toBeInTheDocument()
   })
 
   it('on another failure, shows the server’s own message', async () => {
