@@ -7,12 +7,13 @@ import { WritingDots } from '@/components/gw/ui/GroundworkIsWriting'
  * a quiet line, the question alone in its bubble.
  */
 const HOW_LONG = /^This takes [^.]{3,40}\. You can stop any time\.\s*/
-const WHOLE = 'This takes about ten minutes. You can stop any time.'
+/** While it is still being typed out: how long it takes is the server's to say, so this only knows how the line starts. */
+const STARTS = 'This takes '
 
 export function FirstMessage({ text, typing }: { text: string; typing: boolean }) {
   const said = HOW_LONG.exec(text)?.[0]
-  const stillSayingIt = typing && !said && WHOLE.startsWith(text)
-  const line = said?.trim() ?? (stillSayingIt ? WHOLE : null)
+  const stillSayingIt = typing && !said && text.length < 90 && (text.startsWith(STARTS) || STARTS.startsWith(text))
+  const line = said?.trim() ?? (stillSayingIt && text ? text : null)
   const question = stillSayingIt ? '' : said ? text.slice(said.length) : text
   return (
     <>

@@ -158,12 +158,12 @@ function ARequest({ w, board }: { w: SpendWaiting; board: SpendBoard }) {
      wrong capitalisation on "The Mwangi agency" (fault 1) in the first place. */
   const known = whatToKnow(w, board.currency, board.limit)
   return (
-    <OpenRow name={w.name} round show={declining} sub={w.what} side={money(w.amount)}
+    <OpenRow name={w.name} round show={declining || !!problem} sub={w.what} side={money(w.amount)}
       act={w.mayDecide && !declining && (
         <>
           <Button kind="secondary" size="small" onClick={() => decide.mutate('approve')} disabled={decide.isPending} aria-label={`Approve ${w.firstName}’s request`}>Approve</Button>
           <Button kind="quiet" size="small" onClick={() => setDeclining(true)} disabled={decide.isPending} aria-label={`Decline ${w.firstName}’s request`}>Decline</Button>
-          {w.over && <span className="nl-quiet">Over the budget</span>}
+          {w.left != null && w.left < 0 ? <span className="nl-quiet">Over the budget</span> : w.over && <span className="nl-quiet">More than a manager can approve</span>}
         </>
       )}>
       <div>

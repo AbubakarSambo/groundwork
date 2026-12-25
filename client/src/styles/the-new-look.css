@@ -485,7 +485,7 @@ body.nl-answering .gw-sidebar-mobile { display: none !important; }
 
 /* Buttons are small everywhere. What a finger can press is still 44px. */
 :root:root .ds-btn-main, :root:root .btn.pri, :root:root .gw-b-main, :root:root .gw-b-primary, :root:root .ds-btn-second, :root:root .btn.sec, :root:root .gw-b-secondary, :root:root .nl .nl-row-act .ds-btn, :root:root .nl .ds-page-lede .ds-btn, :root:root .btn.sm { min-height: 32px !important; height: auto; padding: 5px 14px; font-size: 13px; line-height: 20px; border-radius: 17px; position: relative; margin-block: 5px; width: auto; }
-:root:root :is(.ds-btn-main, .btn.pri, .gw-b-main, .gw-b-primary, .ds-btn-second, .btn.sec, .gw-b-secondary)::after { content: ''; position: absolute; inset: -5px 0; }
+:root:root :is(.ds-btn-main, .btn.pri, .gw-b-main, .gw-b-primary, .ds-btn-second, .btn.sec, .gw-b-secondary)::after { content: ''; position: absolute; inset: -6px 0; }
 :root:root .ds-btn-square { padding: 0; }
 .nl-board .ds-actions .ds-btn-main { background: var(--ds-act-soft); color: var(--ds-navy); }
 .nl-board .ds-actions .ds-btn-link { font-size: 13px; }
@@ -806,3 +806,46 @@ html.design-pass:root:root .nl-any .gw-proto [data-fr] section.sec { padding-lef
 :root:root .nl-first-act > button.gwui-plain-link { background: none; padding: 0 4px; font-weight: 500; }
 .nl-fold-card { background: var(--ds-surface); border-radius: var(--nl-card); box-shadow: var(--nl-shadow); padding: 0 16px; } .nl-fold-card > summary { list-style: none; cursor: pointer; font: 600 14px/20px var(--nl-head); padding: 14px 0; display: flex; justify-content: space-between; } .nl-fold-card > summary::-webkit-details-marker { display: none; } .nl-fold-card > summary::after { content: ''; width: 7px; height: 7px; border: solid var(--ds-muted); border-width: 1.6px 1.6px 0 0; transform: rotate(45deg); align-self: center; margin-right: 4px; } .nl-fold-card[open] > summary::after { transform: rotate(135deg); } .nl-fold-card[open] { padding-bottom: 14px; }
 @media (max-width: 640px) { .nl-sessions .nl-or-side { order: 5; flex: 1 0 100%; text-align: left; margin: -6px 0 0; padding-left: 58px; } .nl-sessions .nl-or-head { flex-wrap: wrap; } }
+
+/* 25 December: sharing says it is going, and that it is safe to leave. */
+.nl-sharing { display: flex; align-items: flex-start; gap: 11px; margin: 8px 0 0; font: 400 14px/21px var(--ds-font-ui); color: var(--ds-ink); } .nl-sharing b { font-weight: 600; }
+.nl-sharing i { flex: none; width: 17px; height: 17px; margin-top: 2px; border-radius: 50%; border: 2.5px solid #C9DCF0; border-top-color: var(--ds-navy); box-sizing: border-box; animation: nl-turn 1s linear infinite; } @keyframes nl-turn { to { transform: rotate(360deg); } }
+.nl-sharing-failed { color: #A32A20; } @media (prefers-reduced-motion: reduce) { .nl-sharing i { animation: none; } }
+/* What kind of thing a row is, in a word as well as a colour. */
+.nl-reason { display: block; font: 500 12px/17px var(--ds-font-ui); color: var(--ds-muted); }
+/* The places on a plan, when inviting people. */
+.nl-places { background: var(--ds-surface); border-radius: var(--nl-card); box-shadow: var(--nl-shadow); padding: 14px 16px; } .nl-places > p { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 9px; font: 400 14px/20px var(--ds-font-ui); } .nl-places b { font-weight: 600; } .nl-places > p span { color: var(--ds-muted); } .nl-places ol { margin: 0; padding: 0 0 0 18px; }
+/* Two buttons beside a question: under it on a phone, so the question has the whole width. */
+@media (max-width: 640px) {
+  .nl .ds-row:has(> .ds-row-actions > :nth-child(2)), .nl-any .ds-row:has(> .ds-row-actions > :nth-child(2)) { grid-template-columns: minmax(0, 1fr); } .nl .ds-row > .ds-row-actions:has(> :nth-child(2)) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; margin-top: 8px; }
+}
+/* 44 pixels to press, wherever a thumb goes. */
+.nl .ds-chat .ds-chips .ds-chip, .nl-any .gwui-choice, .nl-any .chip { min-height: 44px; }
+.nl-join > * > div { flex-direction: column; align-items: flex-start !important; gap: 2px !important; } .nl-join label { min-height: 44px; display: flex; align-items: center; }
+.nl-any .gwui-invite-actions .gwui-inline-label select { margin-left: 0; }
+/* One fewer, how many, one more: on one line at any width. */
+.nl-count-people { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; flex: none; } .nl-count-people .ds-btn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; font-size: 20px; }
+:root:root:root:root .nl-count-people button.ds-btn.ds-btn { min-width: 44px !important; min-height: 44px !important; padding: 0 !important; border-radius: 50% !important; background: var(--ds-act-soft) !important; justify-content: center; font-size: 20px !important; } .nl-count-people b { min-width: 34px; text-align: center; font: 600 18px/1 var(--nl-head); }
+.nl-places progress { display: block; width: 100%; height: 8px; margin: 0 0 4px; border: 0; border-radius: 5px; overflow: hidden; appearance: none; background: var(--ds-act-soft); accent-color: var(--ds-navy); } .nl-places progress::-webkit-progress-bar { background: var(--ds-act-soft); } .nl-places progress::-webkit-progress-value { background: var(--ds-navy); } .nl-places progress::-moz-progress-bar { background: var(--ds-navy); } .nl-places progress.nl-warn::-webkit-progress-value { background: var(--ds-att); } .nl-places progress.nl-warn::-moz-progress-bar { background: var(--ds-att); }
+
+/* Setting up a check-in by talking: the conversation sits on the page, and what is set so far is one white card that opens. */
+:root:root .gwui-ec-onboarding-talk > .gwui-ec-onboarding-col { background: none; border: 0; border-radius: 0; }
+:root:root .gwui-ec-onboarding-talk .gwui-ec-messages { gap: 12px; }
+:root:root .gwui-ec-panel-line { margin: 4px 0 0; background: #fff; border: 0; border-radius: 14px; box-shadow: 0 1px 4px rgba(78, 66, 54, .08); }
+:root:root .gwui-ec-panel-line > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 0; padding: 0 16px; background: none; border: 0; border-radius: 0; font: 600 14px/20px var(--nl-head); color: var(--ds-ink); cursor: pointer; }
+:root:root .gwui-ec-panel-line > summary::after { content: ''; flex: none; width: 8px; height: 8px; border: solid var(--ds-act); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); }
+:root:root .gwui-ec-panel-line[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+:root:root .gwui-ec-panel-line aside > * { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 16px 16px !important; margin: 0 !important; }
+:root:root .gwui-ec-panel-line .gwui-ready { background: #fff; }
+:root:root .gwui-setrow-label { font: 600 13px/19px var(--nl-head); }
+:root:root .gwui-setrow-value { font-size: 14px; line-height: 20px; }
+@media (max-width: 700px) {
+  :root:root .gwui-ec-onboarding-talk { padding: 0 16px 8px; }
+  :root:root .gwui-ec-onboarding-talk .gwui-ec-messages { padding: 16px 0; }
+  :root:root .gwui-ec-onboarding-talk .gwui-ec-composer-inner { padding: 4px 0 8px; }
+  :root:root .gwui-ec-onboarding-talk .gwui-ec-doc-panel { margin: 0 0 12px; }
+}
+/* One look for every conversation: your words in the pale blue, Groundwork's in white, as on Chat. */
+:root:root .bub.me, :root:root .ds-bub-me { background: var(--ds-act-soft); color: var(--ds-ink); }
+:root:root .bub.them, :root:root .ds-bub-them { background: #fff; color: var(--ds-ink); box-shadow: 0 1px 4px rgba(78, 66, 54, .08); }
+.gwui-door button[style] { position: relative; } .gwui-door button[style]::after { content: ""; position: absolute; inset: -4px 0; }

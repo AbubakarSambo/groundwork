@@ -113,7 +113,7 @@ describe('a visitor who is not signed in', () => {
     /* Each plan with a price says it, so nobody wonders whether WhatsApp is extra on theirs. */
     expect(text().match(/\d seats and WhatsApp included/g)).toHaveLength(m.pricing.plans.filter((p: any) => p.amountCents != null).length)
     expect(text()).toContain('Every person on your team counts as a seat. Each plan includes a number of seats; add more any time for $10 a month each.')
-    expect(text()).toContain('Your team can check in on WhatsApp instead of this app. It’s part of every plan and of your free month.')
+    expect(text()).toContain('Your team can check in on WhatsApp instead of this app. It’s part of every plan and of the free month.')
     expect(text()).not.toMatch(/per person who uses it|\$4 a person/)
   })
 })

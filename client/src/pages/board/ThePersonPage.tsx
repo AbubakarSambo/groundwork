@@ -204,7 +204,7 @@ export function ThePersonPage() {
         </Panel>
       </Section>
 
-      <Section heading={`Your notes on ${first}`} action={<Tag tone="plain">Only you see these</Tag>}>
+      <Section heading={`Your notes on ${first}`} action={<Tag tone="plain">You and your admins can read these</Tag>}>
         <Panel>
           {notes.length
             ? notes.map((n) => <p className="pb-read" key={n.id}>{`“${n.text}”`}</p>)

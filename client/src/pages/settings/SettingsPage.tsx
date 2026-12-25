@@ -1,3 +1,4 @@
+import { billingApi, isWhatsAppBillingAdmin } from '@/api/billing'
 import { useTheDesignPass } from '@/lib/the-design-pass'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { TheWordForABill } from '@/components/gw/TheWordForABill'
@@ -134,6 +135,9 @@ export function SettingsPage() {
   const whatsappOn = useWhatsAppIsOn()
   const navigate = useNavigate()
   const user = useAuthStore(s => s.user)
+  /* When the month's WhatsApp messages are used up, a lead or a member reads it here in the server's own sentence. An admin reads it on Plan and billing. */
+  const { data: whatsappBilling } = useQuery({ queryKey: ['billing-whatsapp', 'settings'], queryFn: billingApi.getWhatsApp, enabled: whatsappOn && !!user && user.role !== 'ADMIN', retry: false })
+  const whatsAppOffSays = whatsappBilling && !isWhatsAppBillingAdmin(whatsappBilling) ? whatsappBilling.says : null
   const updateUser = useAuthStore(s => s.updateUser)
   /*
    * THE NUMBER AS IT IS NOW, NOT AS IT WAS AT SIGN-IN (reviewer, 14 October). An admin added Kevin's number on People after he
@@ -365,7 +369,7 @@ export function SettingsPage() {
               value={!editingPhone ? (
                 <span>
                   {user?.phoneNumber || 'Not set'}
-                  {whatsappOn && <span className="gwui-field-help">You can check in by replying on WhatsApp.</span>}
+                  {whatsappOn && <span className="gwui-field-help">{whatsAppOffSays ?? 'You can check in by replying on WhatsApp.'}</span>}
                   {/*
                    * "CONNECT WHATSAPP" (decision 106, 5 October, night): an optional convenience,
                    * never something a person must do to get their check-ins. Groundwork already

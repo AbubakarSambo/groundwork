@@ -96,7 +96,7 @@ export function EveryTicketAndWhatShowsIt({ section, kindOfWork, groundId, me, m
   if (!t || !rows.length) return null
   return (
     <Section heading={t.heading}>
-      <TheWorkList section={{ ...section, rows }} today={isoDay(theServersNow())} me={me} mineFirst={mineFirst} groundId={groundId} one={t.one} many={t.many} wants={t.card} />
+      <TheWorkList section={{ ...section, rows: rows.map((r: Any) => ({ ...r, stage: String(r.stage ?? '').trim() || String(r.fields?.['Where it stands'] ?? '').trim() || null })) }} today={isoDay(theServersNow())} me={me} mineFirst={mineFirst} groundId={groundId} one={t.one} many={t.many} wants={t.card} />
     </Section>
   )
 }

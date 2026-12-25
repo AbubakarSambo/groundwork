@@ -50,7 +50,7 @@ describe('whether WhatsApp is mentioned', () => {
      */
     expect(settings).not.toMatch(/whatsappOn && \(?\s*<FieldRow\s*\n\s*label="Phone number"/)
     expect(settings).toMatch(/<FieldRow\s*\n\s*label="Phone number"/)
-    expect(settings).toMatch(/\{whatsappOn && <span className="gwui-field-help">You can check in by replying on WhatsApp\./)
+    expect(settings).toMatch(/\{whatsappOn && <span className="gwui-field-help">\{whatsAppOffSays \?\? 'You can check in by replying on WhatsApp\./)
     /* The number sits behind the same "Change" every other field on the person's page uses (design-audit.md item 9). */
     expect(people).not.toMatch(/whatsappOn && \(?\s*<EditableField\s*\n\s*label="Phone number"/)
     expect(people).toMatch(/<EditableField\s*\n\s*label="Phone number"/)

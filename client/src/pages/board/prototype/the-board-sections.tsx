@@ -129,7 +129,7 @@ export function TheTeamToday({ b, groundId, lead, records = [], today }: { b: An
         const tag = aTagForTheWork(String(reasonOf.get(r.participantId) ?? ''), records.filter((d) => d.ownerParticipantId === r.participantId), today, r.workTag)
         return {
           id: r.participantId, name: calledOn(b)(r.participantId, r.who), to: theirPage(groundId, r.participantId), line: r.line, inToday: r.checkedInToday ?? null, lastIn: r.lastIn ?? null,
-          tag, squares: lastTen(b, r.participantId).map((x) => x === 'done'), about: [keepsOf(r.participantId), r.thisWeek].filter(Boolean) as string[],
+          tag, squares: lastTen(b, r.participantId).filter((x) => x !== 'up').map((x) => x === 'done'), about: [keepsOf(r.participantId), r.thisWeek].filter(Boolean) as string[],
           nudge: lead && r.nudge ? <TheNudgeButton groundId={groundId} nudge={r.nudge} /> : null,
         }
       })} />
@@ -229,7 +229,7 @@ export function WhoCheckedIn({ b, sortBy, foot }: { b: Any; sortBy?: (pid: strin
         onPanel={false}
         limit={50}
         columns={[{ key: 'who', header: 'Who', rowHeader: true, width: '20%' }, { key: 'squares', header: 'The last 10 check-ins' }]}
-        rows={sorted.map((r) => ({ who: calledOn(b)(r.participantId, r.name || saidAs.get(r.participantId)), squares: <TenSquares squares={lastTen(b, r.participantId)} /> }))}
+        rows={sorted.map((r) => ({ who: calledOn(b)(r.participantId, r.name || saidAs.get(r.participantId)), squares: <TenSquares squares={lastTen(b, r.participantId).filter((x) => x !== 'up')} /> }))}
       />
     </Section>
   )

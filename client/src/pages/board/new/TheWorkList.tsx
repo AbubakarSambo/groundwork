@@ -20,6 +20,9 @@ const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 const nameAndNumber = (n: string): [string, string | null] => { const m = /^(#\S+?),\s*(.+)$/.exec(n); return m ? [cap(m[2]), m[1]] : [cap(n), null] }
 const Chev = () => <svg className="nl-chev" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
 const QUIET_AFTER = 7, YOURS = ' yours'
+/** Somebody said it is won, and nothing on record shows it: no payment, no signed order, no document. It is never drawn as finished. */
+const onlySaidWon = (r: Any) => r.group === 'said-won' || (r.group !== 'won' && /^(won|paid|closed)$/i.test(String(r.stage ?? '')) && r.mark !== 'proven' && !r.paymentRecord && !r.signedOrder)
+const whoSaysWon = (r: Any) => `${firstName(r.owner ?? r.saidBy) || 'Somebody'} says it’s won. No proof yet.`
 
 /**
  * THE WORK, THE WAY A CRM SHOWS IT: every deal, ticket, task or incident is one line with its stage, who has it, how long since anybody spoke
@@ -70,7 +73,10 @@ export function TheWorkList({ section, today, me, groundId, one, many, more, wan
         <div className="nl-crm-list" role="list" aria-label={cap(many)}>
           {shown.map((r) => {
             const at = r.stage ? stages.indexOf(r.stage) : -1
-            const quiet = r.lastSaidOn ? daysBetween(String(r.lastSaidOn), today) : null
+            /* Where the server says since when the customer has not answered, the days are counted from that. Otherwise they are days since the team last said anything, and say so. */
+            const noReply = r.notAnsweringSince ? daysBetween(String(r.notAnsweringSince).slice(0, 10), today) : null
+            const quiet = noReply ?? (r.lastSaidOn ? daysBetween(String(r.lastSaidOn), today) : null)
+            const saidOnly = onlySaidWon(r)
             const done = keyOf(r) === 'won'
             const next = r.nextStep ?? r.next ?? r.fields?.['Next step'] ?? null
             const isOpen = open?.id === r.id
@@ -80,12 +86,12 @@ export function TheWorkList({ section, today, me, groundId, one, many, more, wan
                   <span className="nl-tile" aria-hidden>{nameAndNumber(r.name)[0].replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w: string) => w[0]?.toUpperCase()).join('')}</span>
                   <span className="nl-deal-main">
                     <span className="nl-deal-top"><b>{nameAndNumber(r.name)[0]}</b>{(r.valueLine ?? r.value) && <span className="nl-amount">{r.valueLine ?? r.value}</span>}</span>
-                    <span className="nl-deal-next">{done ? (r.paymentRecord ? 'Paid' : r.signedOrder ? 'Signed order' : 'Won') : next ?? (at >= 0 && at === stages.length - 1 && !byGroup ? 'Finished' : 'No next step yet')}</span>
+                    <span className="nl-deal-next">{done ? (r.paymentRecord ? 'Paid' : r.signedOrder ? 'Signed order' : 'Won') : saidOnly ? whoSaysWon(r) : next ?? (at >= 0 && at === stages.length - 1 && !byGroup ? 'Finished' : 'No next step yet')}</span>
                     <span className="nl-deal-foot">
                       {/* How far along it is: one piece for each stage, filled up to the one it is at. */}
-                      {at >= 0 && <span className="nl-along" role="img" aria-label={`${r.stage}, step ${at + 1} of ${stages.length}`}>{stages.map((s, i) => <i key={s} className={i <= at ? 'on' : ''} />)}</span>}
-                      <span>{[nameAndNumber(r.name)[1], byGroup ? null : r.stage, r.owner ? (me && r.ownerParticipantId === me ? 'You' : firstName(r.owner)) : 'Nobody has it'].filter(Boolean).join(', ')}</span>
-                      {quiet != null && !done && <span className={quiet > QUIET_AFTER ? 'nl-quiet' : ''}>{quiet > QUIET_AFTER ? `Quiet for ${quiet} days` : `${one === 'deal' || one === 'sale' ? 'Spoke' : 'Updated'} ${howLongAgo(today, String(r.lastSaidOn))}`}</span>}
+                      {at >= 0 && <span className="nl-along" role="img" aria-label={saidOnly ? whoSaysWon(r) : `${r.stage}, step ${at + 1} of ${stages.length}`}>{stages.map((s, i) => <i key={s} className={(saidOnly ? i < at : i <= at) ? 'on' : ''} />)}</span>}
+                      <span>{[nameAndNumber(r.name)[1], byGroup ? null : saidOnly ? null : r.stage, r.owner ? (me && r.ownerParticipantId === me ? 'You' : firstName(r.owner)) : 'Nobody has it'].filter(Boolean).join(', ')}</span>
+                      {quiet != null && !done && <span className={quiet > QUIET_AFTER ? 'nl-quiet' : ''}>{noReply != null && noReply > 0 ? `No reply for ${noReply} ${noReply === 1 ? 'day' : 'days'}` : quiet > QUIET_AFTER ? `No update for ${quiet} days` : `${one === 'deal' || one === 'sale' ? 'Spoke' : 'Updated'} ${howLongAgo(today, String(r.lastSaidOn))}`}</span>}
                     </span>
                   </span>
                   <Chev />
@@ -120,7 +126,7 @@ function OneThing({ r, section, stages, today, more, wants, groundId, onTell }: 
       {words && <p className="nl-quote">“{cap(String(words).replace(/[.\s]+$/, ''))}.”<span>{who}{r.lastSaidOn ? `, ${aShortDay(`${r.lastSaidOn}T12:00:00Z`)}` : ''}</span></p>}
       {more?.(r)}
       <dl>
-        {at >= 0 && <div><dt>Stage</dt><dd>{r.stage}, step {at + 1} of {stages.length}</dd></div>}
+        {at >= 0 && <div><dt>Stage</dt><dd>{onlySaidWon(r) ? whoSaysWon(r) : `${r.stage}, step ${at + 1} of ${stages.length}`}</dd></div>}
         {(r.waitingOnTheCustomer ?? []).map((w: Any) => <div key={w.id}><dt>Waiting</dt><dd>{w.says}</dd></div>)}
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{cap(v)}</dd></div>)}
         {r.due && <div><dt>Due</dt><dd>{aShortDay(`${String(r.due).slice(0, 10)}T12:00:00Z`)}</dd></div>}

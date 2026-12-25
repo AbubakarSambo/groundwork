@@ -141,12 +141,16 @@ function ARequest({ w }: { w: LeaveWaiting }) {
      reader reads it (the days left, who else is off, the stand-in, what the person owns, the rules, the questions).
      said[0] is dropped: it is the "<name> asked for leave from ... which is N working days." sentence, the same
      dates the title above already gives, in another shape (fault 5 of the live walk: shown once, not twice). */
+  const overTheirDays = w.daysLeft != null && w.days > w.daysLeft ? `More than they have. ${w.daysLeft === 1 ? '1 day is' : `${w.daysLeft} days are`} left.` : null
   return (
-    <OpenRow name={w.name} round show={declining} sub={theDaysInFull(w.startsOn, w.endsOn)} side={`${w.days} ${w.days === 1 ? 'day' : 'days'}`}
-      act={w.mayDecide && !declining && (
+    <OpenRow name={w.name} round show={declining || !!problem} sub={theDaysInFull(w.startsOn, w.endsOn)} side={`${w.days} ${w.days === 1 ? 'day' : 'days'}`}
+      act={!declining && (w.mayDecide || overTheirDays || w.rules?.length > 0) && (
         <>
-          <Button kind="secondary" size="small" onClick={() => decide.mutate('approve')} disabled={decide.isPending} aria-label={`Approve ${w.name}’s request`}>Approve</Button>
-          <Button kind="quiet" size="small" onClick={() => setDeclining(true)} disabled={decide.isPending} aria-label={`Decline ${w.name}’s request`}>Decline</Button>
+          {w.mayDecide && <Button kind="secondary" size="small" onClick={() => decide.mutate('approve')} disabled={decide.isPending} aria-label={`Approve ${w.name}’s request`}>Approve</Button>}
+          {w.mayDecide && <Button kind="quiet" size="small" onClick={() => setDeclining(true)} disabled={decide.isPending} aria-label={`Decline ${w.name}’s request`}>Decline</Button>}
+          {/* What a yes would go against is said beside the button, never only inside the closed row. */}
+          {overTheirDays && <span className="nl-quiet">{overTheirDays}</span>}
+          {(w.rules ?? []).map((r) => <span key={r} className="nl-quiet">{r}</span>)}
           {w.clash?.says && <span className="nl-quiet">{w.clash.says}</span>}
         </>
       )}>

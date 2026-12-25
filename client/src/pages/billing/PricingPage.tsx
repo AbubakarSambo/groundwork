@@ -181,7 +181,7 @@ export function PricingPage() {
         {/* WhatsApp, explained once. It is part of every plan and of the free month (Hafsah, 10 December 2026). */}
         <div className="nl-price-card">
           <h3>WhatsApp is included</h3>
-          <p>Your team can check in on WhatsApp instead of this app. It’s part of every plan and of your free month. Nobody has to download anything.</p>
+          <p>Your team can check in on WhatsApp instead of this app. {trialSentence ? 'It’s part of every plan and of the free month.' : 'It’s part of every plan.'} Nobody has to download anything.</p>
         </div>
       </div>
     </div>

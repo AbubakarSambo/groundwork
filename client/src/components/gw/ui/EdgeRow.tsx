@@ -69,7 +69,7 @@ export function EdgeRow({ kind, title, detail, actions, reason: givenReason, to 
       <div className={kind ? 'ds-row ds-row-dotted' : 'ds-row'} role="listitem">
         {kind && <i className={`ds-row-dot ${edge}`} aria-hidden />}
         <div className="ds-row-main">
-          {reason && <span className="gwui-sr-only">{reason} </span>}
+          {reason && <span className="nl-reason">{reason} </span>}
           <p className="ds-text-card">{to ? <Link to={to} className="ds-row-link">{title}</Link> : title}</p>
           {detail && <div className="ds-text-secondary">{detail}</div>}
         </div>
@@ -81,7 +81,7 @@ export function EdgeRow({ kind, title, detail, actions, reason: givenReason, to 
     <div className="item" role="listitem">
       <i className={`sp ${edge}`} aria-hidden />
       <div className="gw-min0">
-        {reason && <span className="gwui-sr-only">{reason} </span>}
+        {reason && <span className="nl-reason">{reason} </span>}
         <div className="h">{to ? <Link to={to} className="gw-row-link">{title}</Link> : title}</div>
         {detail && <div className="s">{detail}</div>}
       </div>
@@ -106,7 +106,7 @@ function OpeningRow({ edge, reason, title, detail, actions }: { edge: string; re
     <div className={`ds-row ds-row-dotted nl-opens${open ? ' nl-open' : ''}`} role="listitem">
       {person ? <span className="nl-initials" aria-hidden>{title === 'You' ? 'You' : title.split(' ').map(w => w[0]).slice(0, 2).join('')}</span> : <i className={`ds-row-dot ${edge}`} aria-hidden />}
       <div className="ds-row-main">
-        {reason && <span className="gwui-sr-only">{reason} </span>}
+        {reason && <span className="nl-reason">{reason} </span>}
         <p className="ds-text-card"><button type="button" className="ds-row-link" aria-expanded={open} onClick={() => setOpen(v => !v)}>{first}</button></p>
         {line && !open && <p className={`ds-text-secondary nl-who${line.late ? ' nl-late' : ''}`} aria-hidden>{line.says}</p>}
         {rest && <p className={`ds-text-body nl-whole${line ? '' : ' nl-peek'}`}>{rest}</p>}

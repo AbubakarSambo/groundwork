@@ -186,7 +186,7 @@ describe('the team’s report, as Grace reads it', () => {
     const text = document.body.textContent ?? ''
     /* Changed 24 November (page audit, rows 6 and 9): how much it can rely on is said with no colon, and how sure Groundwork is
        said with it, once, not again at the foot. The reading is beside the bars, and its reasons are under "Why". */
-    expect(text).toContain('Some of this has proof, and some is only what people said')
+    expect(text).toContain('You can rely on some of this')
     const why = [...document.querySelectorAll('.nl-rely details p')].map((p) => p.textContent)
     expect(why).toEqual([
       'All 3 people checked in, and 3 of the 26 things said have a document behind them.',

@@ -1,3 +1,4 @@
+import { useACheckInTakes } from '@/lib/how-long-setup-takes'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Need } from '@/api/today'
@@ -64,6 +65,7 @@ function Group({ tone, title, says, list }: { tone: 'act' | 'att'; title: string
 
 export function WhatNeedsYouList({ needs, unfinished }: { needs: Need[]; unfinished: ReactNode }) {
   const [all, setAll] = useState(false)
+  const takes = useACheckInTakes()
   const { rows, start, startFirst, starts, endings, notStarted } = arrangeWhatNeedsYou(needs)
   const folds = needs.length > rows.length || rows.length > 6
   /* ONE NAVY BUTTON (Hafsah, 30 September): the first "Start it", unless a setup left unfinished comes before it. */
@@ -83,7 +85,7 @@ export function WhatNeedsYouList({ needs, unfinished }: { needs: Need[]; unfinis
       {!startFirst && startCard}
       {starts.length + endings.length + notStarted.length > 0 && (
         <div className="ds-rows" role="list" aria-label="More that needs you">
-          <Group tone="act" title="More check-ins to do" says="About ten minutes each." list={starts} />
+          <Group tone="act" title="More check-ins to do" says={takes ? `${takes} each.` : 'They are open now.'} list={starts} />
           <Group tone="act" title="Decide how these check-ins end" says="Their last check-in is done." list={endings} />
           <Group tone="att" title="These haven’t got going" says="People were invited but have not started." list={notStarted} />
         </div>

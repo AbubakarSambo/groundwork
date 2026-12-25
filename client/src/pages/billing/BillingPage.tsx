@@ -250,7 +250,9 @@ export function BillingPage() {
    * check-ins the admin may open, so Msingi's admin read "Both of your check-ins" beside "So far there have been 3 check-ins": a first
    * ninety days she cannot open is still the organisation's, and still on the plan. Both lines now read the server's one count.
    */
-  const howManyCheckIns = usage?.checkIns ?? grounds.length
+  /* Running means open now, so the ones that have ended are taken off the organisation's count. How many there have ever been is said under "So far". */
+  const ended = (grounds as { status?: string }[]).filter((g) => ['CLOSED', 'RESOLVED'].includes(String(g.status))).length
+  const howManyCheckIns = Math.max(0, (usage?.checkIns ?? grounds.length) - ended)
   const busy = createSubscriptionMut.isPending || changePlanMut.isPending
   const choosePlan = (plan: SubscriptionPlan) => (isSubscribed ? changePlanMut.mutate(plan) : createSubscriptionMut.mutate(plan))
   const scrollToPlans = () => scrollToId('billing-plans', 'start')
@@ -326,7 +328,7 @@ export function BillingPage() {
                   <p className="gwui-panel-text"><b>People</b></p>
                   <p className="gwui-panel-text-muted">{month.peopleSays}</p>
                 </div>
-                <div className="gwui-invite-actions" role="group" aria-label="People">
+                <div className="nl-count-people" role="group" aria-label="People">
                   <Button kind="quiet" size="small" aria-label="One fewer" onClick={() => setCounted(Math.max(1, people - 1))}>−</Button>
                   <b aria-live="polite">{people}</b>
                   <Button kind="quiet" size="small" aria-label="One more" onClick={() => setCounted(people + 1)}>+</Button>
@@ -581,7 +583,7 @@ export function BillingPage() {
       )}
 
       <Section heading={sessionsAreNotCounted ? 'Your check-ins' : 'In progress'}>
-        {sessionsAreNotCounted && howManyCheckIns > 0 ? (
+        {sessionsAreNotCounted && (howManyCheckIns > 0 || ended > 0) ? (
           <Panel>
             {/*
              * B-231: "All 1 of your check-ins have unlimited sessions" DID NOT READ RIGHT FOR ONE
@@ -592,7 +594,7 @@ export function BillingPage() {
              * check-ins have...".
              */}
             <p className="gwui-panel-text-muted">
-              {howManyCheckIns === 1 ? 'You have 1 check-in running.' : `You have ${howManyCheckIns} check-ins running.`} Use them as often as you like. It costs nothing extra.
+              {howManyCheckIns === 0 ? 'No check-in is running now.' : howManyCheckIns === 1 ? 'You have 1 check-in running.' : `You have ${howManyCheckIns} check-ins running.`} Use them as often as you like. It costs nothing extra.
             </p>
           </Panel>
         ) : grounds.length === 0 ? (

@@ -133,7 +133,7 @@ export function WhatThisCheckInStillNeeds({
             <button className="btn sec sm"
               onClick={onGoToSetup}
             >
-              Set a start date on People and setup &rarr;
+              Set a start date on People &rarr;
             </button>
           )}
         </div>
@@ -158,7 +158,7 @@ export function WhatThisCheckInStillNeeds({
           <button className="btn sec sm"
             onClick={onGoToSetup}
           >
-            Change it on People and setup &rarr;
+            Change it on People &rarr;
           </button>
         </div>
       )}
@@ -174,7 +174,7 @@ export function WhatThisCheckInStillNeeds({
           <button className="btn sec sm"
             onClick={onGoToSetup}
           >
-            Set it on People and setup →
+            Set it on People →
           </button>
         </div>
       )}

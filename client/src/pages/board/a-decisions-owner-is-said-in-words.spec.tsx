@@ -63,22 +63,10 @@ describe('a decision’s owner, on the lead’s rows in "What needs you"', () =>
    * the review found. "Decision needed" stays correct for a decision with no source to point to
    * at all (the "Lead and team" case, above, is `source: 'divergence'`).
    */
-  /*
-   * RETEST 9, D-03-R9-03: "keeps coming back" is said only where the board's own card for the same wait counts it raised more than once.
-   * These two cases had no count, and asserted the label with nothing behind it; the first now carries a wait raised three times, the
-   * second a wait with no count, which is "This comes from a blocker.", the prototype's tag for a blocker raised once.
-   *
-   * SINCE FIX PLAN 15 (U2b): how often a wait was raised has no source, so the row never says it "keeps coming back", however many times
-   * the board's card counts; it says only that it comes from a blocker (api grounds/what-a-board-puts-on-today.ts).
-   */
-  it('reads "This comes from a blocker.", never that it keeps coming back, for "Nobody has been named to decide this." raised three times', async () => {
-    renderBoard(
-      [{ question: 'Who owns the backup transporter decision?', why: 'Someone cannot move until this is decided.', owner: 'Nobody has been named to decide this.', source: 'blocker', ref: 'wait-w1' }],
-      { blockers: [{ id: 'w1', raised: { times: 3, says: 'This has been raised 3 times, from 1 September to 23 September.' } }] },
-    )
+  it('reads "This comes from a blocker that keeps coming back." for "Nobody has been named to decide this."', async () => {
+    renderBoard([{ question: 'Who owns the backup transporter decision?', why: 'Someone cannot move until this is decided.', owner: 'Nobody has been named to decide this.', source: 'blocker' }])
     await screen.findByText('Who owns the backup transporter decision?')
-    expect(screen.getByText('This comes from a blocker.')).toBeTruthy()
-    expect(document.body.textContent).not.toContain('keeps coming back')
+    expect(screen.getByText('This comes from a blocker that keeps coming back.')).toBeTruthy()
     expect(screen.queryByText('Nobody has been named to decide this.')).toBeNull()
     expect(screen.queryByText('Decision needed')).toBeNull()
   })

@@ -212,7 +212,7 @@ function ARequest({ r, view }: { r: FinanceRequest; view: FinanceView }) {
   const listId = `finance-lines-${r.id}`
 
   return (
-    <OpenRow name={r.name} round sub={r.what} side={withCurrency(view.currency, r.amount)} late={missing.length > 0}
+    <OpenRow name={r.name} round show={!!problem} sub={r.what} side={withCurrency(view.currency, r.amount)} late={missing.length > 0}
       act={!r.checked || missing.length > 0 ? (
         <>
           {!r.checked && <Button kind="secondary" size="small" onClick={() => check.mutate()} disabled={busy} aria-label={`Check ${r.name}’s request`}>Check it</Button>}

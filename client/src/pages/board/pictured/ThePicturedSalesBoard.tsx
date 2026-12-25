@@ -1,3 +1,4 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
 import { aFirstName } from '@/lib/a-first-name'
 import { TheGoal } from '../new/TheGoal'
@@ -306,7 +307,7 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
       detail: 'Share it when you are ready.',
       node: (
         <span className="pb-own-team-actions">
-          <Button kind="quiet" onClick={() => shareNow.mutate()} disabled={shareNow.isPending}>Share now</Button>
+          {shareNow.isPending ? <SharingNow /> : <Button kind="quiet" onClick={() => shareNow.mutate()}>Share now</Button>}
           {!sharing?.held && sharing?.at && <Button kind="quiet" onClick={() => holdIt.mutate()} disabled={holdIt.isPending}>Hold it</Button>}
         </span>
       ),
@@ -734,7 +735,7 @@ export function TheTeamToday({ b, deals: dealSection, today, groundId }: { b: An
         const mine = workOf(r.participantId), proven = mine.filter((w) => w.mark === 'proven').length
         return {
           id: r.participantId, name: callThemOn(b)(r.who), to: `/grounds/${groundId}/person/${r.participantId}`, line: r.line, inToday: r.checkedInToday ?? null, lastIn: r.lastIn ?? null,
-          tag: aTagForTheWork(says ? '' : reason, dealsOf(r.participantId), today, r.workTag), squares: lastTen(b, r.participantId).map((x) => x !== 'miss' && x !== 'up'), about: more,
+          tag: aTagForTheWork(says ? '' : reason, dealsOf(r.participantId), today, r.workTag), squares: lastTen(b, r.participantId).filter((x) => x !== 'up').map((x) => x === 'done'), about: more,
           work: theWork && mine.length ? <p className="nl-line nl-about">{`${mine.length} ${mine.length === 1 ? theWork.one : theWork.many}, ${proven === mine.length ? 'all with proof' : proven ? `${proven} with proof` : 'no proof yet'}`}</p> : null,
           nudge: r.nudge ? <TheNudgeButton groundId={groundId} nudge={r.nudge} /> : null,
         }

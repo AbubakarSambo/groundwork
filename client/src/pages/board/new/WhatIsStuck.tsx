@@ -21,7 +21,7 @@ function OneStuck({ x, mine, today }: { x: Any; mine: boolean; today: string }) 
       <i className={`ds-row-dot ${mine || x.state === 'blocking' ? 'con' : 'att'}`} aria-hidden />
       <div className="ds-row-main">
         <p className="ds-text-card"><button type="button" className="ds-row-link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{cap(x.name ?? x.says ?? '')}</button></p>
-        <p className={`ds-text-secondary nl-who${mine ? ' nl-late' : ''}`}>{[who && x.name && (who === 'You' ? 'You’re stuck' : `${who} is stuck`), on && (mine ? 'waiting on you' : `waiting on ${on}`), since != null && since > 0 && `${since} ${since === 1 ? 'day' : 'days'}`].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}</p>
+        <p className={`ds-text-secondary nl-who${mine ? ' nl-late' : ''}`}>{[who && x.name && (who === 'You' ? 'You’re stuck' : `${who} is stuck`), on && (mine ? 'waiting on you' : `waiting on ${on}`), since != null && since > 0 && `${since} ${since === 1 ? 'day' : 'days'}`, x.state === 'blocking' && 'work has stopped'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}</p>
         <div className="nl-whole nl-facts">
           {[x.name ? x.says : null, x.raised?.says && (/^\d|^Once/i.test(x.raised.says) ? `It came up ${x.raised.says.replace(/^./, (c: string) => c.toLowerCase())}` : x.raised.says), x.holdingUp, x.timeGiven && !/^No time has been given/.test(x.timeGiven) ? cap(x.timeGiven) : null, x.tried, x.proof?.says, clear].filter(Boolean).map((t: string) => <p key={t}>{t}</p>)}
         </div>

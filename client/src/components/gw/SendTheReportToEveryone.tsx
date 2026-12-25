@@ -1,3 +1,4 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { reportsApi } from '@/api/reports'
 import { toast } from 'sonner'
@@ -109,9 +110,10 @@ export function SendTheReportToEveryone({ groundId, participants, answered }: {
           {reachable.length ? `${reachable.length === 1 ? 'One person who answered gets' : `${reachable.length} people who answered get`} a link to this check-in's report, once.` : ''}{declined.length ? ` ${declined.length} ${declined.length === 1 ? 'person' : 'people'} said no thanks.` : ''}
           {everybodyAlreadyTold && ' Everybody who asked for it already has it.'}
         </p>
-        {!nothingLeftToSend && (
-          <Button kind="secondary" size="small" onClick={() => send.mutate()} disabled={send.isPending}>
-            {send.isPending ? 'Sending…' : `Send ${how === 'ANONYMOUS' ? 'anonymised ' : ''}to ${reachable.length}`}
+        {send.isPending && <SharingNow />}
+        {!nothingLeftToSend && !send.isPending && (
+          <Button kind="secondary" size="small" onClick={() => send.mutate()}>
+            {`Send ${how === 'ANONYMOUS' ? 'anonymised ' : ''}to ${reachable.length}`}
           </Button>
         )}
       </div>

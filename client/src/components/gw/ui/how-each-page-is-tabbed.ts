@@ -37,6 +37,7 @@ const PAGES = [
   page(/^\/settings\/tools$/, [['All', /./]], 1, undefined, /./),
   page(/^\/settings\/suites$/, [['People', /^People/], ['Money', /^Money/], ['Work', /^Work/], ['Built in', /./]]),
   page(/^\/suite\/leave$/, [['Waiting', /^Waiting/, true], ['Who’s away', /^Who/], ['How it works', /./]]),
+  page(/^\/suite\/stock$/, [['In stock', /^What’s in stock/], ['Add', /^Add an item/], ['In and out', /^What came in/], ['What it records', /./]]),
   page(/^\/suite\/spend$/, [['Waiting', /^Waiting/, true], ['Budgets', /budget/], ['How it works', /./]]),
   page(/^\/suite\/spend\/finance$/, [['To pay', /^Waiting to be paid/, true], ['Paid', /^Paid/], ['This month', /./]]),
   page(/^\/suite\/reviews\/[^/]+$/, [['What happened', /^(About|What .* committed|Blocked|What Groundwork|What the record|The record)/], ['Their view', /own view$/], ['Decide', /./]]),

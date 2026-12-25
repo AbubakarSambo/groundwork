@@ -443,7 +443,7 @@ function People({ groundId, people, onDone, onAddOne }: { groundId: string; peop
     )
   )
   return (
-    <Section heading="Your notes on people" note="Only you see these. They never come up in anybody’s check-in.">
+    <Section heading="Your notes on people" note="You and your admins can read these. They never come up in anybody’s check-in.">
       <Stack gap={10}>
         {people.length > 5 && (
           <FlexRow gap={8} align="center" wrap>

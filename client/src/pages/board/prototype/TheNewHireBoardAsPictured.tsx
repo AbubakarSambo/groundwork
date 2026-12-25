@@ -112,7 +112,7 @@ export function TheNewHireBoardAsPictured(p: TheNewHireBoardAsPicturedProps) {
               </Panel>
             ))}
           </div>
-        ) : <Empty>{`You and ${hireName} agree on everything so far.`}</Empty>}
+        ) : <Empty>{`Nothing so far shows you and ${hireName} seeing it differently.`}</Empty>}
       </Section>
       <Placed as="Every session"><Button kind="secondary" to={`/grounds/${groundId}?tab=report`}>Every check-in</Button></Placed>
       <WhereThisIsHeading b={b} onRecordTheDecision={p.onRecordTheDecision} />

@@ -1,3 +1,4 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { useTheDirectMorning } from '@/lib/the-direct-morning'
 import { createContext, useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -1172,6 +1173,7 @@ export function ShareThisReport({ groundId, saying }: { groundId: string; saying
     },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That did not share. Nothing has been sent, so try again.'),
   })
+  if (send.isPending) return <div className="gwui-sr-row gwui-light-report-share"><SharingNow /></div>
   return (
     <div className="gwui-sr-row gwui-light-report-share">
       {saying && <p className="gwui-sr-muted-prose">{saying}</p>}

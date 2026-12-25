@@ -1,3 +1,4 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { WaitingForYouToConfirm } from '@/components/gw/ThePlanPage'
 import { AnAdminDecidesWhetherItStarts } from './an-admin-decides-whether-it-starts'
 import { howItEnded, hasStalled, itRanOutOfTime } from '@/lib/a-ground-that-has-ended'
@@ -1988,9 +1989,9 @@ export function GroundAdminPage() {
                       anybody who has not answered loses their turn on this check-in.
                     </Callout>
                     <div className="gwui-button-row">
-                      <Button kind="secondary" redText size="small" disabled={releaseReport.isPending} onClick={() => releaseReport.mutate()}>
-                        {releaseReport.isPending ? 'Publishing…' : 'Publish it now'}
-                      </Button>
+                      {releaseReport.isPending ? <SharingNow /> : <Button kind="secondary" redText size="small" onClick={() => releaseReport.mutate()}>
+                        Publish it now
+                      </Button>}
                       <Button kind="quiet" size="small" onClick={() => setShowReleaseConfirm(false)}>
                         Keep waiting
                       </Button>

@@ -14,7 +14,7 @@ export function WithPeopleAndSetupLinked({ text }: { text: string }) {
   return (
     <>
       {text.slice(0, at)}
-      <Link className="gwui-plain-link" to="/grounds">People and setup</Link>
+      <Link className="gwui-plain-link" to="/grounds">People</Link>
       {text.slice(at + 'People and setup'.length)}
     </>
   )

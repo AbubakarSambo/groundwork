@@ -398,7 +398,7 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
       ...(p.sharedSoloReport ? [{ label: 'Read the report they shared with you', act: () => openPart(p.id, 'report') }] : []),
     ]
     return (
-      <OpenRow key={p.id} id={`person-${p.id}`} name={`${row.name}${p.organisationGiven?.trim() ? ` (${p.organisationGiven.trim()})` : ''}`} round startsOpen={!!part || roleOpen}
+      <OpenRow key={p.id} id={`person-${p.id}`} name={`${row.name}${p.organisationGiven?.trim() ? ` (${p.organisationGiven.trim()})` : ''}`} round show={!!part || roleOpen || props.fixingEmailId === p.id}
         sub={p.email || null}
         side={theirSessions.length > 0 ? <span className="nl-ten" role="img" aria-label={`${theirSessions.filter((c: any) => c.status === 'COMPLETED').length} of ${theirSessions.length} check-ins done`}>{theirSessions.map((c: any) => <i key={c.id} className={c.status === 'COMPLETED' ? 'on' : ''} />)}</span> : p.managingOnly ? 'Runs it' : 'Not started'}>
           <Stack gap={4}>

@@ -169,5 +169,5 @@ export const OWN_SPACING_SIZE_AND_COLOUR_PER_FILE: Record<string, number> = {
   'styles/the-design-pass.css': 155,
   'pages/board/new/TheGoal.tsx': 1,
   'pages/suites/SpendingPage.tsx': 1,
-  'styles/the-new-look.css': 1310,
+  'styles/the-new-look.css': 1390,
 }

@@ -1,3 +1,4 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { aFirstName } from '@/lib/a-first-name'
 import { saidPlainly, theGoalIs } from '@/pages/board/new/in-plain-words'
 import { theZoneDatesAreIn } from '@/lib/a-date-reads-the-same-everywhere'
@@ -38,7 +39,7 @@ const aTime = (at: string | Date) => new Intl.DateTimeFormat('en-GB', { hour: 'n
 const isoDay = (at: string | Date) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: theZoneDatesAreIn() }).format(new Date(at))
 const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '')
 /* How much the report can be relied on, said as a sentence with no colon (page audit, 24 November, rows 6 and 9). */
-const RELY: Record<string, string> = { thin: 'Read this with care. Very little here has proof yet', partial: 'Some of this has proof, and some is only what people said', solid: 'Most of this has proof' }
+const RELY: Record<string, string> = { thin: 'Read this with care', partial: 'You can rely on some of this', solid: 'You can rely on most of this' }
 const theNoFor = (yes: string) => (/^Yes, it /.test(yes) ? 'No, it doesn’t' : 'No')
 
 export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { groundId: string; sessionNumber: number; ground: Any }) {
@@ -177,10 +178,10 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
             <h3 className="pb-card-h">Only you can see this until you share it</h3>
             <p className="gwui-panel-text">When you share this report, everyone in the team gets it, with names. Each person already has their own report of what they said today.</p>
           </div>
-          <div className="pb-share-actions">
-            <Button kind="secondary" onClick={() => share.mutate('ANONYMOUS')} disabled={share.isPending}>Share without names</Button>
-            <Button kind="primary" onClick={() => share.mutate('NAMED')} disabled={share.isPending}>Share with the team</Button>
-          </div>
+          {share.isPending ? <SharingNow /> : <div className="pb-share-actions">
+            <Button kind="secondary" onClick={() => share.mutate('ANONYMOUS')}>Share without names</Button>
+            <Button kind="primary" onClick={() => share.mutate('NAMED')}>Share with the team</Button>
+          </div>}
         </div>
       ) : (
         <p className="nl-small">Shared with the team. Everyone got this report, and each person has their own report of what they said.</p>
