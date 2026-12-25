@@ -55,8 +55,8 @@ export type Count = { styles: number; properties: number; values: number; total:
 
 export function countOwnStyle(path: string, raw: string): Count {
   let src = stripComments(raw)
-  /* A media query cannot read a variable, so its width is not a value set by the page. */
-  if (path.endsWith('.css')) src = src.replace(/@media[^{]*\{/g, '@media {')
+  /* A media or container query cannot read a variable, so its width is not a value set by the page. */
+  if (path.endsWith('.css')) src = src.replace(/@(media|container)[^{]*\{/g, '@$1 {')
   const styles = inlineStyles(src)
   const own = styles.map((s) => s.match(OWN_STYLE)?.length ?? 0)
   for (const s of styles) src = src.split(s).join(' ')
