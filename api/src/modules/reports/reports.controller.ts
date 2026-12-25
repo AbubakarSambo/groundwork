@@ -196,9 +196,9 @@ export class ReportsController {
     @CurrentUser('organizationId') organizationId: string,
     /* The organiser's answer, not the product's. Absent means named, which is what it did before
        this choice existed - a silent change to anonymised would be the product deciding. */
-    @Body() body: { as?: string },
+    @Body() body: { as?: string; sessionNumber?: number },
   ) {
-    return this.reports.sendToEveryone(groundId, userId, organizationId, body?.as === 'ANONYMOUS' ? 'ANONYMOUS' : 'NAMED');
+    return this.reports.sendToEveryone(groundId, userId, organizationId, body?.as === 'ANONYMOUS' ? 'ANONYMOUS' : 'NAMED', body?.sessionNumber);
   }
 
   @Post('activate')
