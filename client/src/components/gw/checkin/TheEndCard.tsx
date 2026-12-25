@@ -122,7 +122,8 @@ export function TheEndCard({
       {finishing && whileFinishing}
       <div className="ds-actions">
       <Button kind="primary" onClick={onFinish} disabled={finishing}>
-        {finishing ? 'Saving…' : 'Yes, that’s right'}
+        {/* With no card at all there is nothing to say is right, so it is "Finish". */}
+        {finishing ? 'Saving…' : !engine && !beingWritten ? 'Finish' : 'Yes, that’s right'}
       </Button>
       {record.length > 0 && <Button kind="quiet" onClick={() => setChanging(v => !v)} disabled={finishing}>{changing ? 'Keep it all' : 'Change it'}</Button>}
       </div>

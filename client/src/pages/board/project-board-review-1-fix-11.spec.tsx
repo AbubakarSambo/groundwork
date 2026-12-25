@@ -72,14 +72,14 @@ function renderBoard(board: any, at = '/grounds/g1/board') {
 describe('fix 11, on a project board', () => {
   /*
    * Screen match, 16 October: the lead of an engineering release first reads eng-board.jpg's own board, which has no
-   * "Open issues". Nothing is lost: "See every other part of this board" opens the whole board as it was, where this
+   * "Open issues". Nothing is lost: "Show the whole board" opens the whole board as it was, where this
    * fix's guarantee holds exactly as before.
    */
   it('keeps the whole board one tap away from the board drawn as pictured', async () => {
     me = { id: 'p-lead', firstName: 'Wanjiru', role: 'MEMBER' }
     renderBoard(LEAD_BOARD)
     await screen.findByRole('heading', { name: 'Engineering release, test' })
-    expect(screen.getByRole('link', { name: 'See every other part of this board' }).getAttribute('href')).toBe('/grounds/g1/board?whole=1')
+    expect(screen.getByRole('link', { name: 'Show the whole board' }).getAttribute('href')).toBe('/grounds/g1/board?whole=1')
   })
 
   it('puts "Who checked in" before "Blockers", and moves "Open issues" into the end fold', async () => {

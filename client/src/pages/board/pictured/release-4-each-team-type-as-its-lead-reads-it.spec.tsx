@@ -65,11 +65,11 @@ describe('Release 4: each team type, as its lead reads it', () => {
 
   it('writes each target with its unit, as the pictures do', () => {
     let r = draw(supportDesk)
-    expect(screen.getByText('91% now. The target is 90%.')).toBeTruthy()
-    expect(screen.getByText('4.1% so far. The limit is 3%.')).toBeTruthy()
+    expect(screen.getByText('91% of 90%')).toBeTruthy()
+    expect(screen.getByText('4.1% of ≤ 3%')).toBeTruthy()
     r.unmount()
     r = draw(operations)
-    expect(screen.getByText('9.5h so far. The limit is 6h.')).toBeTruthy()
+    expect(screen.getByText('9.5h of ≤ 6h')).toBeTruthy()
     r.unmount()
     draw(salesOrg)
     expect(screen.getByText('KES 7 million of KES 8 million')).toBeTruthy()

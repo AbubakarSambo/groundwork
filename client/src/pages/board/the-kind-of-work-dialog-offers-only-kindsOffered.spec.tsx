@@ -72,7 +72,7 @@ describe('the kind-of-work dialog, scoped to kindsOffered', () => {
     expect(labels).not.toContain("A founder's own check-in, about their own commitments and decisions")
   })
 
-  /* Screen match, 16 October: a law firm matter's lead first reads matter-board.jpg's own board, which has neither; both hold, unchanged, on "See every other part of this board" (?whole=1). */
+  /* Screen match, 16 October: a law firm matter's lead first reads matter-board.jpg's own board, which has neither; both hold, unchanged, on "Show the whole board" (?whole=1). */
   it('still lists the check-in’s own kind even when it is not offered, so it can still be saved', async () => {
     renderBoard({ ...base, kindOfWork: 'a law firm matter', kindsOffered: ['sales team', 'sales org'] }, '/grounds/g1/board?whole=1')
     await userEvent.click(await screen.findByRole('button', { name: 'Change the kind of work' }))

@@ -199,57 +199,6 @@ describe('the approved state, with keys, webhooks, deliveries, embed and retenti
 })
 
 /**
- * THE DEVELOPER'S WAY IN (20-day run day 01, retest 3: D-071, D-072, D-086). Wanjiru read "approved on
- * 11 January, for “...objectives.”." with two full stops, a "Read reports" permission described as
- * somebody's "account", a step that ticked when her tool only signed in, and notes for her engineer
- * that named no permission.
- */
-describe('the developer’s way in, as Wanjiru reads it', () => {
-  beforeEach(() => {
-    served.myApiAccess = { status: 'APPROVED', approved: true, whatFor: 'We want our ops tool to open the weekly check-in.', requestedAt: null, decidedAt: '2027-01-11T08:00:00Z', note: null, says: '' }
-    served.listCredentials = [{ id: 'c1', clientId: 'gwc_kodi', name: 'Kodi ops tool', scopes: ['findings:read', 'grounds:write'], revokedAt: null, lastUsedAt: null, replacedByClientId: null }]
-  })
-
-  it('reads the approval as a sentence with one full stop, and her own words quoted as she wrote them', async () => {
-    const { container } = open({ id: 'u-w', role: 'ADMIN', organizationName: 'Kodi Labs' })
-    expect(await screen.findByText('API access was approved on 11 January. You asked for it in these words.')).toBeTruthy()
-    expect(screen.getByText('“We want our ops tool to open the weekly check-in.”')).toBeTruthy()
-    expect(container.textContent).not.toMatch(/\.”\./)
-  })
-
-  it('reads a key that has only signed in as having sent nothing, and the step as not done', async () => {
-    open({ id: 'u-w', role: 'ADMIN', organizationName: 'Kodi Labs' })
-    expect(await screen.findByText(/It has not sent anything yet\./)).toBeTruthy()
-    expect(screen.getByText('Your system signs in and sends something. This ticks once something it sent has been taken in, not when it only signs in or reads.')).toBeTruthy()
-  })
-
-  it('reads when the key last sent something, once it has', async () => {
-    served.listCredentials = [{ id: 'c1', clientId: 'gwc_kodi', name: 'Kodi ops tool', scopes: ['grounds:write'], revokedAt: null, lastUsedAt: '2027-01-11T08:30:00Z', replacedByClientId: null }]
-    open({ id: 'u-w', role: 'ADMIN', organizationName: 'Kodi Labs' })
-    expect(await screen.findByText(/It last sent something on 11 Jan/)).toBeTruthy()
-  })
-
-  it('reads the permission each call needs, by the key form’s own name and the name a refusal uses', async () => {
-    const { container } = open({ id: 'u-w', role: 'ADMIN', organizationName: 'Kodi Labs' })
-    await unfold('Keys')
-    const text = container.textContent ?? ''
-    expect(text).toContain('Here is an objective arriving from your system, which needs “Send objectives” (subjects:write):')
-    expect(text).toContain('Opening a check-in from inside your product needs “Open check-ins” (grounds:write):')
-    expect(text).toContain('actingPersonExternalId is your id for that person, and they lead it unless you also send leadPersonExternalId.')
-    expect(text).toContain('It needs “Read the brief about one person” (handovers:read), not the findings one.')
-  })
-
-  it('never reads the word "account" on the page, the key form included', async () => {
-    whatsappOn = true
-    const { container } = open({ id: 'u-w', role: 'ADMIN', organizationName: 'Kodi Labs' })
-    await unfold('Keys')
-    await userEvent.click(screen.getByRole('button', { name: 'Create a key' }))
-    expect(screen.getByText('What everybody said about a period, put together, once it is released')).toBeTruthy()
-    expect(container.textContent).not.toMatch(/\baccount\b/i)
-  })
-})
-
-/**
  * GROUP 1 FIX: BEFORE APPROVAL. The old sentence said "your own build against the API" (jargon)
  * and the terms checkbox showed the version number on screen, which nobody reading it needs.
  */

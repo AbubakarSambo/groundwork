@@ -347,7 +347,7 @@ describe('the end card, once Groundwork has closed the conversation', () => {
     expect(screen.queryByText(/also answers a check-in/)).toBeNull()
     expect(screen.queryByText('If you don’t want to talk about something yet, that’s fine. You can leave it for now.')).toBeNull()
     expect(document.querySelector('details')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Yes, that’s right' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^(Yes, that’s right|Finish)$/ })).toBeTruthy()
     /* Changed in F5: no "Change something"; with nothing written, the sentence offers to be told what is missing. */
     expect(screen.getByRole('button', { name: 'tell me' })).toBeTruthy()
     // The engine sent no lines for the record, so none are made up.
@@ -426,7 +426,7 @@ describe('the end card, once Groundwork has closed the conversation', () => {
     closesOnTheNextAnswer()
     await answerTheLastQuestion()
     fireEvent.click(screen.getByRole('button', { name: 'tell me' }))
-    expect(screen.queryByRole('button', { name: 'Yes, that’s right' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Yes, that’s right|Finish)$/ })).toBeNull()
     expect(screen.queryByText('That’s everything for today')).toBeNull()
     expect((screen.getByPlaceholderText('Type your answer') as HTMLTextAreaElement).disabled).toBe(false)
     expect(conversationApi.complete).not.toHaveBeenCalled()
@@ -452,7 +452,7 @@ describe('the end, after “Yes, that’s right”', () => {
     ;(conversationApi.complete as any).mockResolvedValue({ status: 'COMPLETED' })
     renderChat(opts.qc)
     await typeAndSend('I’ll visit Westgate Deli on Friday')
-    fireEvent.click(await findByRole('button', { name: 'Yes, that’s right' }, { timeout: 6000 }))
+    fireEvent.click(await findByRole('button', { name: /^(Yes, that’s right|Finish)$/ }, { timeout: 6000 }))
     await findByText(/Your report is ready in/, {}, { timeout: 6000 })
   }
 

@@ -156,7 +156,7 @@ describe('Grace, who runs it, reads every section in the pictures’ order', () 
   it('Documents with who can see each, and every piece of evidence with what it belongs to', async () => {
     renderAs(SERVED_TO_GRACE, true)
     await screen.findByText('Juja Hardware price request.pdf')
-    expect(screen.getByText('2 documents.')).toBeTruthy()
+    expect(screen.getByText('2 documents')).toBeTruthy()
     expect(screen.getByText('Joseph and you')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Proof your team added' }).closest('section')!.querySelector('.ds-section-head, .sec-h')!.textContent).toContain('2')
     expect(screen.getByText('Photos, slips and documents your team added as proof. Each also shows on the board.')).toBeTruthy()

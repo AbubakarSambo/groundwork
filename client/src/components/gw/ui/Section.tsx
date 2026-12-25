@@ -25,8 +25,10 @@ import './gw-ui.css'
  * only the heading row is drawn: no empty body div, so a heading-only call costs nothing beyond the
  * heading itself, same as the old `Sec size="board"` it replaces.
  */
-export function Section({ heading, note, action, foot, children, id, headingRef }: {
+export function Section({ heading, count, note, action, foot, children, id, headingRef }: {
   heading: string
+  /** How many the section holds ("2 documents"), drawn beside the heading rather than at the far end of the row. */
+  count?: string
   note?: string
   action?: React.ReactNode
   foot?: string
@@ -52,11 +54,12 @@ export function Section({ heading, note, action, foot, children, id, headingRef 
    */
   const ds = useTheDesignSystem()
   const plainly = useContext(HowAHeadingIsSaid)
+  const title = (h: React.ReactElement) => count ? <div className="gwui-sec-title">{h}<span className="t-small mut">{count}</span></div> : h
   const section = ds ? (
     <InsideASection.Provider value={true}>
     <section id={id} className="ds-section" aria-labelledby={headingId}>
       <div className="ds-section-head">
-        <h2 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="ds-text-section">{plainly ? plainly(heading) : heading}</h2>
+        {title(<h2 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="ds-text-section">{plainly ? plainly(heading) : heading}</h2>)}
         {note && (plainly && note.length > 32 ? <details className="nl-i"><summary aria-label={`About ${plainly(heading)}`}>?</summary><p className="ds-text-secondary">{note}</p></details> : <p className="ds-text-secondary">{note}</p>)}
       </div>
       {children !== undefined && <div className="ds-section-body"><PartBoundary>{children}</PartBoundary></div>}
@@ -68,7 +71,7 @@ export function Section({ heading, note, action, foot, children, id, headingRef 
     <InsideASection.Provider value={true}>
     <section id={id} className="sec" aria-labelledby={headingId}>
       <div className="sec-h">
-        <h2 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="t-h2">{heading}</h2>
+        {title(<h2 id={headingId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="t-h2">{heading}</h2>)}
         {note && <span className="t-small mut">{note}</span>}
         {action && <span className="gw-sec-action">{action}</span>}
       </div>

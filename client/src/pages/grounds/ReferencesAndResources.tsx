@@ -260,7 +260,7 @@ function Documents({ served }: { served: Served }) {
     .filter((d) => !kind || d.kind === kind)
     .filter((d) => !q.trim() || [d.name, d.summary, d.added].some((x) => String(x ?? '').toLowerCase().includes(q.trim().toLowerCase())))
   return (
-    <Section heading="Documents" note={docs.notOpenToYou ? undefined : `${plural(docs.total, 'document')}.`}>
+    <Section heading="Documents" count={docs.notOpenToYou || !docs.total ? undefined : plural(docs.total, 'document')}>
       {docs.notOpenToYou ? (
         <Note>You can’t open these documents from here.</Note>
       ) : docs.total === 0 ? (
@@ -321,7 +321,7 @@ function Evidence({ groundId, served }: { groundId: string; served: Served }) {
   const first = ev.total ? (ev.page - 1) * ev.pageSize + 1 : 0
   const last = Math.min(ev.page * ev.pageSize, ev.total)
   return (
-    <Section heading={/^Proof you added/.test(served.evidenceSays ?? '') ? 'Proof you added' : 'Proof your team added'} note={served.evidenceSays}>
+    <Section heading={/^Proof you added/.test(served.evidenceSays ?? '') ? 'Proof you added' : 'Proof your team added'} count={served.evidence.total ? String(served.evidence.total) : undefined} note={served.evidenceSays}>
       <Stack gap={10}>
         {/* Search and filters only when there is more than can be seen at once. */}
         {(served.evidence.total > 5 || filtered) && <FlexRow gap={8} wrap>
@@ -387,7 +387,7 @@ function Evidence({ groundId, served }: { groundId: string; served: Served }) {
 function QuestionsAndAnswers({ served }: { served: Served }) {
   const qa = served.questions
   return (
-    <Section heading="Questions and answers" note={qa.total ? `${plural(qa.total, 'question')}.` : undefined}>
+    <Section heading="Questions and answers" count={qa.total ? plural(qa.total, 'question') : undefined}>
       {qa.items.length === 0 ? (
         <Note tone="muted">{qa.emptySays}</Note>
       ) : (

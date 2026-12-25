@@ -259,6 +259,18 @@
   --gw-shadow-sheet: -12px 0 40px rgba(26, 25, 22, .1);
 }
 
+/*
+ * A PLAIN ZERO (Hafsah, 21 December 2026). Atkinson Hyperlegible draws its zero with a slash through it, and it has no other zero
+ * to switch to, so "2026", "₦92,500,000" and every phone number read as if they were crossed out. These faces hold that one
+ * character, drawn from Atkinson's own zero with the slash taken out (src/fonts/make-the-plain-zero.py), under the same family
+ * name. The browser takes the last face that covers a character, so the zero comes from here and every other character from
+ * Atkinson Hyperlegible as before. Same width, so nothing moves.
+ */
+@font-face { font-family: 'Atkinson Hyperlegible'; font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0030; src: url('./fonts/plain-zero-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-style: normal; font-weight: 600; font-display: swap; unicode-range: U+0030; src: url('./fonts/plain-zero-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-style: italic; font-weight: 400; font-display: swap; unicode-range: U+0030; src: url('./fonts/plain-zero-400-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-style: italic; font-weight: 600; font-display: swap; unicode-range: U+0030; src: url('./fonts/plain-zero-700-italic.woff2') format('woff2'); }
+
 /* THE PROTOTYPE'S FOCUS RING, FOR EVERYTHING (app.css: :focus-visible{outline:3px solid var(--act);outline-offset:2px;border-radius:8px}).
    On keyboard focus only. A part with its own ring keeps it; anything without one no longer falls back to the browser's thin blue line. */
 :focus-visible { outline: 3px solid var(--gw-focus-ring); outline-offset: 2px; }
@@ -1064,15 +1076,15 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: '�
 .gw-rl-h-link { color: var(--gw-sub); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .gw-rl-h-link:hover { color: var(--gw-text); text-decoration: underline; }
 .gw-rl-list { list-style: none; display: flex; flex-direction: column; gap: 2px; }
-.gw-rl-pages { margin-top: 12px; }
+.gw-rl-pages { margin-top: var(--ds-space-8); }
 .gw-rl-empty { font-size: 13px; color: var(--gw-sub); padding: 4px 8px; line-height: 20px;}
 .gw-rail-row { position: relative; display: flex; align-items: flex-start; gap: 0; }
 /* THE NAME KEEPS ITS ROOM. The pin and the pencil used to be two 32px buttons always in the row,
    which with the 72px "Your turn" left the name about 57px and broke it mid-word ("Coaman / a").
    Now they sit over the right of the row, on the card colour, only while the row is pointed at or
    something in it has focus. They are still there for the keyboard (focus reveals them) and still
-   the full 32x36 each. On a device that cannot hover they sit in the row, and the badge moves under
-   the name instead of squeezing it. */
+   the full 32x36 each. On a device that cannot hover they sit in the row, and the name gives way to
+   them, ending in an ellipsis. */
 .gw-row-acts { position: absolute; top: 0; right: 0; display: flex; background: var(--gw-card); border-radius: 8px; opacity: 0; pointer-events: none; }
 .gw-rail-row:hover .gw-row-acts, .gw-rail-row:focus-within .gw-row-acts { opacity: 1; pointer-events: auto; }
 .gw-rail-row:focus-within .gw-pin { opacity: 1; }
@@ -1091,12 +1103,12 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: '�
   .gw-row-acts { position: static; opacity: 1; pointer-events: auto; background: none; }
   .gw-rail-row:hover .gw-rail-bdg, .gw-rail-row:focus-within .gw-rail-bdg { visibility: visible; }
 }
-.gw-ci-row { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; min-height: 44px; padding: 8px 8px 8px 8px; border-radius: 8px; text-decoration: none; color: var(--gw-text); font-size: 14px; line-height: 20px; }
+.gw-ci-row { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--ds-space-8); height: 44px; padding: 0 8px; border-radius: 8px; text-decoration: none; color: var(--gw-text); font-size: 14px; line-height: 20px; }
 .gw-ci-row:hover { background: var(--gw-card); }
 /* The prototype's selected check-in (.ci-row.on): a light blue tint and bold, no box around it. */
 .gw-ci-row.on { background: var(--gw-blue-bg); font-weight: 600; }
 .gw-ci-row.closed { color: var(--gw-sub); }
-.gw-ci-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-top: 4px; background: var(--gw-rule-2); }
+.gw-ci-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--gw-rule-2); }
 .gw-ci-dot-turn { background: var(--gw-green-t); }
 .gw-ci-dot-late { background: var(--gw-red-t); }
 /* ONE LINE A ROW (screenshot audit 17 December, 9.x). Long names wrapped to two lines, so rows had
@@ -1113,7 +1125,7 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: '�
 .gw-rl-rename-input { width: 100%; border: 1px solid var(--rule2-crisp); border-radius: 8px; background: var(--gw-card); color: var(--gw-text); font: inherit; font-size: 14px; padding: 4px 8px; line-height: 23px;}
 .gw-rl-fold { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px; margin-top: 8px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--gw-sub); cursor: pointer; text-align: left; border-radius: 8px; line-height: 20px;}
 .gw-rl-fold:hover { color: var(--gw-text); background: var(--gw-card); }
-.gw-rl-nav { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; border-radius: 8px; font-size: 14px; color: var(--gw-text); text-decoration: none; line-height: 23px;}
+.gw-rl-nav { display: flex; align-items: center; gap: var(--ds-space-8); min-height: 44px; padding: 0 8px; border-radius: 8px; font-size: 14px; color: var(--gw-text); text-decoration: none; line-height: 23px;}
 .gw-rl-nav svg { color: var(--gw-sub); flex: none; }
 .gw-rl-nav:hover { background: var(--gw-card); }
 .gw-rl-nav.on { background: var(--gw-card); font-weight: 600; box-shadow: inset 0 0 0 1px var(--gw-border); }
@@ -1147,7 +1159,6 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: '�
 /* The two buttons on a row: each its own 32x36 target, touching and never overlapping. */
 .gw-rail-row .gw-pin, .gw-rail-row .gw-rename { position: relative; width: 32px; height: 44px; padding: 0; margin: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
 .gw-rail-row:hover .gw-pin, .gw-pin:focus-visible, .gw-pin.on { opacity: 1; }
-.gw-pin:focus-visible { outline: 3px solid var(--gw-focus-ring); outline-offset: 1px; }
 .gw-pin.on { color: var(--gw-navy); }
 @media (hover: none) { .gw-pin { opacity: 1; } }
 
@@ -1164,7 +1175,6 @@ details[open] > summary.gw-fold-summary > span:first-child::before { content: '�
 /* ── "JUMP TO" (A1) ─────────────────────────────────────────── */
 .gw-rl-jump { display: flex; align-items: center; gap: 8px; width: calc(100% - 20px); margin: 0 8px 4px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; color: var(--gw-sub); cursor: pointer; text-align: left; flex-shrink: 0; line-height: 23px;}
 .gw-rl-jump:hover { background: var(--gw-card); color: var(--gw-text); }
-.gw-rl-jump:focus-visible { outline: 3px solid var(--gw-focus-ring); outline-offset: 1px; }
 .gw-rl-jump kbd { margin-left: auto; font: inherit; font-size: 13px; color: var(--gw-sub); line-height: 20px;}
 .gw-jump-bg { background: rgba(26, 25, 22, .35); display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; }
 .gw-jump { width: 100%; max-width: 560px; background: var(--gw-card); border: 1px solid var(--gw-rule-2); border-radius: var(--gw-radius-pop); box-shadow: var(--gw-shadow-modal); overflow: hidden; display: flex; flex-direction: column; max-height: 70vh; }

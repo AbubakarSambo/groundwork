@@ -2825,3 +2825,6 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
   .gwui-skeleton-line { animation: gwui-skeleton-pulse 1.4s ease-in-out infinite; }
   @keyframes gwui-skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 }
+
+/* How many a section holds, beside its heading. */
+.gwui-sec-title { display: flex; align-items: baseline; gap: var(--ds-space-8); flex-wrap: wrap; }

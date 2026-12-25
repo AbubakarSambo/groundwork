@@ -39,7 +39,7 @@ describe('Release 4: the support desk, as its lead reads it', () => {
 
   it('says where each target stands in the picture’s colours, with a limit as “of ≤”', () => {
     const { container } = draw()
-    expect(screen.getByText('7 so far. The limit is 5.')).toBeTruthy()
+    expect(screen.getByText('7 of ≤ 5')).toBeTruthy()
     expect(container.querySelector('.tag.rec')?.textContent).toBe('Met')
     expect(container.querySelector('.tag.con')?.textContent).toBe('Too many')
     expect(container.querySelector('.tag.att')?.textContent).toBe('Nearly there')

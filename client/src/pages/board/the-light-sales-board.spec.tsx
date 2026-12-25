@@ -164,7 +164,7 @@ describe('the sales board, as Grace, an admin who reads it', () => {
     expect(screen.queryByRole('region', { name: 'Do these first' })).toBeNull()
     expect(screen.queryByText('Share now')).toBeNull()
     expect(screen.queryByText('Record the decision')).toBeNull()
-    expect(screen.getByRole('link', { name: 'See every other part of this board' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Show the whole board' })).toBeTruthy()
   })
 })
 

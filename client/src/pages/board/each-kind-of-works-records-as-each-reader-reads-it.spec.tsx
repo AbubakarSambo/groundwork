@@ -197,7 +197,7 @@ describe('the law firm matter’s Timeline and Obligations, both without stages'
     ],
   }
 
-  /* Screen match, 16 October: a law firm matter's lead first reads matter-board.jpg's own board, which has neither; both hold, unchanged, on "See every other part of this board" (?whole=1). */
+  /* Screen match, 16 October: a law firm matter's lead first reads matter-board.jpg's own board, which has neither; both hold, unchanged, on "Show the whole board" (?whole=1). */
   it('the lead reads both under plain headings, deadlines in date order with the date in words, and who added a deadline', async () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
     renderBoard(MATTER, '/grounds/g1/board?whole=1')

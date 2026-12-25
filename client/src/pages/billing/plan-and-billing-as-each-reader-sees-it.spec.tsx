@@ -85,15 +85,12 @@ describe('Grace, an admin, on Growth', () => {
 
   it('reads the prototype’s page, with her own numbers', async () => {
     renderIt()
-    /* Updated 15 December 2026 (group C review): the plan is named once, so the people sentence says "the plan is for up to" without naming it again. */
-    await waitFor(() => expect(text()).toContain('Growth, $900 a month. 27 people, and the plan is for up to 100. Each of them takes a seat.'))
+    await waitFor(() => expect(text()).toContain('Growth, $900 a month. 27 of 100 people.'))
     expect(screen.getByRole('heading', { name: 'Plan and billing' })).toBeTruthy()
     expect(text()).toContain('Baridi Appliances')
     expect(text()).toContain('1 October, $900, by card ending 4417.')
-    /* Who takes a seat is the one guests sentence from common/seats.ts (Hafsah, 14 December 2026); F2's old line, which said a guest
-       with an account takes a seat, is gone (20-day run, D-078), and the page never says "account". */
-    expect(text()).toContain('Guests from other companies are free, up to 5 for each paid person.')
-    expect(text()).not.toMatch(/\baccounts?\b/i)
+    /* F2's own line (U.4 re-review): a guest with an account takes a seat; only guests with no account don't. */
+    expect(text()).toContain('Everyone with a Groundwork account at Baridi Appliances counts. Guests without an account do not.')
     expect(text()).toContain('So far there have been 38 check-ins and 12 shared reports, with 25 people taking part.')
     expect(text()).toContain('Each plan is one monthly price, with as many check-ins and reports as you need.')
     expect(text()).toContain('For special needs, a lower price per person, or your own support person.')
@@ -465,7 +462,7 @@ describe('the current plan’s own seat count is over its cap (screen fault 11)'
 
   it('names the next step beside the warning, not the plain "Change" every other row has', async () => {
     renderIt()
-    await waitFor(() => expect(text()).toContain('Starter, $50 a month. 8 people, and the plan is for up to 5. Each of them takes a seat. 3 people are waiting for a seat because your plan is full.'))
+    await waitFor(() => expect(text()).toContain('More people have accounts here than this plan covers.'))
     expect(screen.getByRole('button', { name: "Choose a plan for your team's size" })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
   })

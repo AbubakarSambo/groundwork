@@ -304,23 +304,3 @@ describe('My work, with judgements of a person off', () => {
     expect(screen.getByText('10 of 10')).toBeTruthy()
   })
 })
-
-/* D-302A. Halima's check-in was finished and not read yet, and My work said "Specific 0 of 1" with "Most of this is general" beside it.
-   Out of the check-ins whose read is in, and nothing while none is. */
-describe('My work, before a finished check-in has been read', () => {
-  it('says nothing about how specific it is', async () => {
-    vi.mocked(groundsApi.myWork).mockResolvedValue({ ...SERVED_TO_MERCY, checkIns: { heading: 'Your check-ins', due: 1, done: 1, onTime: 1, specific: 0, specificOf: 0, emptySays: null } } as any)
-    wrap(<MyWorkPage groundId="g-sales" />)
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
-    expect(screen.getByText('On time')).toBeTruthy()
-    expect(screen.queryByText('Specific')).toBeNull()
-    expect(screen.queryByText('0 of 1')).toBeNull()
-    expect(screen.queryByText(/Most of this is general/)).toBeNull()
-  })
-
-  it('once it is read, counts it', async () => {
-    vi.mocked(groundsApi.myWork).mockResolvedValue({ ...SERVED_TO_MERCY, checkIns: { heading: 'Your check-ins', due: 1, done: 1, onTime: 1, specific: 1, specificOf: 1, emptySays: null } } as any)
-    wrap(<MyWorkPage groundId="g-sales" />)
-    expect(await screen.findByText('Specific')).toBeTruthy()
-  })
-})

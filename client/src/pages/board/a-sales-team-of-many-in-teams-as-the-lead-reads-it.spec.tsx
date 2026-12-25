@@ -137,7 +137,7 @@ it('draws a training programme the same way, with every trader group and the wor
   /* The drop-off by session is now one section with the women's share by county, as programme.jpg draws it (programme family, pilot). */
   expect(screen.getByText('Women’s share by county, and drop-off by check-in')).toBeTruthy()
   expect(screen.getByText('By county')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'See every other part of this board' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Show the whole board' })).toBeTruthy()
 })
 
 it('draws a founder’s own check-in with every item, no row per person, and the reader as "You" (founder-board.jpg)', async () => {
@@ -193,7 +193,7 @@ it('draws a lending cohort with where it stands, every trader, and what keeps co
   /* The cohort's patterns heading is the plain 'What keeps coming up' ('the model' was jargon), and 'Support given' is not drawn while nothing on record says what support was given. */
   expect(screen.queryByText('One person, a place, or the model?')).toBeNull()
   expect(screen.queryByText('Support given, and whether it helped')).toBeNull()
-  expect(screen.getByRole('link', { name: 'See every other part of this board' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Show the whole board' })).toBeTruthy()
 })
 
 it('the cohort board carries no note about whether a pattern is one person, a place or the way loans are set up, to the lead or to a trader', async () => {
