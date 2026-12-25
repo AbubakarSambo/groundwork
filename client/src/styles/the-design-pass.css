@@ -72,7 +72,9 @@ html.design-pass .gwui-writing-dot { background: var(--gw-navy); }
    Before: the conversation's card started 2 pixels off the left edge of the screen and stopped 32
    pixels short of the right one. Now it fills the width, edge to edge, with no side lines. */
 @media (max-width: 640px) {
-  html.design-pass .gwui-ci-tab-body { margin-left: -16px; margin-right: -16px; width: auto !important; } /* the lead's page sets width: 100% inline */
+  /* Only when it holds the conversation: a card in its place ("You do not answer this check-in yourself") ran into both edges of the
+     screen with no room either side (the 21 December demo run). */
+  html.design-pass .gwui-ci-tab-body:has(.ci-card, .ds-ci-card, .gwui-ci-in-tab) { margin-left: -16px; margin-right: -16px; width: auto !important; } /* the lead's page sets width: 100% inline */
   html.design-pass .gwui-page-shell > .gwui-ci-tab-body { margin: 0; width: 100% !important; }
   html.design-pass .gwui-ci-in-tab .ci-card { border-left: 0; border-right: 0; border-radius: 0; }
 }

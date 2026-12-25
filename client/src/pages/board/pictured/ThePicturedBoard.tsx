@@ -404,7 +404,7 @@ function TheHeadlineAndEachTarget({ b, withoutTargets = false, withBar = false, 
   const listed = targets.filter((o) => o !== inTheGoal || (b.eachPersonsOwn ?? []).some((x: Any) => x.objectiveId === o.id))
   return (
     <div className="pb-head">
-      {inTheGoal ? <TheGoal b={b} aim={inTheGoal} today={isoDay(theServersNow())} says={h?.answer} word={inTheGoal.stands?.word ? <Tag tone={aTargetsTone(inTheGoal.stands.word)}>{aWordForHowItStands(inTheGoal.stands.word)}</Tag> : null} /> : <div>
+      {inTheGoal ? <TheGoal b={b} aim={inTheGoal} today={isoDay(theServersNow())} says={h?.answer} word={inTheGoal.stands?.word ? <Tag tone={aTargetsTone(inTheGoal.stands.word)}>{aWordForHowItStands(inTheGoal.stands.word)}</Tag> : null} /> : !h && !aimBar && !aim ? <HowItsGoing b={b} today={isoDay(theServersNow())} /> : <div>
         {h?.question && <p className="pb-q">{theGoalIs(h.question)}</p>}
         {h?.answer && <p className="pb-answer">{saidPlainly(h.answer)}</p>}
         {aimBar && <TheBar of={aimBar.of} shown={aimBar.shown} said={aimBar.shown ? 0 : aimBar.said} label={aimBar.label} />}

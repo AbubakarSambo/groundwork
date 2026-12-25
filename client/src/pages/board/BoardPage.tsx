@@ -2812,8 +2812,8 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
           />
           </PartBoundary>
         )}
-        {/* A situation's board opened on its first list, with nothing saying how it is going (24 December). */}
-        {picturedSituation && !isParticipantView && viewerRunsThisCheckIn && !b.headline && <HowItsGoing b={b} today={isoDay(theServersNow())} />}
+        {/* A situation's board opened on its first list, with nothing saying how it is going (24 December). Where it draws its targets, that part says it. */}
+        {picturedSituation && !isParticipantView && viewerRunsThisCheckIn && !b.headline && !theSituationsOrder((b as any).situation, true).includes('headlineTargets') && <HowItsGoing b={b} today={isoDay(theServersNow())} />}
         {!picturedCollections && !picturedMatter && ((picturedLead && picturedManyInTeams) || picturedOtherKind) && (
           <PartBoundary>
           <ThePicturedBoard

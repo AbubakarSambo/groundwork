@@ -960,6 +960,7 @@ guard asks.
 | `.gwui-b-tab` | `pages/grounds/PeopleAndSetupAsPictured.tsx`, `pages/grounds/MyWorkPage.tsx` | B6 to B8's section headings in Literata, 22px/28px, weight 500 (Hafsah's corrections of 24 October) |
 | `.gwui-b8-field-label`, `.gwui-b8-line`, `.gwui-field-with-label`, `.gwui-three-fields`, `.gwui-setup-problem` | `pages/grounds/PeopleAndSetupAsPictured.tsx` | B8's people and setup: a field's 13px label over its field, a Literata 19px line, three fields side by side down to 200px each, and the amber callout (`--att` ground) for a setup problem |
 | `.gwui-chips`, `.gwui-chip`, `.gwui-chip-label`, `.gwui-chip-value`, `.gwui-focus-band`, `.gwui-focus-line`, `.gwui-focus-why` | `pages/grounds/MyWorkPage.tsx` | B7's My work: the figures as chips (a 14px label beside a Literata 19px number) and the navy band with today's one thing and why |
+| `.gwui-sec-title`, `.gwui-ref-page` | `components/gw/ui/Section.tsx` (`count`), `pages/grounds/ReferencesAndResources.tsx` | A section's count said beside its heading, and on References and resources the section's note directly under its heading rather than at the row's far end (screenshot audit, 17 December 2026); the prototype's own `.sec-h` with the 8px and 4px gaps it uses elsewhere |
 | `.gwui-four-up`, `.gwui-ref-band`, `.gwui-suggestion-row` | `pages/grounds/ReferencesAndResources.tsx` | B6's references and resources: four cards across down to 200px each, the pale navy band, and a suggestion as an amber row with its button |
 | `.gwui-person-part`, `.gwui-person-part-name` | `pages/board/pictured/YourTeamPersonByPerson.tsx` | the board's person by person: one part per person under a `--rule` hairline, the name in 17px bold |
 | `.gwui-ruled`, `.gwui-ruled-row`, `.gwui-session-row-btn`, `.gwui-session-row-body`, `.gwui-session-row-open` | `components/gw/MyCheckInSessions.tsx`, `components/gw/TheirRecord.tsx`, `pages/suites/ApprovalStepsByAmount.tsx` | a list ruled with `--rule` hairlines, and a session row that opens in place (44px tall, "Open" in navy) |
@@ -967,7 +968,6 @@ guard asks.
 | `.gwui-composer-aside` | `pages/chat/ChatPage.tsx` | "Answer on WhatsApp instead" inside the composer's own padding on a phone |
 | `.gwui-ec-panel-line`, `.gwui-ec-sounds-like` | `pages/enter/FillsInAsYouTalk.tsx`, `pages/enter/ThisSoundsLike.tsx` | setup's one-line panel bar on a phone and the "This sounds like" card (the approved journey, stages 2 and 3) |
 | `.gwui-light-glance-line` | `pages/board/TheLightSalesBoard.tsx` | each fact on the light board on its own line, never two joined with a dot (boards audit O1) |
-| `.gwui-sec-title` | `components/gw/ui/Section.tsx` (`count`), `pages/grounds/ReferencesAndResources.tsx` | A section's count said beside its heading (screenshot audit, 17 December 2026); the prototype's own `.sec-h` with the 8px and 4px gaps it uses elsewhere |
 
 ## Batch 2, group 5: the check-in in its tab (7 November 2026)
 - `gwui-ci-in-tab`, `gwui-ci-in-tab-frame`, `gwui-ci-tab-body`: the conversation drawn inside the Check-in tab, under the check-in's header and tabs. On a computer the card runs the full width beside the sidebar, like Slack, and each message keeps a reading width; on a phone it is the card it always was.
@@ -998,6 +998,7 @@ guard asks.
 
 ## Design surgery, item 9 (19 November 2026, wip/design-surgery)
 - `gwui-skeleton`, `gwui-skeleton-rows`, `gwui-skeleton-cards`, `gwui-skeleton-lines`, `gwui-skeleton-item`, `gwui-skeleton-line`, `gwui-skeleton-line-title`, `gwui-skeleton-line-text`: the grey shapes (`Skeleton.tsx`) drawn where a page is still getting its data, in place of the word "Loading". A row is the size of an `EdgeRow` (16 pixels above and below, a 20 pixel title line and a 16 pixel line), a card is the size of a `Panel` (20 and 22 pixels inside, 12 pixel corners). The grey is the warm second rule colour at 55 per cent, and it pulses only for people who have not asked for less motion.
+- `gwui-held`: the box `Held` (`Skeleton.tsx`) draws round a page's parts once their reads are in. It is drawn as its contents, so the page's stack spaces what it holds as if the parts were the page's own (the 21 December demo run: on People and Suites every section inside it touched the one above).
 
 ## Written up with the round 3 old tests (2 December 2026)
 - `gwui-ec-onboarding-talk`: the set-up chat as one card (Hafsah, 22 November 2026, fe12aea4c): the conversation is a card on the left with the reply row inside it at its foot, the side panel a card on the right level with its top, 48 pixels between them and at the sides as the page's own gutter, so the messages scroll inside the card and the reply row never leaves the screen.

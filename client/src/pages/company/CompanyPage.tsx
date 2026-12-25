@@ -70,8 +70,8 @@ export function CompanyPage() {
           goals={<TheGoalsYouCanChange />}
           links={(directionOn || policyOn) ? (
             <>
-              {directionOn && <Link className="btn sec" to="/direction">The company’s direction</Link>}
-              {policyOn && <Link className="btn sec" to="/policies">The policy board</Link>}
+              {directionOn && <Link className="btn quiet sm" to="/direction">The company’s direction</Link>}
+              {policyOn && <Link className="btn quiet sm" to="/policies">The policy board</Link>}
             </>
           ) : null}
           theDesksOwnParts={(

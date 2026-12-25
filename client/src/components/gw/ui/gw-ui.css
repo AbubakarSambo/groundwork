@@ -60,9 +60,10 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
    panel (AppShell.tsx's `.gw-ask-drawer`, position: fixed) is open. The drawer draws OVER the page
    rather than beside it, so without this the page never learned to make room and its own text sat
    cut off behind the drawer's edge. Scoped to the same 641px floor the drawer itself only renders
-   above (AppShell's own `<style>` hides `.gw-ask-drawer` below that). */
+   above (AppShell's own `<style>` hides `.gw-ask-drawer` below that). The room is made on <body>, the query container
+   every layout rule asks (blocks.css), so a page beside the drawer is laid out for the width it really has (D-19-R1-01). */
 @media (min-width: 641px) {
-  body.gwui-ask-open .gw-main-content { padding-right: 400px; }
+  body.gwui-ask-open { padding-right: 400px; }
 }
 
 /* ── PAGE (prototype: .main, .wrap) ──────────────────────────────────────── */
@@ -98,6 +99,12 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
 .wrap.gw-stack > * + *, .gwui-page-narrow.gwui-page-narrow > * + * { margin-top: var(--gw-space-section); }
 /* The first content under a header's tabs is one gap away, not a section's gap: the tabs and the page under them are one page. */
 .wrap.gw-stack > .gwui-cih + * { margin-top: var(--gw-space-first); }
+/* A PART HELD UNTIL ITS READS ARE IN (Held, Skeleton.tsx) is a box drawn as its contents, so what it holds sits in the page's stack, but a
+   rule on the page's direct children never reached it: on People and Suites every section inside it touched the one above ("Add somebody
+   who does not sign in" on top of "More about how people join"; the 21 December demo run). The same gaps, through the held box. */
+:is(.wrap.gw-stack, .gwui-page-narrow.gwui-page-narrow) > .gwui-held > * + *,
+:is(.wrap.gw-stack, .gwui-page-narrow.gwui-page-narrow) > * + .gwui-held > :first-child { margin-top: var(--gw-space-section); }
+:is(.wrap.gw-stack, .gwui-page-narrow.gwui-page-narrow) > .gwui-held > :is(.gw-line, .gwui-note, .gwui-fine, .gwui-empty-line):is(.gw-line, .gwui-note, .gwui-fine, .gwui-empty-line):not(:first-child) { margin-top: var(--gw-space-line); }
 /* A LINE THAT DESCRIBES A BLOCK BELONGS TO IT (a note, small print, an empty-state sentence, "Updated ..."). One class, .gw-line, and the
    same rule for the three older line classes that say the same thing. Inside a stack the rule is written above every stack rule's
    weight, so a line is never spaced as if it started a new section (the stack's 30px used to win over every gwui-mt-*). */
@@ -782,8 +789,9 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
   box-shadow: var(--gw-shadow-toast); max-width: 90vw; line-height: 23px;}
 
 /* ── MODAL (prototype: .modal-bg, .modal) ────────────────────────────────── */
+/* Above the reply row (101) and the feedback button (100), like every panel that opens over a page (20-day run, D-027). */
 .gwui-modal-bg {
-  position: fixed; inset: 0; z-index: 80; background: rgba(14,19,24,.45);
+  position: fixed; inset: 0; z-index: 200; background: rgba(14,19,24,.45);
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .gwui-modal {
@@ -1119,8 +1127,13 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-plan-cap { font-size: var(--ds-text-secondary); color: var(--gw-sub); margin: 0; }
 /* The plans as a table (fix list item 6; the light prototype's s73 .pb-table): each plan's price, seats, extra seat, WhatsApp and
    what it costs for your people. Scrolls sideways inside its own box on a phone, never the page. */
-.gwui-plan-table-wrap { overflow-x: auto; background: var(--gw-card); border: 1px solid var(--gw-border); border-radius: 12px; }
+.gwui-plan-table-wrap { overflow-x: auto; max-width: 100%; min-width: 0; background: var(--gw-card); border: 1px solid var(--gw-border); border-radius: 12px; }
 .gwui-plan-table { width: 100%; min-width: 640px; border-collapse: collapse; }
+/* At a phone's width the plans fit the screen, and anything still too wide scrolls inside its own box, never the page (D-18-05, 20-day run). */
+@media (max-width: 640px) {
+  .gwui-plan-table { min-width: 0; }
+  .gwui-plan-table th, .gwui-plan-table td { padding: var(--ds-space-8) calc(var(--ds-space-8) * 0.75); overflow-wrap: anywhere; }
+}
 .gwui-plan-table th { text-align: left; font-size: var(--ds-text-meta); font-weight: 400; color: var(--gw-sub); padding: 12px 12px; border-bottom: 1px solid var(--gw-border); line-height: 20px;}
 .gwui-plan-table td { padding: 12px 12px; font-size: var(--ds-text-secondary); line-height: 20px; color: var(--gw-text); border-top: 1px solid var(--gw-border); vertical-align: middle; }
 .gwui-plan-table tbody tr:first-child td { border-top: none; }
@@ -1293,14 +1306,9 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 /* ── TODAY'S TWO-COLUMN LAYOUT (prototype: .side, app.css line 78: "minmax(0,1fr) 340px", gap
    44px; the check-ins list, board and other screens share the same shape) ─────────────────── */
 .gwui-side { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 48px; align-items: start; }
-@media (max-width: 1100px) {
+/* With Ask open the page has 400px less (pilots, 13 October 2026, E1), and the body's width says so (blocks.css), so one rule serves both. */
+@container page (max-width: 1100px) {
   .gwui-side { grid-template-columns: minmax(0, 1fr); }
-}
-/* WITH ASK OPEN, THE PAGE HAS 400px LESS (pilots, 13 October 2026, E1). At 1280 the main column kept its 340px side
-   column beside it and had about 190px left, so names wrapped letter by letter ("Ais / ha / Ha / ss / an"). The side
-   column goes under the main one whenever the room left, with Ask open, is what 1100px gives without it. */
-@media (max-width: 1500px) {
-  body.gwui-ask-open .gwui-side { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── COMING UP (prototype: Today's own sidebar list, app.css) ───────────────────────────────── */
@@ -1971,7 +1979,8 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ec-modal-actions > * { flex: 1; }
 
 /* 4D-3: the save card and what follows saving, and the new-scenario-conflict dialog. */
-.gwui-ec-savecard-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50; overflow-y: auto; display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px 48px; transition: opacity .3s, visibility .3s; }
+/* Above the reply row (101) and the feedback button (100): a panel that opens over the conversation covers all of it (20-day run, D-027). */
+.gwui-ec-savecard-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 200; overflow-y: auto; display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px 48px; transition: opacity .3s, visibility .3s; }
 .gwui-ec-savecard-overlay-hidden { opacity: 0; pointer-events: none; visibility: hidden; }
 .gwui-ec-savecard-overlay-shown { opacity: 1; pointer-events: auto; visibility: visible; }
 .gwui-ec-savecard { width: 100%; max-width: 640px; background: white; border-radius: var(--gw-radius-pop); overflow: clip; box-shadow: var(--gw-shadow-modal); }
@@ -2135,7 +2144,7 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 
 /* The two small centred confirmation dialogs (New scenario conflict, and End this session - the
    second one Modal'd already in 4d-2). Both read the same way: a sentence, then two ways out. */
-.gwui-ec-confirm-overlay { position: fixed; inset: 0; background: rgba(10,22,40,0.55); z-index: 40; display: flex; align-items: center; justify-content: center; padding: 0 16px; }
+.gwui-ec-confirm-overlay { position: fixed; inset: 0; background: rgba(10,22,40,0.55); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 0 16px; }
 .gwui-ec-confirm-box { background: white; border-radius: 12px; padding: 24px; max-width: 380px; width: 100%; }
 .gwui-ec-confirm-title { font-size: var(--ds-text-body); font-weight: 600; color: var(--gw-dark); margin-bottom: 8px; }
 .gwui-ec-confirm-body { font-size: var(--ds-text-meta); color: var(--gw-sub); line-height: 21px; margin-bottom: 16px; }
@@ -2430,7 +2439,11 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-session-row-open { font-size: var(--ds-text-secondary); color: var(--gw-navy); font-weight: 600; flex-shrink: 0; }
 .gwui-session-row-body { padding: 4px 0 16px; display: flex; flex-direction: column; gap: 12px; }
 /* B6, References and resources: the top band, a suggestion's compact row, and How we work's four parts side by side. */
-.gwui-ref-band { background: var(--gw-blue-bg); border-radius: 8px; padding: 8px 16px; }
+/* The band is as wide as its words, with Ask beside them (screenshot audit, 17 December 2026, group F). */
+.gwui-ref-band { background: var(--gw-blue-bg); border-radius: 8px; padding: 8px 16px; width: fit-content; max-width: 100%; box-sizing: border-box; }
+/* One section head on References and resources: the title with its count beside it, the description directly beneath. */
+.gwui-sec-title { display: flex; align-items: baseline; gap: var(--ds-space-8); flex-wrap: wrap; }
+.gwui-ref-page .sec-h { flex-direction: column; align-items: flex-start; gap: calc(var(--ds-space-8) / 2); }
 .gwui-suggestion-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: var(--gw-amber-bg); border: 1px solid var(--gw-amber-bd); border-radius: 8px; padding: 8px 12px; }
 @media (max-width: 640px) { .gwui-suggestion-row { grid-template-columns: 1fr; } }
 .gwui-four-up { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; align-items: start; }
@@ -2470,7 +2483,10 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
 .gwui-ci-in-tab, .gwui-ci-in-tab-frame { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 @media (max-width: 640px) {
   .gwui-page-shell:has(.gwui-ci-tab-body) { height: calc(100dvh - var(--gw-bottom-nav, 0px)); }
-  .gwui-ci-tab-body { padding: 0; margin-left: -18px; margin-right: -18px; width: auto; } /* full width on a phone, past the page's 18px sides */
+  .gwui-ci-tab-body { padding: 0; }
+  /* Full width on a phone, past the page's 18px sides, only when it holds the conversation: a card in its place ("You do not answer this
+     check-in yourself") ran into both edges of the screen (the 21 December demo run). */
+  .gwui-ci-tab-body:has(.ci-card, .ds-ci-card, .gwui-ci-in-tab) { margin-left: -18px; margin-right: -18px; width: auto; }
   .gwui-page-shell > .gwui-ci-tab-body { margin: 0; width: 100%; padding: 0; }
 }
 
@@ -2825,6 +2841,3 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
   .gwui-skeleton-line { animation: gwui-skeleton-pulse 1.4s ease-in-out infinite; }
   @keyframes gwui-skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 }
-
-/* How many a section holds, beside its heading. */
-.gwui-sec-title { display: flex; align-items: baseline; gap: var(--ds-space-8); flex-wrap: wrap; }

@@ -93,21 +93,14 @@ export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnPar
       <div className="wrap">
         <div data-fr="">
           <div style={css('max-width:1120px')}>
-            {/* flex-wrap added to the prototype's header row: in a narrow pane its buttons go under the title, never off the edge. */}
-            <div style={css('display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap')}>
+            {/* One header: the name and the strategy line, Ask as the one main action beside them, and the other ways in as quiet links in one
+                row under it, which wrap rather than stack as tall buttons. */}
+            <div style={css('display:flex;justify-content:space-between;align-items:flex-end;gap:var(--ds-space-16);flex-wrap:wrap')}>
               <div>
                 <h1 className="t-title">{name}</h1>
-                <div style={css('margin:10px 0 4px')}>
-                  <button type="button" className="btn sec" id="orgaskbtn" onClick={showAsk}>Ask about the whole organisation</button>
-                </div>
                 {headerLine && <p className="t-body mut" style={css('margin-top:4px')}>{headerLine}</p>}
               </div>
-              <div style={css('display:flex;gap:8px')}>
-                {/* The prototype's "Company context" opens /company/context, where the strategy is set: on the Desk, its goals. */}
-                <Link className="btn sec" to="/company/context">Company context</Link>
-                <button type="button" className="btn sec" onClick={() => askWith('Is the strategy moving?')}>Ask about the strategy</button>
-                {links}
-              </div>
+              <button type="button" className="btn pri" id="orgaskbtn" onClick={showAsk}>Ask about the whole organisation</button>
             </div>
             <nav aria-label="More about the organisation" style={css('display:flex;flex-wrap:wrap;gap:0 var(--ds-space-8);margin-top:var(--ds-space-8)')}>
               {/* The prototype's "Company context" opens /company/context, where the strategy is set: on the Desk, its goals. */}

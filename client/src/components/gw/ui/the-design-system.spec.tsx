@@ -138,7 +138,7 @@ describe('the tabs and the empty line', () => {
     expect(rule('.ds-tab')).toMatch(/flex: none; white-space: nowrap/)
     expect(rule('.ds-tabs-row > :not(.ds-tabs)')).toMatch(/flex: none/)
     /* No phone rule lets a tab grow or shrink back into wrapping. */
-    const phone = css.slice(css.indexOf('@media (max-width: 860px)'))
+    const phone = css.slice(css.indexOf('@container page (max-width: 860px)'))
     expect(phone).not.toMatch(/\.ds-tab \{[^}]*(flex|white-space|min-width)/)
   })
 
