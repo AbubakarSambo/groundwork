@@ -187,14 +187,14 @@ describe('the thinking field follows the model family', () => {
   it('sends a 4 model a level, never a budget, even when a budget is passed', () => {
     // The spend this was opened for: on gemini-4 an unset budget means the family's default level
     // with nothing bounding it. Measured 22 December: 12,000-18,000 thinking tokens a call.
-    expect(thinkingFor('gemini-4-neon')).toEqual({ thinkingConfig: { thinkingLevel: 'low' } });
-    expect(thinkingFor('gemini-4-neon', 2048)).toEqual({ thinkingConfig: { thinkingLevel: 'low' } });
+    expect(thinkingFor('gemini-4-neon')).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
+    expect(thinkingFor('gemini-4-neon', 2048)).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
     expect(thinkingFor('gemini-4-neon', 2048).thinkingConfig).not.toHaveProperty('thinkingBudget');
   });
 
   it('honours GEMINI_THINKING_LEVEL when one is set', () => {
     expect(thinkingFor('gemini-4-neon', undefined, { 'gemini.thinkingLevel': 'high' }))
-      .toEqual({ thinkingConfig: { thinkingLevel: 'high' } });
+      .toEqual({ thinkingConfig: { thinkingLevel: 'HIGH' } });
   });
 
   it('sends 2.5 a budget, never a level, so the fix cannot regress by swapping the field for every model', () => {

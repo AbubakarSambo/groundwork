@@ -76,7 +76,7 @@ export function howThisHasMoved(rounds: KeptRound[]): Movement[] {
       takenAt: new Date(r.takenAt).toISOString().slice(0, 10),
       says: opening(r.sharedPicture),
       differences: count(r.divergences),
-      amended: r.amendedAt ? (r.amendedNote?.trim() || 'Updated after this round closed.') : null,
+      amended: r.amendedAt ? (r.amendedNote?.trim() || 'Updated after this check-in closed.') : null,
     }))
     .filter((m) => !!m.says);
 }

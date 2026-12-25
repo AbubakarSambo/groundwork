@@ -4,7 +4,7 @@ import { AuthService } from '../auth/auth.service';
 import { REMOVED_FROM_THE_CHECK_IN, REMOVED_FROM_THE_CHECK_IN_AT_SIGN_IN } from './held-for-a-seat';
 import { theNewestRecordOfEachPerson } from '../patterns/what-the-record-shows-the-lead';
 
-/** Run 5 (19 November): Mary was removed, and the sign-in page still said "I sent a sign-in link to mary@...", WhatsApp said her number was not connected yet, and the board still read "Mary has said 5 pieces of work were done without showing the proof". */
+/** Run 5 (19 November): Mary was removed, and the sign-in page still said "I sent a sign-in link to mary@...", WhatsApp said her number was not connected yet, and the board still read "Mary has said five pieces of work were done without showing the proof". */
 describe('somebody who was removed', () => {
   it('is told on the sign-in page that no link was sent, in the server\'s words, and is sent nothing', async () => {
     const prisma: any = {

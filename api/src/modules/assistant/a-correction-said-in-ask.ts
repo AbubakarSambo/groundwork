@@ -48,16 +48,13 @@ export function theCorrectionAnswered(found: { sentence: string; at: Date; label
   return 'Which line is wrong? Copy it here, or say it in your own words, and I will check it against what you wrote.';
 }
 
-/**
- * A CHANGE SAID IN ASK IS SHOWN BESIDE WHAT IT CHANGES, AND NEVER WRITTEN TO THE RECORD FROM ASK (polish rounds 1 and 3, 26 October 2026). Aisha wrote in Ask "I actually
- * don't need to reach out to Jamii Clinics for this", about a step she had given in her check-in, and read "I cannot answer that
- * one yet." A statement, not a question, about something they wrote, is their update: it is kept with their own words, beside the
- * line it changes, and they are told plainly where it went.
+/*
+ * A CHANGE SAID IN ASK IS SHOWN BESIDE WHAT IT CHANGES, AND NEVER WRITTEN TO THE RECORD FROM ASK (polish rounds 1 and 3, 26 October 2026). Aisha wrote
+ * in Ask "I actually don't need to reach out to Jamii Clinics for this", about a step she had given in her check-in, and read "I cannot answer
+ * that one yet." What the model reads as an update about something they wrote is shown beside the line it changes, and they are told plainly
+ * where to put it. The model decides it is an update (ask-understands-with-the-model.ts); the count of four words that decided it is gone
+ * (Halden quarter test, round 2, change A).
  */
-export function aChangeOfTheirs(message: string): boolean {
-  const m = String(message ?? '').trim();
-  return !!m && !/\?\s*$/.test(m) && m.split(/\s+/).length >= 4;
-}
 
 /** A sale, a payment or a signing said done: it is their word until something shows it (Joseph's "Mama Pima is a done deal"). */
 const SAID_DONE = /\b(?:done\s+deal|sold|paid|signed|closed|came\s+through|delivered)\b/i;

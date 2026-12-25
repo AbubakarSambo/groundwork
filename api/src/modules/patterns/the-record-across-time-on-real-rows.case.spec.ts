@@ -69,7 +69,7 @@ describe.each(Object.keys(READS) as (keyof typeof READS)[])('layer 2 on the roun
   it('David\'s quiet excellence is stated, with the proof he gave', () => {
     const r = read(how, 'David');
     const strength = holding(r).find((p) => p.key === 'quiet-excellence');
-    expect(strength?.saying).toBe('David has shown proof for 4 pieces of work.');
+    expect(strength?.saying).toBe('David has shown proof for four pieces of work.');
     expect(strength?.instances.map((i) => [i.sessionNumber, i.on, i.words[0]])).toEqual([
       [1, '2026-11-02', 'The Kitengela transfer is complete.'],
       [2, '2026-11-09', 'Kilele Holdings signed the engagement letter on Wednesday 4 November.'],
@@ -83,7 +83,7 @@ describe.each(Object.keys(READS) as (keyof typeof READS)[])('layer 2 on the roun
     const r = read(how, 'Mercy');
     expect(holding(r).map((p) => p.key)).not.toContain('slipping-promises');
     const load = holding(r).find((p) => p.key === 'overload');
-    expect(load).toMatchObject({ kind: 'too much on', saying: 'In 2 check-ins, Mercy described having too much on.' });
+    expect(load).toMatchObject({ kind: 'too much on', saying: 'In two check-ins, Mercy described having too much on.' });
     expect(load!.instances.map((i) => i.on)).toEqual(['2026-11-09', '2026-11-23']);
   });
 
@@ -100,7 +100,7 @@ describe.each(Object.keys(READS) as (keyof typeof READS)[])('layer 2 on the roun
 describe('promised days that passed, with each day named', () => {
   it('Brian: stated from the rows as stored, each instance one promise with its check-in, day and words', () => {
     const slip = holding(read('as stored', 'Brian')).find((p) => p.key === 'slipping-promises')!;
-    expect(slip.saying).toBe('Brian has let 4 promised days pass without the work done.');
+    expect(slip.saying).toBe('Brian has let four promised days pass without the work done.');
     expect(slip.instances.map((i) => [i.on, i.words[0]])).toEqual([
       ['2026-11-16', 'The Kasarani Foods submissions draft is still not sent.'],
       ['2026-11-16', "I haven't followed up with them since their offer to pay KES 150,000."],
@@ -123,7 +123,7 @@ describe('promised days that passed, with each day named', () => {
 
   it('Moses: as the new read marks them, the 4 November and 9 November days for the attendance sheets are stated', () => {
     const slip = holding(read('as the new read marks them', 'Moses')).find((p) => p.key === 'slipping-promises')!;
-    expect(slip.saying).toBe('Moses has let 2 promised days pass without the work done.');
+    expect(slip.saying).toBe('Moses has let two promised days pass without the work done.');
     expect(slip.instances.map((i) => [i.on, i.item])).toEqual([
       ['2026-11-09', 'send the two signed attendance sheets to Ruth (by Wednesday 4 November)'],
       ['2026-11-16', 'send them'],
@@ -170,7 +170,7 @@ describe('the lead\'s view, from her own words in setup', () => {
     const david = asStored('David');
     const r = theRecordAcrossTime(david.participantId, david.seen, view);
     expect(r.patterns.map((p) => p.key)).not.toContain('the-leads-bias');
-    expect(r.role?.saying).toEqual(expect.stringMatching(/^David's role is conveyancing tasks\. In 3 check-ins, the work David described fits that role\./));
+    expect(r.role?.saying).toEqual(expect.stringMatching(/^David's role is conveyancing tasks\. In three check-ins, the work David described fits that role\./));
   });
 
   it('her doubt about David, against his proved work, is put to her with her words and his instances', () => {
@@ -180,7 +180,7 @@ describe('the lead\'s view, from her own words in setup', () => {
     const r = theRecordAcrossTime(david.participantId, david.seen, theLeadsViewOf('David Kiprop', wanjiru, 'Wanjiru Kamau'));
     const bias = r.patterns.find((p) => p.key === 'the-leads-bias')!;
     expect(bias.participantId).toBe(FIXTURE.people.Wanjiru.participantId);
-    expect(bias.saying).toBe('In setup you said of David, "Not sure what he does all week." Since then, David\'s own record shows something different. David has shown proof for 4 pieces of work.');
+    expect(bias.saying).toBe('In setup you said of David, "Not sure what he does all week." Since then, David\'s own record shows something different. David has shown proof for four pieces of work.');
     expect(bias.instances[0]).toMatchObject({ checkInId: wanjiru.checkInId, words: ['Not sure what he does all week.'] });
     /* It is about the lead: its step is hers, never offered to David. */
     const now = david.seen[david.seen.length - 1];

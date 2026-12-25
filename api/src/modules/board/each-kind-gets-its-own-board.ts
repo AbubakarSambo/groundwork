@@ -236,13 +236,12 @@ function whereTheCohortStands(i: WhatTheKindsBoardIsBuiltFrom) {
  * matter). A contract review's board has no list of decisions, so Adaeze read "Nothing is waiting for a decision yet."
  * over a board whose own difference was still open. Where there is no list, each difference still open is one.
  */
-function whatNeedsDeciding(i: WhatTheKindsBoardIsBuiltFrom): { question: string; why: string | null; owner: string | null }[] {
-  if (Array.isArray(i.board.decisions)) return (i.board.decisions as any[]).map((d) => ({ question: d.question, why: d.why ?? null, owner: d.owner ?? null }));
+function whatNeedsDeciding(i: WhatTheKindsBoardIsBuiltFrom): { question: string; why?: string; owner: string | null }[] {
+  if (Array.isArray(i.board.decisions)) return (i.board.decisions as any[]).map((d) => ({ question: d.question, ...(d.why ? { why: d.why } : {}), owner: d.owner ?? null }));
   const open = ((i.board.divergence?.stillOpen ?? []) as unknown[]).filter((t): t is string => typeof t === 'string' && !!t.trim());
   const lead = i.people.find((p) => p.isLead);
   return open.map((t) => ({
     question: peopleSaidDifferentThingsAbout(t),
-    why: 'What people said about this does not match.',
     owner: i.readerIsTheLead ? 'You' : (lead?.name ?? null),
   }));
 }

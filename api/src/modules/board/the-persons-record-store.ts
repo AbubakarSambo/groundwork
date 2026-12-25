@@ -14,6 +14,7 @@ import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
 import { thePersonsRecord, theCoachingFollowedUp, theCoachingTheRecordStillHolds, theRecordForOneSession, type ThePersonsInputs, type ThePersonsRecord, type ACoaching, type AnItemOfTheirs } from './the-persons-record';
 import { theRecordInWords, type TheRecordInWords } from './the-persons-record-in-words';
 import { thePraiseFromYourLead } from './the-praise-from-your-lead';
+import { theNewestRecordOfEachPerson } from '../patterns/what-the-record-shows-the-lead';
 
 /**
  * WHERE EACH PERSON'S RECORD IS KEPT, AND WHEN IT IS REBUILT (Groundwork does the managing, part 1).
@@ -77,14 +78,14 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
     safe<any[]>(prisma.groundDependency?.findMany?.({ where: { groundId }, orderBy: { createdAt: 'asc' } }), []),
     safe<any[]>(prisma.conversationTurn?.findMany?.({ where: { checkIn: { groundId } }, select: { role: true, content: true, createdAt: true, checkInId: true }, orderBy: { createdAt: 'asc' }, take: 5000 }), []),
     sales ? Promise.resolve([] as any[]) : safe<any[]>(prisma.workItem?.findMany?.({ where: { groundId }, orderBy: { createdAt: 'asc' } }), []),
-    safe<any[]>(prisma.itemEvidence?.findMany?.({ where: { groundId }, select: { id: true, workItemId: true, readAs: true, countsAsProof: true } }), []),
+    safe<any[]>(prisma.itemEvidence?.findMany?.({ where: { groundId }, select: { id: true, workItemId: true, readAs: true, countsAs: true, countsAsProof: true } }), []),
   ]);
   const whoAdded = await safe(whoAddedEachBackingDocument(prisma, rows), new Map<string, string | null>());
   const items: AnItemOfTheirs[] = sales
     ? (await safe(theDealsOnRecord(prisma, groundId, { paymentRecord: true }), [] as any[])).map((d: any) => ({
         id: d.id, name: d.name, stage: d.stage ?? null, ownerParticipantId: d.ownerParticipantId ?? null, dropped: !!d.dropped,
         paid: !!d.paid, signed: !!d.signed, proven: !!d.proven, mpesaCode: d.mpesaCode ?? null, fields: d.fields ?? null,
-        evidence: (evidence as any[]).filter((e) => e.workItemId === d.id).map((e) => ({ id: e.id, readAs: String(e.readAs ?? ''), countsAsProof: !!e.countsAsProof })),
+        evidence: (evidence as any[]).filter((e) => e.workItemId === d.id).map((e) => ({ id: e.id, readAs: String(e.readAs ?? ''), countsAs: e.countsAs ?? null, countsAsProof: !!e.countsAsProof })),
       }))
     : (workItems as any[]).map((i) => {
         const f = (i.fields ?? {}) as Record<string, unknown>;
@@ -92,7 +93,7 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
           id: i.id, name: String(i.name ?? ''), stage: i.stage ?? null, ownerParticipantId: i.ownerParticipantId ?? null, dropped: false,
           fields: Object.fromEntries(Object.entries(f).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string')) as Record<string, string>,
           alsoCalled: [f['Client'], f['Number']].filter((x): x is string => typeof x === 'string' && x.trim().length > 1 && x !== i.name),
-          evidence: (evidence as any[]).filter((e) => e.workItemId === i.id).map((e) => ({ id: e.id, readAs: String(e.readAs ?? ''), countsAsProof: !!e.countsAsProof })),
+          evidence: (evidence as any[]).filter((e) => e.workItemId === i.id).map((e) => ({ id: e.id, readAs: String(e.readAs ?? ''), countsAs: e.countsAs ?? null, countsAsProof: !!e.countsAsProof })),
         };
       });
 
@@ -114,6 +115,8 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
   const checkInBeganAt = whenACheckInBegan((checkIns as any[]).map((c) => ({ turns: (turns as any[]).filter((x) => x.checkInId === c.id && x.role === 'PERSON').slice(0, 1) })));
   /* A round that opened on approved leave is no round they did not do, as in every other count of misses (N49). One they answered anyway still counts. */
   const leave = await leaveOfThePeopleOn(prisma, [groundId]).catch(() => new Map<string, { from: Date; to: Date }[]>());
+  /* What layer 2 says the record backs, from each person's newest assessment: the one owner of it (patterns-across-the-assessments.ts). */
+  const settledOf = new Map((await theNewestRecordOfEachPerson(prisma, groundId).catch(() => [])).map((r) => [r.participantId, r.record.settled ?? []]));
   const inputs = people.map((p): ThePersonsInputs => {
     const theirCheckIns = (checkIns as any[]).filter((c) => c.participantId === p.id
       && aRoundIsCounted({ ...c, personTurns: c._count?.turns ?? null }, { pausedFrom, pausesOver, joinedAt: p.joinedAt ?? null, checkInBeganAt }, true)
@@ -128,6 +131,7 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
       daily: String(ground.cadence ?? '').toUpperCase() === 'DAILY' ? { workingDays: ground.workingDays ?? null } : null,
       namesHere: ((ground.participants ?? []) as any[]).map((x) => [x.user?.firstName ?? '', x.user?.lastName ?? ''].filter(Boolean)),
       runsIt: !!p.userId && p.userId === ground.initiatorId,
+      settled: settledOf.get(p.id) ?? [],
       checkIns: theirCheckIns,
       lines: (rows as any[]).filter((l) => l.participantId === p.id).map((l) => ({
         id: l.id, checkInId: l.checkInId ?? null, sessionNumber: l.checkInId ? checkInOf.get(l.checkInId)?.sessionNumber ?? null : null,

@@ -31,11 +31,13 @@ import { leaveInWords, spendInWords } from '../suites/a-request-in-words';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { whatEachLabelIsCalled, withoutInternalLabelsIn } from '../reports/no-internal-label-reaches-anyone';
 import { everythingOutstandingFor } from '../engagement/the-leads-daily-nudge';
-import { whatTheLeadIsToldOnToday, type WhatTheLeadIsToldOnToday } from '../engagement/what-the-lead-is-told-on-today';
+import { whatTheLeadIsToldOnToday } from '../engagement/what-the-lead-is-told-on-today';
+import { whatNeedsYouSaidOnce } from './what-needs-you-said-once';
 import { TheWeeklyReportService } from '../reports/the-weekly-report.service';
 import { whatTodayReads } from '../reports/what-today-reads-from-the-record';
 import { theSameWaitInOtherWords } from '../board/reads';
 import { whatThePersonIsToldAboutMissing, keepTheirReason } from './missed-check-ins';
+import { withWhatEachPersonSent } from '../board/did-they-say-anything';
 
 /**
  * THE ONE READ OF "WHAT NEEDS YOU" (C1, U.5), for Today and for "Choose an organisation".
@@ -337,6 +339,8 @@ export class WhatNeedsYouService {
       const notJoined = await whoHasNotJoinedYet(this.prisma, g.participants ?? []).catch(() => new Set<string>());
       if (notJoined.size) g.participants = (g.participants ?? []).map((p: any) => (notJoined.has(p.id) ? { ...p, notJoinedYet: true } : p));
     }
+    /* Each session marked with what its person sent to the check-in in its window: sent anything there, and it is no miss (board/did-they-say-anything.ts). */
+    for (const g of here) g.checkIns = await withWhatEachPersonSent(this.prisma, [g.id], g.checkIns ?? [], theQuietHoursNow());
     /* On approved leave today (week 23): their own check-in says the round does not wait for them. Dates only. */
     const awayUntil = (await whoIsAwayOn(this.prisma, [userId], organizationId).catch(() => new Map<string, string>())).get(userId) ?? null;
     const pausedFrom = (await whenTheseOrganisationsPaused(this.prisma, [organizationId], new Date()).catch(() => new Map<string, Date>())).get(organizationId) ?? null;
@@ -353,49 +357,42 @@ export class WhatNeedsYouService {
   }
 
   /**
-   * TODAY, AS THE SCREEN READS IT: what needs you, and for a lead the two facts the mail also tells her (screens request 198, b), under `forTheLead`. The key is
-   * absent for anybody who runs no check-in here, and for a lead with nothing to add; a sentence Today already says (a card, or the daily nudge's page) is not said
-   * again.
+   * TODAY, AS THE SCREEN READS IT: the one list of what needs you and its one count (what-needs-you-said-once.ts). What needs you on each check-in,
+   * what the reader acts on for others, their own missed check-ins, and for a lead what the daily summary and the mail add, each said once,
+   * most important first. Today, the side menu and "Choose an organisation" all read this list, so they cannot disagree.
    */
-  async today(userId: string, email: string, organizationId: string, role: string): Promise<WhatNeedsYou & { forTheLead?: WhatTheLeadIsToldOnToday }> {
+  async today(userId: string, email: string, organizationId: string, role: string): Promise<WhatNeedsYou> {
     const told = await this.forReader(userId, email, organizationId, role);
-    /* Their own missed check-ins, told to them first (decision 136). Read only for this reader, about their own rows. */
-    const missed = await this.missedCheckInsOf(userId, organizationId).catch(() => [] as Need[]);
-    if (missed.length) { told.needs = [...missed, ...told.needs]; told.count = told.needs.length; }
-    /* RELEASE 3: each fee note late to raise in the check-ins this reader runs, in the same sentence as the morning summary (board/raising-invoices-on-time). Off, none. */
-    const runs = ((await Promise.resolve((this.prisma as any).ground?.findMany?.({ where: { organizationId, initiatorId: userId, scenario: 'COLLECTIONS' }, select: { id: true } })).catch(() => [])) ?? []) as { id: string }[];
-    const lateToRaise = runs.length ? await theInvoicesLateToRaiseFor(this.prisma as any, organizationId, runs.map((g) => g.id)).catch(() => []) : [];
-    if (lateToRaise.length) {
-      const asNeeds: Need[] = lateToRaise.map((l) => {
-        const [first, ...rest] = l.text.split(/(?<=\.)\s+/);
-        return { key: `late-to-raise-${l.billId}`, kind: 'look' as const, title: first, detail: rest.join(' '), action: { label: 'Open the board', to: `/grounds/${l.groundId}/board` }, groundId: l.groundId, organizationId } as any;
-      });
-      told.needs = [...asNeeds, ...told.needs];
-      told.count = told.needs.length;
-    }
     /* What they act on for each person they act for, first, with a plain line saying whose it is (Ebele round 2, D3). Nobody else has these rows. */
     const actsFor = [
       ...(await herOwnDecisions(this.prisma as any, { organizationId, userId, now: theQuietHoursNow() }).catch(() => [] as Need[])),
       ...(await theMattersSheActsOn(this.prisma as any, { organizationId, userId, now: theQuietHoursNow() }).catch(() => [] as Need[])),
-    ];
-    if (actsFor.length) { told.needs = [...(actsFor as Need[]), ...told.needs]; told.count = told.needs.length; }
+    ] as Need[];
+    /* RELEASE 3: each fee note late to raise in the check-ins this reader runs, in the same sentence as the morning summary (board/raising-invoices-on-time). Off, none. */
+    const runs = ((await Promise.resolve((this.prisma as any).ground?.findMany?.({ where: { organizationId, initiatorId: userId, scenario: 'COLLECTIONS' }, select: { id: true } })).catch(() => [])) ?? []) as { id: string }[];
+    const lateToRaise: Need[] = (runs.length ? await theInvoicesLateToRaiseFor(this.prisma as any, organizationId, runs.map((g) => g.id)).catch(() => []) : []).map((l) => {
+      const [first, ...rest] = l.text.split(/(?<=\.)\s+/);
+      return { key: `late-to-raise-${l.billId}`, kind: 'look' as const, title: first, detail: rest.join(' '), action: { label: 'Open the board', to: `/grounds/${l.groundId}/board` }, groundId: l.groundId, organizationId, about: [l.billId] };
+    });
+    /* Their own missed check-ins, told to them first (decision 136). Read only for this reader, about their own rows. */
+    const missed = await this.missedCheckInsOf(userId, organizationId).catch(() => [] as Need[]);
+    const outstanding = await this.outstanding(userId, organizationId, told.needs).catch(() => null);
+    const weekly = this.moduleRef?.get(TheWeeklyReportService, { strict: false });
+    const forTheLead = await whatTheLeadIsToldOnToday(
+      this.prisma as any,
+      { userId, role, organizationId },
+      {
+        weeklyReport: weekly ? (groundId, at) => weekly.read(groundId, { userId, role, organizationId }, at) : undefined,
+      },
+    ).catch(() => null);
+    told.needs = whatNeedsYouSaidOnce({ organizationId, first: [...actsFor, ...lateToRaise, ...missed], needs: told.needs, outstanding, forTheLead });
+    told.count = told.needs.length;
     const onWhatsApp = await this.checkInOnWhatsAppFor(userId, email, organizationId, told.needs);
     if (onWhatsApp) (told as any).checkInOnWhatsApp = onWhatsApp;
     /* An admin whose organisation is on its free trial reads one line about it (Hafsah, 12 October). Once the free month has ended,
        admins and leads read the quiet note about the four weeks and the pause after them (2 November); a team member reads nothing. */
     const trial = await theFreeTrialLine(this.prisma as any, organizationId, userId, role).catch(() => null);
     if (trial) (told as any).freeTrial = trial;
-    const weekly = this.moduleRef?.get(TheWeeklyReportService, { strict: false });
-    const outstanding = await this.outstanding(userId, organizationId, told.needs).catch(() => null);
-    const alreadySaid = [
-      ...told.needs.flatMap((n) => [n.title, n.detail ?? '']),
-      ...(outstanding ? [...outstanding.needsYou, ...outstanding.overdueOnYourTeam, ...outstanding.risks] : []),
-    ];
-    const forTheLead = await whatTheLeadIsToldOnToday(
-      this.prisma as any,
-      { userId, role, organizationId },
-      { alreadySaid, weeklyReport: weekly ? (groundId, at) => weekly.read(groundId, { userId, role, organizationId }, at) : undefined },
-    ).catch(() => null);
     /* SINCE YESTERDAY (C1, today-lead): what moved since the round before, for the check-in the line is about, read from the record the
        latest report reads (no model, nothing written). Only for the person who runs it. */
     if (told.lineGroundId) {
@@ -408,7 +405,7 @@ export class WhatNeedsYouService {
     delete (told as any).lineGroundId;
     /* The day Today is read on, from the one clock, so a screen run on the test clock says the same day the server does (in production this is the real time). */
     (told as any).now = theQuietHoursNow().toISOString();
-    return forTheLead ? { ...told, forTheLead } : told;
+    return told;
   }
 
   /** The reason a person gives for missing their check-ins, on their own latest missed check-in only (decision 136). */
@@ -477,7 +474,7 @@ export class WhatNeedsYouService {
 
   /**
    * HOW MANY THINGS NEED YOU IN EACH ORGANISATION YOU BELONG TO: the "3 new" on each row of "Choose
-   * an organisation". Each one is read with the role you have THERE, never the one you have here, and
+   * an organisation". Each one is Today's own list (today()), read with the role you have THERE, never the one you have here, and
    * only that organisation's own check-ins are counted, so nothing is counted twice.
    */
   async everywhere(userId: string, email: string): Promise<{ organizationId: string; count: number }[]> {
@@ -487,7 +484,7 @@ export class WhatNeedsYouService {
     });
     return Promise.all(
       memberships.map(async (m) => {
-        const read = await this.forReader(userId, email, m.organizationId, String(m.role));
+        const read = await this.today(userId, email, m.organizationId, String(m.role));
         return { organizationId: m.organizationId, count: read.needs.filter((n) => n.organizationId === m.organizationId).length };
       }),
     );

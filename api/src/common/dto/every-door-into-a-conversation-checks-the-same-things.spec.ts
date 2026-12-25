@@ -64,7 +64,9 @@ describe('a message into a check-in', () => {
 
   it('WhatsApp constructs and validates it before a word reaches the conversation', () => {
     const svc = read('public-api/whatsapp-for-an-organisation.service.ts');
-    expect(svc).toMatch(/validateSync\(plainToInstance\(AMessageIntoACheckInDto, \{ message: arrived\.text \}\)\)/);
+    /* Batch S (e35c4cbdb) put the check in one method, used for typed words and for a voice note's transcript alike. */
+    expect(svc).toMatch(/validateSync\(plainToInstance\(AMessageIntoACheckInDto, \{ message: text \}\)\)/);
+    expect(svc).toMatch(/if \(this\.isTooLong\(arrived\.text\)\)/);
   });
 });
 

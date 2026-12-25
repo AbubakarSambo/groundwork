@@ -77,7 +77,8 @@ describe('a document read item by item, with the page each item came from', () =
       { kind: 'a number for everyone', /* Changed (B-014): the document wrote "KES 76,000", and a number keeps the currency it was written with. */
       sentence: 'Lowest price for the 600L must stay at or under KES 76,000 for everyone in this check-in.', what: 'lowest price for the 600L', detail: 'At most KES 76,000', page: 1 },
       { kind: 'a number for one person', sentence: "Otieno Ouma's target for Q3 sales is 45,000,000.", what: 'Q3 sales', detail: '45,000,000', who: 'Otieno Ouma', page: 2 },
-      { kind: 'a date', sentence: 'The date it sets for delivery is by 9 October.', what: 'delivery', detail: 'by 9 October', page: 2 },
+      /* "The date it sets for ..." went with the field-by-field read-back (Halden round 3, group 8, R5, R31). */
+      { kind: 'a date', sentence: 'Delivery is by 9 October.', what: 'delivery', detail: 'by 9 October', page: 2 },
     ]);
     expect(doc.read.leftOut).toEqual([{ what: 'Bank account details', why: 'Never kept, in any document.', page: 4 }]);
     expect(JSON.stringify(doc)).not.toContain('0123456789');
@@ -110,7 +111,8 @@ describe('a document read item by item, with the page each item came from', () =
     expect(doc.read.took.map((t: any) => t.kind)).toEqual(['a date']);
     expect(doc.read.leftOut).toContainEqual({ what: 'The numbers for Otieno', why: 'Only the lead can set a number for someone else.' });
     expect(doc.read.leftOut).toContainEqual({ what: 'Targets for everyone in this check-in', why: 'Only the lead sets a target for everyone. The numbers stay in your file as your own evidence, in your words.' });
-    expect(doc.theContextWeHave).not.toContain('is not on this check-in');
+    /* Nothing of hers waits on a yes, so there is no block at all (Halden round 3, group 8: dates are no longer read back one by one). */
+    expect(doc.theContextWeHave ?? '').not.toContain('is not on this check-in');
   });
 
   it('a scanned PDF, read from a picture of its pages, is served without pages and says why', async () => {

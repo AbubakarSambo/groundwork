@@ -1,4 +1,5 @@
 import { AssistantService } from './assistant.service';
+import { ANSWER_FROM_THE_DESK_PROMPT } from '../knowledge/the-desk';
 
 /**
  * PROPOSE, CONFIRM, RE-VERIFY, DELEGATE, AUDIT, READ BACK - at the service, not at the regexes.
@@ -186,11 +187,20 @@ describe('a policy goes out as written', () => {
     expect((r.blocks[0] as any).body).toContain('Anything under 100 pounds you can just claim.');
   });
 
-  it('and never sends it to the model at all', async () => {
-    const { service, prisma } = withCard();
+  /*
+   * Changed 2 December 2026: since Batch S (round 2, T4, 20 November 2026, knowledge/the-desk.ts) a company question is answered from the
+   * Desk's passages by the model, in a sentence or two that names the document, so the policy does reach the model now. What is kept is
+   * that it reaches it as written: the card's own words, with the instruction to answer from them and nothing else; and with no answer
+   * from the model, the card itself goes out, word for word (the test above).
+   */
+  it('and is given to the model only in its own words, to answer from and nothing else', async () => {
+    const { service } = withCard();
     const engine = (service as any).engine;
     await service.respond('org-a', 'p1', 'how do we do expenses?');
-    expect(engine.respond).not.toHaveBeenCalled();
+    const [system, history] = (engine.respond as jest.Mock).mock.calls[0];
+    expect(system).toBe(ANSWER_FROM_THE_DESK_PROMPT);
+    expect(system).toContain('from nothing else');
+    expect(history[0].content).toContain('Anything under 100 pounds you can just claim.');
   });
 
   it('searches the topic, not the whole question', async () => {

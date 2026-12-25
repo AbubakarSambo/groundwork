@@ -13,6 +13,8 @@ export interface PatternCode {
   name: string;
   signal: string;
   probe?: string;
+  /** Read from what other people say about this person, across their check-ins, never from one check-in of their own (R1; what-waits-on-them.ts). */
+  readFromOthers?: true;
 }
 
 import { WHAT_COUNTS_BY_CODE } from './what-counts-for-each-pattern';
@@ -187,6 +189,8 @@ export const BAD_FAITH_CODES: PatternCode[] = [
   { code: 'K3', name: 'Reporting Without Intervention', signal: 'Issues flagged repeatedly without resolution or action.', probe: 'This has been raised more than once and nothing has changed. Who is supposed to act on it, and have they been asked directly?' },
   { code: 'K4', name: 'Tactical Busyness', signal: 'Inbox and admin dominate over strategic priorities.', probe: 'Of everything you did this period, which part moved the thing you are measured on?' },
   { code: 'K5', name: 'Activity Without Outcome Logic', signal: 'Tasks described without connection to goals.', probe: 'Which goal does this work serve, and how would somebody tell it had moved?' },
+  /* Halden round 3, group 13: the library had no pattern for the one this team showed most, a known date (a ship's ETA, a licence's expiry, a hearing) passing before the problem reached somebody who could act. */
+  { code: 'K6', name: 'Late Escalation', signal: 'A problem tied to a date known in advance (an arrival, an expiry, a hearing, a deadline) reaches somebody who can act on it only after that date, or too close to it to act.', probe: 'When did you first know that date was coming, and who could have acted on it if they had heard then?' },
 
   { code: 'E1', name: 'Equity Without Contribution', signal: 'Equity held, delivery absent across multiple periods.', probe: 'What has been delivered this period that would not exist otherwise?' },
   { code: 'E2', name: 'Intro Evasion', signal: 'Repeated future-tense promises without completions.', probe: 'This was promised last period and the one before. What is it actually waiting on, and what would unblock it this week?' },
@@ -194,7 +198,7 @@ export const BAD_FAITH_CODES: PatternCode[] = [
   { code: 'E4', name: 'Founder Burden Imbalance', signal: 'One founder consistently absorbs operational load for the other.' },
   { code: 'E5', name: 'Extractive Behaviour', signal: 'Repeated asks for upside without matching contribution.', probe: 'What has gone the other way this period - what have you put in?' },
 
-  { code: 'R1', name: 'Dependency Bottleneck', signal: 'Multiple people name this person as a blocker without resolution.', probe: 'More than one person says they are waiting on you. Which of those do you know about, and what would let you clear them?' },
+  { code: 'R1', name: 'Dependency Bottleneck', signal: 'Multiple people name this person as a blocker without resolution.', probe: 'More than one person says they are waiting on you. Which of those do you know about, and what would let you clear them?', readFromOthers: true },
   { code: 'R2', name: 'Ambiguity Generator', signal: 'Work from this person consistently creates confusion for others.', probe: 'What did people come back to ask you about, and what would have stopped them needing to?' },
   { code: 'R4', name: 'Relationship Drift', signal: 'Two people who previously corroborated each other stop appearing in each other\'s check-ins.', probe: "You two used to come up in each other's accounts and no longer do. What changed in how you work together?" },
 
@@ -347,6 +351,9 @@ export const PATTERN_PROBE_BY_CODE = new Map<string, string>(
     .map((c) => [c.code, c.probe as string]),
 );
 
+/** The codes the detector reads from one person's own check-in: every one but those read from what others say (R1). */
+export const READ_FROM_ONE_CHECK_IN = BAD_FAITH_CODES.filter((c) => !c.readFromOthers);
+
 // The prompt that drives detection over one party's period (transcript + record).
 /** The key the detector's prompt is stored under (PromptVersion, served by /prompts). The version stored is the one that runs; this text is the fallback and what a start seeds. */
 export const PATTERN_DETECTION_PROMPT_KEY = 'pattern_detection';
@@ -370,7 +377,7 @@ Hard rules:
 - One data point is not a pattern. You are emitting a per-period observation; the system applies the three-period rule across periods. Do not claim a pattern is established.
 
 The pattern codes and their signals:
-${BAD_FAITH_CODES.map((c) => `- ${c.code} (${c.name}): ${c.signal}${WHAT_COUNTS_BY_CODE[c.code] ? ` ${WHAT_COUNTS_BY_CODE[c.code]}` : ''}`).join('\n')}
+${READ_FROM_ONE_CHECK_IN.map((c) => `- ${c.code} (${c.name}): ${c.signal}${WHAT_COUNTS_BY_CODE[c.code] ? ` ${WHAT_COUNTS_BY_CODE[c.code]}` : ''}`).join('\n')}
 
 AND THE ONES THAT ARE GOOD NEWS. Look for these with the same care, and emit them on the same
 terms: only where the signal is genuinely present in this period's evidence. These are not
@@ -417,12 +424,22 @@ export const PATTERN_DETECTION_SCHEMA = {
              */
             code: {
               type: 'string',
-              enum: [...BAD_FAITH_CODES, ...POSITIVE_CODES, ...CARRYING_CODES].map((c) => c.code),
+              enum: [...READ_FROM_ONE_CHECK_IN, ...POSITIVE_CODES, ...CARRYING_CODES].map((c) => c.code),
               description: 'The pattern code. M, C and R3 are good news; A codes say somebody is carrying something; the rest are not.',
             },
             /* The sentence that shows it, copied exactly from what the person said or from the record. The prompt says a code with no sentence to point to is not emitted; asking for the sentence first each time is what makes the same words give the same codes. Optional in the schema, so the earlier version of the prompt, which does not ask for it, still works. Not used downstream: the observation is what is kept. */
             quote: { type: 'string', description: 'The one sentence, copied exactly from what the person said or from the record, that does what this code\'s signal says.' },
             observation: { type: 'string', description: 'Plain-language, pattern-level description of what happened. Do NOT open with "The record shows/describes/contains" - say the thing directly. Never names the person; never a verdict.' },
+            /*
+             * THE CAUSE THEY STATED, READ BEFORE ANYTHING IS STORED AGAINST THEM (Halden round 3, group 13, R101). Ibrahim was held for
+             * blame-shifting because a hearing was adjourned for lack of quorum, and Musa for raising a problem again and again that was a
+             * bank's delay. In the schema, which is code, so a prompt stored in the database cannot leave it out.
+             */
+            statedCause: { type: 'string', description: 'What the person said caused it, in a few words, or empty when they gave no cause.' },
+            causeOutsideTheirControl: {
+              type: 'boolean',
+              description: 'True when what this code describes was caused by something this person could not have acted on: a quorum that did not form, a bank or a ministry that had not answered, a ship not yet arrived, a colleague who had not sent what was needed. Judge it from what they said and from the rest of the record, not from their word alone. False when there was something within their own reach they could have done about it, such as raising it sooner, asking someone else or deciding. For a good-news code, false.',
+            },
           },
           required: ['code', 'observation'],
         },

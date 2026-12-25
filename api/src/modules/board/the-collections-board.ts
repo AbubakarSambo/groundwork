@@ -1,6 +1,6 @@
 import type { ACollectionsType } from '../grounds/collect-whats-owed';
 import { theBillsPlural } from '../grounds/collect-whats-owed';
-import { F, FOLLOWS_UP_ID, NOT_YET_RAISED, LOAN_OWED, aDay, thePromisesKept, theStagesKept } from './the-collections-record';
+import { F, FOLLOWS_UP_ID, NOT_YET_RAISED, LOAN_OWED, aDay, thePromisesKept, theStagesKept, type ACollectionsBoardType } from './the-collections-record';
 import { asHappened, theEventAsSaid } from './a-fee-note-due-on-an-event';
 import { whenItShouldBeRaised, whenItWasDue } from './raising-invoices-on-time';
 
@@ -43,7 +43,7 @@ const LOAN_GROUPS: readonly AGroup[] = ['paid', 'on-track', 'behind-in-touch', '
 /** Days without a word from the client, or without a check-in from a borrower, before they are "not heard from". */
 export const NOT_HEARD_DAYS = 21;
 
-export interface APayment { readAs: string; shows: string | null; on: Date | string; addedBy?: string | null }
+export interface APayment { readAs: string; shows: string | null; on: Date | string; addedBy?: string | null; /** On an office's item, the step the document shows (an-offices-open-items.ts). */ countsAs?: string | null }
 
 export interface ABillOnTheBoard {
   id: string;
@@ -132,10 +132,14 @@ export interface ACollectionsRow {
   next: string;
   /** The payment documents filed on it, each in a sentence. */
   proof: string[];
+  /** An office's open items only (an-offices-open-items.ts): who sent or asked for it, who raised it, and its other details as said. */
+  from?: string;
+  raisedBy?: string;
+  details?: { label: string; value: string }[];
 }
 
 export interface TheCollectionsBoard {
-  type: ACollectionsType;
+  type: ACollectionsBoardType;
   billWord: string;
   question: string;
   answer: string;
@@ -480,7 +484,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
         : `${aDayInWords(due, zone)}${r.event ? `, when ${asHappened(r.event.event)}` : ''}`)
       : when ? `When ${stop(when.replace(/^when\s+/i, '')).replace(/^./, (c) => c.toLowerCase())}` : 'Not said yet';
     /* What a document says is read by whoever runs the check-in and by the person who added it (Release 1B's rule for evidence); anybody else reads only that proof is there. */
-    const proofWords = r.proof.filter((p) => reader.runsIt || (!!reader.participantId && p.addedBy === reader.participantId)).map((p) => `${p.readAs === 'A payment' ? 'A payment record' : p.readAs} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` It reads, “${stop(p.shows)}.”` : ''}`);
+    const proofWords = r.proof.filter((p) => reader.runsIt || (!!reader.participantId && p.addedBy === reader.participantId)).map((p) => `${p.readAs === 'A payment' ? 'A payment record' : p.readAs} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` ${stop(p.shows)}.` : ''}`);
     const payment: ACollectionsRow['payment'] = group === 'paid'
       ? (r.proof.length
         ? { says: `Paid${paidDay ? ` on ${aDayInWords(paidDay, zone)}` : ''}, with proof`, mark: 'proven' }

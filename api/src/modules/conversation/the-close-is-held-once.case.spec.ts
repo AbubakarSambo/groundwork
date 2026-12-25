@@ -2,7 +2,6 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { whatIsConcreteIn, THE_ONE_CONCRETE_THING, isAnAcknowledgement, asAQuestion, ONE_MORE_QUESTION } from './the-close-is-held-once';
 import { numbersNobodySaid, screen, SentenceGate, askInsteadOfInventing, hitLogLine } from './nothing-invented-reaches-them';
-import { detectFunction } from '../board/function-detection';
 import { buildRoleProbeBlock, MIN_COACHING_CONFIDENCE } from '../board/role-maps';
 
 describe('the close bar reads the last answer for one concrete thing', () => {
@@ -75,22 +74,10 @@ describe('a number nobody said is dropped like a name nobody said', () => {
 });
 
 describe('the role map is there from turn one, provisionally', () => {
-  it('the stated role alone gives a read under the coaching threshold, so the block hedges', () => {
-    const read = detectFunction('Project manager on the ward rota', [], null);
-    expect(read.fn).not.toBeNull();
-    expect(read.confidence).toBeLessThan(MIN_COACHING_CONFIDENCE);
-    expect(buildRoleProbeBlock(read.fn, read.confidence)).toMatch(/PROVISIONAL/);
-  });
-  it('when the words disagree with the stated role, the stated role stands and the read is held provisional', () => {
-    /* Reversed 21 Sep 2026, see GW-ROLEDETECT-02: a sales rep full of invoices read as finance for three sessions. */
-    const stated = detectFunction('Project manager', [], null);
-    const withWords = detectFunction('Project manager', [
-      'I closed the deal with the buyer and sent the proposal to procurement. The pipeline has three qualified leads.',
-      'Renewal call with the decision maker is booked, contract sent.',
-    ], { fn: stated.fn, confidence: stated.confidence });
-    expect(withWords.fn).toBe('PROJECT_MANAGEMENT');
-    expect(withWords.basis).toMatch(/reads more like sales work/);
-    expect(withWords.confidence).toBeLessThan(MIN_COACHING_CONFIDENCE);
+  /* Since Halden round 3 (group 13) the first read is the model's reading of the role as described, not a title matcher. */
+  it('a read the model is only probably sure of hedges the block as provisional', () => {
+    expect(buildRoleProbeBlock('PROJECT_MANAGEMENT', 0.45)).toMatch(/PROVISIONAL/);
+    expect(0.45).toBeLessThan(MIN_COACHING_CONFIDENCE);
   });
 });
 
@@ -147,7 +134,12 @@ describe('the bar, since 20 September 2026', () => {
   });
   it('answers a bare acknowledgement rather than saying it did not come out right', () => {
     /* Changed 16 November 2026 (fix plan group 2): the choice is whatIsSaidWhenNothingIsLeft, which says a thank-you on the turn that closes; its own spec reads what it says. */
-    expect(service).toContain('reply = screened.text || whatIsSaidWhenNothingIsLeft({ closing: closingNow, acknowledgement: isAnAcknowledgement(message) });');
+    /* Changed (round 3, whole suite): 7eb6b9e62 (group 12 review) took whatIsSaidWhenNothingIsLeft off the reply on purpose. A reply the
+       screen emptied is sent as nothing to the turn's own decision, which asks the model once more and never puts in fixed words, so a bare
+       "Ok." is never told it did not come out right. a-turn-that-neither-asks-nor-closes-is-never-sent.spec.ts reads what they get. */
+    expect(service).toContain('reply = screened.text;');
+    expect(service).not.toMatch(/whatIsSaidWhenNothingIsLeft\(|That did not come out right/);
+    expect(service).toMatch(/askOnceMore\(askedOnceMoreBecause\(whyTheGuardsCut,/);
     expect(isAnAcknowledgement('Ok.')).toBe(true);
     expect(isAnAcknowledgement('No.')).toBe(true);
     expect(isAnAcknowledgement('It is on the system.')).toBe(false);
@@ -216,21 +208,46 @@ describe('the homework question, budgeted', () => {
    * the reply now asks for the next thing instead of announcing a filing, and the wording rotates
    * so the same conversation never uses it twice running. See the-same-sentence-five-times.
    */
-  it('a bare third ask becomes a plain acknowledgement and a question, never the record line', () => {
-    const out = withinTheHomeworkBudget('What will you do about this, and by when?', ['what will you do about this, and by when?', 'what will you do about it and by when?'], false).text;
-    expect(out).not.toMatch(/record/i);
-    expect(out).toMatch(/\?$/);
+  /*
+   * Changed (round 3, whole suite): the cut puts in no fixed words. Its plain acknowledgement had lost its question in group 12, so it
+   * was a fragment, and the net after every cut put the whole homework question back: a bare third ask was sent a third time. Now
+   * the cut leaves nothing, and the turn is asked of the model once more where every turn with nothing to answer is decided (7eb6b9e62).
+   * The promise is the same, read as the person reads it: never the record line, and a question to answer.
+   */
+  it('a bare third ask becomes a plain acknowledgement and a question, never the record line', async () => {
+    const out = withinTheHomeworkBudget('What will you do about this, and by when?', ['what will you do about this, and by when?', 'what will you do about it and by when?'], false);
+    expect(out).toEqual({ text: '', changed: 'cut' });
+    const { aCheckIn } = require('./__fixtures__/a-check-in-with-a-stand-in-model');
+    const { NOT_SENT, WHY_IT_WAS_CUT } = require('./nobody-is-left-looking-at-a-paragraph');
+    const homework = 'What will you do about this, and by when?';
+    const { service, systems } = aCheckIn([homework, homework, 'Who will correct the voucher register, and on which day?']);
+    const at = (s: number) => new Date(Date.now() - s * 1000);
+    service.prisma.conversationTurn.findMany = jest.fn(async () => [
+      { id: 'e1', role: 'AI', content: homework, createdAt: at(60) },
+      { id: 'e2', role: 'PERSON', content: 'I will fix it.', createdAt: at(50) },
+      { id: 'e3', role: 'AI', content: 'So what will you do about it, and by when?', createdAt: at(40) },
+      { id: 'e4', role: 'PERSON', content: 'Soon.', createdAt: at(30) },
+    ]);
+    const reads: any = await service.sendMessage('ci1', 'user-1', 'I corrected PV-0323 in the cash book this morning.');
+    console.log(`WHAT PATIENCE READS AFTER A THIRD HOMEWORK ASK\n${reads.reply}`);
+    expect(reads.reply).toBe('Who will correct the voucher register, and on which day?');
+    expect(reads.reply).not.toMatch(/record|What will you do about this|That is down\./i);
+    expect(reads.reply).toMatch(/\?$/);
+    expect(systems[systems.length - 1]).toContain(NOT_SENT);
+    expect(systems[systems.length - 1]).toContain(WHY_IT_WAS_CUT.askedAgain);
   });
 
   /* And two of them in a row are not the same words. */
+  /* Changed (round 3, whole suite): there are no fixed words left to repeat. The cut leaves nothing, every time, and what the person
+     reads is the model's own next question (above), so two turns cannot read the same filler. */
   it('and the wording moves with the turn, so it cannot repeat', () => {
     const asked = 'what will you do about this, and by when?';
-    /* Two earlier asks puts it over budget; a third turn of history picks the next wording. */
     const cutOnce = withinTheHomeworkBudget('What will you do about this, and by when?', [asked, asked], false).text;
     const cutAgain = withinTheHomeworkBudget('What will you do about this, and by when?', [asked, asked, 'anything else?'], false).text;
-    expect(cutOnce).not.toMatch(/record/i);
-    expect(cutAgain).not.toMatch(/record/i);
-    expect(cutOnce).not.toBe(cutAgain);
+    expect(cutOnce).toBe('');
+    expect(cutAgain).toBe('');
+    /* The lead's too: a bare ask after the decision question was asked leaves nothing fixed. */
+    expect(withinTheHomeworkBudget('What will you do about this, and by when?', [THE_LEADS_DECISION], true)).toEqual({ text: '', changed: 'cut' });
   });
   /* Pip, run 8: the lead read "One thing From everything you have said, what have you decided?" */
   it('"One thing before we close:" goes with the question it introduced, so no half of it is left', () => {

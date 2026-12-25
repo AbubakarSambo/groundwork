@@ -85,7 +85,8 @@ describe('what a digest may carry', () => {
     expect(digestSubject(facts)).toBe('Renewal push - check-in 3 is complete');
     expect(body).toMatch(/4 people took part/);
     /* Changed 19 October (messages test): "2 things need attention" did not say what; it says what kind of thing, still with no name. */
-    expect(body).toMatch(/Two things people are waiting for are still open, and the check-in's board shows who is waiting and for what\./);
+    /* Changed 1 December 2026 (Halden round 3, group 11): it counts the risks the risk writer keeps, not the waits still open. */
+    expect(body).toMatch(/Two risks need acting on, and the check-in's board shows what they are and who should act\./);
     expect(body).toMatch(/https:\/\/app\/grounds\/g1/);
   });
 
@@ -113,7 +114,11 @@ describe('what a digest may carry', () => {
     expect(digestBody(facts)).toMatch(/Read it on the check-in's board at https:\/\/app\/grounds\/g1/);
   });
 
-  it('and says nothing is flagged rather than reporting a zero', () => {
-    expect(digestBody({ ...facts, needsAttention: 0 })).toMatch(/Nothing is flagged for attention/);
+  /* Changed 1 December 2026 (Halden round 3, group 11): "Nothing is flagged for attention" went, from a fixed count, 56 times to Ebele while her
+     risks were missed. With no risk, nothing is said about attention, and still no zero is reported. */
+  it('and says nothing about attention when no risk is open, rather than reporting a zero', () => {
+    const body = digestBody({ ...facts, needsAttention: 0 });
+    expect(body).not.toMatch(/Nothing is flagged|\b0\b|no risks?/i);
+    expect(body).toBe('Everyone has checked in for check-in 3 of Renewal push.\n4 people took part.\nRead it on the check-in\'s board at https://app/grounds/g1');
   });
 });

@@ -67,13 +67,13 @@ describe('the check-in page, as each person reads who is away', () => {
 
   it('Wairimu, the lead, reads the decided sentence', async () => {
     const r = await read('uWairimu');
-    expect(r.whoIsAway.map((w: any) => w.says)).toEqual(['Amani is on leave until Friday 2 October, so this round does not wait for Amani.']);
+    expect(r.whoIsAway.map((w: any) => w.says)).toEqual(['Amani is on leave until Friday 2 October, so this check-in does not wait for Amani.']);
     expect(r.sessionProgress.awayUntil).toEqual({ pA: '2026-10-02' });
   });
 
   it('Amani reads her own', async () => {
     const r = await read('uAmani');
-    expect(r.whoIsAway.map((w: any) => w.says)).toEqual(['You are on leave until Friday 2 October, so this round does not wait for you.']);
+    expect(r.whoIsAway.map((w: any) => w.says)).toEqual(['You are on leave until Friday 2 October, so this check-in does not wait for you.']);
   });
 });
 
@@ -88,8 +88,8 @@ describe('the board, as each person reads who is away', () => {
     }, true).map((l) => l.says);
     expect(await line('uPeter', 'pP', false)).toEqual([]);
     expect(await line('uChidi', 'pC', false)).toEqual(['Amani is away until Friday 2 October.']);
-    expect(await line('uWairimu', 'pW', true)).toEqual(['Amani is on leave until Friday 2 October, so this round does not wait for Amani.']);
-    expect(await line('uAmani', 'pA', false)).toEqual(['You are on leave until Friday 2 October, so this round does not wait for you.']);
+    expect(await line('uWairimu', 'pW', true)).toEqual(['Amani is on leave until Friday 2 October, so this check-in does not wait for Amani.']);
+    expect(await line('uAmani', 'pA', false)).toEqual(['You are on leave until Friday 2 October, so this check-in does not wait for you.']);
   });
 
   it('somebody with no membership in the organisation counts as from outside; a guest keeps only their own', async () => {
@@ -112,7 +112,7 @@ describe('Today, as each person reads it', () => {
     for (const u of ['uPeter', 'uChidi']) expect(today(u)).not.toMatch(/Amani|leave|away|2 October/);
   });
   it('Amani reads her own, and Wairimu reads nothing of the dates', () => {
-    expect(today('uAmani', '2026-10-02')).toContain('You are on leave until Friday 2 October, so this round does not wait for you.');
+    expect(today('uAmani', '2026-10-02')).toContain('You are on leave until Friday 2 October, so this check-in does not wait for you.');
     expect(today('uWairimu')).not.toMatch(/leave|2 October/);
   });
 });

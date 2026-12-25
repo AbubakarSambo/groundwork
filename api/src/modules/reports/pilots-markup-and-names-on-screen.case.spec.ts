@@ -2,7 +2,7 @@ import { stripCloseMarker } from '../conversation/prompt-library';
 import { forHumans } from '../presentation/outbound';
 import { namesOffFor } from './the-weekly-report.service';
 import { withNames } from './party-labels';
-import { dateSentence } from '../documents/what-a-document-holds';
+import { aDateItGives } from '../documents/a-document-read-item-by-item';
 
 /**
  * PILOTS, 13 OCTOBER 2026, PROBLEM 13: what reached the screen.
@@ -37,9 +37,11 @@ describe('a surname in a case name is the case, not the person', () => {
 });
 
 describe('a date a document names as a date is said plainly', () => {
+  /* "The date it sets for ..." went with the field-by-field read-back (Halden round 3, group 8, R5, R31): a date is said in its own words. */
   it('"Date of draft" is not said as "the date it sets for Date of draft"', () => {
-    expect(dateSentence({ what: 'Date of draft', when: '22 October 2026' })).toBe('It gives the date of draft as 22 October 2026.');
-    expect(dateSentence({ what: 'The hearing', when: '3 November' })).toBe('The date it sets for the hearing is 3 November.');
+    expect(aDateItGives({ what: 'Date of draft', when: '22 October 2026' })).toBe('Date of draft is 22 October 2026.');
+    expect(aDateItGives({ what: 'The hearing', when: '3 November' })).toBe('The hearing is 3 November.');
+    expect(aDateItGives({ what: 'The hearing', when: '3 November' })).not.toMatch(/date it sets/);
   });
 });
 

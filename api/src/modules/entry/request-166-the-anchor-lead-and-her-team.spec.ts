@@ -223,8 +223,11 @@ describe('the invitation a person on the team reads', () => {
     expect(read).toContain('For the next month, Groundwork will check in with each person one to one about the work you’re doing, what you’re seeing, what’s getting in the way and how it connects to the bigger picture.');
     expect(read).toContain('Rukia wants to hear your side.');
     expect(read).toContain('There aren’t right answers. The point is to help the team understand one another better and make the work move.');
-    expect(read).toContain('Start your first check-in →');
-    expect(read).toContain('The people in this check-in');
+    expect(read).toContain('Start your first check-in');
+    expect(read).not.toContain('→');
+    /* Who reads what they say, in the one owner's sentence (grounds/who-may-read-this-check-in.ts, Batch S), as
+       an-invitation-says-who-sees-what-you-say.spec.ts pins it. */
+    expect(read).toContain('You see your own report straight away. The person who runs it shares a team report when it is ready. Nobody else reads your conversation.');
     expect(read).not.toMatch(/Say what I am seeing|would like your take on|ten minutes/);
   });
 

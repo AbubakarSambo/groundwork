@@ -111,12 +111,18 @@ describe('the lead\'s rows, read where people do not see each other', () => {
     expect(JSON.stringify(rows(board))).not.toMatch(/tricycle|supplier never delivered|Baraka/i);
   });
 
-  it('Amina, who runs it, and Juma, an admin, read every row word for word', async () => {
-    for (const who of [AMINA, JUMA] as (readonly [string, string])[]) {
-      const r = rows(await boardAs(SAID, who[0], who[1]));
-      expect(r.map((x: any) => x.name).sort()).toEqual(['Baraka loan review', 'Earning by month four', 'Late repayments', 'Second tricycle', 'Stolen tricycle', 'Twelve shops']);
-      expect(r.find((x: any) => x.name === 'Earning by month four').said).toBe('The supplier never delivered the machine. We want every borrower earning by the fourth month.');
-    }
+  it('Amina, who runs it, reads every row word for word', async () => {
+    const r = rows(await boardAs(SAID, ...AMINA));
+    expect(r.map((x: any) => x.name).sort()).toEqual(['Baraka loan review', 'Earning by month four', 'Late repayments', 'Second tricycle', 'Stolen tricycle', 'Twelve shops']);
+    expect(r.find((x: any) => x.name === 'Earning by month four').said).toBe('The supplier never delivered the machine. We want every borrower earning by the fourth month.');
+  });
+
+  /* Changed (round 8): Hafsah's decision of 22 November 2026 (d93923d06). Juma is an admin outside the check-in: he reads every row, and
+     not the line it came from word for word. This used to pin that he read the lines as Amina does. */
+  it('Juma, an admin outside the check-in, reads every row without the line it came from', async () => {
+    const r = rows(await boardAs(SAID, ...JUMA));
+    expect(r.map((x: any) => x.name).sort()).toEqual(['Baraka loan review', 'Earning by month four', 'Late repayments', 'Second tricycle', 'Stolen tricycle', 'Twelve shops']);
+    expect(r.find((x: any) => x.name === 'Earning by month four').said).toBeUndefined();
   });
 });
 

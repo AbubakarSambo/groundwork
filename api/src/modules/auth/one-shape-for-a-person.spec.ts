@@ -28,11 +28,12 @@ describe('one shape for a person', () => {
   it('the shape exists and computes the field rather than copying it', () => {
     expect(SRC).toMatch(/private theUserShape\(/);
     const start = SRC.indexOf('private theUserShape(');
-    const body = SRC.slice(start, start + 900);
+    const body = SRC.slice(start, start + 1400);
     /* The rule is asked once, and both the yes or no and its reason are read from that one answer. */
     expect(body).toContain('const mayOpenACheckIn = mayOpen(');
     expect(body).toContain('mayOpenCheckIns: mayOpenACheckIn.may');
-    expect(body).toContain('whyYouCannotOpenCheckIns: mayOpenACheckIn.because');
+    /* The reason is sent only where they may not, in the rule's own sentence (release test bug 95, ec69054b5). Still computed, never copied. */
+    expect(body).toContain('...(mayOpenACheckIn.may ? {} : { whyYouCannotOpenCheckIns: mayOpenACheckIn.because })');
     /* Computed from the rule, so it cannot disagree with what the server enforces. */
     expect(body).not.toMatch(/mayOpenCheckIns:\s*(true|false|user\.)/);
   });

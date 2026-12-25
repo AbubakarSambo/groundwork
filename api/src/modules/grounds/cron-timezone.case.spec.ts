@@ -28,11 +28,9 @@ describe('weekly pattern crons run in an explicit, pinned timezone', () => {
     expect(opts.timeZone).toBe('UTC');
   });
 
-  it('weeklyConcentrationRisk (Monday 05:30) is pinned to UTC', () => {
-    const opts = cronOptionsFor('weeklyConcentrationRisk');
-    expect(opts).toBeDefined();
-    expect(opts.cronTime).toBe('30 5 * * 1');
-    expect(opts.timeZone).toBe('UTC');
+  /* The concentration sweep counted how many check-ins a person is in and called it a pattern (Halden round 3, R98 and R99). It is gone. */
+  it('there is no weekly concentration sweep', () => {
+    expect((GroundsCron.prototype as any).weeklyConcentrationRisk).toBeUndefined();
   });
 });
 
@@ -46,7 +44,7 @@ describe('every remaining GroundsCron job is also pinned to UTC', () => {
     ['stallOverdueGrounds', '0 03 * * *'], // CronExpression.EVERY_DAY_AT_3AM
     ['autoCloseStaleCheckIns', '*/30 * * * *'],
     ['fireSessionClosingWarnings', '*/15 * * * *'],
-    ['countOrphanedTurns', '30 * * * *'],
+    ['countOrphanedTurns', '*/5 * * * *'], // now answers them, every five minutes (R6-7)
     ['sendReminders', '0 09 * * *'], // CronExpression.EVERY_DAY_AT_9AM
     ['sendSessionReadyNotifications', '*/15 * * * *'],
     ['synthesisBackstop', '0 4 * * *'],

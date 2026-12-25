@@ -1,5 +1,6 @@
 import {
-  FIRST_CHECK_IN_ROLE_PROMPT, ROLE_TOPICS, asksAboutTheirJob, THE_REPLY_DID_NOT_ASK_ABOUT_THEIR_JOB, SAYS_WHICH_CHECK_IN_THIS_IS, coverageOf, isTheirFirstCheckIn, keepWhatTheySaidAboutTheirJob, onlyWhatTheySaid,
+/* Changed 6 December (second review of round 8): no privacy notes in messages, so "stays private to you" is gone from these replies. */
+  FIRST_CHECK_IN_ROLE_PROMPT, ROLE_TOPICS, asksAboutTheirJob, SAYS_WHICH_CHECK_IN_THIS_IS, coverageOf, isTheirFirstCheckIn, keepWhatTheySaidAboutTheirJob, onlyWhatTheySaid,
   theRoleBlock, theirJobAsTheyToldUs, theRoleMapQuestion, theProofComesFirst,
 } from './their-role-in-the-first-check-in';
 import { aClaimNothingShowsYet, askForProofKindly, ASKS_FOR_PROOF } from './asking-for-proof-kindly';
@@ -121,7 +122,7 @@ describe('what the conversation is given', () => {
     expect((await theRoleBlock(world().deps, CHECK_IN, one)).thisTurn).toBe('');
     const two = [...one, ...turns(['AI', 'By when?'], ['PERSON', 'The 30th of November.'])];
     const r = await theRoleBlock(world().deps, CHECK_IN, two);
-    expect(r.thisTurn).toBe('FOR THIS TURN, ABOUT THEIR JOB, UNLESS THEIR LAST ANSWER LEFT SOMETHING OPEN. If they just named something they are waiting on or stuck on, ask whichever they have not said: who exactly it is waiting on, what they have tried, or by when it has to move. If they just gave a number, a date or an amount loosely, ask for the exact one. Either way that is this turn\'s question, and the question about their job waits for a later turn. Otherwise, do not ask your next question about the work this turn. Open with one short sentence that responds to what they just said (if they voiced a worry, acknowledge it) and leads into your question. Then ask ONE friendly question, in your own words, about what their job is, what they are responsible for in it, and what doing well looks like in it. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in this turn. Next turn, go back to the work.');
+    expect(r.thisTurn).toBe('FOR THIS TURN, ABOUT THEIR JOB, IF NOTHING THEY JUST SAID IS WAITING. First read what they just said against the work of this check-in. If it needs a question of its own (something said to be done, a date, a number, a change to where the work stands, or proof the record does not hold yet), ask that instead and leave their job for a later turn. Otherwise open with one short sentence that responds to what they just said (if they voiced a worry, acknowledge it) and leads into your question. Then ask ONE friendly question, in your own words, about what their job is, what they are responsible for in it, and what doing well looks like in it. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in this turn. Next turn, go back to the work.');
     const asked = [...two, ...turns(['AI', 'What are you responsible for in your job?'], ['PERSON', 'I look after the Nairobi accounts and the monthly number.'])];
     expect((await theRoleBlock(world().deps, CHECK_IN, asked)).thisTurn).toBe('');
   });
@@ -169,7 +170,7 @@ describe('the job question never takes the place of asking for proof (decision 1
   it('without a claim, the job question is named for this turn as before', async () => {
     const t = [...opening, ...turns(['AI', 'What is in the way?'], ['PERSON', 'The depot is slow to confirm stock.'])];
     const { r } = await handed(t);
-    expect(r.thisTurn.startsWith('FOR THIS TURN, ABOUT THEIR JOB, UNLESS')).toBe(true);
+    expect(r.thisTurn.startsWith('FOR THIS TURN, ABOUT THEIR JOB, IF NOTHING THEY JUST SAID IS WAITING.')).toBe(true);
     expect(r.thing).not.toBeNull();
   });
 
@@ -178,7 +179,7 @@ describe('the job question never takes the place of asking for proof (decision 1
       ...turns(['AI', 'Where is the Mombasa deal now?'], ['PERSON', 'We signed the Mombasa distributor contract on Tuesday.']),
       ...turns(['AI', 'A photo of the signed contract is enough. Then it counts as proven.'], ['PERSON', 'Sure, I will send it after this.'])];
     const { r } = await handed(t);
-    expect(r.thisTurn.startsWith('FOR THIS TURN, ABOUT THEIR JOB, UNLESS')).toBe(true);
+    expect(r.thisTurn.startsWith('FOR THIS TURN, ABOUT THEIR JOB, IF NOTHING THEY JUST SAID IS WAITING.')).toBe(true);
   });
 
   it('a reply that asks for proof is read as asking for proof, so it is never asked again for the job question', () => {
@@ -211,8 +212,19 @@ describe('a turn that was meant to ask about the job', () => {
   it('a question about the work does not', () => {
     expect(asksAboutTheirJob(owns, 'What is the next thing you will do about the Serena account, and by when?')).toBe(false);
   });
-  it('is asked again with one plain line', () => {
-    expect(THE_REPLY_DID_NOT_ASK_ABOUT_THEIR_JOB(owns.what)).toBe('YOUR REPLY DID NOT ASK ABOUT THEIR JOB, AND THIS TURN IS THE ONE FOR IT. Write the reply again: one short sentence that responds to what they just said (if they voiced a worry, acknowledge it), then ONE friendly question, in your own words, about what they are responsible for in their job, and what doing well looks like in it. Do not explain why you are asking, do not add a sentence after the question, and do not say what check-in this is. It is the only question in the reply.');
+  /*
+   * Was "is asked again with one plain line": a reply that did not ask about the job on its turn was sent back to ask it. That is gone
+   * (Msingi R5-12, R7-5): three rounds running, Lerato's "Kisumu stock count done and loaded into Ledgerline on Saturday" got a job
+   * question in place of the count sheet. The turn now waits behind what she said, and the model decides.
+   */
+  it('waits behind a claim the word lists do not see, and the model is told to ask about that first', async () => {
+    const t = [
+      { role: 'AI' as const, content: 'How is the Kisumu move going?' }, { role: 'PERSON' as const, content: 'The count is planned for Saturday the 7th, all hands.' },
+      { role: 'AI' as const, content: 'Who is running the count?' }, { role: 'PERSON' as const, content: 'Kisumu stock count done and loaded into Ledgerline on Saturday. Going live today.' },
+    ];
+    const r = await theRoleBlock(world().deps, CHECK_IN, t);
+    console.log(`WHAT THE MODEL IS TOLD FOR LERATO'S TURN\n${r.thisTurn}`);
+    expect(r.thisTurn).toContain('If it needs a question of its own (something said to be done, a date, a number, a change to where the work stands, or proof the record does not hold yet), ask that instead and leave their job for a later turn.');
   });
 });
 
@@ -275,7 +287,7 @@ describe('what is kept after the check-in', () => {
     expect(w.persons[0]).toMatchObject({ data: { title: 'sales representative' } });
     expect(w.proposals).toHaveLength(1);
     expect(w.proposals[0].summary).toBe(
-      'In your first check-in you told me about your job as sales representative. You said you are responsible for "the Nairobi accounts, and I answer for the monthly sales number". Shall I let the role map show this under sales representative? It is about the job and not about you. Everything else you said about your job stays private to you.',
+      'In your first check-in you told me about your job as sales representative. You said you are responsible for "the Nairobi accounts, and I answer for the monthly sales number". Shall I let the role map show this under sales representative? It is about the job and not about you.',
     );
   });
 

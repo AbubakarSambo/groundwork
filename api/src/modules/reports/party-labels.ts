@@ -1,3 +1,4 @@
+import { theSentencesAndTheSpacesOf } from '../../common/sentences';
 import { PartyType } from '@prisma/client';
 import { fromTheReadersSide, noInstructionToAskYourself, theirOwnIsTheReaders } from './a-sentence-from-the-readers-side';
 import { aNameInTheirWordsIsTheLabel } from './a-name-in-their-words-is-the-label';
@@ -732,7 +733,7 @@ function withNamesOutsideTheQuotes(
         ...people.filter((x) => x.label !== ownLabel).flatMap((x) => [x.name, theShortNameOf(x.name)]),
         ...[...(allLabels ?? [])].filter((l) => l !== ownLabel),
       ];
-      text = text.split(/(?<=[.!?])(\s+)/).map((piece) => {
+      text = theSentencesAndTheSpacesOf(text).map((piece) => {
         const swapped = aNameInTheirWordsIsTheLabel(piece, people, { only: ownLabel, asTheReadSeesIt: true });
         return swapped === piece ? piece : theirOwnIsTheReaders(swapped, ownLabel, others);
       }).join('');
@@ -780,7 +781,7 @@ function withNamesOutsideTheQuotes(
      * the reader, so a paragraph that genuinely moves on to another party is untouched.
      */
     const OWN_TESTIMONY = 'record|account|answers|answer|response|session|testimony|own words';
-    const sentences = text.split(/(?<=[.!?])(\s+)/);
+    const sentences = theSentencesAndTheSpacesOf(text);
     let previousWasAboutTheReader = false;
     for (let i = 0; i < sentences.length; i += 1) {
       const piece = sentences[i];
@@ -1263,7 +1264,7 @@ function everyVerbThatFollowsYouAgrees(input: string): string {
     (m: string, head: string, adv: string | undefined, verb: string) => (/\b(?:you|who|that|which|whose)\b/i.test(head.replace(/^\S+\s+you\s/i, '')) ? m : `${head}${adv ?? ''}${({ is: 'are', was: 'were', has: 'have', does: 'do' } as Record<string, string>)[verb.toLowerCase()] ?? theVerbForYou(verb)}`),
   );
   /* The verbs that share it, sentence by sentence. */
-  const pieces = text.split(/(?<=[.!?])(\s+)/);
+  const pieces = theSentencesAndTheSpacesOf(text);
   text = pieces.map((piece) => {
     if (!/^\s*You\s/.test(piece)) return piece;
     return piece.replace(AND_SO_SHARES_ITS_YOU, (_m: string, join: string, verb: string) =>

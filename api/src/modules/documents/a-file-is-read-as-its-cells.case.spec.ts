@@ -6,6 +6,7 @@
  */
 import { readTheCells, rowsOf, colourName, a1, fromA1, serialToDay } from './a-file-as-cells';
 import { readTheTracker } from '../principal-work/the-payments-tracker';
+import { theWorkbookAsFiles } from '../reports-on-request/reading-a-document';
 const JSZip = require('jszip') as typeof import('jszip');
 
 const STYLES = `<styleSheet>
@@ -169,5 +170,19 @@ describe('a payment tracker read from its cells', () => {
   it('reads from text as before where no cells are kept', () => {
     const read = readTheTracker('--- Sheet: Payments ---\nPayee,Amount,Status\nAcme Supplies Ltd,"NGN 1,250,000",Pending');
     expect(read.lines.map((l) => [l.payee, l.rowNumber, l.sheet])).toEqual([['Acme Supplies Ltd', 2, 'Payments']]);
+  });
+});
+
+describe('the report on request reads a workbook through the same cells', () => {
+  it('gives its code every sheet with Excel\'s row numbers, and lists the coloured cells with their colour', async () => {
+    const { files, sheets } = await theWorkbookAsFiles(await aWorkbook(), 'register.xlsx');
+    expect(sheets).toEqual([{ name: '2025', rows: 1 }, { name: '2026', rows: 5 }]);
+    const s2026 = files[1].text.split('\n');
+    expect(s2026[0]).toBe('row,A,B,C,D');
+    expect(s2026.map((l) => l.split(',')[0])).toEqual(['row', '1', '3', '4', '5', '6']);
+    const list = files[2].text;
+    expect(list).toContain('2026,A4,filled yellow (#FFFF00),,1001');
+    expect(list).toContain('2026,A6,filled red (#FF0000),,1003');
+    expect(list).toContain('2026,C5,formula,=C4*2,5000000');
   });
 });

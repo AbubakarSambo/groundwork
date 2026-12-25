@@ -20,7 +20,7 @@ describe('Lead actions, as each person reads them', () => {
       'You need to get back to Kwame Mensah, who is waiting on you for the approval of five applications.',
       'You need to find out who can provide the bank statements that Femi Okonkwo is waiting for, because nobody has been named yet.',
       'You need to talk Kwame Mensah through a goal you set for this work, because Kwame Mensah has not been told about it yet.',
-      'In session 2, you said, "I\'ll follow up directly with the committee members." Nobody has said yet whether it happened.',
+      'In check-in 2, you said, "I\'ll follow up directly with the committee members." Nobody has said yet whether it happened.',
     ]);
     expect(b.leadActions[0].because).toBe('It was first said on 16 September. Nobody has said what has been tried. No time has been given for it.');
     /* The goal's own words and number stay with the lead's goals, not on this list. */

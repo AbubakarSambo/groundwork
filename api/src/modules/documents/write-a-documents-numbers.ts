@@ -11,6 +11,7 @@
  * existed, and a third copy is exactly how two of them come to disagree without anybody noticing.
  * This is that write, in one place, called by all three.
  */
+import { aDocumentsName } from './a-documents-name';
 import { ContextItemKind, ContextNoteAudience } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { whatWasRecordedFromADocument } from './what-was-recorded-from-a-document';
@@ -93,7 +94,8 @@ export async function writeADocumentsNumbers(prisma: PrismaService, input: Write
       data: {
         groundId: input.groundId,
         kind: ContextItemKind.NOTE,
-        text: theNoteAboutWhereTheNumbersCameFrom(input.fileName, input.documentVisibility),
+        /* Everyone reads it: the file's readable name, never its stored file name (a-documents-name, Halden round 3, group 8). */
+        text: theNoteAboutWhereTheNumbersCameFrom(aDocumentsName(input.holds as any), input.documentVisibility),
         audience: ContextNoteAudience.EVERYONE,
         source: 'PASTE',
         authorUserId: input.authorUserId ?? undefined,
@@ -127,7 +129,8 @@ export async function writeADocumentsNumbers(prisma: PrismaService, input: Write
   }
   return whatWasRecordedFromADocument({
     owners,
-    fileName: input.fileName,
+    /* What the person who said yes reads: "your sales plan for the coast, 5 October", never the stored file name. */
+    fileName: aDocumentsName(input.holds as any, { participantId: input.setByParticipantId }),
     forAPerson: mine,
     forEveryone: team,
     corrected: input.corrected ?? null,

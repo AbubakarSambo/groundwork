@@ -51,16 +51,32 @@ describe('bug 26: "where am I needed?", as Amani reads it', () => {
     const record = theRecord();
     const board = Object.create(BoardService.prototype) as BoardService;
     (board as any).prisma = record;
-    const h = askGroundwork({ userId: 'u-amani', role: 'MEMBER', participants: [{ groundId: 'g', partyType: 'PARTICIPANT' }] });
+    /* The model reads the message as a question and answers from what it is given; what it is given is what is checked. */
+    const given: string[] = [];
+    const engine = {
+      respond: jest.fn(async () => { throw new Error('no composing here'); }),
+      extract: jest.fn(async (_s: string, h: any[], tool: any) => {
+        if (tool?.name === 'what_they_mean') return { kind: 'question' };
+        if (tool?.name === 'which_to_open') return { open: [] };
+        given.push(String(h[0].content));
+        return { found: true, lead: 'You are waiting on Baraka for the Mama Njeri delivery date.' };
+      }),
+    };
+    const h = askGroundwork({ userId: 'u-amani', role: 'MEMBER', participants: [{ groundId: 'g', partyType: 'PARTICIPANT' }], engine });
     h.prisma.person.findFirst = jest.fn(async () => ({ id: 'p1', externalId: 'amani', displayName: 'Amani Wekesa', active: true, linkedUserId: 'u-amani', email: 'amani@msingi.test' }));
     (h.service as any).board = {
       waitingAcrossTheOrg: (...a: any[]) => (board as any).waitingAcrossTheOrg(...a),
-      whoNeedsYouThisWeek: async () => ({ buckets: [], whatThisIsNot: [] }),
+      whoNeedsYouThisWeek: async () => ({ buckets: [] }),
     };
     (h.service as any).truth = { forPerson: async () => ({ person: { externalId: 'amani' }, sessions: { value: [] } }) };
     const r: any = await h.service.respond('org-a', 'p1', 'where am I needed?');
     const t = textOf(r);
-    expect(r.lane).toBe('where_am_i_needed');
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): the where_am_i_needed lane is gone. The question is answered on Ask's one road, and her
+       wait reaches the model in the 'WHO IS WAITING ON WHOM' block, as the team's wait, never left out as a customer's. */
+    expect(r.lane).toBe('answer_from_documents');
+    const block = given.join('\n').split('DOCUMENT "WHO IS WAITING ON WHOM"')[1] ?? '';
+    expect(block).toContain('Baraka');
+    expect(block).toContain('the Mama Njeri delivery date');
     expect(t).not.toMatch(/Nothing in the record needs you/);
     expect(t).toContain('Baraka');
     expect(t).toContain('the Mama Njeri delivery date');

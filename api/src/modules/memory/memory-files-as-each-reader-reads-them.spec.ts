@@ -170,3 +170,52 @@ describe('what an organisation has learned, in its own book and nowhere else', (
     for (const user of [LUCY.userId, MARY.userId, SAM.userId]) expect(await reads(prisma, librarian, user, 'org.md')).not.toContain('has worked here');
   });
 });
+
+/*
+ * THE ORGANISATION'S HISTORY (Halden round 3, group 9). Documents about the past are kept as Desk rows, read only by who sent them, the leads
+ * and the admins until one is put on the Desk; history.md is built from them and nothing else. Read here as each person opens it.
+ */
+describe("the organisation's history, as each person who may open it reads it", () => {
+  const row = (id: string, over: Record<string, any>) => ({
+    id, key: `history:${id}`, organizationId: ORG, summary: null, periodFrom: new Date('2025-01-01'), periodTo: new Date('2025-12-31'), createdAt: NOW,
+    history: { incidents: [], rules: [], lessons: [] }, ...over,
+  });
+  async function aShelfWithHistory() {
+    const prisma = aShelfFakePrisma();
+    const rows = [
+      row('dd-mary', { title: "Mary's notes on last year's orders", periodSaid: '2025', forEveryone: false, addedByUserId: MARY.userId, history: { incidents: [{ id: 'dd-mary#i1', what: 'The Naivas order was delivered a week late in March 2025.', on: '2025-03-10', cost: null, kind: 'late delivery', kinds: 'late deliveries', sameAs: null }], rules: [], lessons: [] } }),
+      row('dd-all', { title: 'the 2025 price list', periodSaid: '2025', forEveryone: true, addedByUserId: LUCY.userId, history: { incidents: [], rules: [{ id: 'dd-all#r1', rule: 'No discount above 5 percent was agreed in January 2025.', agreedOn: '2025-01-15', sameAs: null }], lessons: [] } }),
+    ];
+    prisma.deskDocument = { findMany: async ({ where }: any) => rows.filter((r) => r.organizationId === where.organizationId && r.key.startsWith(where.key.startsWith)) };
+    await aWriterFor(prisma).rebuildOrganisation(ORG, NOW);
+    return { prisma, librarian: new Librarian(prisma) };
+  }
+
+  it('is one file, every line citing the documents it was read from', async () => {
+    const { prisma } = await aShelfWithHistory();
+    const history = prisma._files.find((f: any) => f.path === 'history.md');
+    expect(history.kind).toBe('history');
+    expect(checkTheFile(history)).toEqual([]);
+  });
+
+  it('Mary reads what she sent and what is on the Desk; Sam reads only what is on the Desk', async () => {
+    const { prisma, librarian } = await aShelfWithHistory();
+    const mary = await reads(prisma, librarian, MARY.userId, 'history.md');
+    expect(mary).toContain("The Naivas order was delivered a week late in March 2025. This is from Mary's notes on last year's orders.");
+    expect(mary).toContain('There is one past late delivery, which is too little to call a pattern.');
+    expect(mary).toContain('No discount above 5 percent was agreed in January 2025. This is from the 2025 price list.');
+    const sam = await reads(prisma, librarian, SAM.userId, 'history.md');
+    expect(sam).toContain('No discount above 5 percent');
+    expect(sam).not.toMatch(/Naivas|late delivery|Mary's notes/);
+  });
+
+  it('Lucy, who runs a check-in, and an admin read both; an outsider reads nothing', async () => {
+    const { prisma, librarian } = await aShelfWithHistory();
+    for (const who of [LUCY.userId, ADMIN.userId]) {
+      const md = await reads(prisma, librarian, who, 'history.md');
+      expect(md).toContain('The Naivas order was delivered a week late');
+      expect(md).toContain('No discount above 5 percent');
+    }
+    expect(await reads(prisma, librarian, OUTSIDER.userId, 'history.md', OTHER_ORG)).toBeNull();
+  });
+});

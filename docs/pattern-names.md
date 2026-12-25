@@ -1,4 +1,4 @@
-# Plain names for the 49 patterns
+# Plain names for the 50 patterns
 
 **Approved by Hafsah, 29 September 2026 (decision 52), with B5 as written here (the code's meaning)
 and eight names reworded from the 26 September draft: B3, B8, B11, E1, E3, E5, F3 and F4.** The
@@ -95,6 +95,7 @@ as written here, the code's meaning.**
 | K3 | Reporting Without Intervention | The same problem is raised again and never fixed | |
 | K4 | Tactical Busyness | The inbox wins over the important work | |
 | K5 | Activity Without Outcome Logic | Tasks are described without saying what they are for | |
+| K6 | Late Escalation | A problem is raised only once its date is close or has passed | Added in round 3 (group 13), for Hafsah to approve. A date known in advance passed before the problem reached somebody who could act. |
 | E1 | Equity Without Contribution | Holds equity, and the record shows little delivered recently | |
 | E2 | Intro Evasion | The introductions are always about to happen | |
 | E3 | Selective Presence | Present for the big moments, less so for the day-to-day work | |

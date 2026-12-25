@@ -1,7 +1,10 @@
 import { sendTheLeadsDailyNudges, whatIsOutstandingFor, theTemplateParagraph, withPlacesWhereTheyTellApart, theseForAPhone, theBoardTheMessageIsAbout } from './the-leads-daily-nudge';
 import { theDirectMorningFor, theParagraph, theEmailParts, theSubject, asServedOnTheBoard, aWaitOnYouSaid, aWaitOnAHolderSaid } from './the-direct-morning';
-import { theNightRunsDatabase, theNightRunsDatabaseWithRecords, theLeadsBoard, theLeadOf, N } from './the-night-run-bed';
+import { theNightRunsDatabase, theNightRunsDatabaseWithRecords as theRunKeptAsItWas, whereTheCoachingWasSeenNotToWork, theLeadsBoard, theLeadOf, N } from './the-night-run-bed';
 import { TEMPLATES } from '../whatsapp/a-message-outside-the-window';
+
+/* Each person's record as the run kept it, with the coaching on proof seen not to work (see whereTheCoachingWasSeenNotToWork). */
+const theNightRunsDatabaseWithRecords = async (...a: Parameters<typeof theRunKeptAsItWas>) => whereTheCoachingWasSeenNotToWork(await theRunKeptAsItWas(...a));
 
 /**
  * THE DIRECT MORNING AS GRACE AND WANJIRU READ IT (Hafsah, 20 October 2026), from the second night run (gw_night_run2) and the boards
@@ -66,8 +69,8 @@ describe('Grace’s direct morning, Tuesday 20 October, Drop Access (test), from
       about: ['wait-4433fea3-122d-47ef-b9ef-7c21f48fae3b', 'wait-cf1ee764-daa2-4325-b043-875b91eb6a25', 'wait-a22ddb63-2709-4da0-ad7c-2105e790214a'].map((ref) => ({ ref })) },
       { key: 'closing', heading: 'About to close', lines: ['Ngong Road Minimart pays KES 25,000 for 5 units on delivery tomorrow.'] },
       { key: 'team', heading: 'Your team today', lines: [
-        /* Joseph's record (21 October): coached on proof after his first check-in, and nothing has changed since. */
-        'Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Monday 12 October, and nothing has changed, so call Joseph.',
+        /* Joseph's record: coached on proof once it was a pattern (14 October, round 3 group 14), and here seen not to have worked. */
+        'Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.',
         "Kevin's sale to Roysambu Gym has no proof yet, so ask Kevin for the payment record.",
         'Mercy has 2 sales with proof, so tell Mercy well done.',
         /* Nudges that get answers (20 October): each person who keeps checking in on time is credited for it, by name, facts only. */
@@ -108,7 +111,7 @@ describe('the summary she is sent, with the switch on', () => {
     expect(ctx.kind).toBe('lead-summary');
     expect(ctx.params[0]).toBe('Grace');
     expect(ctx.params[2]).toBe(`${BASE}/grounds/${DROP}/board`);
-    expect(ctx.params[1]).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. Peter has been waiting on you since Thursday for a specific area to focus on. Peter is waiting for a list of leads for this week, and nobody has been named to give it, so send it or say who will. Your team: Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Monday 12 October, and nothing has changed, so call Joseph.');
+    expect(ctx.params[1]).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. Peter has been waiting on you since Thursday for a specific area to focus on. Peter is waiting for a list of leads for this week, and nobody has been named to give it, so send it or say who will. Your team: Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.');
     const whole = TEMPLATES['lead-summary'].body.replace(/\{\{(\d+)\}\}/g, (_x: string, n: string) => ctx.params[Number(n) - 1]);
     expect(whole.length).toBeLessThanOrEqual(1024);
     const first = ctx.paramsFor.groundwork_first_contact[0];
@@ -182,13 +185,13 @@ describe('Wanjiru’s direct morning, Muchemi & Co (test): fee notes and the lit
         'Brian has been waiting on you since 12 October for guidance on how to proceed with the double-billing claim.',
       ] },
       { heading: 'Your team today, in Fee notes', lines: [
-        'Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 12 October, and nothing has changed, so call Aisha.',
+        'Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 19 October, and nothing has changed, so call Aisha.',
       ] },
       { heading: 'What needs you today, in Litigation team daily', lines: [
         "Brian has been waiting since 13 October for the court's e-filing portal to be working.",
         'Brian has been waiting on you since Thursday about the Nyota Logistics fee dispute.',
-        'People said different things about who is assigned to the Jamii Clinics employment claim, so settle it with them.',
-        'People said different things about the current status of the Kasarani Foods reply, so settle it with them.',
+        /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): the report's open gap ("People said different things about ...,
+           so settle it with them.") is no longer a morning line; it stays on the board under what needs deciding. */
       ] },
       /*
        * Changed 22 November: David is no longer in "Your team today". The coaching he was given after his Wednesday check-in was "name the

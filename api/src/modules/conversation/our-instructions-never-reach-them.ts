@@ -27,10 +27,9 @@
  * where the run it copied reads that way. A short piece of the same instruction left beside a cut sentence
  * ("This one should not.") goes with it.
  *
- * Never left empty: where nothing is left, the plain question this check-in has not asked yet.
+ * Where nothing is left, the turn is asked for once more where it is saved (conversation.service.ts, "never sent"), never filled with fixed words.
  */
 import { intoSentences } from './nothing-invented-reaches-them';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 
 export const A_COPIED_RUN = 6;
 
@@ -114,7 +113,7 @@ export function withoutOurInstructions(
   const kept: string[] = [];
   sentences.forEach((s, i) => ((copied[i] || alsoCut[i]) ? cut.push(s.trim()) : kept.push(s)));
   const text = kept.join('').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }
 
 /*
@@ -126,8 +125,8 @@ export function withoutOurInstructions(
  *
  * So, on every reply as it is saved: a sentence about the conversation's own turns, about shifting its focus, or about the kind of answer
  * being given ("a commitment to a future action") is cut, since nothing said to a person is about those; and "You named a problem without
- * being asked" is cut where their last words name no problem. Never left empty: where nothing is left, the plain question this check-in
- * has not asked yet.
+ * being asked" is cut where their last words name no problem. Where nothing is left, the turn is asked for once more
+ * where it is saved (conversation.service.ts, "never sent"), never filled with fixed words.
  */
 const TALK_ABOUT_THE_CONVERSATION: RegExp[] = [
   /\b(?:for|in|over|across) (?:the )?(?:last |past )?(?:two|three|four|five|six|several|\d+) turns\b/i,
@@ -154,5 +153,5 @@ export function withoutTalkAboutTheConversation(reply: string, theirLastWords: s
   const kept: string[] = [];
   sentences.forEach((s, i) => (cutHere[i] ? cut.push(s.trim()) : kept.push(s)));
   const text = kept.join('').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }

@@ -4,7 +4,7 @@ import { ALIGNMENT_FEED_ONLY_CODES, BAD_FAITH_CODES, CARRYING_CODES, POSITIVE_CO
 import { NEVER_NAMED_TO_A_PERSON, PLAIN_PATTERN_NAMES, plainNameOf } from './plain-pattern-names';
 
 /**
- * ONE PLAIN NAME FOR EACH OF THE 49, AND THE SAME ONE AS THE DOCUMENT HAFSAH IS APPROVING.
+ * ONE PLAIN NAME FOR EACH OF THE 50 (49, and late escalation from Halden round 3), AND THE SAME ONE AS THE DOCUMENT HAFSAH IS APPROVING.
  *
  * Decision 19, and docs/pattern-names.md. The document is what she reads and approves; this file is
  * what the product reads. If they disagree, she approved one list and the screens show another, so
@@ -27,11 +27,11 @@ function theDocumentsNames(): Map<string, string> {
 }
 
 describe('the plain names of the patterns', () => {
-  it('there are 49 patterns, and every one has a plain name or is one of the two never named to a person', () => {
-    expect(EVERY_CODE).toHaveLength(49);
+  it('there are 50 patterns, and every one has a plain name or is one of the two never named to a person', () => {
+    expect(EVERY_CODE).toHaveLength(50);
     const missing = EVERY_CODE.map((c) => c.code).filter((code) => !PLAIN_PATTERN_NAMES[code] && !NEVER_NAMED_TO_A_PERSON[code]);
     expect(missing).toEqual([]);
-    expect(Object.keys(PLAIN_PATTERN_NAMES)).toHaveLength(47);
+    expect(Object.keys(PLAIN_PATTERN_NAMES)).toHaveLength(48);
   });
 
   it('E4 and F5 are never given a name a person may read', () => {
@@ -47,7 +47,7 @@ describe('the plain names of the patterns', () => {
 
   it('each name is the one in docs/pattern-names.md, word for word', () => {
     const doc = theDocumentsNames();
-    expect(doc.size).toBe(49);
+    expect(doc.size).toBe(50);
     for (const [code, plain] of Object.entries(PLAIN_PATTERN_NAMES)) expect([code, plain.name]).toEqual([code, doc.get(code)]);
     for (const [code, plain] of Object.entries(NEVER_NAMED_TO_A_PERSON)) expect([code, plain]).toEqual([code, doc.get(code)]);
   });

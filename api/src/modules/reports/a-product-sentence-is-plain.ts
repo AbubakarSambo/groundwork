@@ -9,6 +9,7 @@
  * Somebody's own words are never checked: a quoted span is theirs, and a field that carries their
  * words (said, theirWords, quote, quotes) is skipped by the walker, not by the rules here.
  */
+import { theSentencesOf } from '../../common/sentences';
 import { whatIsWrongWith } from './a-line-a-person-can-read';
 import { quotedSpansOf } from './a-line-a-person-can-read';
 
@@ -60,14 +61,14 @@ export function whatIsNotPlainIn(line: string, opts: { readerIsLead?: boolean; w
     }
   }
   /* One form of number in a sentence: a count said as a word beside a count said as a figure. */
-  for (const sentence of mine.split(/(?<=[.?!]) /)) {
+  for (const sentence of theSentencesOf(mine, { anyStart: true })) {
     const words = sentence.match(COUNT_AS_A_WORD);
     const figures = sentence.match(COUNT_AS_A_FIGURE);
     if (words && figures) found.push({ rule: 'a word and a figure for counts in one sentence', found: sentence });
   }
   /* A sentence of three words or fewer with no verb in it is a fragment ("Nothing checkable.", "A hard blocker."). */
   if (opts.whole) {
-    for (const sentence of mine.split(/(?<=[.?!]) /)) {
+    for (const sentence of theSentencesOf(mine, { anyStart: true })) {
       const n = sentence.replace(/[.?!]+$/, '').trim().split(/\s+/).length;
       if (n <= 3 && !A_VERB.test(sentence)) found.push({ rule: 'a fragment where a full sentence should be', found: sentence });
     }

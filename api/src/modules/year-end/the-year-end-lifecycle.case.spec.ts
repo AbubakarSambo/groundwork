@@ -302,7 +302,7 @@ describe('what Ebele reads, word for word', () => {
     expect(mail.text).toBe([
       'Hello Ebele,',
       "I've prepared the draft of your year-end report and leadership presentation and attached both files. I've also included the supporting information and flagged the items that still need confirmation.",
-      "Ebele's record for 2026 has 1 matter settled with proof, 1 matter reported as done without anything to show it, and 3 matters still open or waiting for a decision. No monthly notes have been forwarded yet, so there is no month-by-month account. Nothing has been forwarded for January, February, March, April, May, June, July, August and September. 4 matters are still open in the outstanding register, and 1 of them has no confirmed owner.",
+      "In 2026, Ebele's record shows 1 matter proven, 1 said to be done but not shown and 3 still open. No monthly notes have been forwarded yet, so there is no month-by-month account. Nothing has been forwarded for January, February, March, April, May, June, July, August and September. 4 matters are still open in the outstanding register, and 1 of them has no confirmed owner.",
       "You can reply to this email, send a WhatsApp message or record a voice note with changes. I'll update the drafts and send you the final versions once you approve them.",
       'Groundwork',
     ].join('\n\n'));

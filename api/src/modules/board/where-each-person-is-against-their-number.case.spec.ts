@@ -92,9 +92,9 @@ describe('where each person is against their number', () => {
 
   it('says how many in a row, and asks for proof where proof was what was missing', () => {
     const row = rep({ saidAnythingCheckable: false, nothingCheckableInARow: 2, roundIsA: 'week', noProof: true });
-    expect(whatHappened(row, 'nothing checkable', 12)).toBe('Nothing Musa said this round can be checked yet. This is the second week in a row. A number, a date or a document for what moved would change that.');
+    expect(whatHappened(row, 'nothing checkable', 12)).toBe('Nothing Musa said in this check-in can be checked yet. This is the second week in a row. A number, a date or a document for what moved would change that.');
     expect(whatToAskFor(row)).toBe('Ask Musa for a photo, a message or a document that shows what moved.');
-    expect(whatToAskFor(rep({ saidAnythingCheckable: false }))).toBe('Ask Musa for a number or a date for what moved this round.');
+    expect(whatToAskFor(rep({ saidAnythingCheckable: false }))).toBe('Ask Musa for a number or a date for what moved since the last check-in.');
   });
 
   it('reads a number, a date or a document off a line of the record', () => {
@@ -151,9 +151,9 @@ describe('where each person is against their number', () => {
     expect(says({ inTheWay: [{ what: 'the lease', owner: null, days: 16, tried: 'nothing' }] }))
       .toBe('Femi has had something in the way for 16 days, and nobody has said yet what was tried to clear it. Finding out who could clear it, and asking them, would move it.');
     expect(says({ target: 14, count: 2, roundsSoFar: 6 }))
-      .toBe('Femi is at 2 of 14, and 6 of the 12 rounds have gone. At this pace, 14 would not be reached by the end.');
+      .toBe('Femi is at 2 of 14, and 6 of the 12 check-ins have passed. At this pace, 14 would not be reached by the end.');
     expect(says({ saidAnythingCheckable: false }))
-      .toBe('Nothing Femi said this round can be checked yet. A number, a date or a document for what moved would change that.');
+      .toBe('Nothing Femi said in this check-in can be checked yet. A number, a date or a document for what moved would change that.');
     expect(says({})).toBe('Femi has checked in, and nothing here needs you this week.');
   });
 
@@ -162,7 +162,7 @@ describe('where each person is against their number', () => {
     expect(one({ who: 'Head of Sales', nameIsTheirRole: true, answeredThisRound: false }))
       .toBe('The person listed as Head of Sales has not checked in yet.');
     expect(one({ who: 'Head of Sales', nameIsTheirRole: true, saidAnythingCheckable: false }))
-      .toMatch(/^Nothing the person listed as Head of Sales said this round/);
+      .toMatch(/^Nothing the person listed as Head of Sales said in this check-in/);
     expect(one({ who: 'A colleague', nameIsTheirRole: true, answeredThisRound: false }))
       .toBe('A colleague has not checked in yet.');
     expect(one({ who: 'Another colleague', nameIsTheirRole: true, answeredThisRound: false }))

@@ -90,8 +90,28 @@ describe('Brian, invited and not joined, writes "Hi" from the number the company
     h.prisma.checkIn.findMany = jest.fn(async () => (joined ? [{ id: 'ci-brian-1', status: 'NOT_STARTED', sessionNumber: 1, availableFrom: null, createdAt: new Date(), ground: { label: 'Litigation team daily', scenario: 'PULSE_CHECK', overWhatsApp: null, cadence: 'DAILY' } }] : []));
     await h.service.handle('org-1', h.message('Hi'), 'ours');
     expect(participants.accept).toHaveBeenCalledWith('tok-brian');
-    expect(h.conversation.open).toHaveBeenCalledWith('ci-brian-1', 'u-brian');
+    /* A lapsed emailed link does not stop the number the company added (Halden quarter test: Garba wrote three weeks after his invitation). */
+    expect(h.prisma.groundParticipant.updateMany).toHaveBeenCalledWith({ where: { inviteToken: { in: ['tok-brian'] }, userId: null }, data: { inviteTokenExpiresAt: null } });
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-brian-1', 'u-brian', undefined); /* a greeting opens with no added question */
     expect(h.said.join(' ')).not.toMatch(/You have no check-in open right now|not connected to a Groundwork sign-in/);
+  });
+
+  /* Halden quarter test, 27 November 2026: the NASS officer's first message was a photo of a hearing notice, and it was refused and lost. */
+  it('a photo as his first message accepts his invitation too, and is never answered "Open the email, accept it"', async () => {
+    const h = anInboundHarness({ open: [], who: { personId: 'person-brian', userId: 'u-brian', externalId: 'participant:p-brian' } });
+    let joined = false;
+    const participants: any = { accept: jest.fn(async () => { joined = true; return { accessToken: 'x' }; }) };
+    (h.service as any).participants = participants;
+    h.prisma.person.findFirst = jest.fn(async () => ({ id: 'person-brian', email: 'brian@muchemi.test', phone: '+254712345678' }));
+    h.prisma.person.updateMany = jest.fn(async () => ({ count: 1 }));
+    h.prisma.groundParticipant.findFirst = jest.fn(async () => (joined ? null : { ground: { label: 'Litigation team daily' } }));
+    h.prisma.groundParticipant.findMany = jest.fn(async (q: any) => (q?.where?.inviteToken && !joined ? [{ inviteToken: 'tok-brian' }] : []));
+    h.prisma.user = { findFirst: jest.fn(async () => (joined ? { id: 'u-brian' } : null)), findUnique: jest.fn(async () => null), updateMany: jest.fn(async () => ({ count: 0 })) };
+    h.prisma.checkIn.findMany = jest.fn(async () => (joined ? [{ id: 'ci-brian-1', status: 'NOT_STARTED', sessionNumber: 1, availableFrom: null, createdAt: new Date(), ground: { label: 'Litigation team daily', scenario: 'PULSE_CHECK', overWhatsApp: null, cadence: 'DAILY' } }] : []));
+    const photo = { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.p1', from: '2348012345678', type: 'image', image: { id: 'media-1', mime_type: 'image/jpeg', caption: 'Hearing notice attached.' } }] } }] }] };
+    await h.service.handle('org-1', photo, 'ours');
+    expect(participants.accept).toHaveBeenCalledWith('tok-brian');
+    expect(h.said.join(' ')).not.toMatch(/Open the email, accept it/);
   });
 });
 
@@ -148,6 +168,6 @@ describe('one number for a person (reviewer, 14 October)', () => {
     h.prisma.checkIn.findMany = jest.fn(async () => (joined ? [{ id: 'ci-kevin-1', status: 'NOT_STARTED', sessionNumber: 1, availableFrom: null, createdAt: new Date(), ground: { label: 'Sales daily', scenario: 'PULSE_CHECK', overWhatsApp: null, cadence: 'DAILY' } }] : []));
     await h.service.handle('org-1', h.message('Hi'), 'ours');
     expect(h.said.join(' ')).not.toMatch(/Open the email, accept it/);
-    expect(h.conversation.open).toHaveBeenCalledWith('ci-kevin-1', 'u-kevin');
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-kevin-1', 'u-kevin', undefined);
   });
 });

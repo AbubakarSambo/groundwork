@@ -33,10 +33,12 @@ describe('the reference surface holds the template', () => {
      * nothing, which is the second time tonight a check has failed on where a string lives rather
      * than on what a page does.
      */
+    /* Batch S: the finding and the states are each a block (findingJSX, tilesJSX), placed in that order, and the states are the tiles. */
     const finding = SHARED_HALF.indexOf('{finding.text}');
-    const states = SHARED_HALF.indexOf('d.atAGlance.map');
+    const states = SHARED_HALF.indexOf('tiles.map');
     expect(finding).toBeGreaterThan(-1);
     expect(states).toBeGreaterThan(finding);
+    expect(SHARED_HALF.indexOf('{tilesJSX}')).toBeGreaterThan(SHARED_HALF.indexOf('{findingJSX}'));
   });
 
   it('and its basis is drawn under it, never above', () => {
@@ -46,10 +48,13 @@ describe('the reference surface holds the template', () => {
      * file, which found `basis` inside the type on the line that declares `finding` - a comparison
      * of two declarations rather than of two lines on a page.
      */
+    /* The page audit of 24 November, row 6 (fcf3dd058) took the basis line out: how much the report can rely on is said once, in its
+       own place. What still qualifies the finding, when it would have come up on its own, is drawn under it and nowhere else. */
     const text = SHARED_HALF.indexOf('{finding.text}');
-    const basis = SHARED_HALF.indexOf('{finding.basis}');
+    const under = SHARED_HALF.indexOf('{finding.wouldHaveSurfaced}');
     expect(text).toBeGreaterThan(-1);
-    expect(basis).toBeGreaterThan(text);
+    expect(under).toBeGreaterThan(text);
+    expect(SHARED_HALF).not.toContain('{finding.basis}');
   });
 
   it('four states, and each one says what it means', () => {

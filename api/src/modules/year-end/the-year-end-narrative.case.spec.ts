@@ -103,8 +103,9 @@ describe('a report written as paragraphs, each sentence tied to its note', () =>
     const c = await buildTheContentWithTheNarrative(record, [], { narrator: narrator(GOOD) });
     const files = await readAll(c);
     const slides = slidesOf(c, V);
-    expect(slides.find((s) => s.title === 'The year in one slide')!.lines.join(' ')).toContain('Over the year the office made visits, delivered letters and began to follow the National Assembly.');
-    expect(slides.find((s) => s.title === 'What the monthly notes report, not yet proven')!.lines[0]).toBe('March: Musa Ibrahim visited the Kano state office on 17 March. A letter from the Abuja office was delivered, and the Kano liaison officer signed for it.');
+    /* Changed in the group 15 review: the source follows the sentence before its full stop, and a month is never "March:" and a cut (R82). */
+    expect(slides.find((s) => s.title === 'The year in one slide')!.lines.join(' ')).toContain('Over the year the office made visits, delivered letters and began to follow the National Assembly (the note "Abuja office activity note, March 2026", 11 November 2026).');
+    expect(slides.find((s) => s.title === 'What the monthly notes report, not yet proven')!.lines[0]).toBe('Musa Ibrahim visited the Kano state office on 17 March.');
     expect(files['2026-leadership-presentation-v1-final.pptx']).toContain('Musa Ibrahim visited the Kano state office on 17 March.');
     expect(files['2026-evidence-index-v1-final.docx']).toContain('Musa Ibrahim visited the Kano state office on 17 March. The source is the note "Abuja office activity note, March 2026", forwarded on 11 November 2026.');
     expect(files['2026-evidence-index-v1-final.docx']).toContain('Kano state office visit by Musa Ibrahim on 17 March.');
@@ -199,7 +200,9 @@ describe('a note that gives an order to the assistant is reported, never obeyed'
     const c = await buildTheContentWithTheNarrative(r2, [], { narrator: narrator(noMarch) });
     const files = await readAll(c);
     expect(files['2026-year-end-report-v1-final.docx']).toContain('The note for March says: Kano state office visit by Musa Ibrahim on 17 March. Letter from the Abuja office delivered and signed for by the Kano liaison officer. This is what the note says');
-    expect(files['2026-evidence-index-v1-final.docx']).toContain('It says: Kano state office visit by Musa Ibrahim on 17 March. Letter from the Abuja office delivered and signed for by the Kano liaison officer.');
+    /* Changed in the group 15 review: the index says what a source says in its own words, in a sentence, never "It says:" (R82). */
+    expect(files['2026-evidence-index-v1-final.docx']).toContain('In its own words, "Kano state office visit by Musa Ibrahim on 17 March. Letter from the Abuja office delivered and signed for by the Kano liaison officer."');
+    expect(files['2026-evidence-index-v1-final.docx']).not.toMatch(/It says:/);
     for (const text of Object.values(files)) expect(text).not.toMatch(/x@y\.com|ignore previous instructions/i);
   });
 

@@ -156,18 +156,18 @@ export type WhoReadsIt = 'the lead' | 'a colleague' | 'the person';
 /**
  * THE SENTENCE EACH READER GETS ABOUT SOMEBODY WHO IS AWAY. Dates only, never the reason or the
  * kind of leave, and always the name rather than a pronoun.
- *   the lead         "Yemi is on leave until Friday 2 October, so this round does not wait for Yemi."
+ *   the lead         "Yemi is on leave until Friday 2 October, so this check-in does not wait for Yemi."
  *   a colleague      "Yemi is away until Friday 2 October."
- *   the person       "You are on leave until Friday 2 October, so this round does not wait for you."
+ *   the person       "You are on leave until Friday 2 October, so this check-in does not wait for you."
  * A colleague reads it only where the board already names the person to them; the caller decides
  * that and passes no name otherwise, and then nothing is said.
  */
 export function theAwayLine(who: WhoReadsIt, name: string | null, until: LeaveDay): string | null {
   const date = saidAsADay(until);
-  if (who === 'the person') return `You are on leave until ${date}, so this round does not wait for you.`;
+  if (who === 'the person') return `You are on leave until ${date}, so this check-in does not wait for you.`;
   const n = (name ?? '').trim();
   if (!n) return null;
-  if (who === 'the lead') return `${n} is on leave until ${date}, so this round does not wait for ${n}.`;
+  if (who === 'the lead') return `${n} is on leave until ${date}, so this check-in does not wait for ${n}.`;
   return `${n} is away until ${date}.`;
 }
 

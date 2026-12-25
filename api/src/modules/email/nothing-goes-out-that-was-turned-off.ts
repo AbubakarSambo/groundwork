@@ -221,7 +221,6 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendWhoHasNotStarted: 'we decided to send it',
   /* They sent the invitation; this is what became of it. */
   sendInviteBounced: 'asked for',
-  sendInviteLapsed: 'asked for',
   /* They asked for the API; this is the answer, whichever it is. */
   sendApiAccessApproved: 'asked for',
   sendApiAccessDeclined: 'asked for',

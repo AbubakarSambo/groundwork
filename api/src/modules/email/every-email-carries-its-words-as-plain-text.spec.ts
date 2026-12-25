@@ -52,10 +52,12 @@ for (const forReal of [true, false]) {
         expect(typeof m.text).toBe('string');
         expect(m.text.length).toBeGreaterThan(40);
         expect(m.text).not.toMatch(/<[a-z/][^>]*>/i);
+        /* No arrow on a button or anywhere else a person reads (the wording rule: no pieces joined with arrows). */
+        expect(m.text).not.toMatch(/→/);
         for (const line of sentencesOf(m.html)) expect(m.text).toContain(line);
         for (const [, href] of m.html.matchAll(/href="([^"]+)"/g)) expect(m.text).toContain(`(${href})`);
       }
-      expect(mails[0].text).toContain('Start my check-in → (https://app.test/invite?token=tok123)');
+      expect(mails[0].text).toContain('Start my check-in (https://app.test/invite?token=tok123)');
       expect(mails[1].text).toContain('Sade and Tunde have not checked in to Sales team, Q3 yet.\n\nSee who is left (https://app.test/grounds/g1)');
       expect(mails[2].text).toContain('Check in (https://app.test/checkin/s1)');
       expect(mails[3].text).toContain('(https://app.test/grounds/g1/report)');

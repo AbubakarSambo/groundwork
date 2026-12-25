@@ -2,41 +2,24 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * A SALESPERSON WAS READ AGAINST SUPPORT CRITERIA, AND NOTHING SAID SO.
+ * THE YARDSTICK IS THE ROLE AS DESCRIBED, SO IT IS NEVER SWAPPED (Halden round 3, group 13, R100).
  *
- * `detectFunction` lets the ACCOUNT outrank the stated title on purpose - a title can be wrong and
- * the record shows the real work - and it lowers confidence when the two clash. It writes the clash
- * into its `basis` string. The board printed the conclusion and dropped the basis.
- *
- * On a real twelve-session cohort that put a hire whose role read "New sales hire, outbound" under
- * "Read against Support and customer-facing work: on track here means named customers unblocked,
- * the repeated problem traced to a cause" - because her sessions were full of being blocked - while
- * two colleagues with near-identical role text were read against "Sales and expansion". Her lead
- * was deciding whether to keep her, against the criteria for a different job.
- *
- * The override is not the bug and stays. The silence was.
+ * This file used to check that the board said so when the account's words outranked the stated title: a hire whose role read "New
+ * sales hire, outbound" was read against support work because her sessions were full of being blocked. The cause was reading a function
+ * from the words in an account. That reading is gone: the function is the role as described, mapped by the model, and confirmed by the
+ * person. There is no second reading of the title for it to disagree with, so the sentence that reported the swap is gone with it.
  */
 const SRC = readFileSync(join(__dirname, 'reads.ts'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-describe('when the read is not the stated role', () => {
-  it('compares the two rather than only printing the winner', () => {
-    expect(SRC).toMatch(/const stated = priorFunctionFromRole\(p\.roleAsDescribed\)/);
-    expect(SRC).toMatch(/if \(stated && stated\.fn !== p\.detectedFunction\)/);
+describe('the board reads each person against the role they were given', () => {
+  it('no second reading of the title sits beside the function', () => {
+    expect(SRC).not.toMatch(/priorFunctionFromRole/);
+    expect(SRC).not.toContain('Their stated role reads as');
   });
 
-  it('and names what the title said, in the same words the other line uses', () => {
-    expect(SRC).toMatch(/Their stated role reads as \$\{\(statedMap\?\.label/);
-  });
-
-  /** A lead who knows the title is right needs to be pointed at the difference, not past it. */
-  it('and tells the reader what to do about the difference', () => {
-    expect(SRC).toContain('If the title is right, that difference is the thing to look at first.');
-  });
-
-  it('and says nothing when the two agree', () => {
-    const branch = SRC.slice(SRC.indexOf('const stated = priorFunctionFromRole'));
-    expect(branch.slice(0, 400)).toMatch(/stated\.fn !== p\.detectedFunction/);
+  it('and a read nobody has confirmed is still called provisional', () => {
+    expect(SRC).toContain('This read of their function is still provisional.');
   });
 });
 

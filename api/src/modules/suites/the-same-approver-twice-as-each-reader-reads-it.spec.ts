@@ -13,6 +13,16 @@ import { aRequestsHistory } from './a-request-is-recorded';
  * Reviews have one step, so nothing is ever passed there.
  */
 
+/* The beds' TODAY is 5 October 2026, and a request is refused once its days ended more than a month ago, by the real clock. The clock is held
+   at the beds' day, as the other leave specs hold it, so these October requests stay askable whatever day the suite runs. */
+beforeAll(() => {
+  jest.useFakeTimers({
+    now: TODAY,
+    doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'hrtime'],
+  });
+});
+afterAll(() => jest.useRealTimers());
+
 const LONGER = { thresholds: [{ above: 10, steps: [['manager', 'admin'], ['departmentHead', 'admin']] }] };
 const TWELVE_DAYS = ['2026-10-12', '2026-10-27'] as const;
 

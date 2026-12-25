@@ -47,7 +47,7 @@ describe('Wanjiru, the partner, reads every fee note', () => {
     expect(b.every.columns).toEqual(['Client and matter', 'Number', 'Amount', 'Who follows up', 'Falls due', 'Payment', 'What’s in the way, in their words', 'Next']);
     const row = (n: string | null) => b.every.rows.find((r: any) => r.number === n);
     expect(row('FN-004')).toMatchObject({ who: 'Kasarani Foods', amount: 'KES 250,000', followsUp: 'Brian', fallsDue: '5 October', payment: { says: 'Paid on 20 October, with proof', mark: 'proven' } });
-    expect(row('FN-004').proof).toEqual(['A payment record was added on 20 October. It reads, “Equity Bank remittance advice: KES 250,000 received from Kasarani Foods for FN-004.”']);
+    expect(row('FN-004').proof).toEqual(['The remittance advice was added on 20 October. It shows that Equity Bank received KES 250,000 from Kasarani Foods for FN-004.']);
     expect(row('FN-006').payment).toEqual({ says: 'Paid, as Aisha said', mark: 'said' });
     expect(row('FN-005').fallsDue).toBe('When the reply is filed');
     expect(row('FN-007')).toMatchObject({ fallsDue: '15 September, 36 days ago', payment: { says: 'Promised for 10 October, and missed' }, inTheWay: '“They say the money is held up at their head office.”', next: 'Call their finance office, by Thursday 22 October.' });
@@ -160,7 +160,7 @@ describe('the small lender: the credit lead reads every loan, each borrower only
     expect(everyWord(p)).not.toMatch(/Musa|Achieng/);
     const a: any = await board(LENDER_LOANS.id, ACHIENG);
     expect(a.answer).toBe('Your repayment of KES 12,000 is paid, and a repayment record shows it.');
-    expect(a.every.rows[0].proof).toEqual(['A payment record was added on 19 October. It reads, “M-Pesa confirmed. KES 12,000 sent to Pesa Ndogo Lenders.”']);
+    expect(a.every.rows[0].proof).toEqual(['The M-Pesa message was added on 19 October. It shows that KES 12,000 was sent to Pesa Ndogo Lenders.']);
   });
 });
 

@@ -31,7 +31,8 @@ async function whatTheReportSays(progressOnTheRecord: { participantId: string; t
   const svc = Object.create(ReportsService.prototype) as any;
   svc.prisma = prisma;
   svc.logger = { log: () => {}, warn: () => {} };
-  return svc.whatTheRecordShows('g1', new Map([['ed', 'Ed']])) as Promise<string>;
+  /* Since Batch S (e35c4cbdb, run 7) people's aims reach the shared report only where everybody in the check-in sees targets. */
+  return svc.whatTheRecordShows('g1', new Map([['ed', 'Ed']]), 'EVERYBODY') as Promise<string>;
 }
 
 describe('what they said they did', () => {

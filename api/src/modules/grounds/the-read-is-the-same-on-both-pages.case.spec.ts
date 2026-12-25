@@ -35,7 +35,7 @@ describe('the counted fields are fetched wherever the read is computed', () => {
      * and failed on `{ centralQuestion: true }`, an unrelated read that has no business carrying
      * agreement counts. A guard that demands the wrong thing everywhere is not stricter, just wrong.
      */
-    const feeding = (GET.match(/report: \{ select: \{[^}]*\} \}/g) ?? []).filter(x => x.includes('releasedAt: true'));
+    const feeding = ((GET.match(/report: \{ select: \{[^}]*\} \}/g) ?? []) as string[]).filter(x => x.includes('releasedAt: true'));
     expect(feeding.length).toBeGreaterThanOrEqual(2);
     for (const s of feeding) {
       expect(s).toContain('agreements: true');

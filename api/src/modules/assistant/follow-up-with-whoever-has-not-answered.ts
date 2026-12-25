@@ -1,4 +1,5 @@
 import { PartyType } from '@prisma/client';
+import { whatWasDone, type AWrite } from './what-was-done';
 
 /**
  * "PLEASE FOLLOW UP WITH THE PEOPLE WHO HAVEN'T RESPONDED" (Ebele's Halden office, 23 November 2026). She asked it in Ask and was answered with a
@@ -54,11 +55,11 @@ export function theFollowUpSaidBack(people: SomebodyToFollowUp[]): string {
 
 /** What became of each reminder, in one short paragraph. */
 export function whatBecameOfTheReminders(results: { name: string; says: string; nudged: boolean; channel?: string | null }[]): string {
+  /* Said sent only from what each nudge handed back (what-was-done.ts): a reminder that did not go is said with its reason. */
   const sent = results.filter((r) => r.nudged);
-  const lines = [
-    sent.length ? `I sent a reminder to ${aList(sent.map((r) => `${r.name}${r.channel ? ` by ${r.channel === 'whatsapp' ? 'WhatsApp' : 'email'}` : ''}`))}.` : 'I could not send any reminder.',
-    ...results.filter((r) => !r.nudged).map((r) => r.says),
-    'You can ask me who is still outstanding at any time.',
+  const writes: AWrite[] = [
+    sent.length ? { kind: 'written', wrote: sent.map((r) => r.name).join(', '), says: `I sent a reminder to ${aList(sent.map((r) => `${r.name}${r.channel ? ` by ${r.channel === 'whatsapp' ? 'WhatsApp' : 'email'}` : ''}`))}.` } : { kind: 'not written', why: 'I could not send any reminder.' },
+    ...results.filter((r) => !r.nudged).map((r): AWrite => ({ kind: 'not written', why: r.says })),
   ];
-  return lines.join(' ');
+  return `${whatWasDone(writes)} You can ask me who is still outstanding at any time.`;
 }

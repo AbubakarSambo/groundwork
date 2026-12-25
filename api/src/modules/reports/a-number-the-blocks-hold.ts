@@ -17,6 +17,7 @@
  * AM alerts" is in the lead's own account (she saw alerts at 7 AM), while the alert nobody answered fired at 02:14.
  * That is a number on the wrong thing, and only the writer can keep it right; the prompt says so.
  */
+import { theSentencesOf } from '../../common/sentences';
 
 const UNITS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
 const TEENS: Record<string, number> = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
@@ -118,7 +119,7 @@ export function onlyNumbersTheBlocksHold<T extends Record<string, any>>(judgemen
     });
   }
   if (typeof out.theGap === 'string') {
-    const sentences = out.theGap.split(/(?<=[.!?])\s+/);
+    const sentences = theSentencesOf(out.theGap);
     const kept = sentences.filter((s: string) => !numbersNotHeld(s, held).length);
     if (kept.length && kept.length < sentences.length) {
       leftOut.push(...sentences.filter((s: string) => numbersNotHeld(s, held).length));

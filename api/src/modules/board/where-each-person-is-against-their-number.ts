@@ -249,13 +249,13 @@ export function whatHappened(row: PersonRow, reason: Reason, roundsPlanned: numb
     }
     case 'behind the pace': {
       const gone = Math.min(row.roundsSoFar, roundsPlanned ?? row.roundsSoFar);
-      const rounds = `${gone} of the ${roundsPlanned} rounds ${gone === 1 ? 'has' : 'have'} gone`;
+      const rounds = `${gone} of the ${roundsPlanned} check-ins ${gone === 1 ? 'has' : 'have'} passed`;
       return `${start} is at ${row.count} of ${row.target}, and ${rounds}. At this pace, ${row.target} would not be reached by the end.`;
     }
     case 'nothing checkable': {
       const n = row.nothingCheckableInARow ?? 1;
       const again = n >= 2 ? ` This is the ${ORDINAL[n] ?? `${n}th`} ${row.roundIsA ?? 'check-in'} in a row.` : '';
-      return `Nothing ${mid} said this round can be checked yet.${again} A number, a date or a document for what moved would change that.`;
+      return `Nothing ${mid} said in this check-in can be checked yet.${again} A number, a date or a document for what moved would change that.`;
     }
     case 'waiting on someone':
       return `${start} has checked in, and ${aWaitInWords(theWaitToSay(row)!)}.`;
@@ -343,7 +343,7 @@ export function whatToAskFor(row: PersonRow, alreadySaid: boolean | 'the wait' =
      checkable. The prototype's rows carry one, such as "Name each customer" or "Ask for a buying date". */
   const askForSomethingCheckable = row.noProof
     ? `Ask ${them} for a photo, a message or a document that shows what moved.`
-    : `Ask ${them} for a number or a date for what moved this round.`;
+    : `Ask ${them} for a number or a date for what moved since the last check-in.`;
   if (!worst && !row.saidAnythingCheckable) return askForSomethingCheckable;
   if (!worst) return null;
   /*

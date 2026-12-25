@@ -80,7 +80,8 @@ describe('the detection input', () => {
 
 describe('the wavering codes got clearer lines and nothing was lost', () => {
   it('has every code in the prompt, all 49', () => {
-    const every = [...BAD_FAITH_CODES, ...POSITIVE_CODES, ...CARRYING_CODES];
+    /* R1 is read from what others say, never from one check-in (Halden round 3, group 13). */
+    const every = [...BAD_FAITH_CODES, ...POSITIVE_CODES, ...CARRYING_CODES].filter((c) => !c.readFromOthers);
     expect(every.length).toBeGreaterThanOrEqual(49);
     for (const c of every) expect(PATTERN_DETECTION_PROMPT).toContain(`- ${c.code} (${c.name}): ${c.signal}`);
   });

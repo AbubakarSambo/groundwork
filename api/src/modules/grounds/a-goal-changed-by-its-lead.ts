@@ -121,8 +121,9 @@ export async function putTheChangeOnTheGoal(
   change: AChangeToMake,
   by: { participantId: string; said: string | null; sessionNumber: number | null },
   people: readonly { id: string; firstName: string | null }[],
-): Promise<void> {
-  await prisma.groundObjective.update({
+): Promise<{ objectiveId: string }> {
+  /* The row it wrote is handed back, so whoever says it changed says so from the write (assistant/what-was-done.ts). */
+  const kept = await prisma.groundObjective.update({
     where: { id: change.keep.id },
     data: { name: change.name, target: change.target, ownerParticipantId: change.ownerParticipantId, count: 0, prevCount: 0, suggestedCount: null, suggestedSaid: null, suggestedAtSession: null, addedAtSession: by.sessionNumber, setByParticipantId: by.participantId },
   });
@@ -131,4 +132,5 @@ export async function putTheChangeOnTheGoal(
     objectiveId: change.keep.id, from: change.keep.target, to: change.target, byParticipantId: by.participantId, said: by.said,
     fromNames: [change.keep, ...change.drop].map((o) => theGoalAsItWas(o, people)), toName: change.name, because: change.because, stopsTheWork: change.stopsTheWork,
   });
+  return { objectiveId: kept?.id ?? change.keep.id };
 }

@@ -1,29 +1,37 @@
 /**
  * THE REPORT, LAID OUT (the documents test of 24 November 2026).
  *
- * One written record (`TheWrittenReport`), three layouts, so they cannot disagree:
+ * One written record (`TheWrittenReport`), laid out in the chat and in each kind of file they asked for, so they cannot disagree:
  *   - the chat: what to read first, in the place they asked: the summary, what they are least likely to know, the decisions waiting, the gaps the
  *     team must close before a final version, and an offer to ask the people who can close them;
- *   - the Word file: the whole report, with its tables, each part naming the documents it rests on;
- *   - the Excel file: the actions register, the gaps, the evidence index (every worked-out figure with where it sits and how it was worked out),
- *     and the list of documents read.
- * A line no document backs is said to be unverified, in every layout.
+ *   - Word and PDF: the whole report, with its tables, each part naming the documents it rests on;
+ *   - PowerPoint: the same report as slides, a few lines and at most one table to a slide;
+ *   - Excel: every table of the report as its own sheet, with totals and differences as formulas, then the actions register, the gaps, the
+ *     evidence index (every worked-out figure with where it sits and how it was worked out), and the list of documents read.
+ * A line no document backs is said to be unverified, in every layout. Every file is made by the one builder for its kind (files/one-builder-per-format.ts).
  */
-import { docxOf, type Block } from '../year-end/the-year-end-files';
+import { docxOf, pdfOf, pptxOf, aRegisterWorkbookOf, TYPE_OF, type AFormat, type ASheet, type ASlide, type Block } from '../files/one-builder-per-format';
+import { aNameAMachineMade } from '../documents/a-documents-name';
+import { theReconciliationAsSheets } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import type { AnAttachment } from '../email/attachments';
-import type { ALine, TheWrittenReport, AGapWritten } from './writing-the-report';
+import type { ALine, ATable, TheWrittenReport, AGapWritten } from './writing-the-report';
 import type { ASource, TheChannel } from './the-report-on-request';
 import { aList, aFew } from './the-report-on-request';
 
-const XLSX = require('xlsx') as typeof import('xlsx');
-
-export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const UNVERIFIED = 'I could not find this in any of the documents, so treat it as unverified.';
 
 const sentence = (s: string) => { const t = String(s ?? '').trim(); return !t ? '' : /[.!?]["”)]?$/.test(t) ? t : `${t}.`; };
-/** A document by its file name; a check-in or the Desk as a sentence says it ("the report on \"Warehouse daily\""). */
-const nameOf = (s: ASource) => (s.kind === 'material' ? s.name || s.label : s.label);
+/**
+ * A document by its name; a check-in or the Desk as a sentence says it ("the report on \"Warehouse daily\""). A name a machine made
+ * ("image-wamid...") is never printed (R82, the evidence index): the document is named by what its reading says it is.
+ */
+export const nameOf = (s: Pick<ASource, 'kind' | 'name' | 'label'> & { reading?: ASource['reading'] }): string => {
+  if (s.kind !== 'material') return s.label;
+  const name = String(s.name ?? '').trim();
+  if (name && !aNameAMachineMade(name)) return name;
+  const what = String(s.reading?.whatItIs ?? '').trim().replace(/[.]+$/, '');
+  return what ? `the document that is ${what.charAt(0).toLowerCase()}${what.slice(1)}` : 'a document you added';
+};
 const fromWords = (sources: ASource[]) => (sources.length ? `From ${aList(sources.map(nameOf))}.` : UNVERIFIED);
 const aLineSaid = (l: ALine) => (l.sources.length ? sentence(l.text) : `${sentence(l.text)} ${UNVERIFIED}`);
 /** A finding with the documents it rests on: up to three by name, the rest counted. */
@@ -37,17 +45,66 @@ const withItsSources = (text: string, sources: ASource[]) => {
 /** The gaps the team must close before the final report, each with who can close it. */
 export const beforeTheFinal = (w: TheWrittenReport): AGapWritten[] => w.gaps.filter((g) => g.beforeFinal);
 
-export function theReportInTheChat(w: TheWrittenReport, a: { on: Date; documents: number; emailedTo: string | null; channel: TheChannel }): string {
+/* ------------------------------------------------------------------ the files, said */
+
+/** What each kind of file is called in a sentence. */
+const NAME_OF: Record<AFormat, string> = { docx: 'Word', pdf: 'PDF', pptx: 'PowerPoint', xlsx: 'Excel' };
+/** "the PowerPoint file", "the Word and Excel files". */
+export const theFilesSaid = (formats: AFormat[]) => (formats.length === 1 ? `the ${NAME_OF[formats[0]]} file` : `the ${aList(formats.map((f) => NAME_OF[f]))} files`);
+const itOrThem = (n: number) => (n === 1 ? 'it' : n === 2 ? 'both' : 'them all');
+
+/** What each file holds, in one sentence. */
+function whatTheFilesHold(w: TheWrittenReport, formats: AFormat[]): string {
+  const holds: Record<AFormat, string> = {
+    docx: 'the Word file has the full report, with its tables',
+    pdf: 'the PDF file has the full report, with its tables',
+    pptx: 'the PowerPoint file has the report as slides',
+    xlsx: `the Excel file has ${w.sections.some((s) => s.blocks.some((b) => b.table)) ? 'every table, with its totals worked out by formula, and ' : ''}${w.register.length === 1 ? 'the one outstanding action' : `the ${w.register.length} outstanding actions`}, the gaps and the evidence behind every figure`,
+  };
+  const said = aList(formats.map((f) => holds[f]));
+  return `${said[0].toUpperCase()}${said.slice(1)}.`;
+}
+
+/** Where the files went, only as far as each send really went: the address they were emailed to, the ones sent on WhatsApp, or attached to this mail. */
+export interface WhereTheFilesWent { emailedTo: string | null; sentHere: AFormat[]; attached?: boolean }
+
+export function whereTheFilesWentSaid(formats: AFormat[], went: WhereTheFilesWent, channel: TheChannel): string {
+  const n = formats.length;
+  const them = n === 1 ? 'it' : 'them';
+  if (went.attached) return n === 1 ? 'It is attached to this email.' : `${n === 2 ? 'Both are' : 'They are all'} attached to this email.`;
+  const here = formats.filter((f) => went.sentHere.includes(f));
+  const notHere = formats.filter((f) => !went.sentHere.includes(f));
   const parts: string[] = [];
+  if (here.length === n) parts.push(`I have sent ${itOrThem(n)} to you here.`);
+  else if (here.length) parts.push(`I have sent ${theFilesSaid(here)} to you here, but I could not send ${theFilesSaid(notHere)}.`);
+  else if (channel === 'whatsapp') parts.push(`I could not send ${n === 1 ? 'the file' : 'the files'} to you here.`);
+  if (went.emailedTo) parts.push(`I have emailed ${here.length || channel === 'whatsapp' ? them : itOrThem(n)} to ${went.emailedTo}.`);
+  else if (channel === 'whatsapp' && here.length < n) parts.push(`I could not email ${them} to you either. The report is kept, so ask me for ${them} again.`);
+  else if (channel !== 'whatsapp') parts.push(`Ask me to email ${them} to you.`);
+  return parts.join(' ');
+}
+
+/** The one line sent with the file on WhatsApp, saying what it is. */
+export const theFileOnWhatsApp = (w: TheWrittenReport, f: AFormat) => `Your report "${w.title}", as ${f === 'xlsx' ? 'an Excel file' : f === 'pdf' ? 'a PDF' : `a ${NAME_OF[f]} file`}.`;
+
+/** On WhatsApp, after the files: what was made, and where it went. Never says a file went when it did not. */
+export function theReportOnWhatsApp(w: TheWrittenReport, formats: AFormat[], went: WhereTheFilesWent): string {
+  return [`Your report "${w.title}" is ready, as ${theFilesSaid(formats)}.`, whereTheFilesWentSaid(formats, went, 'whatsapp'), 'I have kept this report, so you can ask me for it again at any time.'].join(' ');
+}
+
+export function theReportInTheChat(w: TheWrittenReport, a: { on: Date; documents: number; channel: TheChannel; formats?: AFormat[]; went: WhereTheFilesWent }): string {
+  const parts: string[] = [];
+  const formats = a.formats?.length ? a.formats : THE_USUAL_FILES;
   const day = a.on.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  parts.push(`Here is your report, "${w.title}", written on ${day} from ${a.documents === 1 ? 'the one document' : a.documents === 2 ? 'both documents' : `all ${a.documents} documents`} you gave me.`);
-  if (w.summary.length) parts.push(`${w.summary.map(aLineSaid).join(' ')} The Word file names the documents behind every line.`);
+  /* Written from the documents she gave, or from the record alone (her check-ins and the Desk): said as it was. */
+  const from = a.documents ? `${a.documents === 1 ? 'the one document' : a.documents === 2 ? 'both documents' : `all ${a.documents} documents`} you gave me` : aFew(w.sources.map(nameOf), 'other sources') || 'the record';
+  parts.push(`Here is your report, "${w.title}", written on ${day} from ${from}.`);
+  if (w.summary.length) parts.push(`${w.summary.map(aLineSaid).join(' ')} ${formats.length === 1 ? 'The file names' : 'The files name'} the sources behind every line.`);
   if (w.knowFirst.length) parts.push(`What you should know first.\n${w.knowFirst.map((l, i) => `${i + 1}. ${withItsSources(l.text, l.sources)}`).join('\n')}`);
   if (w.decisions.length) parts.push(`What needs a decision.\n${w.decisions.map((d, i) => `${i + 1}. ${sentence(d.text)}${d.when ? ` ${sentence(`This is needed ${lowerFirst(d.when)}`)}` : ''}${d.sources.length ? '' : ` ${UNVERIFIED}`}`).join('\n')}`);
   const before = beforeTheFinal(w);
   if (before.length) parts.push(`What your team should close before the final report.\n${before.map((g, i) => `${i + 1}. ${sentence(g.gap)} ${g.who ? sentence(`${g.who} can supply ${lowerFirst(g.recordsNeeded)}`) : sentence(`It needs ${lowerFirst(g.recordsNeeded)}`)}`).join('\n')}`);
-  const files = `The full report, with its tables, is in the Word file, and the ${w.register.length === 1 ? 'one outstanding action' : `${w.register.length} outstanding actions`}, the gaps and the evidence behind every figure are in the Excel file.`;
-  parts.push(a.emailedTo ? `${files} I have emailed both to ${a.emailedTo}.` : `${files} Ask me to email them to you.`);
+  parts.push(`${whatTheFilesHold(w, formats)} ${whereTheFilesWentSaid(formats, a.went, a.channel)}`);
   if (before.length) parts.push('If you want, I can set up check-ins to ask the people who can close these gaps for the updates. Tell me who should be asked, or say yes and I will start with the people named above.');
   parts.push('I have kept this report, so you can ask me for it again at any time.');
   return parts.join('\n\n');
@@ -99,36 +156,98 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
   return out;
 }
 
+/* ------------------------------------------------------------------ the slides */
+
+const ON_A_SLIDE = 5;
+const ROWS_ON_A_SLIDE = 8;
+
+/** The report as slides: the title, the summary, what to know first, the patterns, each section, the decisions, the gaps, the actions and the documents. */
+export function theReportAsSlides(w: TheWrittenReport, on: Date): ASlide[] {
+  const day = on.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const out: ASlide[] = [{ title: w.title, lines: [`Written by Groundwork on ${day} from ${w.sources.length === 1 ? 'one source' : `${w.sources.length} sources`}.`, 'A line with nothing behind it is marked unverified.'] }];
+  /* The short form the writer's schema holds for a slide (writing-the-report.ts, at most 90 characters), else the line itself. */
+  const said = (l: ALine) => { const t = sentence(l.slide || l.text); return l.sources.length ? t : `${t} (unverified)`; };
+  const over = (title: string, lines: string[]) => {
+    for (let i = 0; i < lines.length; i += ON_A_SLIDE) out.push({ title: i ? `${title}, continued` : title, lines: lines.slice(i, i + ON_A_SLIDE) });
+  };
+  const table = (title: string, t: { columns: string[]; rows: string[][] }, lines: string[] = []) => {
+    for (let i = 0; i < Math.max(1, t.rows.length); i += ROWS_ON_A_SLIDE) out.push({ title: i ? `${title}, continued` : title, lines: i ? [] : lines, table: { columns: t.columns, rows: t.rows.slice(i, i + ROWS_ON_A_SLIDE) } });
+  };
+  over('Summary', w.summary.map(said));
+  over('What to know first', w.knowFirst.map(said));
+  over('Patterns', w.patterns.map(said));
+  for (const s of w.sections) {
+    over(s.heading, s.blocks.filter((b) => b.line).map((b) => said(b.line!)));
+    /* A slide with a table says in a line what it rests on, so it is never a title with nothing written under it. */
+    for (const b of s.blocks.filter((x) => x.table)) {
+      const k = b.table!.sources.length;
+      table(b.table!.title || s.heading, b.table!, [k ? `This is from ${k === 1 ? 'one source' : `${k} sources`}, named on the last slide.` : 'Nothing in the sources backs this table, so treat it as unverified.']);
+    }
+  }
+  /* A decision and its day, and a gap and who can close it, are each two things: a table of two columns, never one long line (R82). */
+  const n = (k: number, one: string, many: string) => (k === 1 ? one : many.replace('#', String(k)));
+  if (w.decisions.length) table('What needs a decision', { columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), d.when]) }, [n(w.decisions.length, 'One thing needs a decision, with when it is needed.', '# things need a decision, with when each is needed.')]);
+  if (w.gaps.length) table('What the sources could not support', { columns: ['What is missing', 'Who can supply what is needed'], rows: w.gaps.map((g) => [sentence(g.gap), g.who ? sentence(`${g.who} can supply ${lowerFirst(g.recordsNeeded)}`) : sentence(`It needs ${lowerFirst(g.recordsNeeded)}`)]) }, [n(w.gaps.length, 'One thing could not be supported from the sources.', '# things could not be supported from the sources.')]);
+  if (w.register.length) table('Outstanding actions', { columns: ['Action', 'Owner', 'Due', 'Priority'], rows: w.register.map((r) => [r.action, r.owner, r.due, r.priority]) }, [n(w.register.length, 'One action is outstanding, with its owner and when it is due.', '# actions are outstanding, each with its owner and when it is due.')]);
+  over('The sources this report rests on', w.sources.map(nameOf));
+  return out;
+}
+
 /* ------------------------------------------------------------------ the Excel file */
 
-export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
-  const book = XLSX.utils.book_new();
-  const sheet = (name: string, rows: (string | number)[][], widths: number[]) => {
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    (ws as any)['!cols'] = widths.map((wch) => ({ wch }));
-    XLSX.utils.book_append_sheet(book, ws, name);
+/** A table of the report as a sheet: its figures as numbers, its totals and its difference as formulas over the rows they come from. */
+const aTableAsASheet = (t: ATable, heading: string): ASheet => {
+  const at = (c: string) => t.columns.indexOf(c);
+  const into = t.difference ? at(t.difference.heading) : -1;
+  return {
+    name: t.title || heading,
+    rows: [t.columns, ...t.rows],
+    widths: t.columns.map(() => 22),
+    totals: (t.totals ?? []).map(at).filter((i) => i >= 0),
+    difference: t.difference ? { of: at(t.difference.of), less: at(t.difference.less), into: into >= 0 ? into : null, heading: t.difference.heading } : null,
   };
-  sheet('Actions register', [
-    ['ID', 'Action', 'Area', 'Owner', 'Due', 'Priority', 'Amount', 'Evidence', 'Documents'],
-    ...w.register.map((r) => [r.id, r.action, r.area, r.owner, r.due, r.priority, r.amount, r.evidence, r.sources.map(nameOf).join('; ') || 'Unverified']),
-  ], [6, 60, 16, 28, 14, 10, 14, 40, 40]);
-  sheet('Gaps', [
-    ['Gap', 'What it limits', 'Records needed', 'Who should supply them', 'Before the final report', 'Documents'],
-    ...w.gaps.map((g) => [g.gap, g.limits, g.recordsNeeded, g.who, g.beforeFinal ? 'Yes' : 'No', g.sources.map(nameOf).join('; ')]),
-  ], [40, 40, 40, 28, 12, 40]);
-  sheet('Evidence index', [
-    ['Figure', 'Value', 'Where it is', 'How it was worked out', 'Document'],
-    ...w.evidence.map((e) => [e.figure, e.value, e.where, e.working, e.source]),
-  ], [40, 18, 30, 60, 40]);
-  sheet('Documents read', [['Document'], ...w.sources.map((s) => [nameOf(s)])], [70]);
-  return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+};
+
+/** The report's workbook, in the one register layout (aRegisterWorkbookOf): its amounts totalled and its actions counted by priority, by formula. */
+export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
+  return aRegisterWorkbookOf({
+    before: [
+      /* The cash book against the bank statement, from the Difference rows: each difference a formula over its own lines, and a check of nought. */
+      ...(w.reconciliations ?? []).flatMap(theReconciliationAsSheets),
+      ...w.sections.flatMap((s) => s.blocks.filter((b) => b.table).map((b) => aTableAsASheet(b.table!, s.heading))),
+    ],
+    register: {
+      name: 'Actions register', widths: [6, 60, 16, 28, 14, 10, 14, 40, 40], amount: 6, countBy: 5,
+      head: ['ID', 'Action', 'Area', 'Owner', 'Due', 'Priority', 'Amount', 'Evidence', 'Documents'],
+      rows: w.register.map((r) => [r.id, r.action, r.area, r.owner, r.due, r.priority, r.amount, r.evidence, r.sources.map(nameOf).join('; ') || 'Unverified']),
+    },
+    after: [
+      {
+        name: 'Gaps', widths: [40, 40, 40, 28, 12, 40],
+        rows: [['Gap', 'What it limits', 'Records needed', 'Who should supply them', 'Before the final report', 'Documents'], ...w.gaps.map((g) => [g.gap, g.limits, g.recordsNeeded, g.who, g.beforeFinal ? 'Yes' : 'No', g.sources.map(nameOf).join('; ')])],
+      },
+      { name: 'Evidence index', widths: [40, 18, 30, 60, 40], rows: [['Figure', 'Value', 'Where it is', 'How it was worked out', 'Document'], ...w.evidence.map((e) => [e.figure, e.value, e.where, e.working, e.source])] },
+      { name: 'Documents read', widths: [70], rows: [['Document'], ...w.sources.map((s) => [nameOf(s)])] },
+    ],
+  });
 }
 
 const fileSafe = (s: string) => String(s ?? 'Report').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Report';
 
-export async function theReportFiles(w: TheWrittenReport, on: Date): Promise<AnAttachment[]> {
-  return [
-    { filename: `${fileSafe(w.title)}.docx`, contentType: DOCX, content: await docxOf(theReportAsBlocks(w, on), w.title) },
-    { filename: `${fileSafe(w.title)} - actions register and evidence.xlsx`, contentType: XLSX_TYPE, content: theRegisterAsAWorkbook(w) },
-  ];
+/** What a report is made as when they named no kind of file: the Word file to read, and the Excel file to work from. */
+export const THE_USUAL_FILES: AFormat[] = ['docx', 'xlsx'];
+
+/** The report as each kind of file they asked for, each made by the one builder for its kind. */
+export async function theReportFiles(w: TheWrittenReport, on: Date, formats: AFormat[] = THE_USUAL_FILES): Promise<AnAttachment[]> {
+  const name = fileSafe(w.title);
+  const asked = formats.length ? formats : THE_USUAL_FILES;
+  const make: Record<AFormat, () => Promise<Buffer> | Buffer> = {
+    docx: () => docxOf(theReportAsBlocks(w, on), w.title),
+    pdf: () => pdfOf(theReportAsBlocks(w, on), w.title),
+    pptx: () => pptxOf(theReportAsSlides(w, on)),
+    xlsx: () => theRegisterAsAWorkbook(w),
+  };
+  /* The Excel file beside a written report is its register; asked for on its own, it is the report. */
+  const filename = (f: AFormat) => (f === 'xlsx' && asked.length > 1 ? `${name} - actions register and evidence.xlsx` : `${name}.${f}`);
+  return Promise.all(asked.map(async (f) => ({ filename: filename(f), contentType: TYPE_OF[f], content: await make[f]() })));
 }

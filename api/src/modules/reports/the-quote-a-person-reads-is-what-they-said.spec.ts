@@ -71,6 +71,8 @@ function harness() {
     ground: {
       findUnique: jest.fn(async () => ({
         id: 'g-drift', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'DRIFT', label: 'The partnerships work',
+        /* Nadia's line is an aim, read into the team report only where everybody sees targets (Batch S, run 7). */
+        whoSeesTargets: 'EVERYBODY',
         brief: 'The partnerships work has been quiet since March.', peopleWorkTogether: true, participants: PARTICIPANTS,
       })),
       update: jest.fn(async () => ({})),

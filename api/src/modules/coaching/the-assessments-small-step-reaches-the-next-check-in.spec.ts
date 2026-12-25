@@ -54,23 +54,27 @@ function aService(o: { interventions: AnIntervention[]; judgementsOn?: boolean; 
 }
 
 describe('the assessments\' small step', () => {
-  it('is the coach\'s one step, and reaches the next check-in', async () => {
+  it('is the coach\'s one step, and reaches the next check-in, where it is said, with what prompted it, after they have answered first', async () => {
     const w = aService({ interventions: [aStep()] });
     await (w.service as any).observeForCoaching('ci3', 'p1', 3);
     expect(w.prisma.coachingState.upsert).toHaveBeenCalledTimes(1);
     expect(w.row()).toMatchObject({ currentStep: QUESTION, stepGivenAt: 3 });
     const block = await (w.service as any).coachingBlock('p1', 4);
+    expect(block).toContain('# One thing to try');
     expect(block).toContain(QUESTION);
+    expect(block).toContain('First ask them what is behind it, and let them answer fully.');
+    expect(block).toContain('Seen in 3 check-ins: check-in 1, "I will call Westgate".');
   });
 
-  it('stays behind the same switches: person judgements off writes nothing, coaching paused says nothing', async () => {
+  it('stays behind the judgements switch: person judgements off writes nothing; no coaching setting pauses it', async () => {
     const off = aService({ interventions: [aStep()], judgementsOn: false });
     await (off.service as any).observeForCoaching('ci3', 'p1', 3);
     expect(off.prisma.coachingState.upsert).not.toHaveBeenCalled();
+    /* Coaching is always on (Hafsah, 22 November 2026): a coaching_live row left in a database pauses nothing. */
     const paused = aService({ interventions: [aStep()], coachingLive: false });
     await (paused.service as any).observeForCoaching('ci3', 'p1', 3);
     expect(paused.row()?.currentStep).toBe(QUESTION);
-    expect(await (paused.service as any).coachingBlock('p1', 4)).toBe('');
+    expect(await (paused.service as any).coachingBlock('p1', 4)).toContain(QUESTION);
   });
 
   it('is never a step the lead decides, and never a step from another check-in', async () => {
@@ -83,8 +87,14 @@ describe('the assessments\' small step', () => {
   });
 
   it('the coach runs after the conversation\'s assessment, not beside it', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'conversation', 'conversation.service.ts'), 'utf8');
-    expect(src).toMatch(/assessed\s*\.then\(\(\) => this\.observeForCoaching\(/);
+    /* Changed for the Msingi Foods test month: after the assessment AND after the pattern library has read the check-in (the library listens
+       for the assessment, then says it has read it), so the coach never reads a pattern one period short. Driven end to end in
+       kito-a-month-of-weekly-check-ins.spec.ts. */
+    const read = (...p: string[]) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const src = read('conversation', 'conversation.service.ts');
+    expect(src).toMatch(/@OnEvent\(GroundworkEvents\.PATTERNS_READ\)\s*async coachOnceThePatternsAreRead\([\s\S]{0,400}this\.observeForCoaching\(/);
+    expect(src.match(/this\.observeForCoaching\(/g)).toHaveLength(1);
+    expect(read('patterns', 'patterns.listener.ts')).toMatch(/@OnEvent\(GroundworkEvents\.ASSESSMENT_READY\)\s*async onCheckInCompleted\([\s\S]*analyzeCheckIn[\s\S]*emit\(GroundworkEvents\.PATTERNS_READ/);
   });
 });
 

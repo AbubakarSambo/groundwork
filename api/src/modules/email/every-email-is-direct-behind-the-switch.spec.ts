@@ -131,7 +131,7 @@ describe('with the direct morning on, every email says what happened and nothing
 
   it('Joseph, the report is ready: the finding, and the link', () => {
     expect(m.repReport!.subject).toBe('Your report for "Sales team, Q4" is ready');
-    expect(m.repReport!.text).toBe(["The standard for what counts as a 'sold' unit is not being applied consistently.", 'Read the report →'].join('\n\n'));
+    expect(m.repReport!.text).toBe(["The standard for what counts as a 'sold' unit is not being applied consistently.", 'Read the report'].join('\n\n'));
   });
 
   /* Changed 4 November 2026 (Hafsah: one plain consent line stays where people first agree): the invitation says who sees what they say. */
@@ -143,7 +143,7 @@ describe('with the direct morning on, every email says what happened and nothing
       'You see your own report straight away. The person who runs it shares a team report when it is ready. Nobody else reads your conversation.',
       'When you join, you go straight in and can check in at once.',
       'Sales rep',
-      'Start my check-in →',
+      'Start my check-in',
       'You can also check in on WhatsApp. Send Hi to +44 7700 900123.',
       'Connect WhatsApp',
       'Would you rather I stopped reminding you? Stop the reminders.',
@@ -158,7 +158,7 @@ describe('with the direct morning on, every email says what happened and nothing
       'Roysambu Gym bought 3 units, and the value Kevin gave is KES 15,000. The next step is "Faith is working on getting approval".',
       'Savannah Cafe bought 6 units, and the value Kevin gave is KES 15,000 deposit. The next step is "pay the deposit tomorrow".',
       'Everyone has now checked in.',
-      'Read the check-in →',
+      'Read the check-in',
     ].join('\n\n'));
   });
 
@@ -198,7 +198,8 @@ describe('the round digest (to Kevin, session 1 of "Sales team, Q4")', () => {
   it('on: the link in a sentence, and one way to stop them, in the footer', () => {
     expect(digestBody(facts)).toBe([
       'Everyone has checked in for check-in 1 of Sales team, Q4.',
-      "5 people took part. One thing somebody is waiting for is still open, and the check-in's board shows who is waiting and for what.",
+      /* Changed 1 December 2026 (Halden round 3, group 11): the count is of the risks the risk writer keeps, not of the waits still open. */
+      "5 people took part. One risk needs acting on, and the check-in's board shows what it is and who should act.",
       "Read it on the check-in's board at http://localhost:5220/grounds/g",
     ].join('\n'));
   });

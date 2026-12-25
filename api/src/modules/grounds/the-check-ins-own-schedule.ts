@@ -24,12 +24,10 @@ import { THE_PRODUCTS_OWN_ZONE, isAZone } from '../../common/the-organisations-o
  *     running now, straight away, never a round already gone. So nobody loses a week, and nobody is handed
  *     two missed rounds in one week.
  *
- * THE ROUND DAYS. Round 0 is the day the check-in started (its start date, else the day it was made),
- * moved forward to a day the team works. Round 1 is one step of the rhythm later, moved forward to the
- * check-in's set day when it has one (the first such weekday for weekly and fortnightly, the set day of the
- * next month for monthly), and every round after is one more step. With no set day, the day comes from the
- * start itself, so a check-in that began on a Wednesday meets on Wednesdays. Each round day is moved forward
- * to a day the team works, as before.
+ * THE ROUND DAYS. Round 0 is the check-in's first set day on or after the day it started (its start date,
+ * else the day it was made), and every round after is one more step of the rhythm (roundDay). With no set
+ * day, the day comes from the start itself, so a check-in that began on a Wednesday meets on Wednesdays.
+ * Each round day is moved forward to a day the team works, as before.
  *
  * Sessions already made keep the day they were given; this rule only decides the day of the next one made.
  * Because the round of an old session is read from the day it opened, an old drifted day (07:32, or a week
@@ -51,13 +49,6 @@ export type TheSchedule = {
   workingDays?: number[] | null;
   /** The check-in's start date, else the day it was made. */
   startedAt: Date;
-  /**
-   * The lead chose "Now" in setup: the check-in has no start date of its own (`Ground.startsAt` is
-   * null). Then round 1 is the first set day at least half a cycle after the start (4 days for weekly,
-   * 7 for fortnightly, half the start's month for monthly), so the first session stays open until then
-   * and the team never gets two sessions a day apart. Daily is unchanged: the next day is a whole day on.
-   */
-  startsNow?: boolean;
   /** The organisation's own time zone. */
   zone?: string | null;
 };
@@ -90,54 +81,47 @@ export function theStartOfTheDayIn(zone: string, day: Day): Date {
   return new Date(guess);
 }
 
-/** Round k's day, before it is moved to a day the team works. */
+/**
+ * Round k's day, before it is moved to a day the team works.
+ *
+ * THE FIRST ROUND IS ON THE CHECK-IN'S OWN DAY (Msingi round 5, R5-1). Round 0 was the day the check-in started, whatever its set day, and
+ * round 1 the set day after it, with a "Now" rule keeping the gap at least half a cycle. So a weekly Friday check-in set up on Sunday 1
+ * November had a session from Sunday that closed on Friday morning, before anybody's Friday: Fatuma's first Friday answer went into
+ * session 2, she read "Yours is the last one" before her first Friday, and her board said she did one of two check-ins and missed Sunday
+ * 1 November. A Wednesday one counted all four people's first Wednesday answers as late, three days after "the day it opened".
+ *
+ * Now round 0 is the first set day on or after the start (the start itself where there is no set day), and every round after is one more
+ * step of the rhythm: one session per set day, the first on the first set day. Nobody is given a session before the team's first day, so
+ * no "Now" rule is needed to keep two sessions apart.
+ */
 function roundDay(s: TheSchedule, start: Day, k: number): Day {
-  if (k === 0) return start;
   const anchor = s.anchorDay;
+  const weekday = (d: Day) => new Date(d).getUTCDay();
   if (s.cadence === Cadence.MONTHLY) {
     const from = new Date(start);
     const y = from.getUTCFullYear();
-    const m = from.getUTCMonth() + k;
     const wanted = anchor != null && anchor >= 1 && anchor <= 31 ? anchor : from.getUTCDate();
     const on = (month: number) => Date.UTC(y, month, Math.min(wanted, new Date(Date.UTC(y, month + 1, 0)).getUTCDate()));
-    /* "Now" (Hafsah, 11 October 2026, changed the same evening from a full month to half): round 1 is
-       the first set day at least half a month after the start, half being half the days of the start's
-       own month, rounded down (15 for October). Set up on the 25th for "the 20th", it runs to 20
-       November (26 days); set up on the 11th, 20 October is only 9 days away, so it runs to 20 November. */
-    if (s.startsNow) {
-      const half = Math.floor(new Date(Date.UTC(y, from.getUTCMonth() + 1, 0)).getUTCDate() / 2) * DAY;
-      let j = 0;
-      while (on(from.getUTCMonth() + j) - start < half) j += 1;
-      return on(from.getUTCMonth() + j + k - 1);
-    }
-    /* Item 5: the set day still to come in the start's own month is round 1, so a start on the 11th
-       for "the 20th" lands on the 20th of that month rather than skipping to the next one. */
-    return on(from.getUTCMonth()) > start ? on(m - 1) : on(m);
+    /* The set day still to come in the start's own month is the first round (item 5): a start on the 11th for "the 20th" meets on the 20th. */
+    const firstMonth = on(from.getUTCMonth()) >= start ? from.getUTCMonth() : from.getUTCMonth() + 1;
+    return on(firstMonth + k);
   }
   if (s.cadence === Cadence.DAILY) return start + k * DAY;
-  /* TWICE OR MORE A WEEK (2 November 2026): round k is the k-th chosen weekday after the start, so "Monday and Thursday" from a
-     Sunday start meets Monday, Thursday, Monday, and so on. */
+  /* TWICE OR MORE A WEEK (2 November 2026): round 0 is the first chosen weekday on or after the start, and round k the k-th chosen weekday
+     after it, so "Monday and Thursday" from a Sunday start meets Monday, Thursday, Monday, and so on. */
   const chosen = theWeekdaysItMeets(s);
   if (chosen.length >= 2) {
     let d = start;
-    for (let i = 0; i < k; ) { d += DAY; if (chosen.includes(new Date(d).getUTCDay())) i += 1; }
+    while (!chosen.includes(weekday(d))) d += DAY;
+    for (let i = 0; i < k; ) { d += DAY; if (chosen.includes(weekday(d))) i += 1; }
     return d;
   }
-  /* Item 5 (the walk, Sunday 11 October, "every Monday"): weekly, round 1 is the first set day after
-     the start, Monday 12. It was the start plus a week, then the set day, Monday 19, so Monday 12 was
-     skipped. Fortnightly keeps a fortnight before its set day.
-     "Now" (Hafsah, 11 October 2026): the first session opens at once and stays open until the next set
-     day at least half a cycle away: 4 days for weekly (half a week is three and a half), 7 for
-     fortnightly. "Now" on Sunday 11 runs until Monday 19, never Monday 12; on Thursday 15 it runs until
-     Monday 19 (4 days); on Saturday 17 until Monday 26. With no set day it stays a whole step. */
+  /* Weekly and fortnightly: the set day on or after the start, "every Monday" from Sunday 11 October meeting Monday 12, then a step at a
+     time. With no set day, the start's own weekday. */
   const step = s.cadence === Cadence.FORTNIGHTLY ? 14 : 7;
-  const anchored = anchor != null && anchor >= 0 && anchor <= 6;
-  const firstGap = !anchored ? step : s.startsNow ? (s.cadence === Cadence.FORTNIGHTLY ? 7 : 4) : s.cadence === Cadence.WEEKLY ? 1 : step;
-  let first = start + firstGap * DAY;
-  if (anchor != null && anchor >= 0 && anchor <= 6) {
-    while (new Date(first).getUTCDay() !== anchor) first += DAY;
-  }
-  return first + (k - 1) * step * DAY;
+  let first = start;
+  if (anchor != null && anchor >= 0 && anchor <= 6) while (weekday(first) !== anchor) first += DAY;
+  return first + k * step * DAY;
 }
 
 /** The weekdays a weekly check-in meets on when it meets on more than one, sorted; empty otherwise. */
@@ -260,16 +244,32 @@ function theHourItOpens(_s: Pick<TheSchedule, 'cadence'>, zone: string, day: Day
 
 /** The day the round after the one a session opened in begins, or null when the schedule has none. */
 function theRoundAfter(s: TheSchedule, zone: string, lastOpenedAt: Date): Day | null {
+  return theRoundOnADay(s, zone, theDay(zone, lastOpenedAt)).nextDay;
+}
+
+/**
+ * WHICH ROUND A DAY FALLS IN, the one walk of the round days (Halden round 3, group 4): its number from 0, and the day the next round begins
+ * (null when the schedule has none). A day before the first round day is in the first round. Rounds moved onto the same working day count
+ * once, as `howManyRoundsUpTo` counts them, so round k here is the k+1th of the rounds setup listed.
+ */
+function theRoundOnADay(s: TheSchedule, zone: string, day: Day): { index: number; nextDay: Day | null } {
   const start = onADayTheyWork(theDay(zone, s.startedAt), s.workingDays, zone);
-  const opened = theDay(zone, lastOpenedAt);
-  /* The round the last session belonged to, and the round after it. */
-  let roundOfLast: Day = start;
+  let last: Day = -Infinity;
+  let index = -1;
   for (let k = 0; k < 5000; k += 1) {
     const d = onADayTheyWork(roundDay(s, start, k), s.workingDays, zone);
-    if (d <= opened) roundOfLast = d;
-    else if (d > roundOfLast) return d;
+    if (d <= last) continue;
+    last = d;
+    if (index >= 0 && d > day) return { index, nextDay: d };
+    index += 1;
   }
-  return null;
+  return { index: Math.max(0, index), nextDay: null };
+}
+
+/** The round a moment falls in, by the day it is in the organisation's zone: its number from 0 (grounds/the-session-for-a-day.ts reads this). */
+export function theRoundOn(s: TheSchedule, at: Date): number {
+  const zone = isAZone(s.zone) ? s.zone : THE_PRODUCTS_OWN_ZONE;
+  return theRoundOnADay(s, zone, theDay(zone, at)).index;
 }
 
 /**
@@ -281,4 +281,15 @@ export function whenTheRoundCloses(s: TheSchedule, openedAt: Date): Date | null 
   const zone = isAZone(s.zone) ? s.zone : THE_PRODUCTS_OWN_ZONE;
   const after = theRoundAfter(s, zone, openedAt);
   return after == null ? null : theHourItOpens(s, zone, after);
+}
+
+/**
+ * WHEN THE FIRST ROUND OPENS: its day (the first set day on or after the start, on a day the team works) at the hour a check-in opens, in
+ * the organisation's zone. A person's first session opens then, so its own day is the team's first day, and every reader of when a session
+ * opened (on time, missed, reminders, which round it is) reads that day (Msingi round 5, R5-1).
+ */
+export function whenTheFirstRoundOpens(s: TheSchedule): Date {
+  const zone = isAZone(s.zone) ? s.zone : THE_PRODUCTS_OWN_ZONE;
+  const start = onADayTheyWork(theDay(zone, s.startedAt), s.workingDays, zone);
+  return theHourItOpens(s, zone, onADayTheyWork(roundDay(s, start, 0), s.workingDays, zone));
 }

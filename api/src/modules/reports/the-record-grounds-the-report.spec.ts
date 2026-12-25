@@ -60,7 +60,7 @@ const objective = (over: any = {}) => ({
 
 describe('what the model is given', () => {
   it('the promise, the date, and what the record shows about it', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('"Three proposals out"');
     expect(out).toContain('Due 2020-10-30');
     expect(out).toContain('they said "end of October"');
@@ -71,7 +71,7 @@ describe('what the model is given', () => {
     const out = await svc({
       objectives: [objective()],
       blockers: [{ fromParticipantId: 'ed', onParticipantId: 'ceo', onLabel: null, what: 'pricing approval', escalatedAt: null }],
-    }).whatTheRecordShows('g1', labels);
+    }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('pricing approval');
     expect(out).toContain('not theirs to clear alone');
     /* And the execution reading is gone, because something is in the way. */
@@ -87,7 +87,7 @@ describe('what the model is given', () => {
     const out = await svc({
       objectives: [objective()],
       saidWhy: [{ participantId: 'ed', saidWhy: 'SKILL' }],
-    }).whatTheRecordShows('g1', labels);
+    }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(recorded(out)).toContain('said themselves that they do not know how');
     expect(recorded(out)).toContain('not something to ask them to try harder at');
     /*
@@ -104,19 +104,41 @@ describe('what the model is given', () => {
     const out = await svc({
       objectives: [objective()],
       saidWhy: [{ participantId: 'ceo', saidWhy: 'CONFIDENCE' }],
-    }).whatTheRecordShows('g1', labels);
+    }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(recorded(out)).toContain('no blocker has been recorded');
     expect(recorded(out)).not.toContain('putting it off');
   });
 
   it('labels, never names, so this cannot be the one place a name reaches a stored report', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('the engagement director');
     expect(out).not.toContain('ed:');
   });
 
+  /* Batch S (20 November 2026, run 7): this block goes into the report everybody in the check-in reads, so where each person sees only
+     their own target, no person's aim is given to the writer at all. */
+  it('no person\'s aim when each person sees only their own target', async () => {
+    for (const who of ['OWN', null, undefined]) {
+      expect(await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, who)).toBe('');
+    }
+  });
+
   it('and nothing at all when there is nothing on the record', async () => {
-    expect(await svc().whatTheRecordShows('g1', labels)).toBe('');
+    expect(await svc().whatTheRecordShows('g1', labels, 'EVERYBODY')).toBe('');
+  });
+});
+
+describe('a wait that still stands, against a word that the thing is done (Msingi rounds 5 to 7, R5-14 and U9)', () => {
+  /* Lerato said the Kisumu count was done and loaded; Imani was still waiting on her for the count file, and the report said nobody sees
+     anything differently. The wait reaches the writer with the day it was raised and that it still stands, and the writer is told that a
+     word from the person it waits on that the thing is done is a difference, in any week. */
+  const kisumu = new Map([['imani', 'Participant D'], ['lerato', 'Participant B']]);
+  it('says when the wait was raised and that it still stands, and what a word that it is done against it is', async () => {
+    const out = await svc({ blockers: [{ fromParticipantId: 'imani', onParticipantId: 'lerato', what: 'the Kisumu count file', createdAt: new Date('2026-11-11T09:00:00Z') }] })
+      .whatTheRecordShows('g1', kisumu, 'EVERYBODY');
+    expect(recorded(out)).toContain('Raised on 2026-11-11, and still waiting now.');
+    expect(out).toContain('A WAIT THAT STILL STANDS IS TRUE NOW.');
+    expect(out).toContain('that is a divergence, whichever was said first');
   });
 });
 
@@ -125,7 +147,7 @@ describe('how far the technical records reach', () => {
     const out = await svc({
       objectives: [objective()],
       technical: [{ kind: 'MERGE' }, { kind: 'DEPLOY' }],
-    } as any).whatTheRecordShows('g1', labels);
+    } as any).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(recorded(out)).toContain('HOW FAR THE TECHNICAL RECORDS REACH');
     expect(recorded(out)).toContain('deployed');
     /* The sentence that stops deployment quietly becoming the meaning of done. */
@@ -133,12 +155,12 @@ describe('how far the technical records reach', () => {
   });
 
   it('says nothing at all when no technical record exists', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).not.toContain('HOW FAR THE TECHNICAL RECORDS REACH');
   });
 
   it('tells the model the three shipping rules', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     const flat = out.replace(/\s+/g, ' ');
     expect(flat).toContain('A merge is not a deployment');
     expect(flat).toContain('most work is unrecorded');
@@ -150,25 +172,25 @@ describe('numbers from their own systems', () => {
   const metric = { key: 'crash_rate', says: 'sessions that ended in a crash', value: 8, unit: 'percent', asOf: new Date('2026-08-20T00:00:00Z'), sourceSystem: 'sentry' }
 
   it('states them with what they count, dated and attributed', async () => {
-    const out = await svc({ objectives: [objective()], metrics: [metric] } as any).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()], metrics: [metric] } as any).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(recorded(out)).toContain('sessions that ended in a crash: 8 percent');
     expect(recorded(out)).toContain('from sentry');
   });
 
   it('and never without the sentences that keep them evidence rather than an ambush', async () => {
-    const out = await svc({ objectives: [objective()], metrics: [metric] } as any).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()], metrics: [metric] } as any).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(recorded(out)).toContain('nobody here has checked them');
     expect(recorded(out)).toContain('is not proof they were wrong');
     expect(recorded(out)).toContain('Nothing here says whether a number is good');
   });
 
   it('says nothing at all when there are no numbers', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).not.toContain('NUMBERS FROM THEIR OWN SYSTEMS');
   });
 
   it('tells the model what a number cannot settle', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     const flat = out.replace(/\s+/g, ' ');
     expect(flat).toContain('cannot tell you that somebody was wrong');
     expect(flat).toContain('never rank or score anybody using one');
@@ -177,7 +199,7 @@ describe('numbers from their own systems', () => {
 
 describe('what the model is forbidden', () => {
   it('inventing a seventh explanation', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('Do not invent a different explanation');
     expect(out).toContain('only six');
   });
@@ -188,18 +210,18 @@ describe('what the model is forbidden', () => {
      * It went in with them: the prompt said "the only four" for a while after there were six, which
      * is the kind of drift that has a model quietly discarding a real explanation it was handed.
      */
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('only ever there because THEY said so');
     expect(out.replace(/\s+/g, ' ')).toContain('Their actual sentence is deliberately NOT given to you');
   });
 
   it('turning a blocker into a complaint about the person it names', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('A blocker is a reason, not an excuse');
   });
 
   it('saying anybody failed', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('Never write that somebody failed');
   });
 });
@@ -212,7 +234,7 @@ describe('where a system and a person disagree', () => {
 
   it('both sides are stated and neither settles the other', async () => {
     const out = await svc({ objectives: [objective()], theirAccounts: [theirAccount] } as any)
-      .whatTheRecordShows('g1', labels);
+      .whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('OWN ACCOUNT IS THE ONLY RECORD');
     expect(out).toContain('Called her from my own phone');
     expect(out).toContain('not in any connected system');
@@ -220,25 +242,25 @@ describe('where a system and a person disagree', () => {
 
   it('and a missing record is never called evidence that nothing happened', async () => {
     const out = await svc({ objectives: [objective()], theirAccounts: [theirAccount] } as any)
-      .whatTheRecordShows('g1', labels);
+      .whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('a missing record is not evidence it did not happen');
   });
 
   it('with nothing added when every account is corroborated', async () => {
-    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective()] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).not.toContain('OWN ACCOUNT IS THE ONLY RECORD');
   });
 });
 
 describe('the fair readings', () => {
   it('an expectation nobody showed them is never read as not doing it', async () => {
-    const out = await svc({ objectives: [objective({ seenBySubject: false })] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective({ seenBySubject: false })] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('not been shown to the person it is about');
     expect(out).not.toContain('no blocker has been recorded');
   });
 
   it('a promise with no date is said to be undateable, not late', async () => {
-    const out = await svc({ objectives: [objective({ dueDate: null, dueSaid: 'soon' })] }).whatTheRecordShows('g1', labels);
+    const out = await svc({ objectives: [objective({ dueDate: null, dueSaid: 'soon' })] }).whatTheRecordShows('g1', labels, 'EVERYBODY');
     expect(out).toContain('which is not a date');
     expect(out).toContain('cannot be late');
   });

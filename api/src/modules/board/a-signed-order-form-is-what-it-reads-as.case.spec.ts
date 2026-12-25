@@ -1,6 +1,6 @@
 import { boardAs, SALES_RUN, BISI, FEMI, type Setup } from './the-switchboards-sections-harness';
 import { theMarkForTheDeal, theDocumentsWords } from './a-deals-proof-is-about-that-deal';
-import { fileProofThatWasFiledOnNothing, fileTheProofOnItsItem, whatTheProofIs } from '../documents/proof-filed-on-its-item';
+import { fileProofThatWasFiledOnNothing, fileTheProofOnItsItem, whatItCountsAs } from '../documents/proof-filed-on-its-item';
 import { ConversationService } from '../conversation/conversation.service';
 
 /**
@@ -57,11 +57,12 @@ describe('her answer to "what does it confirm" is not the form\'s description', 
     const svc: any = Object.create(ConversationService.prototype);
     const created: any[] = [];
     svc.loadOwnedOpenCheckIn = async () => ({ id: 'c-1', groundId: 'g-1', participantId: 'p-femi' });
-    svc.theContextNotYetSaid = async () => null;
+    /* Changed in Halden round 3, group 8: the file's own reply is one reading (extract), read with the files sent with it, and nothing is carried. */
+    svc.theNumbersThatFoundTheirPerson = async () => null;
     svc.logger = { warn: () => undefined, log: () => undefined };
-    svc.anthropic = { respond: async () => 'This is an order form. It shows that Mama Njeri Duka in Kilimani ordered 20 Unga 2kg cartons. What does this confirm about what they have told you?' };
+    svc.anthropic = { extract: async () => ({ readBack: 'This is an order form. It shows that Mama Njeri Duka in Kilimani ordered 20 Unga 2kg cartons. What does this confirm about what they have told you?' }) };
     svc.prisma = {
-      groundDocument: { findFirst: async () => ({ ...THE_FORM, groundId: 'g-1', mimeType: 'image/png' }), update: jest.fn() },
+      groundDocument: { findFirst: async () => ({ ...THE_FORM, groundId: 'g-1', mimeType: 'image/png' }), findMany: async () => [], update: jest.fn() },
       itemEvidence: { findFirst: async () => ({ id: 'e-1' }) },
       conversationTurn: { create: async ({ data }: any) => { created.push(data); return data; } },
     };
@@ -92,9 +93,9 @@ describe('her answer to "what does it confirm" is not the form\'s description', 
     expect(await run(HER_ANSWER)).toBe('Mama Njeri Duka');
   });
 
-  it('an order form with the customer\'s signature on it reads as a signed order and counts as proof', () => {
-    expect(whatTheProofIs(`order.png ${ORDER_FORM}`, 'image/png')).toEqual({ readAs: 'A signed order', countsAsProof: true });
-    expect(whatTheProofIs('order.png MSINGI FOODS ORDER FORM Shop: Mama Njeri Duka Item: Unga 2kg cartons x 20', 'image/png').readAs).not.toBe('A signed order');
+  it('an order form with the customer\'s signature on it counts as a signed order, and so as proof', () => {
+    expect(whatItCountsAs(`order.png ${ORDER_FORM}`)).toBe('A signed order');
+    expect(whatItCountsAs('order.png MSINGI FOODS ORDER FORM Shop: Mama Njeri Duka Item: Unga 2kg cartons x 20')).not.toBe('A signed order');
   });
 
   it('added two minutes before her deals were on record, the form is kept as a signed order on nothing, then filed on Mama Njeri Duka', async () => {
@@ -112,7 +113,7 @@ describe('her answer to "what does it confirm" is not the form\'s description', 
       groundDocument: { findUnique: async () => ({ fileName: 'order.png', uploaderNote: HER_ANSWER, content: ORDER_FORM }) },
     };
     await fileTheProofOnItsItem(prisma, READS_MAMA_NJERI, { id: 'doc-order', groundId: 'g-1', participantId: 'p-femi', fileName: 'order.png', mimeType: 'image/png', uploaderNote: HER_ANSWER, content: ORDER_FORM });
-    expect(evidence[0]).toMatchObject({ readAs: 'A signed order', countsAsProof: true, workItemId: null });
+    expect(evidence[0]).toMatchObject({ countsAs: 'A signed order', countsAsProof: true, workItemId: null });
     items = RUN.items ?? [];
     expect(await fileProofThatWasFiledOnNothing(prisma, READS_MAMA_NJERI, 'g-1')).toBe(1);
     expect(evidence[0]).toMatchObject({ workItemId: 'w-njeri', itemName: 'Mama Njeri Duka' });

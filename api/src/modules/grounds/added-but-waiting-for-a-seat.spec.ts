@@ -90,7 +90,7 @@ describe('the service adds them rather than refusing', () => {
    */
   it('and does not claim they were invited or notified', () => {
     expect(SRC).toMatch(/invitedAt: theMailWaits \|\| heldForApproval \|\| !waitingForASeat\.room \? null : new Date\(\)/);
-    expect(SRC).toMatch(/notifiedAt: theMailWaits \|\| heldForApproval \|\| !waitingForASeat\.room \? null : new Date\(\)/);
+    expect(SRC).toMatch(/notifiedAt: theMailWaits \|\| heldForApproval \|\| !waitingForASeat\.room \|\| emailFailed \? null : new Date\(\)/);
   });
 
   it('and hands the lead the sentence rather than an error', () => {

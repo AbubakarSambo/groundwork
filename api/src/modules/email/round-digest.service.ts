@@ -3,9 +3,13 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { randomBytes } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
-import { EmailService } from './email.service';
+import { EmailService, theDigestsHtml } from './email.service';
 import { GroundworkEvents, RoundCompletedEvent } from '../../common';
 import { mayNotSend, digestSubject, digestBody, DigestFacts } from './nothing-lands-at-3am';
+import { theRisksOn, theRisksThisReaderMayRead, aDayInWords, theDayIn, whenTheRisksBeingWrittenAreDone, type ARiskOnRecord } from '../board/the-risk-writer';
+import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { theCheckInsWallFor } from '../board/who-may-read-a-record';
+import { howManyHaveAnswered } from '../reports/how-many-have-answered';
 
 /** Said to an unknown unsubscribe token, in place of an error. */
 export const NOT_A_LINK_WE_KNOW = 'That link is not one I recognise, which usually means these emails have already stopped. If any still arrive, reply to one and I will stop them by hand.';
@@ -29,7 +33,51 @@ export class RoundDigestService {
     private readonly prisma: PrismaService,
     private readonly email: EmailService,
     private readonly config: ConfigService,
-  ) {}
+  ) {
+    /* A digest held for quiet hours says the risks as they stand when it goes, from the store the morning reads (R7-7). */
+    this.email.writesAgainWhenItGoes?.('sendRoundDigest', async (context) => {
+      const from = context?.writtenFrom as { facts?: Omit<DigestFacts, 'needsAttention'> } | undefined;
+      if (!context?.groundId || !context.participantId || !from?.facts) return null;
+      const facts = await this.theDigestFor(context.groundId, context.participantId, from.facts);
+      return facts ? { subject: digestSubject(facts), html: theDigestsHtml(digestBody(facts)) } : null;
+    });
+  }
+
+  /**
+   * ONE PERSON'S DIGEST, READ FROM THE RISK STORE NOW: the risks this reader may read, counted, and the first day one must be acted on. The
+   * one way it is written, when the check-in completes and again when a held copy goes. Null where they are no longer in the check-in.
+   */
+  private async theDigestFor(groundId: string, participantId: string, base: Omit<DigestFacts, 'needsAttention'>): Promise<DigestFacts | null> {
+    const ground = await this.prisma.ground.findUnique({
+      where: { id: groundId },
+      select: { organizationId: true, initiatorId: true, scenario: true, peersVisibleToEachOther: true, participants: { where: { leftAt: null }, select: { id: true, userId: true, partyType: true, managingOnly: true, createdAt: true } } },
+    });
+    const p = (ground?.participants ?? []).find((x) => x.id === participantId);
+    if (!ground || !p) return null;
+    const reader = { runsIt: !!p.userId && p.userId === ground.initiatorId, participantId: p.id };
+    const risks = await theRisksOn(this.prisma, groundId).catch(() => [] as ARiskOnRecord[]);
+    const theirs = theRisksThisReaderMayRead(risks, reader, theCheckInsWallFor(ground as any, { participantId: reader.participantId, isLead: reader.runsIt }));
+    /*
+     * Who was asked and how many gave an account, from the one count the report-ready mail and every page read (Msingi round 8, R7-7):
+     * Kito read "Everyone has checked in ... 2 people took part" where two of the four asked had, from the event's own count.
+     */
+    const count = await howManyHaveAnswered(this.prisma, groundId, base.sessionNumber).catch(() => null);
+    const gave = (count?.answeredIds ?? []).filter((id) => !(count?.declinedIds ?? []).includes(id));
+    return {
+      ...base,
+      ...(count ? { participantCount: count.expected, accountsGiven: gave.length } : {}),
+      onlyTheirOwn: !reader.runsIt,
+      needsAttention: theirs.length, firstActBy: theirs.length ? aDayInWords(theirs[0].risk.actBy) : null,
+      ...(theirs.length ? { firstActByIs: await this.whereTheDayStands(theirs[0].risk.actBy, (ground as any).organizationId ?? null) } : {}),
+    };
+  }
+
+  /** A latest useful day against today in the organisation's zone, as the morning and the board read it. */
+  private async whereTheDayStands(actBy: string, organizationId: string | null): Promise<'past' | 'today' | 'ahead'> {
+    const zone = (organizationId ? await theOrganisationsZone(this.prisma, organizationId).catch(() => null) : null) ?? THE_PRODUCTS_OWN_ZONE;
+    const today = theDayIn(new Date(), zone);
+    return actBy < today ? 'past' : actBy === today ? 'today' : 'ahead';
+  }
 
   private appUrl(): string {
     return this.config.get<string>('resend.frontendUrl') ?? 'http://localhost:5173';
@@ -63,28 +111,28 @@ export class RoundDigestService {
       const ground = await this.prisma.ground.findUnique({
         where: { id: e.groundId },
         select: {
-          organizationId: true, label: true,
+          organizationId: true, label: true, initiatorId: true, scenario: true, peersVisibleToEachOther: true,
           /* Not somebody who has left, nor somebody held for a seat: nothing is sent to them (run 7). */
-          participants: { where: { leftAt: null, awaitingSeat: false }, select: { email: true } },
+          participants: { where: { leftAt: null, awaitingSeat: false }, select: { id: true, userId: true, email: true, partyType: true, managingOnly: true, createdAt: true } },
         },
       });
       if (!ground) return;
+      /* The risks as the write the round's last words started leaves them, so this mail and the lead's letter read one write (R8-9). */
+      await whenTheRisksBeingWrittenAreDone(e.groundId);
 
-      const needsAttention = await this.prisma.groundDependency.count({
-        where: { groundId: e.groundId, status: { in: ['BLOCKING', 'WAITING'] } },
-      });
-
-      const facts: DigestFacts = {
+      const base: Omit<DigestFacts, 'needsAttention'> = {
         groundLabel: ground.label,
         sessionNumber: e.sessionNumber,
         participantCount: e.waitedOn ?? e.participantCount,
         accountsGiven: e.accountsGiven,
-        needsAttention,
         permalink: `${this.appUrl().replace(/\/$/, '')}/grounds/${e.groundId}`,
       };
 
       for (const p of ground.participants) {
         if (!p.email) continue;
+        /* The risks on the check-in, from the risk writer's one store (Halden round 3, group 11). Each reader is counted only what they may read. */
+        const facts = await this.theDigestFor(e.groundId, p.id, base);
+        if (!facts) continue;
         /*
          * Matched to a Person so preferences and timezone can be found. Somebody unmatchable gets no
          * mail rather than a mail with defaults: sending to an address we cannot tie to a preference
@@ -111,6 +159,7 @@ export class RoundDigestService {
           p.email,
           digestSubject(facts),
           digestBody(facts),
+          { kind: 'OTHER', groundId: e.groundId, participantId: p.id, writtenFrom: { facts: base } },
         );
       }
     } catch (err: any) {

@@ -202,6 +202,12 @@ export const THE_TELLING_PROMPT = [
   '  1. One sentence on the situation this check-in sits in, in plain words, without naming or listing other people or their affairs.',
   '  2. One sentence on what the check-in is for, as its purpose, not as the lead\'s wish ("This check-in is for seeing how the loan is working for your business, not only whether you are paying" - never "the lead wants to know").',
   /*
+   * THE PURPOSE THE LEAD GAVE, NOT A STOCK ONE (Msingi round 8, R8-13, mail 6). Baraka set up the depots' spend so "the month's spend and
+   * what is left of the budget are in one place", and Fatuma was told "This check-in is for seeing how that weekly sheet is working for
+   * you", the loan example's shape put on a check-in about her numbers. It asked her for her view of a sheet nobody asked about.
+   */
+  '     Take that purpose from what the person who set it up said it is aiming at, and say what the person is asked to bring to it. Say it is for seeing how something "is working for you" only when the check-in is about how the person finds it. A check-in for their numbers or their progress says so: "Each Monday you say which shops you visited and what they ordered, so the month\'s sales are in one place."',
+  /*
    * WHAT THE PERSON ANSWERING ACTUALLY GETS OUT OF IT.
    *
    * Hafsah, 23 September 2026: "why are you saying build a record?" A record is what the product

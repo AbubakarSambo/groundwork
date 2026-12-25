@@ -10,7 +10,7 @@ import { theAssistantsAddress, whichOrganisationWasWrittenTo } from '../email/th
 
 type Row = Record<string, any>;
 
-function world(opts: { persons?: Row[]; users?: Row[]; open?: Record<string, any[]>; noClient?: boolean; account?: string | null; heard?: (name: string) => any } = {}) {
+function world(opts: { persons?: Row[]; users?: Row[]; participants?: Row[]; open?: Record<string, any[]>; noClient?: boolean; account?: string | null; heard?: (name: string) => any; period?: Record<string, any>; reading?: { is: string; checkInId?: string | null } } = {}) {
   const forwards: Row[] = [];
   const persons = opts.persons ?? [
     { id: 'p-amina', organizationId: 'org-1', email: 'amina@example.com', givenName: 'Amina', active: true, linkedUserId: 'u-amina' },
@@ -26,7 +26,13 @@ function world(opts: { persons?: Row[]; users?: Row[]; open?: Record<string, any
   const prisma: any = {
     organization: { findUnique: async ({ where }: any) => ({ 'acme': { id: 'org-1', name: 'Acme Holdings', slug: 'acme' }, 'zeta': { id: 'org-2', name: 'Zeta', slug: 'zeta' } } as any)[where.slug] ?? null },
     person: { findMany: async ({ where }: any) => persons.filter((p) => matches(p, where)), findFirst: async ({ where }: any) => persons.find((p) => matches(p, where)) ?? null },
-    user: { findMany: async ({ where }: any) => users.filter((u) => matches(u, where)), findFirst: async ({ where }: any) => users.find((u) => matches(u, where)) ?? null },
+    /* A sign-in a roster entry links to is live unless the test says otherwise (people/who-this-is.ts reads that it was not turned off). */
+    user: { findMany: async ({ where }: any) => users.filter((u) => matches(u, where)), findFirst: async ({ where }: any) => users.find((u) => matches(u, where)) ?? (where.id && !users.length ? { id: where.id } : null) },
+    /* The check-ins an address is on (people/who-this-is.ts): none unless the test puts somebody on one. */
+    groundParticipant: {
+      findMany: async ({ where }: any) => (opts.participants ?? []).filter((p) => where.OR.some((o: any) => (o.userId && o.userId === p.userId) || (o.email && String(o.email.equals).toLowerCase() === p.email))),
+      findFirst: async ({ where }: any) => (opts.participants ?? []).find((p) => String(where.email?.equals).toLowerCase() === p.email) ?? null,
+    },
     checkIn: { findUnique: async ({ where }: any) => ({ groundId: `g-${where.id}` }) },
     inboundForward: {
       findUnique: async ({ where }: any) => forwards.find((r) => r.providerId === where.providerId) ?? null,
@@ -41,7 +47,12 @@ function world(opts: { persons?: Row[]; users?: Row[]; open?: Record<string, any
   const documents: any = { upload: jest.fn(async (groundId: string, userId: string, file: any, _c: boolean, _n: any, o: any) => { uploads.push({ groundId, userId, name: file.originalname, mime: file.mimetype, text: file.buffer.toString('utf8'), opts: o }); return { id: `d${uploads.length}` }; }) };
   const conversation: any = { documentReceived: jest.fn(async () => ({ reply: 'The report says the Kilele proof was sent on Monday. Does that match what you told me?' })) };
   /* The one function WhatsApp and mail share for a roster entry with no sign-in yet: by default there is none. */
-  const whatsapp: any = { openCheckInsFor: jest.fn(async (_org: string, userId: string) => open[userId] ?? []), theirCheckInAccount: jest.fn(async () => opts.account ?? null) };
+  /* The one reading of their words (assistant/who-a-message-is-for.ts), which the WhatsApp door owns and mail shares: an answer unless a test says otherwise. */
+  const whatsapp: any = {
+    openCheckInsFor: jest.fn(async (_org: string, userId: string) => open[userId] ?? []), acceptTheInvitationsWaiting: jest.fn(async () => opts.account ?? null), theirSessionsNow: jest.fn(async (_org: string, userId: string) => (opts.period?.[userId] ? [opts.period[userId]] : [])),
+    whatAMessageIs: jest.fn(async () => ({ is: opts.reading?.is ?? 'answer', checkInId: opts.reading?.checkInId ?? null, stops: false })),
+    theCheckInsTheyRun: jest.fn(async () => []),
+  };
   const voiceNotes: Row[] = [];
   (prisma as any).voiceNote = { create: async ({ data }: any) => { voiceNotes.push(data); return data; } };
   const transcriber: any = { transcribe: jest.fn(async (a: any) => (opts.heard ? opts.heard(a.fileName) : { ok: true, text: 'The Kilele proof went out on Monday morning.', unclear: [] })) };
@@ -133,42 +144,28 @@ describe('mail from a known person goes to their own check-in', () => {
   });
 });
 
-describe('mail from nobody we can match stores nothing and is answered once, kindly', () => {
-  it('a stranger leaves no words behind, gets one reply, and a second try gets no second', async () => {
-    const w = world();
-    const stranger = mail({}, { from: 'someone@else.example', email_id: 'em-9', text: 'Please run payroll.' });
-    expect(await w.service.handle(stranger)).toBe('not matched');
-    expect(w.uploads).toHaveLength(0);
-    expect(w.forwards).toHaveLength(1);
-    expect(w.forwards[0]).toMatchObject({ status: 'NOT_MATCHED' });
-    expect(w.forwards[0].personId).toBeUndefined();
-    expect(w.forwards[0].body).toBeUndefined();
-    expect(w.forwards[0].subject).toBeUndefined();
-    expect(w.sent[0].text).toBe([
-      'Hello,',
-      '',
-      'Thank you for writing. I could not tell which person at Acme Holdings this address belongs to, so I have not kept anything you sent, and I have not used it.',
-      'Please write to me again from the email address your organisation has for you. If you are not sure which address that is, ask the person who set up Groundwork for your team.',
-    ].join('\n'));
-    expect(await w.service.handle({ ...stranger, data: { ...stranger.data, email_id: 'em-10' } })).toBe('not matched');
-    expect(w.sent).toHaveLength(1);
-  });
-
-  it('an address on the roster twice is not guessed at', async () => {
+/* Changed 1 December 2026 (round 3, group 3, D1): mail from an address nobody added is kept for the lead and never refused. What the lead and
+   the sender read is in mail-from-an-address-nobody-added-is-kept-for-the-lead.spec.ts; these keep what this file proved about who it is NOT. */
+describe('mail from an address nobody can be sure of is never read as somebody on the roster', () => {
+  it('an address on the roster twice is not guessed at: it is nobody\'s, and nothing goes into either person\'s check-in', async () => {
     const w = world({ persons: [
       { id: 'p1', organizationId: 'org-1', email: 'amina@example.com', givenName: 'Amina', active: true, linkedUserId: 'u1' },
       { id: 'p2', organizationId: 'org-1', email: 'AMINA@example.com', givenName: 'Amina', active: true, linkedUserId: 'u2' },
     ] });
-    expect(await w.service.handle(mail())).toBe('not matched');
+    expect(await w.service.handle(mail())).toBe('kept for the lead');
     expect(w.uploads).toHaveLength(0);
+    expect(w.forwards[0].personId).toBeUndefined();
+    expect(w.sent.map((x) => x.text).join('\n')).not.toMatch(/Amina/);
   });
 
   it('an address that belongs to another organisation is nobody here', async () => {
     const w = world();
     expect(await w.service.handle(mail({}, { from: 'amina@example.com', to: ['assistant+acme@myground.work'] }))).toBe('kept');
     const w2 = world({ persons: [{ id: 'p-z', organizationId: 'org-2', email: 'zed@example.com', givenName: 'Zed', active: true, linkedUserId: 'u-z' }] });
-    expect(await w2.service.handle(mail({}, { from: 'zed@example.com' }))).toBe('not matched');
+    expect(await w2.service.handle(mail({}, { from: 'zed@example.com' }))).toBe('kept for the lead');
     expect(w2.uploads).toHaveLength(0);
+    expect(w2.forwards[0]).toMatchObject({ organizationId: 'org-1', status: 'KEPT_FOR_THE_LEAD' });
+    expect(w2.sent.map((x) => x.text).join('\n')).not.toMatch(/Zed/);
   });
 
   it('a bounce, an out-of-office or a no-reply sender is never answered', async () => {
@@ -194,12 +191,13 @@ describe('what one person forwards is never in another person\'s check-in', () =
 });
 
 describe('their own reply, with nothing attached', () => {
-  it('a new mail with a check-in open is a message to Ask, not an answer in the check-in', async () => {
-    const w = world();
+  /* Changed 30 November 2026 (Halden round 2, change A): the one reading decides, not whether the subject starts with "Re:". */
+  it('a question with a check-in open is a message to Ask, not an answer in the check-in, whatever the subject says', async () => {
+    const w = world({ reading: { is: 'request' } });
     const ask: any = { ask: jest.fn(async () => ({ blocks: [{ type: 'text', body: 'Three payments are overdue.' }], composedBy: 'model', lane: 'question' })) };
     (w.service as any).ask = ask;
     w.conversation.sendMessage = jest.fn();
-    expect(await w.service.handle(mail({}, { subject: 'Payments', text: 'Which payments are overdue?' }))).toBe('ask');
+    expect(await w.service.handle(mail({}, { subject: 'Re: Your check-in', text: 'Which payments are overdue?' }))).toBe('ask');
     expect(w.conversation.sendMessage).not.toHaveBeenCalled();
     expect(w.sent[0].text).toContain('Three payments are overdue.');
   });
@@ -209,19 +207,32 @@ describe('their own reply, with nothing attached', () => {
     w.conversation.open = jest.fn(async (id: string) => ({ checkInId: id }));
     w.conversation.sendMessage = jest.fn(async () => ({ reply: 'Thank you. When will the transporter confirm the count?' }));
     expect(await w.service.handle(mail({}, { subject: 'Re: Your check-in', text: 'We are recounting with the transporter.\n\nOn Mon, 23 Nov 2026, Groundwork wrote:\n> What is the plan?' }))).toBe('kept');
-    expect(w.conversation.sendMessage).toHaveBeenCalledWith('ci-amina', 'u-amina', 'We are recounting with the transporter.');
+    /* Changed (Msingi R6-7): it comes in by email, and says so, so a reply the clock sends later goes back by email. */
+    expect(w.conversation.sendMessage).toHaveBeenCalledWith('ci-amina', 'u-amina', 'We are recounting with the transporter.', { door: 'email' });
     expect(w.uploads).toHaveLength(0);
     expect(w.sent[0].text).toContain('When will the transporter confirm the count?');
   });
 });
 
 describe('with no check-in open', () => {
+  /* Halden quarter test, 27 November 2026: Musa's demurrage notice, sent the day after his check-in closed, was refused and lost. */
+  /* Changed 1 December 2026 (Halden round 3, group 4): it goes into their session for this period (grounds/the-session-for-a-day.ts), the
+     same one WhatsApp puts it in, not "their latest check-in". */
+  it('puts what they send in their session for this period, as WhatsApp does, instead of refusing it', async () => {
+    const w = world({ open: {}, period: { 'u-amina': { id: 'ci-last', label: 'IDEC import duty exemptions', status: 'COMPLETED', sessionNumber: 8 } } });
+    expect(await w.service.handle(mail())).toBe('kept');
+    expect(w.uploads.map((u) => u.groundId)).toEqual(['g-ci-last']);
+    expect(w.sent[0].text).not.toMatch(/no check-in open right now/);
+  });
   it('answers their own words through Ask, as WhatsApp does, and still keeps a forward as material', async () => {
     const w = world({ open: {} });
-    const assistant: any = { respondOnWhatsApp: jest.fn(async () => ({ blocks: [{ type: 'text', body: 'I can set that up. Shall I ask Eric each month?' }], composedBy: 'model', lane: 'setup' })) };
+    /* Changed 30 November 2026 (Halden round 2, change B): by email Ask takes the same road as WhatsApp, written for email, and the mail they replied to goes with it. */
+    const assistant: any = { respondByEmail: jest.fn(async () => ({ blocks: [{ type: 'text', body: 'I can set that up. Shall I ask Eric each month?' }], composedBy: 'model', lane: 'setup' })) };
     (w.service as any).assistant = assistant;
     expect(await w.service.handle(mail({}, { subject: 'Payments', text: 'Please get monthly payment updates from Eric.\n\nOn Mon, 9 Nov 2026, Assistant wrote:\n> earlier' }))).toBe('ask');
-    expect(assistant.respondOnWhatsApp).toHaveBeenCalledWith('org-1', 'p-amina', 'Please get monthly payment updates from Eric.');
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): respondByEmail takes the door's reading as a fifth argument, so Ask never reads the
+       message a second time (M11), on this path too. */
+    expect(assistant.respondByEmail).toHaveBeenCalledWith('org-1', 'p-amina', 'Please get monthly payment updates from Eric.', expect.stringContaining('earlier'), expect.objectContaining({ is: expect.any(String) }));
     expect(w.sent[0].text).toContain('Shall I ask Eric each month?');
     expect(await w.service.handle(mail({}, { email_id: 'em-2' }))).toBe('nothing open');
   });
@@ -230,19 +241,54 @@ describe('with no check-in open', () => {
     const ask: any = { ask: jest.fn(async () => ({ blocks: [{ type: 'text', body: 'Shall I set it up?' }], composedBy: 'model', lane: 'setup' })) };
     (w.service as any).ask = ask;
     expect(await w.service.handle(mail({}, { subject: 'Payments', text: 'Get updates from Eric.' }))).toBe('ask');
-    expect(ask.ask).toHaveBeenCalledWith({ userId: 'u-amina', email: 'amina@example.com', organizationId: 'org-1' }, { message: 'Get updates from Eric.' });
+    /* Change B: the same door, now told it is email, with the mail they replied to (none here). */
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): the door's reading now rides with the message, so Ask never reads it a second time (M11). */
+    expect(ask.ask).toHaveBeenCalledWith({ userId: 'u-amina', email: 'amina@example.com', organizationId: 'org-1' }, { message: 'Get updates from Eric.', byEmail: { thread: '', reading: expect.objectContaining({ is: expect.any(String) }) } });
   });
   it('keeps the original, says so, and files it when the same thing is sent again once one is open', async () => {
     const w = world({ open: {} });
     expect(await w.service.handle(mail())).toBe('nothing open');
     expect(w.forwards[0].status).toBe('NO_CHECK_IN');
     expect(w.uploads).toHaveLength(0);
-    expect(w.sent[0].text).toBe('Hello Amina,\n\nThank you. You have no check-in open right now, so I have not added what you sent to anything.\nWhen your next check-in opens, send it to me again and I will put it straight in.');
+    /* Changed 1 December 2026 (Halden round 3, group 4): this is only said to somebody in no check-in that is running. Anybody in one has their
+       session for this period to put it in, so "When your next check-in opens, send it to me again" is never true of them. */
+    expect(w.sent[0].text).toBe('Hello Amina,\n\nThank you. You are not in a check-in that is running, so I have not added what you sent to one. I have kept it.');
     w.open['u-amina'] = [{ id: 'ci-amina', label: 'Weekly check-in' }];
     expect(await w.service.handle(mail({}, { email_id: 'em-later' }))).toBe('kept');
     expect(w.forwards).toHaveLength(1);
     expect(w.forwards[0].status).toBe('KEPT');
     expect(w.uploads).toHaveLength(1);
+  });
+});
+
+describe('what their words are, read once by the model (Halden round 2, change A)', () => {
+  it('a report asked for by mail starts one, and is never answered as "I will email you what I said"', async () => {
+    const w = world({ reading: { is: 'document' } });
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): a report she has open hears her words first (hear), as on WhatsApp; with none open, one starts. */
+    const reports: any = { byEmail: jest.fn(async () => null), hear: jest.fn(async () => null), start: jest.fn(async () => ({ said: 'I can write that. I will draw on your check-ins and the Desk. Is there anything else it should cover?' })) };
+    (w.service as any).reportsOnRequest = reports;
+    expect(await w.service.handle(mail({}, { subject: 'Levy report', text: 'Please send me where the levy stands as an Excel file.' }))).toBe('report');
+    expect(reports.hear).toHaveBeenCalled();
+    /* Changed 30 November 2026 (change C): the request keeps where to reply, her address and the subject of the thread, so the file comes back in it. */
+    expect(reports.start).toHaveBeenCalledWith({ organizationId: 'org-1', userId: 'u-amina', message: 'Levy report\n\nPlease send me where the levy stands as an Excel file.', channel: 'email', replyTo: { email: expect.stringContaining('@'), subject: 'Re: Levy report' } });
+    expect(w.sent[0].text).toBe('I can write that. I will draw on your check-ins and the Desk. Is there anything else it should cover?');
+  });
+  it('an instruction for somebody is said back, and nothing is sent until the yes', async () => {
+    const w = world({ reading: { is: 'instruction' } });
+    const executive: any = { receiveForward: jest.fn(async () => null), anInstruction: jest.fn(async () => 'Amina, I will write to Musa now on WhatsApp about getting Ngozi\'s MD involved. Shall I go ahead?') };
+    (w.service as any).executive = executive;
+    w.conversation.sendMessage = jest.fn();
+    expect(await w.service.handle(mail({}, { subject: 'Re: Your check-in', text: "Tell Musa to get Ngozi's MD involved." }))).toBe('her words');
+    expect(executive.anInstruction).toHaveBeenCalledWith({ organizationId: 'org-1', userId: 'u-amina', message: "Tell Musa to get Ngozi's MD involved." });
+    expect(w.conversation.sendMessage).not.toHaveBeenCalled();
+    expect(w.sent[0].text).toContain('Shall I go ahead?');
+  });
+  it('words that cannot be read are asked about in one line, and go nowhere', async () => {
+    const w = world({ reading: { is: 'unclear' } });
+    w.conversation.sendMessage = jest.fn();
+    expect(await w.service.handle(mail({}, { subject: 'Re: Your check-in', text: 'Kilele 12' }))).toBe('ask');
+    expect(w.conversation.sendMessage).not.toHaveBeenCalled();
+    expect(w.sent[0].text).toBe('I could not tell what this message is for. Is it your answer in your check-in, a question for me, or something for me to pass on to someone? Please send it again and say which.');
   });
 });
 
@@ -389,16 +435,20 @@ describe('several check-ins open', () => {
   });
 });
 
+/* Changed 1 December 2026 (round 3, group 3): the mail door no longer asks for "their check-in account" when the roster entry has no sign-in.
+   It accepts every invitation waiting for the address, the one rule WhatsApp follows (people/who-this-is.ts). */
 describe('a roster entry with no sign-in', () => {
-  it('uses the one function WhatsApp uses to join from the roster, and is read as that person', async () => {
-    const w = world({ persons: [{ id: 'p-new', organizationId: 'org-1', email: 'zainab@example.com', givenName: 'Zainab', active: true, linkedUserId: null }], open: { 'u-new': [{ id: 'ci-new', label: 'Weekly check-in' }] }, account: 'u-new' });
+  const zainab = [{ id: 'p-new', organizationId: 'org-1', email: 'zainab@example.com', givenName: 'Zainab', active: true, linkedUserId: null }];
+  it('accepts the invitation waiting for the address by the one rule WhatsApp uses, and is read as that person', async () => {
+    const w = world({ persons: zainab, participants: [{ email: 'zainab@example.com', userId: null, inviteToken: 'tok', ground: { label: 'Weekly check-in', initiatorId: 'u-lead' }, groundId: 'g-1', id: 'gp-z' }], open: { 'u-new': [{ id: 'ci-new', label: 'Weekly check-in' }] }, account: 'u-new' });
     expect(await w.service.handle(mail({}, { from: 'zainab@example.com' }))).toBe('kept');
-    expect(w.whatsapp.theirCheckInAccount).toHaveBeenCalledWith('org-1', 'p-new');
+    expect(w.whatsapp.acceptTheInvitationsWaiting).toHaveBeenCalledWith('org-1', expect.objectContaining({ personId: 'p-new' }));
     expect(w.uploads[0]).toMatchObject({ userId: 'u-new', groundId: 'g-ci-new' });
     expect(w.sent[0].text).toContain('Hello Zainab,');
   });
   it('is told there is nothing open, not that nothing was understood, when they have no invitation to join', async () => {
-    const w = world({ persons: [{ id: 'p-new', organizationId: 'org-1', email: 'zainab@example.com', givenName: 'Zainab', active: true, linkedUserId: null }], open: {}, account: null });
+    const w = world({ persons: zainab, open: {}, account: null });
     expect(await w.service.handle(mail({}, { from: 'zainab@example.com' }))).toBe('nothing open');
+    expect(w.whatsapp.acceptTheInvitationsWaiting).not.toHaveBeenCalled();
   });
 });

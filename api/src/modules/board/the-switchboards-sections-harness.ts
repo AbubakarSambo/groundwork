@@ -153,7 +153,7 @@ export function boardAs(setup: Setup, userId: string, role: string): Promise<any
       findMany: jest.fn(async () => clone(checkIns)),
       aggregate: jest.fn(async () => ({ _max: { sessionNumber: Math.max(1, ...checkIns.filter((c: any) => c.status === 'COMPLETED' && !c.isSetup).map((c: any) => c.sessionNumber ?? 1)) } })),
     }),
-    groundObjectiveSnapshot: model({ findMany: jest.fn(async () => clone(setup.snapshots ?? [])) }),
+    groundObjectiveSnapshot: model({ findMany: jest.fn(async (q: any) => clone((setup.snapshots ?? []).filter((x: any) => q?.where?.sessionNumber == null || x.sessionNumber === q.where.sessionNumber))) }),
     /* The targets, read on their own too (what this session holds), as the database would give them. */
     groundObjective: model({ findMany: jest.fn(async () => clone(setup.objectives ?? [])) }),
     conversationTurn: model({ findMany: jest.fn(async (args: any) => {

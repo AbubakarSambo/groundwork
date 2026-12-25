@@ -1,4 +1,5 @@
 import { whatIsOutstandingFor } from './the-leads-daily-nudge';
+import { aHolderSaidWithWhose } from '../board/a-holder-in-their-own-words';
 
 /**
  * NAME WHOSE SUPERVISOR, IN THE MORNING SUMMARY TOO (Hafsah, 19 October, point 6). David Mwangi's wait for "a clear role defined for the
@@ -17,7 +18,10 @@ it('Wanjiru reads "David’s supervisor", never "my supervisor"', async () => {
   }, { get: (t: any, k: string) => t[k] ?? new Proxy({}, { get: (_x: any, m: string) => jest.fn(async () => (m === 'findMany' ? [] : m === 'count' ? 0 : null)) }) });
   const now = new Date('2026-11-02T05:00:00Z');
   const o = await whatIsOutstandingFor(prisma, { userId: 'u-wanjiru', organizationId: 'org', grounds: [{ id: G, label: 'Litigation team daily', scenario: 'PULSE_CHECK', overWhatsApp: true, timelineDays: 60, cadence: 'DAILY' }] }, { boards: {} as any, release: null }, now);
-  const said = o.risks.map((t) => t.text).join(' ');
-  expect(said).toContain('David has been waiting on David’s supervisor for a clear role defined for the Jamii Clinics employment claim');
+  /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): the wait was said as a risk once it had sat long enough. A wait is not a risk
+     now, so it is not in her summary; "my supervisor" still never reaches her, and wherever the summary names a holder it says whose. */
+  const said = [...o.needsYou, ...o.overdueOnYourTeam, ...o.risks].map((t) => t.text).join(' ');
+  expect(o.risks).toEqual([]);
   expect(said).not.toMatch(/\bmy supervisor\b/);
+  expect(aHolderSaidWithWhose('my supervisor', 'David', false)).toBe('David’s supervisor');
 });

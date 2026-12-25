@@ -3,7 +3,7 @@ import { ENGAGEMENT_MOMENT_KEY as RELEASE_MOMENT_KEY } from './the-engagement-re
 import { ROUTINE_EMAILS } from './one-routine-message-a-day';
 import { WHAT_EACH_MAIL_IS } from '../email/nothing-goes-out-that-was-turned-off';
 import { shouldSayWhatGroundworkIs } from '../email/what-groundwork-is';
-import { GroundsCron } from '../grounds/grounds.cron';
+import { THE_MORNING_JOBS } from '../grounds/grounds.cron';
 
 /**
  * JOURNEY 3 AGAIN, WHILE IT HAPPENS (engagement spec section 5), AS BARAKA READS IT.
@@ -48,10 +48,11 @@ describe('what Baraka reads on the first reminder day', () => {
     expect(w.sent[0].to).toBe('baraka@x.test');
     expect(w.sent[0].subject).toBe('Nobody has started "Distributor review" yet');
     expect(w.sent[0].lines).toEqual([
-      expect.stringMatching(/^Hello Baraka\. Kito, Lerato, Tobi and Peter were invited to "Distributor review" on .*8.*Oct.*, and nobody has started yet\.$/),
+      expect.stringMatching(/^Hello Baraka\. Kito, Lerato, Tobi and Peter were invited to "Distributor review" on .*8.*Oct.*, and none of them has started yet\.$/),
       /* Changed 4 November 2026 (release batch 1): the direct words are the only words: who has had a reminder and when the next goes, and nothing about what Groundwork is doing for him. */
-      'Kito, Lerato, Tobi and Peter have had a reminder.',
-      expect.stringMatching(/^The next reminder goes on .*15.*Oct.* and .*22.*Oct.*\.$/),
+      /* Changed 6 December 2026 (Msingi round 8, group E): plain full sentences, each day with its weekday. */
+      'Groundwork has already sent Kito, Lerato, Tobi and Peter a reminder.',
+      expect.stringMatching(/^The next reminders go on [A-Z][a-z]+day 15 October and [A-Z][a-z]+day 22 October\.$/),
       'You could write to them yourself, "I would value your view on Distributor review. It takes about ten minutes."',
     ]);
     expect(w.sent[0].linkUrl).toBe('https://app.test/grounds/g1');
@@ -73,9 +74,11 @@ describe('what Baraka reads on the first reminder day', () => {
   it('one person invited, and nobody reminded yet', () => {
     const w = theWaitingWords('Baraka', { label: 'Distributor review', invited: ['Kito'], invitedOn: INVITED, reminded: [], remindingAgainOn: [] });
     expect(w.subject).toBe('Kito has not started "Distributor review" yet');
-    expect(w.lines[0]).toMatch(/^Hello Baraka\. Kito was invited to "Distributor review" on /);
-    expect(w.lines[1]).toBe('They have had the invitation.');
-    expect(w.lines[2]).toBe('You could write to them yourself, "I would value your view on Distributor review. It takes about ten minutes."');
+    /* Changed 6 December 2026 (Msingi round 8, group E): one person is named, never "nobody" or "they", and "They have had the
+       invitation." is gone, since the first sentence already says she was invited. */
+    expect(w.lines[0]).toMatch(/^Hello Baraka\. Kito was invited to "Distributor review" on [A-Z][a-z]+day \d+ [A-Z][a-z]+ and has not started yet\.$/);
+    expect(w.lines[1]).toBe('You could write to Kito yourself, "I would value your view on Distributor review. It takes about ten minutes."');
+    expect(w.lines).toHaveLength(2);
   });
 });
 
@@ -127,20 +130,21 @@ describe('where it sits in the rules every message follows', () => {
   it('does not carry the paragraph about who can see what people say, which is not about it', () => {
     expect(shouldSayWhatGroundworkIs(WAITING_SENDER)).toBe(false);
   });
-  it('is scheduled on weekdays at half past eight in Lagos, before the morning\'s reminders, so that a lead\'s own reminder does not take her one message of the day', () => {
-    const opts = Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', GroundsCron.prototype.sendWhatGroundworkIsDoing);
-    expect(opts.cronTime).toBe('30 8 * * 1-5');
-    expect(opts.timeZone).toBe('Africa/Lagos');
+  /* Changed (Msingi round 7, R7-a): the hours are now where each organisation is, read from the one table of the morning's jobs, not
+     fixed Lagos crons. The order is what these tests always protected. */
+  const job = (method: string) => THE_MORNING_JOBS.find((j) => j.method === method)!;
+  const minute = (at: string) => { const [h, m] = at.split(':').map(Number); return h * 60 + m; };
+  it('is scheduled on weekdays at half past eight where the organisation is, before the morning\'s reminders, so that a lead\'s own reminder does not take her one message of the day', () => {
+    expect(job('sendWhatGroundworkIsDoingInner')).toMatchObject({ at: '08:30', days: [1, 2, 3, 4, 5] });
+    expect(minute(job('sendWhatGroundworkIsDoingInner').at)).toBeLessThan(minute(job('sendWhatsAppRemindersInner').at));
   });
-  it('and so are the lead\'s other insights, each before the reminders that run at 08:00 and 09:00 UTC', () => {
-    const at = (name: keyof GroundsCron) => Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', (GroundsCron.prototype as any)[name]).cronTime;
-    expect(at('sendTheTestCheckInMessages')).toBe('10 8 * * 2');
-    expect(at('sendTheReportFollowUps')).toBe('15 8 * * 1-5');
-    expect(at('sendWhoHasGoneQuiet')).toBe('45 8 * * 3');
-    /* 08:45 in Lagos is 07:45 UTC; the first reminders are 08:00 UTC. */
-    for (const t of ['10 8 * * 2', '15 8 * * 1-5', '45 8 * * 3', '30 8 * * 1-5']) {
-      const [minute, hour] = t.split(' ').map(Number);
-      expect(hour * 60 + minute).toBeLessThan(9 * 60);
+  it('and so are the lead\'s other insights, each before the reminders', () => {
+    expect(job('sendTheTestCheckInMessagesInner')).toMatchObject({ at: '08:10', days: [2] });
+    expect(job('sendTheReportFollowUpsInner')).toMatchObject({ at: '08:15', days: [1, 2, 3, 4, 5] });
+    expect(job('sendWhoHasGoneQuietInner')).toMatchObject({ at: '08:45', days: [3] });
+    for (const m of ['sendTheTestCheckInMessagesInner', 'sendTheReportFollowUpsInner', 'sendWhoHasGoneQuietInner', 'sendWhatGroundworkIsDoingInner']) {
+      expect(minute(job(m).at)).toBeLessThan(minute(job('sendWhatsAppRemindersInner').at));
+      expect(THE_MORNING_JOBS.indexOf(job(m))).toBeLessThan(THE_MORNING_JOBS.indexOf(job('sendWhatsAppRemindersInner')));
     }
   });
 });

@@ -19,6 +19,9 @@ describe('the open link closes when the session does', () => {
 
   it('and the page moves to the ending rather than leaving the box open', () => {
     const page = strip(readFileSync(join(__dirname, '..', '..', '..', '..', 'client', 'src', 'pages', 'join', 'AnswerFirstPage.tsx'), 'utf8'));
-    expect(page).toContain("if (back.sessionComplete) setPhase('address')");
+    /* Since Batch S the move is askWhoTheyAre(), which sets the phase to 'address' and asks the first of the last questions once. */
+    expect(page).toContain('if (back.sessionComplete) askWhoTheyAre()');
+    const move = page.slice(page.indexOf('function askWhoTheyAre()'));
+    expect(move.slice(0, move.indexOf('}'))).toContain("setPhase('address')");
   });
 });

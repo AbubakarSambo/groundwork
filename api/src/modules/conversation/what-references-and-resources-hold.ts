@@ -65,9 +65,10 @@ export function theReferencesBlock(h: WhatReferencesHold): string {
   }
   if (h.proofAddedToday.length) {
     const said = h.proofAddedToday.map((p) => {
-      const where = p.itemName ? `filed as evidence on ${p.itemName}` : 'kept as evidence, not yet filed on any one item because it names none';
-      const proof = p.countsAsProof ? 'It counts as proof.' : 'It does not count as proof.';
-      return `- ${p.fileName} was read as ${p.readAs.toLowerCase()}, ${where}. ${proof}${p.shows ? ` What it shows: ${p.shows}` : ''}`;
+      /* A document sent in this check-in is filed on its item once the check-in's records are kept (proof-filed-on-its-item.ts, R7-2), so until then it is on none, and nothing is said of what it proves. */
+      const where = p.itemName ? `filed as evidence on ${p.itemName}` : 'kept as evidence, and filed on the item it is about once this check-in is over';
+      const proof = p.countsAsProof ? 'It counts as proof.' : p.itemName ? 'It does not count as proof.' : '';
+      return `- ${p.fileName} was read as ${p.readAs.toLowerCase()}, ${where}.${proof ? ` ${proof}` : ''}${p.shows ? ` What it shows: ${p.shows}` : ''}`;
     });
     parts.push(`PROOF ADDED IN THIS CHECK-IN\nEach was read when it came in. Say once, in plain words, what it is and where it was filed. Where a date or an amount in it differs from what they said, use the document's and say what they said. Where it is not proof, say so kindly, and what would be. Where it could not be read, ask for a clearer photo.\n${said.join('\n')}`);
   }

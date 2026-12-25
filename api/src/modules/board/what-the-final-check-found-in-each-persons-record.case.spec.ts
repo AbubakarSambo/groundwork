@@ -81,7 +81,9 @@ describe('Peter, who checked in on Monday and on none of the days after (item 5)
     const own = await theirRecord('drop', 'Peter', false);
     expect(own.parts.find((p) => /check-ins$/.test(p.heading))!.says).toBe('Peter did one of four check-ins, and it was on time. It named the item, what changed and the day.');
     const p = personOf(await theLeadsTeam('drop'), 'Peter');
-    expect(p.whereTheyStand.says).toBe('Peter needs coaching on checking in every time.');
+    /* Changed 2 December 2026 (Msingi round 3, L7): what happened, not "Peter needs coaching on ...", and only what fell short would change it. */
+    expect(p.whereTheyStand.says).toBe('Peter did one of four check-ins, and it was on time. It named the item, what changed and the day.');
+    expect(p.whereTheyStand.evidence[0]).toBe('Checking in every time would change this.');
     expect(everyLine(p)).not.toContain('Peter is doing well.');
   });
   it('Grace’s Thursday morning says Peter has missed two days, and to call him', async () => {
@@ -93,23 +95,28 @@ describe('Peter, who checked in on Monday and on none of the days after (item 5)
 });
 
 describe('Brian on the litigation team (item 6)', () => {
-  it('is coached on trying something before raising a blocker, never on a "signed order", and his Wednesday words are dated Wednesday (item 18)', async () => {
+  /* Msingi round 8, R8-6: whether somebody tried something "first" is no longer judged by the record, and no blocker is coached; what they
+     said they tried is kept in their words, undated, since it may have been said on another day. */
+  it('is never coached on blockers or on a "signed order", and what he said he tried is kept in his words', async () => {
     const b = personOf(await theLeadsTeam('lit'), 'Brian');
-    expect(b.whereTheyStand.says).toBe('Brian needs coaching on trying something before raising a blocker.');
-    expect(JSON.stringify(b)).not.toMatch(/signed order/i);
+    expect(b.whereTheyStand.says).not.toMatch(/blocker/i);
+    expect(JSON.stringify(b)).not.toMatch(/signed order|tried first|Try one thing/i);
     const blockers = b.record.parts.find((p: any) => p.heading === 'Blockers');
-    expect(blockers.evidence[0]).toBe('On Monday 12 October Brian raised a blocker, waiting for the signed verifying affidavit, and did not say what had been tried first. On Wednesday 14 October Brian said what was tried after that, “I did follow up yesterday”.');
+    expect(blockers.says).toBe('Brian raised three blockers.');
+    expect(blockers.toChange).toBeNull();
+    expect(blockers.evidence[0]).toBe('On Monday 12 October Brian raised a blocker, waiting for the signed verifying affidavit. Brian said what was tried on it, “I did follow up yesterday”.');
   });
 });
 
 describe('Aisha, who chased the witness statements every day (items 2 and 7)', () => {
-  it('is not coached on raising blockers with nothing tried, and "Jamii cleared our fee note" is a payment she said, not a blocker', async () => {
+  it('is not coached on raising blockers, and "Jamii cleared our fee note" is a payment she said, not a blocker', async () => {
     const a = personOf(await theLeadsTeam('lit'), 'Aisha');
     expect(a.whereTheyStand.says).not.toMatch(/blocker/i);
     const own = await theirRecord('lit', 'Aisha', true);
     expect(own.parts.find((p) => p.heading === 'Blockers')!.evidence).toEqual([
-      'On Wednesday 14 October you raised a blocker, waiting for the last witness statement, and on Monday 12 October you had already said what was tried, “reached out to their HR manager this morning”.',
+      'On Wednesday 14 October you raised a blocker, waiting for the last witness statement.',
     ]);
+    expect(JSON.stringify(own)).not.toMatch(/tried first|Try one thing/i);
     expect(own.parts.find((p) => /^What you said/.test(p.heading))!.evidence).toEqual([
       'On Wednesday 14 October you said “Jamii said today they\'ve cleared our fee note.” Nothing on file shows it yet.',
     ]);
@@ -141,7 +148,8 @@ describe('the praise Grace is offered, and the plan sentence (item 19, and the b
 describe('never "Groundwork has not coached" beside coaching (item 20)', () => {
   it.each(['drop', 'fees', 'lit'] as const)('%s: no person is served the not-coached line with coaching or a needs-coaching line', async (g) => {
     for (const p of (await theLeadsTeam(g)).people) {
-      const coached = (p.record?.coaching?.length ?? 0) > 0 || /needs (?:coaching|a hard conversation)/.test(p.whereTheyStand?.says ?? '');
+      /* Changed 2 December 2026 (Msingi round 3, L7): the line no longer says "needs coaching", so the reading behind it is what is checked. */
+      const coached = (p.record?.coaching?.length ?? 0) > 0 || ['needs coaching', 'needs a hard conversation'].includes(p.whereTheyStand?.standing ?? '');
       if (coached) expect([p.name, p.record?.coachingEmpty ?? null]).toEqual([p.name, null]);
     }
   });

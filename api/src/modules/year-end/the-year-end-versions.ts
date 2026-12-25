@@ -187,7 +187,7 @@ export async function reviseTheDraft(
   if (!latest) return { said: NO_DRAFT_YET, version: 0 };
   const edit = { id: randomUUID(), by: a.by.userId, at: a.now.toISOString(), channel: a.channel, ...change } as AnEdit;
   const edits = [...(latest.content.edits ?? []), edit];
-  const content = await whileItIsBuilt(a.principalUserId, latest.version + 1, async () => buildTheContentWithTheNarrative(await loadTheRecord(prisma, a), edits, { narrator: a.narrator, previous: latest.content.narrative, reusePrevious: change.kind === 'shorten', previousOutcomes: latest.content.outcomes }));
+  const content = await whileItIsBuilt(a.principalUserId, latest.version + 1, async () => buildTheContentWithTheNarrative(await loadTheRecord(prisma, a), edits, { narrator: a.narrator, previous: latest.content.narrative, reusePrevious: change.kind === 'shorten', previousOutcomes: latest.content.outcomes, previousSlides: latest.content.slides }));
   const first = content.principalFirstName;
   const row = await writeAVersion(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, content, status: 'revised', note: noteFor(change, first), by: a.by.userId, channel: a.channel, parent: latest, now: a.now });
   return { said: saidBack(change, row.version, latest, content), version: row.version };
@@ -198,7 +198,7 @@ export async function refreshTheDraft(prisma: any, a: { organizationId: string; 
   const year = a.now.getUTCFullYear();
   const latest = await latestDraft(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, year });
   if (!latest) return { said: NO_DRAFT_YET, version: 0 };
-  const content = await whileItIsBuilt(a.principalUserId, latest.version + 1, async () => buildTheContentWithTheNarrative(await loadTheRecord(prisma, a), latest.content.edits ?? [], { narrator: a.narrator, previous: latest.content.narrative, previousOutcomes: latest.content.outcomes }));
+  const content = await whileItIsBuilt(a.principalUserId, latest.version + 1, async () => buildTheContentWithTheNarrative(await loadTheRecord(prisma, a), latest.content.edits ?? [], { narrator: a.narrator, previous: latest.content.narrative, previousOutcomes: latest.content.outcomes, previousSlides: latest.content.slides }));
   if (JSON.stringify({ ...content, builtAt: 0 }) === JSON.stringify({ ...latest.content, builtAt: 0 })) return { said: `Version ${latest.version} already has everything in the record, so I have not made a new one.`, version: latest.version };
   const row = await writeAVersion(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, content, status: 'revised', note: 'Built again from the record, with later evidence.', by: a.by.userId, channel: a.channel, parent: latest, now: a.now });
   return { said: `I have made version ${row.version} from the record as it is now. ${keptLine(latest)}`, version: row.version };

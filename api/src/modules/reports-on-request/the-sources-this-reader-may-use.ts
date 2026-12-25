@@ -12,12 +12,20 @@
  *   - the Desk: `theDeskInOneSentence`, the Company page's own read for this reader.
  *   - References and resources: the lines the lead keeps for the whole team, only on a check-in this reader runs or takes part in. Never a
  *     People note or anything kept about one person.
+ *   - THE DOCUMENTS IN THE CHECK-INS THEY RUN OR TAKE PART IN (Halden round 3, group 15; R102). Ebele asked for a report and was told "I do not
+ *     have the cash book" and "Please forward the documents", while the cash book was in her own check-in. Every document on a check-in this
+ *     reader runs or takes part in is a source, read through the one rule for who may open a document (`theDocumentsTheyMayOpen`, Ask's own
+ *     read): a person's own file is theirs, a file shared with the check-in is everyone's in it, the lead reads what the lead may read, and
+ *     a conversation's transcript is never one. Named by what it is (a-documents-name.ts), never by its stored file name.
  *   - what they added: their own material for this one request, and nobody else's.
  */
 import { checkInsTheyMayRead } from '../assistant/what-they-said-that-you-may-read';
+import { theDifferencesThisReaderMayRead } from '../alignment/the-reconciliation-runs';
 import { theDeskInOneSentence } from '../assistant/a-quarter-or-a-year-by-asking';
 import { whatEachLabelIsCalled, withoutInternalLabelsIn } from '../reports/no-internal-label-reaches-anyone';
 import { peersAreNamedOn } from '../reports/peers-are-named';
+import { notTheWordParty } from '../reports/not-the-word-party';
+import { theDocumentsTheyMayOpen } from '../assistant/a-question-is-answered-from-the-documents';
 import { aMaterialLabel, type ASource, type TheChannel } from './the-report-on-request';
 
 /** What the lead keeps for the whole team, by who may read it. The lead reads them all; a person in the check-in reads the rules and decisions. */
@@ -75,7 +83,8 @@ export async function theSourcesThisReaderMayUse(prisma: any, grounds: any, read
         opening: asText(r.theOpening) || asText(r.sharedPicture),
         agree: asText(r.agreements), differ: asText(r.divergences), question: asText(r.centralQuestion),
       }, called);
-      const text = [picture.opening, picture.agree && `Where people agree. ${picture.agree}`, picture.differ && `Where people see it differently. ${picture.differ}`, picture.question && `The open question. ${picture.question}`].filter(Boolean).join('\n');
+      /* The same rewrite every path that serves report text runs (reports/every-path-that-serves-report-text.spec.ts). */
+      const text = notTheWordParty([picture.opening, picture.agree && `Where people agree. ${picture.agree}`, picture.differ && `Where people see it differently. ${picture.differ}`, picture.question && `The open question. ${picture.question}`].filter(Boolean).join('\n'));
       if (text.trim()) out.push({ id: `checkin:${g.id}`, kind: 'check_in', name, label: `the report on "${name}"`, text });
     }
     if (level === 'lead' || level === 'own') {
@@ -85,6 +94,15 @@ export async function theSourcesThisReaderMayUse(prisma: any, grounds: any, read
       }).catch(() => [])) ?? [];
       const said = lines.map((l) => String(l.text ?? '').trim()).filter(Boolean);
       if (said.length) out.push({ id: `refs:${g.id}`, kind: 'references', name, label: `References and resources for "${name}"`, text: said.map((s) => `- ${s}`).join('\n') });
+      /* What the documents do not agree on, from the Difference rows, as this reader may read them (group 10, round 3b). */
+      const differences = await theDifferencesThisReaderMayRead(prisma, g.id, { userId: reader.userId, level }).catch(() => '');
+      if (differences) out.push({ id: `recon:${g.id}`, kind: 'references', name, label: `What the documents in "${name}" do not agree on`, text: differences });
+      /* Every document in it this reader may open, so the report is never short of one that is already here. */
+      const documents = await theDocumentsTheyMayOpen(prisma, { organizationId: reader.organizationId, userId: reader.userId, groundId: g.id }).catch(() => []);
+      for (const d of documents) {
+        if (!d.id || d.groundId !== g.id) continue;
+        out.push({ id: `document:${d.id}`, kind: 'document', name: d.fileName, label: `${d.fileName}, in "${name}"`, text: d.content });
+      }
     }
   }
   const desk = await theDeskInOneSentence(prisma, grounds, { userId: reader.userId, email: reader.email ?? '', organizationId: reader.organizationId, role: reader.role ?? 'MEMBER' }).catch(() => null);

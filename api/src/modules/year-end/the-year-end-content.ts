@@ -17,6 +17,7 @@
  *     said to have nothing.
  *   - A correction never deletes the line it is about. It sits beside it.
  */
+import { theSentencesOf } from '../../common/sentences';
 import { asATask } from '../outstanding/a-promise-as-a-task';
 import { theWordsThatMatter } from '../outstanding/the-outstanding-register';
 import type { TheRegister, TheRegisterRow } from '../outstanding/the-outstanding-register';
@@ -108,6 +109,8 @@ export interface YearEndContent {
   narrative?: TheNarrative;
   /** Which proven lines are outcomes rather than routine work, by claim id, most important first (the-year-end-narrative.ts withTheOutcomes). Absent with no model. */
   outcomes?: { inputHash: string; ids: string[]; promptKey: string; promptVersionId: string | null };
+  /** Each line of the presentation as the writer wrote it short, by the deck's id for it (the-year-end-deck.ts withTheSlides). Absent with no model. */
+  slides?: { inputHash: string; byId: Record<string, string>; promptKey: string; promptVersionId: string | null };
 }
 
 export interface TheRecordForTheYear {
@@ -162,7 +165,7 @@ export function whatANoteSays(text: string | null | undefined): { title: string 
   /* A row of a table (three or more cells split by commas, tabs or bars) is not a sentence: joined, a sheet's rows read as one long "sentence" in the report and the deck (Halden rerun, N8: "The note for February says: Engagement,Committee,Planned,Held,Status,Notes ..."). */
   const aRowOfCells = (l: string) => l.split(/\s*[,\t|]\s*/).length >= 4 && !/[.!?]\s/.test(l);
   const body = lines.slice(heading ? 1 : 0).filter((l) => !HEADER.test(l) && !/^[-_=]{3,}.*$/.test(l) && !/^on .{5,80} wrote:$/i.test(l) && !aRowOfCells(l));
-  const sentences = body.join(' ').split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter((x) => x.split(/\s+/).length >= 2);
+  const sentences = theSentencesOf(body.join(' ')).filter((x) => x.split(/\s+/).length >= 2);
   return { title, sentences: sentences.slice(0, 8), kind: email ? 'email' : 'note' };
 }
 

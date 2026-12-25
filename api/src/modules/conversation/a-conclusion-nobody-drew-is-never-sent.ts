@@ -15,11 +15,10 @@
  *    not happen, or happened without somebody, where nothing the person said, here or before, says it; and
  *  - a question that takes such a thing as given ("What made it impossible to ...", "Why didn't ...", "Why was it not ...") where nothing
  *    the person said says it.
- * What they did say stands, word for word: had Brian said "Wanjiru did not review it", both would go out. Never left empty: where nothing
- * is left, the plain question this check-in has not asked yet.
+ * What they did say stands, word for word: had Brian said "Wanjiru did not review it", both would go out. Where nothing
+ * is left, the turn is asked for once more where it is saved (conversation.service.ts, "never sent"), never filled with fixed words.
  */
 import { intoSentences } from './nothing-invented-reaches-them';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 import type { InstructionCut } from './our-instructions-never-reach-them';
 
 /* "tells me", "that means", "which suggests", "this shows", "so it was not". */
@@ -63,7 +62,5 @@ export function withoutAConclusionNobodyDrew(reply: string, sayable: readonly st
   const kept: string[] = [];
   sentences.forEach((s, i) => (cutHere[i] ? cut.push(s.trim()) : kept.push(s)));
   let text = kept.join('').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  /* A cut question leaves the turn with nothing to answer: the plain question this check-in has not asked yet. */
-  if (cut.some((c) => /\?\s*$/.test(c)) && !/\?/.test(text)) text = `${text ? `${text} ` : ''}${aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE}`;
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }

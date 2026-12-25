@@ -62,29 +62,64 @@ describe('what the lead gets', () => {
    * THE MOMENT OF VALUE, TREATED AS THE PROMISE RATHER THAN A NOTIFICATION. It leads with the fact
    * everybody answered, not with the product's name for the artefact.
    */
-  it('leads with everybody having answered', () => {
-    const { subject, lines } = whatTheLeadGets({ theOneLine: THE_LINE, howMany: 6 });
+  /* Changed 6 December 2026 (Msingi round 8, U4): who answered is named. "All 6 of them" and "Everybody asked has answered" were a count and a label. */
+  const SIX = ['Amina Yusuf', 'Kwame Mensah', 'Wanjiru Kamau', 'Peter Otieno', 'Mercy Atieno', 'Joseph Kariuki'];
+  it('leads with who answered, by name', () => {
+    const { subject, lines } = whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: SIX, runsIt: true });
     expect(subject).toBe('Your team has all checked in');
-    expect(lines[0]).toBe('All 6 of them have answered. Here is one report.');
+    expect(lines[0]).toBe('Amina Yusuf, Kwame Mensah, Wanjiru Kamau, Peter Otieno, Mercy Atieno and Joseph Kariuki have answered. Here is one report.');
+  });
+
+  /* Msingi round 7, R6-2, and round 8, U4: a one-person check-in names its one person, never "All 1 of them" or "Everybody asked". */
+  it('names one person as one', () => {
+    expect(whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: ['Fatuma Bello'], runsIt: true }).lines[0]).toBe('Fatuma Bello has answered. Here is one report.');
+  });
+
+  it('counts the people whose name it does not have, never "Everybody"', () => {
+    expect(whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: ['Fatuma Bello', null], runsIt: true }).lines[0]).toBe('Fatuma Bello and one other person have answered. Here is one report.');
   });
 
   it('names all four things the report holds, including the one nothing else says', () => {
-    const said = whatTheLeadGets({ theOneLine: THE_LINE, howMany: 6 }).lines.join(' ');
+    const said = whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: SIX, runsIt: true }).lines.join(' ');
     for (const part of ['what each person said', 'where they line up', 'where they do not', 'what nobody is holding']) {
       expect(said).toContain(part);
     }
   });
 
   it('and says what it is for, which is the next team meeting', () => {
-    expect(whatTheLeadGets({ theOneLine: THE_LINE, howMany: 3 }).lines.join(' '))
+    expect(whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: SIX.slice(0, 3), runsIt: true }).lines.join(' '))
       .toContain('take into your next team meeting');
+  });
+});
+
+/*
+ * WHAT A PERSON WHO WAS ASKED GETS (round 8 review). One body went to everybody: Fatuma read "Fatuma Bello has answered" about herself, and
+ * the lead's "That is the thing to take into your next team meeting". A person asked reads their own words, and how many answered.
+ */
+describe('what a person who was asked gets', () => {
+  const SIX = ['Amina Yusuf', 'Kwame Mensah', 'Wanjiru Kamau', 'Peter Otieno', 'Mercy Atieno', 'Joseph Kariuki'];
+  it('reads that their answers are in, and how many answered, with no names and nothing meant for the lead', () => {
+    const { subject, lines } = whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: SIX });
+    expect(subject).toBe('The report you answered for is ready');
+    expect(lines).toEqual(['Your answers are in the report, which is ready to read.', THE_LINE, 'All six people who were asked have answered.']);
+    const said = lines.join(' ');
+    for (const name of SIX) expect(said).not.toContain(name);
+    expect(said).not.toMatch(/team meeting|Someone has answered|has answered\. Here is one report/);
+  });
+
+  it('who was the only one asked reads that, and not their own name', () => {
+    expect(whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: ['Fatuma Bello'] }).lines).toEqual(['Your answers are in the report, which is ready to read.', THE_LINE, 'You were the only person asked.']);
+  });
+
+  it('reads the same whether the names were handed or only how many', () => {
+    expect(whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: [null, null, null] }).lines[2]).toBe('All three people who were asked have answered.');
   });
 });
 
 describe('the buttons', () => {
   /* Each says what is on the other side of it, in the fewest words that can. */
   it('say what pressing them does and nothing else', () => {
-    expect(THE_TEAM_BUTTON).toBe('Your link');
+    expect(THE_TEAM_BUTTON).toBe('Join the check-in');
     expect(THE_LEAD_BUTTON).toBe('Read the report');
   });
 });

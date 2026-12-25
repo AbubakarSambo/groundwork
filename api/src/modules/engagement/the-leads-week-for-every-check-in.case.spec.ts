@@ -77,10 +77,11 @@ describe('a 12-person Ground that is not the anchor\'s, as the lead reads her Fr
     expect(m.subject).toBe('Four things people said they would do were done, all by Abigail; people are still waiting on James for two things');
     expect(m.lines).toEqual([
       'Your team is starting to move.',
-      'This week, nine of 12 people checked in. Four things people said they would do were done, all by Abigail. People are still waiting on James for two things. Eric, Mercy and Omar did not check in.',
+      /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+      'Eric, Mercy and Omar did not check in this week.',
       'Here is what moved this week. Abigail finished sending the price list to the distributor. Abigail finished booking the Nairobi depot.',
       'I have already sent reminders to Eric and Mercy this week.',
-      'Here is what I would do this week.',
+      'Here is what needs you this week.',
       'Ask James what he needs to clear the two handoffs waiting on him. Both were raised as blockers this week.',
       'Decide who signs off the Mombasa order. Two people named it.',
       'Agree the launch date with Vera. It was raised in two check-ins.',

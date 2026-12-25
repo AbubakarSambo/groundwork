@@ -1,4 +1,5 @@
 import { theSessionANewcomerStartsIn } from '../grounds/the-session-a-person-is-on';
+import { whenTheirFirstSessionOpens } from '../grounds/the-session-for-a-day';
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import { whenItAsks } from '../participants/when-it-asks';
 import { CheckInStatus, PartyType } from '@prisma/client';
@@ -102,7 +103,7 @@ export class TheOpenLinkService {
       select: { id: true },
     });
     const checkIn = await this.prisma.checkIn.create({
-      data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(this.prisma, ground.id), status: CheckInStatus.NOT_STARTED },
+      data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(this.prisma, ground.id), status: CheckInStatus.NOT_STARTED, availableFrom: await whenTheirFirstSessionOpens(this.prisma, ground.id) },
       select: { id: true },
     });
     /*

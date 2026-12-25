@@ -199,7 +199,7 @@ export const END_STATES: Record<GroundScenario, { value: string; label: string; 
    */
   TEAM_UPDATES: [
     { value: 'STILL_RUNNING', label: 'The update keeps running.' },
-    { value: 'DONE_WITH_IT', label: 'The update stops, because it has done its job.', description: 'The question has been answered enough times that the lead knows what they wanted to know.' },
+    { value: 'DONE_WITH_IT', label: 'The update stops, because it has done its job.', description: 'The question has been answered often enough, and nothing more needs asking.' },
     { value: 'NEEDS_A_RUN', label: 'Something here needs more than an update.', description: 'The answers point at something that will not settle by being asked again. Open the situation that fits it, so there is an objective and a run of check-ins against it.' },
     { value: 'THIN_RESPONSE', label: 'People stopped answering.', description: 'Too few replies for the picture to mean anything. Nothing is concluded from what did come in, and the honest read is about the rhythm rather than the people.' },
   ],

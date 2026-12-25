@@ -135,8 +135,11 @@ export function targetsFor(
  */
 export function whatTheLeadShouldKnow(targets: Target[], whoSees: WhoSees): string | null {
   if (whoSees !== 'their own') return null;
-  const unowned = targets.filter((t) => !t.ownerParticipantId && t.target != null);
-  if (!unowned.length || unowned.length === targets.length) return null;
+  /* Among the targets with a number only: an aim with no number ("Baraka knows where each depot stands") is nobody's number, so a
+     check-in whose one number belongs to the team is not told it has a target with nobody's name on it (Msingi round 7, Today rows 4 and 8). */
+  const numbered = targets.filter((t) => t.target != null);
+  const unowned = numbered.filter((t) => !t.ownerParticipantId);
+  if (!unowned.length || unowned.length === numbered.length) return null;
   const n = unowned.length;
   /* Said which (run 8: "One target has nobody's name on it" never said which). By its number, never its words: a name in a target's text is not an owner, and is not repeated here. */
   const numbers = [...new Set(unowned.map((t) => Number(t.target)))].map((x) => x.toLocaleString('en-GB'));

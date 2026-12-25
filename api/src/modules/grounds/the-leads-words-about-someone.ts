@@ -1,3 +1,4 @@
+import { theSentencesOf } from '../../common/sentences';
 import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
 /**
  * WHAT THE LEAD WROTE ABOUT A PERSON IS FOR THE LEAD ALONE (U.6 review, tightened in the U.7 review).
@@ -106,7 +107,7 @@ export function withoutTheLeadsDescriptionOfAnyone(
   const shareableRuns = new Set(shareable.flatMap(theGiveawayRunsIn));
   const runs = [...privateRuns].filter((r) => !shareableRuns.has(r));
   if (!runs.length) return text;
-  const sentences = text.match(/[^.!?]+[.!?]*/g) ?? [text];
+  const sentences = theSentencesOf(text);
   const kept = sentences.filter((s) => {
     const words = normalisedWords(s).join(' ');
     return !runs.some((r) => words.includes(r));

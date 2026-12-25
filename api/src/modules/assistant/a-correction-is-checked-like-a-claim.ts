@@ -8,8 +8,11 @@
  * answered with how it was counted and from what; where the person is right, the thing it was counted from is corrected, and the
  * count follows. Nothing they type in Ask is written to the record as their words (Ask is private, always).
  *
- * The model reads; the product writes. Only an id from the list the model was handed can be changed, only on a verdict of "backed",
- * and only in the two ways above.
+ * The model reads; the product writes. Only an id from the list the model was handed can be changed, and only on a verdict of "backed".
+ *
+ * A CORRECTION THAT HOLDS CLOSES EVERYTHING IT SETTLES (Halden round 3, group 8; "errors get fixed in the conversation", point 3; "once
+ * fixed stays fixed"). It could close one promise, one line or one wait, the one the check named, so a disagreement it settled was said
+ * again and an item it showed done stayed waiting. It now names every promise, line, wait and item it settles, and each is written.
  */
 
 export interface APromiseTheyMade { id: string; table: 'commitment' | 'todo'; text: string; status: 'DONE' | 'NOT_DONE' | 'UNKNOWN'; checkIn: string; madeOn: string }
@@ -20,6 +23,8 @@ export interface AWaitOfTheirs { id: string; says: string; since: string }
 
 /** A line from an assessment: id is "<checkInId>#<itemId>". */
 export interface ALineShown { id: string; says: string; who: string; on: string }
+/** An item on a board that is theirs, where it stands, and the stages it may be put at. */
+export interface AnItemOfTheirs { id: string; name: string; stage: string | null; stages: string[]; checkIn: string }
 
 export interface WhatTheRecordHolds {
   promises: APromiseTheyMade[];
@@ -29,6 +34,8 @@ export interface WhatTheRecordHolds {
   waits?: AWaitOfTheirs[];
   /** Lines Groundwork showed them from the assessments, that they may read: the line a "That's not right" is about is among these. */
   facts?: ALineShown[];
+  /** Items on the boards that are theirs, with where each stands. */
+  items?: AnItemOfTheirs[];
   /** Documents they added recently, by name and day. */
   documents: { name: string; on: string }[];
   firstName: string;
@@ -40,14 +47,16 @@ export interface TheCorrectionChecked {
   verdict: AVerdict;
   /** What Ask says back to them, in plain full sentences, as "you". */
   reply: string;
-  /** Only on "backed": the promise of theirs whose state is now known. */
-  promise?: { id: string; nowIs: 'DONE' | 'NOT_DONE' } | null;
-  /** Only on "backed": a line of theirs that is not true and comes off the record. */
-  lineOff?: string | null;
-  /** Only on "backed": a wait that is over. */
-  waitOver?: string | null;
-  /** The line Groundwork showed that this is about, and what it should say: kept on that line as held up (backed) or unproven. */
-  line?: { id: string; nowSays: string } | null;
+  /** Only on "backed": every promise of theirs whose state the correction shows. */
+  promises: { id: string; nowIs: 'DONE' | 'NOT_DONE' }[];
+  /** Only on "backed": every line of theirs that is not true and comes off the record. */
+  linesOff: string[];
+  /** Only on "backed": every wait that is over. */
+  waitsOver: string[];
+  /** Only on "backed": every item of theirs whose stage the correction shows, at one of its own stages. */
+  items: { id: string; stage: string }[];
+  /** Each line Groundwork showed that this is about, and what it should say: kept on that line as held up (backed) or unproven. */
+  lines: { id: string; nowSays: string }[];
 }
 
 export const CORRECTION_PROMPT_KEY = 'ask.check-a-correction';
@@ -61,26 +70,25 @@ Decide one verdict:
 
 When they question a number, say how it was counted and from what (you are given this), then decide as above.
 
-When the message is about one of the lines Groundwork showed (they may quote it), name that line's id and what it should say, on any verdict: it is kept as unproven unless the verdict is backed.
+When the message is about lines Groundwork showed (they may quote them), name each line's id and what it should say, on any verdict: each is kept as unproven unless the verdict is backed. A disagreement the correction settles is one of these lines.
 
-Only on "backed", you may name one promise of theirs whose state is now known (its id, and DONE or NOT_DONE), one line of theirs that is not true (its id), or one wait that is over (its id), from the lists you are given. Never any other id.
+Only on "backed", name everything the correction settles, from the lists you are given, never only the first: each promise of theirs whose state is now known (its id, and DONE or NOT_DONE), each line of theirs that is not true (its id), each wait that is over (its id), and each item of theirs whose stage it shows (its id, and one of that item's own stages). Never any other id.
 
 Write the reply to them as "you", in short, plain, full sentences that people with basic English understand. Use names. No lists, no colons, no work jargon. Never more than four sentences.`;
 
 export const CORRECTION_SCHEMA = {
   name: 'the_correction_checked',
-  description: 'The verdict on a correction, the reply to the person, and the one thing on record it changes, if backed.',
+  description: 'The verdict on a correction, the reply to the person, and everything on record it settles, if backed.',
   input_schema: {
     type: 'object',
     properties: {
       verdict: { type: 'string', enum: ['backed', 'contradicted', 'needs_proof', 'unclear'] },
       reply: { type: 'string' },
-      promiseId: { type: 'string' },
-      promiseIs: { type: 'string', enum: ['DONE', 'NOT_DONE'] },
-      lineOffId: { type: 'string' },
-      waitOverId: { type: 'string' },
-      lineId: { type: 'string' },
-      lineNowSays: { type: 'string' },
+      promises: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, is: { type: 'string', enum: ['DONE', 'NOT_DONE'] } }, required: ['id', 'is'] } },
+      linesOff: { type: 'array', items: { type: 'string' } },
+      waitsOver: { type: 'array', items: { type: 'string' } },
+      items: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, stage: { type: 'string' } }, required: ['id', 'stage'] } },
+      lines: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, nowSays: { type: 'string' } }, required: ['id', 'nowSays'] } },
     },
     required: ['verdict', 'reply'],
   },
@@ -94,6 +102,7 @@ export function theCorrectionAsked(message: string, r: WhatTheRecordHolds): stri
   const docs = r.documents.map((d) => `- ${d.name}, added on ${d.on}`).join('\n') || '- none';
   const waits = (r.waits ?? []).map((w) => `- ${w.id}: ${w.says}, since ${w.since}`).join('\n') || '- none';
   const facts = (r.facts ?? []).map((f) => `- ${f.id}: ${f.who} said "${f.says}" on ${f.on}`).join('\n') || '- none';
+  const items = (r.items ?? []).map((i) => `- ${i.id}: ${i.name}, in ${i.checkIn}, ${i.stage ? `now at ${i.stage}` : 'at no stage yet'}. Its stages are ${i.stages.join(', ')}.`).join('\n') || '- none';
   return `${r.firstName} wrote: "${String(message).slice(0, 1200)}"
 
 Their promises:
@@ -112,7 +121,10 @@ Waits still open that they are in:
 ${waits}
 
 Lines Groundwork showed them:
-${facts}`;
+${facts}
+
+Items on the boards that are theirs:
+${items}`;
 }
 
 /** What the model said, made safe: an id it was not handed is dropped, and nothing changes unless the verdict is "backed". */
@@ -122,13 +134,21 @@ export function theVerdictMadeSafe(raw: any, r: WhatTheRecordHolds): TheCorrecti
   const verdict = verdicts.includes(raw.verdict) ? (raw.verdict as AVerdict) : 'unclear';
   const reply = raw.reply.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).slice(0, 4).join(' ');
   const backed = verdict === 'backed';
-  const promise = backed && typeof raw.promiseId === 'string' && r.promises.some((p) => p.id === raw.promiseId) && (raw.promiseIs === 'DONE' || raw.promiseIs === 'NOT_DONE')
-    ? { id: raw.promiseId as string, nowIs: raw.promiseIs as 'DONE' | 'NOT_DONE' } : null;
-  const lineOff = backed && typeof raw.lineOffId === 'string' && r.lines.some((l) => l.id === raw.lineOffId) ? (raw.lineOffId as string) : null;
-  const waitOver = backed && typeof raw.waitOverId === 'string' && (r.waits ?? []).some((w) => w.id === raw.waitOverId) ? (raw.waitOverId as string) : null;
-  const line = typeof raw.lineId === 'string' && (r.facts ?? []).some((f) => f.id === raw.lineId) && typeof raw.lineNowSays === 'string' && raw.lineNowSays.trim() && verdict !== 'unclear'
-    ? { id: raw.lineId as string, nowSays: raw.lineNowSays.trim().slice(0, 600) } : null;
-  return { verdict, reply, promise, lineOff, waitOver, line };
+  const list = (x: unknown): any[] => (backed && Array.isArray(x) ? x : []);
+  const once = <T extends { id: string }>(xs: T[]): T[] => xs.filter((x, i) => xs.findIndex((y) => y.id === x.id) === i);
+  const promises = once(list(raw.promises)
+    .filter((p) => typeof p?.id === 'string' && r.promises.some((x) => x.id === p.id) && (p.is === 'DONE' || p.is === 'NOT_DONE'))
+    .map((p) => ({ id: p.id as string, nowIs: p.is as 'DONE' | 'NOT_DONE' })));
+  const linesOff = [...new Set(list(raw.linesOff).filter((id) => typeof id === 'string' && r.lines.some((l) => l.id === id)) as string[])];
+  const waitsOver = [...new Set(list(raw.waitsOver).filter((id) => typeof id === 'string' && (r.waits ?? []).some((w) => w.id === id)) as string[])];
+  const items = once(list(raw.items)
+    .map((i) => ({ i, mine: (r.items ?? []).find((x) => x.id === i?.id) }))
+    .filter(({ i, mine }) => !!mine && typeof i?.stage === 'string' && mine.stages.includes(i.stage.trim()) && i.stage.trim() !== mine.stage)
+    .map(({ i }) => ({ id: i.id as string, stage: (i.stage as string).trim() })));
+  const lines: { id: string; nowSays: string }[] = verdict === 'unclear' ? [] : once<{ id: string; nowSays: string }>((Array.isArray(raw.lines) ? raw.lines : [])
+    .filter((l: any) => typeof l?.id === 'string' && (r.facts ?? []).some((f) => f.id === l.id) && typeof l?.nowSays === 'string' && l.nowSays.trim())
+    .map((l: any) => ({ id: l.id as string, nowSays: (l.nowSays as string).trim().slice(0, 600) })));
+  return { verdict, reply, promises, linesOff, waitsOver, items, lines };
 }
 
 export async function checkTheCorrection(

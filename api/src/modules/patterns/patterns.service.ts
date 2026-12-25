@@ -22,14 +22,15 @@ import { PromptsService } from '../prompts/prompts.service';
 import { runIntake } from '../conversation/intake';
 import { plainVoice } from './plain-voice';
 import { PERIODS_BEFORE_A_PATTERN_IS_SHOWN, PATTERN_ROW_SELECT, patternRowsThisReaderMayRead, servedPatterns, periodsSeen, type AServedPattern, type ALeadPatternMark } from './who-reads-a-pattern';
-import { periodOf } from './period-of';
+import { periodOf, THE_SCHEDULE_FOR_A_PERIOD, theDayASessionOpened } from './period-of';
+import { theBottleneckIn, aBottleneckLine, aBottleneckIsShown } from './what-waits-on-them';
 import { PATTERNS_ARE_SERVED } from './patterns-are-served';
 import { theLeadMarksAPatternAcrossTime } from './the-leads-mark-on-a-pattern';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { theFirstNameFrom } from '../reports/a-title-is-not-a-first-name';
 import { isAgainstAGoalTheyStated, whatTheySaidThisWasFor } from './against-the-goal-they-stated';
 import { saysSomethingCheckable } from '../board/reads';
-import { PatternStatus, TurnRole, GroundStatus, CheckInStatus, Prisma } from '@prisma/client';
+import { PatternStatus, TurnRole, CheckInStatus, Prisma } from '@prisma/client';
 import { mirrorDetection } from '../detectors/mirror-a-detection';
 import { theFactsOnRecord } from '../conversation/the-facts-on-record';
 import {
@@ -82,13 +83,6 @@ export const READS_THAT_MUST_AGREE = 3;
 const THREE_PERIOD_RULE = 3;
 
 
-// Grounds still in motion.
-const ACTIVE_STATUSES: GroundStatus[] = [
-  GroundStatus.AWAITING_PARTIES,
-  GroundStatus.REPORT_READY,
-  GroundStatus.ACTIVE,
-];
-
 /**
  * Pattern detection. Behavioural signals across check-in PERIODS - never a
  * verdict on a person (Part 4). A code only surfaces after it has been observed
@@ -126,21 +120,17 @@ export class PatternsService {
       select: {
         id: true, groundId: true, participantId: true, sessionNumber: true,
         patternsAnalyzedAt: true, specificityDimensions: true, sessionReport: true,
-        completedAt: true, startedAt: true, createdAt: true,
-        ground: { select: { cadence: true, cadenceDays: true } },
+        completedAt: true, startedAt: true, createdAt: true, availableFrom: true,
+        ground: { select: THE_SCHEDULE_FOR_A_PERIOD },
       },
     });
     if (!checkIn || checkIn.patternsAnalyzedAt) return;
     /* Judgements of a person off for this organisation: no pattern is found about anybody, and the check-in is marked read so the sweep does not retry it (organisation/person-judgements.ts). */
     if (!(await thePersonJudgementsAreOnFor(this.prisma, checkIn.groundId))) { await this.markAnalyzed(checkInId); return; }
 
-    /* The period this check-in belongs to, honestly (decision 57, item 1). A session on a weekly-or-
-       slower ground is its own period; a session on a daily ground belongs to the calendar week it
-       fell in, so several sessions in one week are the one period the three-period rule means. */
-    const period = periodOf(
-      { sessionNumber: checkIn.sessionNumber, when: checkIn.completedAt ?? checkIn.startedAt ?? checkIn.createdAt },
-      checkIn.ground,
-    );
+    /* The period this check-in belongs to, honestly (decision 57, item 1): the round of the check-in's schedule it opened in, and on a
+       daily ground the calendar week, so several sessions in one period are the one period the three-period rule means. See period-of. */
+    const period = periodOf({ sessionNumber: checkIn.sessionNumber, when: theDayASessionOpened(checkIn) }, checkIn.ground);
 
     const [turns, records, statedGoalRows] = await Promise.all([
       this.prisma.conversationTurn.findMany({ where: { checkInId }, orderBy: { createdAt: 'asc' } }),
@@ -357,7 +347,62 @@ export class PatternsService {
       }
     }
 
+    /* Who in this check-in is waited on by several people, across every check-in they are in (R1). See what-waits-on-them. */
+    await this.readWhoIsWaitedOn(checkIn.groundId).catch((err: any) =>
+      this.logger.warn(`Could not read who is waited on in ground ${checkIn.groundId}: ${err?.message ?? err}`));
+
     await this.markAnalyzed(checkInId);
+  }
+
+  /**
+   * R1 FOR EVERYBODY IN THIS CHECK-IN WHO HAS BEEN NAMED AS WAITED ON, read across every check-in they are in. One row per person: the
+   * R1 already kept on any of their rows is updated, otherwise it is made on their row here. Written whole from the work mentions each
+   * time, so it is never counted twice and a late mention is caught up by the next check-in.
+   */
+  async readWhoIsWaitedOn(groundId: string): Promise<void> {
+    const named = await this.prisma.workMention.findMany({
+      where: { groundId, kind: 'BLOCKED_BY' as any },
+      select: { aboutParticipantId: true },
+      distinct: ['aboutParticipantId'],
+    });
+    for (const { aboutParticipantId } of named ?? []) {
+      const p = await this.prisma.groundParticipant.findUnique({
+        where: { id: aboutParticipantId },
+        select: { id: true, userId: true, groundId: true, ground: { select: { organizationId: true } } },
+      });
+      if (!p) continue;
+      /* Every row of theirs in the organisation: all their check-ins, whatever part they have in each. */
+      const theirRows = p.userId
+        ? (await this.prisma.groundParticipant.findMany({ where: { userId: p.userId, ground: { organizationId: p.ground.organizationId } }, select: { id: true } })).map((r) => r.id)
+        : [p.id];
+      const waits = await this.prisma.workMention.findMany({
+        where: { aboutParticipantId: { in: theirRows }, kind: 'BLOCKED_BY' as any },
+        select: { groundId: true, sourceParticipantId: true, createdAt: true, sourceParticipant: { select: { userId: true } } },
+      });
+      const bottleneck = theBottleneckIn((waits ?? []).map((w: any) => ({
+        sourceUserId: w.sourceParticipant?.userId ?? null, sourceParticipantId: w.sourceParticipantId, groundId: w.groundId, on: w.createdAt,
+      })).filter((w) => w.sourceUserId !== p.userId || !p.userId));
+      if (!bottleneck) continue;
+      const shown = aBottleneckIsShown(bottleneck);
+      const data = {
+        observationText: aBottleneckLine(bottleneck),
+        seenInSessions: bottleneck.weeks,
+        periodsObserved: bottleneck.weeks.length,
+        lastPeriodNumber: bottleneck.weeks[bottleneck.weeks.length - 1],
+        lastSeenAt: new Date(),
+        status: shown ? PatternStatus.SURFACED : PatternStatus.CANDIDATE,
+        evidenceSource: 'rule',
+      };
+      const existing = await this.prisma.patternDetection.findFirst({ where: { participantId: { in: theirRows }, code: 'R1' } });
+      if (existing) {
+        await this.prisma.patternDetection.update({
+          where: { id: existing.id },
+          data: { ...data, ...(!existing.readyAt && shown ? { readyAt: new Date() } : {}) },
+        });
+      } else {
+        await this.createAndMirror({ groundId: p.groundId, participantId: p.id, code: 'R1', ...data, ...(shown ? { readyAt: new Date() } : {}) });
+      }
+    }
   }
 
   /**
@@ -383,7 +428,7 @@ export class PatternsService {
   ): Promise<{ code: string; observation: string }[]> {
     const kept: { code: string; observation: string }[] = [];
 
-    const result = await this.anthropic.extract<{ detections: { code: string; observation: string }[] }>(
+    const result = await this.anthropic.extract<{ detections: { code: string; observation: string; causeOutsideTheirControl?: boolean }[] }>(
       detectorPrompt + recogniseBlock,
       [{ role: 'user', content }],
       PATTERN_DETECTION_SCHEMA,
@@ -451,6 +496,12 @@ export class PatternsService {
         continue;
       }
       if (!isBadFaithCode(d.code)) continue;
+      /* A PATTERN WHOSE CAUSE WAS OUTSIDE THEIR CONTROL IS NOT THEIRS (Halden round 3, group 13, R101). The read says it, from what they
+         said and the rest of the record; a hearing adjourned for lack of quorum is not somebody shifting blame. See the schema's field. */
+      if (d.causeOutsideTheirControl === true) {
+        this.logger.log(`Check-in ${checkInId}: ${d.code} not kept; the read found its cause outside this person's control.`);
+        continue;
+      }
       /* The confirming call is not made here: a code is confirmed once per check-in, across all the
          reads (analyzeCheckIn, confirmEachCodeOnce), not once in every read that kept it. */
 
@@ -658,10 +709,10 @@ export class PatternsService {
     const latest = await this.prisma.checkIn.findFirst({
       where: { groundId },
       orderBy: { sessionNumber: 'desc' },
-      select: { sessionNumber: true, completedAt: true, startedAt: true, createdAt: true, ground: { select: { cadence: true, cadenceDays: true } } },
+      select: { sessionNumber: true, completedAt: true, startedAt: true, createdAt: true, availableFrom: true, ground: { select: THE_SCHEDULE_FOR_A_PERIOD } },
     });
     const currentPeriod = latest
-      ? periodOf({ sessionNumber: latest.sessionNumber, when: latest.completedAt ?? latest.startedAt ?? latest.createdAt }, latest.ground)
+      ? periodOf({ sessionNumber: latest.sessionNumber, when: theDayASessionOpened(latest) }, latest.ground)
       : 0;
 
     // 1. Tag CANDIDATE detections with their period number if not yet tagged.
@@ -711,77 +762,6 @@ export class PatternsService {
     const now = new Date();
     const start = since ?? new Date(now.getTime() - 7 * 86_400_000);
     return (await theirApprovedLeave(this.prisma as any, p.userId, p.ground?.organizationId ?? null)).some((l) => l.from <= now && l.to >= start);
-  }
-
-  /**
-   * Gap #29 - detectConcentrationRisk(orgId):
-   * Detects when a single person (by userId) appears as a participant in 3 or
-   * more active grounds simultaneously within the same organisation. When
-   * detected, creates a CONCENTRATION_RISK PatternDetection on one of those
-   * grounds (the earliest) so it surfaces in the alignment feed.
-   */
-  async detectConcentrationRisk(orgId: string): Promise<void> {
-    if (!(await thePersonJudgementsAreOn(this.prisma, orgId))) return;
-    // Find all active grounds for the org.
-    const activeGrounds = await this.prisma.ground.findMany({
-      where: { organizationId: orgId, status: { in: ACTIVE_STATUSES } },
-      select: {
-        id: true,
-        participants: {
-          where: { userId: { not: null } },
-          select: { id: true, userId: true },
-        },
-      },
-    });
-
-    // Count how many active grounds each userId appears in.
-    const groundsByUser = new Map<string, { groundId: string; participantId: string }[]>();
-    for (const ground of activeGrounds) {
-      for (const p of ground.participants) {
-        if (!p.userId) continue;
-        const entry = { groundId: ground.id, participantId: p.id };
-        const existing = groundsByUser.get(p.userId) ?? [];
-        existing.push(entry);
-        groundsByUser.set(p.userId, existing);
-      }
-    }
-
-    for (const [userId, entries] of groundsByUser) {
-      if (entries.length < 3) continue;
-
-      // Use the first entry as the anchor ground for this detection.
-      const anchor = entries[0];
-      const observationText =
-        `A single participant (user ${userId}) is an active party in ${entries.length} simultaneous grounds ` +
-        `within this organisation. Concentration in multiple active grounds at once may indicate over-extension ` +
-        `or undue influence across proceedings.`;
-
-      const existingRisk = await this.prisma.patternDetection.findUnique({
-        where: { participantId_code: { participantId: anchor.participantId, code: 'CONCENTRATION_RISK' } },
-      });
-
-      if (!existingRisk) {
-        await this.prisma.patternDetection.create({
-          data: {
-            groundId: anchor.groundId,
-            participantId: anchor.participantId,
-            code: 'CONCENTRATION_RISK',
-            observationText,
-            periodsObserved: 1,
-            status: PatternStatus.SURFACED,
-          },
-        });
-        this.logger.warn(
-          `Concentration risk detected: user ${userId} active in ${entries.length} grounds (org ${orgId})`,
-        );
-      } else {
-        // Update the observation if the count changed.
-        await this.prisma.patternDetection.update({
-          where: { id: existingRisk.id },
-          data: { observationText, lastSeenAt: new Date() },
-        });
-      }
-    }
   }
 
   /**
@@ -967,13 +947,13 @@ export class PatternsService {
     const [participant, checkIns] = await Promise.all([
       this.prisma.groundParticipant.findUnique({
         where: { id: participantId },
-        select: { roleAsDescribed: true, ground: { select: { cadence: true, cadenceDays: true } } },
+        select: { roleAsDescribed: true, ground: { select: THE_SCHEDULE_FOR_A_PERIOD } },
       }),
       this.prisma.checkIn.findMany({
         where: { participantId, status: CheckInStatus.COMPLETED },
         orderBy: { sessionNumber: 'asc' },
         select: {
-          sessionNumber: true, completedAt: true, startedAt: true, createdAt: true,
+          sessionNumber: true, completedAt: true, startedAt: true, createdAt: true, availableFrom: true,
           recordEntries: { select: { text: true } },
         },
       }),
@@ -981,10 +961,7 @@ export class PatternsService {
 
     const byPeriod = new Map<number, { texts: string[]; thinking: number[]; output: number[]; meeting: number[]; specificity: number[] }>();
     for (const ci of checkIns) {
-      const period = periodOf(
-        { sessionNumber: ci.sessionNumber, when: ci.completedAt ?? ci.startedAt ?? ci.createdAt },
-        participant?.ground,
-      );
+      const period = periodOf({ sessionNumber: ci.sessionNumber, when: theDayASessionOpened(ci) }, participant?.ground);
       const periodText = ci.recordEntries.map((r) => r.text).join(' ');
       const intake = runIntake(periodText);
       const bucket = byPeriod.get(period) ?? { texts: [], thinking: [], output: [], meeting: [], specificity: [] };

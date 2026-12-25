@@ -30,7 +30,10 @@ describe('the honest controls of round 38 have nothing against them, forming or 
       const strength = theRecordOf(who).patterns.find((p) => p.key === 'quiet-excellence');
       expect(strength).toMatchObject({ state: 'holds', kind: 'strength' });
     }
-    expect(theRecordOf('joseph').patterns.find((p) => p.key === 'quiet-excellence')!.saying).toBe('Joseph has kept 2 promises and shown proof for 6 pieces of work.');
+    /* Changed 2 December 2026 (Msingi round 3, U15): 6 counted a line the read said needed no proof ("I did share a photo of the Awach
+       group's signed attendance sheet" or "the review was completed"), proved only by the document in the same message. Work proved is
+       a claim with proof that the read did not say needed none. */
+    expect(theRecordOf('joseph').patterns.find((p) => p.key === 'quiet-excellence')!.saying).toBe('Joseph has kept two promises and shown proof for five pieces of work.');
   });
 });
 

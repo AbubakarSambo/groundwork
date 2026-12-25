@@ -28,7 +28,7 @@ describe('B-102: a member\'s document is her own evidence', () => {
     const { held, saved } = await readAs('p-amani');
     expect(held.forEverybody).toEqual([]);
     expect(saved.waiting).toEqual([]);
-    const said = theContextWeHave(held, { asking: true, reader: { participantId: 'p-amani' } });
+    const said = theContextWeHave(held, { reader: { participantId: 'p-amani' } });
     expect(said ?? '').not.toMatch(/For everyone in this check-in/);
     expect(said ?? '').not.toMatch(/40,000/);
   });
@@ -44,6 +44,6 @@ describe('B-102: a member\'s document is her own evidence', () => {
 
   it('the lead\'s own file still offers it, as before', async () => {
     const { held } = await readAs('p-lead');
-    expect(theContextWeHave(held, { asking: true })).toContain('For everyone in this check-in, the target for Acme is 40,000.');
+    expect(theContextWeHave(held)).toContain('For everyone in this check-in, the target for Acme is 40,000.');
   });
 });

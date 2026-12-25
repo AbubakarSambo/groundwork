@@ -3,6 +3,7 @@ import { DocumentsService } from '../documents/documents.service';
 import { canSeeDocument } from '../documents/who-can-see-a-document';
 import { defaultVisibilityForUpload } from '../documents/a-document-is-context';
 import { I_COULD_NOT_OPEN_THAT_FILE, PHOTOS_YOU_SEND_HERE_ARE_PROOF } from '../public-api/whatsapp-for-an-organisation.service';
+import { WHAT_WOULD_YOU_LIKE_TO_ADD } from '../conversation/add-something';
 import { DocumentVisibility } from '@prisma/client';
 
 const ONCE = 'Photos you send here are added to your check-in as proof, so your lead can see them.';
@@ -55,7 +56,8 @@ function amaniSends(message: any, content = 'Acme 40000 won', notes: Notes = [],
 
 describe('a photo and a PDF sent on WhatsApp', () => {
   it.each([
-    ['a PDF', { type: 'document', document: { id: 'm-1', mime_type: 'application/pdf', filename: 'pipeline.pdf' } }, '"pipeline.pdf"', 'typed'],
+    /* Changed in Halden round 3, group 8 (R20): a stored file name is never said; the file's own reply names it by what it is. */
+    ['a PDF', { type: 'document', document: { id: 'm-1', mime_type: 'application/pdf', filename: 'pipeline.pdf' } }, 'Your document', 'typed'],
     ['a photo', { type: 'image', image: { id: 'm-2', mime_type: 'image/jpeg' } }, 'Your photo', 'photo'],
   ])('%s is kept on her check-in as an app upload she has opened to the check-in, and counted as proof', async (_what, message, called, origin) => {
     const { h, d, created, send } = amaniSends(message);
@@ -112,11 +114,14 @@ describe('a location pin sent on WhatsApp', () => {
     expect(h.said[0]).not.toMatch(/named|address/);
   });
 
-  it('with no check-in open, it is not put anywhere and she is told so', async () => {
+  /* Changed 1 December 2026 (Halden round 3, group 4): with nothing open this minute a pin goes into her session for this period
+     (grounds/the-session-for-a-day.ts). Only somebody in no check-in that is running has nowhere to put it, and is told so plainly. */
+  it('in no check-in that is running, it is not put anywhere and she is told so', async () => {
     const h = anInboundHarness({ open: [], thread: null });
+    (h.service as any).theirSessionsNow = jest.fn(async () => []);
     const body = { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.x', from: '254700000001', type: 'location', location: { latitude: 1, longitude: 2 } }] } }] }] };
     await h.service.handle('org-1', body, 'ours');
-    expect(h.said).toEqual(['There is no check-in open to put that on. I will message you here when the next one opens; send it again then.']);
+    expect(h.said).toEqual(['You are not in a check-in that is running, so I have not added that to one.']);
   });
 });
 
@@ -165,7 +170,7 @@ describe('who sees a photo, a PDF or a pin: whoever sees her other shared proof 
     expect(third.h.said[0]).not.toContain(ONCE);
     const fourth = amaniSends({ type: 'document', document: { id: 'm-1', mime_type: 'application/pdf', filename: 'pipeline.pdf' } }, 'Acme 40000 won', notes);
     await fourth.send();
-    expect(fourth.h.said).toEqual(['"pipeline.pdf" is on your check-in.']);
+    expect(fourth.h.said).toEqual(['Your document is on your check-in.']);
   });
 
   it('with adding documents switched off, nothing is shared and she is not told the lead can see it', async () => {
@@ -180,5 +185,32 @@ describe('who sees a photo, a PDF or a pin: whoever sees her other shared proof 
     await d.upload('g-1', 'u-amani', { originalname: 'pipeline.pdf', mimetype: 'application/pdf', buffer: Buffer.from('%PDF-1.4 fake'), size: 13 } as any);
     expect(created[0].visibility).toBe(DocumentVisibility.OWN);
     expect(canSeeDocument(created[0], readers['Rukia, the lead'], true)).toBe(false);
+  });
+});
+
+/* Halden quarter test, 27 November 2026: Patience's cash book went on a check-in that never opened, so the receipt she sent next had nowhere to go. */
+describe('a file sent to a check-in that has not started', () => {
+  it('opens it, as words do, and the file goes in', async () => {
+    const h = anInboundHarness({ open: [{ ...OPEN, status: 'NOT_STARTED' as any }], thread: { checkInId: 'ci-1' }, who: { personId: 'person-amani', userId: 'u-amani' } });
+    h.whatsapp.fetchMediaOn.mockResolvedValue({ buffer: Buffer.from('%PDF-1.4 fake'), mimeType: 'application/pdf' });
+    const { d, created } = realDocuments('Cash book, week 1');
+    (h.service as any).documents = d;
+    const body = { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.cb1', from: '254700000001', timestamp: String(TUESDAY_10_42), type: 'document', document: { id: 'm-9', mime_type: 'application/pdf', filename: 'cashbook-w01.pdf' } }] } }] }] };
+    await h.service.handle('org-1', body, 'ours');
+    expect(h.conversation.open).toHaveBeenCalledWith('ci-1', 'u-amani', WHAT_WOULD_YOU_LIKE_TO_ADD);
+    expect(created).toHaveLength(1);
+  });
+});
+
+/* Halden quarter test, 27 November 2026: Musa's tracker came with a note every week, nothing recorded him saying anything, and his lead was told to call him. */
+describe('what is written with a file', () => {
+  it('is kept as what they said in the check-in, so a week they sent only a file with a note counts as checked in', async () => {
+    const h = anInboundHarness({ open: [OPEN], thread: { checkInId: 'ci-1' }, who: { personId: 'person-amani', userId: 'u-amani' } });
+    h.whatsapp.fetchMediaOn.mockResolvedValue({ buffer: Buffer.from('%PDF-1.4 fake'), mimeType: 'application/pdf' });
+    const { d } = realDocuments('IDEC tracker');
+    (h.service as any).documents = d;
+    const body = { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.tr1', from: '254700000001', timestamp: String(TUESDAY_10_42), type: 'document', document: { id: 'm-10', mime_type: 'application/pdf', filename: 'idec-tracker.pdf', caption: 'Kiln 027 approved today. Girth gear still under review.' } }] } }] }] };
+    await h.service.handle('org-1', body, 'ours');
+    expect(h.prisma.conversationTurn.create).toHaveBeenCalledWith({ data: { checkInId: 'ci-1', role: 'PERSON', content: 'Kiln 027 approved today. Girth gear still under review.' } });
   });
 });

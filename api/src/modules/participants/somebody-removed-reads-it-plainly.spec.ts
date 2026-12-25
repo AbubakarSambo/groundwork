@@ -24,10 +24,13 @@ describe('somebody who was removed from a check-in', () => {
 describe('every reader of who is on the team leaves out who has left, where it loads them', () => {
   const read = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8');
   it('the board, the lists Today reads and the report all ask for people who have not left', () => {
-    expect(read('board/board.service.ts')).toContain('where: { leftAt: null },\n          select: {\n            id: true, email: true, userId: true, partyType');
+    /* Since Batch S (e35c4cbdb) the board reads everyone, so a report's letters keep meaning the same person, and takes whoever has left out at once. */
+    expect(read('board/board.service.ts')).toContain('(ground as any).participants = (ground.participants ?? []).filter((p: any) => !p.leftAt);');
     expect(read('grounds/grounds.service.ts').match(/participants: \{ where: \{ leftAt: null \}, select/g)!.length).toBeGreaterThanOrEqual(4);
     const reports = read('reports/reports.service.ts');
-    expect(reports).toContain('where: { participant: { groundId, leftAt: null } }');
+    /* Changed (round 8, R7-13, 8396d4f90): the report and its catch-up read the record through one filter, theLinesAReportReads. */
+    expect(reports).toContain('where: theLinesAReportReads(groundId)');
+    expect(read('reports/a-report-is-rebuilt-when-something-new-comes-in.ts')).toContain('({ participant: { groundId, leftAt: null } })');
     expect(reports).toContain('!p.managingOnly && !p.leftAt');
     expect(reports).toContain('&& !(p as any).leftAt');
   });

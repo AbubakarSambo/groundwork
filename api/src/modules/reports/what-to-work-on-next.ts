@@ -63,6 +63,8 @@ export interface WhatToWorkOnNext {
    */
   role: {
     label: string;
+    /** The kind of work the block is about: the map's own label, or null for the block read from what somebody said (it names no job). */
+    ofWork: string | null;
     onTrack: string;
     goingWrong: string;
     protectAgainst: string;
@@ -104,8 +106,8 @@ export interface CoachingInputs {
   /**
    * WHAT KIND OF WORK THIS PERSON'S RECORD IS ACTUALLY MADE OF, and how sure the engine is.
    *
-   * `detectFunction` has been writing these two columns for a long time and nothing on the report
-   * ever read them, which is why 749 lines of role map were dead weight here.
+   * The role as described, mapped onto the library by the model (board/a-job-is-read-from-what-they-do.ts), writes these two
+   * columns; for a long time nothing on the report read them, which is why 749 lines of role map were dead weight here.
    */
   detectedFunction: string | null;
   functionConfidence: number | null;
@@ -164,10 +166,9 @@ const LIBRARY = new Map([...BAD_FAITH_CODES, ...POSITIVE_CODES, ...CARRYING_CODE
  * signals, and what that function's people get unfairly read as. The switch existed because
  * nothing here read `detectedFunction`, which is the column that selects the map.
  *
- * LOW CONFIDENCE DEGRADES TO STAGE, NOT TO A WRONG MAP. `priorFunctionFromRole` returns 0.4 for a
- * title alone, deliberately, because a title is weak evidence - somebody titled product manager
- * whose record is all coordination reads as project management, and coaching them out of the wrong
- * map is worse than not coaching them. Below `MIN_COACHING_CONFIDENCE` there is no map and the
+ * LOW CONFIDENCE DEGRADES TO STAGE, NOT TO A WRONG MAP. A role the model is only probably right
+ * about is held below the floor until the person confirms it, because coaching somebody out of the
+ * wrong map is worse than not coaching them. Below `MIN_COACHING_CONFIDENCE` there is no map and the
  * note says so, rather than quietly reading against a function nobody established.
  */
 export function whichRoleMap(
@@ -270,6 +271,7 @@ function roleBlock(map: RoleMap | null, pair: { noticed: string; lookingLike: st
   if (!map) return null;
   return {
     label: map.label,
+    ofWork: map.label,
     onTrack: map.onTrackMeans,
     goingWrong: map.goingWrongLooksLike,
     protectAgainst: map.protectAgainst,
@@ -287,8 +289,10 @@ function roleBlock(map: RoleMap | null, pair: { noticed: string; lookingLike: st
  */
 const GENERAL_ROLE_BLOCK = {
   label: 'What you said',
+  /* A heading, not a kind of work: it was fed to the coaching wording as "in what you said work" (Msingi round 9). */
+  ofWork: null,
   onTrack: 'What you said can be checked later, because it has a date, a number or a name on it. You also say what you did about anything that stalled.',
-  goingWrong: 'What you said is hard to check later: it has no dates, numbers or names, or things were named and not carried through.',
+  goingWrong: 'Some of what you said will be hard to check later. It has no dates, numbers or names, or things were named and not carried through.',
   protectAgainst: 'A short account is not a weak one. If you said little, little may have happened yet, or nobody may have asked the right question. Nothing here is read against a kind of job.',
   noticed: null,
   lookingLike: null,

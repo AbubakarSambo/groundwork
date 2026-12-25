@@ -122,7 +122,7 @@ function theDatabaseFor(whose: typeof NGOZI | typeof TUNDE) {
     groundDocument: { findMany: jest.fn(async () => []) },
     patternDetection: { findMany: jest.fn(async () => []), count: jest.fn(async () => 0) },
     organization: { findUnique: jest.fn(async () => ({ release1bTabsOn: SWITCH_ON, release1SalesBoardOn: false })) },
-    itemEvidence: { findMany: jest.fn(async (args: any) => (args?.where?.participantId === whose.id ? [{ readAs: 'A signed order', itemName: 'Harbor Foods', countsAsProof: true, shows: 'An order for 25 units, signed 13 October.', document: { fileName: 'IMG_2231.jpg' } }] : [])) },
+    itemEvidence: { findMany: jest.fn(async (args: any) => (args?.where?.participantId === whose.id ? [{ readAs: 'A signed order', countsAs: 'A signed order', itemName: 'Harbor Foods', countsAsProof: true, shows: 'An order for 25 units, signed 13 October.', document: { fileName: 'IMG_2231.jpg' } }] : [])) },
   };
 }
 

@@ -42,10 +42,16 @@ describe('the board calls the one helper, for the one reader, right where it ret
     expect(board).not.toMatch(/viewerIsTheSubjectOfAnEvaluationCheckIn\(\{[\s\S]{0,200}isLead:\s*runsThisGround/);
   });
 
-  it('an admin WITHOUT access to this check-in is redacted too, the same access rule decision 58 gave patterns', () => {
+  /*
+   * CHANGED 6 December 2026 (Hafsah's decision of 22 November): an admin without access is no longer walled on evaluation check-ins only.
+   * On every kind of check-in, anybody who is not in it and does not run it reads the whole board in Groundwork's own words, through the one
+   * rule every page reads (reports/who-reads-their-exact-words). Wider than the branch this used to pin, never narrower; its rendered proof
+   * is an-admin-outside-reads-it-in-our-words.spec.ts.
+   */
+  it('an admin WITHOUT access to this check-in is redacted too, on every kind of check-in, by the one rule, at the return', () => {
     expect(board).toContain('const evaluationWordsRunsIt = runsItForAPattern(ground as any, requestingUserId)');
-    expect(board).toContain('const adminWithoutCheckInAccess = adminHere && !evaluationWordsRunsIt && isEvaluationCheckIn(ground.scenario)');
-    expect(board).toMatch(/\}\)\s*\|\|\s*adminWithoutCheckInAccess\)\s*\{/);
+    expect(board).toContain("from '../reports/who-reads-their-exact-words'");
+    expect(board).toMatch(/return readsTheirExactWords\(ground as any, requestingUserId\) \? served : inOurWordsOn\(this\.prisma, groundId, served\);/);
   });
 
   it('redacts divergence positions/perspectives, and passes the viewer\'s own resolved name so their own side is left alone', () => {

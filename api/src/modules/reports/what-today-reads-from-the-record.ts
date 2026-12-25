@@ -1,8 +1,9 @@
+import { theLeadIsNeeded } from './a-difference-is-two-people-disagreeing';
 import { notABlockerTheyRaised } from '../board/not-a-blocker-they-raised';
 import { thePersonJudgementsAreOn, thePersonJudgementsAreOnFor } from '../organisation/person-judgements';
 import { dedupeDependencies } from '../board/reads';
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
-import { peopleSaidDifferentThingsAbout } from './what-people-said-differently-about';
+import { theDifferenceInOneSentence } from '../board/a-difference-said-once';
 import { theDifferencesThatAreOnlyATargetSaidAgain } from '../board/a-target-said-again-is-that-target';
 import { theCorrectionsOnTheCheckIn, isOnlyACorrection, whoIsBehindALabel } from './a-correction-is-their-latest-word';
 import { isASalesKind } from '../board/the-kind-of-work';
@@ -65,6 +66,12 @@ export interface ForTheLead {
   decide: string;
   why: string;
   changes?: string;
+  /**
+   * The ids of the records it is about, where it is about one on record: a wait's id, or the board item a point still open is about,
+   * checked against the items on the check-in. Today says each thing once by these (what-needs-you-said-once.ts), so a thing to do
+   * next week about the cold room is not said again beside the cold room's risk.
+   */
+  aboutIds?: string[];
   /**
    * A difference on a sales check-in that is only a target said again (point 9). Set only where the caller asked to keep them
    * marked (the weekly report, which decides at its read by Release 1's switch); otherwise such a difference is left out where
@@ -317,6 +324,7 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
     out.push({
       id: `handoff-${d.id}`,
       decide,
+      aboutIds: [d.id],
       why,
       ...(then ? { changes: `Once it is settled, ${inASentence(then).replace(/[.!?]+$/, '')}.` } : {}),
       order: onTheLead(d) ? 0 : 1,
@@ -336,6 +344,8 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
   out.push(...differences
     .filter((d) => !(leaveOut && d.onlyATargetSaidAgain))
     .map(({ onlyATargetSaidAgain, ...x }) => ({ ...x, ...(opts.markTargetsSaidAgain && onlyATargetSaidAgain ? { onlyATargetSaidAgain } : {}), order: 1 })));
+  /* What the report keeps as still open without a disagreement, said as what it is (L8). */
+  out.push(...(await whatTheReportKeepsStillOpen(prisma, groundId, participants, lead)).map((x) => ({ ...x, order: 1 })));
 
   /*
    * DECISION 57, ITEM 3, FROM LAYER 3 (F2, 2 November 2026). "After a pattern reaches the lead, they are nudged once to have the
@@ -451,16 +461,57 @@ export async function whereWhatPeopleSaidDiffers(
     const topic = named(d?.topic);
     const settledBy = named(d?.settledBy);
     const atStake = named(d?.atStake);
+    /* The difference said the way the board says it, from the one writer (board/a-difference-said-once): each name with what that person
+       said, where the lead may read every name; otherwise who saw it differently and about what. What would settle it is the thing to do. */
+    const nameFor = (l: string) => (leadLabel && l.trim().toLowerCase() === leadLabel.toLowerCase() ? 'you' : visible.get(l.trim()));
+    const theDifference = theDifferenceInOneSentence(
+      { topic, positions: sides.map((side: any) => ({ participantLabel: side?.participantLabel, view: named(side?.view ?? side?.position) })) },
+      whoSaid,
+      nameFor,
+    );
     out.push({
       id: `difference-${i + 1}`,
       /* The one sentence the board says for a difference (Hafsah, 30 October 2026: "Settle the difference between what you and
          Kwame said" sat beside the board's own sentence for the same thing). */
-      decide: settledBy ? sentence(settledBy) : peopleSaidDifferentThingsAbout(topic, whoSaid),
-      why: settledBy
-        ? `${topic ? `${sentence(topic)} ` : ''}${whoSaid} said different things about this.`
-        : 'What people said about this does not match.',
+      decide: settledBy ? sentence(settledBy) : theDifference,
+      why: settledBy ? theDifference : 'Nobody has said yet what would settle it.',
       ...(atStake ? { changes: sentence(atStake) } : {}),
       ...(sameTarget.has(d) ? { onlyATargetSaidAgain: true as const } : {}),
+    });
+  });
+  return out;
+}
+
+/**
+ * WHAT IS STILL OPEN WITHOUT A DISAGREEMENT, FOR THE LEAD (Msingi Foods round 2, L8). Baraka read "People said different things about
+ * no individual depot target has been assigned" here and in his summary, when nobody had disagreed. The report now keeps such a thing
+ * in `stillOpen`, in its own sentence, and it is said here as that sentence, with names in as the lead's report has them. Only the
+ * ones the report says need the lead (round 6, A8): the rest stay on the board's own list.
+ */
+export async function whatTheReportKeepsStillOpen(prisma: any, groundId: string, participants: any[], lead: any | null): Promise<ForTheLead[]> {
+  const report = await prisma.report?.findUnique?.({ where: { groundId }, select: { stillOpen: true } })?.catch?.(() => null);
+  const open = ((Array.isArray(report?.stillOpen) ? report.stillOpen : []) as any[]).filter(theLeadIsNeeded);
+  if (!open.length) return [];
+  const labels = labelsForParties(participants as any);
+  const visible = namesVisibleTo(lead?.id ?? null, participants as any);
+  const leadLabel = lead ? labels.get(lead.id) ?? null : null;
+  const named = (t: unknown) => withNames(String(t ?? '').trim(), visible, labels.values(), { viewerLabel: leadLabel });
+  /* The item each point is about, only where it is still an item on this check-in (a folded or removed one is on no list). */
+  const onRecord = [...new Set(open.slice(0, 4).map((o) => String(o?.about ?? '').trim()).filter(Boolean))];
+  const items = new Set<string>(onRecord.length
+    ? ((await Promise.resolve(prisma.workItem?.findMany?.({ where: { groundId, id: { in: onRecord } }, select: { id: true } })).catch(() => [])) ?? []).map((w: any) => w.id)
+    : []);
+  const out: ForTheLead[] = [];
+  open.slice(0, 4).forEach((o, i) => {
+    const says = named(o?.says);
+    if (!says) return;
+    const settledBy = named(o?.settledBy);
+    const about = String(o?.about ?? '').trim();
+    out.push({
+      id: `still-open-${i + 1}`,
+      decide: settledBy ? sentence(settledBy) : sentence(says),
+      why: settledBy ? sentence(says) : 'Nobody has disagreed about this. It is still open.',
+      ...(items.has(about) ? { aboutIds: [about] } : {}),
     });
   });
   return out;

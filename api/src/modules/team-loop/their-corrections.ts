@@ -48,16 +48,19 @@ export async function checkACorrectionOnTheTeamsWork(
   const checked = await checkTheCorrection(engine, prompts, a.message, record).catch(() => null);
   if (!checked) return null;
   if (checked.verdict === 'unclear' && a.passOnWhenUnclear) return null;
-  if (checked.verdict === 'backed' && checked.promise) {
-    const id = checked.promise.id.replace(/^commitment:/, '');
-    if (checked.promise.nowIs === 'DONE') {
-      /* A promise is marked done only on a document that shows THIS promise kept. A document about the same matter, or somebody else's earlier email, is not that: nothing changes, and the one thing that would show it is asked for once. */
-      const promised = record.promises.find((p) => p.id === checked.promise!.id);
-      const shownBy = await a.whichShowsIt?.({ thing: promised?.text ?? '', documents: documentsOf.get(checked.promise.id) ?? [] }).catch(() => null) ?? null;
-      if (!shownBy) return NOT_CHANGED_YET(a.first);
-      await markACommitmentDone(prisma, id);
-      await prisma.commitment.update({ where: { id }, data: { provenBy: `material:${shownBy}`, waitingOn: null } });
-    } else await prisma.commitment.update({ where: { id }, data: { state: 'SLIPPED' } });
+  if (checked.verdict === 'backed' && checked.promises.length) {
+    /* Every promise the correction settles (Halden round 3, group 8), not only the first. */
+    for (const settled of checked.promises) {
+      const id = settled.id.replace(/^commitment:/, '');
+      if (settled.nowIs === 'DONE') {
+        /* A promise is marked done only on a document that shows THIS promise kept. A document about the same matter, or somebody else's earlier email, is not that: nothing changes, and the one thing that would show it is asked for once. */
+        const promised = record.promises.find((p) => p.id === settled.id);
+        const shownBy = await a.whichShowsIt?.({ thing: promised?.text ?? '', documents: documentsOf.get(settled.id) ?? [] }).catch(() => null) ?? null;
+        if (!shownBy) return NOT_CHANGED_YET(a.first);
+        await markACommitmentDone(prisma, id);
+        await prisma.commitment.update({ where: { id }, data: { provenBy: `material:${shownBy}`, waitingOn: null } });
+      } else await prisma.commitment.update({ where: { id }, data: { state: 'SLIPPED' } });
+    }
   } else if (checked.verdict === 'needs_proof' || checked.verdict === 'contradicted') {
     /* Left as it is, and not chased while they find the proof. Only for a person speaking about their own: Ebele correcting one line does not quieten a whole team. */
     if (a.contacts.length === 1) for (const p of record.promises) await prisma.commitment.update({ where: { id: p.id.replace(/^commitment:/, '') }, data: { lastFollowedUpAt: a.now } }).catch(() => undefined);

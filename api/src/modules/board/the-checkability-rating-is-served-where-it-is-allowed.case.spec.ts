@@ -58,7 +58,7 @@ function anyRatingIn(v: unknown, path = ''): string[] {
 const NOTHING_CHECKABLE_ON_THE_BOARD = (name: string) =>
   `Nothing ${name} has said so far is checkable, because nobody else can check it yet. A number, a date or a document for what moved would change that.`;
 const NOTHING_CHECKABLE_TODAY = (name: string) =>
-  `Nothing ${name} said this round can be checked yet. A number, a date or a document for what moved would change that.`;
+  `Nothing ${name} said in this check-in can be checked yet. A number, a date or a document for what moved would change that.`;
 const WHAT_TO_ASK = (name: string) => `Ask ${name} for a photo, a message or a document that shows what moved.`;
 
 /** "Nothing checkable" beside the name, with what to ask next, as the lead and the admins read it. */

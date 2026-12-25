@@ -18,7 +18,9 @@ const CODE = SERVICE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '
 /* Request 99: the old report body is gone. The section lives in WhatToProbeThemOn, fed by the
    session report page. */
 const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const CALLER = strip(readFileSync(join(__dirname, '../../../../client/src/pages/report/SessionReportPage.tsx'), 'utf8'));
+/* SessionReportPage.tsx went with the Batch S screens (20 November 2026). WhatToProbeThemOn's one caller now is the board (BoardPage.tsx),
+   which passes it the read on each person and no starting point: see the note on the last test. */
+const CALLER = strip(readFileSync(join(__dirname, '../../../../client/src/pages/board/BoardPage.tsx'), 'utf8'));
 const PAGE = readFileSync(join(__dirname, '../../../../client/src/components/gw/WhatToProbeThemOn.tsx'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/^\s*\/\/.*$/gm, '');
@@ -60,7 +62,9 @@ describe('the report asks before it answers', () => {
      * server's refusal could be worked around in the client, which is the failure this pins.
      */
     expect(PAGE).toMatch(/startedAt && startedAt\.length > 0 &&/);
-    expect(CALLER).toMatch(/startedAt=\{\(groundReport as any\)\?\.whereThisStarted\}/);
+    /* Not drawn anywhere since Batch S: the board's caller passes no startedAt, and no endpoint the board reads serves whereThisStarted.
+       Reported for a decision rather than rewired here; if it is wired again it must come in as the server sent it, ungated by the page. */
+    expect(CALLER).toMatch(/<WhatToProbeThemOn reads=\{b\.coaching\.eachPerson\} \/>/);
     expect(PAGE).not.toMatch(/canShowMovement/);
     expect(CALLER).not.toMatch(/canShowMovement/);
   });

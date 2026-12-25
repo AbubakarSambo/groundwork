@@ -54,7 +54,7 @@ export function readThePeopleAsAPersonWould(text: string): APersonNamed[] {
   for (const seg of segments) {
     if (/\b(?:my|our)\s+(?:executive\s+)?(?:assistant|ea|pa|secretary)\b/i.test(seg) || /\bis\s+my\s+(?:executive\s+)?(?:assistant|ea|pa|secretary)\b/i.test(seg)) continue;
     const emails = seg.match(EMAIL) ?? [];
-    const phones = (seg.replace(EMAIL, ' ').match(PHONE) ?? []).filter((p) => p.replace(/\D/g, '').length >= 8);
+    const phones = ((seg.replace(EMAIL, ' ').match(PHONE) ?? []) as string[]).filter((p) => p.replace(/\D/g, '').length >= 8);
     const head = seg.replace(EMAIL, ' ').replace(PHONE, ' ').replace(/^(?:my team|the team|team|names?|contacts?)\s*:\s*/i, '');
     const candidate = theNameIn(head);
     const pronoun = !candidate && /\b(?:his|her|their)\b/i.test(seg);

@@ -1,3 +1,4 @@
+import { inWords } from '../../common/how-long-a-check-in-takes';
 /**
  * WHAT IS IN THE WAY, IN FULL SENTENCES (request 134 item 6). The header put a count and a name together in the screen
  * ("1 thing is in the way, the oldest being the tax view, waiting since 29 September."), which said "the oldest" of one
@@ -17,7 +18,7 @@ const bare = (s: string) => s.trim().replace(/^["“](.*)["”]$/, '$1').replace
  */
 export function theGlanceInASentence(blockers: AListedBlocker[], dayOf: (iso: string) => string | null, worries = 0): string {
   const n = blockers.length;
-  if (n === 0 && worries > 0) return `No wait is listed against a named person, but ${worries === 1 ? '1 worry is' : `${worries} worries are`} on record.`;
+  if (n === 0 && worries > 0) return `No wait is listed against a named person, but ${worries === 1 ? 'one worry is' : `${inWords(worries)} worries are`} on record.`;
   if (n === 0) return 'Nothing is in the way.';
   const dated = [...blockers].filter((b) => b.raised?.firstRaisedAt).sort((a, b) => String(a.raised!.firstRaisedAt).localeCompare(String(b.raised!.firstRaisedAt)));
   const oldest = dated[0] ?? blockers[0];

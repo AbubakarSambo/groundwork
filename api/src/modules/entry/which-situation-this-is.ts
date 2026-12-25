@@ -54,7 +54,7 @@ ${SCENARIO_KEYS}
 
 ${PRECEDENCE_RULE}
 
-The kinds of work, one of these fifteen or none:
+The kinds of work, one of these sixteen or none:
 ${THE_KINDS_IN_WORDS}
 
 The situation is why the check-in is set up; the kind is what the work itself is. ${HOW_A_KIND_IS_CHOSEN}
@@ -85,7 +85,7 @@ export const THE_CLASSIFICATION_SCHEMA = {
   },
 };
 
-/** The kind is there only when the reading named one of the fifteen. */
+/** The kind is there only when the reading named one of the sixteen. */
 export type Classification = { scenario: GroundScenario | null; confidence: 'high' | 'low'; kind?: KindOfWork };
 
 /** Reads the model's answer. A situation that is not one of ours is no situation; low confidence is no situation. The kind stands on its own. */

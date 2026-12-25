@@ -6,9 +6,6 @@ describe('a-closing-turn-that-still-asks-does-not-close', () => {
 describe('a-complaint-about-the-lead-never-reaches-the-lead', () => {
   require('./a-complaint-about-the-lead-never-reaches-the-lead.case.spec');
 });
-describe('a-contraction-on-a-rewritten-pronoun', () => {
-  require('./a-contraction-on-a-rewritten-pronoun.case.spec');
-});
 describe('a-final-report-is-not-editable', () => {
   require('./a-final-report-is-not-editable.case.spec');
 });

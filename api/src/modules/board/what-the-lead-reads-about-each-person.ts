@@ -1,7 +1,7 @@
 import { theCheckInsSaid } from './a-day-they-checked-in';
 import { CHECK_INS_BEFORE_A_PATTERN } from '../patterns/patterns-across-the-assessments';
 import type { AStoredPersonsRecord } from './the-persons-record-store';
-import { theOneThingToCoach, type ACoaching, type AThingToCoach, type AClaim, type ThePersonsRecord } from './the-persons-record';
+import { theOneThingToCoach, type ACoaching, type AThingToCoach, type AClaim } from './the-persons-record';
 import { theRecordInWords, theCoachingInWords, aClaimSaidFor, type TheRecordInWords, type APartOfTheRecord } from './the-persons-record-in-words';
 
 /**
@@ -18,10 +18,9 @@ import { theRecordInWords, theCoachingInWords, aClaimSaidFor, type TheRecordInWo
  *    their check-ins, read it again after a check-in since, and found it the same or worse. Then the lead is told what happened, what
  *    Groundwork already tried, and the one move ("so call Joseph"). Before that, it is Groundwork's to manage and the lead is not told.
  *  - WHAT THEY DELIVERED, WITH PROOF (the board): deals won, with what shows each one, and what they said was done that nothing shows.
- *  - WHERE THEY STAND (the board): one plain line, "doing well", "improving", "needs coaching on" one thing, or "needs a hard
- *    conversation" about one thing, always with the evidence beside it. A plan or an exit is the lead's decision, never Groundwork's,
- *    so neither is ever suggested. Built only where the organisation keeps judgements of a person on (person-judgements.ts): the
- *    callers do not call it otherwise.
+ *  - WHERE THEY STAND (the board): what happened, from their record, then what would change it and what Groundwork already did. Never
+ *    a label on the person. A plan or an exit is the lead's decision, never Groundwork's, so neither is ever suggested. Built only
+ *    where the organisation keeps judgements of a person on (person-judgements.ts): the callers do not call it otherwise.
  */
 
 export type AKindOfCheckIn = 'sales' | 'collections' | 'matter';
@@ -31,13 +30,8 @@ export type AKindOfCheckIn = 'sales' | 'collections' | 'matter';
  * or worse. On what they said (proof, a figure that changed), one check-in since is enough, because the lead's numbers rest on it; on
  * anything else, two, because one late or vague check-in is still Groundwork's to coach.
  */
-/*
- * NOT FOR BLOCKERS (Ebele's office, 25 January 2027). Chinedu's three blockers were the Ministry not answering on a waiver; coached to say what he had
- * tried first, the board then said "Chinedu needs a hard conversation about raising blockers with nothing tried first". Being held up by somebody
- * outside is not a person failing, so a blocker stays coaching and never becomes a hard conversation.
- */
 export function theCoachingThatDidNotWork(coaching: readonly ACoaching[]): ACoaching | null {
-  return [...coaching].reverse().find((c) => !c.done && !!c.since && c.about !== 'blockers' && (c.outcome === 'the same' || c.outcome === 'worse')
+  return [...coaching].reverse().find((c) => !c.done && !!c.since && (c.outcome === 'the same' || c.outcome === 'worse')
     && (c.about === 'proof' || c.about === 'changes' || (c.since.sessions?.length ?? 0) >= 2)) ?? null;
 }
 
@@ -87,8 +81,6 @@ export function whoGroundworkCouldNotMove(stored: AStoredPersonsRecord | null | 
       const due = s.keptOnTime + s.keptLate + s.notDone + s.late;
       return `${name} has not kept ${s.notDone + s.late} of the ${due} promises that came due. ${coached}`;
     }
-    case 'blockers':
-      return `${name} raised ${s.blockersRaised} blockers and said what was tried first on ${s.blockersTriedFirst} of them. ${coached}`;
     case 'focus': {
       const one = r.focus.filter((f) => f.canBuy === 'not now').sort((a, b) => b.sessions.length - a.sessions.length)[0];
       if (!one) return null;
@@ -104,53 +96,30 @@ export function whoGroundworkCouldNotMove(stored: AStoredPersonsRecord | null | 
 
 export type AStanding = 'doing well' | 'improving' | 'needs coaching' | 'needs a hard conversation' | 'too early to say';
 
-/** What one thing is, said as something to get better at ("needs coaching on ..."). */
+/** What a plan to help them would start from, said as something to get better at. */
 const THE_SKILL: Record<AThingToCoach, string> = {
   proof: 'adding proof when saying something is done',
   changes: 'saying so when a figure changes',
   promises: 'keeping promises, and saying early when a date will move',
-  blockers: 'trying something before raising a blocker',
   focus: 'spending time on deals that can buy',
   'check-ins': 'checking in on time and naming the item, what changed and the day',
-};
-/**
- * The skill, said for this person (browser test, 21 October 2026): "checking in on time and naming the item" was said of borrowers who
- * checked in on time five weeks running. For their check-ins, only the parts that fell short are named.
- */
-function theSkillFor(about: AThingToCoach, s: ThePersonsRecord['summary']): string {
-  if (about !== 'check-ins') return THE_SKILL[about];
-  const parts = [
-    ...(s.checkInsDue && s.checkInsDone / s.checkInsDue < 0.8 ? ['checking in every time'] : []),
-    /* On time is read against the check-ins they did: somebody who missed most of them is told to check in, not also to be on time (item 5). */
-    ...(s.checkInsDone && s.checkInsOnTime / s.checkInsDone < 0.7 ? ['checking in on time'] : []),
-    ...((s.checkInsDone ? s.checkInsSpecific / s.checkInsDone : 0) < 0.7 ? ['naming the item, what changed and the day'] : []),
-  ];
-  return parts.length ? (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]) : THE_SKILL[about];
-}
-/** What one thing is, said as what happened ("needs a hard conversation about ..."). */
-const THE_PROBLEM: Record<AThingToCoach, string> = {
-  proof: 'saying things were done with nothing on file to show it',
-  changes: 'figures that changed with nothing said about why',
-  promises: 'promises that were not kept',
-  blockers: 'raising blockers with nothing tried first',
-  focus: 'time spent on deals that cannot buy now',
-  'check-ins': 'check-ins that were missed, late or vague',
 };
 /** Which part of the record in words holds the evidence for one thing. */
 const THE_PART: Record<AThingToCoach, RegExp> = {
   proof: /^What .+ said and what shows it$/,
   changes: /^Figures that changed$/,
   promises: /^Promises$/,
-  blockers: /^Blockers$/,
   focus: /^Where .+ time went$/,
   'check-ins': /check-ins$/,
 };
 
 export interface WhereTheyStand {
+  /** Which reading it is, for the page and the suggestions beside it. Never shown to anybody: what is shown is `says`. */
   standing: AStanding;
-  /** The one plain line: "Joseph needs a hard conversation about saying things were done with nothing on file to show it." */
+  /** What happened, from their record, in one full sentence or two: "Kito did four of four check-ins, three of them on time. Two of them
+   *  named the item, what changed and the day." Never a label on the person. */
   says: string;
-  /** The evidence beside it, one full sentence each, from the record and the coaching. */
+  /** What would change it, and what Groundwork already did about it, one full sentence each. */
   evidence: string[];
   /** The one thing it is about, where it needs work. */
   about?: AThingToCoach;
@@ -160,12 +129,15 @@ export interface WhereTheyStand {
 export const aPlanToHelpWith = (name: string, about: AThingToCoach) => `Help ${name} with ${THE_SKILL[about]}.`;
 
 /**
- * ONE PLAIN LINE ON WHERE A PERSON STANDS, WITH THE EVIDENCE BESIDE IT, or null where nothing is on record yet. In this order:
- *  - a hard conversation, where Groundwork coached them and it did not work, on what they said (proof, a figure that changed), or on
- *    anything else after two of their check-ins since;
- *  - coaching on one thing, where Groundwork is coaching them on it now, or the record says it needs work and nothing was coached yet;
- *  - improving, where a coaching worked and nothing else needs work;
- *  - doing well, where nothing needs work.
+ * WHAT HAPPENED, AT THE TOP OF A PERSON'S PART OF THE BOARD, or null where nothing is on record yet. No labels on people (CLAUDE.md;
+ * Msingi round 3, L7: "Kito needs coaching on naming the item, what changed and the day" and "Tobi needs coaching on checking in every
+ * time"): the line says what happened, from their record, then what would change it and what Groundwork already did. Which reading it is
+ * (`standing`) is kept for the page and for whether praise is suggested, never said. In this order:
+ *  - where Groundwork coached them and it did not work, on what they said (proof, a figure that changed), or on anything else after two
+ *    of their check-ins since: that part of their record, what would change it, the coaching and how it went;
+ *  - where Groundwork is coaching them on one thing now, or the record says it needs work and nothing was coached yet: the same;
+ *  - where something falls short but not yet enough to coach on, or after a single check-in: it is too early to say, with the facts;
+ *  - otherwise what went well, and the coaching that worked.
  */
 export function whereTheyStand(stored: AStoredPersonsRecord | null | undefined, name: string, label: string): WhereTheyStand | null {
   if (!stored || !name) return null;
@@ -173,24 +145,30 @@ export function whereTheyStand(stored: AStoredPersonsRecord | null | undefined, 
   const s = r.summary;
   if (!s.claims && !s.checkInsDue && !s.promisesDue && !s.blockersRaised) return null;
   const words = theRecordInWords(r, stored.coaching, { self: false, firstName: name }, label);
-  const partSays = (about: AThingToCoach) => words.parts.find((p) => THE_PART[about].test(p.heading))?.says ?? null;
+  const partOf = (about: AThingToCoach) => words.parts.find((p) => THE_PART[about].test(p.heading)) ?? null;
+  const partSays = (about: AThingToCoach) => partOf(about)?.says ?? null;
   const coachingSaid = (c: ACoaching) => { const w = theCoachingInWords(c, { self: false, firstName: name }); return [w.said, w.since]; };
   const coaching = stored.coaching ?? [];
   const open = [...coaching].reverse().find((c) => !c.done) ?? null;
   const failed = theCoachingThatDidNotWork(coaching);
-  const evidenceFor = (about: AThingToCoach, c: ACoaching | null) => [partSays(about), ...(c ? coachingSaid(c) : [])].filter((x): x is string => !!x);
+  const tooEarly = `It is too early to say how ${name} is doing.`;
+  /* The first fact is the line; the rest sit beside it. */
+  const fromTheRecord = (standing: AStanding, facts: (string | null | undefined)[], about?: AThingToCoach): WhereTheyStand => {
+    const [says, ...evidence] = facts.filter((x): x is string => !!x);
+    return { standing, says: says ?? tooEarly, evidence, ...(about ? { about } : {}) };
+  };
+  const whatNeedsWork = (standing: AStanding, about: AThingToCoach, c: ACoaching | null) =>
+    fromTheRecord(standing, [partSays(about), partOf(about)?.toChange, ...(c ? coachingSaid(c) : [])], about);
 
-  if (failed) {
-    return { standing: 'needs a hard conversation', says: `${name} needs a hard conversation about ${THE_PROBLEM[failed.about]}.`, evidence: evidenceFor(failed.about, failed), about: failed.about };
-  }
-  if (open) return { standing: 'needs coaching', says: `${name} needs coaching on ${theSkillFor(open.about, s)}.`, evidence: evidenceFor(open.about, open), about: open.about };
+  if (failed) return whatNeedsWork('needs a hard conversation', failed.about, failed);
+  if (open) return whatNeedsWork('needs coaching', open.about, open);
   const next = theOneThingToCoach(r);
-  if (next) return { standing: 'needs coaching', says: `${name} needs coaching on ${theSkillFor(next, s)}.`, evidence: evidenceFor(next, null), about: next };
+  if (next) return whatNeedsWork('needs coaching', next, null);
   const worked = [...coaching].reverse().find((c) => c.outcome === 'better') ?? null;
   const theGood = (['proof', 'promises', 'check-ins'] as AThingToCoach[]).map(partSays).filter((x): x is string => !!x);
   /*
-   * DOING WELL ONLY WHERE NOTHING FALLS SHORT (final real-model check, item 5). Peter answered on Monday and none of the days after, and his
-   * board said "Peter is doing well." beside "Peter did one of two check-ins". Brian's said it beside a promise past its day. Where the
+   * NOTHING GOOD IS SAID WHERE SOMETHING FALLS SHORT (final real-model check, item 5). Peter answered on Monday and none of the days after,
+   * and his board said he was doing well beside "Peter did one of two check-ins". Brian's said it beside a promise past its day. Where the
    * record holds something that fell short but not yet enough to coach on, it is too early to say, and the facts are given as they are.
    */
   const kept = s.keptOnTime + s.keptLate;
@@ -201,13 +179,13 @@ export function whereTheyStand(stored: AStoredPersonsRecord | null | undefined, 
       : s.checkInsDue > 0 && (s.checkInsDue - s.checkInsDone >= 2 || s.checkInsDone / s.checkInsDue < 0.75));
   if (shortOf.length) {
     const facts = (['proof', 'promises', 'changes', 'check-ins'] as AThingToCoach[]).map(partSays).filter((x): x is string => !!x);
-    return { standing: 'too early to say', says: `It is too early to say how ${name} is doing.`, evidence: [...(worked ? coachingSaid(worked) : []), ...facts].slice(0, 4) };
+    return { standing: 'too early to say', says: tooEarly, evidence: [...(worked ? coachingSaid(worked) : []), ...facts].slice(0, 4) };
   }
-  if (worked) return { standing: 'improving', says: `${name} is improving.`, evidence: [...coachingSaid(worked), ...theGood].slice(0, 4) };
-  /* No judgement on a person after one check-in (batch 2, group 2; staging S4, "Remy is doing well" after his first): a verdict needs
+  if (worked) return fromTheRecord('improving', [...coachingSaid(worked), ...theGood].slice(0, 4));
+  /* Nothing is read into a person after one check-in (batch 2, group 2; staging S4, "Remy is doing well" after his first): a reading needs
      instances over time, the same number of check-ins the pattern layer needs before it names a pattern. */
-  if (s.checkInsDone < CHECK_INS_BEFORE_A_PATTERN) return { standing: 'too early to say', says: `It is too early to say how ${name} is doing.`, evidence: theGood.slice(0, 3) };
-  return { standing: 'doing well', says: `${name} is doing well.`, evidence: theGood.slice(0, 3) };
+  if (s.checkInsDone < CHECK_INS_BEFORE_A_PATTERN) return { standing: 'too early to say', says: tooEarly, evidence: theGood.slice(0, 3) };
+  return fromTheRecord('doing well', theGood.slice(0, 3));
 }
 
 /* ------------------------------------------------------------------------------------------------ what they delivered, with proof */

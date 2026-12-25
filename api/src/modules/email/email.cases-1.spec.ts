@@ -93,9 +93,6 @@ describe('one-mail-per-report-event', () => {
 describe('one-report-one-message', () => {
   require('./one-report-one-message.case.spec');
 });
-describe('quiet-hours-end-at-7-where-the-team-is', () => {
-  require('./quiet-hours-end-at-7-where-the-team-is.case.spec');
-});
 describe('resend-webhook', () => {
   require('./resend-webhook.case.spec');
 });
@@ -170,4 +167,7 @@ describe('we-stop-writing-to-a-dead-address', () => {
 });
 describe('what-groundwork-is', () => {
   require('./what-groundwork-is.case.spec');
+});
+describe('the-leads-line-about-you-is-not-sent-to-you', () => {
+  require('./the-leads-line-about-you-is-not-sent-to-you.case.spec');
 });

@@ -178,7 +178,7 @@ describe('what each person reads', () => {
 
   it('the lead reads the decided sentence', () => {
     expect(theAwayLinesFor(away, served, { viewerRunsThisGround: true, myParticipantId: 'pA' })).toEqual([
-      { participantId: 'pY', until: '2026-10-02', says: 'Yemi is on leave until Friday 2 October, so this round does not wait for Yemi.' },
+      { participantId: 'pY', until: '2026-10-02', says: 'Yemi is on leave until Friday 2 October, so this check-in does not wait for Yemi.' },
     ]);
   });
   it('a colleague reads only that the person is away until a date', () => {
@@ -191,7 +191,7 @@ describe('what each person reads', () => {
   });
   it('the person reads their own', () => {
     expect(theAwayLinesFor(away, served, { viewerRunsThisGround: false, myParticipantId: 'pY' }).map((l) => l.says))
-      .toEqual(['You are on leave until Friday 2 October, so this round does not wait for you.']);
+      .toEqual(['You are on leave until Friday 2 October, so this check-in does not wait for you.']);
   });
   it('never carries a reason, a kind of leave, or a pronoun', () => {
     for (const who of ['the lead', 'a colleague', 'the person'] as const) {

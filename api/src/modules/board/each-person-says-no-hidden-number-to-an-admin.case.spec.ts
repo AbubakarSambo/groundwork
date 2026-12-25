@@ -56,7 +56,7 @@ describe("each person's row, where each target is seen only by its owner and the
   it('the lead reads that Aisha is behind, with her number', async () => {
     const row = aishasRow(await boardAs('u-rukia', 'MEMBER', 'THEIR_OWN'));
     expect(row.reason).toBe('behind the pace');
-    expect(row.says).toBe('Aisha Otieno is at 1 of 40, and 3 of the 4 rounds have gone. At this pace, 40 would not be reached by the end.');
+    expect(row.says).toBe('Aisha Otieno is at 1 of 40, and 3 of the 4 check-ins have passed. At this pace, 40 would not be reached by the end.');
   });
 
   /*
@@ -68,7 +68,7 @@ describe("each person's row, where each target is seen only by its owner and the
     const board = await boardAs('u-grace', 'ADMIN', 'THEIR_OWN');
     const row = aishasRow(board);
     expect(row.reason).toBe('behind the pace');
-    expect(row.says).toBe('Aisha Otieno is at 1 of 40, and 3 of the 4 rounds have gone. At this pace, 40 would not be reached by the end.');
+    expect(row.says).toBe('Aisha Otieno is at 1 of 40, and 3 of the 4 check-ins have passed. At this pace, 40 would not be reached by the end.');
     expect((board.objectives ?? []).map((o: any) => o.target)).toEqual([40]);
   });
 });

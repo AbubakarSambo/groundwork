@@ -73,7 +73,11 @@ describe('Grace\'s list of what only she can settle, on a sales check-in with Re
   it('names only the people who said something: Mercy, whose side on the report is empty, is not one of them', async () => {
     const out = (await theListFor('sales team', true))!;
     const why = out.find((x) => x.decide.startsWith('Agree on one consistent way'))!.why;
-    expect(why).toBe('How sales are counted and tracked against the overall team goal. You, Kevin Omondi and Joseph Kariuki said different things about this.');
+    /* Changed 6 December (second review, group D, the Today row): Today says a difference the way the board does (board/a-difference-said-once).
+       These sides were written before each side was a whole sentence naming its speaker, so Today names who saw it differently, and about
+       what, rather than putting names in front of sides it cannot read as theirs. Mercy is still not named. */
+    expect(why).toBe('You, Kevin Omondi and Joseph Kariuki see differently how sales are counted and tracked against the overall team goal.');
+    expect(why).not.toMatch(/Mercy/);
   });
 
   it('the weekly report keeps it marked when it is built, so its read decides by the switch', async () => {

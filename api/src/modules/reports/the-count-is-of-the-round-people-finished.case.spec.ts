@@ -83,10 +83,17 @@ describe('a report written after all three finished counts all three', () => {
     expect(String(pictureCall[0])).toContain('Open with this sentence, exactly as it is: "All three people have answered."');
   });
 
-  it('and when the last person finishes while it is being written, it is written again and the stored one counts them', async () => {
+  /* Msingi round 9 (R9-12): the run no longer writes itself again inline up to three times; the late finisher's own finish asks for the
+     report (the listener, on ASSESSMENT_READY), which waits behind the run and reads them. This test called synthesize once and relied on
+     the inline loop; it now asks as the listener does. */
+  it('and when the last person finishes while it is being written, their own finish writes it again and the stored one counts them', async () => {
     const { service, upserts } = harness(true);
-    await service.synthesize('g1');
-    expect(upserts.length).toBeGreaterThanOrEqual(2);
+    const first = service.synthesize('g1');
+    await new Promise((r) => setImmediate(r));
+    const theirs = service.synthesize('g1');
+    await first;
+    await theirs;
+    expect(upserts.length).toBe(2);
     const stored = JSON.stringify(upserts[upserts.length - 1].create);
     expect(stored).toContain('All three people have answered.');
     expect(stored).not.toMatch(/Two of the three|answered so far/);

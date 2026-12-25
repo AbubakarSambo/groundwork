@@ -383,7 +383,7 @@ export function fillTheJudgement(template: string, a: { whoIsReading: string; wh
  * sentence about the lead on the page ("you were late"). Who a pronoun means, which thing a number belongs to, and what
  * was promised by when, are the writer's to say.
  */
-export const NEVER_A_PRONOUN_FOR_A_PERSON = 'NEVER A PRONOUN FOR A PERSON. Do not write he, she, him, her, his, hers, they, them, their, theirs or themselves about a person. Say the person\'s label again every time, even twice in one sentence: "Participant A said Participant A would send the sheets", never "Participant A said they would send the sheets". The reader may be one of these people. Their label becomes "you" when they read it, and a pronoun left behind then reads as somebody else: "You are holding up the office move, and your account does not show that they know it."';
+export const NEVER_A_PRONOUN_FOR_A_PERSON = 'NEVER A PRONOUN FOR A PERSON, AND EACH PERSON NAMED ONCE IN A SENTENCE. Do not write he, she, him, her, his, hers, they, them, their, theirs or themselves about a person. The reader may be one of these people. Their label becomes "you" when they read it, and a pronoun left behind then reads as somebody else: "You are holding up the office move, and your account does not show that they know it." Never repeat a label inside one sentence either: "Participant A said Participant A would send the sheets" reads as two people. Name each person once, and write the sentence so it needs no second mention: "Participant A said the sheets would go on Friday." What somebody did or said is in the past tense, which reads right whether the label is a name or "you": "Participant B sent the signed order on Tuesday." What somebody is to do next is the thing to do, with the label after "for": "The next step is for Participant B to send the signed order", never "Participant B needs to send the signed order", so it reads right as "The next step is for you to send the signed order".';
 
 export const A_PROMISE_IS_ASKED_ABOUT_BY_ITS_DAY = 'A PROMISE IS ASKED ABOUT AS WHAT WAS PROMISED, BY ITS DAY. A block lists what the person said they would do, and the time they gave where they gave one. A move about it asks whether it happened by that time: "Ask Participant A whether the bundle was filed by Thursday 1 October." Never quote a promise back as a fragment, such as "the open commitment to \'I will file the bundle\'", and never write a line that only lists promises.';
 
@@ -512,6 +512,37 @@ export interface SomebodyInTheRoom {
   patterns: { name: string; observation: string; seenInSessions: number[] }[];
   /** What they said they would do and nobody has closed: as an action with the time they gave, or their words where it cannot be said that way. */
   openCommitments: (string | { clause: string; when: string | null })[];
+  /**
+   * EVERYTHING THEY SAID, WITH ITS DAY, AND WHAT EACH DOCUMENT THEY SENT SHOWS (Msingi round 5, R5-7), as the picture is given it
+   * (theirWholeRecord). The finding above is a paragraph written from the record; this is the record. Without it the judgement told Baraka
+   * "the record does not say what failed in the Nakuru cold room" when Kito had said the compressor is old and his photo says so.
+   */
+  record?: string[];
+  /**
+   * WHAT GROUNDWORK ASKED THEM, each with its day (Msingi round 7, R7-12). The judgement wrote "The check-in did not ask Kito Dube whether
+   * a technician has inspected" the cold room, when it had asked him twice: it was given what he said and never what he was asked, so what
+   * the check-ins did not get to was a guess. Groundwork's own questions, never anybody's words.
+   */
+  asked?: string[];
+}
+
+/**
+ * WHAT THE PERSON RUNNING THIS IS WORKING TOWARDS (Msingi round 3, A8). Baraka's "What to do" told him to review the slow Ledgerline
+ * receiving screen with Kito, a small trouble Kito called "Small issue" that held nothing up. The judgement was handed every open thing and
+ * nothing to weigh it against, so every open thing could be a move. It is now handed the lead's own aims and rules (theLeadsOwnRules, the
+ * reading the risk writer uses) and the risks on record as the lead reads them (theRisksAsThisReaderReadsThem, the one store), and the
+ * instruction reads each move against them. The judgement is the lead's alone (the-judgement-is-the-leads), so the lead's own brief may
+ * be in it. Empty where there is nothing to give.
+ */
+export function whatTheyAreWorkingTowards(rules: { says: string }[], risks: { text: string }[]): string {
+  const said = rules.map((r) => r.says.trim()).filter(Boolean);
+  const kept = risks.map((r) => r.text.trim()).filter(Boolean);
+  if (!said.length && !kept.length) return '';
+  return [
+    'WHAT THE PERSON RUNNING THIS IS WORKING TOWARDS',
+    ...(said.length ? ['  Their aims and their own rules, in their words:', ...said.map((x) => `    ${x}`)] : ['  They wrote down no aims or rules.']),
+    ...(kept.length ? ['  The risks on record, each with its latest useful day:', ...kept.map((x) => `    ${x}`)] : ['  No risk is on record.']),
+  ].join('\n');
 }
 
 /** The room, as the model is given it. One block per person, and the differences between them. */
@@ -538,6 +569,11 @@ export function theRoom(
       /* As what was promised, with the time they gave, so a move can ask whether it happened by then (request 134 item 4). */
       if (typeof c === 'string') lines.push(`    said they would, nobody has closed it: "${c}"`);
       else lines.push(`    said they would ${c.clause}${c.when ? `, and the time they gave was "${c.when}"` : ''}. Nobody has closed it.`);
+    }
+    for (const r of p.record ?? []) lines.push(`  ${r}`);
+    if (p.asked?.length) {
+      lines.push('    what Groundwork asked them:');
+      for (const q of p.asked) lines.push(`      ${q}`);
     }
     lines.push('');
   }
@@ -569,7 +605,9 @@ export function theRoomJudgementTemplate(): string {
   return [
     'You are writing the judgement over a check-in that {{whoIsReading}} ran. They are deciding: {{whatTheyAreDeciding}}',
     '',
-    'You are given a BLOCK PER PERSON: what they were taken on for, what the record holds about them, behaviours seen often enough to be a pattern, and what they said they would do that nobody has closed. Then the places the accounts differ. That is everything you have and everything you may use.',
+    'You are given a BLOCK PER PERSON: what they were taken on for, what the record holds about them, behaviours seen often enough to be a pattern, what they said they would do that nobody has closed, and then everything they said, each with its day, and what each document they sent shows. Then the places the accounts differ. That is everything you have and everything you may use.',
+    '',
+    'THEIR WORDS AND THEIR DOCUMENTS ARE THE RECORD. The rest of a block is a reading of them. Read the whole block before you write about the person. Where a reading says less than their words or a document, or says something else, the words and the document hold. When something happened is the day they said it happened, or else the day they said it, never the day something was written down. Never put in what this cannot tell you something one of their lines or documents says: if somebody named who they are waiting on, or a cause is written on their own photo, the record says it.',
     '',
     'THE ONE RULE: every sentence names a PERSON. Not "3 of 4", not "most of the team", not "several people". This is a room, not a survey - there are few enough people here to say which one you mean, and a proportion of four hides the only thing that matters, which is that they are in different situations.',
     '',
@@ -605,11 +643,12 @@ export function theRoomJudgementTemplate(): string {
     '',
     '2. WHAT THE RECORD SHOWS - one line per person who has something worth a line. Name them, say what the record holds, and say what it means for the decision. Somebody the record shows doing the job well gets a line too; a judgement that only names problems is not a judgement.',
     '',
-    '3. WHAT TO DO, ranked, most valuable first, three to five. Each one: the move, the person it is about, and what in the record justifies it. A move nobody could make next week is not a move. Every move is something the reader does themselves, written as an instruction to them: "Speak with Ngozi Eze about the 11 applications." Never write a move that tells, asks or shows the reader something, such as "Tell the initiator..." or "Ask the initiator to...". Where the reader is the one who must act, write what they do.',
+    '3. WHAT TO DO, ranked, most valuable first, up to five. Each one: the move, the person it is about, and what in the record justifies it. A move nobody could make next week is not a move. Every move is something the reader does themselves, written as an instruction to them: "Speak with Ngozi Eze about the 11 applications." Never write a move that tells, asks or shows the reader something, such as "Tell the initiator..." or "Ask the initiator to...". Where the reader is the one who must act, write what they do.',
+    '   A MOVE SERVES WHAT THE PERSON RUNNING THIS IS WORKING TOWARDS, under that heading in what you are given: their aims, their own rules for what they must hear about, and the risks on record. Read each open thing for how much it matters to those, from what the person who raised it said about it and what it holds up, not for whether it is open. Something that stands in the way of an aim, breaks one of their rules or is a risk on record is a move. A small trouble the person who raised it called small, that holds nothing up and that no rule asks to hear about, is not a move and is never joined to one: give it a line in what the record shows if it is worth one. Fewer than three moves is right when fewer things matter.',
     '',
     '4. WHAT THIS CANNOT TELL YOU. What is not on the record, and what it would take to know. Somebody who has said little is a gap in the record, not a finding about them.',
     '',
-    '5. WHAT WE FAILED TO ASK. Anything the check-in should have asked and did not. Ours to own.',
+    '5. WHAT WE FAILED TO ASK. Anything the check-in should have asked and did not. Ours to own. Each block says what Groundwork asked that person: read it first. Never write that the check-in did not ask somebody something it asked them, in any words, and never count them among the people it was not asked of.',
     '',
     NEVER_A_PRONOUN_FOR_A_PERSON,
     '',
@@ -657,7 +696,7 @@ export const THE_JUDGEMENT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
-            move: { type: 'string', description: 'What to do, in the imperative, specific enough to start next week.' },
+            move: { type: 'string', minLength: 1, description: 'What to do, in the imperative, specific enough to start next week. Never empty: a move that says nothing is not a move.' },
             because: { type: 'string', description: 'The count that justifies it.' },
             startWith: { type: 'string', description: 'Who to begin with: named people, or a kind of organisation with how many of them there are.' },
           },
@@ -731,11 +770,11 @@ export const THE_ROOM_JUDGEMENT_SCHEMA = {
       },
       whatToDo: {
         type: 'array',
-        description: 'Three to five moves, most valuable first. One per person where the record calls for a different conversation with each.',
+        description: 'Up to five moves, most valuable first, each one serving what the person running this is working towards: an aim, one of their own rules, or a risk on record. One per person where the record calls for a different conversation with each.',
         items: {
           type: 'object',
           properties: {
-            move: { type: 'string', description: 'What to do, in the imperative, specific enough to start next week.' },
+            move: { type: 'string', minLength: 1, description: 'What to do, in the imperative, specific enough to start next week. Never empty: a move that says nothing is not a move.' },
             because: { type: 'string', description: 'What in the record justifies it, in the person\'s own terms.' },
             startWith: { type: 'string', description: 'Which person to begin with, by name.' },
           },

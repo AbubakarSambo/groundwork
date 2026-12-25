@@ -150,7 +150,8 @@ export function theFeesLine(m: AMatterOnRecord, input: Pick<TheMatterInput, 'bil
   if (!m.bills.length) {
     return m.readsEveryBill
       ? { says: `No ${bill} is on record for this matter yet.`, mark: 'none' }
-      : { says: `You do not follow up a ${bill} on this matter, so its fees are not shown to you.`, mark: 'none' };
+      /* Fees on a matter this reader follows up no bill for are not theirs to read: the cell says nothing, and nothing says why (no privacy notes on a screen). */
+      : { says: '', mark: 'none' };
   }
   const total = m.bills.reduce((a, r) => a + (anAmount(field(r, F.amount))?.value ?? 0), 0);
   const currency = m.bills.map((r) => anAmount(field(r, F.amount))?.currency).find(Boolean) ?? 'KES';

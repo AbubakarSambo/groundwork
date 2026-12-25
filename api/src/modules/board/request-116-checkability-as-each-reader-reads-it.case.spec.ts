@@ -41,7 +41,7 @@ function everyString(v: unknown, out: string[] = []): string[] {
   return out;
 }
 
-const NOTHING_CHECKABLE_TODAY = 'Nothing Baraka Otieno said this round can be checked yet. A number, a date or a document for what moved would change that.';
+const NOTHING_CHECKABLE_TODAY = 'Nothing Baraka Otieno said in this check-in can be checked yet. A number, a date or a document for what moved would change that.';
 const WHAT_TO_ASK_BARAKA = 'Ask Baraka Otieno for a photo, a message or a document that shows what moved.';
 
 describe('request 116 (b): "Nothing checkable" with what to ask next, to the lead and the admins', () => {
@@ -144,13 +144,13 @@ describe('"Nothing checkable" only where nothing in the person\'s whole record c
     const board = await boardAs(twoRounds(true) as any, ...(reader as readonly [string, string]));
     const row = board.eachPerson.find((r: any) => r.participantId === 'p-baraka');
     expect(row.reason).not.toBe('nothing checkable');
-    expect(everyString(board).filter((s) => /Baraka/.test(s) && /said this round can be checked yet/.test(s))).toEqual([]);
+    expect(everyString(board).filter((s) => /Baraka/.test(s) && /said in this check-in can be checked yet/.test(s))).toEqual([]);
   });
 
   it('Amina reads the prototype\'s line, with the two check-ins in a row, when nothing in either can be checked', async () => {
     const board = await boardAs(twoRounds(false) as any, ...AMINA);
     const row = board.eachPerson.find((r: any) => r.participantId === 'p-baraka');
     expect(row.reason).toBe('nothing checkable');
-    expect(row.says).toBe('Nothing Baraka Otieno said this round can be checked yet. This is the second week in a row. A number, a date or a document for what moved would change that.');
+    expect(row.says).toBe('Nothing Baraka Otieno said in this check-in can be checked yet. This is the second week in a row. A number, a date or a document for what moved would change that.');
   });
 });

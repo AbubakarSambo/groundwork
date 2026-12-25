@@ -130,7 +130,7 @@ function aCheckInOver(g: AGroundOfTheRun, first: string, on: boolean, modelSays 
   jest.spyOn(service as any, 'openTheDoor').mockResolvedValue(theCheckIn);
   jest.spyOn(service as any, 'closeAsMissed').mockResolvedValue(false);
   jest.spyOn(service as any, 'composeSystemPrompt').mockResolvedValue('SYSTEM');
-  jest.spyOn(service as any, 'theContextNotYetSaid').mockResolvedValue('');
+  jest.spyOn(service as any, 'theNumbersThatFoundTheirPerson').mockResolvedValue('');
   jest.spyOn(service as any, 'provisionalFunctionFromTheStatedRole').mockResolvedValue(undefined);
   jest.spyOn(service as any, 'theSubjectsToCover').mockResolvedValue(null);
   jest.spyOn(service as any, 'theFrameFor').mockResolvedValue(null);
@@ -212,7 +212,7 @@ describe('on WhatsApp', () => {
   it('switch off (no personal opening): after START they read exactly what they read today', async () => {
     const h = anInboundHarness({ open: [{ id: 'ci-kevin', status: 'NOT_STARTED', sessionNumber: 7, label: 'Sales team, Q4' }] });
     await h.service.handle('org-1', h.message('START'), 'ours');
-    expect(h.said[h.said.length - 1]).toBe('Sales team, Q4, session 7. You can write "ask" at any time to talk to Ask Groundwork, "back" to come back to your check-in, and "switch" to choose another check-in.\n\nWhat moved since last time?');
+    expect(h.said[h.said.length - 1]).toBe('Sales team, Q4, session 7. You can write "ask" at any time to talk to your assistant, "back" to come back to your check-in, and "switch" to choose another check-in.\n\nWhat moved since last time?');
   });
 
   it('inside the 24 hours the line already went as the message: their answer is handed in, and the line is not said again', async () => {

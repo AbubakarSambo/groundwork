@@ -1,4 +1,7 @@
-import { fileTheProofOnItsItem } from './proof-filed-on-its-item';
+import { keepTheProofOfACheckIn } from './proof-filed-on-its-item';
+import { reconcileTheCheckIn, theLedgerOf, whileItIsChecked } from '../alignment/the-reconciliation-runs';
+import { afterTheRecordChanged } from '../board/the-risk-writer';
+import { numbersTypedAsText, theFormulasIn } from './numbers-typed-as-text';
 import { theNumberAsWritten, theSameWords } from '../grounds/a-dump-is-many-things';
 import { theFigureAsWritten } from './a-number-keeps-its-unit';
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
@@ -36,6 +39,7 @@ import {
   WHAT_A_DOCUMENT_HOLDS_PROMPT, WHAT_A_DOCUMENT_HOLDS_SCHEMA,
   theContextWeHave, theDocumentLine, BANK_DETAILS_LEFT_OUT, whoThisNameIs, theNameWeUseFor, aSentence, type WhatADocumentHolds, type WhatLanded,
 } from './what-a-document-holds';
+import { aDocumentsNameToStart } from './a-documents-name';
 import { whatADocumentSays, notReadWholeYet, readTheWholeOfIt, whileItIsRead, inTurn, type ADocumentsText } from './what-a-document-says';
 import { MOST_A_FILE_MAY_WEIGH, A_FILE_TOO_LARGE } from '../../common/the-most-a-file-may-weigh';
 
@@ -146,9 +150,11 @@ export function toDocShape(
     holds: doc.holds ?? null,
     theContextWeHave: doc.holds ? theContextWeHave(doc.holds as any, { reader: { participantId: viewerParticipantId } }) : null,
     /* Its first line, one field: a page that already names the document shows the block without it (theDocumentLine). */
-    theDocumentLine: doc.holds ? theDocumentLine((doc.holds as any).fileName, (doc.holds as any).whatItIs) : null,
-    /* The same sentence with the question on it, for the conversation that is waiting on the read. */
-    askingAboutIt: doc.holds ? theContextWeHave(doc.holds as any, { asking: true, willNoteIt: { visibility: (doc as any).visibility }, reader: { participantId: viewerParticipantId } }) : null,
+    theDocumentLine: doc.holds ? theDocumentLine(doc.holds as any, { participantId: viewerParticipantId }) : null,
+    /* What a person calls it (a-documents-name): "Musa's photo of the 029 certificate, 3 November". `name` stays the stored file name, for downloading only. */
+    readableName: doc.holds ? aDocumentsNameToStart(doc.holds as any, { participantId: viewerParticipantId }) : null,
+    /* The same block with the note a yes will write, for the conversation that is waiting on the read. */
+    askingAboutIt: doc.holds ? theContextWeHave(doc.holds as any, { willNoteIt: { visibility: (doc as any).visibility }, reader: { participantId: viewerParticipantId } }) : null,
     /* ITEM BY ITEM, WITH PAGES (week 14, request 6c): what it took, and what it left out and why.
        Served on the same rows as `holds`, so to exactly the people who may see this document. */
     read: aDocumentReadItemByItem(doc.holds as any),
@@ -199,6 +205,14 @@ export function toDocShape(
 
 /** Said when a file called a PDF cannot be opened as one (pilots, problem 12). */
 export const A_PDF_WE_CANNOT_OPEN = 'This PDF could not be opened, so nothing in it was read and nothing was kept. It may be damaged, or it may not really be a PDF. Save it again as a PDF and add it once more.';
+
+/**
+ * HOW A PHOTO OR A SCAN IS READ (round 3b, Msingi M24). Kito's cold room log has the columns Date, AM, PM and sign, and the readings in
+ * degrees; it was "described", and the reply then said "Readings were 4 AM and 5 PM", the temperatures as clock times. A table was summed up
+ * as data points and lost which heading each number sat under. A table is now transcribed as a table, every value with its own heading and
+ * the unit the page gives, so every later reading reads the number as what it is. Passed from code, not stored or overridable.
+ */
+export const TRANSCRIBE_A_FILE_PROMPT = 'Transcribe all text visible in this file. Transcribe a table, a log or a form as a table: its title and any note about units first, then its heading row, then each row in order, every value written after its own column heading, with the unit the page gives for it (in its title, a heading or a note, such as "C" or "KES"), for example "Date 05/11, AM 4 C, PM 5 C, sign KD". Never turn a value into another kind of thing: a number under a heading that names a time of day, such as AM or PM, is what was read at that time, not a time. For a chart, diagram or slide, give its key data points, labels and values. For a photo with no text or data, say so briefly. Do not summarize. Transcribe faithfully.';
 
 @Injectable()
 export class DocumentsService {
@@ -577,19 +591,20 @@ export class DocumentsService {
      * do, and the conversation says what was found on its next turn (theContextNotYetSaid) or when
      * the page sees `holds` arrive.
      */
-    void this.readTheRestOfIt(doc.id, groundId, participant.id, content, doc.fileName);
+    /* The reply to the person who sent it waits a short while for this, so it can say what the check of its figures found (round 3b). */
+    void whileItIsChecked(doc.id, this.readTheRestOfIt(doc.id, groundId, participant.id, content, doc.fileName)).catch(() => undefined);
     const held = null as any;
 
     /*
-     * PROOF ADDED IN A CHECK-IN, FILED ON ITS ITEM (Release 1B, pull request 2 of 3). Only a file added in a check-in (the web
-     * check-in says so; a file sent on WhatsApp during one is), only while the organisation's Release 1B switch is on, and from
-     * the words just taken out of it: on one of her own items, which the model reads from them. Awaited, so the check-in's next turn can say where it was filed; a
-     * failure here is never why somebody could not attach a file. See proof-filed-on-its-item.ts.
+     * PROOF ADDED IN A CHECK-IN (Release 1B, pull request 2 of 3). Only a file added in a check-in (the web check-in says so; a file
+     * sent on WhatsApp or by mail during one is). Kept as theirs now and read for what it is, on no item, and filed on its item once the check-in's records are
+     * kept, so an item their words put on record after it is there to be filed on (Msingi round 7, R7-2; proof-filed-on-its-item.ts).
+     * A failure here is never why somebody could not attach a file.
      */
-    const filed = (opts.fromTheCheckIn || opts.sharedWithTheCheckIn)
-      ? await fileTheProofOnItsItem(this.prisma as any, this.anthropic, { id: doc.id, groundId, participantId: participant.id, fileName: doc.fileName, mimeType: doc.mimeType, uploaderNote: (doc as any).uploaderNote ?? null, content })
-        .catch((err: any) => { this.logger?.warn?.(`Could not file ${doc.fileName} as evidence: ${err?.message}`); return null; })
-      : null;
+    if (opts.fromTheCheckIn || opts.sharedWithTheCheckIn) {
+      await keepTheProofOfACheckIn(this.prisma as any, this.anthropic, { id: doc.id, groundId, participantId: participant.id, fileName: doc.fileName, mimeType: doc.mimeType, uploaderNote: (doc as any).uploaderNote ?? null, content })
+        .catch((err: any) => { this.logger?.warn?.(`Could not keep ${doc.fileName} as evidence: ${err?.message}`); return null; });
+    }
 
     // Extract structured claims from the document content and write them as
     // RecordEntry rows so they flow into the report corpus automatically.
@@ -607,8 +622,9 @@ export class DocumentsService {
       ...(isConversation ? { assumed: THE_ASSUMPTION_WHEN_UPLOADING } : {}),
       /* What it holds, and the product's own words for it, so every page says the same sentence. */
       holds: held ?? null,
-      theContextWeHave: held ? theContextWeHave(held) : null,
-      theDocumentLine: held ? theDocumentLine(held.fileName, held.whatItIs) : null,
+      theContextWeHave: held ? theContextWeHave(held, { reader: { participantId: doc.participantId } }) : null,
+      theDocumentLine: held ? theDocumentLine(held, { participantId: doc.participantId }) : null,
+      readableName: held ? aDocumentsNameToStart(held, { participantId: doc.participantId }) : null,
       /*
        * AND THE SAME SENTENCE WITH THE QUESTION ON IT, for the conversation that attached it.
        *
@@ -617,12 +633,10 @@ export class DocumentsService {
        * documents" - a filing receipt. The check-in chat had said what the sheet held and asked
        * whether it was right; the lead's own tab, where the numbers are set, said nothing at all.
        */
-      askingAboutIt: held ? theContextWeHave(held, { asking: true, willNoteIt: { visibility: (doc as any).visibility } }) : null,
+      askingAboutIt: held ? theContextWeHave(held, { willNoteIt: { visibility: (doc as any).visibility }, reader: { participantId: doc.participantId } }) : null,
       numbersWaiting: (held as any)?.waiting?.length ?? 0,
       /* Kept, but nothing in it could be read: the person is asked to say what it shows. */
       couldNotRead: weCouldNotReadIt(content),
-      /* Release 1B: where it was filed as evidence, when it was added in a check-in with the switch on. Absent otherwise. */
-      ...(filed ? { filedAsEvidence: { on: filed.itemName ?? null } } : {}),
     };
   }
 
@@ -646,7 +660,7 @@ export class DocumentsService {
       await this.prisma.groundDocument.update({ where: { id: docId }, data: { synthesis } as any })
         .catch((err: any) => this.logger?.warn?.(`Could not keep the reading of ${fileName}: ${err?.message}`));
     }
-    const [assessment] = await Promise.all([
+    const [assessment, held] = await Promise.all([
       this.assessDocument(content, fileName, synthesis).catch((err: any) => { this.logger?.warn?.(`Could not assess ${fileName}: ${err?.message}`); return null; }),
       this.whatItHolds(docId, groundId, participantId, content, fileName, synthesis).catch((err: any) => { this.logger?.warn?.(`Could not read what ${fileName} holds: ${err?.message}`); return null; }),
       this.readTheAgreementInIt(groundId, { content, synthesis }).catch((err: any) => { this.logger?.warn?.(`Could not read the agreement in ${fileName}: ${err?.message}`); }),
@@ -655,6 +669,14 @@ export class DocumentsService {
       await this.prisma.groundDocument.update({ where: { id: docId }, data: { assessment: assessment as any } })
         .catch((err: any) => this.logger?.warn?.(`Could not keep what ${fileName} suggests: ${err?.message}`));
     }
+    /*
+     * A BANK STATEMENT OR A CASH BOOK IS RECONCILED WITH THE REST (Halden round 3, group 10). When the check-in now holds a statement and a
+     * cash book for overlapping periods, every one it holds is read and matched with code, and its differences are written as rows.
+     */
+    /* A sheet with a total or a bill has its own figures checked on the same path (round 3b), awaited so the reply to its sender can say so. */
+    if (theLedgerOf(held)) await reconcileTheCheckIn(this.prisma, this.anthropic as any, groundId).catch(() => null);
+    /* And then the risks are read again against today, with what the document holds and any difference it made (the-risk-writer.ts, group 11). */
+    void Promise.resolve(afterTheRecordChanged({ prisma: this.prisma, anthropic: this.anthropic as any }, groundId)).catch(() => null);
     this.logger?.log?.(`Finished reading ${JSON.stringify(fileName)} in ${Date.now() - startedAt}ms, after the upload was answered.`);
   }
 
@@ -793,9 +815,15 @@ export class DocumentsService {
     const read0: WhatLanded = {
       fileName,
       whatItIs: read.whatItIs?.trim() || null,
+      /* Its readable name, made when it is read (a-documents-name): what it is, who sent it and the day. */
+      called: read.called?.trim().slice(0, 120) || null,
+      sentBy: me ? { participantId: me.id, name: nameOf(me as any) } : null,
+      sentOn: new Date().toISOString(),
       forOnePerson,
       forEverybody,
       dates: (read.dates ?? []).filter((d) => d?.what?.trim() && d?.when?.trim()).map((d) => ({ what: d.what.trim(), when: d.when.trim() })),
+      /* A bank statement or a cash book, with its period: a check-in that holds both is reconciled; a sheet with a total or a bill has its own figures checked (the-reconciliation-runs). */
+      ...(theLedgerOf(read) ? { ledger: theLedgerOf(read) } : {}),
       unmatched,
       /* What will be written when they say yes, with the owner already resolved. */
       waiting,
@@ -873,6 +901,12 @@ export class DocumentsService {
         lines.push(`--- Sheet: ${sheetName} ---`);
         const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]);
         lines.push(csv.trim());
+        /* A number typed as text looks like any other in these rows, and a total leaves it out: each one is said (F1, Halden round 3). */
+        const typed = numbersTypedAsText(workbook.Sheets[sheetName]);
+        if (typed.length) lines.push(typed.map((t) => `In this sheet, cell ${t.cell} holds the number ${t.text} typed as text, so a total leaves it out.`).join('\n'));
+        /* A total's formula is not in the rows, only its value: each one is said, so a sum that stops a row short can be seen (round 3b, S1). */
+        const worked = theFormulasIn(workbook.Sheets[sheetName]);
+        if (worked.length) lines.push(worked.map((f) => `In this sheet, cell ${f.cell} is worked out with the formula =${f.formula}.`).join('\n'));
       }
       return lines.join('\n\n').trim() || `[Attached: ${fileName} - spreadsheet contained no readable data.]`;
     } catch {
@@ -960,7 +994,7 @@ export class DocumentsService {
         prompt,
         { mimeType, base64 },
       );
-      const TRANSCRIBE = 'Transcribe all text visible in this file. For a chart, diagram, spreadsheet, or slide, describe the key data points, labels, and values. For a photo with no text or data, say so briefly. Do not summarize. Transcribe faithfully.';
+      const TRANSCRIBE = TRANSCRIBE_A_FILE_PROMPT;
       if (pages <= PAGES_READ_BY_SIGHT_AT_ONCE) {
         const text = await read(TRANSCRIBE);
         return text || `[Attached: ${fileName} - contained no readable text or data.]`;
@@ -1095,7 +1129,7 @@ export class DocumentsService {
       ...(isConversation ? { assumed: THE_ASSUMPTION_WHEN_UPLOADING } : {}),
       holds: held ?? null,
       theContextWeHave: held ? theContextWeHave(held) : null,
-      theDocumentLine: held ? theDocumentLine(held.fileName, held.whatItIs) : null,
+      theDocumentLine: held ? theDocumentLine(held) : null,
     };
   }
 

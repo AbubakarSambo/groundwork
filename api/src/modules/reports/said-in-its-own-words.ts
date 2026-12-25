@@ -16,6 +16,7 @@
  * of what a sentence claims - see counts-accounts.ts for why altering a claim inside an
  * accountability record is worse than losing a badly phrased one.
  */
+import { theSentencesOf } from '../../common/sentences';
 
 /** Same rule as the shared picture always used. */
 export const A_LIFTED_RUN = 8;
@@ -90,7 +91,7 @@ export const A_LINE_WE_COULD_NOT_RESTATE =
  * the difference.
  */
 export function withoutLiftedSentences(text: string, corpus: string[]): { text: string; withheld: number } {
-  const sentences = text.match(/[^.!?]+[.!?]+["”’]?|[^.!?]+$/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
+  const sentences = theSentencesOf(text);
   const kept: string[] = [];
   let withheld = 0;
   for (const s of sentences) {

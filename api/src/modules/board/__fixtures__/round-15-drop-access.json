@@ -20129,6 +20129,7 @@
     "workItemId": "ef86239e-8c23-4e1f-a5c6-ea462d67cac3",
     "itemName": "Kilele",
     "readAs": "A payment",
+    "countsAs": "A payment",
     "countsAsProof": true,
     "shows": "QJK4TL2MX9 Confirmed.",
     "createdAt": "2026-10-12T11:01:42.405Z"

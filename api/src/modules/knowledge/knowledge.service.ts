@@ -271,7 +271,8 @@ export class KnowledgeService {
     const summary = given
       ?? (before?.textHash === textHash && before?.summary ? before.summary : null)
       ?? aSummaryAsKept(await this.engine?.respond(WHAT_IS_IN_IT_PROMPT, [{ role: 'user', content: input.text.trim().slice(0, MOST_CHARS_SUMMARISED) }]).then((r) => forHumans(r)).catch(() => null));
-    const row = { title, summary, textHash, sourceRef: input.sourceRef ?? null };
+    /* On the Desk is for everyone: a document kept as the organisation's history and put on the Desk by its yes becomes everyone's here. */
+    const row = { title, summary, textHash, sourceRef: input.sourceRef ?? null, forEveryone: true };
     await db.deskDocument.upsert({
       where: { organizationId_key: { organizationId, key } },
       create: { organizationId, key, ...row, addedByUserId: input.addedByUserId ?? null },

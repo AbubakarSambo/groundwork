@@ -1,5 +1,5 @@
 import { AssistantService } from './assistant.service';
-import { isAQuestion, answerFromTheDocuments, everyFigureIsInTheDocumentsOrSums, NOT_IN_THE_DOCUMENTS, NO_DOCUMENTS_TO_READ } from './a-question-is-answered-from-the-documents';
+import { isAQuestion, answerFromTheDocuments, theFiguresThatCannotBeChecked, NO_PART_COULD_BE_CHECKED, NO_DOCUMENTS_TO_READ } from './a-question-is-answered-from-the-documents';
 import { askedOnceAndNeverTwiceInOneReply } from '../grounds/the-context-chat';
 
 /**
@@ -8,6 +8,7 @@ import { askedOnceAndNeverTwiceInOneReply } from '../grounds/the-context-chat';
  * is answered, from the documents she may open, to her alone, with each figure as the document wrote it.
  */
 const PRICE_LIST = 'DropPure dispenser price list, October 2026\nUnits 1 to 9: KES 14,000 a unit\nUnits 10 to 29: KES 13,200 a unit\nUnits 30 to 99: KES 12,400 a unit\nInstallation: KES 1,500 a unit';
+const FORTY_UNITS = { figure: 'KES 496,000', from: ['40', 'KES 12,400'], by: 'multiplying' };
 const FEE_NOTE = 'FEE NOTE No. MC/2026/118\nItem \tAmount (KES)\nVAT at 16% on fees (KES 395,000.00) \t63,200.00\nTotal due \t466,450.00';
 
 function prismaWith(docs: { fileName: string; content: string; visibility: string; participantId: string }[], reader: { participantId: string; lead: boolean }) {
@@ -44,24 +45,29 @@ describe('a question is a question', () => {
 });
 
 describe('the answer comes from the documents, with every figure as written', () => {
+  /* CHANGED 2 December 2026 (Msingi round 3, A-new): a figure the model works out is shown in its workings, never guessed by the check. */
   const engine = (answer: any) => ({ extract: jest.fn(async () => answer) });
 
   it("Grace's question is answered from the price list, privately, with its currency", async () => {
     const { prisma } = prismaWith([{ fileName: 'drop-access-price-list-oct-2026.pdf', content: PRICE_LIST, visibility: 'OPEN', participantId: 'p-grace' }], { participantId: 'p-grace', lead: true });
-    const said = await answerFromTheDocuments({ prisma, engine: engine({ found: true, answer: 'The price list drop-access-price-list-oct-2026.pdf puts 40 units in the 30 to 99 band, at KES 12,400 a unit, so 40 units cost KES 496,000. Installation is KES 1,500 a unit.' }) }, { organizationId: 'o', userId: 'u-me', groundId: 'g-1', question: "What's the price of 40 units?" });
+    const said = await answerFromTheDocuments({ prisma, engine: engine({ found: true, answer: 'The price list drop-access-price-list-oct-2026.pdf puts 40 units in the 30 to 99 band, at KES 12,400 a unit, so 40 units cost KES 496,000. Installation is KES 1,500 a unit.', workings: [FORTY_UNITS] }) }, { organizationId: 'o', userId: 'u-me', groundId: 'g-1', question: "What's the price of 40 units?" });
     expect(said).toContain('KES 12,400 a unit');
     expect(said).toContain('KES 496,000');
     expect(said).not.toMatch(/Shall I add|Everybody in this check-in/);
   });
 
   it('the fee note figures are said as written: 16%, KES 63,200.00 and KES 466,450.00', () => {
-    expect(everyFigureIsInTheDocumentsOrSums('The fee note charges VAT at 16%, which is KES 63,200.00, and the total due is KES 466,450.00.', [{ content: FEE_NOTE }])).toBe(true);
+    expect(theFiguresThatCannotBeChecked('The fee note charges VAT at 16%, which is KES 63,200.00, and the total due is KES 466,450.00.', [{ content: FEE_NOTE }])).toEqual([]);
   });
 
   it('an answer with a figure no document holds is not said', async () => {
     const { prisma } = prismaWith([{ fileName: 'fee-note.pdf', content: FEE_NOTE, visibility: 'OWN', participantId: 'p-njeri' }], { participantId: 'p-njeri', lead: true });
     const said = await answerFromTheDocuments({ prisma, engine: engine({ found: true, answer: 'The total due is KES 470,000.' }) }, { organizationId: 'o', userId: 'u-me', groundId: 'g-1', question: 'What is the total due?' });
-    expect(said).toBe(NOT_IN_THE_DOCUMENTS);
+    /* Not "the answer is not in them": an answer was found, and a figure in it could not be checked (change B). CHANGED 2 December 2026
+       (Msingi round 3, A-new): the figure is named as one that could not be checked, and never said as the total. */
+    expect(said).toBe(NO_PART_COULD_BE_CHECKED(['KES 470,000']));
+    expect(said).toBe('I could not check one figure in my answer against the record, so I have not given my answer. Please ask me again, or ask about one part of it.');
+    expect(said).not.toMatch(/total due is KES 470,000/);
   });
 
   it("a colleague's private document is never read for the answer", async () => {
@@ -78,8 +84,10 @@ describe('in the Add context chat, a question goes to the answer, never to a lin
     const svc = Object.create(AssistantService.prototype) as any;
     const { prisma } = prismaWith([{ fileName: 'drop-access-price-list-oct-2026.pdf', content: PRICE_LIST, visibility: 'OPEN', participantId: 'p-grace' }], { participantId: 'p-grace', lead: true });
     svc.prisma = { ...prisma, person: { findFirst: jest.fn(async () => ({ id: 'person-grace' })) } };
-    svc.engine = { extract: jest.fn(async () => ({ found: true, answer: '40 units are in the 30 to 99 band, at KES 12,400 a unit, so 40 units cost KES 496,000.' })) };
+    svc.engine = { extract: jest.fn(async () => ({ found: true, answer: '40 units are in the 30 to 99 band, at KES 12,400 a unit, so 40 units cost KES 496,000.', workings: [FORTY_UNITS] })) };
     svc.proposeContextLine = jest.fn();
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): the one road now also reads where the asker stands, and logs what it could not read; a service made without its constructor is given the logger the constructor gives it. */
+    svc.logger = { log: jest.fn(), warn: jest.fn() };
     const reply = await svc.setUpTurn('o', 'grace', 'u-me', 'g-1', "What's the price of 40 units?");
     expect(svc.proposeContextLine).not.toHaveBeenCalled();
     expect(reply.lane).toBe('answer_from_documents');

@@ -9,7 +9,7 @@ import { createHash } from 'crypto';
  * block, so there is no copy of a private section sitting inside a file everybody can open.
  */
 
-export type MemoryKind = 'org' | 'team' | 'person' | 'project';
+export type MemoryKind = 'org' | 'history' | 'team' | 'person' | 'project';
 
 /**
  * WHO READS A SECTION. A fixed set, decided in code from what the section holds, never by a model (privacy is a fixed rule).
@@ -20,8 +20,10 @@ export type MemoryKind = 'org' | 'team' | 'person' | 'project';
  *   lead           whoever runs that check-in (its lead, or the admin who set it up for them), never every admin
  *   person         the person the file is about
  *   project-people the people named on the project
+ *   sent-it        whoever sent the documents the section was read from (its `sentBy`): a document kept as the organisation's history
+ *                  is read by who sent it, the leads and the admins until it is put on the Desk (Halden round 3, group 9)
  */
-export type ReaderKind = 'everyone' | 'leaders' | 'admin' | 'team' | 'lead' | 'person' | 'project-people';
+export type ReaderKind = 'everyone' | 'leaders' | 'admin' | 'team' | 'lead' | 'person' | 'project-people' | 'sent-it';
 
 /** A citation: `a:<check-in id>` is that check-in's assessment; `r:<table>:<id>` is a row of the record. */
 export type Cite = string;
@@ -31,12 +33,21 @@ export interface AStatement {
   cites: Cite[];
   /** The day it was true, YYYY-MM-DD. */
   asOf: string;
+  /**
+   * What a reader's count is made of, in a history file (the-organisations-history.ts): an incident's kind, its day and the one event it is
+   * (`one`, the same for every document that tells it), or the period a document describes. Never printed; counted at the read, over what
+   * that reader may read.
+   */
+  counted?: { kind: string; kinds: string; on: string | null; one: string };
+  describes?: { from: string | null; to: string | null };
 }
 
 export interface ASection {
   key: string;
   title: string;
   readers: ReaderKind[];
+  /** Sign-in ids of who sent what the section was read from, for the `sent-it` reader. */
+  sentBy?: string[];
   statements: AStatement[];
 }
 
@@ -72,7 +83,7 @@ export interface AMemoryFile {
 /** What a builder makes, before the writer gives it a version. */
 export type AFileToWrite = Omit<AMemoryFile, 'header'> & { header: Omit<TheHeader, 'version' | 'updatedAt' | 'reviewBy'> };
 
-export const pathOf = (kind: MemoryKind, id?: string | null): string => (kind === 'org' ? 'org.md' : `${kind}/${id}.md`);
+export const pathOf = (kind: MemoryKind, id?: string | null): string => (kind === 'org' ? 'org.md' : kind === 'history' ? 'history.md' : `${kind}/${id}.md`);
 
 export const theDay = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -103,14 +114,14 @@ export function checkTheFile(f: AFileToWrite): string[] {
  * new version every day only because the day changed. Freshness is the header's `reviewBy`, which the writer acts on.
  */
 export function fingerprintOf(f: Pick<AFileToWrite, 'sections' | 'header'>): string {
-  const sections = f.sections.map((s) => ({ ...s, statements: s.statements.map(({ text, cites }) => ({ text, cites })) }));
+  const sections = f.sections.map((s) => ({ ...s, statements: s.statements.map(({ text, cites, counted, describes }) => ({ text, cites, ...(counted ? { counted } : {}), ...(describes ? { describes } : {}) })) }));
   const body = JSON.stringify({ subject: f.header.subject, scope: f.header.scope, retired: !!f.header.retired, builtFrom: [...f.header.builtFrom].sort(), sections });
   return createHash('sha256').update(body).digest('hex').slice(0, 32);
 }
 
 /** One line for the catalogue: what the book is, where it is, how fresh. Never the contents. */
 export function catalogueLine(f: Pick<AMemoryFile, 'path' | 'kind' | 'header'>, readableSections: number): string {
-  const what = f.kind === 'org' ? 'The organisation' : f.kind === 'team' ? 'A team' : f.kind === 'person' ? 'A person' : 'A project';
+  const what = f.kind === 'org' ? 'The organisation' : f.kind === 'history' ? "The organisation's history, from the documents people sent about the past" : f.kind === 'team' ? 'A team' : f.kind === 'person' ? 'A person' : 'A project';
   return `${f.path}: ${what}, ${f.header.subject.label}. Version ${f.header.version}, updated ${f.header.updatedAt.slice(0, 10)}, check by ${f.header.reviewBy}. ${readableSections} ${readableSections === 1 ? 'section' : 'sections'} you may read.`;
 }
 

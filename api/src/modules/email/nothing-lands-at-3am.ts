@@ -121,8 +121,25 @@ export type DigestFacts = {
   participantCount: number;
   /** Of those, how many gave an account, from the record. Absent where the caller did not count it. */
   accountsGiven?: number;
-  /** How many things need attention. A number, never the things. */
+  /**
+   * How many risks this reader may read are on the check-in now, from the risk writer's one store (board/the-risk-writer.ts). A number,
+   * never the things.
+   */
   needsAttention: number;
+  /** The first day one of them must be acted on, in words ("Saturday 14 November"). A day, never the thing. */
+  firstActBy?: string | null;
+  /**
+   * Where that day stands against today in the organisation's zone, by the one rule every risk is said by (theDayToActOn in
+   * board/the-risk-writer.ts): 'past', 'today' or 'ahead'. Absent is 'ahead' (Msingi round 8, R8-9: Lerato read "by Friday 20 November"
+   * on Monday 23 November while Baraka, the same minute, read that it needed acting on now).
+   */
+  firstActByIs?: 'past' | 'today' | 'ahead';
+  /**
+   * True for a reader who does not run the check-in, whose count is only of the risks on their own records (theRisksThisReaderMayRead). It is
+   * then said to be theirs (Msingi round 9, R9-5): Tobi read "One risk needs acting on" of a check-in whose other three people were told of
+   * none, as if the same report had two counts. Nobody is told of a risk they may not read, nor that there is one.
+   */
+  onlyTheirOwn?: boolean;
   permalink: string;
 };
 
@@ -135,23 +152,32 @@ export function digestSubject(f: DigestFacts): string {
  * way to stop these emails is left out: the footer every mail of this kind carries already has it.
  */
 export function digestBody(f: DigestFacts): string {
-  /* WHAT IT IS, WITH NO NAME IN IT (messages test, 19 October: "1 thing needs attention" did not say what). The count is of the waits still
-     open; who waits on whom, and for what, stays behind the link with the rest. */
+  /*
+   * THE RISKS, AS A COUNT AND A DAY, WITH NO NAME IN IT (Halden round 3, group 11). The count was of the waits still open, read by a fixed
+   * rule, and with none it said "Nothing is flagged for attention" (56 times to Ebele, while the Form M expired and the Kribi Star came
+   * closer). It is the risks the risk writer keeps that this reader may read, and the first day one must be acted on. With none, nothing
+   * is said about them. What each risk is, and who should act, stays behind the link.
+   */
   const n = f.needsAttention;
   const inWords = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const count = n <= 10 ? inWords[n] : String(n);
+  const when = !f.firstActBy ? '' : f.firstActByIs === 'past'
+    ? `now, because ${n === 1 ? 'the' : 'its'} latest useful day to act was ${f.firstActBy}`
+    : f.firstActByIs === 'today' ? `today, ${f.firstActBy}` : `by ${f.firstActBy}`;
+  const by = when ? (n === 1 ? ` ${when}` : `, the first ${when}`) : '';
   const attention = n === 0
-    ? 'Nothing is flagged for attention.'
-    : `${count.charAt(0).toUpperCase()}${count.slice(1)} ${n === 1 ? 'thing somebody is waiting for is' : 'things people are waiting for are'} still open, and the check-in's board shows who is waiting and for what.`;
+    ? ''
+    : ` ${count.charAt(0).toUpperCase()}${count.slice(1)} ${n === 1 ? 'risk' : 'risks'}${f.onlyTheirOwn ? ' in your part of the work' : ''} ${n === 1 ? 'needs' : 'need'} acting on${by}, and the check-in's board shows what ${n === 1 ? 'it is' : 'they are'} and who should act.`;
 
   /* Reviewer, 14 October: "Everyone has checked in... 3 people took part" when only the lead had.
-     "Everyone" only when everyone gave an account; otherwise how many of how many, from the record. */
+     "Everyone" only when everyone gave an account; otherwise how many of how many, from the record: the one count every page and the
+     report-ready mail read (howManyHaveAnswered), never the event's (Msingi round 8, R7-7: "2 people took part" where 2 of 4 had). */
   const gave = f.accountsGiven ?? f.participantCount;
   const of = f.participantCount;
   const said = gave >= of
     ? [`Everyone has checked in for check-in ${f.sessionNumber} of ${f.groundLabel}.`,
-      `${of} ${of === 1 ? 'person' : 'people'} took part. ${attention}`]
+      `${of} ${of === 1 ? 'person' : 'people'} took part.${attention}`]
     : [`Check-in ${f.sessionNumber} of ${f.groundLabel} has closed.`,
-      `${gave} of ${of} ${of === 1 ? 'person' : 'people'} checked in. ${attention}`];
+      `${gave} of ${of} ${of === 1 ? 'person' : 'people'} checked in.${attention}`];
   return [...said, `Read it on the check-in's board at ${f.permalink}`].join('\n');
 }

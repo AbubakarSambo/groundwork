@@ -1,4 +1,5 @@
 import { PartyType } from '@prisma/client';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
 import { ConversationService } from './conversation.service';
 import { withoutOurInstructions, theInstructionSentences } from './our-instructions-never-reach-them';
 import { landThisOneInstead } from './four-questions-in-a-row';
@@ -51,9 +52,13 @@ describe('a sentence that copies our instructions is cut where every reply is sa
     expect(r.text).toBe('Fair enough. Where are the files now?');
   });
 
-  it('never left empty: a reply that was only our instruction becomes a plain question not yet asked', () => {
+  /* Changed in the Halden round 3, group 12 review: it pinned the fixed "Thank you. That is noted." in place of a reply that was only our
+     instruction. Nothing fixed is put in now: the guard leaves nothing, and the turn is asked for once more, with the reason, where it is saved
+     (a-turn-that-neither-asks-nor-closes-is-never-sent.spec.ts reads what the person then reads). */
+  it('a reply that was only our instruction leaves nothing, and nothing fixed goes in its place', () => {
     const r = withoutOurInstructions('Say the single thing you noticed in what they just told you, and stop there.', PROMPT, [], ['Understood. What else should I know?']);
-    expect(r.text).toBe('What would you like to add about that?');
+    expect(r.text).toBe('');
+    expect(r.cut).toEqual(['Say the single thing you noticed in what they just told you, and stop there.']);
   });
 });
 
@@ -136,7 +141,8 @@ describe('a reply asked for again is read against the instruction it was asked a
       .replace(/^\s*\/\/.*$/gm, '');
     expect(src).not.toMatch(/\.respond\(`\$\{fullSystem\}/);
     /* 3 since 2 November 2026: the eighteen re-asks after a reply are one re-ask carrying every failing instruction; with the opener's and the invention note's, three retries, all through the leak check. (20 from 13 October.) */
-    expect((src.match(/\.respond\(this\.keptForTheLeakCheck\(/g) ?? []).length).toBe(3);
+    /* 4 since the Halden round 3, group 12 review: a turn with nothing to answer is asked for once more, with the reason, where the turn is decided ("never sent"), and that goes through the leak check too. */
+    expect((src.match(/\.respond\(this\.keptForTheLeakCheck\(/g) ?? []).length).toBe(4);
   });
 });
 

@@ -2,6 +2,9 @@ import { aScriptedMind, aTeamLoopWorld } from './a-world-for-the-team-loop';
 import { runTheStandingInstructions } from './standing-instructions';
 import { TeamLoopService } from './team-loop.service';
 import { grantADelegate } from '../outstanding/a-delegate-acts-for-a-principal';
+import { theInstructionMadeSafe, INSTRUCTION_PROMPT, THE_TEAM_PROMPT_KEYS } from './the-team-mind';
+import { THE_ASK_FOR_AN_UPDATE } from './the-team-words';
+import { SEED_PROMPTS } from '../conversation/prompt-library';
 
 /**
  * STANDING INSTRUCTIONS BY PLAIN WORDS (plan 11, 19 and 31). "Get everyone's updates and email me Friday." is recognised by the model, repeated back in
@@ -9,7 +12,9 @@ import { grantADelegate } from '../outstanding/a-delegate-acts-for-a-principal';
  * email to her sent once. The clock is the test's own, so days pass in a moment. Every text a person reads is printed.
  */
 const at = (day: number, hhmm: string) => new Date(`2026-11-${String(day).padStart(2, '0')}T${hhmm}:00Z`);
-const COLLECT = { kind: 'collect_and_report' as const, reportWeekday: 5 };
+/* What the team reads from her, as the model writes it to them (the-team-mind.ts, forThem). */
+const FOR_THEM = 'Please send your update by Thursday evening.';
+const COLLECT = { kind: 'collect_and_report' as const, reportWeekday: 5, forThem: FOR_THEM };
 
 async function ebeleGivesIt(words = "Get everyone's updates and email me Friday.") {
   const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: COLLECT }), now: at(11, '10:00') });
@@ -21,7 +26,9 @@ describe('a standing instruction is understood and repeated back before anything
   it('says in one sentence who will be asked and when, and asks nobody until she says yes', async () => {
     const { x, back } = await ebeleGivesIt();
     console.log(`WHAT EBELE READS\n${back}`);
-    expect(back).toBe('Ebele, I understand. I will ask Amina and Ibrahim for their updates on Thursday morning, and email you what they send on Friday morning. Shall I go ahead?');
+    /* Changed in the Halden round 3, group 12 review: the ask quoted her raw words ("Ebele wrote “Get everyone's updates and email me Friday.”", where "me" is Ebele to Ibrahim), cut at 400 characters, while she was told "as you wrote them". The model now writes what each person reads from her (forThem), and those exact words are said back before her yes. */
+    expect(back).toBe('Ebele, I understand. I will ask Amina and Ibrahim for their updates on Thursday morning, and email you what they send on Friday morning. Each of them will read this from you. “Please send your update by Thursday evening.” Shall I go ahead?');
+    expect(back).not.toMatch(/email me|as you wrote them/);
     expect(x.w.sent).toHaveLength(0);
     expect(x.t.persistentJob.rows.filter((j: any) => j.kind.startsWith('standing:')).map((j: any) => j.state)).toEqual(['proposed']);
   });
@@ -65,7 +72,29 @@ describe('a standing instruction is understood and repeated back before anything
     const x = await aTeamLoopWorld({ mind: aScriptedMind(), now: at(11, '10:00') });
     (x.service as any).mind = { ...aScriptedMind(), readAnInstruction: async () => null };
     const back = await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: "Get everyone's updates and email me Friday." });
+    /* Changed in the Halden round 3, group 12 review: the ask quoted her raw words ("Ebele wrote “Get everyone's updates and email me Friday.”", where "me" is Ebele to Ibrahim), cut at 400 characters, while she was told "as you wrote them". The model now writes what each person reads from her (forThem), and those exact words are said back before her yes. */
+    /* With no model, nothing is written for them, so nothing is quoted: the plain ask goes. */
     expect(back).toBe('Ebele, I understand. I will ask Amina and Ibrahim for their updates on Thursday morning, and email you what they send on Friday morning. Shall I go ahead?');
+  });
+});
+
+describe('what the team reads from her is written to them, said back word for word, and never her raw words (Halden round 3, group 12 review)', () => {
+  it('the model writes it to them, with any bank number hidden, and the version that runs is these words', () => {
+    const safe = theInstructionMadeSafe({ kind: 'handle_with_team', matter: 'the GP residence payment', forThem: 'Please confirm the GP residence payment to GTBank account 0123456789 today.' });
+    console.log(`WHAT EACH OF THEM WOULD READ\n${safe?.forThem}`);
+    expect(safe?.forThem).toMatch(/^Please confirm the GP residence payment to GTBank account /);
+    expect(safe?.forThem).not.toMatch(/0123456789/);
+    expect(theInstructionMadeSafe({ kind: 'none', forThem: 'Tell Musa to escalate.' })?.forThem).toBeUndefined();
+    expect(INSTRUCTION_PROMPT).toMatch(/never write "I", "me" or "my" for her/);
+    expect(INSTRUCTION_PROMPT).toMatch(/Leave out any bank or card number, and anything she says about one named person/);
+    expect(SEED_PROMPTS.find((p) => p.key === THE_TEAM_PROMPT_KEYS.instruction)?.content).toBe(INSTRUCTION_PROMPT);
+  });
+
+  it('a long message for them is carried whole, never cut with "…"', () => {
+    const long = `Please send your recap today. ${'Say what moved on each file and what is still waiting, with the document that shows it. '.repeat(6)}`.trim();
+    const ask = THE_ASK_FOR_AN_UPDATE('Ibrahim', 'Ebele', null, { open: [], held: [], forThem: long });
+    expect(ask).toContain(`and to give you this message. “${long}”`);
+    expect(ask).not.toMatch(/…/);
   });
 });
 
@@ -88,7 +117,9 @@ describe('a standing instruction is run on the clock, once, and survives a resta
     /* Changed 21 November 2026 (Batch E, N1): Ibrahim has not written on WhatsApp in the last 24 hours, and the ask has no approved template, so it goes by email, as she was told. (This fake accepted any WhatsApp; the real gate refuses it, which is how 55 people told "WhatsApp" got an email in the Halden rerun.) */
     expect(asks).toEqual([['amina@example.com', 'email', 'routine'], ['ibrahim@example.com', 'email', 'routine']]);
     console.log(`WHAT IBRAHIM READS ON THURSDAY\n${x.w.sent[1].text}\n\nWHAT AMINA READS ON THURSDAY\n${x.w.sent[0].text}`);
-    expect(x.w.sent[1].text).toBe("Hello Ibrahim, Ebele asked me to collect the team's updates. Please send me where things stand on your work, and any document that shows it. You can write it here, forward it, or send a voice note.");
+    /* Changed in the Halden round 3, group 12 review: the ask quoted her raw words ("Ebele wrote “Get everyone's updates and email me Friday.”", where "me" is Ebele to Ibrahim), cut at 400 characters, while she was told "as you wrote them". The model now writes what each person reads from her (forThem), and those exact words are said back before her yes. */
+    expect(x.w.sent[1].text).toBe("Hello Ibrahim, Ebele asked me to collect the team's updates, and to give you this message. “Please send your update by Thursday evening.” Please send me where things stand on your work, and any document that shows it. You can write it here, forward it, or send a voice note.");
+    expect(x.w.sent[1].text).not.toMatch(/email me|Ebele wrote/);
 
     /* Amina answers on Thursday afternoon; Ibrahim says nothing. */
     const mind = aScriptedMind({ readings: [['permit letter', { kind: 'update', commitments: [{ text: 'I will send the permit letter on Monday', whenSaid: 'on Monday' }] }]] });
@@ -153,6 +184,7 @@ describe('"Handle this with the team and come back when ready"', () => {
     console.log(`WHAT EBELE READS\n${back}`);
     /* Batch D, R5: the say-back names each person on her record, how they are reached and what is open with them, instead of first names only. */
     /* Changed 21 November 2026 (Batch E, N1 and N2): the say-back names people by how they are reached, in one form whatever the number of people. */
+    /* Changed in the Halden round 3, group 12 review: the ask quoted her raw words ("Ebele wrote “Get everyone's updates and email me Friday.”", where "me" is Ebele to Ibrahim), cut at 400 characters, while she was told "as you wrote them". The model now writes what each person reads from her (forThem), and those exact words are said back before her yes. */
     expect(back).toBe('Ebele, I will write to 2 people on your record now, and ask each of them about the Kilele permit. I will write to Amina Yusuf and Ibrahim Sule by email. Nobody is asked for a document I already have. I will tell you as soon as they have answered, or after three days with whatever I have and who has not answered. Shall I go ahead?');
     await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'Yes' });
     const sweep = (when: Date) => runTheStandingInstructions(x.prisma, (x.service as any).ports(), when);

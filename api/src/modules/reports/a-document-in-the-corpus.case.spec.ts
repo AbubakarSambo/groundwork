@@ -44,7 +44,8 @@ describe('documents in the corpus', () => {
 
   it('tells the model a document is not a party speaking', () => {
     const said = documentsSection([doc()]);
-    expect(said).toMatch(/NOT their own words/);
+    /* Changed for Msingi round 5 (R5-3): "NOT their own words" made Fatuma's own sheet read as something she had not stated. */
+    expect(said).toMatch(/Never quote it as a party speaking/);
     expect(said).toMatch(/never treat what a document asserts as established fact/);
   });
 

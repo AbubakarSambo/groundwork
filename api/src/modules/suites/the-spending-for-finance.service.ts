@@ -7,7 +7,7 @@ import { recordIt, saidAsADate } from './a-request-is-recorded';
 import { spendInWords } from './a-request-in-words';
 import { theirRosterEntries } from './a-roster-entry-and-its-sign-in';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const XLSX = require('xlsx') as typeof import('xlsx');
+import { xlsxOf, XLSX_TYPE } from '../files/one-builder-per-format';
 
 /**
  * FINANCE'S PART OF A REQUEST TO SPEND (decision 85, item 2; build step 10 of
@@ -283,10 +283,8 @@ export class SpendingForFinanceService {
       const cell = (x: unknown) => { const s = String(x ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       return { fileName: `requests-to-pay-${stamp}.csv`, contentType: 'text/csv; charset=utf-8', body: Buffer.from(`${all.map((row) => row.map(cell).join(',')).join('\n')}\n`, 'utf8') };
     }
-    const sheet = XLSX.utils.aoa_to_sheet(all);
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, 'To pay');
-    return { fileName: `requests-to-pay-${stamp}.xlsx`, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer };
+    /* The amounts, all in the one currency, are totalled by a formula over the rows above it (one builder for every Excel file). */
+    return { fileName: `requests-to-pay-${stamp}.xlsx`, contentType: XLSX_TYPE, body: xlsxOf([{ name: 'To pay', rows: all, totals: [header.indexOf('Amount')] }]) };
   }
 
   /** How many approved requests wait for this reader in finance: to check, and checked but not paid. Null when they are not finance. */

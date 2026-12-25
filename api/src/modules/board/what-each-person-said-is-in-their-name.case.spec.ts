@@ -75,8 +75,13 @@ describe('who owns what: only words a person said go inside quotation marks', ()
     expect(JSON.stringify(seen)).not.toMatch(/22 of my applications|documents submitted/);
   });
 
-  it('an admin outside the check-in reads them the same way', async () => {
-    expect((await whoOwnsWhatAs('u-admin', 'ADMIN'))['Kwame Mensah']).toEqual(KWAME_TO_OTHERS);
+  /* Changed (round 8): Hafsah's decision of 22 November 2026 (d93923d06). An admin outside the check-in reads what kind of thing Kwame
+     said, in Groundwork's words, and none of his words. This used to pin that the admin read his lines as the lead does. */
+  it('an admin outside the check-in reads what kind of thing he said, in Groundwork\'s words', async () => {
+    const seen = (await whoOwnsWhatAs('u-admin', 'ADMIN'))['Kwame Mensah'];
+    expect(seen.length).toBeGreaterThan(0);
+    for (const t of seen) expect(t).toMatch(/^Kwame Mensah has (?:made a commitment|said what|reported progress)/);
+    expect(JSON.stringify(seen)).not.toMatch(/documents submitted|22 of my applications/);
   });
 
   it('no reader is served the record reader\'s tidied version, or a line of his with no marks', async () => {

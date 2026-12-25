@@ -104,7 +104,7 @@ const REQUEST_TOOL = {
       kind: { type: 'string', enum: ['none', 'add_recipient', 'my_day', 'weekly_update', 'standing', 'about_an_item'] },
       act: { type: 'string', enum: ['chase', 'not_urgent', 'needs_me', 'history', 'who'], description: 'For about_an_item: chase it (ask whoever has it), it is not urgent, it needs her, what happened with it, or who has it.' },
       about: { type: 'string', description: 'For about_an_item: the item, in her words ("the site request", "the waiver").' },
-      who: { type: 'string', description: 'For add_recipient: who she named, in her words ("the Managing Director", "Musa Bello").' },
+      who: { type: 'string', description: 'For add_recipient: who she named, in her words ("the Managing Director", "Ruth Okoro").' },
       email: { type: 'string', description: 'For add_recipient: an email address she wrote, if she wrote one.' },
       what: { type: 'string', enum: ['day', 'week'], description: 'For standing: the daily briefing or the weekly update.' },
       on: { type: 'boolean', description: 'For standing: true to start, false to stop.' },

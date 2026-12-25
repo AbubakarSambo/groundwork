@@ -39,7 +39,8 @@ describe('a guest in somebody else\'s check-in', () => {
   it('and is told nothing on their own', () => {
     /* Null rather than the reader's own company name: a badge on every check-in is furniture. */
     expect(SERVICE).toMatch(/guestIn: ground\.organizationId !== organizationId[\s\S]{0,200}: null,/);
-    expect(PARTY).toContain('{(ground as any).guestIn && (');
+    /* Since Batch S (ef9a3d9de) it is a sentence in the one subtitle line, said only where there is a host. */
+    expect(PARTY).toContain('g.guestIn ? `A guest check-in at ${g.guestIn}.` : null,');
   });
 
   it('with the name loaded on the cross-org read, which is the one that needs it', () => {

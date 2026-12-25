@@ -1,4 +1,5 @@
 import { theSessionANewcomerStartsIn } from '../grounds/the-session-a-person-is-on';
+import { whenTheirFirstSessionOpens } from '../grounds/the-session-for-a-day';
 import { REFERENCES_AND_RESOURCES, PEOPLE_AND_SETUP } from '../../common/the-tab-names';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { notTheLeadHerself, herSetupWordsAsATurn, howSheDescribesHerself, aLineThatDescribesNothing } from './the-lead-is-you-in-her-report';
@@ -218,8 +219,8 @@ Do not mention saving or payment unless the person asks.
 The first session is free.
 
 # This is setup: help them think, then get out of the way
-This person came to set up a check-in for work they run. This conversation is also their own first check-in. Ask only what
-helps them see clearly what success looks like, what is really in the way, what they need from each person, how they will know
+This person came to set up a check-in for work they run. What they say here is the brief for that check-in: they run it, and
+they are not one of the people checking in. Ask only what helps them see clearly what success looks like, what is really in the way, what they need from each person, how they will know
 it is slipping, and what they would do then. Ask one thing at a time, in their words and about their world. Take what they say
 about their own plans as their plan: this is not a check-in on delivery, so do not audit it or ask them to prove it. When they
 say they do not know something, take it, say once that it can be filled in later, and move on to something they can answer.
@@ -841,7 +842,7 @@ YOUR FIRST REPLY SHOWS YOU UNDERSTOOD, AND NOTHING ELSE. In one sentence, in the
 
 AFTER THAT, ASK ONLY WHAT YOU DO NOT ALREADY KNOW. There is no number of questions. What they have said, the people already listed for them (WHAT THEY ALREADY HAVE) and WHAT SETUP KNOWS answer most of it: never ask for any of that again, in any words. Ask a question only when nothing there answers it and it helps them think. Put related things in one question.
 
-WHO IS ON THE TEAM is asked once, and only when nobody has been named and nobody is already listed: "Who is on the team? A name and an email for each person is enough, and a phone number if they use WhatsApp. I will invite them when you are ready." When they give people, say once, by first name, that you have them ("Got them: John, Jane, Peter and Mary."), and if somebody they named has no email, say so in one sentence ("Add Samuel's and Omar's emails here when you have them."). Never ask for the team again.
+WHO IS ON THE TEAM is asked once, and only when nobody has been named and nobody is already listed: "Who is on the team? A name and an email for each person is enough, and a phone number if they use WhatsApp. I will invite them when you are ready." When they give people, say once, by first name, that you have them, in a full sentence ("I have John, Jane, Peter and Mary on the list."; never a clipped "Got them" or "Got Mary"), and if somebody they named has no email, say so in one sentence ("Add Samuel's and Omar's emails here when you have them."). Never ask for the team again.
 
 HOW LONG AND HOW OFTEN ARE NOT QUESTIONS. The panel beside the conversation proposes them from their words, and they change them there. Never ask how long this runs or how often they want to check in, and never ask why now or what their own part is unless they raise it.
 
@@ -964,10 +965,10 @@ Your job is to gather these things through natural conversation:
     change the settings on the ${REFERENCES_AND_RESOURCES} and ${PEOPLE_AND_SETUP} tabs once this first conversation is done."
    Ask it as one question. The second sentence is not a second ask and does not need an answer.
    NEVER SEND THAT SECOND SENTENCE ON ITS OWN, AND NEVER AS THE WHOLE REPLY (B-012). After "We are
-   rolling out the new stock system in four depots... I have not decided who leads Nakuru and Eldoret
+   moving the new booking system into four clinics... I have not decided who leads the two in the north
    yet" the whole reply was that sentence, which asks nothing and says nothing back. Every reply first
    says back, in half a sentence, what they just told you, including what is still undecided (four
-   depots, two leads named, two not decided yet), and then asks the next thing.
+   clinics, two leads named, two not decided yet), and then asks the next thing.
 3. initial: what the situation is actually about
 4. whoInvolved: who else is part of this AND their role.
    ASK IT SO A TEAM OR A DEPARTMENT IS A VALID ANSWER, NOT ONLY A LIST OF NAMES. "Who else is
@@ -1183,11 +1184,14 @@ From the conversation history, extract whatever you can. Return only what has be
 
 Fields:
 - mode: one of "something_new", "already_underway", "look_back", "recurring" - infer from context if not stated explicitly
-- initial: a plain description of the situation, in ONE sentence and under 25 words. It is printed
-  on a confirmation card as a line somebody scans before clicking, not as a summary they read. Name
+- initial: a plain description of the situation, in ONE full sentence and under 25 words, with a
+  subject and a verb, as a person would say it. It is printed on a confirmation card, and it is also
+  the first line of every email about this check-in, so it must read as a sentence on its own. Name
   the situation and the person it is about and stop; do not carry over the caveats, the possibilities
-  or the qualifications from the conversation. "Bob James joining as a technical hire, UX/UI" - not
-  a paragraph about what he might become.
+  or the qualifications from the conversation. "Bob James is joining as a technical hire in design." -
+  not a paragraph about what he might become, and never a clipped phrase such as "Bob James joining as
+  a technical hire, UX/UI" or "Amina Yusuf sending the sales sheet every Monday" (write "Amina Yusuf
+  sends the sales sheet every Monday.").
 - yourRole: one of "a_party", "setting_up_for_others" - what they said in step 1. There is no third
   value: handing the context to somebody else was removed.
   Extract it as soon as they answer, and do not infer it from how they describe the situation: a lead
@@ -1217,7 +1221,7 @@ Fields:
 - cadence: how often they check in, IF they said. One of "DAILY", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "ONE_TIME". Map their own words: "daily", "every day", "every working day" or "each day" -> DAILY; "weekly" or "every week" -> WEEKLY; "every two weeks", "fortnightly", "every other week" -> FORTNIGHTLY; "monthly" or "once a month" -> MONTHLY; "just once", "a single check-in" -> ONE_TIME. Only words about how often THIS CHECK-IN happens count: "I own the weekly review" or "our monthly target" names another meeting or a number, not the check-in's rhythm, and never changes a rhythm they already gave. Omit it entirely if they did not say.
 - cadenceDays: ONLY when they said the check-in happens more than once a week on days they named ("twice a week, on Monday and Thursday", "Mondays and Thursdays"): those weekdays as numbers, 0 is Sunday and 6 is Saturday, with cadence "WEEKLY". Omit it for once a week, or when they named no days.
 - runsUntilEnded: true ONLY if they said it runs until they end it themselves ("when I end it", "until I stop it", "no end date"). Then leave timelineDays out.
-- timelineDays: how long the whole period runs, in days, IF they said. "90 days" or "three months" -> 90; "60 days" -> 60; "a quarter" -> 90; "two weeks" -> 14; "three weeks" -> 21; "a month" -> 30. Omit if they did not say. A goal or milestone inside the period is not its length: "by day 30 he should know the routes", "in his first month he shadows Tobi" or "settled in within two weeks" say what should be true by then, not when the check-in ends, so they give no timelineDays.
+- timelineDays: how long the whole period runs, in days, IF they said. "90 days" or "three months" -> 90; "60 days" -> 60; "a quarter" -> 90; "two weeks" -> 14; "three weeks" -> 21; "a month" -> 30. Omit if they did not say. A goal or milestone inside the period is not its length: "by day 30 he should know the routes", "in his first month he shadows Ada" or "settled in within two weeks" say what should be true by then, not when the check-in ends, so they give no timelineDays.
 - endsOn: the day the whole period ends, as YYYY-MM-DD, IF they named when it ends rather than how long it runs: "200 traders trained by March" -> the last day of March, "until 30 December" -> that day. A milestone inside it ("by day 30") is not when it ends. Omit if they did not say.
 
 Only include a field if it has been clearly communicated. Omit fields that are still unknown.
@@ -1239,6 +1243,12 @@ from finishing at all.`;
         properties: {
           mode: { type: 'string', enum: ['something_new', 'already_underway', 'look_back', 'recurring'] },
           initial: { type: 'string' },
+          /* THE NAME SHE GAVE THE CHECK-IN, READ, NOT MATCHED (Halden quarter test, R68): "The check-in is called Weekly cash book" passed the
+             "Call it ..." word pattern that used to be the only reader, and the card's name stayed empty. AND WHERE SHE GAVE NONE, WHAT IT IS
+             ABOUT IN HER WORDS (Msingi round 3, M10): Baraka described "the new stock system, four depots" and "depot spend", and the screen
+             named them "Operations updates" and "Get updates from your team", a word list's and a situation's titles. The reading names it,
+             as the set-up by talking does (a-check-in-set-up-by-talking, theNameFor), so every door names a check-in the same way. */
+          name: { type: 'string', description: 'The check-in\'s name. The name the person setting this up gave it, in their own words, however they said it ("call it X", "the check-in is called X", "name it X"). Where they gave none, what they want updates on or to track, in a few of their own words, as a short name with a capital letter (for example "The AI project" or "Deals, payments and visits"). Just the name, never the schedule. Never the situation\'s title, a general phrase that would fit any team ("Team updates"), a person, something said about a person, or the organisation. Leave it out until they have said what it is about.' },
           /**
            * STRUCTURED, NOT INFERRED. It used to live only inside the prose for whoInvolved, so the
            * person's own role was read out of a sentence about other people - and the instruction to
@@ -1296,7 +1306,7 @@ from finishing at all.`;
       },
     };
 
-    let extracted: { mode?: string; initial?: string; whoInvolved?: string; peopleNamed?: string[]; decision?: string; goals?: string[]; brief?: string; cadence?: string; cadenceDays?: number[]; timelineDays?: number; endsOn?: string; runsUntilEnded?: boolean; yourRole?: string } = {};
+    let extracted: { mode?: string; name?: string; initial?: string; whoInvolved?: string; peopleNamed?: string[]; decision?: string; goals?: string[]; brief?: string; cadence?: string; cadenceDays?: number[]; timelineDays?: number; endsOn?: string; runsUntilEnded?: boolean; yourRole?: string } = {};
     /* Kept out of the try so a failed reply still fails the turn; a failed extraction is logged below. */
     const extractionInFlight: Promise<typeof extracted | null | Error> = (async () =>
       this.anthropic.extract<typeof extracted>(
@@ -1320,7 +1330,6 @@ from finishing at all.`;
       const said = whatTheyAskedFor(messages.filter((m) => m.role === 'user').map((m) => m.content));
       if (said.cadence) extracted.cadence = said.cadence;
       if (said.timelineDays && extracted.runsUntilEnded !== true) extracted.timelineDays = said.timelineDays;
-      if (said.name) (extracted as any).name = said.name;
       /* The people they named are other people (never the one setting it up), and an address typed beside a name stays with it (F-6). */
       if (extracted.peopleNamed?.length) {
         const me = askedBy?.userId
@@ -2347,23 +2356,7 @@ from finishing at all.`;
        * Reading the role costs one query and makes the rule the same rule everywhere. A brand new
        * sign-up is genuinely an ADMIN, so nothing about that case changes.
        */
-      /*
-       * WHETHER THIS PERSON ALSO CHECKS IN, WHICH THE CONVERSATION ASKS AND THIS DROPPED.
-       *
-       * The set-up wizard asked it on a form step and posted `managingOnly` at create. That screen
-       * is gone - /grounds/new is a picker that hands over to the conversation - and the question
-       * moved into the conversation's last beat: "I check in too" against "They do, I read what
-       * comes back". The answer then went nowhere, so somebody who said they do not check in was
-       * still recorded as a party who owes an account, given a session 1, and chased for it.
-       *
-       * Sent AT CREATE rather than through `confirmLead` afterwards, which is the whole of the bug
-       * a-lead-who-is-not-a-party.spec.ts exists for: that call rejects a ground its own creator
-       * just made, so the choice was silently dropped every time.
-       */
-      /* DECISION 133: the fork is gone, so a `managingOnly` sent by an old page is not taken. Every
-         lead is a party who checks in only when they choose after the first; see
-         grounds/the-lead-checks-in-when-they-choose.ts. The anchor keeps its own rule. */
-      ...(theAnchorIsOn ? { managingOnly: true } : {}),
+      /* Whether she takes part is not asked here: she runs it and is not one of the people in it unless she asks (check-in-yourself.ts). */
     }, role);
 
     /* A check-in saved from the anchor conversation remembers it, once, so the weeks that follow read as the anchor's weeks. Only with the switch on. */
@@ -2415,64 +2408,15 @@ from finishing at all.`;
     if (!checkIn) throw new BadRequestException('The first session of this check-in could not be found, so try again in a minute.');
 
     /*
-     * IN THE ANCHOR, HER SET-UP CONVERSATION IS HER PART, SO IT IS SAVED AS DONE (requests 167 item 2 and 168 item 3).
-     * It was saved NOT_STARTED, so Today asked her for a first check-in that repeated the opening question. It is marked as a set-up conversation, which every
-     * count of check-ins leaves out, and as completed, so nothing is asked of her again. Only with the switch on.
+     * HER SET-UP CONVERSATION IS THE CHECK-IN'S BRIEF, NOT HER FIRST CHECK-IN (Hafsah, 30 November 2026). Its row was made done and marked
+     * as setup when the check-in was (theLeadsPlaceIn), so nothing asks her for a session 1, no count of check-ins takes it, and her
+     * words reach the assessment once, as setup (setupGiven, below). It used to be her session 1, so Today said "Your first check-in" and
+     * her later messages were filed into it.
      */
-    if (theAnchorIsOn) {
-      await this.prisma.checkIn.update({ where: { id: checkIn.id }, data: { status: CheckInStatus.COMPLETED, completedAt: new Date(), isSetup: true } });
-    }
-
-    /*
-     * SETUP IS NOT THE LEAD'S CHECK-IN. Decided by Hafsah, 15 September 2026: "the setup does not
-     * count as a leads first checkin. lead has to always do a first checkin."
-     *
-     * It used to be. The setup transcript was copied into session 1 and the session was marked
-     * COMPLETED, so a lead finished setup and had already given their account without ever being
-     * asked how anything was going. The setup conversation says "then you go into your own
-     * check-in, where you set the context and say how it is going" - and that sentence was false
-     * for the person reading it, in their own completed transcript.
-     *
-     * The two are different conversations. Setup works out what kind of situation this is and who
-     * is in it; the check-in asks how it is actually going. The answers to the first are not an
-     * account of the second, and treating them as one is why a lead's record held four lines about
-     * the shape of the thing and nothing about the work.
-     *
-     * WHAT STILL TRAVELS. Everything the setup produced: the brief in their own words, the
-     * objectives and targets, the people, the cadence. None of that came from the transcript - it
-     * is extracted at commit - so the context is unchanged. What changes is that the lead now has
-     * a session 1 to do, like everybody else.
-     */
-    /*
-     * DECISION 133: SETUP FLOWS STRAIGHT INTO THE LEAD'S FIRST CHECK-IN, IN THE SAME CONVERSATION.
-     * The setup is not the check-in (decision 28) and is not in `history`: `history` holds only the
-     * check-in that followed it, which is the lead's first check-in. So session 1 is closed as answered,
-     * exactly like anybody's finished check-in, and the lead counts in session 1.
-     * Before this, session 1 was left NOT_STARTED, the ground page opened it again, and it read
-     * "Nobody has checked in yet" and "Your turn" to a lead who had just checked in.
-     */
-    /* The lead's first session's record, once written; nothing to wait for where there is none. */
+    /* What setup wrote on her record, once written; nothing to wait for where there is none. */
     let theLeadsRecordIsRead: Promise<unknown> = Promise.resolve();
     const theConversation = (dto.history ?? []).filter((t: any) => t && typeof t.content === 'string' && t.content.trim());
     const theyAnswered = theConversation.some((t: any) => t.role === 'user');
-    if (!theAnchorIsOn && theyAnswered) {
-      /*
-       * STORED IN TWO PARTS (Hafsah, 4 November 2026: one conversation on screen, "setup facts stay private to whoever runs the
-       * check-in; her 'where things stand today' is saved as her first check-in under the normal rules"). The whole setup chat was
-       * copied into her session 1 as check-in turns, so its assessment read every setup sentence as said in a check-in, and the record
-       * took them: "I do not know what he is working on. That is what I want to find out from these check-ins." reached a team
-       * member's board. Her words now reach the assessment once, as setup (setupGiven, below); the read names the messages that are
-       * her own update on where things stand, and only those are written onto session 1 as her first check-in's turns
-       * (assess-the-conversation.ts, herFirstCheckIn), so that part is her record like anybody's, and the rest stays setup's.
-       */
-      await this.prisma.checkIn.update({
-        where: { id: checkIn.id },
-        data: { status: CheckInStatus.COMPLETED, completedAt: new Date(), optional: true },
-      });
-      /* What she said is her record, written from her assessment (below) by the one writer anybody's finished check-in has. */
-    } else if (dto.history.length > 0) {
-      this.logger.log(`Ground ${ground.id}: no answer of the lead's in the conversation; session 1 stays open for the lead to answer.`);
-    }
 
     /**
      * KEEP THE DOCUMENTS THE PERSON ATTACHED.
@@ -2497,24 +2441,6 @@ from finishing at all.`;
         })
         .catch((e) => this.logger.error(`entry commit: could not keep document "${doc.fileName}": ${e?.message ?? e}`));
     }
-
-    /**
-     * AND SCHEDULE SESSION 2.
-     *
-     * Sessions after the first come from `ensureNextSession`, which runs when a
-     * check-in COMPLETES through the conversation service. This path completes one
-     * with a direct `update`, so it never fired: a ground made through the entry
-     * chat had exactly one check-in and nothing scheduled a second. The ground page
-     * offers "Session N is ready for you" only when an open check-in exists, so it
-     * never appeared, and it read as a missing button rather than a missing session.
-     *
-     * Best-effort: a ground that exists with a saved record is worth more than one
-     * that fails to commit because the follow-up could not be scheduled. ONE_TIME
-     * correctly schedules nothing.
-     */
-    await this.conversation
-      .ensureNextSession(ground.id, participant.id, 1)
-      .catch((e) => this.logger.error(`entry commit: could not schedule session 2 for ground ${ground.id}: ${e?.message ?? e}`));
 
     /*
      * NOTHING IS EXTRACTED FROM SETUP AS THOUGH IT WERE THEIR ACCOUNT.
@@ -3131,7 +3057,7 @@ from finishing at all.`;
       });
       if (!checkIn) {
         checkIn = await tx.checkIn.create({
-          data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(tx, ground.id), status: CheckInStatus.NOT_STARTED },
+          data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(tx, ground.id), status: CheckInStatus.NOT_STARTED, availableFrom: await whenTheirFirstSessionOpens(tx, ground.id) },
         });
       }
       return { user, checkIn };

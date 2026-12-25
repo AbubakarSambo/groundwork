@@ -84,11 +84,13 @@ function readsOver(whoSeesTargets: 'THEIR_OWN' | 'EVERYBODY', lines: any[]) {
 }
 
 describe('saving setup', () => {
-  it('closes her session 1 as answered, so she counts in it, and copies none of the conversation onto it', async () => {
+  /* CHANGED 30 NOVEMBER 2026 (Hafsah, decision 1 of fix-plan-round-2.md): setup is the check-in's brief, not her first check-in. Its row
+     is made done and marked as setup at create (theLeadsPlaceIn), so the save does not close a session 1 of hers and she does not count in it. */
+  it('does not close a session 1 of hers as answered, and copies none of the conversation onto it', async () => {
     const { turns, prisma, conversation } = await commitTheSetup();
     expect(turns).toEqual([]);
     expect(conversation.extractRecordEntries).not.toHaveBeenCalled();
-    expect(prisma.checkIn.update).toHaveBeenCalledWith({ where: { id: 'c0' }, data: { status: 'COMPLETED', completedAt: expect.any(Date), optional: true } });
+    expect(prisma.checkIn.update).not.toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c0' }, data: expect.objectContaining({ status: 'COMPLETED' }) }));
   });
 
   it('keeps her own words for her (LeadSetupWords), and still reads her targets from the conversation, their proper place', async () => {

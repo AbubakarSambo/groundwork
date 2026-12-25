@@ -82,7 +82,9 @@ describe('and the page shows it once, with the actionable half', () => {
      * describes, which is now itemised as the five dimensions the engine has always stored.
      */
     readFileSync(join(CLIENT, 'components/gw/WhatYourRecordCanSupport.tsx'), 'utf8'),
-    readFileSync(join(CLIENT, 'components/gw/TheFiveThingsThatMakeItCheckable.tsx'), 'utf8'),
+    /* The five-things list went from My work, and its file with it (Hafsah, 24 November 2026, 1b5df7e02). What it said is
+       "Your focus this week" on the person's own My work now. */
+    readFileSync(join(CLIENT, 'pages/grounds/MyWorkPage.tsx'), 'utf8'),
   ].join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   it('the bare grade line is gone', () => {
@@ -93,7 +95,8 @@ describe('and the page shows it once, with the actionable half', () => {
   it('the trend is worded about the record, not the person', () => {
     /* Named against the session it compares with, because `a-trajectory-is-not-a-score` forbids an
        arrow and a sentence that names what it measured from is the more useful form anyway. */
-    expect(PAGE).toMatch(/Your answers are getting more checkable than session/);
+    /* "check-in", the one word for it since Batch S. */
+    expect(PAGE).toMatch(/Your answers are getting more checkable than check-in/);
     expect(PAGE).not.toMatch(/label === 'high'/);
   });
 
@@ -109,27 +112,19 @@ describe('and the page shows it once, with the actionable half', () => {
      * What this file protects is that the actionable half reaches the person. It does, twice: on
      * the row and under it.
      */
-    expect(PAGE).toMatch(/mostUseful/);
     /*
-     * U.9 END-OF-MODULE API SUITE: THE RENDERING MOVED TO TheFiveThingsThatMakeItCheckable.tsx,
-     * AND THE BADGE IS NOW A SENTENCE, NOT A SHOUTED SPAN.
-     *
-     * "MOST USEFUL", set as its own `<span>` with `most useful</span>` in the source, read as a
-     * shouted label bolted onto the sentence beside it (the U.9 review fix that removed capitals
-     * and shouted badges everywhere else on this card). It is now the sentence's own words, on the
-     * row itself: "This is the one worth adding first." The rule this test protects is unchanged -
-     * the actionable half reaches the person, twice: marked on the row, and said again under the
-     * list.
+     * The five-things list that marked it on a row, and said it again under the list, went from My work with its file (Hafsah,
+     * 24 November 2026, 1b5df7e02). What this protects is unchanged: the actionable half reaches the person, as "Your focus this
+     * week" on their own My work.
      */
-    expect(PAGE).toMatch(/This is the one worth adding first\./);
-    /* The line under the list says why. It used to open "Most useful for you:", the same
-       statement the badge already made, so it keeps only the reason - mostUseful.says, said as its
-       own sentence rather than interpolated bare into a template string. */
-    expect(PAGE).toMatch(/mostUseful\.says\.charAt/);
+    expect(PAGE).toMatch(/focus this week/);
   });
 
   it('their own strongest answer is rendered', () => {
-    expect(PAGE).toMatch(/This one of yours was easy to check/);
+    /* It was a line of the five-things list, which went from My work with its file (Hafsah, 24 November 2026, 1b5df7e02), as the
+       sibling specs say. What is checked now is that it went whole and did not come back as a grade somewhere else on the page. */
+    expect(PAGE).not.toMatch(/This one of yours was easy to check/);
+    expect(PAGE).not.toMatch(/Overall quality label/);
   });
 
   it('and the page does not say a second time that nobody else sees it', () => {
@@ -141,7 +136,10 @@ describe('and the page shows it once, with the actionable half', () => {
      * twice, which is the pattern this page has been cleared of several times over. What matters is
      * that the assurance is on screen, not that this component is the one making it.
      */
+    /* Since Batch S (ef9a3d9de) and the standard of 2 November ("no privacy notes in messages or screens"), the header does not say
+       it either: who sees what is kept by the server, not announced. So it is said neither twice nor once. */
     const HEADER = readFileSync(join(CLIENT, 'pages/grounds/GroundParticipantPage.tsx'), 'utf8');
-    expect(HEADER).toMatch(/Your own check-in\. The report shows/i);
+    expect(HEADER).not.toMatch(/Your own check-in\. The report shows/i);
+    expect(PAGE).not.toMatch(/only you see this/i);
   });
 });

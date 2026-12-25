@@ -89,7 +89,9 @@ const emailProse = (): { line: number; text: string }[] => {
     const probe = raw
       .replace(/\$\{[^}]*\}/g, '')
       .replace(/myground\.work/g, '')
-      .replace(/\/grounds?\b[A-Za-z0-9/_-]*/g, '');
+      .replace(/\/grounds?\b[A-Za-z0-9/_-]*/g, '')
+      /* A model on the database client (`this.prisma.ground`) is code, the fourth of the same kind (round 8, R7-e). */
+      .replace(/\.ground\b/g, '');
     if (/\bgrounds?\b/i.test(probe)) out.push({ line: i + 1, text: probe.trim().slice(0, 90) });
   });
   return out;

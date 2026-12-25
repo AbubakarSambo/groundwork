@@ -113,9 +113,14 @@ describe('it goes to them and nobody else', () => {
   });
 });
 
+/*
+ * CHANGED 1 December 2026 (Halden round 3, group 5). A rule on the words "email", "send" and "mail" placed five messages here that were not asking
+ * for this (x-w11-off-02, x-w11-off-03, w12-fed-03, x-w13-off-13, x-w13-off-17). The one reading of the message now names it, and no rule does.
+ * What it sends, and to whom, is unchanged and still checked above.
+ */
 describe('asking for it', () => {
-  it.each(['email me that', 'can you send me this', 'send it to me'])('routes "%s"', (m) => {
-    expect(route(m).lane).toBe('send_me_that');
+  it.each(['email me that', 'can you send me this', 'send it to me', 'Can you send the levy update to Musa?'])('is never placed here by a rule on the words: "%s"', (m) => {
+    expect(route(m).lane).not.toBe('send_me_that');
   });
 
   it('but a question about work is still a question about work', () => {

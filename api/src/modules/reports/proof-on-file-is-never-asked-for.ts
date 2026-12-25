@@ -1,3 +1,4 @@
+import { theSentencesOf } from '../../common/sentences';
 import { aLineNamesTheCustomer } from '../board/one-deal-per-customer';
 import type { ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
 
@@ -130,7 +131,7 @@ export function withoutAsksForProofOnFile<J extends Record<string, any>>(judgeme
   }
   /* And the gap, sentence by sentence. */
   if (typeof out.theGap === 'string') {
-    const sentences = out.theGap.split(/(?<=[.!?])\s+/);
+    const sentences = theSentencesOf(out.theGap);
     const kept = sentences.filter((x: string) => !saysProofOnFileIsMissing(x, sales, whoIs));
     if (kept.length < sentences.length) { leftOut.push(...sentences.filter((x: string) => !kept.includes(x))); out.theGap = kept.join(' '); }
   }

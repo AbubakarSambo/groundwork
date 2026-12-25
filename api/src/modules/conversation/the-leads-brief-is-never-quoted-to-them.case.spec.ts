@@ -49,10 +49,13 @@ describe('the net, sentence by sentence', () => {
     expect(quotes('What changed in the client brief the second time?')).toBe(false);
   });
 
-  it('is never left empty', () => {
+  /* Changed in the Halden round 3, group 12 review: it pinned a fixed sentence ("Thank you. That is noted.") in place of a reply that was all the
+     brief. Nothing fixed is put in now: the guard leaves nothing, and the turn is asked for once more, with the reason, where it is saved
+     (reviewer-the-close-reads-only-their-own.spec.ts reads what the person then reads). */
+  it('a reply that was all the brief leaves nothing, and nothing fixed goes in its place', () => {
     const r = withoutTheLeadsBrief('The brief says the renewal is due in November.', BRIEF);
-    expect(r.text.trim().length).toBeGreaterThan(0);
-    expect(r.text).not.toMatch(/brief|November/);
+    expect(r.text).toBe('');
+    expect(r.cut).toEqual(['The brief says the renewal is due in November.']);
   });
 
   it('a sentence of the brief is held back while it streams too', () => {

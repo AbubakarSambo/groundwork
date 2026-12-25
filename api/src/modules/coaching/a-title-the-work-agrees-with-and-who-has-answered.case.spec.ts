@@ -1,5 +1,5 @@
 import { CheckInStatus } from '@prisma/client';
-import { detectFunction, needsRoleConfirmation, theKindOfWorkAgrees } from '../board/function-detection';
+import { needsRoleConfirmation, theKindOfWorkAgrees } from '../board/function-detection';
 import { buildContribution } from '../board/reads';
 import { RoleFunction } from '../board/role-maps';
 import { ConversationService } from '../conversation/conversation.service';
@@ -65,32 +65,37 @@ describe('"Everybody who has joined has answered", sent alone while somebody had
 });
 
 describe('a job title that agrees with the check-in\'s kind of work counts as confirmed (Hafsah, 16 October)', () => {
-  it('"Sales executive" in a sales check-in is read as sales, confirmed, so nobody is asked again', () => {
-    expect(theKindOfWorkAgrees(RoleFunction.SALES, 'sales org')).toBe(true);
-    const read = detectFunction('Sales executive', [], null, 'sales org');
-    expect(read.fn).toBe(RoleFunction.SALES);
-    expect(read.confidence).toBeGreaterThanOrEqual(0.5);
-    expect(needsRoleConfirmation(read, null)).toBe(false);
-    /* And once she has spoken, with no sales words in what she said. */
-    const after = detectFunction('Sales executive', ['No sales closed', 'That I am shutting it down'], read, 'sales org');
-    expect(after.confidence).toBeGreaterThanOrEqual(0.5);
-  });
-
-  it('a title alone, or a title the kind of work does not agree with, is still a guess to confirm', () => {
-    expect(needsRoleConfirmation(detectFunction('Sales executive', [], null, null), null)).toBe(true);
-    expect(needsRoleConfirmation(detectFunction('Sales executive', [], null, 'a law firm matter'), null)).toBe(true);
-    expect(needsRoleConfirmation(detectFunction('Software engineer', [], null, 'sales org'), null)).toBe(true);
-  });
-
-  it('the turn-by-turn read takes the kind of work from the check-in', async () => {
+  /* Since Halden round 3 (group 13) the role is read by the model from the role as described, so these drive that one read. */
+  const aService = (title: string | null, kindOfWork: string | null, said: any) => {
     const prisma: any = {
-      conversationTurn: { findMany: jest.fn(async () => [{ content: 'No sales closed' }]) },
-      groundParticipant: { findUnique: jest.fn(async () => ({ user: { jobTitle: 'Sales executive' }, ground: { kindOfWork: 'sales org' } })) },
+      groundParticipant: { findUnique: jest.fn(async () => ({ roleAsDescribed: null, userId: 'u1', ground: { organizationId: 'o1', kindOfWork } })) },
+      user: { findUnique: jest.fn(async () => ({ jobTitle: title })) },
+      recordEntry: { findMany: jest.fn(async () => []) },
     };
-    const service = new ConversationService(prisma, {} as any, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, {} as any, {} as any, {} as any, { get: jest.fn(() => true) } as any);
-    const read = await (service as any).roleReadForThisTurn({ id: 'ci1', participantId: 'p1', participant: { id: 'p1', roleAsDescribed: null, detectedFunction: RoleFunction.SALES, detectedFunctionConfidence: 0.4 } }, 'That I am shutting it down');
+    const anthropic: any = { extract: jest.fn(async () => said) };
+    return new ConversationService(prisma, {} as any, anthropic, {} as any, { emit: () => Promise.resolve() } as any, {} as any, {} as any, {} as any, {} as any, { get: jest.fn(() => true) } as any);
+  };
+
+  it('"Sales executive" in a sales check-in is read as sales, confirmed, so nobody is asked again', async () => {
+    expect(theKindOfWorkAgrees(RoleFunction.SALES, 'sales org')).toBe(true);
+    const read = await (aService('Sales executive', 'sales org', { fn: 'SALES', certainty: 'probable', basis: 'Selling to shops.' }) as any).readTheRole('p1');
     expect(read.fn).toBe(RoleFunction.SALES);
     expect(read.confidence).toBeGreaterThanOrEqual(0.5);
+    expect(needsRoleConfirmation(read, null, 'sales org')).toBe(false);
+  });
+
+  it('a title alone, or a title the kind of work does not agree with, is still a read to confirm', () => {
+    expect(needsRoleConfirmation({ fn: RoleFunction.SALES }, null, null)).toBe(true);
+    expect(needsRoleConfirmation({ fn: RoleFunction.SALES }, null, 'a law firm matter')).toBe(true);
+    expect(needsRoleConfirmation({ fn: RoleFunction.ENGINEERING }, null, 'sales org')).toBe(true);
+  });
+
+  it('the turn-by-turn read is the stored read: what she says in a turn never changes her role', async () => {
+    const prisma: any = { conversationTurn: { findMany: jest.fn(async () => [{ content: 'No sales closed' }]) } };
+    const service = new ConversationService(prisma, {} as any, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, {} as any, {} as any, {} as any, { get: jest.fn(() => true) } as any);
+    const read = await (service as any).roleReadForThisTurn({ id: 'ci1', participantId: 'p1', participant: { id: 'p1', roleAsDescribed: null, detectedFunction: RoleFunction.SALES, detectedFunctionConfidence: 0.6 } }, 'That I am shutting it down');
+    expect(read.fn).toBe(RoleFunction.SALES);
+    expect(read.confidence).toBe(0.6);
   });
 });
 

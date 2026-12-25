@@ -39,8 +39,9 @@ export function theOutboxKey(m: { channel: AChannel; to: string; kind?: string |
   const kind = String(m.kind ?? '').trim();
   if (!kind || /^reply$/i.test(kind)) return `${m.channel}|${to}|reply|${hash(`${m.answering ?? ''}|${text}`)}|${bucket(at, 60_000)}`;
   /* A reply is to something somebody said: two replies to two messages are two replies, even in the same words (Ebele typed her list twice and was told nothing the second time, Ebele round 1, I-16). `answering` is the id of what is being answered. */
-  /* The year-end files go once for one job, version and person, however many days later it is asked: the key carries no day. */
-  if (kind === 'year-end-files' && m.about) return `${m.channel}|${to}|year-end-files|${m.about}`;
+  /* The year-end files go once for one job, version and person, however many days later it is asked, and a complaint about a lead goes
+     once to each person who hears it, however often the conversation it was said in is read: the key carries no day. */
+  if (/^(?:year-end-files|complaint)$/.test(kind) && m.about) return `${m.channel}|${to}|${kind}|${m.about}`;
   if (AN_INVITATION.test(kind)) return `${m.channel}|${to}|invitation|${bucket(at, DAY)}`;
   return `${m.channel}|${to}|${kind}|${m.about ? m.about : hash(text)}|${bucket(at, DAY)}`;
 }
@@ -69,4 +70,19 @@ export async function mayItGo(prisma: any, key: string | null): Promise<boolean>
 export async function letItGoAgain(prisma: any, key: string | null): Promise<void> {
   if (!key || !prisma?.outboxClaim?.deleteMany) return;
   await prisma.outboxClaim.deleteMany({ where: { key } }).catch(() => undefined);
+}
+
+/**
+ * A MARK THAT SOMETHING WENT, READ AND WRITTEN AFTER THE SEND (the complaint to whoever hears it, R7-16 and R7-17). Where losing a message is
+ * worse than sending it twice, the sender asks first whether it already went (wasItSent), sends, and only then marks it (itWent), so a send
+ * that never happened is never marked. Where the outbox cannot be read, it did not go. Neither ever throws.
+ */
+export async function wasItSent(prisma: any, key: string | null): Promise<boolean> {
+  if (!key || !prisma?.outboxClaim?.findUnique) return false;
+  return !!(await Promise.resolve().then(() => prisma.outboxClaim.findUnique({ where: { key } })).catch(() => null));
+}
+
+export async function itWent(prisma: any, key: string | null): Promise<void> {
+  if (!key || !prisma?.outboxClaim?.create) return;
+  await Promise.resolve().then(() => prisma.outboxClaim.create({ data: { key } })).catch(() => undefined);
 }

@@ -20,10 +20,10 @@
 export type ASettlement = 'DONE' | 'NOT_DONE';
 
 export const READ_WHAT_HAPPENED = [
-  'You are given the things one person said, in an earlier check-in, that they would do, numbered. Then you are given everything that person said in this check-in, in their own words.',
+  'You are given the things one person said, in an earlier check-in or earlier in this one, that they would do, numbered. Then you are given everything that person said in this check-in, in their own words.',
   '',
   'For each numbered thing, say what THEY said happened to it in this check-in:',
-  '  - "DONE" only when they plainly said it already happened, in the past tense ("I sent it on Tuesday", "that is done", "they placed the order yesterday"). For DONE, also give "words": their own words that say it happened, copied exactly from what they said.',
+  '  - "DONE" only when they plainly said it already happened, in the past tense ("I sent it on Tuesday", "that is done", "they placed the order yesterday"), or when a later message of theirs delivers it: the figures, the file or the thing it promised ("all 120 invoices checked, list attached" delivers a promised check). For DONE, also give "words": their own words that say it happened, copied exactly from what they said.',
   '  - "NOT_DONE" when they plainly said they did not do it. For example: "I did not get to it", "I never called her". It is also NOT_DONE when its day has passed and they promise it again for a later day. The promise slipped, and what they promise now is a new promise. For NOT_DONE, "words" are their words that say so.',
   '  - "OPEN" for everything else: they did not mention it, its day has not passed yet and they gave a new date or time, they said it is in progress or partly done, or you are not sure.',
   '',

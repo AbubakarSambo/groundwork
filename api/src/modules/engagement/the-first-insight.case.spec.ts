@@ -197,16 +197,16 @@ describe('"I can help you do that": the way into Ask about the finding (screens 
     const w = world(() => SERVED());
     await w.service.tellThemTheReportIsReady('g1', 1);
     expect(to(w.sent, 'omar@x.test').html).not.toContain('chat?about');
-    expect(links(to(w.sent, 'omar@x.test').html)[0].says).toBe('Read the report →');
+    expect(links(to(w.sent, 'omar@x.test').html)[0].says).toBe('Read the report');
   });
 
   it('with nothing open, or a picture still withheld, the link is the one it always was', async () => {
     const none = world(() => SERVED({ stand: { agreed: 0, stillOpen: 0, settled: [], open: [], openWithReasons: [] }, top: { theConversationWorthHaving: null } }));
     await none.service.tellThemTheReportIsReady('g1', 1);
-    expect(links(to(none.sent, 'wairimu@x.test').html)[0].says).toBe('Read the report →');
+    expect(links(to(none.sent, 'wairimu@x.test').html)[0].says).toBe('Read the report');
     const held = world((u) => (u === 'u-abi' ? { sessionNumber: 1, withheldUntilYouAnswer: true } : SERVED()));
     await held.service.tellThemTheReportIsReady('g1', 1);
-    expect(links(to(held.sent, 'abigail@x.test').html)[0].says).toBe('Read the report →');
+    expect(links(to(held.sent, 'abigail@x.test').html)[0].says).toBe('Read the report');
     expect(to(held.sent, 'abigail@x.test').html).not.toContain('chat?about');
   });
 });

@@ -34,22 +34,29 @@ const OFFERED = [
 ];
 
 describe('whose a record is', () => {
-  it('is always the speaker, even where the model offers another owner (run-26)', () => {
+  /*
+   * CHANGED IN HALDEN ROUND 3, GROUP 8 (R10, R39): the owner is whoever will do the thing, named by the reading, and only a person in
+   * the check-in can be named. Until then every record was the speaker's (run-26), so Ibrahim held Hajiya's draft to sign for nine weeks.
+   * Run-26's own case, "I signed for the loan", is Musa's doing and stays Musa's; who READS a record is unchanged (see the boards below).
+   */
+  it('is whoever will do it, as the reading names them from the people in the check-in, and otherwise the speaker', () => {
     const kept = onlyRecordsTheLinesSay("founder's own check-in", OFFERED, LINES, null, PEOPLE_HERE);
     expect(kept.map((r) => [r.name, r.ownerParticipantId])).toEqual([
-      ['taking on everything engineering', 'p-ada'],
-      ['covering the operational and business development aspects', 'p-tunde'],
+      ['taking on everything engineering', 'p-tunde'],
+      ['covering the operational and business development aspects', 'p-ada'],
       ['keeping the product direction', 'p-ada'],
     ]);
   });
 
-  it('keeps the speaker whatever name is given, even one in the line', () => {
+  it('a name that is nobody in the check-in, or nothing, leaves it with the speaker', () => {
     const line = { text: ADA_SAID, participantId: 'p-ada' };
-    for (const offered of ['Kemi', 'Ada', 'Tunde', 'Tunde Bakare', null]) expect(theOwnerTheLineNames(offered, line, PEOPLE_HERE)).toBe('p-ada');
+    for (const offered of ['Kemi', 'Ada', 'Cement legal', '', null]) expect(theOwnerTheLineNames(offered, line, PEOPLE_HERE)).toBe('p-ada');
+    for (const offered of ['Tunde', 'Tunde Bakare']) expect(theOwnerTheLineNames(offered, line, PEOPLE_HERE)).toBe('p-tunde');
   });
 
-  it('the reader is told who said each line and is not asked for an owner', async () => {
-    expect(theRecordsPrompt("founder's own check-in")).toMatch(/Every record is the speaker's own; do not give an owner/);
+  it('the reader is told who said each line and asked who will do each thing', async () => {
+    expect(theRecordsPrompt("founder's own check-in")).toMatch(/The owner of a record is whoever will do the thing/);
+    expect(theRecordsPrompt("founder's own check-in")).not.toMatch(/do not give an owner/);
     const created: any[] = [];
     const extract = jest.fn(async () => ({ records: OFFERED }));
     const prisma: any = {
@@ -63,10 +70,12 @@ describe('whose a record is', () => {
     await new BoardListener(prisma, { extract } as any).onCheckInCompleted({ checkInId: 'c1', groundId: 'g-1', participantId: 'p-ada', sessionNumber: 1 });
     const sent = (extract.mock.calls[0] as any[])[1][0].content as string;
     expect(sent).toContain('People in this check-in: Ada Nwosu, Tunde Bakare.');
-    expect(sent).toContain(`[e-ada] Ada Nwosu said: ${ADA_SAID}`);
+    /* Each line now also says the day it was said, so a date without a year is read against it (Halden quarter test, R49). */
+    expect(sent).toMatch(/\[e-ada\] On \d{4}-\d{2}-\d{2}, Ada Nwosu said: /);
+    expect(sent).toContain(`Ada Nwosu said: ${ADA_SAID}`);
     expect(created.map((c) => [c.name, c.ownerParticipantId])).toEqual([
-      ['taking on everything engineering', 'p-ada'],
-      ['covering the operational and business development aspects', 'p-tunde'],
+      ['taking on everything engineering', 'p-tunde'],
+      ['covering the operational and business development aspects', 'p-ada'],
       ['keeping the product direction', 'p-ada'],
     ]);
   });
@@ -84,9 +93,11 @@ describe('whose a record is', () => {
         create: jest.fn(), update: jest.fn(async (a: any) => { updated.push(a); return a; }),
       },
     };
-    await new BoardListener(prisma, { extract: jest.fn(async () => ({ records: [OFFERED[0]] })) } as any)
+    await new BoardListener(prisma, { extract: jest.fn(async () => ({ records: [{ ...OFFERED[0], sameAs: 'w-eng' }] })) } as any)
       .onCheckInCompleted({ checkInId: 'c1', groundId: 'g-1', participantId: 'p-ada', sessionNumber: 1 });
     expect(updated[0].data.fields._ownerClaim?.participantId ?? 'p-ada').toBe('p-ada');
+    /* A record with nobody's name on it is not given Tunde's because Ada names him: only the lead's yes sets an owner there (decision 76). */
+    expect(updated.some((u) => u.data.ownerParticipantId === 'p-tunde')).toBe(false);
   });
 });
 
