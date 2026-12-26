@@ -53,7 +53,7 @@ const ANSWERS = new RegExp([
   'still here', 'still in the box', 'still saved', 'still works', 'still visible',
   'nothing has changed', 'nothing was added', 'nothing else was altered',
   'nobody has been emailed', 'nobody has been sent', 'not been charged',
-  'is unchanged', 'are saved', 'unaffected', 'on the record',
+  'is unchanged', '(is|are) saved', 'unaffected', 'on the record',
   'did not (change|save|send|upload|publish|activate|go through)',
   /* "That didn't save. Try again." says what went wrong and what to do (Hafsah, 25 October: errors say what went wrong and what to do). */
   'didn’t (save|send|load|work)\\. Try again',

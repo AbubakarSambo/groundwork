@@ -179,7 +179,7 @@ function TheirHistory({ b, personId }: { b: Any; personId: string | null }) {
   const rows: [string, string][] = [
     ['Agreement', agreed.length ? agreed.join('; ') : ''],
     ['Commitments', h.says ?? ''],
-    ['Work', items.filter((i) => i.type === 'PROGRESS').length ? `${items.filter((i) => i.type === 'PROGRESS').length} pieces of work on record.` : ''],
+    ['Work', items.filter((i) => i.type === 'PROGRESS').length ? `${items.filter((i) => i.type === 'PROGRESS').length} pieces of work.` : ''],
     ['Evidence', proven ? `${proven} backed by a document.` : ''],
     ['Open', commitments.length ? `${commitments.length} still open.` : ''],
   ].filter(([, v]) => !!v) as [string, string][]

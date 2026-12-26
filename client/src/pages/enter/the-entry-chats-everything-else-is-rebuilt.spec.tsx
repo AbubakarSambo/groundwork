@@ -171,11 +171,11 @@ describe('the check-in phase, once the engine has spoken', () => {
       groundName: 'Daniel, the next six weeks',
     }))
     const { container } = renderPage()
-    await waitFor(() => expect(screen.getByText('What you said is on record.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Your answers are saved.')).toBeTruthy())
     /* FAULT 10 (live review): "releases when all parties are in" was the product's own jargon for
        itself. Said plainly now: everyone gets the shared report once everyone has checked in. */
     /* Changed 27 November 2026 (Halden quarter test, R70): true for every kind of check-in, not only one where people compare versions. */
-    expect(screen.getByText('Invite others to check in. What they send comes to you first.')).toBeTruthy()
+    expect(screen.getByText('Invite your people. You see their answers first.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Invite and finish' })).toBeTruthy()
     expect(screen.queryByPlaceholderText('Type your answer')).toBeNull()
     expectAtMostOnePrimaryButton(container)

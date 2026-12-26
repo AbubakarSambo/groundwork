@@ -133,7 +133,7 @@ describe('the setup shows what will be saved (U.6 review)', () => {
     }))
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/start']}><EntryChatPage /></MemoryRouter></QueryClientProvider>)
-    expect(await screen.findByText('Not set yet. This will run every week unless you pick one.')).toBeTruthy()
+    expect(await screen.findByText('We’ll use every week unless you pick another.')).toBeTruthy()
     /* 90 days, weekly: 12 check-ins, as the server keeps them, and the end date goes with the save.
        Screen fault 10 (final walk): a comma, not a colon, and "sessions" said plainly. */
     await waitFor(() => expect(document.body.textContent).toMatch(/, 12 check-ins in all\./))

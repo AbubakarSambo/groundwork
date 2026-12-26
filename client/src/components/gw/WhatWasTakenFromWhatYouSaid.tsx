@@ -58,7 +58,7 @@ export function WhatWasTakenFromWhatYouSaid({ rows, groundId, sessionNumber }: {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['report', groundId] })
       qc.invalidateQueries({ queryKey: ['session-shaped-report', groundId] })
-      toast.success('Noted. That line no longer counts. It stays here so the dispute is on record too.')
+      toast.success('Noted. That line no longer counts. It stays here, so people can see you disagreed.')
     },
     onError: () => toast.error('That did not go through. Nothing has changed.'),
   })

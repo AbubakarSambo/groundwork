@@ -75,6 +75,6 @@ describe('where the blocker started', () => {
 
   it('says so in a sentence when nothing is traced', async () => {
     open([])
-    expect(await screen.findByText(/Nothing on record follows a blocker here back to another team yet/)).toBeTruthy()
+    expect(await screen.findByText(/No blocker here has been traced back to another team yet/)).toBeTruthy()
   })
 })

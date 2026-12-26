@@ -235,7 +235,7 @@ export function TheCollectionsTeamReportSections({ r }: { r: TheCollectionsTeamR
       <Section heading="Where people see it differently"><Panel>{r.seeItDifferently.map((x) => <p className="gwui-panel-text" key={x}>{x}</p>)}</Panel></Section>
       <Section heading="What this report can’t tell you"><Panel>{r.cantTell.map((x) => <p className="gwui-panel-text" key={x}>{x}</p>)}</Panel></Section>
       <Section heading="What I don’t know yet">
-        <Panel>{r.dontKnowYet.length ? r.dontKnowYet.map((x) => <p className="gwui-panel-text" key={x}>{x}</p>) : <p className="gwui-panel-text">Nothing is missing on the record.</p>}</Panel>
+        <Panel>{r.dontKnowYet.length ? r.dontKnowYet.map((x) => <p className="gwui-panel-text" key={x}>{x}</p>) : <p className="gwui-panel-text">Nothing is missing.</p>}</Panel>
       </Section>
     </div>
   )

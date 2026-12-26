@@ -27,7 +27,7 @@ describe('Grace reads the targets she gave as one card', () => {
 
   it('lists every target once, with her own words, and one Confirm', async () => {
     wrap(<WaitingForYouToConfirm groundId="g1" />)
-    expect(await screen.findByText('The 2 targets you gave in your check-in on 12 October. They go on record only once you confirm them.')).toBeTruthy()
+    expect(await screen.findByText('The 2 targets you gave in your check-in on 12 October. They count only once you confirm them.')).toBeTruthy()
     expect(screen.getByText('The team’s target is 120 units sold by 30 October.')).toBeTruthy()
     expect(screen.getByText('You said, “Kevin, Mercy and Joseph each sell 40.”')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Confirm' })).toHaveLength(1)

@@ -76,7 +76,7 @@ export function TheStartingPoint({ groundId, canRecord }: { groundId: string; ca
             <Stack gap={8}>
               <p className="ds-text-secondary">From your first check-in, in your own words. Tick the ones that describe where things stood.</p>
               {candidates.length === 0
-                ? <p className="ds-text-secondary">{(candidateData?.alreadyRecorded?.length ?? 0) > 0 ? 'Everything from your first check-in is already on the record here.' : 'Nothing to choose from yet.'}</p>
+                ? <p className="ds-text-secondary">{(candidateData?.alreadyRecorded?.length ?? 0) > 0 ? 'Everything from your first check-in is already here.' : 'Nothing to choose from yet.'}</p>
                 : candidates.map((c, i) => (
                   <label key={i} className="ds-spread">
                     <input type="checkbox" checked={chosen.has(c.text)} onChange={() => toggle(c.text)} />

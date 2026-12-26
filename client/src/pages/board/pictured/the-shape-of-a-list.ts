@@ -11,5 +11,5 @@ export function theShapeOfTheRecords(rows: readonly Row[], many: string): string
   for (const r of rows) if (r.stage) byStage.set(r.stage, (byStage.get(r.stage) ?? 0) + 1)
   const stages = [...byStage.entries()].sort((a, z) => z[1] - a[1]).slice(0, 4).map(([s, n]) => `${n.toLocaleString('en-GB')} at ${s}`)
   const proof = proven === 0 ? 'None has a document behind it.' : proven === rows.length ? 'Each has a document behind it.' : `${proven.toLocaleString('en-GB')} ${proven === 1 ? 'has' : 'have'} a document behind it.`
-  return `There are ${rows.length.toLocaleString('en-GB')} ${many} on record. ${proof}${stages.length > 1 ? ` The most common stages are ${stages.slice(0, -1).join(', ')} and ${stages[stages.length - 1]}.` : stages.length ? ` The most common stage is ${stages[0]}.` : ''}`
+  return `There are ${rows.length.toLocaleString('en-GB')} ${many}. ${proof}${stages.length > 1 ? ` The most common stages are ${stages.slice(0, -1).join(', ')} and ${stages[stages.length - 1]}.` : stages.length ? ` The most common stage is ${stages[0]}.` : ''}`
 }

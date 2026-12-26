@@ -611,7 +611,7 @@ export function TheCountiesSection({ data, rows = [] }: { data: BoardPresent['th
           { key: 'reached', header: 'Reached', width: '20%' },
           { key: 'activity', header: 'Activity', width: '20%' },
           { key: 'way', header: 'In the way', width: '22%' },
-          { key: 'says', header: 'Projects on record' },
+          { key: 'says', header: 'Projects' },
         ]}
         rows={counties.map((c) => ({
           name: c.name,

@@ -31,6 +31,6 @@ export function openStatusLine(data: Pick<ResolutionState, 'leadDecides' | 'conf
 export function closedByLine(data: Pick<ResolutionState, 'leadDecides' | 'totalActive'>): string {
   /** "All 3 parties confirmed the same end state" was false on a lead-decides ground too. */
   return data.leadDecides
-    ? 'Decided by the lead. Every account stays on the record.'
+    ? 'Decided by the lead. What everybody said is kept.'
     : `All ${data.totalActive} parties confirmed the same end state.`
 }

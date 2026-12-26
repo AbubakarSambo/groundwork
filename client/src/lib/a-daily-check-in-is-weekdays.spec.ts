@@ -15,7 +15,7 @@ describe('what Hafsah reads on the setup when she says "daily"', () => {
     const days = theDaysADailyCheckInTakes('DAILY', [], false, false)!
     expect(days).toEqual([1, 2, 3, 4, 5])
     expect(whenTheyOpen({ cadence: 'DAILY', anchorDay: null, startsOn: '2026-10-15', endsOn: '2026-12-31', workingDays: days, today: TODAY }))
-      .toBe('Check-ins open on Thu 15 October, Fri 16, Mon 19, Tue 20, Wed 21 and on from there, until 31 December, 56 check-ins in all.')
+      .toBe('Check-ins open on Thu 15 October, Fri 16, Mon 19, Tue 20, Wed 21 and so on, until 31 December, 56 check-ins in all.')
   })
 
   it('"Any day is fine", once she chooses it, stays her choice and is saved as every day', () => {

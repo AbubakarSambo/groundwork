@@ -996,7 +996,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
         setLoading(false)
       } else {
         setLoading(false)
-        toast.error('The reply was cut off. What you sent is on the record, send again to carry on.')
+        toast.error('The reply was cut off. What you sent is saved. Send again to carry on.')
       }
     }
   }

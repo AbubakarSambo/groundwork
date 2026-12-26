@@ -1323,7 +1323,7 @@ export function YourOwnRecordsSections({ groundId, kindOfWork, sections, myParti
         so an empty `mine` here is read plainly rather than by vanishing the whole heading.
       */}
       {mine.length === 0 ? (
-        <Note tone="muted">{`You have no ${itemNoun}s on record yet.`}</Note>
+        <Note tone="muted">{`You have no ${itemNoun}s yet.`}</Note>
       ) : (
         <Stack gap={12}>
           {isSalesDeals && <DealGridKey rows={mine} />}

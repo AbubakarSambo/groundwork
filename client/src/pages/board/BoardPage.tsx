@@ -4264,7 +4264,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
                     {g.says ?? (
                       g.certain
                         ? `In check-in ${g.sinceRound}, ${g.who} was asked, "${g.what}" ${g.who} has not answered it yet.`
-                        : `In check-in ${g.sinceRound}, ${g.who} was asked, "${g.what}" Nothing on record can confirm the answer yet.`
+                        : `In check-in ${g.sinceRound}, ${g.who} was asked, "${g.what}" Nothing backs up the answer yet.`
                     )}
                   </Text>
                 </div>
@@ -4750,7 +4750,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
 
               {b.coverage.reads.some((r) => r.shown === false) && (
                 <div className="gwui-fs-13-5 gwui-ink-muted gwui-mt-9" style={{lineHeight: '20px'}}>
-                  {b.coverage.reads.filter((r) => r.shown === false).map((r) => r.name).join(', ')} {b.coverage.reads.filter((r) => r.shown === false).length === 1 ? 'is' : 'are'} not shown here yet. There is too little on record to say anything about where their work is landing, and a guess about that would be worse than a gap.
+                  {b.coverage.reads.filter((r) => r.shown === false).map((r) => r.name).join(', ')} {b.coverage.reads.filter((r) => r.shown === false).length === 1 ? 'is' : 'are'} not shown here yet. Too little has been said to say anything about where their work is landing, and a guess about that would be worse than a gap.
                 </div>
               )}
 

@@ -72,7 +72,7 @@ export function WhereTheBlockerStarted() {
       />
       <h2 className="pb-trace-title">Where the blocker started</h2>
       {!data ? null : traces.length === 0 ? (
-        <Panel><p className="gwui-panel-text">Nothing on record follows a blocker here back to another team yet.</p></Panel>
+        <Panel><p className="gwui-panel-text">No blocker here has been traced back to another team yet.</p></Panel>
       ) : traces.map((t) => {
         const asker = t.steps.find((s) => s.owner && s.checkInId === id)?.owner ?? null
         return (

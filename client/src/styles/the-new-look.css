@@ -849,3 +849,44 @@ html.design-pass:root:root .nl-any .gw-proto [data-fr] section.sec { padding-lef
 :root:root .bub.me, :root:root .ds-bub-me { background: var(--ds-act-soft); color: var(--ds-ink); }
 :root:root .bub.them, :root:root .ds-bub-them { background: #fff; color: var(--ds-ink); box-shadow: 0 1px 4px rgba(78, 66, 54, .08); }
 .gwui-door button[style] { position: relative; } .gwui-door button[style]::after { content: ""; position: absolute; inset: -4px 0; }
+/* The first message did not get a reply: the box sits under the title, not at the foot of an empty page. */
+:root:root .gwui-ec-nothing-yet .gwui-ec-messages { flex: none; padding: 0; }
+:root:root .gwui-ec-nothing-yet > .gwui-ec-onboarding-col { flex: 0 1 640px; overflow: visible; }
+:root:root .gwui-ec-nothing-yet .gwui-ec-composer-inner { padding: 16px; background: #fff; border-radius: 16px; box-shadow: 0 1px 4px rgba(78, 66, 54, .08); }
+:root:root .gwui-ec-nothing-yet .gw-composer.asst-comp { flex-wrap: wrap; margin-top: 8px; }
+:root:root .gwui-ec-nothing-yet .gw-composer textarea { order: -1; flex: 1 0 100%; min-height: 96px; }
+:root:root .gwui-ec-nothing-yet .gw-composer button:last-of-type { margin-left: auto; }
+/* The last step of setting up: a plain heading, one calm note when the summary fails, and room above each line. */
+:root:root .gwui-ec-savecard-header, :root:root .gwui-ec-savecard-header * { background: #fff; color: var(--ds-muted); }
+:root:root .gwui-ec-savecard-header { padding: 20px 20px 0; }
+:root:root .gwui-ec-savecard-header .gwui-ec-savecard-title { font: 600 17px/24px var(--nl-head); color: var(--ds-ink); }
+:root:root .gwui-ec-savecard-eyebrow { font-weight: 400; }
+:root:root .gwui-ec-savecard-venn-icon { display: none; }
+:root:root .gwui-ec-savecard-body { padding: 16px 20px 24px; }
+:root:root .gwui-ec-savecard-retry { padding: 8px 12px; border-radius: 12px; background: var(--ds-att-soft); }
+:root:root .gwui-ec-savecard-retry-text { color: var(--ds-ink); }
+:root:root .gwui-ec-savecard-retry + .gwui-ec-savecard-divider { display: none; }
+:root:root .gwui-ec-savecard-body .gwui-panel { padding: 0; background: none; border: 0; box-shadow: none; }
+:root:root .gwui-ec-savecard-whatnext-title { letter-spacing: 0; }
+:root:root .gwui-setup-block.nl-folds { gap: 0; padding: 0; }
+:root:root .nl-folds > div:first-child { position: relative; display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; min-height: 52px; }
+:root:root .nl-folds .gwui-setup-block-title { flex: none; }
+:root:root .nl-folds-said { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; line-height: 20px; color: var(--ds-muted); text-align: right; cursor: pointer; }
+:root:root .nl-folds-said::after { content: ''; flex: none; width: 7px; height: 7px; border: solid var(--ds-act); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); }
+:root:root .nl-folds-said::before { content: ''; position: absolute; inset: 0; }
+:root:root .nl-open > div > .nl-folds-said::after { transform: rotate(225deg) translate(-2px, -2px); }
+:root:root .nl-folds .gwui-setup-block-help { flex: 1 0 100%; margin: -8px 0 12px; }
+:root:root .nl-folds:not(.nl-open) .gwui-setup-block-help, :root:root .nl-folds:not(.nl-open) > .gwui-setup-block-body { display: none; }
+:root:root .nl-folds > .gwui-setup-block-body { padding-bottom: 16px; }
+:root:root .nl-folds .gwui-ec-savecard-invite-block { border: 0; margin: 0; padding: 0; }
+:root:root .gwui-ec-savecard-invite-banner { padding: 0; border: 0; background: none; color: var(--ds-muted); }
+:root:root .gwui-ec-savecard-helper { text-align: left; }
+:root:root .gwui-ec-savecard-clear-row { text-align: left; }
+:root:root .gwui-ec-savecard-section:has(> .gwui-ec-savecard-clear-row) { bottom: -48px; padding-bottom: 8px; margin-bottom: 0; }
+:root:root .gwui-ec-savecard-body { padding-bottom: 8px; }
+:root:root .gwui-ec-savecard-body .gwui-note { margin-bottom: 12px; }
+:root:root .nl-folds .gwui-setup-block-body .gwui-panel, :root:root .nl-folds .gwui-setup-block-body .ds-panel { padding: 0; box-shadow: none; }
+:root:root .nl-folds .nl-check { width: 20px; height: 20px; font-size: 11px; } :root:root .nl-folds > .gwui-setup-block-body { padding-left: 32px; } :root:root .nl-folds .gwui-setup-block-help { padding-left: 32px; } @media (max-width: 700px) { :root:root .nl-folds > .gwui-setup-block-body { padding-left: 0; } }
+:root:root .gwui-ec-savecard-header .nl-about-head { margin: 14px 0 2px; font: 600 14px/20px var(--nl-head); color: var(--ds-ink); }
+:root:root .gwui-ec-savecard-header .nl-about, :root:root .gwui-ec-savecard-header .nl-about li { margin: 0; font-size: 14px; line-height: 21px; color: var(--ds-ink); overflow-wrap: anywhere; }
+:root:root .gwui-ec-savecard-header ul.nl-about { padding-left: 18px; list-style: disc; }

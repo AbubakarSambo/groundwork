@@ -61,7 +61,7 @@ export function BaselinePanel({ groundId, canState, groundStartedAt, asFold }: {
         changeReason: reason.trim() || undefined,
       }),
     onSuccess: () => {
-      toast.success(current ? 'Recorded as a new version. The earlier one stays on the record.' : 'Recorded.')
+      toast.success(current ? 'Recorded as a new version. The earlier one is kept.' : 'Recorded.')
       setOpen(false); setSuccess(''); setConditions(''); setReason('')
       qc.invalidateQueries({ queryKey: ['baseline', groundId] })
       /** The context read on this page counts the conditions, so it has to be refetched too. */
