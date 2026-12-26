@@ -96,7 +96,7 @@ describe('the board, as each reader reads it', () => {
     expect(await screen.findByText(LAST_UPDATED)).toBeTruthy()
     expect(screen.getByText('What the target of 25 assumes')).toBeTruthy()
     /* What needs her, kept to this check-in: Today's item for this one, not the other one's. */
-    expect(await screen.findByText('What needs you in this check-in')).toBeTruthy()
+    expect(await screen.findByText('Do these first')).toBeTruthy()
     expect(screen.getByText('Today’s report is ready')).toBeTruthy()
     expect(screen.queryByText('Another check-in needs you')).toBeNull()
     expect(screen.getByText('6 reps each close about 4 sales.')).toBeTruthy()
@@ -115,7 +115,7 @@ describe('the board, as each reader reads it', () => {
     expect(await screen.findByText(LAST_UPDATED)).toBeTruthy()
     expect(screen.getByText('What the target of 25 assumes')).toBeTruthy()
     expect(screen.queryByText(/supermarket buyers/)).toBeNull()
-    expect(screen.queryByText('What needs you in this check-in')).toBeNull()
+    expect(screen.queryByText('Do these first')).toBeNull()
     expect(screen.queryByText(/You can read this check-in’s board and reports/)).toBeNull()
   })
 
@@ -142,9 +142,9 @@ describe('the board, as each reader reads it', () => {
     expect(await screen.findByRole('tab', { name: 'Board' })).toBeTruthy()
     /* "Context" renamed to "Context and resources", then "References and resources" for everybody once Release 1B's switch
        went (eb43a349d). The three tabs are now asserted as the whole tab list, so nothing else can slip in. */
-    expect(screen.getByRole('tab', { name: 'References and resources' })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'People and setup' })).toBeTruthy()
-    expect(screen.getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Board', 'References and resources', 'People and setup'])
+    expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'People' })).toBeTruthy()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Board', 'Files', 'People'])
     expect(screen.queryByRole('tab', { name: 'Check-in' })).toBeNull()
     expect(screen.queryByRole('tab', { name: 'My work' })).toBeNull()
     expect(screen.queryByText('Your check-in')).toBeNull()
@@ -276,13 +276,13 @@ describe('the switchboard sections sit directly in the page rhythm', () => {
   it('each rebuilt section is its own direct child of the page wrap, not buried in an extra wrapper', async () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
     const { container } = renderBoard(AS_THE_LEAD)
-    await screen.findByRole('heading', { name: 'The team today' })
+    await screen.findByRole('heading', { name: 'Your team' })
     /* 23 November (journey 3): the board is a rebuilt page, so its page wrap is the design system's body (.ds-page-body). */
     const wrap = container.querySelector('.ds-page-body')
     expect(wrap).toBeTruthy()
-    const sections = wrap!.querySelectorAll(':scope > section')
+    const sections = wrap!.querySelectorAll('section:not(section section)')
     const headings = Array.from(sections).map((s) => s.querySelector('h2')?.textContent)
-    expect(headings).toEqual(expect.arrayContaining(['The team today']))
+    expect(headings).toEqual(expect.arrayContaining(['Your team']))
   })
 })
 
@@ -412,7 +412,7 @@ describe('what keeps coming up', () => {
     me = { id: 'u-grace', firstName: 'Grace', role: 'ADMIN' }
     renderBoard({ ...AS_AN_ADMIN, sections: ['objectives', 'patterns'], patterns: [miriamsPattern, aishasPattern], eachPerson: AS_THE_LEAD.eachPerson })
     /* 15 November 2026: with nothing of anybody's to show, the section is not drawn at all (no heading over nothing). Nobody else's pattern is anywhere on the page. */
-    await screen.findByText('What needs you in this check-in').catch(() => null)
+    await screen.findByText('Do these first').catch(() => null)
     expect(screen.queryByText('What keeps coming up')).toBeNull()
     expect(screen.queryByText('Leads the team on buying dates')).toBeNull()
     expect(screen.queryByText('Her qualified deals often don’t have a buying date')).toBeNull()
@@ -427,7 +427,7 @@ describe('what keeps coming up', () => {
         { participantId: 'p-miriam', who: 'Miriam Wanjiku', line: 'Deals moving', keepsComingUp: 'Qualified deals often lack a date' },
       ],
     })
-    await screen.findByText('The team today')
+    await screen.findByText('Your team')
     expect(screen.getByText('Qualified deals often lack a date')).toBeTruthy()
     expect(screen.getByText('Leads the team on buying dates')).toBeTruthy()
   })
@@ -441,8 +441,8 @@ describe('what keeps coming up', () => {
       ...AS_THE_LEAD, sections: ['objectives', 'patterns'], patterns: [miriamsPattern],
       eachPersonToday: [{ participantId: 'p-miriam', who: 'Miriam Wanjiku', line: 'Deals moving', keepsComingUp: null }],
     })
-    await screen.findByText('The team today')
-    const card = cardAfter('The team today')
+    await screen.findByText('Your team')
+    const card = cardAfter('Your team')
     /* Decision 2 (Hafsah, 12 October): the pattern's name never sits beside her name in this list; what happened does. Her pattern
        has no "what happened" sentence served, so the line says that something keeps coming up and where it is. Changed from
        expecting the heading here, which the decision rules out. */
@@ -457,8 +457,8 @@ describe('what keeps coming up', () => {
       ...AS_THE_LEAD, sections: ['objectives', 'patterns'], patterns: [{ ...miriamsPattern, whatHappened: said }],
       eachPersonToday: [{ participantId: 'p-miriam', who: 'Miriam Wanjiku', line: 'Deals moving', keepsComingUp: null }],
     })
-    await screen.findByText('The team today')
-    const card = cardAfter('The team today')
+    await screen.findByText('Your team')
+    const card = cardAfter('Your team')
     expect(within(card).queryByText(miriamsPattern.heading)).toBeNull()
     expect(within(card).getByText(said)).toBeTruthy()
   })

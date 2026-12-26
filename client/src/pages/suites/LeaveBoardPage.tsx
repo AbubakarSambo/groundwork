@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { leaveBoardApi, type LeaveWaiting } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
 import { useSuitesOnForYou } from '@/hooks/useSuitesOnForYou'
-import { Page, PageTitle, Section, Button, Note, Empty, RowList, Row, Tag, ExampleExchange, FieldLabel, TextArea, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Button, Note, Empty, RowList, Row, ExampleExchange, FieldLabel, TextArea, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import { theDaysInFull, theDaysShort } from './the-days-someone-is-off'
 import { AskAQuestion } from './AskAQuestion'
 import { maySeeSuites, SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
@@ -76,9 +76,9 @@ export function LeaveBoardPage() {
             {(data.waiting ?? []).length === 0
               ? <Empty>Nothing is waiting for approval.</Empty>
               : (
-                <RowList label="Waiting for approval">
+                <OpenRows label="Waiting for approval">
                   {(data.waiting ?? []).map(w => <ARequest key={w.id} w={w} />)}
-                </RowList>
+                </OpenRows>
               )}
           </Section>
 
@@ -86,15 +86,9 @@ export function LeaveBoardPage() {
             {(data.off ?? []).length === 0
               ? <Empty>Nobody is off in the next two weeks.</Empty>
               : (
-                <RowList label="Who’s off">
-                  {(data.off ?? []).map(o => (
-                    <Row key={o.id} columns="minmax(0, 1fr) auto auto">
-                      <b>{o.name}</b>
-                      <span>{theDaysShort(o.startsOn, o.endsOn)}</span>
-                      <span>{o.kindName ?? 'Annual leave'}</span>
-                    </Row>
-                  ))}
-                </RowList>
+                <OpenRows label="Who’s off">
+                  {(data.off ?? []).map(o => <OpenRow key={o.id} name={o.name} round sub={o.kindName ?? 'Annual leave'} side={theDaysShort(o.startsOn, o.endsOn)} />)}
+                </OpenRows>
               )}
           </Section>
 
@@ -147,11 +141,21 @@ function ARequest({ w }: { w: LeaveWaiting }) {
      reader reads it (the days left, who else is off, the stand-in, what the person owns, the rules, the questions).
      said[0] is dropped: it is the "<name> asked for leave from ... which is N working days." sentence, the same
      dates the title above already gives, in another shape (fault 5 of the live walk: shown once, not twice). */
+  const overTheirDays = w.daysLeft != null && w.days > w.daysLeft ? `More than they have. ${w.daysLeft === 1 ? '1 day is' : `${w.daysLeft} days are`} left.` : null
   return (
-    <Row columns="minmax(0, 1fr) auto">
+    <OpenRow name={w.name} round show={declining || !!problem} sub={theDaysInFull(w.startsOn, w.endsOn)} side={`${w.days} ${w.days === 1 ? 'day' : 'days'}`}
+      act={!declining && (w.mayDecide || overTheirDays || w.rules?.length > 0) && (
+        <>
+          {w.mayDecide && <Button kind="secondary" size="small" onClick={() => decide.mutate('approve')} disabled={decide.isPending} aria-label={`Approve ${w.name}’s request`}>Approve</Button>}
+          {w.mayDecide && <Button kind="quiet" size="small" onClick={() => setDeclining(true)} disabled={decide.isPending} aria-label={`Decline ${w.name}’s request`}>Decline</Button>}
+          {/* What a yes would go against is said beside the button, never only inside the closed row. */}
+          {overTheirDays && <span className="nl-quiet">{overTheirDays}</span>}
+          {(w.rules ?? []).map((r) => <span key={r} className="nl-quiet">{r}</span>)}
+          {w.clash?.says && <span className="nl-quiet">{w.clash.says}</span>}
+        </>
+      )}>
       <div>
-        <b>{`${w.name}: ${theDaysInFull(w.startsOn, w.endsOn)}`}</b>
-        {w.leaveKind && <Tag>{w.leaveKind}</Tag>}
+        {w.leaveKind && <p className="gwui-panel-text">{w.leaveKind}{w.daysLeft != null ? `, ${w.daysLeft} days left after this year’s leave so far` : ''}</p>}
         <p className="gwui-panel-text">{w.where}</p>
         {w.said.slice(1).map((line, i) => <p key={i} className="gwui-panel-text">{line}</p>)}
         {w.mayDecide && (
@@ -172,14 +176,6 @@ function ARequest({ w }: { w: LeaveWaiting }) {
         )}
         {problem && <Note tone="error">{problem}</Note>}
       </div>
-      {w.mayDecide && !declining && (
-        <div className="gwui-edge-acts">
-          <Button kind="secondary" size="small" onClick={() => decide.mutate('approve')} disabled={decide.isPending}
-            aria-label={`Approve ${w.name}’s request`}>Approve</Button>
-          <Button kind="quiet" size="small" onClick={() => setDeclining(true)} disabled={decide.isPending}
-            aria-label={`Decline ${w.name}’s request`}>Decline</Button>
-        </div>
-      )}
-    </Row>
+    </OpenRow>
   )
 }

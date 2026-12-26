@@ -1,571 +1,233 @@
 ---
-import Nav from '../components/Nav.astro';
+/* THE HOME PAGE (24 December 2026). Written for somebody who has never heard of Groundwork. It shows a morning instead of explaining one.
+   The promises about privacy are the ones that were checked against the product before they went on a public page. */
 /* How long a check-in takes, from its one owner (api/src/common/how-long-a-check-in-takes.ts), never a copy (issue 16). */
 import { ABOUT_HOW_LONG } from '../../../api/src/common/how-long-a-check-in-takes';
+import StartBox from '../components/StartBox.astro';
+import Layout from '../layouts/Layout.astro';
 const APP_URL = import.meta.env.PUBLIC_APP_URL ?? 'https://app.myground.work';
+const startWith = (goal: string) => `${APP_URL}/start?new=1&initial=${encodeURIComponent(goal)}`;
+
+const CASES = [
+  { tab: 'A sales team', h: 'Every meeting said sales were on track.', lede: 'Groundwork asked all eight people, one by one. This is what it found.',
+    name: 'New business, this quarter', meta: '8 people, third check-in of 6',
+    find: "Nine of the twelve open deals are with somebody who can't sign, and most are far smaller than planned.",
+    why: 'Found halfway through the quarter, with time left to fix it.',
+    four: [['Do people agree?', 'Not on 2 things', 'warn'], ['Is it moving?', 'Yes', 'good'], ['Anyone stuck?', '1 person', 'warn'], ['Is there proof?', 'For 64% of it', 'good']],
+    quotes: [['"The new CRM went live in week two. The team is on it."', 'Kofi, sales operations'], ['Still using the old sheet and typing everything twice.', 'Dan, Rachel, Naomi and Yusuf']],
+    said: [['Ada', 'Closed Microdot Inc. First deal over a hundred thousand, and the reference call is booked.'], ['Dan', 'Eleven first meetings, four second meetings, two proposals out. Six of the eleven were with Halden, who has not put anyone in the room who can sign.'], ['Rachel', 'Six first meetings and three pilots agreed. All three start next month.'], ['Naomi', 'Renewed Vanta at a higher tier and lost nothing this quarter. Most of three weeks went on renewal paperwork.'], ['Tom', 'Wrote the objection sheet the rest of the team now uses on calls.'], ['Yusuf', 'Nineteen first meetings. No second meetings yet.'], ['Kofi', 'New CRM shipped in week two. Team is on it.'], ['Ellie', 'Nothing specific yet across three check-ins.']],
+    settle: 'Find out who can sign at each company, and who will turn the pilots into paid contracts.' },
+  { tab: 'A new boss', h: 'A new chief executive, two months in.', lede: 'Groundwork asked her, the person she took over from, the board chair and a programme lead.',
+    name: 'Nomsa, first 90 days', meta: '4 people, fourth check-in of 6',
+    find: "At the start they disagreed on three things. Two are settled. The third is about money, and it hasn't moved.",
+    why: 'Nobody had brought any of it up in a meeting.',
+    four: [['Do people agree?', 'Not on 1 thing', 'warn'], ['Is it moving?', 'Yes', 'good'], ['Anyone stuck?', 'No', 'good'], ['Is there proof?', 'For 83% of it', 'good']],
+    settle: "Agree what the grant needs from each site every month, and who will chase the two sites that haven't sent anything." },
+  { tab: 'New staff in many places', h: 'Fourteen people started the same job in the same month.', lede: 'They work in fourteen districts and have never met. Groundwork asked each of them.',
+    name: 'Field officers, week 5', meta: '14 people, second check-in of 4',
+    find: 'Nine of the fourteen had learned the same rule wrong. The training was the problem.',
+    why: 'All nine had been to the same briefing.',
+    four: [['Do people agree?', 'Not on 2 things', 'warn'], ['Is it moving?', 'Yes', 'good'], ['Anyone stuck?', '3 people', 'warn'], ['Is there proof?', 'For 29% of it', 'warn']],
+    settle: 'Tell everyone what to do when stock runs out and who to call. Three districts are waiting to hear.' },
+  { tab: 'A new hire', h: 'Tobi is seven weeks into a new job.', lede: 'Groundwork asked Tobi, his manager and a colleague.',
+    name: 'Tobi, first 90 days', meta: '3 people, seventh check-in of 12',
+    find: "Tobi is hitting the only target anybody gave him. It isn't the one he's being judged on.",
+    why: 'Seven weeks in, nobody had told him.',
+    four: [['Do people agree?', 'Not on 1 thing', 'warn'], ['Is it moving?', 'Yes', 'good'], ['Anyone stuck?', 'No', 'good'], ['Is there proof?', 'For 76% of it', 'good']],
+    settle: 'Tell Tobi which target counts for the rest of his 90 days.' },
+];
+/* The morning, one step at a time. The page draws the last step, so it is whole before any script runs, or with motion switched off. */
+const MORNING = [
+  ['7:30', "Groundwork asks everyone. You're still having breakfast."],
+  ['7:50', 'The answers come in. Joseph is stuck.'],
+  ['8:00', "Daniel forgot, so Groundwork reminds him. You don't have to."],
+  ['8:05', 'You open one page and see the one thing that needs you.'],
+  ['8:06', 'You say yes. Joseph can carry on, and so can you.'],
+];
+const TEAM = [['Mary', 'Supplier signed', 'good', 1], ['Hassan', 'Prices are ready', 'good', 1], ['Joseph', 'Stuck, needs the budget', 'bad', 1], ['Daniel', 'Reminded', 'warn', 2]];
+/* Ten suites, as Settings has them. Each is off until an admin switches it on. */
+const SUITES = [
+  ['Time off', 'Ask, get a yes, see who is away'], ['Expenses and budgets', 'Ask to spend, add the receipt'], ['Reviews', 'Built from the work people did'], ['Time sheets', 'Hours, sent and approved'], ['New starters', 'What to do in the first weeks'],
+  ['People leaving', 'What to hand over, and to whom'], ['Who does what', 'Every role and who holds it'], ['To-dos', 'What people said they would do'], ['Customers', 'Who looks after each one'], ['Equipment', 'Who has which laptop'],
+];
 ---
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Groundwork · A clear picture of your most important work period</title>
-<meta name="description" content="Groundwork gives a clear picture of your most important work period, from a clear beginning to a clear end. Everyone checks in privately. Groundwork shows where people agree, where they understand things differently, and where a conversation is needed, while there is still time to act." />
-<link rel="canonical" href="https://myground.work" />
-<meta name="robots" content="index, follow" />
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<meta property="og:type" content="website" />
-<meta property="og:site_name" content="Groundwork" />
-<meta property="og:title" content="Groundwork · A clear picture of your most important work period" />
-<meta property="og:description" content="Everyone checks in privately. Groundwork shows where people agree, where they understand things differently, and where a conversation is needed, before it becomes a problem." />
-<meta property="og:url" content="https://myground.work" />
-<meta property="og:image" content="https://myground.work/og-image.png" />
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Groundwork · A clear picture of your most important work period" />
-<meta name="twitter:description" content="Everyone checks in privately. Groundwork shows where people agree, where they understand things differently, and where a conversation is needed, before it becomes a problem." />
-<meta name="twitter:image" content="https://myground.work/og-image.png" />
-<script type="application/ld+json">{JSON.stringify({
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "Groundwork",
-  "url": "https://myground.work",
-  "description": "Groundwork gives a clear picture of your most important work period. Everyone checks in privately. It shows where people agree, where they understand things differently, and where a conversation is needed.",
-  "applicationCategory": "BusinessApplication",
-  "operatingSystem": "Web",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-})}</script>
-<style>
-/* ═══════════════════════════════════════════════════════════════════════════
-   THE HOME PAGE, REBUILT.
-
-   The previous page grew a section at a time and ended up 8,176px tall with 54%
-   of that inside one report panel. Every part of it was defensible; nothing
-   ranked anything against anything else, so the good sentences - and this page
-   has several - were findable only by reading all of it.
-
-   This is the same argument in the same words, composed. What changed is order,
-   weight and how much of a report is shown at once. What did not change is the
-   palette: every colour is a --gw-* token, the same ones the product uses, so
-   the site and the app stay legibly the same product.
-
-   The previous version is in git if any of it is wanted back.
-   ══════════════════════════════════════════════════════════════════════════ */
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  /* A utility face for record metadata: "8 ACCOUNTS / CHECK-IN 3 OF 6" reads as a
-     record rather than as more prose, which is what the reports are. No webfont. */
-  --mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,monospace;
-  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;
-}
-html{-webkit-text-size-adjust:100%}
-body{font-family:var(--font);background:var(--gw-paper);color:var(--gw-text);line-height:1.5;
-     -webkit-font-smoothing:antialiased}
-img{max-width:100%}
-h1,h2,h3{text-wrap:balance;font-weight:700;letter-spacing:-.02em}
-a{color:inherit}
-:focus-visible{outline:2px solid var(--gw-navy);outline-offset:2px}
-
-/* ── measure ───────────────────────────────────────────────────────────────
-   Running text stops at 660px because past about 75 characters the eye loses
-   its place coming back. Reports break out wider, because a report is a table
-   of accounts and not a paragraph. */
-.w{max-width:660px;margin:0 auto;padding:0 24px}
-.w-wide{max-width:940px;margin:0 auto;padding:0 24px}
-section{padding:72px 0}
-.band{background:var(--gw-paper-2);border-top:1px solid var(--gw-border);border-bottom:1px solid var(--gw-border)}
-
-
-/* ── the drawings ─────────────────────────────────────────────────────────
-   The sections below the hero were text in a 660px column with a third of a
-   wide screen empty on either side of it. These fill that margin.
-
-   BEHIND THE SECTION, THE WAY THE HERO'S IS. They were a positioned <img> in a
-   second grid column first, which made each drawing a thing on the page to be
-   looked at and a second column to be laid out. Her call: keep them the way the
-   hero does it. So each one is the section's own background, sized to the
-   margin, under a wash of the ground it sits on - texture rather than a picture,
-   nothing in front of the text, nothing to shift the layout while it loads, and
-   on a screen where the image never arrives the section is exactly what it was.
-
-   `--ground` is the colour of the wash and every section that takes a drawing
-   sets it, because the page has three grounds and an overlay that guessed would
-   be visible on two of them. */
-/* `section.art-bg`, NOT `.art-bg`. Two of the three grounds set `background` as
-   a shorthand - `.band` and `.end` both do - and a shorthand resets every
-   background property it does not mention, including repeat. `.end` is declared
-   after this block, so at equal specificity it won, and the close tiled the
-   drawing four times across the band. The element selector settles it wherever
-   these rules end up in the file.
-
-   A FIXED WIDTH, not a share of the height. At `auto 74%` the drawing grew with
-   the section, so the tallest one carried a drawing twice the size of the
-   shortest and read as an illustration rather than as texture. One size, so the
-   four are the same weight.
-
-   AND INSIDE THE EDGE, not hanging off it. Hung past the right edge, each frame
-   was cut by the viewport into a pale rectangle with half a drawing in it, which
-   looks like something went wrong rather than like a picture on a wall. The
-   whole frame sits in the margin now. */
-section.art-bg{position:relative;background-repeat:no-repeat;
-               background-position:right 40px center;background-size:250px auto}
-section.art-bg::after{content:'';position:absolute;inset:0;background:var(--ground);
-                      opacity:.82;pointer-events:none;z-index:0}
-section.art-bg > .w, section.art-bg > .w-wide{position:relative;z-index:1}
-/* Under 900px the margin is gone and the drawing would sit under the words, so it
-   moves off to the side, smaller and fainter, and stays texture. */
-@media(max-width:900px){
-  section.art-bg{background-position:right -66px bottom 6%;background-size:190px auto}
-  section.art-bg::after{opacity:.9}
-}
-
-/* ── the one label style on the page ─────────────────────────────────────── */
-.lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;
-     color:var(--gw-muted);margin:0 0 18px}
-.h2{font-size:31px;line-height:1.2;margin:0 0 14px}
-.lede{font-size:15.5px;line-height:1.65;color:var(--gw-sub);margin:0}
-
-/* ── hero ─────────────────────────────────────────────────────────────────
-   The dark ground is the one place the page raises its voice. Everything after
-   it is paper, so the eye has somewhere to land. */
-/* THE PICTURE UNDER THE BLUE.
-   The hero is a flat dark field; the illustration sits behind it at low opacity so it reads as
-   texture rather than a photograph somebody has to look at. `background-blend-mode` rather than a
-   positioned <img> so there is no element to sit in front of the text, nothing to shift the layout
-   while it loads, and the dark stays the dark on any screen where the image does not arrive.
-   `position:relative` so the content keeps its own stacking context above it. */
-.hero{background:var(--gw-dark);color:#fff;padding:76px 0 84px;position:relative;
-  background-image:url('/hero-teamwork.jpg');background-size:cover;background-position:center;
-  background-blend-mode:luminosity;}
-.hero::after{content:'';position:absolute;inset:0;background:var(--gw-dark);opacity:.88;pointer-events:none}
-.hero > .w{position:relative;z-index:1}
-@media (prefers-reduced-motion:no-preference){}
-.hero .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
-               color:var(--gw-amber-b);margin:0 0 18px}
-.hero h1{font-size:46px;line-height:1.08;letter-spacing:-.03em;margin:0 0 18px}
-.hero p{font-size:17px;line-height:1.6;color:rgba(255,255,255,.72);margin:0 0 32px;max-width:540px}
-.ctas{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.btn{display:inline-block;background:#fff;color:var(--gw-dark);font-size:14.5px;font-weight:700;
-     padding:13px 22px;border-radius:var(--gw-radius);text-decoration:none}
-.btn-nav{background:var(--gw-navy);color:#fff}
-.btn-2{display:inline-block;background:none;color:rgba(255,255,255,.82);font-size:14.5px;font-weight:600;
-       padding:13px 2px;text-decoration:underline;text-underline-offset:3px}
-.btn-2-dark{color:var(--gw-sub)}
-@media(max-width:720px){ .hero h1{font-size:33px} .h2{font-size:25px} }
-
-/* ── the three steps ──────────────────────────────────────────────────────
-   Hairlines rather than cards. Three cards would make three things of equal
-   weight; this is one sequence. */
-.steps{display:grid}
-.step{display:grid;grid-template-columns:38px 1fr;gap:14px;align-items:baseline;
-      padding:16px 0;border-top:1px solid var(--gw-border)}
-.step:last-child{border-bottom:1px solid var(--gw-border)}
-/* THE NUMBERS ARE WRITTEN, NOT SET. The same drawn ring the other four pages use for a
-   sequence - see the drawn kit in global.css - so the hand on this page is not one section's. */
-.step i{font-family:var(--mono);font-style:normal;font-size:12px;color:var(--gw-navy);
-  width:38px;height:38px;display:flex;align-items:center;justify-content:center;
-  background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 3 C 30 3, 37 11, 37 20 C 37 30, 29 37, 20 37 C 10 37, 3 29, 3 20 C 3 10, 11 4, 21 3' fill='none' stroke='%230C447C' stroke-width='2' stroke-linecap='round' opacity='.6'/%3E%3C/svg%3E")}
-.step b{font-size:16px;display:block;margin-bottom:3px}
-.step span{font-size:14px;color:var(--gw-sub);line-height:1.6}
-
-/* ── the scenario picker ──────────────────────────────────────────────────
-   Four situations, one report at a time. Kept from the previous page because
-   it answers "is this for me" better than any amount of prose, and because a
-   reader picks the one that is their problem. */
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
-.tab{font-family:var(--font);font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:20px;
-     border:1px solid var(--gw-border);background:#fff;color:var(--gw-sub);cursor:pointer}
-.tab[aria-selected="true"]{background:var(--gw-navy);border-color:var(--gw-navy);color:#fff}
-.case{display:none}
-.case.on{display:block}
-
-/* ── the report card ──────────────────────────────────────────────────────
-   Finding first, in amber, because the finding is the product. Then the four
-   states. Then the two accounts that disagree. Everything else folds: the depth
-   is one click away and does not have to be scrolled past to reach the close. */
-.rep{background:#fff;border:1px solid var(--gw-border);border-radius:12px;overflow:hidden}
-.rep-h{padding:15px 20px;border-bottom:1px solid var(--gw-border);display:flex;
-       justify-content:space-between;gap:14px;align-items:baseline;flex-wrap:wrap}
-.rep-h b{font-size:14px}
-.rep-h em{font-family:var(--mono);font-style:normal;font-size:11px;color:var(--gw-muted);
-          letter-spacing:.06em;text-transform:uppercase}
-.find{padding:22px 20px;background:var(--gw-amber-bg);border-bottom:1px solid var(--gw-border)}
-.find p{font-size:19px;line-height:1.38;font-weight:600;letter-spacing:-.012em;margin:0}
-.find small{display:block;margin-top:9px;font-size:12.5px;color:var(--gw-amber-t);line-height:1.6}
-
-/* Four states, one grammar, same place every time. Not traffic lights: the
-   symbols describe an information state, never a person. */
-.qr{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--gw-border)}
-.qr>div{padding:15px 18px;border-right:1px solid var(--gw-border)}
-.qr>div:last-child{border-right:none}
-.qr .k{font-size:11.5px;font-weight:700;color:var(--gw-sub);margin-bottom:5px;display:flex;gap:6px;align-items:center}
-.qr .k s{font-family:var(--mono);text-decoration:none;color:var(--gw-muted)}
-.qr .v{font-size:21px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.qr .s{font-size:11.5px;color:var(--gw-muted);margin-top:3px;line-height:1.45}
-@media(max-width:620px){ .qr{grid-template-columns:1fr 1fr} }
-
-.two{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--gw-border);
-     border-bottom:1px solid var(--gw-border)}
-.two>div{background:#fff;padding:18px 20px}
-.two q{display:block;font-size:14.5px;line-height:1.6;font-style:italic}
-.two cite{display:block;margin-top:9px;font-family:var(--mono);font-size:10.5px;font-style:normal;
-          letter-spacing:.08em;text-transform:uppercase;color:var(--gw-muted)}
-.two p{font-size:14.5px;line-height:1.6;margin:0}
-@media(max-width:620px){ .two{grid-template-columns:1fr} }
-
-.settle{padding:20px;background:var(--gw-blue-bg);border-bottom:1px solid var(--gw-border)}
-.settle .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
-           color:var(--gw-navy);margin-bottom:6px}
-.settle p{font-size:15px;line-height:1.5;font-weight:600;color:var(--gw-dark);margin:0}
-.foot{padding:15px 20px;font-size:13px;color:var(--gw-sub);line-height:1.6}
-
-/* ── privacy, drawn ───────────────────────────────────────────────────────
-   Two check-ins that never touch, and one picture below them. This was three
-   paragraphs, on the part of the page where a reader decides whether the whole
-   thing is safe to use. */
-.flow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.node{background:#fff;border:1px solid var(--gw-border);border-radius:8px;padding:14px;text-align:center}
-.node b{display:block;font-size:13.5px}
-.node span{display:block;font-size:11.5px;color:var(--gw-muted);margin-top:3px}
-.down{text-align:center;font-size:15px;color:var(--gw-muted);margin:12px 0}
-.one{background:var(--gw-blue-bg);border:1px solid var(--gw-blue-b);border-radius:8px;padding:14px;text-align:center}
-.one b{display:block;font-size:13.5px;color:var(--gw-navy)}
-.one span{display:block;font-size:11.5px;color:var(--gw-sub);margin-top:3px}
-.nots{list-style:none;display:grid;gap:9px;margin:20px 0}
-.nots li{display:grid;grid-template-columns:16px 1fr;gap:9px;align-items:baseline;font-size:14.5px;line-height:1.5}
-.nots li i{font-style:normal;color:var(--gw-clay);font-weight:700}
-.callout{background:var(--gw-blue-bg);border:1px solid var(--gw-blue-b);border-left:3px solid var(--gw-navy);
-         border-radius:10px;padding:20px 22px;display:grid;gap:13px}
-.callout p{font-size:14px;color:var(--gw-dark);line-height:1.55;margin:0}
-@media(max-width:620px){ .flow{grid-template-columns:1fr} }
-
-/* ── folds ────────────────────────────────────────────────────────────────── */
-details.more{border-bottom:1px solid var(--gw-border)}
-details.more>summary{cursor:pointer;list-style:revert;padding:13px 20px;font-size:12.5px;
-                     font-weight:700;color:var(--gw-navy)}
-details.more>summary::marker{color:var(--gw-muted)}
-.more-body{padding:0 20px 18px}
-.did{display:grid;grid-template-columns:70px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--gw-paper-2);
-     font-size:13.5px;line-height:1.55}
-.did b{font-weight:700;color:var(--gw-sub)}
-
-/* ── close ────────────────────────────────────────────────────────────────── */
-.end{background:var(--gw-dark);color:#fff;padding:76px 0}
-.end h2{font-size:31px;line-height:1.2;margin:0 0 10px}
-.end p{color:rgba(255,255,255,.62);font-size:14.5px;margin:0 0 26px}
-.site-foot{padding:26px 0;border-top:1px solid var(--gw-border);font-size:12.5px;color:var(--gw-muted)}
-.site-foot a{margin-right:18px;text-decoration:none}
-
-/* ── the drawn line under the hero ────────────────────────────────────────
-   Hafsah, 19 September 2026: this paragraph, "right under the first page as a
-   cartoonish line".
-
-   WHY IT IS DRAWN AND NOT A CALLOUT. The page already has a callout box and a
-   band, and both read as the site making a claim. This one is the opposite of a
-   claim: it is the thing the product refuses to do, said in the voice somebody
-   would say it in. A wobbly hand-drawn frame and a speech bubble carry that
-   without a word of it being marketing, and it is over in one strip.
-
-   The frame is one SVG stretched to whatever the box becomes, so there is no
-   second layout to keep in step and nothing to load. Colour comes from the same
-   tokens as everything else - it is drawn, not decorated. */
-.drawn{background:var(--gw-paper);padding:34px 0 30px}
-.drawn .w{position:relative}
-.drawn-box{position:relative;padding:26px 26px 24px 30px}
-.drawn-box svg.frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.drawn-box .bubble{position:absolute;top:-16px;left:18px;background:var(--gw-paper);padding:0 6px}
-.drawn p{font-size:15.5px;line-height:1.65;color:var(--gw-dark);margin:0}
-.drawn .shout{font-weight:700;position:relative;white-space:nowrap}
-/* The marker stroke under the first five words. Drawn, like the frame: a straight
-   rule under them would read as a link. */
-.drawn .shout::after{content:'';position:absolute;left:-2px;right:-2px;bottom:-3px;height:7px;
-  background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 6 C40 2, 70 7, 104 4 S170 2, 198 5' fill='none' stroke='%23C1654A' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")}
-.drawn .aim{display:block;margin-top:12px;font-size:14px;color:var(--gw-sub)}
-@media(max-width:620px){ .drawn p{font-size:14.5px} .drawn .shout{white-space:normal} }
-
-@media(prefers-reduced-motion:no-preference){ .fade{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s} .fade.in{opacity:1;transform:none} }
-</style>
-</head>
-<body>
-<Nav />
-
-<!-- ═══ HERO ═══════════════════════════════════════════════════════════════
-     Three lines, each doing a different job: what it is, what it refuses, what
-     you get. The descriptor said "Team check-in assistant" until Hafsah called
-     it: an assistant belongs to somebody, and the line underneath promises no
-     bias and no influence. Those two fight. -->
-<header class="hero">
-  <div class="w">
-    <p class="eyebrow">Independent team check-ins</p>
-    <h1>No bias. No influence. Just a clearer picture.</h1>
-    <p>Run independent, conversational check-ins to build on solid ground and help your team or partners stay aligned on an objective.</p>
-    <div class="ctas">
-      <a class="btn" href={`${APP_URL}/start`}>Start a check-in for your team</a>
-      <a class="btn-2" href={`${APP_URL}/`}>Go to your check-ins</a>
+<Layout title="Groundwork · Keep track of your team without chasing anyone" description="Groundwork checks how the work is going against your goals, gives you the update, and coaches your team to stay on course. Easy for a busy lead and a busy team." feedback={false}>
+  <section class="hero big">
+    <div class="m-w">
+      <h1>Keep track of your team without chasing anyone.</h1>
+      <p class="big">Groundwork checks how the work is going against your goals, gives you the update, and coaches your team to stay on course. Easy for a busy lead and a busy team.</p>
+      <StartBox id="start-here" />
+      <a class="hero-in" href={`${APP_URL}/`} data-signed-in hidden>Go to your check-ins</a>
     </div>
-  </div>
-</header>
+  </section>
 
-
-<!-- ═══ WHAT IT IS NOT ══════════════════════════════════════════════════════
-     Her words, 19 September 2026, and the first thing under the hero on purpose: a person who
-     has just read "independent team check-ins" is already wondering whether this reads their
-     team's messages, and every sentence after this one is read differently depending on the
-     answer. Drawn rather than boxed, because it is a person talking, not the site claiming. -->
-<section class="drawn fade">
-  <div class="w">
-    <div class="drawn-box">
-      <svg class="frame" viewBox="0 0 600 130" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M8 14 C 150 6, 300 11, 448 7 S 590 10, 593 20 C 596 52, 590 92, 592 112
-                 C 593 122, 430 118, 300 122 S 60 117, 10 121 C 4 110, 9 70, 6 40 Z"
-              fill="none" stroke="var(--gw-navy)" stroke-width="2" stroke-linecap="round" opacity=".55" />
-      </svg>
-      <span class="bubble" aria-hidden="true">
-        <svg width="30" height="24" viewBox="0 0 30 24" fill="none">
-          <path d="M3 4 C 10 1, 22 2, 27 4 C 28 9, 28 13, 26 16 C 20 18, 14 17, 10 18 L 5 22 L 6 17 C 3 15, 2 9, 3 4 Z"
-                fill="var(--gw-paper)" stroke="var(--gw-navy)" stroke-width="1.6" stroke-linejoin="round" />
-          <circle cx="10" cy="10" r="1.3" fill="var(--gw-navy)" />
-          <circle cx="15" cy="10" r="1.3" fill="var(--gw-navy)" />
-          <circle cx="20" cy="10" r="1.3" fill="var(--gw-navy)" />
-        </svg>
-      </span>
-      <p>
-        <span class="shout">Groundwork is not a monitoring tool.</span>
-        You can't read your team's conversations with Groundwork, and they can't read yours. What
-        comes back is only what those conversations added up to: where you're aligned, where you're
-        not, why, and what you can do about it together.
-        <span class="aim">The goal is a better-synced team.</span>
-      </p>
+  <section class="show" aria-label="A morning with Groundwork">
+    <div class="m-w">
+      <div class="demo s4" id="demo">
+        <div class="d-top"><b>New product launch</b><span class="d-t"><i></i><span id="d-time">8:06</span></span></div>
+        <div class="d-in">
+          <ul class="d-team">{TEAM.map(([n, w, t, at]) => (
+            <li class={`p${at}`}><i class="av">{String(n)[0]}</i><b>{n}</b><span class="a0">Asked on WhatsApp</span><span class={`a1 ${t}${n === 'Joseph' ? ' jo' : ''}`}>{w}</span>{n === 'Joseph' && <span class="a2 good">Ordering the boxes</span>}</li>))}</ul>
+          <div class="d-you">
+            <div class="d-goal"><span>Ready by 31 October</span><b>5 of 8 done</b><div class="bar"><i></i></div></div>
+            <div class="d-need"><small>Needs you</small><b>Approve the budget, so Joseph can order the boxes.</b><span class="d-yes">Approve</span></div>
+            <div class="d-done"><b>Approved.</b> Joseph is ordering the boxes.</div>
+            <div class="d-wait">Nothing needs you yet.</div>
+          </div>
+        </div>
+      </div>
+      <div class="says"><p id="d-says" aria-live="off"><b>8:06</b> {MORNING[4][1]}</p><button type="button" id="d-again" hidden>Play again</button></div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ═══ WHY LEADERS MISS PROBLEMS ═════════════════════════════════════════
-     THE ARGUMENT COMES BEFORE THE MACHINERY. It sat after the reports, as the thing they
-     illustrated, which put two screens of how-it-works and a worked example in front of the
-     reason any of it exists. A reader who has not been told what the problem is has no way to
-     judge the three steps they are being shown. Kept in full: it is 7% of the page.
-
-     THE SECTION ITSELF IS UNTOUCHED - same class, same ground, same words. Moving a section and
-     restyling it in the same pass is how a move gets blamed for a look nobody asked to change. -->
-<section class="band fade art-bg" style="--ground:var(--gw-paper-2);background-image:url(/art/compass-blue.png)">
-  <div class="w">
-    <p class="lab">Why leaders miss problems</p>
-    <h2 class="h2">Every update you get has been through someone else first.</h2>
-    <p class="lede" style="margin-bottom:14px">As the company grows you stop seeing the work yourself. You rely on meetings, written updates, chat, and the managers between you and the people doing it. Each of those is someone's summary, and every summary leaves something out.</p>
-    <p class="lede" style="margin-bottom:14px">Some people dominate meetings. Some avoid conflict. Some do not feel safe challenging a decision. So the account you get is shaped by who is confident, who was in the room, and what they think you want to hear. Someone explains it brilliantly and delivers poorly. Someone else quietly does excellent work nobody records. Most people are simply trying to do a good job.</p>
-    <p class="lede" style="margin-bottom:14px">The result is not a shortage of information. It is that everyone believes they are talking about the same thing, and <span class="gw-marker">nobody has checked.</span></p>
-    <!--
-      THE ANSWER TO THE PROBLEM THE SECTION JUST STATED, AND THE FIRST TIME THE PRODUCT IS NAMED.
-      It also hands off into "How it works", which now follows directly.
-
-      PLAIN, LIKE EVERY OTHER PARAGRAPH HERE. I set it bold first, borrowing the emphasis the other
-      section closes with. Read back on the page it stood out as the line being sold, in a section
-      whose whole argument is that the reader should trust what they are being told.
-    -->
-    <p class="lede" style="margin:0">Groundwork helps teams create a more balanced and safer space for people to be heard, cutting through bias, assumptions, personality differences, and power dynamics to build a clearer, fairer understanding of how people see things, the work that's taking place, and how aligned they are as they work together towards shared objectives.</p>
-  </div>
-</section>
-
-<!-- ═══ HOW IT WORKS ══════════════════════════════════════════════════════
-     Hairlines, not cards. Three cards make three things of equal weight; this
-     is one sequence and reads as one. -->
-<section class="fade art-bg" style="--ground:var(--gw-paper);background-image:url(/art/rowing.png)">
-  <div class="w">
-    <p class="lab">How it works</p>
-    <div class="steps">
-      <div class="step"><i>01</i><div><b>Groundwork asks each person separately.</b>
-        <span>A real conversation, not a form. It follows up, asks what would show it, and lets people say what they actually think.</span></div></div>
-      <div class="step"><i>02</i><div><b>It compares the accounts.</b>
-        <span>What is moving, risks, and where you need to help people align.</span></div></div>
-      <div class="step"><i>03</i><div><b>Everyone gets the same picture.</b>
-        <span>A shared report and your private report with notes.</span></div></div>
+  <section class="m-s">
+    <div class="m-w">
+      <h2 class="mid">What do you run?</h2>
+      <div class="four-tiles">
+        <article class="tile navy">
+          <h3>A sales team</h3><p class="q1">"Everybody says it's about to close."</p>
+          <div class="bit"><div><b>Harbour Shops</b><span class="good">Signed order</span></div><div><b>Mlima Stores</b><span class="bad">Quiet for 14 days</span></div><div><b>Corner Pharmacy</b><span class="warn">Waiting for your price</span></div></div>
+          <p>See which deals are real. Your sellers see who to call next.</p><a href={startWith('Sell 50 units by the end of the quarter')}>Start with sales</a>
+        </article>
+        <article class="tile green">
+          <h3>A team in the field</h3><p class="q1">"I hear about Tuesday on Friday."</p>
+          <div class="bit"><div><b>Kisumu</b><span>48 visits</span></div><div><b>Nakuru</b><span>41 visits</span></div><div><b>Eldoret</b><span class="bad">No transport today</span></div></div>
+          <p>Find out in time to send a car. Your people send one short WhatsApp message.</p><a href={startWith('Finish 200 site visits by 30 November')}>Start with field work</a>
+        </article>
+        <article class="tile sand">
+          <h3>Projects and research</h3><p class="q1">"Will we finish on time?"</p>
+          <div class="bit"><div><b>Interviews</b><span>41 of 60</span></div><div><b>Time left</b><span class="warn">9 days</span></div><div><b>Question 4</b><span class="bad">Asked two ways</span></div></div>
+          <p>Tell your client where things stand. Your team sees what's left to do.</p><a href={startWith('Finish 60 interviews by 14 November')}>Start with a project</a>
+        </article>
+        <article class="tile sky">
+          <h3>An office</h3><p class="q1">"Who has that request?"</p>
+          <div class="bit"><div><b>Store repair</b><span class="warn">Waiting for you</span></div><div><b>Travel request</b><span class="bad">Nobody has it</span></div><div><b>New chairs</b><span class="good">Done</span></div></div>
+          <p>Every request in one place. People can see who has theirs, so they stop asking.</p><a href={startWith('Answer every request within two days')}>Start with an office</a>
+        </article>
+      </div>
+      <div class="mid">
+      <details class="plain reports"><summary>See four full reports</summary><div>
+      <p class="m-in">The names and numbers are made up.</p>
+      <div class="tabs" role="tablist" aria-label="Example reports">{CASES.map((c, i) => <button class="tab" role="tab" id={`t${i}`} aria-controls={`c${i}`} aria-selected={i === 0 ? 'true' : 'false'} data-tab={i}>{c.tab}</button>)}</div>
+      {CASES.map((c, i) => (
+        <div class:list={['case', { on: i === 0 }]} role="tabpanel" id={`c${i}`} aria-labelledby={`t${i}`} data-case={i}>
+          <h3>{c.h}</h3><p class="m-in" style="font-size:14px;margin:2px 0 12px">{c.lede}</p>
+          <div class="m-c">
+            <small>{c.name}. {c.meta}.</small>
+            <div class="found"><p class="say">{c.find}</p><small>{c.why}</small></div>
+            <div class="four">{c.four.map(([q, a, t]) => <div><small>{q}</small><b class={t}>{a}</b></div>)}</div>
+            {c.quotes && <div class="quotes">{c.quotes.map(([w, who]) => <div>{w}<br /><small>{who}</small></div>)}</div>}
+            <div class="next"><small>Do this first</small><b>{c.settle}</b></div>
+            {c.said && <details class="plain"><summary>What each of the eight said they did</summary><ul class="said">{c.said.map(([n, w]) => <li><b>{n}</b><br />{w}</li>)}</ul></details>}
+          </div>
+        </div>
+      ))}
+      <p class="q" style="margin-top:12px">You choose when to share it. Until then, only you can read it. It quotes what people said about their own work, and it never says who said what about whom.</p>
+      </div></details>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ═══ WHAT A REPORT LOOKS LIKE ══════════════════════════════════════════
-     Four situations, one report at a time. A reader picks the one that is their
-     problem, which answers "is this for me" better than any amount of prose.
-
-     THE REPORT SHOWS ITS FINDING, ITS FOUR STATES AND THE ACCOUNTS THAT
-     DISAGREE. The rest folds. Measured on the previous page: one visible panel
-     ran 4,428px of an 8,176px page, so more than half of this site was one
-     example. That is not depth, it is homework. -->
-<section class="band fade">
-  <div class="w-wide">
-    <p class="lab">What a report looks like</p>
-    <div class="tabs" role="tablist" aria-label="Example reports"><button class="tab" role="tab" aria-selected="true" data-tab="0">A sales team</button><button class="tab" role="tab" aria-selected="false" data-tab="1">Onboarding a new chief</button><button class="tab" role="tab" aria-selected="false" data-tab="2">Onboarding a whole cohort</button><button class="tab" role="tab" aria-selected="false" data-tab="3">A new hire in probation</button></div>
-    <div id="cases">
-        <div class="case on" data-case="0" role="tabpanel">
-        <h2 class="h2">Every pipeline review said the quarter was on track.</h2>
-        <p class="lede" style="margin-bottom:24px">Eight people on the same sales team gave their own account, separately. Here is what came back.</p>
-        <div class="rep">
-        <div class="rep-h"><b>New business, this quarter &middot; shared report</b><em>8 accounts &middot; check-in 3 of 6</em></div>
-        <div class="find"><p>Nine of the twelve live deals are with somebody who cannot sign, at a tenth of the size the quarter was planned on.</p><small>Surfaced at check-in 3 of 6. The next time it would have come up on its own is the end-of-quarter number, when the meeting count will still look healthy.</small></div>
-        <div class="qr"><div><div class="k"><s>&#9680;</s>Aligned?</div><div class="v" style="color:var(--gw-amber-t)">2 open</div><div class="s">differences between accounts</div></div><div><div class="k"><s>&#8593;</s>Moving?</div><div class="v" style="color:var(--gw-green-t)">+14</div><div class="s">across targets this session</div></div><div><div class="k"><s>&#8214;</s>Stuck?</div><div class="v" style="color:var(--gw-amber-t)">1 blocked</div><div class="s">waiting on someone else</div></div><div><div class="k"><s>&#9673;</s>Solid?</div><div class="v" style="color:var(--gw-green-t)">good</div><div class="s">64% document-backed</div></div></div>
-        <details class="more"><summary>Show what each of the eight said they did</summary><div class="more-body"><p style="font-size:12.5px;color:var(--gw-muted);margin-bottom:4px">Each person's own account of their own work.</p><div class="did"><b>Ada</b><span>Closed Microdot Inc. First deal over a hundred thousand, and the reference call is booked.</span></div><div class="did"><b>Dan</b><span>Eleven first meetings, four second meetings, two proposals out. Six of the eleven were with Halden, who has not put anyone in the room who can sign.</span></div><div class="did"><b>Rachel</b><span>Six first meetings and three pilots agreed. All three start next month.</span></div><div class="did"><b>Naomi</b><span>Renewed Vanta at a higher tier and lost nothing this quarter. Most of three weeks went on renewal paperwork and contract admin. Two customer conversations in total.</span></div><div class="did"><b>Tom</b><span>Wrote the objection sheet the rest of the team is now using on calls.</span></div><div class="did"><b>Yusuf</b><span>Nineteen first meetings. No second meetings yet.</span></div><div class="did"><b>Kofi</b><span>New CRM shipped in week two. Team is on it.</span></div><div class="did"><b>Ellie</b><span>Nothing specific named yet across three check-ins.</span></div></div></details>
-        <div class="two"><div><q>The new CRM went live in week two. The team is on it.</q><cite>Kofi, sales operations</cite></div><div><p>Still working in the old sheet and entering everything twice. Three of them describe it as the reason their admin has doubled.</p><cite style="display:block;margin-top:9px;font-family:var(--mono);font-size:10.5px;font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--gw-muted)">Dan, Rachel, Naomi and Yusuf</cite></div></div>
-        <div class="foot" style="border-bottom:1px solid var(--gw-border)">Both accounts are on record and neither person knew about the other. Nothing here decides who is right, and the report will not: it is a conversation that was otherwise going to happen at the end of the quarter.</div>
-        <div class="settle"><div class="k">The one thing to settle first</div><p>Which buyer can actually sign, and who owns turning a finished pilot into a paid contract?</p></div>
-        <div class="foot">If you are one of the people in it, this is your report too. The same one.</div>
-        </div></div>
-        <div class="case" data-case="1" role="tabpanel">
-        <h2 class="h2">Day 62 of a 90 day handover.</h2>
-        <p class="lede" style="margin-bottom:24px">A new chief executive, the outgoing one, the board chair and a programme lead each gave their own account, separately.</p>
-        <div class="rep">
-        <div class="rep-h"><b>Nomsa, first 90 days &middot; shared report</b><em>4 accounts &middot; check-in 4 of 6</em></div>
-        <div class="find"><p>Two of the three things you started apart on have closed. The third is about money and has not moved.</p><small>Both closed in the session after they surfaced. Neither was raised in a meeting first.</small></div>
-        <div class="qr"><div><div class="k"><s>&#9680;</s>Aligned?</div><div class="v" style="color:var(--gw-amber-t)">1 open</div><div class="s">down from three</div></div><div><div class="k"><s>&#8593;</s>Moving?</div><div class="v" style="color:var(--gw-green-t)">+7</div><div class="s">across targets this session</div></div><div><div class="k"><s>&#8214;</s>Stuck?</div><div class="v" style="color:var(--gw-green-t)">clear</div><div class="s">nothing hard-blocked</div></div><div><div class="k"><s>&#9673;</s>Solid?</div><div class="v" style="color:var(--gw-green-t)">good</div><div class="s">83% document-backed</div></div></div>
-        <div class="settle"><div class="k">The one thing to settle first</div><p>What exactly does the grant require each month, per site rather than across the network, and who is accountable for the two sites that have filed nothing?</p></div>
-        <div class="foot">If you are one of the people in it, this is your report too. The same one.</div>
-        </div></div>
-        <div class="case" data-case="2" role="tabpanel">
-        <h2 class="h2">Fourteen people started the same job in the same month.</h2>
-        <p class="lede" style="margin-bottom:24px">Fourteen field officers in fourteen districts, who have never met, each gave their own account.</p>
-        <div class="rep">
-        <div class="rep-h"><b>Field officer intake, week 5 &middot; shared report</b><em>14 accounts &middot; check-in 2 of 4</em></div>
-        <div class="find"><p>Nine of the fourteen described the escalation rule the same wrong way. That is the induction, not the people.</p><small>Fourteen accounts given separately, in fourteen districts, by people who have never met. One briefing produced all nine.</small></div>
-        <div class="qr"><div><div class="k"><s>&#9680;</s>Aligned?</div><div class="v" style="color:var(--gw-amber-t)">2 open</div><div class="s">differences between accounts</div></div><div><div class="k"><s>&#8593;</s>Moving?</div><div class="v" style="color:var(--gw-green-t)">+11</div><div class="s">across targets this session</div></div><div><div class="k"><s>&#8214;</s>Stuck?</div><div class="v" style="color:var(--gw-amber-t)">3 blocked</div><div class="s">all waiting on the same thing</div></div><div><div class="k"><s>&#9673;</s>Solid?</div><div class="v" style="color:var(--gw-amber-t)">thin</div><div class="s">29% document-backed</div></div></div>
-        <div class="settle"><div class="k">The one thing to settle first</div><p>What does a stock-out require, in one sentence every officer can repeat, and who do they call? The three districts out of kits are waiting on that answer.</p></div>
-        <div class="foot">If you are one of the people in it, this is your report too. The same one.</div>
-        </div></div>
-        <div class="case" data-case="3" role="tabpanel">
-        <h2 class="h2">Week seven of a ninety day probation.</h2>
-        <p class="lede" style="margin-bottom:24px">Tobi joined as a delivery lead. His manager, a colleague who works alongside him, and Tobi each gave their own account, separately.</p>
-        <div class="rep">
-        <div class="rep-h"><b>Tobi, first 90 days &middot; shared report</b><em>3 accounts &middot; check-in 7 of 12</em></div>
-        <div class="find"><p>He is hitting the only target anybody gave him, and it is not the one he is being judged against.</p><small>Week seven of twelve. Nothing in the record has pointed at the ninety-day goal yet, and nothing has told him to.</small></div>
-        <div class="qr"><div><div class="k"><s>&#9680;</s>Aligned?</div><div class="v" style="color:var(--gw-amber-t)">1 open</div><div class="s">differences between accounts</div></div><div><div class="k"><s>&#8593;</s>Moving?</div><div class="v" style="color:var(--gw-green-t)">+18</div><div class="s">across targets this session</div></div><div><div class="k"><s>&#8214;</s>Stuck?</div><div class="v" style="color:var(--gw-green-t)">clear</div><div class="s">nothing hard-blocked</div></div><div><div class="k"><s>&#9673;</s>Solid?</div><div class="v" style="color:var(--gw-green-t)">good</div><div class="s">76% document-backed</div></div></div>
-        <div class="settle"><div class="k">The one thing to settle first</div><p>Which of the two is he being measured on for the rest of the ninety days, and what changes in his week if the answer is judgement rather than the queue?</p></div>
-        <div class="foot">If you are one of the people in it, this is your report too. The same one.</div>
-        </div></div>
+  <section class="m-s suites" id="suites">
+    <div class="m-w">
+      <div class="split">
+        <div><p class="kick2">Groundwork suites</p><h2>The everyday things are in here too.</h2>
+          <p class="m-in">Time off, expenses, reviews, equipment and more. Your team asks in the same place, so there's no extra app to learn. Use the ones you want.</p></div>
+        <div class="asks2" role="img" aria-label="Example requests: Amina asks for Friday off, Joseph asks to spend on fuel, and Daniel's laptop is back">
+          <div><i class="av">A</i><span><b>Amina wants Friday off</b><small>Nobody else is away</small></span><em>Approve</em></div>
+          <div><i class="av">J</i><span><b>Joseph needs KES 4,000 for fuel</b><small>Receipt added</small></span><em>Approve</em></div>
+          <div><i class="av">D</i><span><b>Daniel gave back his laptop</b><small>Equipment</small></span><em class="ok">Done</em></div>
+        </div>
+      </div>
+      <div class="mid"><details class="plain"><summary>See all ten suites</summary><div>
+        <ul class="tools">{SUITES.map(([n, l]) => <li><b>{n}</b><span>{l}</span></li>)}</ul>
+        <p class="m-in q">Switch each one on when you want it. Happy with something you already use? Keep it. Groundwork can show its numbers and send notices to Slack or Teams.</p></div></details></div>
     </div>
-    <p style="font-size:12.5px;color:var(--gw-muted);margin-top:14px">An extract from a shared report, as the person running it sees it. The people in it read this same shared picture. It quotes what people said about their own work, and it never says who said what about whom.</p>
-  </div>
-</section>
+  </section>
 
-<!-- ═══ IF YOU ARE THE ONE BEING CHECKED IN ON ════════════════════════════
-     The callout below answered "what will you do with what I say" and never
-     answered "why would I want this". Every word of it is defensive, correctly
-     so, and defence was all it was. The reason to want it is that being asked
-     separately is the fairest anybody has ever been asked: you do not have to
-     be in the room, quick on your feet, or first to your manager's door.
-
-     NOT "fairness improves team culture" - unprovable, the register every HR
-     product already occupies, and not how anything else here talks. The
-     mechanism is stated; the reader draws the conclusion. -->
-<section class="fade art-bg" style="--ground:var(--gw-paper);background-image:url(/art/puzzle-three.png)">
-  <div class="w">
-    <p class="lab">If you are the one being checked in on</p>
-    <h2 class="h2" style="font-size:25px">Everyone is asked the same way, at the same time.</h2>
-    <p class="lede" style="margin-bottom:14px">Your account carries the same weight whether or not you were in the room, and whether or not you got to anybody first.</p>
-    <p style="font-size:15.5px;line-height:1.6;color:var(--gw-text);font-weight:600;margin:0 0 26px">Fairness here is not a value on a wall. It is how the questions get asked, and a team that trusts how it is asked argues about the work instead of about who said what.</p>
-
-    <div class="flow">
-      <div class="node"><b>You</b><span>your own check-in</span></div>
-      <div class="node"><b>Them</b><span>their own check-in</span></div>
+  <section class="m-s stop">
+    <div class="m-w">
+      <h2 class="mid">Messages you'll stop sending</h2>
+      <ul class="bubbles"><li>Any update?</li><li>Did you see my message?</li><li>Who's doing this one?</li><li>Just checking on this again</li><li>Can you send me the numbers before 4?</li><li>Quick call?</li></ul>
+      <p class="mid m-in">Your team is tired of them too. With Groundwork they answer once, on WhatsApp or in the app, in {ABOUT_HOW_LONG}. Then they get back to work.</p>
     </div>
-    <div class="down">&#8595;</div>
-    <div class="one"><b>One shared picture</b><span>everybody in it is told the moment it is ready</span></div>
+  </section>
 
-    <p style="font-size:15px;font-weight:700;margin:26px 0 0">Your answers do not go sideways.</p>
-    <ul class="nots">
-      <li><i>&#215;</i>Not to your manager, in your words.</li>
-      <li><i>&#215;</i>Not to your colleagues.</li>
-    </ul>
-
-    <!-- VERIFIED LINE BY LINE BEFORE IT WENT ON A PUBLIC PAGE, and carried over
-         unchanged. "Never shares individual answers" was here once and was not
-         true: a real report's divergences carry direct quotes. What is never
-         shared is anybody's account of somebody ELSE, which is the promise
-         people actually need. Two of these sentences are pinned by a guard that
-         checks the site does not promise more than the product delivers. -->
-    <div class="callout">
-      <p>Nobody can speak for you. Your check-in is read and synthesized by a language model, not by a person: not by us, and not by whoever brought your team here. Leaders get the report. They cannot request an individual's check-in, and there is no screen anywhere that shows one, including ours.</p>
+  <section class="m-s">
+    <div class="m-w split">
+      <div><h2>They're busy. Is it the right work?</h2><p class="m-in">Groundwork checks what people are doing against your goals. You hear about a problem while you can still fix it.</p></div>
+      <div class="vs" role="img" aria-label="Example: your goal is to launch on 31 October, but the boxes arrive on 4 November, four days too late">
+        <div><small>Your goal</small><b>Launch on<br />31 October</b></div><div><small>What's happening</small><b>Boxes arrive<br />4 November</b></div><p>Four days too late. Better to know today.</p></div>
     </div>
-  </div>
-</section>
-
-<!-- ═══ WHAT GROUNDWORK DOES ══════════════════════════════════════════════
-     Added 7 October 2026, per docs/prototype/screens/F3-public-site/. Placed here, after the
-     fairness section and before the close, because it recaps the whole conversation-and-reports
-     story (including the objective guidance, which nothing earlier names) right before the page
-     asks the reader to start one. Same classes as every section above: .lab, .h2, .lede, .w. -->
-<section class="fade">
-  <div class="w">
-    <p class="lab">What Groundwork does</p>
-    <h2 class="h2">Groundwork checks in with your team, so you know how things are really going.</h2>
-    <p class="lede">Each person talks to Groundwork one to one about their work: what's moving, what's stuck, and what they need. You get clear reports on how the work is going, where people see things differently, and what to do next. And Groundwork guides everyone towards the objective you're working on, week after week.</p>
-  </div>
-</section>
-
-<!-- ═══ THE EVERYDAY WORK ══════════════════════════════════════════════════
-     Introduces the suites (leave, performance reviews, expenses) in the same column
-     and band ground the "what a report looks like" section above already uses. -->
-<section class="band fade">
-  <div class="w">
-    <p class="lab">The everyday work</p>
-    <h2 class="h2">Run the everyday work in the same place.</h2>
-    <p class="lede">Add the suites your team needs: leave, performance reviews, expenses and more. People ask in plain words, in the app or on WhatsApp, and the right person approves.</p>
-  </div>
-</section>
-
-<!-- ═══ GETTING STARTED ════════════════════════════════════════════════════
-     Links to the app's own /talk-to-us page, the same route pricing.astro's "Request a call"
-     uses, rather than a mailto - a contact page already exists. "?about=setup" preselects
-     "We would like help getting set up and training the team" in WHAT_ABOUT
-     (client/src/pages/talk/TalkToUsPage.tsx), which matches what this section offers. -->
-<section class="fade">
-  <div class="w">
-    <p class="lab">Getting started</p>
-    <h2 class="h2">We'll help you get started.</h2>
-    <p class="lede" style="margin-bottom:26px">Our team works with you to think through your objectives, adds your team, and sets everyone up. Your first month of support is free. After that, more support is available at a cost. Just ask.</p>
-    <a class="btn btn-nav" href={`${APP_URL}/talk-to-us?about=setup`}>Talk to our team</a>
-  </div>
-</section>
-
-<!-- ═══ CLOSE ════════════════════════════════════════════════════════════ -->
-<section class="end art-bg" style="--ground:var(--gw-dark);background-image:url(/art/seedling.png)">
-  <div class="w">
-    <h2>Start with something that matters.</h2>
-    <!-- The one drawn mark on the dark ground: an arrow at the thing somebody is deciding on. -->
-    <p><span class="gw-drawn-arrow" style="margin-right:8px;transform:rotate(8deg)" aria-hidden="true"></span>Teams of fewer than 20 people get their first month free. Each check-in takes {ABOUT_HOW_LONG}.</p>
-    <div class="ctas">
-      <a class="btn" href={`${APP_URL}/start`}>Start a check-in for your team</a>
-      <a class="btn-2" href="/how-it-works">See how it works</a>
+    <div class="m-w split coach">
+      <div class="note" role="img" aria-label="Example of the notes Joseph gets: what went well, and one thing to try next">
+        <div class="n-h"><i class="av">J</i><b>Joseph's notes</b></div>
+        <div><small class="good">What went well</small><p>You said you were stuck the same morning, so it got sorted fast.</p></div>
+        <div><small class="warn">Try this next</small><p>Ask for the budget a week before you need it.</p></div></div>
+      <div><h2>It coaches them, so you don't have to do it all.</h2><p class="m-in">After a check-in, each person sees what went well and one thing to try next. Small steps, while the work is still going on.</p></div>
     </div>
-  </div>
-</section>
+    <div class="m-w trio">
+      <div><h3>Your boss wants an update?</h3><p>The report is already written. Share it.</p></div>
+      <div><h3>It's review time?</h3><p>What each person did is saved, with the proof they added.</p></div>
+      <div><h3>Everyone's waiting for you?</h3><p>You get one short list, most urgent first.</p></div>
+    </div>
+  </section>
 
-<footer class="site-foot">
-  <div class="w-wide">
-    <a href="/how-it-works">How it works</a><a href="/pricing">Pricing</a><a href="/privacy-and-ai">Privacy and AI</a><a href="/about">About</a>
-    <span style="float:right">&copy; 2026 Groundwork</span>
-  </div>
-</footer>
+  <section class="m-s">
+    <div class="m-w">
+      <h2 class="mid">"Will my team feel watched?"</h2>
+      <div class="see2">
+        <div><h3>You see</h3><ul class="yes"><li>What's done and what's late</li><li>Who is stuck, and what they need</li><li>Where people understood different things</li></ul></div>
+        <div><h3>You don't see</h3><ul class="no"><li>Anybody's conversation with Groundwork</li><li>Who said what about whom</li><li>A score for anyone</li></ul></div>
+      </div>
+      <div class="mid"><details class="plain"><summary>Who reads what people write?</summary><div class="m-in left">
+        {/* Hafsah's words, 19 September 2026. */}
+        <p><b>Groundwork is not a monitoring tool.</b> You can't read your team's conversations with Groundwork, and they can't read yours. What comes back is only what those conversations added up to: where you're aligned, where you're not, why, and what you can do about it together. The goal is a better-synced team.</p>
+        <p>Everyone is asked the same way, at the same time. What you say counts the same, even if you weren't in the room or somebody else spoke first.</p>
+        <p>Nobody can speak for you. Your check-in is read and synthesized by a language model, not by a person: not by us, and not by whoever brought your team here. Leaders get the report. They cannot request an individual's check-in, and there is no screen anywhere that shows one, including ours.</p>
+        <p>Without this, what a manager hears depends on who is confident, who was in the room, and what people think they want to hear. One person explains it brilliantly and delivers poorly. Another does excellent work and nobody writes it down. Most people are just trying to do a good job.</p></div></details></div>
+    </div>
+  </section>
+
+  <section class="m-s end">
+    <div class="m-w mid">
+      <h2>Try it on the work you worry about most.</h2>
+      <StartBox id="start-end" note="Your first month is free, WhatsApp included. You don't need a card." />
+      <p class="help2">Want somebody to set it up with you? Your first month of support is free too. After that, more support is available at a cost. <a href={`${APP_URL}/talk-to-us?about=setup`}>Talk to our team</a></p>
+    </div>
+  </section>
+</Layout>
 
 <script>
-  /* The scenario picker. One report visible; the tab sets which. */
-  var tabs = document.querySelectorAll('.tab');
-  var cases = document.querySelectorAll('.case');
-  tabs.forEach(function (t) {
-    t.addEventListener('click', function () {
-      tabs.forEach(function (x) { x.setAttribute('aria-selected', 'false'); });
-      t.setAttribute('aria-selected', 'true');
-      cases.forEach(function (c) { c.classList.toggle('on', c.dataset.case === t.dataset.tab); });
+  /* Two sets of tabs can live here; one panel of each is on screen, and arrow keys move between them. */
+  document.querySelectorAll<HTMLElement>('[role=tablist]').forEach((list) => {
+    const tabs = [...list.querySelectorAll<HTMLButtonElement>('.tab')];
+    const show = (t: HTMLButtonElement) => {
+      tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')!)!.classList.toggle('on', on); });
+    };
+    tabs.forEach((t, i) => {
+      t.tabIndex = i ? -1 : 0;
+      t.addEventListener('click', () => show(t));
+      t.addEventListener('keydown', (e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; show(n); n.focus(); } });
     });
   });
-
-  /* Sections arrive as you reach them. Off entirely for anybody who has asked
-     for reduced motion - the CSS only sets the start state inside that query. */
-  if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches && 'IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
-    }, { rootMargin: '0px 0px -10% 0px' });
-    document.querySelectorAll('.fade').forEach(function (el) { io.observe(el); });
-  } else {
-    document.querySelectorAll('.fade').forEach(function (el) { el.classList.add('in'); });
-  }
+  /* Enter starts, Shift and Enter makes a new line. */
+  document.querySelectorAll<HTMLTextAreaElement>('.sb textarea').forEach((t) => t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.form!.requestSubmit(); } }));
 </script>
-</body>
-</html>
+<script define:vars={{ MORNING }}>
+  /* The morning plays once when it comes into view. With motion switched off it stays on its last step. */
+  (function () {
+    var d = document.getElementById('demo'), says = document.getElementById('d-says'), time = document.getElementById('d-time'), again = document.getElementById('d-again'), timer;
+    if (!d || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    function step(n) {
+      d.className = 'demo s' + n; time.textContent = MORNING[n][0];
+      says.innerHTML = '<b></b> <span></span>'; says.firstChild.textContent = MORNING[n][0]; says.lastChild.textContent = MORNING[n][1];
+      again.hidden = n < 4; clearTimeout(timer);
+      if (n < 4) timer = setTimeout(function () { step(n + 1); }, n === 0 ? 2200 : 2900);
+    }
+    again.addEventListener('click', function () { step(0); });
+    if (!('IntersectionObserver' in window)) return;
+    d.className = 'demo s0'; time.textContent = MORNING[0][0];
+    var o = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { o.disconnect(); step(0); } }, { threshold: .35 }); o.observe(d);
+  })();
+</script>

@@ -10,8 +10,7 @@ import { ShowAFew } from '@/components/gw/a-long-list-is-not-a-page'
 import { Paged } from '@/components/gw/ui/Paged'
 import {
   Section, Stack, Folded, TextField, Select, Choices, Button, PeopleTable, PeopleTableHead, PersonRow, Tag, Note, Empty,
-  type TagTone, Skeleton
-} from '@/components/gw/ui'
+  type TagTone, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import {
   type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, isNamePlaceholder, roleWord, statusWord, needsSomething, whereTheySitLine, checkInsPartsApart,
 } from './people-here'
@@ -338,11 +337,7 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
             {shown.length === 0 ? (
               <Empty>{find.trim() ? `Nobody here matches "${find.trim()}".` : 'Nobody here matches that.'}</Empty>
             ) : (
-              <ul className="dp-rows dp-people" aria-label={`Everyone at ${orgName}`}>
-                {/* The table's own headings, on a computer; on a phone each row says the same in a sentence. */}
-                <li className="dp-row dp-people-row dp-people-head" aria-hidden="true">
-                  <span>Person</span><span>Team</span><span>Role</span><span>Status</span><span>Check-ins</span><span />
-                </li>
+              <OpenRows label={`Everyone at ${orgName}`}>
                 <Paged items={shown} label="people" render={(m: OrgMember) => {
                     const name = nameOf(m)
                     const st = statusWord(m)
@@ -350,32 +345,25 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
                     const where = whereTheySitLine(m)
                     const theirCheckIns = checkInsPartsApart(m, startOf).map((c) => `“${c}”`)
                     return (
-                      <li key={m.id} className="dp-row dp-people-row">
-                        <span className="dp-row-main">
-                          <span className="dp-row-title">{name}</span>
-                          {where && <span className="dp-row-line">{where}</span>}
-                          {directReportsOf(m).length > 0 && <span className="dp-row-line">{`${namesAnd(directReportsOf(m))} ${directReportsOf(m).length === 1 ? 'reports' : 'report'} to them.`}</span>}
-                          {m.email && <span className="dp-row-line">{m.email}</span>}
-                          <span className="dp-row-line dp-on-a-phone">{aPersonsLine({ ...m, level: null, reportsTo: null } as OrgMember, role, st)}</span>
-                          <TheirNumberInTheRow m={m} first={firstNameOf(m)} whatsappOn={whatsappOn} />
-                          {/* Each check-in in quotes, so a name with a comma of its own still reads as one check-in. */}
-                          <span className="dp-row-line dp-on-a-phone">{theirCheckIns.length > 0 ? `On ${namesAnd(theirCheckIns)}.` : 'On none of the check-ins yet.'}</span>
-                        </span>
-                        <span className="dp-cell">{m.team?.trim() || 'No team'}</span>
-                        <span className="dp-cell">{role}</span>
-                        <span className="dp-cell">{needsSomething(m) ? <Tag tone={statusTagTone(st)}>{st}</Tag> : st}</span>
-                        <span className="dp-cell">{theirCheckIns.length > 0 ? namesAnd(theirCheckIns) : 'None'}</span>
-                        <span className="dp-row-acts">
-                          {needsSomething(m) && <span className="dp-on-a-phone"><Tag tone={statusTagTone(st)}>{st}</Tag></span>}
+                      <OpenRow key={m.id} name={name} round sub={[m.level, m.team?.trim()].filter(Boolean).join(', ') || role}
+                        side={needsSomething(m) ? <Tag tone={statusTagTone(st)}>{st}</Tag> : role === 'Member' || role === 'Takes part' ? undefined : role}>
+                        {where && <p>{where}</p>}
+                        {directReportsOf(m).length > 0 && <p>{`${namesAnd(directReportsOf(m))} ${directReportsOf(m).length === 1 ? 'reports' : 'report'} to them.`}</p>}
+                        {m.email && <p>{m.email}</p>}
+                        <p>{aPersonsLine({ ...m, level: null, reportsTo: null } as OrgMember, role, st)}</p>
+                        <TheirNumberInTheRow m={m} first={firstNameOf(m)} whatsappOn={whatsappOn} />
+                        {/* Each check-in in quotes, so a name with a comma of its own still reads as one check-in. */}
+                        <p>{theirCheckIns.length > 0 ? `On ${namesAnd(theirCheckIns)}.` : 'On none of the check-ins yet.'}</p>
+                        <div className="nl-or-links">
                           {!m.noAccountYet && <Link className="gwui-plain-link" aria-label={`Open ${name}`} to={`/org/members/${m.id}`}>Open</Link>}
                           {!m.noAccountYet && m.id !== me?.id && m.id !== ownerId && (
                             <button type="button" className="gwui-plain-link" aria-label={`Remove ${name}`} onClick={() => setRemoving(m)}>Remove</button>
                           )}
-                        </span>
-                      </li>
+                        </div>
+                      </OpenRow>
                     )
                   }} />
-              </ul>
+              </OpenRows>
             )}
             {data?.meta?.total != null && data.meta.total > everybody.length && <Note>{`Showing ${everybody.length} of ${data.meta.total} people.`}</Note>}
           </Stack>

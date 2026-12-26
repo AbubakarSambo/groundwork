@@ -1,5 +1,5 @@
 /**
- * BUG N1 (Drop Access, final run of 22 November 2026). Wairimu changed the team's goal in Ask to a waitlist of shops, because the freezers
+ * BUG N1 (Baridi Appliances, final run of 22 November 2026). Wairimu changed the team's goal in Ask to a waitlist of shops, because the freezers
  * are out of stock. Amani's board said the new goal and when and why it changed. Wairimu's own board, with the design switch on and off,
  * said none of it: the top of her sales board was the deal pipeline and an empty bar. She now reads the goal, what stops the work and the
  * change, from what the engine serves her (objective `changed` and glance.inTheWay.stopped), each sentence once.
@@ -61,13 +61,15 @@ describe('Wairimu reads the goal she changed at the top of her own board', { tim
     expect(text.split(CHANGED).length - 1).toBe(1)
   })
 
-  it('with the design switch off: the same goal and the same sentence, above the bar and the deals', () => {
+  it('with the design switch off: the same goal and the same sentence, above the deals', () => {
     const b = withTheChange(asWairimuWithItsKind)
     const deals = { section: 'Deal grid', rows: [{ id: 'd1', kind: 'deal', name: 'Kilimani Fresh', group: 'possible', owner: 'Amani' }] }
     const { container } = render(<MemoryRouter><HeadlineAndGap b={b} deals={deals} groups={{ possible: deals.rows }} /></MemoryRouter>)
     const text = container.textContent ?? ''
     expect(text).toContain(`What the team is aiming for${GOAL}.${CHANGED}`)
-    expect(text.indexOf(CHANGED)).toBeLessThan(text.indexOf('likely'))
+    /* Then the open deals, by how they stand. */
+    expect(text).toContain('1 in progress')
+    expect(text.indexOf(CHANGED)).toBeLessThan(text.indexOf('1 in progress'))
     expect(text.split(CHANGED).length - 1).toBe(1)
   })
 

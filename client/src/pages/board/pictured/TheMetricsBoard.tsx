@@ -1,3 +1,4 @@
+import { aFirstName } from '@/lib/a-first-name'
 import { Section, Table, Note, Dot } from '@/components/gw/ui'
 import type { BoardPresent } from '@/api/board'
 import { TheBar } from './TheBar'
@@ -6,7 +7,7 @@ import './pictured-board.css'
 
 type Any = any
 const NOT_SAID = 'Not said yet'
-const firstName = (n: unknown) => String(n ?? '').trim().split(/\s+/)[0] ?? ''
+const firstName = (n: unknown) => aFirstName(n)
 
 /** A figure read only when it is a plain number at the start, such as "40", "162" or "40 this quarter"; "KES 10 million" is left as words and never drawn as a bar. */
 const plainFigure = (v: string): number | null => {
@@ -122,7 +123,7 @@ export function TheMetricsTable({ data, rows = [] }: { data: BoardPresent['whatT
     )
   }
   return (
-    <Section heading={data.heading} note={`Ringed is someone’s word. Filled is shown by a system.${data.state === 'filled' && whenTheNumbersWereUpdated(data.numbers ?? []) ? ` ${whenTheNumbersWereUpdated(data.numbers ?? [])}` : ''}`}>
+    <Section heading={data.heading} note={`An empty bar is what people told us. A full bar comes from your system.${data.state === 'filled' && whenTheNumbersWereUpdated(data.numbers ?? []) ? ` ${whenTheNumbersWereUpdated(data.numbers ?? [])}` : ''}`}>
       <Table keepEmptyColumns
         caption="Each metric, its goal, where it stands now and where that comes from"
         phone="stack"

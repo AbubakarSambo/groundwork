@@ -241,7 +241,7 @@ export function EachPerson({
           {theirTargets.length ? theirTargets.map((t) => (
             <div key={t.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 4 }}>
               <span style={{ flex: 1, fontSize: 13, color: 'var(--gw-text)' }}>{t.name}</span>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-dark)', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gw-dark)', fontVariantNumeric: 'tabular-nums' }}>
                 {t.target == null ? <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--gw-muted)' }}>no number</span> : t.target.toLocaleString('en-GB')}
               </span>
             </div>
@@ -277,7 +277,7 @@ export function EachPerson({
                 </span>
               )}
             </div>
-          )) : <Empty>Nothing on record. What somebody says they will do in a check-in lands here.</Empty>}
+          )) : <Empty>Nothing yet. When somebody says they’ll do something in a check-in, it shows here.</Empty>}
         </Part>
 
         {/*
@@ -323,7 +323,7 @@ export function EachPerson({
       {(p) => {
         const isMe = !!viewerUserId && p.userId === viewerUserId
         const { summary: counted } = factsOf(p)
-        const summary = counted || 'Nothing on record yet'
+        const summary = counted || 'Nothing yet'
         const isOpen = !!open[p.id]
 
         return (
@@ -368,7 +368,7 @@ export function EachPerson({
       }}
       </ShowAFew>
       {names.length > 0 && (
-        <p className="ds-text-secondary">{`Nothing is on record yet for ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}.`}</p>
+        <p className="ds-text-secondary">{`Nothing yet for ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}.`}</p>
       )}
     </div>
   )
@@ -398,7 +398,7 @@ function Small({ onClick, children }: { onClick: () => void; children: React.Rea
     <button
       onClick={onClick}
       className="gwui-tap-44"
-      style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}
+      style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}
     >
       {children}
     </button>

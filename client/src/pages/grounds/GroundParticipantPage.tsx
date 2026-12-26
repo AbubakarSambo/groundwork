@@ -530,7 +530,7 @@ export function GroundParticipantPage() {
   ].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className="gwui-page-shell">
+    <div className={tab === 'checkin' ? 'gwui-page-shell nl nl-check-in' : 'gwui-page-shell'}>
 
       {/*
         U.10 PICTURE-CHECK ROUND 7, ITEM 2 (CHECK-IN REBUILD): THE SAME HEADER PLACEMENT AS THE
@@ -734,7 +734,7 @@ export function GroundParticipantPage() {
         }
         if (dueNow) {
           return (
-            <div className="gwui-ci-tab-body">
+            <div className={`gwui-ci-tab-body nl-wait${sessionOpenFailed ? ' nl-failed' : ''}`}>
               <p className="gwui-fine">
                 <Link to={boardPath} className="gwui-plain-link">← {ground.label}</Link>
               </p>

@@ -30,6 +30,13 @@ function open(user: any, path = '/settings/tools') {
   return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[path]}><IntegrationsPage /></MemoryRouter></QueryClientProvider>)
 }
 
+/* Each part of this page shows only its name until it is tapped. This taps it, as a person would, and gives back the opened part. */
+async function unfold(name: string) {
+  const fold = await screen.findByRole('button', { name })
+  if (fold.getAttribute('aria-expanded') === 'false') await userEvent.click(fold)
+  return within(fold.closest('.nl-part') as HTMLElement)
+}
+
 beforeEach(() => { calls.length = 0; whatsappOn = false })
 
 describe('Grace, an admin', () => {
@@ -57,11 +64,11 @@ describe('Grace, an admin', () => {
        Appliances’" (possessiveOf, client/src/lib/a-possessive.ts). The tests just below cover a
        name that does not end in "s" ("’s" kept), and a second name that does. */
     expect(screen.getByText('For whoever runs Baridi Appliances’ systems. Everything here is off until you turn it on, and nothing sends what anyone said in a check-in unless you choose an event that carries it.')).toBeTruthy()
-    expect(await screen.findByText('Keys')).toBeTruthy()
-    expect(screen.getByText('Be told when something happens')).toBeTruthy()
-    expect(screen.getByText('Show Groundwork inside your own tool')).toBeTruthy()
-    expect(screen.getByText('Recent deliveries')).toBeTruthy()
-    expect(screen.getByText('How it looks inside your tool')).toBeTruthy()
+    for (const part of ['Keys', 'Be told when something happens', 'Show Groundwork inside your own tool', 'Recent deliveries', 'How it looks inside your tool']) {
+      expect(await screen.findByRole('button', { name: part })).toBeTruthy()
+      await unfold(part)
+      expect(screen.getByRole('button', { name: part })).toHaveAttribute('aria-expanded', 'true')
+    }
   })
 
   /* SCREEN FAULT 5b: an organisation's name ending in "s" ("Kijani Foods") took just an apostrophe;
@@ -81,7 +88,7 @@ describe('Grace, an admin', () => {
   it('reads nothing about WhatsApp, or Slack and Teams, here', async () => {
     whatsappOn = true
     open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     expect(screen.queryByText(/Your WhatsApp number|Phone number id|incoming-webhook address from Slack/)).toBeNull()
     expect(calls).not.toContain('whatsapp')
     expect(calls).not.toContain('workspaceNotifiers')
@@ -94,12 +101,12 @@ describe('Grace, an admin', () => {
    */
   it('sees the WhatsApp picture only while WhatsApp is switched on', async () => {
     const { unmount } = open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     expect(screen.queryByRole('img', { name: 'A check-in over WhatsApp' })).toBeNull()
     unmount()
     whatsappOn = true
     open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     expect(screen.getByRole('img', { name: 'A check-in over WhatsApp' })).toBeTruthy()
   })
 })
@@ -129,14 +136,14 @@ describe('the approved state, with keys, webhooks, deliveries, embed and retenti
   it('names what an import could not take in, in a plain sentence, with no developer note and no mention of "the prototype"', async () => {
     served.listImports = { jobs: [{ id: 'j1', sourceSystem: 'HubSpot', total: 10, succeeded: 8, failed: 2, state: 'DONE', createdAt: '2026-09-20T00:00:00Z', error: null }], detectionQuietUntil: null }
     const { container } = open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     expect(screen.getByText('What an import could not take in, so nothing sent is lost without you knowing')).toBeTruthy()
     expect(container.textContent).not.toMatch(/prototype/i)
   })
 
   it('says plainly that two more events are coming, without claiming they can be ticked', async () => {
     open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     expect(screen.getByText('The list comes from Groundwork, so new events appear here.')).toBeTruthy()
     expect(screen.getByText(/Two more are coming\. Nothing sends them yet, so they will appear here once Groundwork can\./)).toBeTruthy()
     expect(screen.queryByText(/can be ticked now/)).toBeNull()
@@ -150,7 +157,7 @@ describe('the approved state, with keys, webhooks, deliveries, embed and retenti
 
   it('never says "authenticates" or "Register" for the setup steps', async () => {
     const { container } = open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     expect(screen.getByText(/Your system signs in and sends something\./)).toBeTruthy()
     expect(screen.getByText(/Tell us where you want to be told\./)).toBeTruthy()
     expect(container.textContent).not.toMatch(/authenticates/)
@@ -159,9 +166,9 @@ describe('the approved state, with keys, webhooks, deliveries, embed and retenti
 
   it('reads the webhook, its recent delivery, and the retention sentence as full sentences, with no dash join', async () => {
     open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     expect(screen.getByText('https://crm.example.com/hooks/groundwork')).toBeTruthy()
-    expect(screen.getByText('Recent deliveries')).toBeTruthy()
+    expect((await unfold('Recent deliveries')).getAllByText('report.shared').length).toBeGreaterThan(0)
     expect(screen.getAllByText('report.shared').length).toBeGreaterThan(0)
     await userEvent.click(screen.getByRole('button', { name: 'Change' }))
     /* UPDATED (group 1 re-review): "roster" and "raw words" were both jargon; the sentence now
@@ -172,7 +179,7 @@ describe('the approved state, with keys, webhooks, deliveries, embed and retenti
 
   it('a new key’s value is shown once and gone once you say you have saved it', async () => {
     open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     await userEvent.click(screen.getByRole('button', { name: 'Create a key' }))
     await userEvent.type(screen.getByLabelText('What is it for?'), 'A new system')
     const form = screen.getByLabelText('What is it for?').closest('form') as HTMLElement
@@ -185,7 +192,7 @@ describe('the approved state, with keys, webhooks, deliveries, embed and retenti
 
   it('the engineer reference is introduced in a plain sentence, with no mention of "the prototype"', async () => {
     const { container } = open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Keys')
+    await unfold('Keys')
     expect(screen.getByText('The calls your developer can send directly, if this page’s own buttons are not enough')).toBeTruthy()
     expect(container.textContent).not.toMatch(/prototype/i)
   })
@@ -203,14 +210,14 @@ describe('before access is approved', () => {
 
   it('says people can check in from a panel on your own page or on screens your developer builds, never "the API"', async () => {
     const { container } = open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Put check-ins inside your own product')
+    await unfold('Put check-ins inside your own product')
     expect(screen.getByText(/Your people can check in from inside your own system, in a panel on your own page or on screens your developer builds\./)).toBeTruthy()
     expect(container.textContent).not.toMatch(/against the API/)
   })
 
   it('accepts the terms for connecting your own tools, with no version number shown on screen', async () => {
     const { container } = open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' })
-    await screen.findByText('Put check-ins inside your own product')
+    await unfold('Put check-ins inside your own product')
     expect(screen.getByText(/I accept the terms for connecting your own tools\./)).toBeTruthy()
     expect(container.textContent).not.toMatch(/\(version/)
     expect(screen.getByRole('button', { name: 'Read them' })).toBeTruthy()
@@ -224,7 +231,7 @@ describe('before access is approved', () => {
    */
   it('pre-fills "What do you want to build with it?" from a choice made on Connections', async () => {
     open({ id: 'u-g', role: 'ADMIN', organizationName: 'Baridi Appliances' }, '/settings/tools?want=handbook')
-    await screen.findByText('Put check-ins inside your own product')
+    await unfold('Put check-ins inside your own product')
     expect(screen.getByText('You chose “Your handbook” on Connections. Edit the message below if you want to say it differently.')).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'What do you want to build with it?' })).toHaveValue(
       'I want our handbook connected, so people can ask it questions in plain words.',

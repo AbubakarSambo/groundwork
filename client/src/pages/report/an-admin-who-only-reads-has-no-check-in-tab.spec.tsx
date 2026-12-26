@@ -21,7 +21,7 @@ describe('the check-in header for someone who only reads', () => {
     header(false, false)
     const tabs = screen.getAllByRole('tab').map((a) => a.textContent)
     /* "Context" renamed to "References and resources" so the tab's name says what it now holds. */
-    expect(tabs).toEqual(expect.arrayContaining(['Board', 'References and resources', 'People and setup']))
+    expect(tabs).toEqual(expect.arrayContaining(['Board', 'Files', 'People']))
     expect(tabs).not.toContain('Check-in')
     expect(tabs).not.toContain('My work')
     expect(screen.queryByText('Your check-in')).toBeNull()

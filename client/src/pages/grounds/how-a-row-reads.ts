@@ -234,7 +234,7 @@ export function howARowReads(g: ListRow, me: string | null | undefined, now: Dat
   else if (round > 0 && isEvaluationScenario(g.scenario) && ofPeople === 2 && answered === 2) stands = 'Both accounts in'
   /* The one count's own sentence, as the server serves it to a reader shown the others: "2 of 4 have checked in; Peter and Mary haven't joined yet." */
   else if (round > 0 && said && !said.everyoneIn) stands = said.says
-  else if (next) stands = `Next: ${whenItWas(next, 'dayAndMonthLong')}`
+  else if (next) stands = `The next one is on ${whenItWas(next, 'dayAndMonthLong')}.`
   else if (planned) stands = `${done} of ${planned} check-ins done`
   else stands = done === 1 ? '1 check-in done' : `${done} check-ins done`
 

@@ -94,7 +94,7 @@ function theControls() {
     name: change('Name'),
     howOften: change('How often'),
     targets: change('Targets'),
-    confirming: change('Confirming each other’s work'),
+    confirming: change('Do people work together?'),
     simplerWords: change('Simpler words'),
     blocked: change('When someone is blocked'),
   }

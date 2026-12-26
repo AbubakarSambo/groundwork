@@ -188,7 +188,7 @@ function ForALead({ page }: { page: SuitesForALead }) {
                 <span className="dp-row-title">{s.name}</span>
                 <SuiteLine s={s} />
               </div>
-              {BOARDS[s.key] && <span className="dp-row-acts"><Link className="gwui-plain-link" to={BOARDS[s.key].to}>Open its board</Link></span>}
+              {BOARDS[s.key] && <span className="dp-row-acts"><Link className="gwui-plain-link" to={BOARDS[s.key].to}>Open</Link></span>}
             </li>
           ))}
         </ul>
@@ -198,7 +198,7 @@ function ForALead({ page }: { page: SuitesForALead }) {
             <Panel as="section" key={s.key} aria-label={s.name}>
               <h3 className="t-h3">{s.name}</h3>
               <SuiteLine s={s} />
-              {BOARDS[s.key] && <Link className="gwui-plain-link" to={BOARDS[s.key].to}>Open its board</Link>}
+              {BOARDS[s.key] && <Link className="gwui-plain-link" to={BOARDS[s.key].to}>Open</Link>}
             </Panel>
           ))}
         </div>
@@ -390,8 +390,8 @@ function ASuite({ s, people, forYou }: { s: AdminSuite; people: SuitesForAnAdmin
           <span className="dp-row-title">{s.name}</span>
           <SuiteLine s={s} />
           <div className="dp-links">
-            {s.on && BOARDS[s.key] && <Link className="gwui-plain-link" to={forYou && s.key === 'spend' ? '/suite/spend/finance' : BOARDS[s.key].to}>{forYou && s.key === 'spend' ? 'Open the requests for finance' : 'Open its board'}</Link>}
-            {s.on && s.questions.length > 0 && !asking && <button type="button" className="gwui-plain-link" onClick={openSettings}>See or change its settings</button>}
+            {s.on && BOARDS[s.key] && <Link className="gwui-plain-link" to={forYou && s.key === 'spend' ? '/suite/spend/finance' : BOARDS[s.key].to}>{forYou && s.key === 'spend' ? 'Open the requests for finance' : 'Open'}</Link>}
+            {s.on && s.questions.length > 0 && !asking && <button type="button" className="gwui-plain-link" onClick={openSettings}>Settings</button>}
           </div>
         </div>
         <span className="dp-row-acts"><Toggle on={s.on} onChange={pressed} label={s.name} disabled={flip.isPending || asking} /></span>
@@ -414,9 +414,9 @@ function ASuite({ s, people, forYou }: { s: AdminSuite; people: SuitesForAnAdmin
         <div>
           <h3 className="t-h3">{s.name}</h3>
           <SuiteLine s={s} />
-          {s.on && BOARDS[s.key] && <Link className="gwui-plain-link" to={forYou && s.key === 'spend' ? '/suite/spend/finance' : BOARDS[s.key].to}>{forYou && s.key === 'spend' ? 'Open the requests for finance' : 'Open its board'}</Link>}
+          {s.on && BOARDS[s.key] && <Link className="gwui-plain-link" to={forYou && s.key === 'spend' ? '/suite/spend/finance' : BOARDS[s.key].to}>{forYou && s.key === 'spend' ? 'Open the requests for finance' : 'Open'}</Link>}
           {s.on && s.questions.length > 0 && !asking && (
-            <Button kind="quiet" size="small" onClick={openSettings}>See or change its settings</Button>
+            <Button kind="quiet" size="small" onClick={openSettings}>Settings</Button>
           )}
           {s.on && s.key === 'spend' && !asking && <TheSpendingRoute />}
           {s.on && CHECKED.includes(s.key) && <WhatIsMissing suite={s.key} />}

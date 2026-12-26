@@ -1,3 +1,4 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { reportsApi } from '@/api/reports'
 import { toast } from 'sonner'
@@ -109,9 +110,10 @@ export function SendTheReportToEveryone({ groundId, participants, answered }: {
           {reachable.length ? `${reachable.length === 1 ? 'One person who answered gets' : `${reachable.length} people who answered get`} a link to this check-in's report, once.` : ''}{declined.length ? ` ${declined.length} ${declined.length === 1 ? 'person' : 'people'} said no thanks.` : ''}
           {everybodyAlreadyTold && ' Everybody who asked for it already has it.'}
         </p>
-        {!nothingLeftToSend && (
-          <Button kind="secondary" size="small" onClick={() => send.mutate()} disabled={send.isPending}>
-            {send.isPending ? 'Sending…' : `Send ${how === 'ANONYMOUS' ? 'anonymised ' : ''}to ${reachable.length}`}
+        {send.isPending && <SharingNow />}
+        {!nothingLeftToSend && !send.isPending && (
+          <Button kind="secondary" size="small" onClick={() => send.mutate()}>
+            {`Send ${how === 'ANONYMOUS' ? 'anonymised ' : ''}to ${reachable.length}`}
           </Button>
         )}
       </div>
@@ -139,7 +141,7 @@ export function SendTheReportToEveryone({ groundId, participants, answered }: {
       )}
       {!dp && reachable.length > 0 && (
         <fieldset style={{ border: 0, padding: 0, margin: '12px 0 0' }}>
-          <legend style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', padding: 0 }}>What they receive</legend>
+          <legend style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', padding: 0 }}>What they receive</legend>
           {([
             { v: 'NAMED' as const, title: 'Named', says: 'People see who said what, by name and organisation, the same way you do.' },
             { v: 'ANONYMOUS' as const, title: 'Anonymised', says: 'Names and organisations are taken out of their copy, including inside quotes. It cannot take out somebody describing themselves. Yours stays named.' },
@@ -148,7 +150,7 @@ export function SendTheReportToEveryone({ groundId, participants, answered }: {
               <input id={`share-${o.v}`} type="radio" name="how-it-is-shared" value={o.v} checked={how === o.v}
                 onChange={() => setHow(o.v)} style={{ marginTop: 3 }} />
               <span>
-                <span style={{ fontSize: 13, fontWeight: 700, display: 'block' }}>{o.title}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, display: 'block' }}>{o.title}</span>
                 <span style={{ fontSize: 12, color: 'var(--gw-sub)', lineHeight: 1.5 }}>{o.says}</span>
               </span>
             </label>

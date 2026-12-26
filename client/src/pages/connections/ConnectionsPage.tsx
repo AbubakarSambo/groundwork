@@ -1,9 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { integrationsApi, type Credential } from '@/api/integrations'
-import { billingApi, isWhatsAppBillingAdmin } from '@/api/billing'
 import { useAuthStore } from '@/stores/auth'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { possessiveOf } from '@/lib/a-possessive'
@@ -339,39 +337,6 @@ export function ConnectionsPage() {
 
 function WhatsAppSection({ orgName, glance }: { orgName: string; glance: { people: number; checkInsThisMonth: number; failedThisWeek: number } | null }) {
   const qc = useQueryClient()
-  /*
-   * B-219 (REVIEW 4): THE ORGANISATION'S OWN ADD-ON, NOT WHETHER WHATSAPP IS ON FOR GROUNDWORK AS
-   * A WHOLE. `useWhatsAppIsOn` reads `GET /auth/whatsapp`, the platform switch every screen checks
-   * before mentioning WhatsApp at all (it stays in `showWhatsApp`, above, for exactly that) - it is
-   * not whether THIS organisation has paid for the add-on. Mira, at Riverbank (the add-on off),
-   * read no way to turn it on, because the platform switch was on and this sentence asked that one
-   * instead. Plan and billing's own switch reads the organisation's add-on from `GET
-   * /billing/whatsapp` (`billingApi.getWhatsApp`, `.on`) - the same call and the same field Plan
-   * and billing itself draws its switch from - so this reads that instead.
-   *
-   * `billingWhatsApp.on` CAN BE MISSING, NOT JUST FALSE. The minimal shape an ordinary admin reads
-   * while `release.planAndBillingNewParts` is off (`whatsapp-add-on.service.ts`,
-   * `whatTheyRead`) sends only `{ sending, says }` - no `on` field at all, checked live against this
-   * bed, signed in as Mira and as Grace (whose organisation's add-on actually IS on): both got back
-   * `on: undefined`.
-   *
-   * B-219 (REVIEW 5): `on: undefined` IS NOT THE ONLY THING THE MINIMAL SHAPE SAYS. It never sends
-   * `on` by design (`whatTheyRead` above, the branch an ordinary admin reads), so waiting for
-   * `on === false` meant this never fired for Mira at all: she is on the platform switch (this
-   * section only renders while `showWhatsApp` is true), and `sending: false` is exactly the minimal
-   * shape's own way of saying her organisation cannot send - checked live against the bed, Mira
-   * reads `sending: false` where Grace (whose add-on is genuinely on) reads `sending: true`. So
-   * "the platform switch is on and the server answers `sending: false`" is now also read as off,
-   * alongside the admin shape's own explicit `on === false`, and Grace's `sending: true` still
-   * shows nothing here, exactly as before.
-   */
-  const billingWhatsApp = useQuery({ queryKey: ['billing-whatsapp'], queryFn: billingApi.getWhatsApp })
-  /* ONE FACT WITH PLAN AND BILLING (local test of staging, 15 October): in the free month the add-on switch is off and WhatsApp
-     is on, and this said "has not turned on WhatsApp" beside Plan and billing's "WhatsApp is on for your organisation during its
-     free month". The admin's read now carries the fact that sentence says, and this reads it. */
-  const orgWhatsAppAddOnOff = isWhatsAppBillingAdmin(billingWhatsApp.data) && typeof billingWhatsApp.data.onForTheOrganisation === 'boolean'
-    ? !billingWhatsApp.data.onForTheOrganisation
-    : billingWhatsApp.data?.on === false || billingWhatsApp.data?.sending === false
   const whatsapp = useQuery({ queryKey: ['integrations', 'whatsapp'], queryFn: integrationsApi.whatsapp })
   const connection = whatsapp.data?.connection ?? null
   const [testing, setTesting] = useState(false)
@@ -389,7 +354,7 @@ function WhatsAppSection({ orgName, glance }: { orgName: string; glance: { peopl
   })
 
   const whose = orgName ? `${possessiveOf(orgName)} WhatsApp Business number` : 'your WhatsApp Business number'
-  /* Switched on but not finished (Drop Access, 21 October): the server says Groundwork's own number is in use, and this says so. */
+  /* Switched on but not finished (Baridi Appliances, 21 October): the server says Groundwork's own number is in use, and this says so. */
   const notInUse = !!connection?.enabled && connection.inUse === false && !!connection.notInUseSays
   return (
     <Section heading="WhatsApp" action={connection ? <Tag tone={notInUse ? 'attention' : connection.enabled ? 'proven' : 'plain'}>{notInUse ? 'Not finished' : connection.enabled ? 'Connected' : 'Switched off'}</Tag> : undefined}>
@@ -441,48 +406,7 @@ function WhatsAppSection({ orgName, glance }: { orgName: string; glance: { peopl
           </Stack>
         ) : (
           <Stack gap={12}>
-            {/*
-             * GROUNDWORK'S OWN NUMBER IS THE DEFAULT (decision 112). While an organisation has not
-             * connected a number of its own, this is what is true for it: people already check in
-             * by replying to Groundwork's own number, and an admin turns WhatsApp on for the
-             * organisation in Plan and billing - never a push towards setting up its own number.
-             *
-             * B-219: THAT SECOND SENTENCE WAS SAID WHETHER WHATSAPP WAS ON OR OFF, and (review 4)
-             * by the wrong fact once it was gated at all - see `orgWhatsAppAddOnOff`'s own note,
-             * above, for which switch this reads now and why "unknown" is treated as "on", not
-             * "off". Said only while the organisation's own add-on is confirmed off, and as "you",
-             * since this whole page is already admin-only (`ConnectionsPage`'s own
-             * `if (!isAdmin) return <OnlyAnAdmin />` above). Nothing extra is said while it is on,
-             * or while the server has not said either way; the first sentence already describes it
-             * working.
-             *
-             * B-219 (REVIEW 5): AND THE FIRST SENTENCE ITSELF WAS UNTRUE ONCE THE ADD-ON WAS
-             * CONFIRMED OFF. Mira, at Riverbank, read "Your people check in by replying to
-             * Groundwork's WhatsApp number" - nobody's replies go anywhere, her organisation has
-             * not turned WhatsApp on. While the add-on is off, this shows a sentence about it
-             * instead, with the link to go turn it on right after it.
-             *
-             * B-219 (REVIEW 6): THE FIRST SENTENCE SPOKE TO HER AS A MEMBER, AND THE SECOND LINKED
-             * TO A PART OF PLAN AND BILLING THAT ISN'T THERE AT RELEASE. `whatsAppOffSays` is the
-             * server's own sentence for the Settings page (SettingsPage.tsx), where a lead or member
-             * reads it about themselves ("does not send you reminders"); on this page the reader is
-             * always an admin (`ConnectionsPage`'s own `if (!isAdmin) return <OnlyAnAdmin />` above),
-             * so it is said as hers to fix, not as something that happens to her. And "You can turn
-             * it on in Plan and billing" is only true once Plan and billing actually draws its own
-             * WhatsApp part - gated there by the very same `isWhatsAppBillingAdmin(billingWhatsApp)`
-             * read below, which is false while the release has not turned that part on. For Mira
-             * and Esther, both WhatsApp off, that part was hidden and this link went nowhere.
-             */}
-            {orgWhatsAppAddOnOff ? (
-              <>
-                <p className="gwui-panel-text-muted">Your organisation has not turned on WhatsApp, so Groundwork does not send your people reminders or summaries on WhatsApp.</p>
-                {isWhatsAppBillingAdmin(billingWhatsApp.data) && (
-                  <p className="gwui-panel-text-muted">You can turn it on in <Link className="gwui-plain-link" to="/billing#billing-whatsapp">Plan and billing</Link>.</p>
-                )}
-              </>
-            ) : (
-              <p className="gwui-panel-text-muted">Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.</p>
-            )}
+            <p className="gwui-panel-text-muted">Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.</p>
           </Stack>
         )}
       </Panel>
@@ -494,9 +418,9 @@ function WhatsAppSection({ orgName, glance }: { orgName: string; glance: { peopl
        * inside it.
        */}
       {!connection && (
-        <Folded summary="Use your organisation’s own WhatsApp number" note={<Tag tone="plain">Not set up</Tag>}>
+        <Folded summary="Use your own WhatsApp number" note={<Tag tone="plain">Optional</Tag>}>
           <Stack gap={12}>
-            <p className="gwui-panel-text-muted">Most organisations never need this. Groundwork’s own number already works for everyone.</p>
+            <p className="gwui-panel-text-muted">You don’t need this. WhatsApp already works for everyone, on our number.</p>
             <Button kind="secondary" size="small" to="/settings/whatsapp">Set it up</Button>
           </Stack>
         </Folded>

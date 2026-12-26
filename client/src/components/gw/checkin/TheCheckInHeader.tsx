@@ -22,8 +22,14 @@ export function TheCheckInHeader({
   endLabel = 'Pause',
   onBack,
   backTitle,
+  hear,
+  steps,
 }: {
   title: string
+  /** Reads the last question out, where the device has a voice of its own. */
+  /** How far you are, as a thin line under the bar. */
+  steps?: React.ReactNode
+  hear?: { reading: boolean; press: () => void }
   underTitle?: string | null
   onEnd?: () => void
   /** "Pause" once something has been answered, "Skip this one" before. */
@@ -40,7 +46,13 @@ export function TheCheckInHeader({
           <h1 className="ds-text-card">{title}</h1>
           {underTitle && <p className="ds-text-meta">{underTitle}</p>}
         </div>
+        {hear && (
+          <button type="button" onClick={hear.press} aria-label={hear.reading ? 'Stop reading' : 'Hear it read out'} aria-pressed={hear.reading} className="ds-btn ds-btn-link nl-hear">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></svg>
+          </button>
+        )}
         {onEnd && <button type="button" onClick={onEnd} className="ds-btn ds-btn-link">{endLabel}</button>}
+        {steps}
       </div>
     )
   }

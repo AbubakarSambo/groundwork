@@ -139,7 +139,7 @@ describe('an at-a-glance tile reads as full sentences, not stacked pieces', () =
 
   it('How much was said, nothing on record yet', () => {
     expect(tileSentence({ label: 'How much was said', value: 'Nothing on record yet', sub: 'no answers to read' }))
-      .toBe('There is nothing on record yet, so there is nothing to check against a document.')
+      .toBe('There’s nothing here yet, so there’s nothing to check.')
   })
 })
 

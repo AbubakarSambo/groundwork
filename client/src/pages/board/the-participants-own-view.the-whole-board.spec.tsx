@@ -1,4 +1,4 @@
-/* THE WHOLE BOARD, AS IT WAS (screen match, 16 October): this file's assertions as they stood before the board was drawn as pictured, now read on "See every other part of this board" (?whole=1), so nothing the picture leaves out is lost. */
+/* THE WHOLE BOARD, AS IT WAS (screen match, 16 October): this file's assertions as they stood before the board was drawn as pictured, now read on "Show the whole board" (?whole=1), so nothing the picture leaves out is lost. */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -207,7 +207,7 @@ describe('the participant’s own view, first (board-as-participant.txt)', () =>
     }))
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     expect(screen.getByText('Your deals, day by day')).toBeTruthy()
-    expect(screen.getByText('You have no deals on record yet.')).toBeTruthy()
+    expect(screen.getByText('You have no deals yet.')).toBeTruthy()
   })
 
   it('Wairimu, who runs the check-in, reads her board exactly as before - no personal view, no fold', async () => {

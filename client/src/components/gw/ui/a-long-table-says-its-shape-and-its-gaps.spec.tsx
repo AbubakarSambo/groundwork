@@ -37,7 +37,7 @@ describe('a long table', () => {
     onAScreenThatIs(true)
     render(<Table caption="Each loan" phone="stack" what="loans" columns={columns} rows={rows(200)} summary={theShapeOfTheRecords(rows(200).map((_r, i) => ({ mark: i % 4 === 0 ? 'proven' : 'said', stage: 'late' })), 'loans')} />)
     expect(document.querySelectorAll('tbody tr')).toHaveLength(10)
-    expect(screen.getByText('There are 200 loans on record. 50 have a document behind it. The most common stage is 200 at late.')).toBeTruthy()
+    expect(screen.getByText('There are 200 loans. 50 have a document behind it. The most common stage is 200 at late.')).toBeTruthy()
     expect(screen.getByText('The first 10 of 200 loans are shown.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Show the other 190' }))
     expect(document.querySelectorAll('tbody tr')).toHaveLength(200)

@@ -338,10 +338,10 @@ function centsForEditing(cents: number): string {
 }
 
 /**
- * AN EXTRA SEAT AND WHATSAPP PER PERSON, EDITED BESIDE THE PRICE (fix list item 6: "the plan prices, included seats,
- * extra-seat price and WhatsApp price can be changed without code"). Dollars a month; empty takes it off sale on this plan.
+ * AN EXTRA SEAT, EDITED BESIDE THE PRICE (fix list item 6: "the plan prices, included seats and extra-seat price can be
+ * changed without code"). Dollars a month; empty takes it off sale on this plan.
  */
-function PlanCentsField({ row, field, what }: { row: PricingPlanRow; field: 'extraSeatCents' | 'whatsappPersonCents'; what: string }) {
+function PlanCentsField({ row, field, what }: { row: PricingPlanRow; field: 'extraSeatCents'; what: string }) {
   const qc = useQueryClient()
   const cents = row[field] ?? null
   const [editing, setEditing] = useState(false)
@@ -382,6 +382,52 @@ function PlanCentsField({ row, field, what }: { row: PricingPlanRow; field: 'ext
             >
             Edit
           </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * THE MONTH'S WHATSAPP MESSAGES ON A PLAN (10 December 2026). WhatsApp is part of every plan's price, and this limit is what
+ * keeps its cost in check, so it is edited here beside the price. Empty means no limit.
+ */
+function WhatsAppLimitField({ row }: { row: PricingPlanRow }) {
+  const qc = useQueryClient()
+  const limit = row.whatsappMonthlyLimit ?? null
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(limit === null ? '' : String(limit))
+  const save = useMutation({
+    mutationFn: (next: number | null) => adminApi.setPlanLimits(row.plan, { whatsappMonthlyLimit: next }),
+    onSuccess: rows => {
+      qc.setQueryData(['admin-pricing'], rows)
+      setEditing(false)
+      toast.success(value.trim() === '' ? `${row.label} now has no limit on WhatsApp messages.` : `${row.label} now allows ${Number(value.trim()).toLocaleString('en-US')} WhatsApp messages a month.`)
+    },
+    onError: () => toast.error('The WhatsApp limit did not change. Try again.'),
+  })
+  function submit() {
+    const raw = value.trim()
+    if (raw === '') { save.mutate(null); return }
+    const n = Number(raw)
+    if (!Number.isInteger(n) || n < 0) { toast.error('Enter a whole number of messages, or leave it empty for no limit.'); return }
+    save.mutate(n)
+  }
+  return (
+    <div style={{ fontSize: 11, color: 'var(--gw-sub)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
+      {editing ? (
+        <>
+          <input autoFocus aria-label={`WhatsApp messages a month on ${row.label}`} value={value} placeholder="no limit" onChange={e => setValue(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') setEditing(false) }}
+            style={{ width: 74, padding: '3px 6px', borderRadius: 6, border: '1px solid var(--gw-border)', fontSize: 11, fontFamily: 'inherit' }} />
+          <span>WhatsApp messages a month</span>
+          <button className="btn pri sm" onClick={submit} disabled={save.isPending}>Save</button>
+          <button onClick={() => setEditing(false)} style={{ padding: '3px 8px', borderRadius: 6, background: 'none', color: 'var(--gw-muted)', fontSize: 11, border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+        </>
+      ) : (
+        <>
+          <span>{limit === null ? 'No limit on WhatsApp messages.' : `Up to ${limit.toLocaleString('en-US')} WhatsApp messages a month.`}</span>
+          <button className="btn sec sm" onClick={() => { setValue(limit === null ? '' : String(limit)); setEditing(true) }}>Edit</button>
         </>
       )}
     </div>
@@ -483,7 +529,7 @@ function PricingRow({ row }: { row: PricingPlanRow }) {
           )}
         </div>
         <PlanCentsField row={row} field="extraSeatCents" what="An extra seat" />
-        <PlanCentsField row={row} field="whatsappPersonCents" what="WhatsApp for each person who uses it" />
+        <WhatsAppLimitField row={row} />
       </div>
       {editing && row.amountCents !== null ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -585,7 +631,7 @@ export function FreeTrialRow() {
         <div>
           <div style={{ fontSize: 13, fontWeight: 700 }}>The free trial</div>
           <div style={{ fontSize: 12, color: 'var(--gw-muted)', marginTop: 2, lineHeight: 1.5 }}>
-            Every team gets {length} free, for as many people as they like, with WhatsApp for up to {data.teamsUnder} of them.
+            Every team gets {length} free, for as many people as they like, WhatsApp included.
           </div>
           {err && <div role="alert" style={{ fontSize: 12, color: 'var(--gw-red-t)', marginTop: 4 }}>{err}</div>}
         </div>
@@ -1343,7 +1389,7 @@ export function EverySwitchOf({ org }: { org: Pick<OrgListItem, 'id' | 'name'> }
   )
 }
 
-function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
+export function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const filtered = orgs.filter(o =>
@@ -1372,8 +1418,8 @@ function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
                 {org.isInternal && <span style={{ fontSize: 10, fontWeight: 700, marginLeft: 6, padding: '1px 6px', borderRadius: 20, background: 'var(--gw-bg)', color: 'var(--gw-muted)', border: '1px solid var(--gw-border)' }}>ours - not counted</span>}
               </button>
               <div style={{ fontSize: 11, color: 'var(--gw-muted)' }}>
-                {org.groundCount} check-in{org.groundCount !== 1 ? 's' : ''} · {org.userCount} user{org.userCount !== 1 ? 's' : ''}
-                {org.lastActivity ? ` · last active ${timeAgo(org.lastActivity)}` : ' · no activity yet'}
+                {`It has ${org.groundCount} check-in${org.groundCount !== 1 ? 's' : ''} and ${org.userCount} ${org.userCount !== 1 ? 'people' : 'person'}. `}
+                {org.lastActivity ? `It was last active ${timeAgo(org.lastActivity)}.` : 'Nothing has happened in it yet.'}
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>

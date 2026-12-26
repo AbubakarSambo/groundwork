@@ -79,13 +79,13 @@ describe('a lead who presses "Start it" on Today is started, and one who only ar
 
   it('opens nothing when she arrives with no check-in named (she checks in when she chooses)', async () => {
     renderAt('/grounds/g1?tab=chat')
-    await screen.findByRole('tab', { name: 'People and setup' })
+    await screen.findByRole('tab', { name: 'People' })
     expect(openSpy).not.toHaveBeenCalled()
   })
 
   it('opens nothing over a finished check-in she is reading', async () => {
     renderAt('/grounds/g1?tab=chat&c=c1')
-    await screen.findByRole('tab', { name: 'People and setup' })
+    await screen.findByRole('tab', { name: 'People' })
     expect(openSpy).not.toHaveBeenCalled()
   })
 })

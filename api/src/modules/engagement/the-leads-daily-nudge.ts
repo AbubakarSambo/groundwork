@@ -13,8 +13,8 @@ import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT, A_GROUND_IS_HELD } from '../grounds/a-ground-that-has-ended';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
-import { A_TEMPLATE_BODY_LIMIT, TEMPLATES, oneLine, NOT_TODAY, THEY_SAID_NOT_NOW, NOT_TURNED_ON_QUIETLY } from '../whatsapp/a-message-outside-the-window';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { A_TEMPLATE_BODY_LIMIT, TEMPLATES, oneLine, NOT_TODAY, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { ITS_OWN_WORDS_AT_MOST } from '../whatsapp/the-first-message-to-a-number';
 import { whatWaitsForYouToDecide, type TheBoards } from '../suites/what-waits-for-you-to-decide';
 import type { AWaitingRequest, AWaitingDecision } from '../suites/a-request-in-words';
@@ -803,7 +803,7 @@ export function theBoardTheMessageIsAbout(base: string, grounds: { id: string }[
  * October). It used to be the other way round, a short list of reasons that sent the email, so a refusal by Meta sent
  * nothing at all. Still one routine message a day: a WhatsApp that did not go is not one.
  */
-const THE_DAYS_OWN_LIMITS: ReadonlySet<string> = new Set([NOT_TODAY, THEY_SAID_NOT_NOW, NOT_TURNED_ON_QUIETLY, THEY_HAD_ONE_TODAY]);
+const THE_DAYS_OWN_LIMITS: ReadonlySet<string> = new Set([NOT_TODAY, THEY_SAID_NOT_NOW, THEY_HAD_ONE_TODAY]);
 
 /**
  * THE MORNING SWEEP. One message a lead, by the channel decision 120 names. Returns how many were tried (sent, held for the morning or refused by a rule).
@@ -813,7 +813,7 @@ export async function sendTheLeadsDailyNudges(deps: TheNudgeDoors, now: Date = n
   const { prisma } = deps;
   const release = await theEngagementMoment(prisma, now).catch(() => null);
   const leads = await theLeadsAndTheirCheckIns(prisma);
-  const turnedOn = await organisationsThatTurnedWhatsAppOn(prisma, deps.whatsapp as any, leads.map((l) => l.organizationId));
+  const turnedOn = await organisationsWhereWhatsAppIsOn(deps.whatsapp as any, leads.map((l) => l.organizationId));
   const base = (deps.frontendUrl || '').replace(/\/$/, '');
   const link = `${base}/today`;
   let tried = 0;
@@ -977,7 +977,7 @@ export async function sendTheDirectMorningTo(
   const entry = await theirRosterEntry(prisma, lead.organizationId, lead.userId, { phone: true }).catch(() => null);
   const phone: string | null = entry?.phone ?? user.phoneNumber ?? null;
   const stopped = phone && deps.whatsapp.hasSaidStop ? await deps.whatsapp.hasSaidStop(phone).catch(() => false) : false;
-  const turnedOn = await organisationsThatTurnedWhatsAppOn(prisma, deps.whatsapp as any, [lead.organizationId]).catch(() => new Set<string>());
+  const turnedOn = await organisationsWhereWhatsAppIsOn(deps.whatsapp as any, [lead.organizationId]).catch(() => new Set<string>());
   const forAPhone = mornings.filter((m) => !m.keptInTheApp);
   if (phone && !stopped && turnedOn.has(lead.organizationId) && forAPhone.length) {
     const fixed = body.replace(/\{\{\d+\}\}/g, '').length + oneLine(first).length + oneLine(link).length;

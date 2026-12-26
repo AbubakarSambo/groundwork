@@ -19,7 +19,7 @@ describe('the MarketView, where next example board', () => {
     expect([...container.querySelectorAll('h1, h2')].map((h) => h.textContent)).toEqual([
       'MarketView, where next', 'In short', 'By who they are', 'Where next, ranked', 'Where they disagree', 'What this can’t tell you', 'Where this is heading',
     ])
-    expect(screen.getByRole('tab', { name: 'References and resources' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy()
     expect(screen.queryByText('Context')).toBeNull()
     noFolds(container)
   })

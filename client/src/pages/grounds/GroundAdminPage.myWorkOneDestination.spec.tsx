@@ -66,9 +66,9 @@ beforeEach(() => {
 })
 
 describe('"My work" lands in the same place, whichever tab row sent it there', () => {
-  /* Her own B7 page says "Your work"; the roster's "People" heading is not on it. */
+  /* Her own page is headed "My work", as its tab is; the roster's "People" heading is not on it. */
   const onHerMyWork = async () => {
-    expect(await screen.findByRole('heading', { name: 'Your work' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
     expect(groundsApi.myWork).toHaveBeenCalledWith('g1', null)
   }
 

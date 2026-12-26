@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { financeApi, type ATotal, type FinanceRequest, type FinanceView, type TheMonthsTotals } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
-import { Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, FieldLabel, TextField, Select, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, FieldLabel, TextField, Select, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import { maySeeSuites, SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
 import { midSentence } from '@/lib/a-colleague'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
@@ -138,9 +138,9 @@ export function FinancePage() {
             {(data.toPay ?? []).length === 0
               ? <Empty>Nothing is waiting to be paid.</Empty>
               : (
-                <RowList label="Waiting to be paid">
+                <OpenRows label="Waiting to be paid">
                   {(data.toPay ?? []).map(r => <ARequest key={r.id} r={r} view={data} />)}
-                </RowList>
+                </OpenRows>
               )}
             {(data.toPay ?? []).length > 0 && <p className="gwui-panel-text-muted">The file only holds the requests that are waiting to be paid.</p>}
           </Section>
@@ -149,16 +149,9 @@ export function FinancePage() {
             {(data.paid ?? []).length === 0
               ? <Empty>Nothing has been paid in the last 60 days.</Empty>
               : (
-                <RowList label="Paid in the last 60 days">
-                  {(data.paid ?? []).map(r => (
-                    <Row key={r.id} columns="minmax(0, 1fr)">
-                      <div>
-                        <b>{title(r, data.currency)}</b>
-                        <Said r={r} />
-                      </div>
-                    </Row>
-                  ))}
-                </RowList>
+                <OpenRows label="Paid in the last 60 days">
+                  {(data.paid ?? []).map(r => <OpenRow key={r.id} name={r.name} round sub={r.what} side={withCurrency(data.currency, r.amount)}><Said r={r} /></OpenRow>)}
+                </OpenRows>
               )}
           </Section>
         </>
@@ -219,18 +212,19 @@ function ARequest({ r, view }: { r: FinanceRequest; view: FinanceView }) {
   const listId = `finance-lines-${r.id}`
 
   return (
-    <Row columns="minmax(0, 1fr)">
-      <div>
-        <b>{title(r, view.currency)}</b>
-        <Said r={r} />
-
-        <div className="gwui-edge-acts">
+    <OpenRow name={r.name} round show={!!problem} sub={r.what} side={withCurrency(view.currency, r.amount)} late={missing.length > 0}
+      act={!r.checked || missing.length > 0 ? (
+        <>
           {!r.checked && <Button kind="secondary" size="small" onClick={() => check.mutate()} disabled={busy} aria-label={`Check ${r.name}’s request`}>Check it</Button>}
           {missing.map(e => (
-            <Button key={e} kind="secondary" size="small" onClick={() => evidence.mutate(e)} disabled={busy}
-              aria-label={`Finance has ${EVIDENCE[e] ?? e} for ${r.name}’s request`}>{`Finance has the ${e}`}</Button>
+            <Button key={e} kind="quiet" size="small" onClick={() => evidence.mutate(e)} disabled={busy} aria-label={`Finance has ${EVIDENCE[e] ?? e} for ${r.name}’s request`}>{`I have ${String(EVIDENCE[e] ?? e).replace(/^[A-Z]/, (c) => c.toLowerCase())}`}</Button>
           ))}
-        </div>
+        </>
+      ) : undefined}>
+      <div>
+        <p className="gwui-panel-text">{title(r, view.currency)}</p>
+        <Said r={r} />
+
 
         <form className="gwui-suite-ask" onSubmit={e => { e.preventDefault(); if (code.trim()) saveCode.mutate() }}>
           <div className="gwui-suite-q">
@@ -252,6 +246,6 @@ function ARequest({ r, view }: { r: FinanceRequest; view: FinanceView }) {
         )}
         {problem && <Note tone="error">{problem}</Note>}
       </div>
-    </Row>
+    </OpenRow>
   )
 }

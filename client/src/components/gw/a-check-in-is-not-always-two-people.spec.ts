@@ -85,6 +85,6 @@ describe('nothing that describes the mechanism assumes two parties', () => {
     const page = strip(readFileSync(join(__dirname, '../../pages/enter/EntryChatPage.tsx'), 'utf8'))
     /* Changed 27 November 2026 (Halden quarter test, R70): the setup card says what is true for every kind of check-in. */
     expect(page).not.toMatch(/everyone gets the shared report/)
-    expect(page).toMatch(/comes to you first/)
+    expect(page).toMatch(/see (it|their answers) first/)
   })
 })

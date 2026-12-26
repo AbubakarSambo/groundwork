@@ -3,7 +3,7 @@ import { theRisksAsThisReaderReadsThem, type ARiskForAReader } from '../board/th
 import { aRiskToldKey } from './the-direct-morning';
 import { hasBeenToldOnce, nowToldOnce, whenItWasTold } from './a-message-sent-once';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
@@ -75,7 +75,7 @@ export async function sendTheSameDay(doors: TheSameDayDoors, a: {
   oneMessageKey?: string;
 }): Promise<HowItWent> {
   const stopped = a.phone && doors.whatsapp.hasSaidStop ? await doors.whatsapp.hasSaidStop(a.phone).catch(() => false) : false;
-  const turnedOn = await organisationsThatTurnedWhatsAppOn(doors.prisma, doors.whatsapp as any, [a.organizationId]).catch(() => new Set<string>());
+  const turnedOn = await organisationsWhereWhatsAppIsOn(doors.whatsapp as any, [a.organizationId]).catch(() => new Set<string>());
   let heldOnThePhone = false;
   if (a.phone && !stopped && turnedOn.has(a.organizationId) && a.mayGoToAPhone) {
     const result: any = await doors.whatsapp.sendFor(a.organizationId, a.phone, a.text, { kind: a.kind, ...(a.oneMessageKey ? { oneMessageKey: a.oneMessageKey } : {}) }).catch((e: any) => ({ sent: false, error: String(e?.message ?? e) }));

@@ -3,12 +3,12 @@ import type { BoardPresent } from '@/api/board'
 
 /* The picture's short name for each ending the engine offers (board-as-lead.txt, kwame-board.txt), in the picture's order. */
 export const OUTCOME_WORDS: Record<string, string> = {
-  ALIGNED: 'On course',
-  REACH_WITH_A_CHANGE: 'Reach it with a change',
+  ALIGNED: 'Carry on as you are',
+  REACH_WITH_A_CHANGE: 'Keep the target, but change something',
   GAPS_IDENTIFIED: 'Change the target',
-  KEEP: 'Keep on',
-  EXTEND: 'Extend settling-in',
-  RESTRUCTURE: 'Change the role',
+  KEEP: 'Keep them in the role',
+  EXTEND: 'Give them more time to settle in',
+  RESTRUCTURE: 'Change their role',
   EXIT: 'Part ways',
 }
 export const OUTCOME_ORDER = ['ALIGNED', 'REACH_WITH_A_CHANGE', 'GAPS_IDENTIFIED', 'KEEP', 'EXTEND', 'RESTRUCTURE', 'EXIT']
@@ -37,30 +37,30 @@ export function WhereThisIsHeadingBody({ d, onRecordTheDecision, readOnly = fals
   return (
     <Section heading={d.heading ?? 'Where this is heading'} note={about}>
       <div className="ds-grid ds-grid-2">
-        <Panel as="section" heading="The possible outcomes">
+        <Panel as="section" heading="Your choices">
           {outcomes.length ? (
-            <EdgeList label="The possible outcomes">
+            <EdgeList label="Your choices">
               {outcomes.map((o) => <EdgeRow key={o.value} title={OUTCOME_WORDS[o.value] ?? o.says} detail={o.more ?? undefined} />)}
             </EdgeList>
           ) : d.outcomesSays && <p className="ds-text-secondary">{d.outcomesSays}</p>}
           {!signals.length && d.signalsSays && <p className="ds-text-secondary">{d.signalsSays}</p>}
         </Panel>
         {signals.length > 0 && (
-          <Panel as="section" heading="The signals behind them">
-            <EdgeList label="The signals behind them">
+          <Panel as="section" heading="Why">
+            <EdgeList label="Why">
               {signals.map((s, i) => <EdgeRow key={i} kind={(s as { mark?: string }).mark === 'proven' ? 'ready' : 'look'} reason={null} title={s.says} detail={s.from ?? undefined} />)}
             </EdgeList>
           </Panel>
         )}
         {settle.length > 0 && (
-          <Panel as="section" heading="What would settle it">
+          <Panel as="section" heading="What you still need to find out">
             {settle.map((w) => <p key={w} className="ds-text-body">{w}</p>)}
           </Panel>
         )}
         <Panel as="section" heading={d.whoDecides}>
-          <p className="ds-text-secondary">Groundwork lays out the outcomes and the proof. It doesn’t choose.</p>
+          <p className="ds-text-secondary">I show you the facts. The choice is yours.</p>
           {d.decided ? <p className="ds-text-body">{d.decided}</p> : !readOnly && onRecordTheDecision && (
-            <Button kind="secondary" onClick={onRecordTheDecision}>{d.recordTheDecision ?? 'Record the decision'}</Button>
+            <Button kind="secondary" onClick={onRecordTheDecision}>{d.recordTheDecision ?? 'Write down your decision'}</Button>
           )}
         </Panel>
       </div>

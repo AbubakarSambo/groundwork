@@ -57,12 +57,12 @@ function Tab0({ onNext, mayStart }: { onNext: () => void; mayStart: boolean }) {
           */}
         {mayStart && (
           <div style={{ background: 'var(--gw-paper-2)', borderRadius: 8, padding: 16 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 6 }}>1. Start a check-in</div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 6 }}>1. Start a check-in</div>
             <div style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '21px' }}>Pick the situation, set how long it runs and how often people check in, then add the people. Takes {SETUP_TAKES}.</div>
           </div>
         )}
         <div style={{ background: 'var(--gw-paper-2)', borderRadius: 8, padding: 16 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 6 }}>{mayStart ? '2. ' : ''}Everyone answers on their own</div>
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 6 }}>{mayStart ? '2. ' : ''}Everyone answers on their own</div>
           {/*
             * WHAT PEOPLE SAY CAN BE SHOWN TO THE OTHERS IN THE CHECK-IN (Hafsah's privacy decision).
             * "Nobody sees anybody else's answers, including you" was not true: the report shows
@@ -71,7 +71,7 @@ function Tab0({ onNext, mayStart }: { onNext: () => void; mayStart: boolean }) {
           <div style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '21px' }}>Each person gets a link and answers Groundwork one to one. What you say may be quoted word for word to the other people in your check-in, in its report.</div>
         </div>
         <div style={{ background: 'var(--gw-paper-2)', borderRadius: 8, padding: 16 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 6 }}>{mayStart ? '3. ' : ''}Read the report together</div>
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 6 }}>{mayStart ? '3. ' : ''}Read the report together</div>
           <div style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '21px' }}>It releases to everyone at once and shows where people agree and where they do not. The gaps are the conversation.</div>
         </div>
       </div>
@@ -112,9 +112,9 @@ function Tab1({ onBack, onNext, mayStart }: { onBack: () => void; onNext: () => 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {steps.map((s, i) => (
           <div key={i} style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-            <div style={{ width: 26, height: 26, background: 'var(--gw-navy)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: 'white', flexShrink: 0 }}>{i + 1}</div>
+            <div style={{ width: 26, height: 26, background: 'var(--gw-navy)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, color: 'white', flexShrink: 0 }}>{i + 1}</div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 3 }}>{s.title}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 3 }}>{s.title}</div>
               <div style={{ fontSize: 12, color: 'var(--gw-sub)', lineHeight: '19px' }}>{s.body}</div>
             </div>
           </div>
@@ -143,8 +143,8 @@ function Tab2({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {USE_CASES.map((c, i) => (
           <div key={i} style={{ background: 'var(--gw-paper-2)', borderRadius: 8, padding: '14px 16px' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: c.accentText, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5 }}>{c.label}</div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 4 }}>{c.title}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: c.accentText, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 5 }}>{c.label}</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 4 }}>{c.title}</div>
             <div style={{ fontSize: 12, color: 'var(--gw-sub)', lineHeight: '19px' }}>{c.body}</div>
           </div>
         ))}
@@ -168,23 +168,23 @@ const REPORT_ITEMS = [
 function Tab3({ onBack, onNext, mayStart, onClose }: { onBack: () => void; onNext: () => void; mayStart: boolean; onClose: () => void }) {
   return (
     <div style={{ padding: 24 }}>
-      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 14 }}>What the report contains</div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 14 }}>What the report contains</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
         {REPORT_ITEMS.map((r, i) => (
           <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
             <div style={{ width: 6, height: 6, borderRadius: '50%', background: i < 4 ? 'var(--gw-navy)' : 'var(--gw-green-b)', flexShrink: 0, marginTop: 5 }} />
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 2 }}>{r.title}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 2 }}>{r.title}</div>
               <div style={{ fontSize: 12, color: 'var(--gw-sub)', lineHeight: '19px' }}>{r.body}</div>
             </div>
           </div>
         ))}
       </div>
       <div style={{ background: 'var(--gw-blue-bg)', border: '1px solid var(--gw-blue-b)', borderRadius: 8, padding: 14, marginBottom: 20 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', marginBottom: 8 }}>Resolution states available</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', marginBottom: 8 }}>Resolution states available</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {RES_PILLS.map((p) => (
-            <span key={p.label} style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 4, background: p.bg, color: p.color }}>{p.label}</span>
+            <span key={p.label} style={{ fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 4, background: p.bg, color: p.color }}>{p.label}</span>
           ))}
         </div>
       </div>
@@ -223,11 +223,11 @@ const TRY_IT = [
   },
   {
     title: 'Do the second check-in today',
-    body: 'On the People and setup tab, set the rhythm to "When the lead checks in". There is no clock on that one, so the next check-in opens the moment you finish yours. The second check-in is where Groundwork starts referring back to what was said the first time.',
+    body: 'On the People tab, set the rhythm to "When the lead checks in". There is no clock on that one, so the next check-in opens the moment you finish yours. The second check-in is where Groundwork starts referring back to what was said the first time.',
   },
   {
     title: 'See how it ends',
-    body: 'Also on People and setup, shorten the timeframe so the run is two or three check-ins. On the last one everybody is asked how it should close. Almost nobody reaches that screen on a trial, and it is the one that shows what you are left holding.',
+    body: 'Also on the People tab, shorten the timeframe so the run is two or three check-ins. On the last one everybody is asked how it should close. Almost nobody reaches that screen on a trial, and it is the one that shows what you are left holding.',
   },
 ]
 
@@ -241,9 +241,9 @@ function Tab4({ onBack, onClose }: { onBack: () => void; onClose: () => void }) 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {TRY_IT.map((s, i) => (
           <div key={i} style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-            <div style={{ width: 26, height: 26, background: 'var(--gw-navy)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: 'white', flexShrink: 0 }}>{i + 1}</div>
+            <div style={{ width: 26, height: 26, background: 'var(--gw-navy)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, color: 'white', flexShrink: 0 }}>{i + 1}</div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 3 }}>{s.title}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 3 }}>{s.title}</div>
               <div style={{ fontSize: 12, color: 'var(--gw-sub)', lineHeight: '19px' }}>{s.body}</div>
             </div>
           </div>
@@ -288,7 +288,7 @@ export function HelpModal() {
               <rect x="2" y="6" width="18" height="3" rx="1.5" fill="white" opacity="0.72" />
               <rect x="0" y="12" width="22" height="3" rx="1.5" fill="white" />
             </svg>
-            <span style={{ fontSize: 13, fontWeight: 700, color: 'white', letterSpacing: '-.01em' }}>Groundwork</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'white', letterSpacing: '-.01em' }}>Groundwork</span>
           </div>
           {/*
             * THE ? BUTTON IS PRESSED BY SOMEBODY WHO IS STUCK, NOT BY SOMEBODY BROWSING.

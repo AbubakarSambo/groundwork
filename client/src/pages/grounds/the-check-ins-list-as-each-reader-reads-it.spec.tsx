@@ -84,7 +84,12 @@ function open(user: any, list: any[]) {
   return render(<QueryClientProvider client={qc}><MemoryRouter><GroundsListPage /></MemoryRouter></QueryClientProvider>)
 }
 
-const rowsOf = (table: HTMLElement) => [...table.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent))
+/* Each check-in is a row now: its name, what it needs from the reader (a green dot, read out as "Your turn", or a word), where it stands, and what it is about. */
+const rowsOf = (list: HTMLElement) => within(list).getAllByRole('listitem').map(row => {
+  const [top, stands, about] = [...row.querySelectorAll('.nl-or-main > p')]
+  const name = top.querySelector('a')!.textContent
+  return [name, top.textContent!.slice(name!.length), stands.textContent, about.textContent]
+})
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW) })
 afterEach(() => { vi.useRealTimers() })
@@ -95,7 +100,7 @@ describe('the check-ins list, as Hafsah reads it (she runs two and is in two)', 
     open(HAFSAH, [SALES, KWAME, LEADERSHIP, STRATEGY, Q2])
     expect(screen.getByRole('heading', { level: 1, name: 'Check-ins' })).toBeTruthy()
     expect(screen.queryByText('Every check-in you run or take part in. Each has its own board.')).toBeNull()
-    await screen.findByRole('table', { name: 'You run' })
+    await screen.findByRole('list', { name: 'You run' })
     /* Rebuilt from the shared parts (group 2): each section heading is now the shared `Section`
        component (`sec-h`), in place of the page's own `gw-ci-section-head`. */
     const sections = [...document.querySelectorAll('.sec-h')].map(h => h.textContent)
@@ -104,31 +109,30 @@ describe('the check-ins list, as Hafsah reads it (she runs two and is in two)', 
 
   it('says each check-in she runs from her side, in sentences, with "you" and never her own name', async () => {
     open(HAFSAH, [SALES, KWAME, LEADERSHIP, STRATEGY, Q2])
-    const table = await screen.findByRole('table', { name: 'You run' })
-    expect([...table.querySelectorAll('th')].map(th => th.textContent)).toEqual(['Check-in', 'What it’s for', 'Needs you', 'Where it stands'])
-    expect(rowsOf(table)).toEqual([
+    const list = await screen.findByRole('list', { name: 'You run' })
+    expect(rowsOf(list)).toEqual([
       /* check-ins.jpg: a daily check-in's team report is there to read and share once anybody is in, so it reads "Today’s report ready", not who it waits on. */
-      ['Sales team, Q36 people. Every weekday, Monday to Friday. Check-in 6 of 12.', 'Set goals and keep the team on track', 'Today’s report ready', '4 of 5 have checked in; Omar hasn’t started yet.The sales deck is holding it up.'],
-      ['Kwame, first 90 daysKwame and you. Every Monday. Check-in 12 of 12, finished.', 'Help a new hire get started', '', 'Decide how it ends'],
+      ['Sales team, Q3', 'Today’s report ready', '4 of 5 have checked in; Omar hasn’t started yet. The sales deck is holding it up.', '6 people. Every weekday, Monday to Friday. Check-in 6 of 12. Set goals and keep the team on track'],
+      ['Kwame, first 90 days', '', 'Decide how it ends', 'Kwame and you. Every Monday. Check-in 12 of 12, finished. Help a new hire get started'],
     ])
-    expect(table.textContent).not.toMatch(/Hafsah|·|Led by|Progress|In the way/)
+    expect(list.textContent).not.toMatch(/Hafsah|·|Led by|Progress|In the way/)
   })
 
   it('says who runs the ones she is in, and what they need from her', async () => {
     open(HAFSAH, [SALES, KWAME, LEADERSHIP, STRATEGY, Q2])
-    const table = await screen.findByRole('table', { name: 'You’re in' })
-    expect(rowsOf(table)).toEqual([
-      ['Leadership, Q3Run by Amani Njoroge. Every Wednesday. Check-in 4 of 12.', 'Set goals and keep the team on track', 'Your turn', 'Nobody has checked in yet; you and Amani haven’t started yet.'],
-      ['Company strategy check-inRun by Amani Njoroge. Once a month. Check-in 2 of 6.', 'Connect goals across the team', '', 'Next: 1 October'],
+    const list = await screen.findByRole('list', { name: 'You’re in' })
+    expect(rowsOf(list)).toEqual([
+      ['Leadership, Q3', 'Your turn', 'Nobody has checked in yet; you and Amani haven’t started yet.', 'Run by Amani Njoroge. Every Wednesday. Check-in 4 of 12. Set goals and keep the team on track'],
+      ['Company strategy check-in', '', 'The next one is on 1 October.', 'Run by Amani Njoroge. Once a month. Check-in 2 of 6. Connect goals across the team'],
     ])
-    expect(screen.getByText('You see these boards as a participant: the team’s picture once it’s shared, and your own part in full.')).toBeTruthy()
+    expect(screen.getByText('You see all of your own work here, and the team’s report once it’s shared.')).toBeTruthy()
   })
 
   it('puts finished ones under Finished, with when they ended and the way back to the board', async () => {
     open(HAFSAH, [SALES, KWAME, LEADERSHIP, STRATEGY, Q2])
-    const table = await screen.findByRole('table', { name: 'Finished' })
-    expect(rowsOf(table)).toEqual([['Sales team, Q2Ended 30 June.', 'Set goals and keep the team on track', '', 'Read the board']])
-    expect(within(table).getByRole('link', { name: 'Read the board' })).toHaveAttribute('href', '/grounds/g-q2/board')
+    const list = await screen.findByRole('list', { name: 'Finished' })
+    expect(rowsOf(list)).toEqual([['Sales team, Q2', '', 'Read the board', 'Ended 30 June. Set goals and keep the team on track']])
+    expect(within(list).getByRole('link', { name: 'Read the board' })).toHaveAttribute('href', '/grounds/g-q2/board')
   })
 
   it('never shows a count before the list has arrived, and nothing in capitals', async () => {
@@ -147,16 +151,16 @@ describe('the check-ins list, as Hafsah reads it (she runs two and is in two)', 
 describe('the check-ins list, as an admin reads it', () => {
   it('shows the organisation’s other check-ins under their own heading, with who runs each', async () => {
     open(ADMIN, [SOMEONE_ELSES])
-    const table = await screen.findByRole('table', { name: 'Other check-ins in Coamana' })
-    expect(rowsOf(table)).toEqual([['Warehouse, Q3Run by Peter Otieno. Every week.', 'Keep a read on live work', '', 'Just started']])
-    expect(screen.queryByRole('table', { name: 'You run' })).toBeNull()
+    const list = await screen.findByRole('list', { name: 'Other check-ins in Coamana' })
+    expect(rowsOf(list)).toEqual([['Warehouse, Q3', '', 'Just started', 'Run by Peter Otieno. Every week. Keep a read on live work']])
+    expect(screen.queryByRole('list', { name: 'You run' })).toBeNull()
     /* U.5 review: and says first that none of these are theirs. */
     expect(screen.getByText('You do not run or take part in a check-in yet. You can start one.')).toBeTruthy()
   })
 
   it('an admin who also runs one is not told they run none', async () => {
     open(ADMIN, [SOMEONE_ELSES, { ...SOMEONE_ELSES, id: 'g-mine', label: 'Mine', initiatorId: 'u-g' }])
-    await screen.findByRole('table', { name: 'You run' })
+    await screen.findByRole('list', { name: 'You run' })
     expect(screen.queryByText(/You do not run any check-ins/)).toBeNull()
   })
 

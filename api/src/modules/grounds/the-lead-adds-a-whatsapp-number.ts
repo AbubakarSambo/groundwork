@@ -4,7 +4,7 @@ import { theCheckInIsOpen } from '../whatsapp/what-goes-to-a-phone';
 import { whereTheyAreOnWhatsApp, WHERE_ON_WHATSAPP_SAYS, type WhereOnWhatsApp } from '../whatsapp/where-they-are-on-whatsapp';
 import { aSignInsNumberChanged, everyRosterEntryTakesTheNumber, theNumberOnRecord, theSignInFor } from '../whatsapp/one-number-for-a-person';
 import { formsOfTheSameNumber, WRITE_THE_FULL_NUMBER } from '../whatsapp/a-number-whatsapp-can-reach';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { FIRST_CONTACT_NOT_APPROVED } from '../whatsapp/the-first-message-to-a-number';
 import { OUTSIDE_THE_WINDOW } from '../whatsapp/a-message-outside-the-window';
 import { onceAcrossCopies } from '../prisma/once-across-copies';
@@ -187,7 +187,7 @@ export async function theOpeningsGoToANumberJustSaved(
   /* Only count what would go, sending and claiming nothing: a dry run. */
   onlyLook = false,
 ): Promise<number> {
-  const on = (await organisationsThatTurnedWhatsAppOn(prisma, whatsapp as any, [input.organizationId])).has(input.organizationId);
+  const on = (await organisationsWhereWhatsAppIsOn(whatsapp as any, [input.organizationId])).has(input.organizationId);
   if (!on) return 0;
   const or = [...(input.userId ? [{ userId: input.userId }] : []), ...((input.participantIds ?? []).length ? [{ id: { in: input.participantIds } }] : [])];
   if (!or.length) return 0;

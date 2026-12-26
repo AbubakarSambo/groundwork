@@ -77,15 +77,16 @@ describe('everybody told they can check in on WhatsApp', () => {
     expect(prisma.settings.get(EVERYONE_TOLD_KEY)).toEqual(expect.objectContaining({ sent: 2 }));
   });
 
-  it('skips anybody who said STOP or "Not now", and anybody whose organisation has WhatsApp off', async () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('skips anybody who said STOP or "Not now", and tells somebody in an organisation that never turned WhatsApp on like everyone', async () => {
     const prisma = aDatabase(
       [aCheckIn('c1', AMINA, KESTREL), aCheckIn('c2', TUNDE, KESTREL), aCheckIn('c3', JOY, QUIET)],
       { 'u-amina': '+254711000001', 'u-tunde': '+2348031234567', 'u-joy': '+254711000003' },
     );
     const { whatsapp, sent } = aSender({ optedOut: { '+254711000001': 'said STOP', '+2348031234567': 'said "Not now" today' } });
     const did = await new EveryoneToldTheyCanCheckIn(prisma, whatsapp).tellEveryoneOnce(NOW);
-    expect(sent).toEqual([]);
-    expect(did?.skipped).toEqual({ 'said STOP': 1, 'said "Not now" today': 1, 'their organisation has WhatsApp off': 1 });
+    expect(sent.length).toBe(1);
+    expect(did?.skipped).toEqual({ 'said STOP': 1, 'said "Not now" today': 1 });
   });
 
   it('counts a message held for quiet hours as going in the morning', async () => {

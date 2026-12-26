@@ -38,17 +38,18 @@ describe('the price of the next seat, before an invitation', () => {
 /* THE COST LINE (Hafsah, 21 November 2026): the server's one line, whatever it says, at every place somebody is added. */
 describe('the cost line, as the server says it', () => {
   it('within the seats', async () => {
-    m.next = { addsASeat: false, says: null, line: 'This is your 16th of 20 seats, so your bill doesn’t change.', needsAYes: false, whatsappLine: null }
+    m.next = { addsASeat: false, says: null, line: 'This is your 16th of 20 seats, so your bill doesn’t change.', needsAYes: false }
     show()
     await waitFor(() => expect(document.body.textContent).toBe('This is your 16th of 20 seats, so your bill doesn’t change.'))
   })
-  it('a new seat, and what WhatsApp would add', async () => {
-    m.next = { addsASeat: true, says: 'This adds a seat: +$5 a month', line: 'This needs a new seat. It adds $5 a month from today.', needsAYes: true, whatsappLine: 'If they check in on WhatsApp this month, it adds $4 to this month’s bill.' }
+  /* WhatsApp is part of every plan's price (Hafsah, 10 December 2026), so the seat line is the only cost said. */
+  it('a new seat, and nothing extra for WhatsApp', async () => {
+    m.next = { addsASeat: true, says: 'This adds a seat: +$10 a month', line: 'This needs a new seat. It adds $10 a month from today.', needsAYes: true }
     show()
-    await waitFor(() => expect(document.body.textContent).toBe('This needs a new seat. It adds $5 a month from today. If they check in on WhatsApp this month, it adds $4 to this month’s bill.'))
+    await waitFor(() => expect(document.body.textContent).toBe('This needs a new seat. It adds $10 a month from today.'))
   })
   it('during the free trial, no price at all', async () => {
-    m.next = { addsASeat: false, says: null, line: 'Nothing is charged during your free trial.', needsAYes: false, whatsappLine: null }
+    m.next = { addsASeat: false, says: null, line: 'Nothing is charged during your free trial.', needsAYes: false }
     show()
     await waitFor(() => expect(document.body.textContent).toBe('Nothing is charged during your free trial.'))
     expect(document.body.textContent).not.toMatch(/\$/)

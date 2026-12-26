@@ -14,7 +14,7 @@ const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new 
 const text = () => (document.body.textContent ?? '').replace(/\s+/g, ' ')
 
 describe('Q1, B-1 to B-3: the headline and its tiles', () => {
-  it('Grace reads one question, the answer naming the deals, "65 sold. 40 paid, 25 on a signed order." and the new leads on their own line', () => {
+  it('Grace reads one question, the answer naming the deals, how many of the 65 are paid and how many on a signed order, and the new leads on their own line', () => {
     const b = {
       releaseOneSalesBoard: true,
       headline: {
@@ -26,10 +26,12 @@ describe('Q1, B-1 to B-3: the headline and its tiles', () => {
       objectives: [{ id: 'o-team', name: 'The team is aiming for 120 units sold by 30 October.', target: 120, count: 65, ownerParticipantId: null, fromTheDeals: { counts: 'units', sold: 65, proven: 40, shown: 25, currency: null } }],
     }
     wrap(<HeadlineAndGap b={b} deals={{ rows: [] }} groups={{}} />)
-    expect(text()).toContain('Will we reach 120 units sold by 30 October?')
+    expect(text()).toContain('120 units sold by 30 October65 so far, 55 to go')
     expect(text()).not.toContain('and 30 new leads')
     expect(text()).toContain('which pays on delivery on Friday 16 October.')
-    expect(text()).toContain('65 sold. 40 paid, 25 on a signed order.')
+    /* The tiles are now the goal's bar, with what each piece of it is. */
+    expect(text()).toContain('40 paid25 on a signed order')
+    expect(text()).not.toContain('still need proof')
     expect(text()).not.toContain('with proof of payment')
     expect(text()).toContain('6 new leads this week, of the 30 you asked for.')
   })
@@ -95,7 +97,8 @@ describe('Q5, Q6, B-21, B-22: the team today, and what keeps coming up', () => {
   }
   it('on Sunday Grace reads each person\'s last check-in with its day, tagged "Last in 14 Oct", never "Hasn\'t checked in today"', () => {
     wrap(<TheTeamToday b={GRACE} deals={{ rows: [] }} today="2026-10-18" groundId="g1" />)
-    expect(text()).toContain('On Wednesday 14 October, Mercy said, “I quoted her KES 10,000 for the two units.”')
+    expect(text()).toContain('“I quoted her KES 10,000 for the two units.” 14 October')
+    expect(text()).not.toContain('Nobody is in yet today')
     expect(text()).toContain('Last in 14 Oct')
     expect(text()).not.toContain('Hasn’t checked in today')
     expect(text()).not.toContain('Not in yet')
@@ -113,8 +116,8 @@ describe('Q5, Q6, B-21, B-22: the team today, and what keeps coming up', () => {
 describe('B-23 to B-25: the stage counts, the reports list and open issues', () => {
   it('a stage nobody reported a deal at reads only how many meet it', () => {
     wrap(<ReportedAgainstCriteria b={{ releaseOneSalesBoard: true, reportedAgainstCriteria: { state: 'not-known', why: 'x', stages: [{ stage: 'Pitched', reported: null, met: 2, withProof: 2 }, { stage: 'Quoted', reported: 5, met: 2, withProof: 2 }] } }} />)
-    expect(text()).toContain('2 met')
-    expect(text()).toContain('5 said, 2 met')
+    expect(text()).toContain('Pitched2, all confirmed')
+    expect(text()).toContain('Quoted5, 2 confirmed')
     expect(text()).not.toContain('null')
   })
   it('each session row says what moved that day', () => {
@@ -134,7 +137,7 @@ describe('Q4, B-17 to B-20: the blocker cards', () => {
   it('Grace reads the samples card in first names, with what was tried, what was promised and what would clear it', () => {
     const b = { myParticipantId: 'p-grace', blockers: [{ id: 'w1', fromParticipantId: 'p-mercy', onParticipantId: 'p-joseph', on: 'Joseph', name: 'the samples for Tuskys Westgate', state: 'blocking', says: 'Mercy is waiting on Joseph for the samples for Tuskys Westgate.', raised: { says: '3 times, from 12 to 14 October.' }, holdingUp: 'Tuskys Westgate. Peter can make a decision once the samples come.', timeGiven: 'Joseph said Thursday 15 October. That day has passed, and nothing since says they came.', tried: 'Mercy called Joseph on 13 October.', proof: { says: 'Nothing on record proves it. It rests on what Mercy and Joseph both said.' }, wouldClearIt: 'Joseph brings the samples to Mercy. Then Peter at Tuskys Westgate can make a decision.' }] }
     wrap(<Blockers b={b} groundId="g1" />)
-    for (const said of ['Waiting on: Joseph', 'Raised: 3 times, from 12 to 14 October.', 'Affects: Tuskys Westgate. Peter can make a decision once the samples come.', 'Promised: Joseph said Thursday 15 October. That day has passed, and nothing since says they came.', 'Mercy called Joseph on 13 October.', 'What the proof shows: Nothing on record proves it. It rests on what Mercy and Joseph both said.', 'Would clear it: Joseph brings the samples to Mercy. Then Peter at Tuskys Westgate can make a decision.']) {
+    for (const said of ['Waiting on Joseph', 'It came up 3 times, from 12 to 14 October.', 'Tuskys Westgate. Peter can make a decision once the samples come.', 'Joseph said Thursday 15 October. That day has passed, and nothing since says they came.', 'Mercy called Joseph on 13 October.', 'Nothing on record proves it. It rests on what Mercy and Joseph both said.', 'Joseph brings the samples to Mercy. Then Peter at Tuskys Westgate can make a decision.']) {
       expect(text()).toContain(said)
     }
     expect(text()).not.toMatch(/Joseph Kariuki|Mercy Wairimu|A document backs|Tried:/)

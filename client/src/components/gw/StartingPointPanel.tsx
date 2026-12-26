@@ -23,7 +23,7 @@ import { toast } from 'sonner'
  * typed by the engine as it heard them, and the lead ticks which of those describe the starting point.
  * No second extraction and no model call - so nothing can invent a starting point nobody stated.
  *
- * ONE LINE (page audit, 24 November 2026, row 2): "Starting point", what was recorded or "Nothing recorded yet.", and "Record it" for
+ * ONE LINE (page audit, 24 November 2026, row 2): "Starting point", what was recorded or "Not written down yet.", and "Record it" for
  * the lead, which opens the lead's own words from her first check-in to tick. It is a row of People and setup's "How it runs".
  */
 export function TheStartingPoint({ groundId, canRecord }: { groundId: string; canRecord: boolean }) {
@@ -65,18 +65,18 @@ export function TheStartingPoint({ groundId, canRecord }: { groundId: string; ca
 
   return (
     <FieldRow
-      label="Starting point"
+      label="Where things stood at the start"
       value={(
         <Stack gap={8}>
           {entries.length > 0
             ? <ul className="ds-list ds-list-bullets">{entries.map((e, i) => <li key={i}>{e.text}</li>)}</ul>
-            : <span>Nothing recorded yet.</span>}
+            : <span>Not written down yet.</span>}
           {entries.length > 0 && data?.frozenReason && <p className="ds-text-meta">{data.frozenReason}</p>}
           {canRecord && picking && (
             <Stack gap={8}>
               <p className="ds-text-secondary">From your first check-in, in your own words. Tick the ones that describe where things stood.</p>
               {candidates.length === 0
-                ? <p className="ds-text-secondary">{(candidateData?.alreadyRecorded?.length ?? 0) > 0 ? 'Everything from your first check-in is already on the record here.' : 'Nothing to choose from yet.'}</p>
+                ? <p className="ds-text-secondary">{(candidateData?.alreadyRecorded?.length ?? 0) > 0 ? 'Everything from your first check-in is already here.' : 'Nothing to choose from yet.'}</p>
                 : candidates.map((c, i) => (
                   <label key={i} className="ds-spread">
                     <input type="checkbox" checked={chosen.has(c.text)} onChange={() => toggle(c.text)} />

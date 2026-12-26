@@ -81,7 +81,7 @@ describe('ownerClaim on the deal grid row, for the lead only', () => {
   it('draws the claim, with yes and no, next to "Nobody is named for it yet."', async () => {
     me = { id: 'u-rukia', firstName: 'Rukia', role: 'MEMBER' }
     renderBoard(dealGridBoard())
-    const dealGrid = await screen.findByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = await screen.findByRole('region', { name: 'Deals' })
     expect(within(dealGrid).getByText('Nobody is named for it yet.')).toBeTruthy()
     expect(within(dealGrid).getByText('You said the Tuskys Westgate deal is yours. Is it?')).toBeTruthy()
     expect(within(dealGrid).getByRole('button', { name: 'Yes' })).toBeTruthy()
@@ -91,7 +91,7 @@ describe('ownerClaim on the deal grid row, for the lead only', () => {
   it('never draws a second navy button - yes and no are secondary, same as "Change"', async () => {
     me = { id: 'u-rukia', firstName: 'Rukia', role: 'MEMBER' }
     renderBoard(dealGridBoard())
-    const dealGrid = await screen.findByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = await screen.findByRole('region', { name: 'Deals' })
     const yes = within(dealGrid).getByRole('button', { name: 'Yes' })
     const no = within(dealGrid).getByRole('button', { name: 'No' })
     expect(yes.className).not.toMatch(/pri/)
@@ -103,7 +103,7 @@ describe('ownerClaim on the deal grid row, for the lead only', () => {
     me = { id: 'u-rukia', firstName: 'Rukia', role: 'MEMBER' }
     ;(boardApi.claimWorkItem as any).mockResolvedValue({ record: { id: 'w-tuskys', ownerParticipantId: 'p-rukia' }, saidBack: "The Tuskys Westgate deal is now Rukia Otieno's." })
     renderBoard(dealGridBoard())
-    const dealGrid = await screen.findByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = await screen.findByRole('region', { name: 'Deals' })
     fireEvent.click(within(dealGrid).getByRole('button', { name: 'Yes' }))
     await waitFor(() => expect(boardApi.claimWorkItem).toHaveBeenCalledWith('g1', 'w-tuskys', true))
   })
@@ -112,7 +112,7 @@ describe('ownerClaim on the deal grid row, for the lead only', () => {
     me = { id: 'u-rukia', firstName: 'Rukia', role: 'MEMBER' }
     ;(boardApi.claimWorkItem as any).mockResolvedValue({ record: { id: 'w-tuskys', ownerParticipantId: null }, saidBack: 'The Tuskys Westgate deal still has nobody’s name on it.' })
     renderBoard(dealGridBoard())
-    const dealGrid = await screen.findByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = await screen.findByRole('region', { name: 'Deals' })
     fireEvent.click(within(dealGrid).getByRole('button', { name: 'No' }))
     await waitFor(() => expect(boardApi.claimWorkItem).toHaveBeenCalledWith('g1', 'w-tuskys', false))
   })
@@ -131,7 +131,7 @@ describe('ownerClaim on the deal grid row, for the lead only', () => {
     const board = dealGridBoard()
     board.workRecords[0].rows[0].ownerClaim = null
     renderBoard(board)
-    const dealGrid = await screen.findByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = await screen.findByRole('region', { name: 'Deals' })
     expect(within(dealGrid).getByText('Nobody is named for it yet.')).toBeTruthy()
     expect(within(dealGrid).queryByRole('button', { name: 'Yes' })).toBeNull()
     expect(within(dealGrid).queryByRole('button', { name: 'No' })).toBeNull()

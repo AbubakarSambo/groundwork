@@ -11,6 +11,8 @@
  * Every slot is the board the server served this reader, never the prototype's example numbers. Counts are the served count (the session
  * rows and the one count), never counted here.
  */
+import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
+import { HowItsGoing } from '../new/HowItsGoing'
 import { Section, Panel, EdgeList, EdgeRow, Button } from '@/components/gw/ui'
 import { useWhatNeedsYou, isoDay, WhereThisIsHeading } from '../pictured/ThePicturedSalesBoard'
 import {
@@ -31,13 +33,13 @@ export interface TheGoalsBoardAsPicturedProps {
 
 export function TheGoalsBoardAsPictured(p: TheGoalsBoardAsPicturedProps) {
   const { b, groundId } = p
-  const today = isoDay(new Date())
+  const today = isoDay(theServersNow())
   const deals = ((b.workRecords ?? []) as Any[]).find((s) => s.section === 'Deal grid') ?? null
   const rows: Any[] = ((deals?.rows ?? []) as Any[]).filter((r) => r.kind === 'deal')
   const needs = useWhatNeedsYou({ b, groundId, deals, sessionRows: p.sessionRows })
   const headline = b.headline ?? null
   const bar = (headline?.bars ?? [])[0] ?? null
-  /* "Sorted by team. A gap is a missed session." The rows are sorted by the team each person is in, where the record says it. */
+  /* "Sorted by team. A gap is a missed check-in." The rows are sorted by the team each person is in, where the record says it. */
   const teamOf = new Map<string, string>((b.participants ?? []).map((x: Any) => [x.id, String(x.team ?? x.department ?? '')]))
   const byTeamKnown = ((b.checkInGrid?.rows ?? []) as Any[]).some((r) => teamOf.get(r.participantId))
   const areas: Any[] = b.byArea?.state === 'filled' ? (b.byArea.areas ?? []) : []
@@ -48,15 +50,14 @@ export function TheGoalsBoardAsPictured(p: TheGoalsBoardAsPicturedProps) {
       <div className="ds-grid ds-grid-2">
         <div className="ds-pair">
           {headline?.question && <p className="ds-text-secondary">{headline.question}</p>}
-          {/* With nothing on record, "Every sale, and what shows it" says so once, below. */}
-          {(headline?.answer || rows.length > 0) && <p className="ds-text-title">{headline?.answer ?? `${rows.length} ${rows.length === 1 ? 'sale is' : 'sales are'} on record so far.`}</p>}
+          {headline?.answer ? <p className="ds-text-title">{headline.answer}</p>
+            : <HowItsGoing b={b} today={today} needsYou={needs.length} raised={rows.length ? `${rows.length} ${rows.length === 1 ? 'sale' : 'sales'} so far. ${rows.length === 1 ? 'It’s' : 'They’re'} under Work.` : 'No sales yet.'} />}
           {bar && bar.filled != null && (
             <svg className="ds-bar" viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label={`${aNumber(bar.now)} of ${aNumber(bar.target)}`}>
               <rect className="whole" x="0" y="0" width="100" height="16" />
               <rect className="rec" x="0" y="0" width={Math.max(0, Math.min(100, Number(bar.filled)))} height="16" />
             </svg>
           )}
-          {!headline && b.objectivesPrompt && <p className="ds-text-secondary">{b.objectivesPrompt}</p>}
         </div>
         <WhereEachTargetStands b={b} />
       </div>
@@ -76,10 +77,11 @@ export function TheGoalsBoardAsPictured(p: TheGoalsBoardAsPicturedProps) {
           </div>
         </Section>
       )}
-      <WhoCheckedIn b={b} sortBy={byTeamKnown ? (pid) => teamOf.get(pid) ?? '' : undefined} foot={byTeamKnown ? 'Sorted by team. A gap is a missed session.' : 'A gap is a missed session.'} />
+      {/* Already under each name in Your team. */}
+      {!(b.eachPersonToday ?? []).length && <WhoCheckedIn b={b} sortBy={byTeamKnown ? (pid) => teamOf.get(pid) ?? '' : undefined} foot={byTeamKnown ? 'Sorted by team. A gap is a missed check-in.' : 'A gap is a missed check-in.'} />}
       <Blockers b={b} blockers={blockers} records={rows} />
       <WhatKeepsComingUp b={b} />
-      <Section heading="Reports" note="Each person’s own, the team’s once shared, and a weekly one." action={<Button kind="quiet" to={`/grounds/${groundId}?tab=report`}>Every session</Button>}>
+      <Section heading="Reports" note="Each person’s own, the team’s once shared, and a weekly one." action={<Button kind="quiet" to={`/grounds/${groundId}?tab=report`}>Every check-in</Button>}>
         <EdgeList label="Reports">
           {today_ && (
             <EdgeRow title="Today’s team report" detail={`The day’s gaps: what moved, what didn’t, who’s missing. ${today_.answered} of ${today_.total} checked in.`}

@@ -198,7 +198,7 @@ export function NineColumnsIsNotAPhoneScreen({ rows, sessions, openSessions, myP
         return (
           <div key={r.participantId} style={{ display: 'grid', gap: 7 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 700, color: 'var(--gw-dark)', fontSize: 15 }}>{displayName}</span>
+              <span style={{ fontWeight: 600, color: 'var(--gw-dark)', fontSize: 15 }}>{displayName}</span>
               {r.role && r.role !== r.name && (
                 <TheLeadsNote role={r.role} style={{ fontSize: 13, color: 'var(--gw-sub)' }} />
               )}

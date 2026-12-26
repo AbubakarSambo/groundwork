@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { equipmentApi, type EquipmentBoard } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
-import { Page, PageTitle, Section, Panel, Button, Note, Empty, FieldLabel, Select, TextField, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Panel, Button, Note, Empty, FieldLabel, Select, TextField, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import { SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
 
 /**
@@ -64,14 +64,7 @@ export function EquipmentPage() {
 
       {data && (data.items ?? []).length === 0 && <Empty>No equipment is listed yet.</Empty>}
       {data && (data.items ?? []).length > 0 && (
-        <Panel>
-          <table className="gwui-record-table">
-            <thead>
-              <tr><th scope="col">Item</th><th scope="col">Who has it</th><th scope="col">How it is</th><th scope="col"><span className="gwui-sr-only">Change</span></th></tr>
-            </thead>
-            <tbody>{(data.items ?? []).map(i => <AnItem key={i.id} item={i} people={data.people ?? []} />)}</tbody>
-          </table>
-        </Panel>
+        <OpenRows label="Equipment">{(data.items ?? []).map(i => <AnItem key={i.id} item={i} people={data.people ?? []} />)}</OpenRows>
       )}
       {data && <AddAnItem people={data.people} />}
     </Page>
@@ -80,55 +73,29 @@ export function EquipmentPage() {
 
 function AnItem({ item, people }: { item: EquipmentBoard['items'][number]; people: EquipmentBoard['people'] }) {
   const qc = useQueryClient()
-  const [editing, setEditing] = useState(false)
   const [holder, setHolder] = useState(item.holderId ?? '')
   const [condition, setCondition] = useState(item.condition ?? '')
+  const changed = (holder || null) !== (item.holderId ?? null) || condition.trim() !== (item.condition ?? '')
   const [problem, setProblem] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: () => equipmentApi.change(item.id, { holderId: holder || null, condition: condition.trim() || null }),
-    onSuccess: (b) => { setProblem(null); setEditing(false); qc.setQueryData(['suite-equipment'], b) },
+    onSuccess: (b) => { setProblem(null); qc.setQueryData(['suite-equipment'], b) },
     onError: (e: any) => setProblem(e?.response?.data?.message || DID_NOT_GO),
   })
-  if (!editing) {
-    /* FAULT 3 OF THE LIVE WALK (6 October): stacked at 375 wide, a row read as a bare "Laptop 07 /
-       Peter Okoro / Broken screen / Change", with nothing to say which value was who has it and
-       which was how it is. Labelled the same way ReviewsBoardPage's table already is. */
-    return (
-      <tr>
-        <th scope="row">{item.name}</th>
-        <td><span className="gwui-record-table-label" aria-hidden="true">Who has it</span>{item.holder ?? 'Nobody'}</td>
-        <td><span className="gwui-record-table-label" aria-hidden="true">How it is</span>{item.condition ?? ''}</td>
-        <td><Button kind="quiet" size="small" onClick={() => setEditing(true)} aria-label={`Change ${item.name}`}>Change</Button></td>
-      </tr>
-    )
-  }
   const id = `equipment-${item.id}`
+  /* Its name, who has it and how it is, on one line. A tap opens it to change either. */
   return (
-    <tr>
-      <th scope="row">{item.name}</th>
-      <td>
-        <label className="gwui-sr-only" htmlFor={`${id}-who`}>{`Who has ${item.name}`}</label>
-        <Select id={`${id}-who`} value={holder} onChange={e => setHolder(e.target.value)}>
-          <option value="">Nobody</option>
-          {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </Select>
-      </td>
-      <td>
-        <label className="gwui-sr-only" htmlFor={`${id}-how`}>{`How ${item.name} is`}</label>
-        <TextField id={`${id}-how`} value={condition} maxLength={300} onChange={e => setCondition(e.target.value)} />
-        {problem && <Note tone="error">{problem}</Note>}
-      </td>
-      <td>
-        <span className="gwui-edge-acts">
-          {/* ONE NAVY BUTTON PER SCREEN: "Add an item" below stays the page's one primary action,
-              so a row being changed uses "secondary" here, the same way every other board's
-              row-level action (Approve, Mark done, Change) stays secondary beside the page's own
-              primary form. */}
-          <Button kind="secondary" size="small" onClick={() => save.mutate()} disabled={save.isPending}>Save</Button>
-          <Button kind="quiet" size="small" onClick={() => { setEditing(false); setHolder(item.holderId ?? ''); setCondition(item.condition ?? '') }}>Cancel</Button>
-        </span>
-      </td>
-    </tr>
+    <OpenRow name={item.name} sub={[item.holder ? `${item.holder} has it` : 'Nobody has it', item.condition].filter(Boolean).join('. ')}>
+      <FieldLabel htmlFor={`${id}-who`}>Who has it</FieldLabel>
+      <Select id={`${id}-who`} aria-label={`Who has ${item.name}`} value={holder} onChange={e => setHolder(e.target.value)}>
+        <option value="">Nobody</option>
+        {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </Select>
+      <FieldLabel htmlFor={`${id}-how`}>How it is</FieldLabel>
+      <TextField id={`${id}-how`} aria-label={`How ${item.name} is`} value={condition} maxLength={300} onChange={e => setCondition(e.target.value)} />
+      {problem && <Note tone="error">{problem}</Note>}
+      <span className="gwui-edge-acts"><Button kind="secondary" size="small" onClick={() => save.mutate()} disabled={save.isPending} aria-label={`Save ${item.name}`}>{save.isSuccess && !changed ? 'Saved' : 'Save'}</Button></span>
+    </OpenRow>
   )
 }
 

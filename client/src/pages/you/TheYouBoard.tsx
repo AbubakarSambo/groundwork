@@ -20,12 +20,13 @@
  * WHAT IS SHOWN IS THE SERVER'S (GET /you serves only the signed-in person their own board). The page adds nothing and hides nothing it
  * was given, other than saying nothing where there is nothing.
  */
+import { ThingsToDo } from '@/components/gw/ui/ThingsToDo'
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAskStore } from '@/stores/ask'
 import { todayApi } from '@/api/today'
 import type { YourBoard } from '@/api/you'
-import { Section, Panel, Button, Empty, Tag, EdgeList, EdgeRow, PatternPanel } from '@/components/gw/ui'
+import { Section, Panel, Button, Empty, EdgeList, EdgeRow, PatternPanel } from '@/components/gw/ui'
 import { Grid } from '@/components/gw/ui/Stat'
 import { WhereYouStandFromSuggestions } from '@/components/gw/Suggestions'
 import { YourPerformanceHistory } from './YourPerformanceHistory'
@@ -33,7 +34,6 @@ import { YourPerformanceHistory } from './YourPerformanceHistory'
 type ARecordRow = { id: string; shows: string }
 type TheRunningRecord = { inShort: string; rows: ARecordRow[]; adapted: string[] }
 
-const TONE = { open: 'plain', kept: 'proven', not_done: 'concern' } as const
 
 /** True when nothing about this person's own work is on record: the page is then one line. */
 export function nothingAboutYourOwnWork(b: YourBoard): boolean {
@@ -42,6 +42,9 @@ export function nothingAboutYourOwnWork(b: YourBoard): boolean {
     && !(b.turns ?? []).length && !(b.askedOfYou?.items ?? []).length && !(b.saidYoudDo ?? []).length && !b.keptLately?.says
     && !(b.patterns ?? []).filter((p) => p.yours !== false).length && !(b.ownReports ?? []).length && !(b.checkIns ?? []).length
 }
+
+const KEPT = /^(done|kept|proven|shown)/i
+const ORDER = (n: string) => (n === 'Late' ? 0 : n === 'Open' ? 1 : KEPT.test(n) ? 3 : 2)
 
 export function TheYouBoard({ b, more, yourData }: { b: YourBoard; more: ReactNode; yourData: ReactNode }) {
   const checkIns = b.checkIns ?? []
@@ -139,27 +142,18 @@ export function TheYouBoard({ b, more, yourData }: { b: YourBoard; more: ReactNo
       )}
 
       {asked.length > 0 && (
-        <Section heading="Everything asked of you this week" note="From every check-in you’re in" foot={b.askedOfYou?.says}>
-          <EdgeList label="Everything asked of you this week">
-            {asked.map((a) => (
-              <EdgeRow key={a.id} title={a.what} detail={[a.who ? `${a.who} asked, in ${a.checkIn}.` : `In ${a.checkIn}.`, a.asked, a.standing].filter(Boolean).join(' ')} />
-            ))}
-          </EdgeList>
+        <Section heading="Everything asked of you this week" foot={asked.length > 3 ? b.askedOfYou?.says : undefined}>
+          <ThingsToDo groups={[{ name: 'Someone is waiting for you', tone: 'waiting', things: asked.map((a) => ({ id: a.id, text: a.what, who: a.who, when: [a.who ? `${a.who} asked` : null, a.checkIn, a.asked].filter(Boolean).join(', '), inside: a.standing ? <p>{a.standing}</p> : undefined })) }]} />
         </Section>
       )}
 
       {(said.length > 0 || b.keptLately?.says) && (
-        <Section heading="What you said you’d do" note={b.keptLately?.says ?? record?.inShort ?? 'From every check-in'}>
-          <EdgeList label="What you said you’d do">
-            {said.map((s) => (
-              <EdgeRow
-                key={s.id}
-                title={s.text}
-                detail={[`${s.checkIn}${s.when ? `, ${s.when}` : ''}.`, shows.get(s.id)].filter(Boolean).join(' ')}
-                actions={<Tag tone={TONE[s.state] ?? 'plain'}>{s.stateSays}</Tag>}
-              />
-            ))}
-          </EdgeList>
+        <Section heading="What you said you’d do" note={b.keptLately?.says ?? record?.inShort ?? undefined}>
+          {/* One group for each state the server gives, late ones first, in its own words. */}
+          <ThingsToDo groups={[...new Set(said.map((s) => (/due on/.test(s.when ?? '') && !KEPT.test(s.stateSays) ? 'Late' : s.stateSays)))]
+            .sort((a, c) => ORDER(a) - ORDER(c))
+            .map((name) => ({ name: name === 'Open' ? 'Next' : name, tone: name === 'Late' ? 'late' as const : KEPT.test(name) ? 'done' as const : undefined,
+              things: said.filter((s) => (/due on/.test(s.when ?? '') && !KEPT.test(s.stateSays) ? 'Late' : s.stateSays) === name).map((s) => ({ id: s.id, text: s.text, done: KEPT.test(s.stateSays), when: [s.when ? `${s.when.charAt(0).toUpperCase()}${s.when.slice(1).replace(/^t was due on /, 't was due on ').replace(/\.+$/, '')}`.replace(/^It was due on /, 'Due ') : null, s.checkIn].filter(Boolean).join(', '), inside: shows.get(s.id) ? <p>{shows.get(s.id)}</p> : undefined })) }))} />
           {(record?.adapted ?? []).map((a) => <p key={a} className="ds-text-secondary">{a}</p>)}
         </Section>
       )}

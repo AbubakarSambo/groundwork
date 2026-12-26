@@ -1,13 +1,15 @@
-import { Skeleton, Held } from '@/components/gw/ui/Skeleton'
-import { useEffect } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { WhatItNeeds } from '@/components/gw/ui/CheckInsTable'
+import { Skeleton } from '@/components/gw/ui/Skeleton'
+import { Navigate, useSearchParams } from 'react-router-dom'
+import { Button, CheckInRow, CheckInsTable, Empty, Page, PageTitle, Tag } from '@/components/gw/ui'
+import { useAuthStore } from '@/stores/auth'
+import { howARowReads } from '@/pages/grounds/how-a-row-reads'
 import { useQuery } from '@tanstack/react-query'
 import { groundsApi } from '@/api/grounds'
-import { BoardPage } from '@/pages/board/BoardPage'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 
 /**
- * EVERY BOARD THE VIEWER MAY READ, AS TABS OVER ONE BOARD.
+ * EVERY BOARD THE VIEWER MAY READ, IN ONE LIST (23 December). It was tabs over one board until boards had tabs of their own.
  *
  * A board lived inside one check-in and nowhere else: to see how three teams were doing you opened
  * three check-ins and clicked Board in each. Asked for directly - "where do I go to see the archive
@@ -23,7 +25,8 @@ import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
  * this page shows whatever that returns and never widens it.
  */
 export function TeamBoardsPage() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const me = useAuthStore(s => s.user?.id)
   const chosen = params.get('ground') ?? ''
   const { data, isLoading } = useQuery({ queryKey: ['grounds'], queryFn: () => groundsApi.list() })
 
@@ -32,7 +35,6 @@ export function TeamBoardsPage() {
   const boards = all.filter(g => g.hasBoard)
   /* Running first, because that is what somebody came for; finished keep their place at the end. */
   const tabs = [...boards.filter(g => !g.closedAt), ...boards.filter(g => !!g.closedAt)]
-  const active = tabs.find(g => g.id === chosen) ?? tabs[0]
 
   /*
     TWO TABS READING THE SAME WORDS ARE ONE TAB AS FAR AS ANYBODY CAN TELL.
@@ -66,10 +68,6 @@ export function TeamBoardsPage() {
     return out
   })()
 
-  /* The tab someone is on belongs in the address, so a board can be sent to somebody. */
-  useEffect(() => {
-    if (active && active.id !== chosen) setParams({ ground: active.id }, { replace: true })
-  }, [active?.id])
 
   if (isLoading) {
     return <div style={WRAP}><Skeleton what="Getting your boards" shape="lines" count={2} /></div>
@@ -77,78 +75,27 @@ export function TeamBoardsPage() {
 
   if (tabs.length === 0) {
     return (
-      <div style={WRAP}>
-        <h1 style={H1}>Team boards</h1>
-        <p style={{ fontSize: 13, color: 'var(--gw-text)', lineHeight: '21px', maxWidth: '60ch' }}>
-          No boards yet. A board is built the first time everybody on a check-in has answered a
-          round. <Link to="/grounds" style={{ color: 'var(--gw-navy)' }}>Your check-ins are here.</Link>
-        </p>
-      </div>
+      <Page>
+        <PageTitle title="Team boards" />
+        <Empty title="No boards yet" action={<Button kind="secondary" to="/grounds">See your check-ins</Button>}>A board appears once everybody on a check-in has answered.</Empty>
+      </Page>
     )
   }
 
+  /* A LIST OF BOARDS, EACH ON ITS OWN PAGE. A board has tabs of its own now, so a second strip of tabs over it was a page inside a page. A link sent to
+     somebody ("/boards?ground=…") opens that board. */
+  if (chosen && tabs.some(g => g.id === chosen)) return <Navigate to={`/grounds/${chosen}/board`} replace />
   return (
-    <div style={WRAP}>
-      <h1 style={H1}>Team boards</h1>
-      <p style={{ fontSize: 13, color: 'var(--gw-sub)', margin: '0 0 16px', maxWidth: '70ch', lineHeight: '20px' }}>
-        The shared picture from every check-in you can read. Switch between them here.
-      </p>
-
-      {/*
-        ONE STRIP, RUNNING THEN FINISHED, AND THE FINISHED ONES SAY SO ON THE TAB.
-        A separate archive would be a second place to look for a board that reads identically to
-        the ones beside it - the only difference is that nothing more is coming.
-      */}
-      <div
-        role="tablist"
-        aria-label="Which board to show"
-        style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid var(--gw-border)' }}
-      >
+    <Page>
+      <PageTitle title="Team boards" />
+      <CheckInsTable label="Team boards">
         {tabs.map(g => {
-          const on = g.id === active!.id
-          return (
-            <button className={`gwui-choice${on ? ' gwui-choice-on' : ''}`}
-              key={g.id}
-              role="tab"
-              aria-selected={on}
-              onClick={() => setParams({ ground: g.id })}
-            >
-              {g.label}
-              {qualifierFor.get(g.id) && (
-                <span style={{ fontWeight: 500, color: on ? 'rgba(255,255,255,.75)' : 'var(--gw-sub)' }}>
-                  {` · ${qualifierFor.get(g.id)}`}
-                </span>
-              )}
-              {g.closedAt && (
-                <span style={{ fontWeight: 500, color: on ? 'rgba(255,255,255,.75)' : 'var(--gw-sub)' }}>
-                  {' · finished'}
-                </span>
-              )}
-            </button>
-          )
+          const reads = howARowReads(g, me, new Date())
+          return <CheckInRow key={g.id} to={`/grounds/${g.id}/board`} name={[g.label, qualifierFor.get(g.id)].filter(Boolean).join(', ')} about={reads.about} forWhat={null} needs={reads.needs && <WhatItNeeds text={reads.needs.text}><Tag tone={reads.needs.tone}>{reads.needs.text}</Tag></WhatItNeeds>} stands={g.closedAt ? 'Finished' : reads.stands} also={reads.also} />
         })}
-      </div>
-
-      {/*
-        B-150: ONE WAY TO THE CHECK-IN ITSELF, NOT ITS WHOLE PAGE REDRAWN. The six-tab chrome this
-        page used to draw a second time under the switcher is gone (BoardPage no longer carries
-        TheCheckInHeader at all), but that left nothing on this page pointing at the check-in
-        behind the board it is showing - someone reading a board who wants to open it had no way
-        to. One plain link does what the duplicated chrome never needed to.
-      */}
-      <div style={{ marginBottom: 10 }}>
-        <Link to={`/grounds/${active!.id}`} className="gwui-plain-link">Open this check-in</Link>
-      </div>
-
-      {/*
-        THE BOARD ITSELF, not a summary of it. Keyed by the check-in so switching tabs remounts
-        rather than showing one board's answers under another's name while the next request runs.
-      */}
-      {/* Drawn whole once the board's reads are in (page loads, 22 November 2026, cause H), so its parts never arrive one by one. */}
-      <Held key={active!.id} alsoFor={[['ground', active!.id], ['board', active!.id]]} what="Getting the board" count={4}><BoardPage groundId={active!.id} /></Held>
-    </div>
+      </CheckInsTable>
+    </Page>
   )
 }
 
 const WRAP = { maxWidth: 1100, margin: '0 auto', padding: '28px 20px 80px' } as const
-const H1 = { fontSize: 22, fontWeight: 700, margin: '0 0 4px' } as const

@@ -10,10 +10,10 @@ import { useSearchParams } from 'react-router-dom'
 import { groundsApi, type MyWork, type ABehaviourRead } from '@/api/grounds'
 import { TheCheckInYouJustFinished } from '@/components/gw/TheCheckInYouJustFinished'
 import { TheReportYouSawAtTheEnd } from '@/components/gw/TheReportYouSawAtTheEnd'
+import { ANumberAsARing, DoThisFirst, ThingsToDo, WhosePage, type AThingToDo } from '@/components/gw/ui/ThingsToDo'
 import {
-  Page, Section, Panel, Grid, Stat, EdgeList, EdgeRow, type EdgeKind, Table, Empty, Button, Callout, Tag, Text, Select,
-  PartBoundary, Skeleton
-} from '@/components/gw/ui'
+  Page, Section, Panel, Grid, EdgeList, EdgeRow, type EdgeKind, Table, Empty, Button, Callout, Tag, Text, 
+  PartBoundary, Skeleton, Placed } from '@/components/gw/ui'
 
 /**
  * MY WORK, AS THE B7 PICTURES DRAW IT (Release 1B, pull request 3 of 3; Hafsah's references-and-my-work.md of 17 October 2026,
@@ -70,10 +70,10 @@ export function MyWorkPage({ groundId, rest, onAllYourReports, onEveryCheckIn, o
   )
   /* The rest of My work starts its own reads now, beside /my-work, not after it (page loads, 22 November 2026: a waterfall). It is
      mounted out of sight until the page above it is drawn, and read from the same cache when it is. */
-  if (isLoading) return <><Skeleton what="Getting My work" shape="rows" /><div hidden>{rest?.('all', true)}</div></>
+  if (isLoading) return <><Skeleton what="Getting My work" shape="rows" /><div hidden><Placed as="Your files">{rest?.('all', true)}</Placed></div></>
   if (error || !data) return <Callout tone="warning">My work could not be read just now. Try again in a moment.</Callout>
   /* The server says the switch is off: today's page, as it was handed in. */
-  if (!data.on) return <>{rest?.('all', true)}{leadLinks}</>
+  if (!data.on) return <><Placed as="Your files">{rest?.('all', true)}</Placed>{leadLinks}</>
   /* The direct morning (lib/the-direct-morning.tsx): said once for the page and the rest of My work inside it. */
   return (
     <TheDirectMorning on={isTheDirectMorningOn(data)}>
@@ -112,37 +112,39 @@ function ThePage({ groundId, served, onPerson, rest, onAllYourReports, leadLinks
   const your = self ? 'Your' : `${first}’s`
   /* Judgements of a person are served unless the organisation keeps them off (api organisation/person-judgements.ts). */
   const judged = served.judgements !== false
-  const part = (p: MyWorkPart) => rest?.(p, self) ?? null
+  /* Each goes under its own tab (how-each-page-is-tabbed.ts); the two drawn inside another card stay in it. */
+  const UNDER: Partial<Record<MyWorkPart, string>> = { achieved: 'What you achieved', expected: 'Targets', coaching: 'Coaching', 'after-check-ins': 'Your check-ins' }
+  const part = (p: MyWorkPart) => {
+    const drawn = rest?.(p, self) ?? null
+    return drawn && UNDER[p] ? <Placed as={UNDER[p]!}>{drawn}</Placed> : drawn
+  }
   return (
-    <Page
-      title={served.heading}
-      /* THE LEAD CHOOSES WHOSE PAGE. Only in her payload. */
-      action={served.people && served.people.length > 0 ? (
-        <Select value={served.person.participantId} onChange={(e) => onPerson(e.target.value)} aria-label="Whose work">
-          {served.people.map((p) => <option key={p.participantId} value={p.participantId}>{p.name}</option>)}
-        </Select>
-      ) : undefined}
-    >
-      {/* THEIR NUMBERS. The server's topLine is an explainer and a privacy note, so it is not drawn (Hafsah, 15 November 2026). */}
-      {served.numbers.length > 0 && (
-        <div data-gw-my-work-top>
-          <Grid columns={3} label={`${your} numbers`}>
-            {served.numbers.map((n, i) => <Stat key={i} role="listitem" label={n.label} value={n.value} />)}
-          </Grid>
+    <Page title={self ? 'My work' : served.heading}>
+      {/* THE LEAD CHOOSES WHOSE PAGE. Only in her payload. */}
+      {served.people && served.people.length > 0 && <WhosePage people={served.people} now={served.person.participantId} onPick={onPerson} />}
+      {/* WHERE TO START, then how it is going in rings (Hafsah, 24 December 2026: this page had a new look and its old shape). */}
+      <Placed as="This week">
+        <div className="nl-start-here" data-gw-my-work-top>
+          {self && firstThing(served) && <DoThisFirst thing={firstThing(served)!} action={<><Button kind="quiet" to={`/grounds/${groundId}`}>Done it? Say so in your check-in</Button>{own0(served) && <ThatsNotRight line={firstThing(served)!.text} />}</>} />}
+          {served.numbers.length > 0 && (
+            <div className="nl-rings" role="list" aria-label={`${your} numbers`}>
+              {served.numbers.map((n, i) => <ANumberAsARing key={i} label={n.label} value={n.value} />)}
+            </div>
+          )}
         </div>
+      </Placed>
+
+      <PartBoundary><ToDo served={served} first={first} self={self} /></PartBoundary>
+      {/* THE FOCUS THIS WEEK, from the most important Needs work. Not served where judgements of a person are off. After what there is to do: it is advice. */}
+      {judged && served.focus && (
+        <Placed as="This week">
+          <aside className="nl-tip" aria-label={`${your} focus this week`} data-gw-my-work-focus>
+            <h3>One thing to get better at</h3>
+            <p>{served.focus.line}</p>
+            <small>{served.focus.why}</small>
+          </aside>
+        </Placed>
       )}
-
-      {/* THE FOCUS THIS WEEK, from the most important Needs work, named inside its card. Not served where judgements of a person are off. */}
-      {judged && (served.focus
-        ? (
-          <Panel as="section" aria-label={`${your} focus this week`} data-gw-my-work-focus heading={`${your} focus this week`}>
-            <Text size="body" as="p">{served.focus.line}</Text>
-            <Text size="secondary" as="p">{served.focus.why}</Text>
-          </Panel>
-        )
-        : <Empty>{served.focusEmpty}</Empty>)}
-
-      <PartBoundary><ToDo served={served} askedOf={self ? 'Asked of you' : `Asked of ${first}`} /></PartBoundary>
       <PartBoundary><Achieved served={served} heading={self ? 'What you achieved' : `What ${first} achieved`} /></PartBoundary>
       {part('achieved')}
       {part('expected')}
@@ -176,7 +178,7 @@ function ThePage({ groundId, served, onPerson, rest, onAllYourReports, leadLinks
 function YourCheckInsPanel({ served, judged, sessions, leadLinks }: { served: Served; judged: boolean; sessions: ReactNode; leadLinks: ReactNode }) {
   const c = served.checkIns
   return (
-    <Panel heading={c.heading}>
+    <Placed as={c.heading}><Panel heading={c.heading}>
       {c.emptySays ? <Text size="secondary" as="p">{c.emptySays}</Text> : (
         <Table
           caption={c.heading}
@@ -192,7 +194,7 @@ function YourCheckInsPanel({ served, judged, sessions, leadLinks }: { served: Se
       )}
       {sessions}
       {leadLinks && <div className="ds-row-actions">{leadLinks}</div>}
-    </Panel>
+    </Panel></Placed>
   )
 }
 
@@ -201,7 +203,7 @@ function YourReportsPanel({ served, self, onAllYourReports }: { served: Served; 
   /* Somebody else's own reports are theirs: nothing is drawn for them, and nothing says why. */
   if (r.private) return null
   return (
-    <Panel heading={r.heading}>
+    <Placed as={r.heading}><Panel heading={r.heading}>
       {r.items.length === 0 ? (
         <Text size="secondary" as="p">{r.emptySays}</Text>
       ) : (
@@ -221,45 +223,36 @@ function YourReportsPanel({ served, self, onAllYourReports }: { served: Served; 
           {onAllYourReports && <div><Button kind="quiet" onClick={onAllYourReports}>All your reports</Button></div>}
         </>
       )}
-    </Panel>
+    </Panel></Placed>
   )
 }
 
-function ToDo({ served, askedOf }: { served: Served; askedOf: string }) {
-  const { othersNeed: allOthers, own: allOwn, emptySays } = served.toDo
-  /* Three, then "and N more" (Hafsah, 25 October: lists stop at three). */
-  const [all, setAll] = useState(false)
-  const othersNeed = all ? allOthers : allOthers.slice(0, 3)
-  const own = all ? allOwn : allOwn.slice(0, Math.max(0, 3 - othersNeed.length))
-  const more = allOthers.length + allOwn.length - othersNeed.length - own.length
+/** What is first is the reader's own promise, not somebody's wait, so they may say it is wrong. */
+const own0 = (served: Served) => served.toDo.othersNeed.length === 0
+
+/** Somebody waiting comes first, then what is late, then whatever is next. */
+function firstThing(served: Served): AThingToDo | null {
+  const { othersNeed, own } = served.toDo
+  const t = othersNeed[0] ?? own.find((x) => x.late && !x.done) ?? own.find((x) => !x.done)
+  return t ? { id: t.id, text: t.text, when: t.when, late: 'late' in t ? !!t.late : false } : null
+}
+
+/** What there is to do, in the groups a person sorts it into: who is waiting, what is late, what is next, what is done. */
+function ToDo({ served, first, self }: { served: Served; first: string; self: boolean }) {
+  const { othersNeed: all, own: allOwn, emptySays } = served.toDo
+  /* What is said big at the top is not said again in the list. */
+  const top = self ? firstThing(served)?.id : undefined
+  const othersNeed = all.filter((t) => t.id !== top), own = allOwn.filter((t) => t.id !== top)
+  const line = (t: (typeof own)[number]): AThingToDo => ({ id: t.id, text: t.text, when: t.when?.replace(/^It was due on /, 'Due ').replace(/\.$/, ''), late: !!t.late, done: !!t.done, inside: <>{t.whose && <p>{t.whose}</p>}<ThatsNotRight line={t.text} /></> })
   return (
-    <Section heading="To do" action={more > 0 ? <Button kind="quiet" onClick={() => setAll(true)}>{`and ${more} more`}</Button> : undefined}>
-      {othersNeed.length + own.length === 0 ? <Empty>{emptySays}</Empty> : (
-        <EdgeList label="To do">
-          {othersNeed.map((t) => (
-            <EdgeRow
-              key={t.id}
-              kind="look"
-              reason={null}
-              title={t.text}
-              detail={<><Tag tone="attention">{askedOf}</Tag>{' '}<span data-gw-asked-of={t.id}>{t.when}</span></>}
-            />
-          ))}
-          {own.map((t) => (
-            <EdgeRow
-              key={t.id}
-              kind={t.done ? 'ready' : t.late ? 'look' : undefined}
-              reason={null}
-              title={t.text}
-              detail={<>
-                {t.done ? <Tag tone="proven">Done</Tag> : t.late ? <Tag tone="attention">Late</Tag> : <Tag>To do</Tag>}
-                {t.when && <>{' '}<span>{t.when}</span></>}
-                {t.whose && <Text size="meta" as="p">{t.whose}</Text>}
-              </>}
-              actions={<ThatsNotRight line={t.text} />}
-            />
-          ))}
-        </EdgeList>
+    <Section heading="To do">
+      {othersNeed.length + own.length === 0 ? (top ? null : <Text size="secondary" as="p">{emptySays}</Text>) : (
+        <ThingsToDo open={all.length + allOwn.filter((t) => !t.done).length} groups={[
+          { name: self ? 'Someone is waiting for you' : `Someone is waiting for ${first}`, tone: 'waiting', things: othersNeed.map((t) => ({ id: t.id, text: t.text, when: <span data-gw-asked-of={t.id}>{t.when}</span> })) },
+          { name: 'Late', tone: 'late', things: own.filter((t) => t.late && !t.done).map(line) },
+          { name: 'Next', things: own.filter((t) => !t.late && !t.done).map(line) },
+          { name: 'Done', tone: 'done', things: own.filter((t) => t.done).map(line) },
+        ]} />
       )}
     </Section>
   )

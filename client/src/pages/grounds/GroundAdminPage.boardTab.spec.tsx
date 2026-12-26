@@ -127,8 +127,8 @@ describe('finding the team board', () => {
     /** Waits on a tab that is always present. "Overview" was used here and no longer exists. */
     await waitFor(() => expect(screen.getByRole('tab', { name: 'My work' })).toBeTruthy())
     // The outer row: the prototype's five, "Setup" relabelled "People and setup", and the third tab named as it is pictured
-    // for everybody now that Release 1B's switch has gone (it read "Documents" with the switch off).
-    for (const label of ['Check-in', 'References and resources', 'My work', 'People and setup']) {
+    // for everybody now that Release 1B's switch has gone (it read "Documents" with the switch off). Said short since 24 December, so they fit a phone.
+    for (const label of ['Check-in', 'My work', 'Files', 'People']) {
       expect(screen.getByRole('tab', { name: label })).toBeTruthy()
     }
     // "Report" and "Sessions" are quiet links inside My work now, not sub-tabs - see the note above.

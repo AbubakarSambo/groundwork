@@ -1,3 +1,4 @@
+import { aFirstName } from '@/lib/a-first-name'
 /**
  * THE SECTIONS EVERY PICTURED BOARD SHARES, ON THE DESIGN SYSTEM (Hafsah, 24 November 2026).
  *
@@ -8,17 +9,19 @@
  * Every slot is the board the server served this reader, after every privacy wall (board.service.ts). Nothing here decides who may
  * read what.
  */
-import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { Section, Panel, EdgeList, EdgeRow, Tag, Table, Empty, Button } from '@/components/gw/ui'
+import { TheWorkList } from '../new/TheWorkList'
+import { ThePeople } from '../new/ThePeople'
+import { WhatIsStuck } from '../new/WhatIsStuck'
+import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
+import { type ReactNode } from 'react'
+import { Section, Panel, EdgeList, EdgeRow, Tag, Table, Empty } from '@/components/gw/ui'
 import { namesToCallAmong } from '@/lib/names-that-tell-people-apart'
 import { TheNudgeButton } from '../pictured/TheNudgeButton'
-import { CORRECT_IT_HERE } from '../pictured/TheBar'
-import { lastTen, aTagForTheWork, aShortDay, NOTHING_BOOKED, StillOpen, type ANeed } from '../pictured/ThePicturedSalesBoard'
+import { howMany, isoDay, lastTen, aTagForTheWork, StillOpen, type ANeed } from '../pictured/ThePicturedSalesBoard'
 
 type Any = any
 
-export const firstName = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+export const firstName = (n: string | null | undefined) => aFirstName(n) || ''
 /* Each person by first name, and by the whole name where somebody else on the check-in has the same first name (page audit, 24 November, row 11). */
 export const callThemOn = (b: Any) => namesToCallAmong(((b?.participants ?? []) as Any[]).map((p) => p?.name))
 /**
@@ -77,7 +80,7 @@ export function WhereEachTargetStands({ b }: { b: Any }) {
   if (!aims.length) return null
   const aNumber = (n: unknown) => Number(n ?? 0).toLocaleString('en-GB')
   return (
-    <Panel as="section" heading="Where each target stands">
+    <Panel as="section" heading="Targets">
       <EdgeList label="Where each target stands">
         {aims.map((o) => (
           <EdgeRow key={o.id} title={o.name} detail={`${aNumber(o.count)} of ${aNumber(o.target)}`}
@@ -88,74 +91,19 @@ export function WhereEachTargetStands({ b }: { b: Any }) {
   )
 }
 
-/** What shows a record, in the prototype's words ("Proof shows it", "Rep said"). */
-const WHAT_SHOWS_IT: Record<string, string> = { proven: 'Proof shows it', confirmed: 'Confirmed', memory: 'From memory', none: 'Added here' }
 
 /**
  * "EVERY SALE, AND WHAT SHOWS IT" (salesorg.txt) and "Every task, and what shows it" (the engineering release): one row for each record,
  * who owns it, its stage, what shows it and what is next; select one for its detail. `one` is the record's own word ("sale", "task",
  * "incident"), `owner` the column's ("Rep", "Owner"), `said` how a person's word is named ("Rep said", "Their own word").
  */
-export function EveryRecordAndWhatShowsIt({ b, groundId, rows, one, many, owner, said, navigate }: {
+export function EveryRecordAndWhatShowsIt({ b, groundId, rows, one, many, navigate }: {
   b: Any; groundId: string; rows: Any[]; one: string; many: string; owner: string; said: string; navigate: (to: string) => void
 }) {
-  const [openId, setOpenId] = useState<string | null>(null)
-  const open = rows.find((r) => r.id === openId) ?? rows[0] ?? null
-  const who = (r: Any) => (r.ownerParticipantId && r.ownerParticipantId === b.myParticipantId ? 'You' : firstName(r.owner))
-  const next = (r: Any) => r.nextStep ?? r.next ?? NOTHING_BOOKED
   return (
-    <Section heading={`Every ${one}, and what shows it`} note="Select one for its detail." foot={rows.length ? CORRECT_IT_HERE : undefined}>
-      {rows.length === 0 ? <Empty>{`No ${many} are on record yet.`}</Empty> : (
-        <>
-          <Table
-            caption={`Every ${one}, and what shows it`}
-            onPanel={false}
-            limit={50}
-            columns={[
-              { key: 'name', header: capital(one), rowHeader: true, width: '28%' },
-              { key: 'owner', header: owner },
-              { key: 'stage', header: 'Stage now' },
-              { key: 'shows', header: 'What shows it' },
-              { key: 'next', header: 'Next' },
-            ]}
-            rows={rows.map((r) => ({
-              _highlight: r.id === open?.id,
-              name: <Button kind="quiet" onClick={() => setOpenId(r.id)} aria-pressed={r.id === open?.id}>{r.name}</Button>,
-              owner: who(r),
-              stage: r.stage ?? 'No stage said yet',
-              shows: r.mark === 'proven' ? { tag: WHAT_SHOWS_IT.proven, tone: 'proven' } : (WHAT_SHOWS_IT[r.mark ?? ''] ?? said),
-              next: next(r),
-            }))}
-          />
-          {open && (
-            <div className="ds-grid ds-grid-2">
-              <Panel as="section" aria-label={open.name}>
-                <p className="ds-text-card">{open.name}</p>
-                <div role="list" aria-label={`About ${open.name}`}>
-                  {Object.entries(open.fields ?? {}).map(([k, v]) => (
-                    <div key={k} className="ds-when" role="listitem"><span className="ds-text-secondary">{capital(k)}</span><span className="ds-text-secondary">{String(v)}</span></div>
-                  ))}
-                </div>
-                {open.said && <p className="ds-text-body">{`“${open.said}”`}</p>}
-                <p className="ds-text-secondary ds-note-act"><b>Next:</b> {next(open)}</p>
-                <Button kind="quiet" onClick={() => navigate(`/grounds/${groundId}`)}>Not right? Tell the check-in</Button>
-              </Panel>
-              {(open.contactHistory ?? []).length > 0 && (
-                <Panel as="section" heading="Contact history">
-                  <div role="list" aria-label="Contact history">
-                    {open.contactHistory.slice(0, 5).map((c: Any) => (
-                      <div key={c.on} className="ds-when" role="listitem">
-                        <span className="ds-text-secondary ds-num">{aShortDay(`${c.on}T12:00:00Z`)}</span>
-                        <span className="ds-text-secondary">{c.says ?? (/proof/i.test(c.how ?? '') ? 'With proof' : 'In their words')}</span>
-                      </div>
-                    ))}
-                  </div>
-                </Panel>
-              )}
-            </div>
-          )}
-        </>
-      )}
+    <Section heading={`Every ${one}, and what shows it`}>
+      {rows.length === 0 ? <Empty>{`No ${many} yet.`}</Empty>
+        : <TheWorkList section={{ ...((b.workRecords ?? []).find((x: Any) => x.section === 'Deal grid') ?? {}), rows }} today={isoDay(theServersNow())} me={b.myParticipantId ?? null} mineFirst={b.canEditFrame === false} groundId={groundId} one={one} many={many} onTellTheCheckIn={() => navigate(`/grounds/${groundId}`)} />}
     </Section>
   )
 }
@@ -175,34 +123,16 @@ export function TheTeamToday({ b, groundId, lead, records = [], today }: { b: An
     return row?.keepsComingUp ?? (pat ? String(pat.whatHappened).replace(/\.$/, '') : null)
   }
   return (
-    <Section heading="The team today" note="Each person’s line, their last 10 check-ins, and what keeps coming up.">
-      <Table
-        caption="The team today"
-        hideHeader
-        phone="stack"
-        onPanel={false}
-        limit={50}
-        columns={[
-          { key: 'who', header: 'Who', rowHeader: true, width: '15%' },
-          { key: 'line', header: 'Their line' },
-          { key: 'tag', header: 'The work' },
-          { key: 'squares', header: 'Last 10 check-ins' },
-          { key: 'keeps', header: 'Comes up again' },
-        ]}
-        rows={team.map((r) => {
-          /* The row's own reason, as served: the board says whether they have answered with the same rule as everywhere else. */
-          const reason = String(reasonOf.get(r.participantId) ?? '')
-          /* What their work shows, never the day they were last in: that is what the squares beside it say. */
-          const tag = aTagForTheWork(reason, records.filter((d) => d.ownerParticipantId === r.participantId), today, r.workTag)
-          return {
-            who: <Link to={theirPage(groundId, r.participantId)}>{calledOn(b)(r.participantId, r.who)}</Link>,
-            line: r.line,
-            tag: tag ? { tag: tag.word, tone: tag.tone === 'proven' ? 'proven' : tag.tone === 'attention' ? 'attention' : 'plain' } : '',
-            squares: <TenSquares squares={lastTen(b, r.participantId)} />,
-            keeps: keepsOf(r.participantId) || (lead && r.nudge) ? <>{keepsOf(r.participantId)}{lead && r.nudge && <> <TheNudgeButton groundId={groundId} nudge={r.nudge} /></>}</> : null,
-          }
-        })}
-      />
+    <Section heading="The team today">
+      <ThePeople people={team.map((r) => {
+        /* What their work shows, never the day they were last in: that is what the squares say. */
+        const tag = aTagForTheWork(String(reasonOf.get(r.participantId) ?? ''), records.filter((d) => d.ownerParticipantId === r.participantId), today, r.workTag)
+        return {
+          id: r.participantId, name: calledOn(b)(r.participantId, r.who), to: theirPage(groundId, r.participantId), line: r.line, inToday: r.checkedInToday ?? null, lastIn: r.lastIn ?? null,
+          tag, squares: lastTen(b, r.participantId).filter((x) => x !== 'up').map((x) => x === 'done'), about: [keepsOf(r.participantId), r.thisWeek].filter(Boolean) as string[],
+          nudge: lead && r.nudge ? <TheNudgeButton groundId={groundId} nudge={r.nudge} /> : null,
+        }
+      })} />
     </Section>
   )
 }
@@ -211,25 +141,10 @@ export function TheTeamToday({ b, groundId, lead, records = [], today }: { b: An
 export function Blockers({ b, blockers, records = [] }: { b: Any; blockers: Any[]; records?: Any[] }) {
   return (
     <Section heading="Blockers" note="Each with its history and the one thing that would clear it.">
-      {blockers.length ? blockers.map((x) => {
-        const isADecision = !!b.myParticipantId && x.onParticipantId === b.myParticipantId
-        const tag = isADecision ? { tone: 'action' as const, word: 'Decision' } : x.state === 'blocking' ? { tone: 'concern' as const, word: 'Blocking' } : { tone: 'attention' as const, word: 'Waiting' }
-        const on = isADecision ? 'You' : (x.on ?? x.onLabel ?? null)
-        return (
-          <Panel as="section" key={x.id} aria-label={x.name ?? x.says}>
-            <p className="ds-spread"><span className="ds-text-card">{x.name ? capital(x.name) : x.says}</span><Tag tone={tag.tone}>{tag.word}</Tag></p>
-            {on && <p className="ds-text-secondary">Waiting on: {on}</p>}
-            {x.raised?.says && <p className="ds-text-secondary">Raised: {x.raised.says}</p>}
-            {x.holdingUp && <p className="ds-text-secondary">Affects: {x.holdingUp}</p>}
-            {x.timeGiven && !/^No time has been given/.test(x.timeGiven) && <p className="ds-text-secondary">Promised: {x.timeGiven}</p>}
-            {x.proof?.says && <p className="ds-text-secondary">What the proof shows: {x.proof.says}</p>}
-            {(x.wouldClearIt ?? x.wouldClearItSays) && <p className="ds-text-secondary ds-note-act"><b>Would clear it:</b> {x.wouldClearIt ?? x.wouldClearItSays}</p>}
-          </Panel>
-        )
-      }) : (
+      {blockers.length ? <WhatIsStuck rows={blockers} me={b.myParticipantId ?? null} today={isoDay(theServersNow())} /> : (
         <p className="ds-text-body">{(() => {
           const waits = records.filter((r) => (r.waitingOnTheCustomer ?? []).length > 0).length
-          return `Nobody has raised anything that blocks the team.${waits ? ` ${waits === 1 ? 'The one wait on a customer is on its deal' : `The ${inWords(waits)} waits on customers are on their deals`}, above.` : ''}`
+          return `Nothing is stuck.${waits ? ` ${waits === 1 ? 'One deal is waiting on a customer. It’s' : `${inWords(waits).replace(/^./, (c) => c.toUpperCase())} deals are waiting on customers. They’re`} under Deals.` : ''}`
         })()}</p>
       )}
     </Section>
@@ -280,26 +195,20 @@ export function ReportedAgainstTheCriteria({ b, heading = 'Reported vs criteria 
   if (!stages.length) return null
   const most = Math.max(1, ...stages.map((s) => s.reported ?? 0), ...stages.map((s) => s.met ?? 0))
   return (
-    <Section heading={heading} note="The shape of the work." foot="Outlined: what people reported. Filled: what meets the criteria.">
-      <Table
-        caption={heading}
-        onPanel={false}
-        columns={[
-          { key: 'stage', header: 'Stage', rowHeader: true, width: '20%' },
-          { key: 'bar', header: 'Reported and met' },
-          { key: 'figures', header: 'Said and met', numeric: true, width: '20%' },
-        ]}
-        rows={stages.map((s) => ({
-          stage: s.stage,
-          bar: (
-            <svg className="ds-bar" viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label={s.says}>
-              {s.reported != null && <rect className="said" x="0.5" y="0.5" width={Math.max(0, (s.reported / most) * 100 - 1)} height="15" />}
-              {(s.met ?? 0) > 0 && <rect className="rec" x="0" y="4" width={(s.met / most) * 100} height="8" />}
-            </svg>
-          ),
-          figures: s.reported == null ? `${s.met} met` : `${s.reported} said, ${s.met ?? 0} met`,
-        }))}
-      />
+    <Section heading={heading} foot="Green is confirmed. Grey is only what people told us.">
+      <Panel>
+        <div role="list" aria-label={heading}>
+          {stages.map((s) => (
+            <div role="listitem" key={s.stage} className="nl-stage-row">
+              <p><b>{s.stage}</b><span>{howMany(s)}</span></p>
+              <svg className="ds-bar" viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label={s.says}>
+                {s.reported != null && <rect className="said" x="0" y="0" width={Math.max(0, (s.reported / most) * 100)} height="16" />}
+                {(s.met ?? 0) > 0 && <rect className="rec" x="0" y="0" width={(s.met / most) * 100} height="16" />}
+              </svg>
+            </div>
+          ))}
+        </div>
+      </Panel>
     </Section>
   )
 }
@@ -313,14 +222,14 @@ export function WhoCheckedIn({ b, sortBy, foot }: { b: Any; sortBy?: (pid: strin
   const saidAs = new Map<string, string>(((b.eachPersonToday ?? []) as Any[]).map((r) => [r.participantId, r.who]))
   const sorted = sortBy ? [...rows].sort((a, c) => sortBy(a.participantId).localeCompare(sortBy(c.participantId))) : rows
   return (
-    <Section heading="Who checked in" note="The last 10 sessions, one row each." foot={foot}>
+    <Section heading="Who checked in" note="A coloured square is a check-in they did." foot={foot}>
       <Table
         caption="Who checked in"
         hideHeader
         onPanel={false}
         limit={50}
-        columns={[{ key: 'who', header: 'Who', rowHeader: true, width: '20%' }, { key: 'squares', header: 'The last 10 sessions' }]}
-        rows={sorted.map((r) => ({ who: calledOn(b)(r.participantId, r.name || saidAs.get(r.participantId)), squares: <TenSquares squares={lastTen(b, r.participantId)} /> }))}
+        columns={[{ key: 'who', header: 'Who', rowHeader: true, width: '20%' }, { key: 'squares', header: 'The last 10 check-ins' }]}
+        rows={sorted.map((r) => ({ who: calledOn(b)(r.participantId, r.name || saidAs.get(r.participantId)), squares: <TenSquares squares={lastTen(b, r.participantId).filter((x) => x !== 'up')} /> }))}
       />
     </Section>
   )

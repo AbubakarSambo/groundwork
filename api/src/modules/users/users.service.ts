@@ -1,4 +1,4 @@
-import { organisationsThatTurnedWhatsAppOn, whatsAppIsOnFor } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { canTheyCheckInOnWhatsApp, theirPhoneLine, itAsksOnWhatsApp } from '../whatsapp/can-they-check-in-on-whatsapp';
 import { theWordForTheBill, aWordForTheBillMayBe } from '../grounds/collect-whats-owed';
 import { theOpeningsGoToANumberJustSaved } from '../grounds/the-lead-adds-a-whatsapp-number';
@@ -841,10 +841,9 @@ export class UsersService {
     const onWhatsApp = new Map<string, WhereOnWhatsApp>();
     await Promise.all(users.map(async (u) => onWhatsApp.set(u.id, await whereTheyAreOnWhatsApp(this.prisma, u.phoneNumber).catch(() => (u.phoneNumber ? 'not-connected' : 'no-number') as WhereOnWhatsApp))));
 
-    const theOrg = await Promise.resolve().then(() => this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true, whatsappAddOnOn: true, whatsappFreeUntil: true } })).catch(() => null);
+    const theOrg = await Promise.resolve().then(() => this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } })).catch(() => null);
     const theRecordFor = (u: any) => ({
       organisationName: theOrg?.name ?? 'your organisation',
-      whatsappIsOn: whatsAppIsOnFor(theOrg as any),
       phone: u.phoneNumber ?? null,
       where: onWhatsApp.get(u.id) ?? 'no-number',
       checkInsOnWhatsApp: namedFor(theirCheckIns.get(u.id) ?? []).checkIns.filter((c) => asksOnWhatsApp.has(c.id) && c.label).map((c) => c.label!),

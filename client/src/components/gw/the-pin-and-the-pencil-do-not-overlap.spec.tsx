@@ -114,13 +114,15 @@ describe('the pin and the rename pencil on a sidebar row', () => {
     expect(CSS).toMatch(/@media \(hover: none\) \{\s*\.gw-row-acts \{ position: static; opacity: 1; pointer-events: auto;/)
   })
 
-  it('the name keeps room for whole words, and breaks only between them', () => {
+  it('the name sits on one line and ends in an ellipsis, so every row is the same height', () => {
+    /* Was: names wrapped between words and the badge dropped under them. The screenshot audit of
+       17 December found that gave rows of uneven height; the whole name stays on the row's tooltip
+       and aria-label (see what-a-sidebar-row-says). Still never cut mid-word by a wrap rule. */
     const nm = CSS.match(/\.gw-ci-nm \{([^}]*)\}/)![1]
-    expect(nm).toMatch(/min-width: 110px/)
-    expect(nm).toMatch(/word-break: normal/)
+    expect(nm).toMatch(/text-overflow: ellipsis/)
+    expect(nm).toMatch(/white-space: nowrap/)
     expect(nm).not.toMatch(/overflow-wrap: anywhere/)
-    // When the name and the badge do not fit side by side, the badge goes under the name.
-    expect(CSS).toMatch(/\.gw-ci-row \{[^}]*flex-wrap: wrap/)
+    expect(CSS).toMatch(/\.gw-ci-row \{[^}]*flex-wrap: nowrap[^}]*height: 44px/)
   })
 
   it('while they show, the badge hides completely, and a row without one keeps room so no word is covered', () => {

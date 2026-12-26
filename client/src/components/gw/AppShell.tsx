@@ -1,3 +1,5 @@
+import { WhatIsYourNumber } from './WhatIsYourNumber'
+import { RowsOpenInPlace } from './ui/rows-open-in-place'
 import { useNoRailStore } from '@/stores/no-rail'
 import { useCheckInFocusStore } from '@/stores/check-in-focus'
 import { useSuitesKnownOffStore } from '@/stores/suites-known-off'
@@ -546,7 +548,7 @@ function FeedbackWidget() {
                   style={{
                     flex: 1, padding: '10px 4px', background: 'none', border: 'none',
                     borderBottom: tab === t ? '2px solid var(--gw-navy)' : '2px solid transparent',
-                    fontSize: 11, fontWeight: 700,
+                    fontSize: 11, fontWeight: 600,
                     color: tab === t ? 'var(--gw-text)' : 'rgba(0,0,0,.38)',
                     cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: '14px',
                   }}
@@ -563,7 +565,7 @@ function FeedbackWidget() {
                 ref={thankYouRef}
                 tabIndex={-1}
                 role="status"
-                style={{ textAlign: 'center', padding: '20px 0', color: 'var(--gw-green-t)', fontWeight: 700, fontSize: 14, outline: 'none' }}
+                style={{ textAlign: 'center', padding: '20px 0', color: 'var(--gw-green-t)', fontWeight: 600, fontSize: 14, outline: 'none' }}
               >
                 Thank you. We have your note.
               </div>
@@ -1719,7 +1721,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const showSidebar =
     isAuthenticated && !stillWaiting && !CHROMELESS.includes(location.pathname) && !isBackOffice && !bare && !fromAnEmail && !aPageAskedForNoRail
 
-  if (!showSidebar) return <main id="main">{children}</main>
+  /* THE NEW LOOK, ON EVERY PAGE. Today and the conversation were rebuilt first and bring their own; the staff's own pages keep theirs. */
+  const itsOwn = location.pathname === '/today' || location.pathname === '/' || /^\/(ops|admin|prompts)/.test(location.pathname) || (/^\/grounds\/[^/]+(\/p)?$/.test(location.pathname) && /^(|chat|my-check-in|check-in)$/.test(new URLSearchParams(location.search).get('tab') ?? '')) || /^\/(chat|checkin)\/./.test(location.pathname)
+  const drawn = itsOwn ? children : <div className="nl nl-board nl-any"><RowsOpenInPlace.Provider value={true}>{children}</RowsOpenInPlace.Provider></div>
+
+  if (!showSidebar) return <main id="main">{drawn}</main>
 
   return (
     <>
@@ -1735,8 +1741,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         */}
       {deciding ? <TheRailWhileItDecides /> : <AppSidebar />}
       <main id="main" className={onConversationPage ? 'gw-main-content gw-focus' : 'gw-main-content'}>
-        {children}
+        {drawn}
       </main>
+      {isAuthenticated && <WhatIsYourNumber />}
       {isAuthenticated && askOpen && (
         /* Ask beside the page (blocks.css, .ds-chat-drawer); hidden on a phone, where Ask is its own page. */
         <div className="gw-ask-drawer ds-chat-drawer">

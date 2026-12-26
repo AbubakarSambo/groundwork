@@ -166,23 +166,25 @@ describe('the header', () => {
   })
 })
 
-/* Was "suggested answers under the question": the engine sends none since 3 November, and the screen draws none (Hafsah, 3 November
-   evening: "no ... suggested answers"). The person types, as the prototype shows. */
-describe('no suggested answers under the question', () => {
-  it('draws none even when a turn carries some', async () => {
+/* 23 December (Hafsah, the version 5 check-in): answers to tap are back, wherever the engine sends them. It has sent none since 3
+   November, and then the person gets three taps that are true under any question. */
+describe('what a person can tap instead of typing', () => {
+  it('draws the engine’s own answers when a turn carries some', async () => {
     ;(conversationApi.transcript as any).mockResolvedValue({
       checkIn: { status: 'IN_PROGRESS', sessionNumber: 38, groundId: 'g1' },
       turns: [{ id: 't1', role: 'AI', content: OPENING, suggestedAnswers: ['Not yet'] }],
     })
     renderChat()
     await findByText(OPENING, {}, { timeout: 5000 })
-    expect(screen.queryByRole('button', { name: 'Not yet' })).toBeNull()
+    await findByText('Not yet', {}, { timeout: 5000 })
+    expect(screen.getByRole('button', { name: 'Not yet' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ask me another way' })).toBeNull()
   })
 
-  it('draws nothing when the engine sends none, and the three fixed chips are gone', async () => {
+  it('draws no answers of its own when the engine sends none, and the three old fixed chips are gone', async () => {
     renderChat()
     await findByText(OPENING, {}, { timeout: 5000 })
-    expect(screen.queryByRole('group', { name: 'Suggested answers' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Answers to tap' })).toBeNull()
     expect(screen.queryByText('What am I missing?')).toBeNull()
     expect(screen.queryByText('What do I carry forward?')).toBeNull()
     expect(screen.getByPlaceholderText('Type your answer')).toBeTruthy()
@@ -345,11 +347,11 @@ describe('the end card, once Groundwork has closed the conversation', () => {
     expect(screen.queryByText(/also answers a check-in/)).toBeNull()
     expect(screen.queryByText('If you don’t want to talk about something yet, that’s fine. You can leave it for now.')).toBeNull()
     expect(document.querySelector('details')).toBeNull()
-    expect(screen.getByRole('button', { name: 'That’s right, finish' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^(Yes, that’s right|Finish)$/ })).toBeTruthy()
     /* Changed in F5: no "Change something"; with nothing written, the sentence offers to be told what is missing. */
     expect(screen.getByRole('button', { name: 'tell me' })).toBeTruthy()
     // The engine sent no lines for the record, so none are made up.
-    expect(screen.queryByText(/What goes in your record|What is now in your record/)).toBeNull()
+    expect(screen.queryByText(/Here’s what I wrote down. Is it right?|What is now in your record/)).toBeNull()
     expect(screen.queryByText('Your team will see what you said today, and a short summary of what moved.')).toBeNull()
     // No suggested answers under the closing message: the card has its own buttons.
     expect(screen.queryByRole('group', { name: 'Suggested answers' })).toBeNull()
@@ -367,7 +369,7 @@ describe('the end card, once Groundwork has closed the conversation', () => {
     // Record lines are sent, so the claim is true, and the full closing message stays.
     await answerTheLastQuestion(CLOSING)
     /* The approved rename of "1. What is now in your record" (sales-first.md), with no number. */
-    expect(screen.getByRole('heading', { name: 'What goes in your record' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Here’s what I wrote down. Is it right?' })).toBeTruthy()
     expect(screen.queryByText(/What is now in your record/)).toBeNull()
     expect(screen.getByText('Green Mart will buy in January')).toBeTruthy()
     expect(screen.getByText('You said this. It will count next quarter, from October.')).toBeTruthy()
@@ -424,7 +426,7 @@ describe('the end card, once Groundwork has closed the conversation', () => {
     closesOnTheNextAnswer()
     await answerTheLastQuestion()
     fireEvent.click(screen.getByRole('button', { name: 'tell me' }))
-    expect(screen.queryByRole('button', { name: 'That’s right, finish' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Yes, that’s right|Finish)$/ })).toBeNull()
     expect(screen.queryByText('That’s everything for today')).toBeNull()
     expect((screen.getByPlaceholderText('Type your answer') as HTMLTextAreaElement).disabled).toBe(false)
     expect(conversationApi.complete).not.toHaveBeenCalled()
@@ -439,7 +441,7 @@ describe('the end card, once Groundwork has closed the conversation', () => {
  * work.", which closes leaving the person where they are. The report itself is read in My work
  * (your-report-lives-in-my-work.spec.tsx). These tests read what Miriam now sees.
  */
-describe('the end, after “That’s right, finish”', () => {
+describe('the end, after “Yes, that’s right”', () => {
   async function finish(opts: { qc?: QueryClient } = {}) {
     ;(groundsApi.get as any).mockResolvedValue({ ...SALES, checkIns: [{ id: 'ci1', participantId: 'p-m', sessionNumber: 38, status: 'COMPLETED' }], roundCompletions: [] })
     ;(conversationApi.transcript as any).mockResolvedValue({
@@ -450,7 +452,7 @@ describe('the end, after “That’s right, finish”', () => {
     ;(conversationApi.complete as any).mockResolvedValue({ status: 'COMPLETED' })
     renderChat(opts.qc)
     await typeAndSend('I’ll visit Westgate Deli on Friday')
-    fireEvent.click(await findByRole('button', { name: 'That’s right, finish' }, { timeout: 6000 }))
+    fireEvent.click(await findByRole('button', { name: /^(Yes, that’s right|Finish)$/ }, { timeout: 6000 }))
     await findByText(/Your report is ready in/, {}, { timeout: 6000 })
   }
 

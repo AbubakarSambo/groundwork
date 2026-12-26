@@ -18,7 +18,7 @@ describe('the MarketView, Q4 example board', () => {
     const { container } = draw()
     expect([...container.querySelectorAll('h1, h2')].map((h) => h.textContent)).toEqual(['MarketView, Q4', 'What needs you', 'What the systems show', 'Where this is heading'])
     expect(screen.getAllByText('Where what people said and the systems differ').length).toBeGreaterThan(0)
-    expect(screen.getByRole('tab', { name: 'References and resources' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy()
     expect(screen.queryByText('Context')).toBeNull()
     noFolds(container)
   })

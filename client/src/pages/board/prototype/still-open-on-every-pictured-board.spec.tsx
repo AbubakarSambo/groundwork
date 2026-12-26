@@ -58,17 +58,19 @@ describe('Still open, on the pictured boards', { timeout: 60000 }, () => {
   it('Wairimu, who runs it, reads the still-open line under "Still open", straight after What needs you, and not inside it', async () => {
     const { container } = renderIt({ ...(board as any), stillOpen: [STILL_OPEN] }, (ground as any).initiatorId)
     await screen.findByRole('heading', { name: 'Still open' }, { timeout: 30000 })
-    expect(container.querySelector('.gw-proto')).not.toBeNull()
+    /* The lead's board: every deal, by where it stands. */
+    expect(screen.getByRole('group', { name: 'Show deals' })).toBeTruthy()
     const still = sectionUnder('Still open')
     expect(within(still).getByText(STILL_OPEN.question)).toBeTruthy()
     expect(within(still).getByText(STILL_OPEN.why)).toBeTruthy()
     expect(within(still).getByText('The person handling each of these can settle it.')).toBeTruthy()
     expect(screen.getAllByText(STILL_OPEN.question)).toHaveLength(1)
-    expect(within(sectionUnder('What needs you in this check-in')).queryByText(STILL_OPEN.question)).toBeNull()
-    const text = container.textContent ?? ''
-    const needs = text.indexOf('What needs you in this check-in')
-    const open = text.indexOf('Still open')
-    const deals = text.indexOf('Every deal, day by day')
+    expect(within(sectionUnder('Do these first')).queryByText(STILL_OPEN.question)).toBeNull()
+    /* By their headings: the tabs above the board say some of the same words. */
+    const heads = [...container.querySelectorAll('h2')].map((h) => h.textContent)
+    const needs = heads.indexOf('Do these first')
+    const open = heads.indexOf('Still open')
+    const deals = heads.indexOf('Deals')
     expect(needs).toBeGreaterThanOrEqual(0)
     expect(needs).toBeLessThan(open)
     expect(open).toBeLessThan(deals)
@@ -76,7 +78,7 @@ describe('Still open, on the pictured boards', { timeout: 60000 }, () => {
 
   it('with nothing still open, the lead reads no "Still open" heading at all', async () => {
     renderIt(board, (ground as any).initiatorId)
-    await screen.findByRole('heading', { name: 'What needs you in this check-in' }, { timeout: 30000 })
+    await screen.findByRole('heading', { name: 'Do these first' }, { timeout: 30000 })
     expect(screen.queryByRole('heading', { name: 'Still open' })).toBeNull()
   })
 
@@ -85,7 +87,7 @@ describe('Still open, on the pictured boards', { timeout: 60000 }, () => {
     const participant = (board as any).participants.find((p: any) => p.id !== (board as any).myParticipantId && !p.managingOnly)
     const { container } = renderIt({ ...(board as any), myParticipantId: participant.id, stillOpen: [STILL_OPEN], decisions: [] }, 'u-a-participant')
     await screen.findByRole('heading', { name: 'Your deals, day by day' }, { timeout: 30000 })
-    expect(container.querySelector('.gw-proto')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Show deals' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Still open' })).toBeNull()
     expect(container.textContent ?? '').not.toContain(STILL_OPEN.question)
   })

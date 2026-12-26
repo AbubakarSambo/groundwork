@@ -3,7 +3,7 @@
  *
  * Every value here is read from styles/tokens.css. This file holds no colour, size or spacing of
  * its own: the rule-12 check fails if a hex colour or a pixel value appears here, except the one
- * phone width in an @media line, which a media query cannot read from a variable and which the
+ * phone width in the @container line, which a query cannot read from a variable and which the
  * check holds equal to --ds-phone.
  *
  * The blocks draw these classes only on a page rebuilt with `<Page title=...>` (the-design-system.ts),
@@ -12,6 +12,11 @@
 
 /* ── PAGE (rules 1 and 2) ───────────────────────────────────────────────────────────────────── */
 .main.ds-page { padding: var(--ds-page-top) var(--ds-page-side) var(--ds-page-bottom); min-width: 0; }
+/* THE ROOM BESIDE THE ASSISTANT, NOT THE WHOLE SCREEN, DECIDES THE PHONE LAYOUT (20-day run, D-19-R1-01). The assistant's panel draws
+   over the screen's right 400px, and the body makes room for it (gw-ui.css), so the phone rules below ask the body how wide it is. Zuri's
+   Today, 266px wide beside the panel on a 1207px screen, kept two columns: "What needs you" wrapped one word to a line and "Thursday" was
+   drawn over "The second check-in". */
+body { container: page / inline-size; }
 .ds-page-in { max-width: var(--ds-content); }
 .ds-page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ds-space-16); flex-wrap: wrap; }
 .ds-page-words { min-width: 0; flex: 1 1 auto; }
@@ -24,6 +29,8 @@
 .ds-flow { display: contents; }
 /* A button or link standing on its own in a column sits at the left, at its own width (rule 4). */
 .ds-page-body > .ds-btn, .ds-page-side > .ds-btn, .ds-section-body > .ds-btn { align-self: flex-start; }
+/* A page read as one column of rows (You): two thirds of the content width, so each row's action sits beside its words. */
+.ds-measure { max-width: calc(var(--ds-content) * 2 / 3); }
 .ds-page-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ds-space-32); align-items: start; }
 
 /* ── TEXT (rule 5): six sizes, two weights, and the big size for a greeting or a big number ──── */
@@ -99,7 +106,8 @@
 .ds-stat.ds-stat > * + * { margin-top: var(--ds-space-8); }
 
 /* ── TABS (rule 11): one line, each name whole; on a narrow screen the row scrolls sideways within itself ── */
-.ds-tabs { display: flex; border-bottom: var(--ds-line) solid var(--ds-rule); overflow-x: auto; overflow-y: hidden; }
+.ds-tabs { display: flex; border-bottom: var(--ds-line) solid var(--ds-rule); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.ds-tabs::-webkit-scrollbar { display: none; }
 .ds-tab { flex: none; white-space: nowrap; min-height: var(--ds-tap); padding: 0 var(--ds-space-16); display: inline-flex; align-items: center; background: none; border: 0; border-bottom: var(--ds-line-on) solid transparent; margin-bottom: calc(-1 * var(--ds-line)); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-muted); text-decoration: none; cursor: pointer; }
 .ds-tab-on { color: var(--ds-ink); font-weight: var(--ds-weight-bold); border-bottom-color: var(--ds-navy); }
 
@@ -115,7 +123,7 @@
 .ds-btn-link { background: transparent; color: var(--ds-navy); padding: 0; }
 .ds-btn-link:hover { text-decoration: underline; }
 .ds-btn-danger { background: var(--ds-con); color: var(--ds-on-ink); }
-.ds-btn-wide { width: 100%; }
+.ds-btn-wide { width: 100%; white-space: normal; text-align: center; } /* A full-width label wraps rather than being cut at both ends (D-274W). */
 .ds-btn:disabled, .ds-btn[aria-disabled="true"] { cursor: not-allowed; background: var(--ds-surface); color: var(--ds-muted); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-rule2); }
 .ds-btn-link:disabled { background: transparent; box-shadow: none; }
 
@@ -135,7 +143,8 @@
    messages and the box to type in. Used by the check-in, the page between check-ins and the answer link. FULL WIDTH
    beside the side rail, like Slack (Hafsah, batch 2, group 5, item 3; confirmed 24 November 2026 over the prototype's
    560px column). Only the answer link, which has no side rail, keeps the 560px column (.ds-alone below). */
-.ds-ci { width: 100%; margin: 0; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--ds-space-16); }
+/* No wider than every other page (--ds-content): on a wide screen the check-in ran 1,570px across, its questions one long line (the 21 December demo run). */
+.ds-ci { width: 100%; max-width: var(--ds-content); margin: 0; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--ds-space-16); }
 .ds-ci-back { align-self: flex-start; }
 /* With the way back above it, the conversation is the whole screen (focus), so it keeps the page's own room above and below. */
 .ds-ci-alone { padding: var(--ds-page-top) 0; box-sizing: border-box; }
@@ -234,6 +243,10 @@
 .ds-chat-drawer > .ds-chat { flex: 1 1 auto; }
 /* Its own page: the room under the page title, down to the tab bar, so the bar to write in is always on screen. */
 .ds-chat-page { height: calc(100dvh - var(--ds-page-top) - var(--ds-lh-title) - var(--ds-space-32) - var(--ds-page-bottom)); min-height: calc(var(--ds-tap) * 8); border: var(--ds-line) solid var(--ds-rule); border-radius: var(--ds-corner); overflow: hidden; }
+/* The chat page is the screen's height already, room for the tab bar included (--ds-page-bottom), so the shell adds no room under it.
+   With the shell's own 180px on a phone the page could scroll, and the chat ended about 60 percent down the screen with blank space
+   below it (20-day run, day 16, D-16-R8-03). */
+.gw-main-content:has(.ds-chat-page) { padding-bottom: 0; }
 .ds-chat-head { display: flex; flex-direction: column; gap: var(--ds-space-8); padding: var(--ds-space-16); border-bottom: var(--ds-line) solid var(--ds-rule); }
 .ds-chat-name { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-16); }
 .ds-chat-close { flex: none; width: var(--ds-tap); height: var(--ds-tap); margin: calc(-1 * var(--ds-space-8)); display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--ds-corner); background: transparent; color: var(--ds-ink); cursor: pointer; }
@@ -245,6 +258,9 @@
 .ds-bubble { max-width: var(--ds-bubble); margin: 0; padding: var(--ds-space-8) var(--ds-space-16); border-radius: var(--ds-corner); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ds-bubble-them { align-self: flex-start; background: var(--ds-chat); color: var(--ds-ink); }
 .ds-bubble-me { align-self: flex-end; background: var(--ds-ink); color: var(--ds-on-ink); }
+/* One of Groundwork's messages, its bubbles together; one that follows another of Groundwork's (a report that lands later) opens under a rule. */
+.ds-chat-turn { display: flex; flex-direction: column; gap: var(--ds-space-8); }
+.ds-chat-turn + .ds-chat-turn { margin-top: var(--ds-space-8); padding-top: var(--ds-space-16); border-top: var(--ds-line) solid var(--ds-rule); }
 /* A suggested question, or a step to take: a round-ended outline, 44px tall. */
 .ds-chips { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-8); }
 .ds-chip { min-height: var(--ds-tap); padding: var(--ds-space-8) var(--ds-space-16); display: inline-flex; align-items: center; border: 0; border-radius: var(--ds-pill); background: var(--ds-surface); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-rule2); font-family: var(--ds-font-ui); font-size: var(--ds-text-body); line-height: var(--ds-lh-body); color: var(--ds-ink); text-align: left; text-decoration: none; cursor: pointer; }
@@ -268,8 +284,8 @@
 .ds-chat-box:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-chat-box:focus { outline: none; border-color: var(--ds-navy); box-shadow: inset 0 0 0 var(--ds-line) var(--ds-navy); }
 
-/* ── ON A PHONE (rules 1 and 11): one column, 16px at the sides, nothing scrolls sideways ───── */
-@media (max-width: 860px) {
+/* ── ON A PHONE, OR A PAGE AS NARROW AS ONE (rules 1 and 11): one column, 16px at the sides, nothing scrolls sideways ── */
+@container page (max-width: 860px) {
   .ds-page-split, .ds-grid-2, .ds-grid-3, .ds-grid-4 { grid-template-columns: minmax(0, 1fr); }
   .ds-row { grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-8); }
   .ds-row-dotted { grid-template-columns: var(--ds-space-8) minmax(0, 1fr); column-gap: var(--ds-space-16); }

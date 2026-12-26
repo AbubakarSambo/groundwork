@@ -4,7 +4,7 @@ import { Cron } from '@nestjs/schedule';
 import type Stripe from 'stripe';
 import { PrismaService, CronLock } from '../prisma/prisma.service';
 import { StripeService } from './stripe.service';
-import { PricingService, PLAN_LABELS, WHATSAPP_ADD_ON_KIND, EXTRA_SEAT_KIND, WHATSAPP_PERSON_KIND } from './pricing.service';
+import { PricingService, PLAN_LABELS, EXTRA_SEAT_KIND } from './pricing.service';
 import { extraSeatsOn, thisAddsASeat, whatAddingSomebodySays, whatApprovingSays, thisMonth, aCheaperPlan, seatsCost, dollarsOf, type AMonth } from './what-a-month-costs';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { aReceiptLine } from '../email/email.service';
@@ -24,12 +24,9 @@ export interface WhatAMonthSays {
   priceChanges: string;
   cheaper: { plan: SubscriptionPlan; says: string; button: string } | null;
   plansNote: string | null;
-  whatsappRate: string | null;
-  plans: Array<{ plan: SubscriptionPlan; name: string; price: string; includes: string; extraSeats: string | null; whatsapp: string | null; forYou: string | null; yours: boolean }>;
+  plans: Array<{ plan: SubscriptionPlan; name: string; price: string; includes: string; extraSeats: string | null; whatsapp: string; forYou: string | null; yours: boolean }>;
   forHowMany: string;
-  numbers: { whatsappOn: boolean; whatsappUsedIt: number; whatsappFree: boolean; whatsappFlatCents: number | null };
 }
-import { WhatsAppAddOnService } from './whatsapp-add-on.service';
 import { TheFreeTrialService } from './the-free-trial.service';
 import { claimTheSlot, theDay, onceAcrossCopies, theHour } from '../prisma/once-across-copies';
 
@@ -119,9 +116,6 @@ export class BillingService {
     private config: ConfigService,
     private email: EmailService,
     private usage: UsageService,
-    /* WhatsApp, the paid add-on (decision 78): its Stripe line follows the plan. Optional so a test
-       that builds billing by hand without it still runs; Nest always provides it. */
-    @Optional() private whatsappAddOn?: WhatsAppAddOnService,
     /* The free trial, given here to any organisation that has never had it (ILRI, 22 November 2026). Optional so a test
        that builds billing by hand still runs; then the same service is made from the same two parts. */
     @Optional() private freeTrial?: TheFreeTrialService,
@@ -198,7 +192,7 @@ export class BillingService {
   private async theSeatFigures(organizationId: string) {
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
-      select: { ...WHAT_COVER_READS, createdAt: true, whatsappAddOnOn: true, whatsappFlatAddOnKept: true },
+      select: { ...WHAT_COVER_READS, createdAt: true },
     });
     const taken = await this.seatsTaken(organizationId);
     /* THE COST LINE (Hafsah, 21 November 2026): said from the same prices the bill reads, and a price only when it will be charged. */
@@ -216,19 +210,13 @@ export class BillingService {
     return { org, extra, asked };
   }
 
-  async theNextSeat(organizationId: string, name: string | null = null): Promise<{ addsASeat: boolean; extraSeatCents: number | null; says: string | null; included: number | null; taken: number; line: string; needsAYes: boolean; whatsappLine: string | null }> {
-    const { org, extra, asked } = await this.theSeatFigures(organizationId);
-    const plan = extra?.plan ?? (org as any)?.subscriptionPlan ?? null;
-    const prices = plan ? await (this.prisma.pricingPlan as any)?.findUnique?.({ where: { plan }, select: { whatsappPersonCents: true } }).catch(() => null) : null;
-    const said = whatAddingSomebodySays({
-      ...asked,
-      name,
-      whatsapp: (org as any)?.whatsappAddOnOn && !(org as any)?.whatsappFlatAddOnKept ? { personCents: prices?.whatsappPersonCents ?? null, alreadyCounted: false } : null,
-    });
+  async theNextSeat(organizationId: string, name: string | null = null): Promise<{ addsASeat: boolean; extraSeatCents: number | null; says: string | null; included: number | null; taken: number; line: string; needsAYes: boolean }> {
+    const { extra, asked } = await this.theSeatFigures(organizationId);
+    const said = whatAddingSomebodySays({ ...asked, name });
     const adds = !!extra && asked.taken >= extra.cap;
     return {
       addsASeat: adds, extraSeatCents: extra?.extraSeatCents ?? null, says: adds && extra ? thisAddsASeat(extra.extraSeatCents) : null, included: asked.included, taken: asked.taken,
-      line: said.line, needsAYes: said.needsAYes, whatsappLine: said.whatsappLine,
+      line: said.line, needsAYes: said.needsAYes,
     };
   }
 
@@ -240,14 +228,13 @@ export class BillingService {
 
   /**
    * THE EXTRA SEATS' STRIPE LINE FOLLOWS THE PEOPLE. A second line on the subscription, its quantity the number of seats past
-   * the plan's included ones; removed at zero. Only for a paying organisation, while the new pricing's switch is on. An
-   * organisation that keeps the old flat WhatsApp line moves to WhatsApp per person the moment it adds a seat.
+   * the plan's included ones; removed at zero. Only for a paying organisation, while the new pricing's switch is on.
    */
   async syncTheSeatLine(organizationId: string): Promise<'added' | 'changed' | 'removed' | 'unchanged' | 'no key'> {
     if (!this.stripe.isConfigured) return 'no key';
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
-      select: { ...WHAT_COVER_READS, subscriptionStripeId: true, extraSeatsItemId: true, whatsappFlatAddOnKept: true },
+      select: { ...WHAT_COVER_READS, subscriptionStripeId: true, extraSeatsItemId: true },
     });
     if (!org) return 'unchanged';
     const paid = isSubscribed(org as any) && !!org.subscriptionStripeId;
@@ -255,10 +242,6 @@ export class BillingService {
     const seats = extra ? extraSeatsOn({ memberCap: extra.cap }, await this.seatsTaken(organizationId)) : 0;
     if (extra && seats > 0) {
       const priceId = await this.pricing.getOrCreateExtraSeatPrice(extra.plan);
-      if (org.whatsappFlatAddOnKept) {
-        await this.prisma.organization.update({ where: { id: organizationId }, data: { whatsappFlatAddOnKept: false } });
-        await this.whatsappAddOn?.syncTheStripeLine(organizationId).catch((err: any) => this.logger.error(`WhatsApp line for ${organizationId} did not move to per person: ${err?.message}`));
-      }
       /* A line made at checkout is on the subscription already; it is adopted rather than added twice. */
       let itemId = org.extraSeatsItemId;
       if (!itemId) {
@@ -740,10 +723,9 @@ export class BillingService {
 
     const newPriceId = await this.pricing.getOrCreateStripePrice(newPlan);
     const sub = await this.stripe.stripe.subscriptions.retrieve(org.subscriptionStripeId);
-    /* The plan's own line, never the WhatsApp add-on's, which is a second line on the same subscription. */
+    /* The plan's own line, never the extra seats', which is a second line on the same subscription. */
     const itemId = sub.items.data.find(
-      (i: any) => i.id !== org.whatsappAddOnItemId && i.id !== (org as any).extraSeatsItemId && i.id !== (org as any).whatsappPeopleItemId
-        && ![WHATSAPP_ADD_ON_KIND, EXTRA_SEAT_KIND, WHATSAPP_PERSON_KIND].includes(i.price?.metadata?.kind),
+      (i: any) => i.id !== (org as any).extraSeatsItemId && i.price?.metadata?.kind !== EXTRA_SEAT_KIND,
     )?.id;
     if (!itemId) throw new NotFoundException('Subscription has no billable item.');
 
@@ -756,14 +738,11 @@ export class BillingService {
     const periodEnd = updated.current_period_end ? new Date(updated.current_period_end * 1000) : null;
     await this.prisma.organization.update({
       where: { id: organizationId },
-      /* Fix list item 6: a change of plan ends the old flat WhatsApp price; WhatsApp is per person from now. */
-      data: { subscriptionPlan: newPlan, subscriptionPeriodEnd: periodEnd, whatsappFlatAddOnKept: false },
+      data: { subscriptionPlan: newPlan, subscriptionPeriodEnd: periodEnd },
     });
 
     /* The extra seats follow the new plan's included seats and price. */
     await this.syncTheSeatLine(organizationId).catch((err: any) => this.logger.error(`Extra seats line for ${organizationId} did not follow the plan change: ${err?.message}`));
-    /* The WhatsApp line moves to the new plan's price per person. */
-    await this.whatsappAddOn?.syncTheStripeLine(organizationId).catch((err: any) => this.logger.error(`WhatsApp add-on line for ${organizationId} did not follow the plan change: ${err?.message}`));
     await this.tellThemBillingChanged(organizationId, `Your plan changed to ${PLAN_LABELS[newPlan]}.`).catch(() => undefined);
     this.logger.log(`Org ${organizationId} subscription changed to plan ${newPlan}`);
     return { plan: newPlan, periodEnd };
@@ -982,26 +961,18 @@ export class BillingService {
   }
 
   /**
-   * THE MONTH, LINE BY LINE, AS PLAN AND BILLING WORKS IT OUT: the plan, the seats past it, and WhatsApp for each person who
-   * used it. `paying` works the month out as it will be once nothing is free any more (the free-month emails), with the same
-   * plan, people and WhatsApp; otherwise WhatsApp is free while the standing says nothing is charged for it.
+   * THE MONTH, LINE BY LINE, AS PLAN AND BILLING WORKS IT OUT: the plan and the seats past it. WhatsApp is in the plan's price.
    */
-  private async theMonthOf(organizationId: string, people: number, plan: SubscriptionPlan | null, opts: { paying?: boolean } = {}) {
+  private async theMonthOf(people: number, plan: SubscriptionPlan | null) {
     const plans = await this.pricing.plansPrices();
-    const wa = this.whatsappAddOn ? await this.whatsappAddOn.standing(organizationId).catch(() => null) : null;
     const row = plan ? plans.find((p) => p.plan === plan) : undefined;
-    const whatsappOn = !!wa && (wa.addOnOn || wa.inTheFreeWhatsAppMonth);
-    const usedIt = wa?.peopleUsedIt ?? 0;
-    const free = !opts.paying && whatsappOn && !wa?.charged;
-    /* The old flat WhatsApp price holds only while no seat is added past the plan (fix list item 6). */
-    const flatHolds = !!wa?.flatKept && !!row && extraSeatsOn(row, people) === 0;
-    const month = row ? thisMonth(row, people, { on: whatsappOn, usedIt, free, flatCents: flatHolds ? wa!.addOnCents : null }) : null;
-    return { plans, wa, row, whatsappOn, usedIt, free, flatHolds, month };
+    const month = row ? thisMonth(row, people) : null;
+    return { plans, row, month };
   }
 
   /**
    * WHAT A MONTH WILL COST ONCE THE FREE MONTH ENDS (the free-month emails, 15 October): the free month's own plan, for the
-   * people here now, with WhatsApp charged for each person who used it. The same arithmetic as Plan and billing's month.
+   * people here now. The same arithmetic as Plan and billing's month.
    * Null when the organisation has no free month's plan, or that plan has no price (Enterprise).
    */
   async theMonthAfterTheFreeMonth(organizationId: string): Promise<{ month: AMonth; planLabel: string; people: number } | null> {
@@ -1009,7 +980,7 @@ export class BillingService {
     const plan = (org?.freePlan as SubscriptionPlan | null) ?? null;
     if (!plan) return null;
     const people = await this.seatsTaken(organizationId);
-    const { month } = await this.theMonthOf(organizationId, people, plan, { paying: true });
+    const { month } = await this.theMonthOf(people, plan);
     return month ? { month, planLabel: PLAN_LABELS[month.plan], people } : null;
   }
 
@@ -1025,7 +996,7 @@ export class BillingService {
     inTheTrial = false,
   ): Promise<WhatAMonthSays> {
     const plan = (covers.plan as SubscriptionPlan | null) ?? null;
-    const { plans, wa, row, whatsappOn, usedIt, free, flatHolds, month } = await this.theMonthOf(organizationId, people, plan);
+    const { plans, row, month } = await this.theMonthOf(people, plan);
     const selling = plans.filter((p) => p.amountCents !== null);
     const name = orgName?.trim() || 'your organisation';
 
@@ -1044,22 +1015,10 @@ export class BillingService {
       if (month.extraSeats) {
         lines.push({ says: `${month.extraSeats} extra ${month.extraSeats === 1 ? 'seat' : 'seats'} × ${dollarsOf(month.extraSeatCents)}`, amount: dollarsOf(month.extraSeatsCents) });
       }
-      const who = `${month.whatsappPeople} ${month.whatsappPeople === 1 ? 'person' : 'people'} used it`;
-      const waSays = !whatsappOn
-        ? 'WhatsApp: switched off'
-        : month.whatsappFlatCents !== null
-          ? 'WhatsApp, at the price you have paid until now'
-          : free
-            ? (wa?.inTheFreeWhatsAppMonth || wa?.inAFreeRun || covers.covers === 'on the house'
-              ? `WhatsApp: ${who}, free during your free month`
-              : `WhatsApp: ${who}, not charged at the moment`)
-            : `WhatsApp: ${who} × ${dollarsOf(month.whatsappPersonCents)}`;
-      lines.push({ says: waSays, amount: dollarsOf(month.whatsappCents) });
       total = { says: 'This month', amount: dollarsOf(covers.covers === 'on the house' ? 0 : month.totalCents) };
     }
 
     const cheaper = plan && covers.covers === 'paid' ? aCheaperPlan(selling, plan, people) : null;
-    const personCents = selling.find((p) => p.whatsappPersonCents !== null)?.whatsappPersonCents ?? null;
     const seatCents = selling.find((p) => p.extraSeatCents !== null)?.extraSeatCents ?? null;
     return {
       people,
@@ -1071,7 +1030,7 @@ export class BillingService {
       lines,
       total,
       free: covers.covers === 'on the house' && covers.until ? `Nothing is charged until your free month ends on ${whenItWasForBilling(covers.until)}.` : null,
-      priceChanges: 'Your price only changes when you add people, switch WhatsApp on, or move plan.',
+      priceChanges: 'Your price only changes when you add people or move plan.',
       cheaper: cheaper
         ? {
           plan: cheaper.plan,
@@ -1080,7 +1039,6 @@ export class BillingService {
         }
         : null,
       plansNote: seatCents !== null ? `Any plan: +${dollarsOf(seatCents)} per extra seat` : null,
-      whatsappRate: personCents !== null ? `${dollarsOf(personCents)} per person who uses it, per month, on any plan` : null,
       plans: selling.map((p) => {
         const c = seatsCost(p, people);
         return {
@@ -1089,13 +1047,12 @@ export class BillingService {
           price: `${dollarsOf(p.amountCents as number)}/mo`,
           includes: p.memberCap === null ? 'Unlimited people' : `${p.memberCap} people`,
           extraSeats: p.extraSeatCents !== null ? `+${dollarsOf(p.extraSeatCents)} each` : null,
-          whatsapp: p.whatsappPersonCents !== null ? `+${dollarsOf(p.whatsappPersonCents)} a person` : null,
+          whatsapp: 'WhatsApp included',
           forYou: c === null ? null : dollarsOf(c),
           yours: covers.covers === 'paid' && p.plan === plan,
         };
       }),
       forHowMany: `For ${people}`,
-      numbers: { whatsappOn, whatsappUsedIt: usedIt, whatsappFree: free, whatsappFlatCents: flatHolds ? wa!.addOnCents ?? null : null },
     };
   }
 
@@ -1482,8 +1439,6 @@ export class BillingService {
               await this.email.sendSubscriptionConfirmed(orgData.email, plan, periodEnd).catch(() => undefined);
             }
             this.logger.log(`Org subscription activated: org ${orgId} plan ${plan}`);
-            /* An organisation that turned WhatsApp on gets its add-on line now, if its trial is over. */
-            await this.whatsappAddOn?.syncTheStripeLine(orgId).catch((err: any) => this.logger.error(`WhatsApp add-on line for ${orgId} was not added after checkout: ${err?.message}`));
             await this.syncTheSeatLine(orgId).catch((err: any) => this.logger.error(`Extra seats line for ${orgId} was not brought up to date after checkout: ${err?.message}`));
           }
           break;
@@ -1544,7 +1499,7 @@ export class BillingService {
           await this.prisma.organization.update({
             where: { id: orgId },
             /* The add-on's line ended with the subscription it was on. */
-            data: { subscriptionPlan: null, subscriptionStatus: 'cancelled' satisfies SubscriptionStatus, subscriptionStripeId: null, subscriptionPeriodEnd: null, subscriptionEndsAt: null, whatsappAddOnItemId: null, extraSeatsItemId: null, whatsappPeopleItemId: null, whatsappFlatAddOnKept: false },
+            data: { subscriptionPlan: null, subscriptionStatus: 'cancelled' satisfies SubscriptionStatus, subscriptionStripeId: null, subscriptionPeriodEnd: null, subscriptionEndsAt: null, extraSeatsItemId: null },
           });
           if (orgData?.email && orgData.subscriptionPlan) {
             await this.email.sendSubscriptionCancelled(orgData.email, orgData.subscriptionPlan).catch(() => undefined);

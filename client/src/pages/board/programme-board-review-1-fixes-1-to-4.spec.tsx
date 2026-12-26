@@ -66,7 +66,7 @@ function renderBoard(board: any) {
   return render(
     <QueryClientProvider client={qc}>
       {/* Screen match, 16 October: the lead first reads programme-board.jpg's own board; these fixes hold, word for
-          word, on "See every other part of this board" (?whole=1), the whole board as it was. The pictured board is
+          word, on "Show the whole board" (?whole=1), the whole board as it was. The pictured board is
           checked in a-sales-team-of-many-in-teams-as-the-lead-reads-it.spec.tsx. */}
       <MemoryRouter initialEntries={['/grounds/g1/board?whole=1']}>
         <Routes><Route path="/grounds/:id/board" element={<BoardPage />} /></Routes>
@@ -80,7 +80,7 @@ describe('the trader training programme board, as the lead', () => {
     me = { id: 'p-lead', firstName: 'Wanjiru', role: 'MEMBER' }
     renderBoard(PROGRAMME_BOARD)
     await screen.findByRole('heading', { name: 'Trader training programme, test' })
-    const dealGrid = screen.getByRole('region', { name: 'Every trader, and what shows it' })
+    const dealGrid = screen.getByRole('region', { name: 'Traders' })
     expect(within(dealGrid).getByText('Gikomba traders, group A')).toBeTruthy()
     expect(screen.queryByText('Every trader group, and what shows it')).toBeNull()
   })
@@ -89,7 +89,7 @@ describe('the trader training programme board, as the lead', () => {
     me = { id: 'p-lead', firstName: 'Wanjiru', role: 'MEMBER' }
     renderBoard(PROGRAMME_BOARD)
     await screen.findByRole('heading', { name: 'Trader training programme, test' })
-    const dealGrid = screen.getByRole('region', { name: 'Every trader, and what shows it' })
+    const dealGrid = screen.getByRole('region', { name: 'Traders' })
     expect(within(dealGrid).getByText('The shape of the work')).toBeTruthy()
   })
 
@@ -99,7 +99,7 @@ describe('the trader training programme board, as the lead', () => {
     await screen.findByRole('heading', { name: 'Trader training programme, test' })
 
     const body = document.body.textContent ?? ''
-    const theTeamToday = body.indexOf('The team today')
+    const theTeamToday = body.indexOf('Your team')
     expect(theTeamToday).toBeGreaterThanOrEqual(0)
     // Changed 23 November (journey 3): this fixture's grouping is not known, so on the rebuilt board "By county" is not drawn (rule 10).
     // Where it is known it draws in the same place, after "The team today" (themesAndAreaAfterTheTeam in BoardPage.tsx).
@@ -108,7 +108,7 @@ describe('the trader training programme board, as the lead', () => {
 
     // Changed 23 November (journey 3): "Open issues" with nothing open, only the sentence that nothing is, is not drawn on the rebuilt
     // board (design guide, rule 10). The fold called "Everything else from this check-in" is gone (it opened by default, so it was a heading that hid nothing).
-    expect(screen.queryByText('Open issues')).toBeNull()
+    expect(screen.queryByText('Still to sort out')).toBeNull()
     expect(screen.queryByText('Everything else from this check-in')).toBeNull()
   })
 })

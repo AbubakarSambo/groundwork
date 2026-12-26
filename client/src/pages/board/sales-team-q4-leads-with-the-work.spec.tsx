@@ -8,7 +8,7 @@
  * got, then "Who checked in", "Over time" and "Reports". Each person's record follows the work instead of coming before it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
@@ -55,6 +55,13 @@ function renderAs(reader: 'wairimu' | 'grace' | 'wairimu-sales', designPass: boo
   )
 }
 
+/** What the reader reads, each heading marked, so a part's heading is never mistaken for its tab or for a sentence that names it. */
+const read = (container: HTMLElement) => {
+  const copy = container.cloneNode(true) as HTMLElement
+  copy.querySelectorAll('h1, h2').forEach((h) => { h.textContent = `[${h.textContent}]` })
+  return copy.textContent ?? ''
+}
+
 /** Where a sentence first appears in what the reader reads, so two can be put in order. */
 const at = (text: string, words: string) => {
   const i = text.indexOf(words)
@@ -67,70 +74,74 @@ describe('Sales team, Q4, as each reader reads it', { timeout: 60000 }, () => {
 
   it('with the design pass off, Wairimu reads it exactly as before: the check-in status first', async () => {
     const { container } = renderAs('wairimu', false)
-    await screen.findByText('The team today', undefined, { timeout: 30000 })
-    const text = container.textContent ?? ''
-    expect(at(text, 'Your team, person by person')).toBeLessThan(at(text, 'The team today'))
-    expect(at(text, GLANCE)).toBeLessThan(at(text, 'The team today'))
+    await screen.findByText('Your team', undefined, { timeout: 30000 })
+    const text = read(container)
+    expect(at(text, '[Each person, in detail]')).toBeLessThan(at(text, '[Your team]'))
+    expect(at(text, GLANCE)).toBeLessThan(at(text, '[Your team]'))
   })
 
   it('with it on, Wairimu reads the work first, and the check-in status together, above "Who checked in"', async () => {
     const { container } = renderAs('wairimu', true)
-    await screen.findByText('The team today', undefined, { timeout: 30000 })
-    const text = container.textContent ?? ''
-    expect(at(text, 'What to settle together')).toBeLessThan(at(text, 'What the team is aiming for'))
-    expect(at(text, 'What the team is aiming for')).toBeLessThan(at(text, 'What needs you in this check-in'))
-    expect(at(text, 'What needs you in this check-in')).toBeLessThan(at(text, 'The team today'))
-    expect(at(text, 'The team today')).toBeLessThan(at(text, 'Blockers'))
-    expect(text.split('What the team is aiming for').length - 1).toBe(1)
-    expect(at(text, 'Blockers')).toBeLessThan(at(text, GLANCE))
+    await screen.findByText('Your team', undefined, { timeout: 30000 })
+    const text = read(container)
+    expect(at(text, 'What to settle together')).toBeLessThan(at(text, '[What the team is aiming for]'))
+    expect(at(text, '[What the team is aiming for]')).toBeLessThan(at(text, '[Do these first]'))
+    expect(at(text, '[Do these first]')).toBeLessThan(at(text, '[Your team]'))
+    expect(at(text, '[Your team]')).toBeLessThan(at(text, '[What’s stuck]'))
+    expect(text.split('[What the team is aiming for]').length - 1).toBe(1)
+    expect(at(text, '[What’s stuck]')).toBeLessThan(at(text, GLANCE))
     /* Each person's record, Praise and Start a plan are on their own page with the switch on (TheirPartOfYourTeam). */
-    expect(text).not.toContain('Your team, person by person')
-    expect(at(text, GLANCE)).toBeLessThan(at(text, 'Who checked in'))
-    expect(at(text, 'Who checked in')).toBeLessThan(at(text, 'Reports'))
-    expect(at(text, 'Reports')).toBeLessThan(at(text, 'Where this is heading'))
+    expect(text).not.toContain('Each person, in detail')
+    expect(at(text, GLANCE)).toBeLessThan(at(text, '[Who checked in]'))
+    expect(at(text, '[Who checked in]')).toBeLessThan(at(text, '[Reports]'))
+    expect(at(text, '[Reports]')).toBeLessThan(at(text, '[What should you do next?]'))
     expect(text.split(GLANCE).length - 1).toBe(1)
   })
 
   it('with it on, Grace reads the team before the status, and "Not shared yet." once on each report, the note saying who shares it', async () => {
     const { container } = renderAs('grace', true)
-    await screen.findByText('The team today', undefined, { timeout: 30000 })
-    const text = container.textContent ?? ''
-    expect(at(text, 'The team today')).toBeLessThan(at(text, GLANCE))
-    expect(at(text, GLANCE)).toBeLessThan(at(text, 'Who checked in'))
+    await screen.findByText('Your team', undefined, { timeout: 30000 })
+    const text = read(container)
+    expect(at(text, '[Your team]')).toBeLessThan(at(text, GLANCE))
+    expect(at(text, GLANCE)).toBeLessThan(at(text, '[Who checked in]'))
     expect(text).toContain('Each check-in has a team report, once Wairimu shares it.')
     expect(text).not.toContain('Not shared yet. Wairimu shares it.')
     expect(screen.getAllByText('Not shared yet.').length).toBeGreaterThan(0)
-    expect(text).not.toContain('Your team, person by person')
+    expect(text).not.toContain('Each person, in detail')
   })
 
   it('with it off, Grace still reads who shares each report on its row', async () => {
     const { container } = renderAs('grace', false)
-    await screen.findByText('The team today', undefined, { timeout: 30000 })
+    await screen.findByText('Your team', undefined, { timeout: 30000 })
     expect(container.textContent).toContain('Not shared yet. Wairimu shares it.')
   })
   /* The same check-in with its kind of work stored as "sales team" (the copy made on 21 November): the sales board, as pictured. */
   it('the sales board, switch off: "Where this is heading" before "Reports", as before', async () => {
     const { container } = renderAs('wairimu-sales', false)
-    await screen.findByText('The team today', undefined, { timeout: 30000 })
-    const text = container.textContent ?? ''
-    expect(at(text, 'Where this is heading')).toBeLessThan(at(text, 'Reports'))
-    expect(at(text, 'The team today')).toBeLessThan(at(text, 'Your team, person by person'))
+    await screen.findByText('Your team', undefined, { timeout: 30000 })
+    const text = read(container)
+    expect(at(text, '[What should you do next?]')).toBeLessThan(at(text, '[Reports]'))
+    expect(at(text, '[Your team]')).toBeLessThan(at(text, '[Each person, in detail]'))
   })
 
   it('the sales board, switch on: board-as-lead.txt\'s order, and what it has no place for after "Where this is heading"', async () => {
     const { container } = renderAs('wairimu-sales', true)
-    await screen.findByRole('heading', { name: 'The team today' }, { timeout: 30000 })
-    const text = container.textContent ?? ''
-    expect(at(text, 'What needs you in this check-in')).toBeLessThan(at(text, 'The team today'))
-    expect(at(text, 'The team today')).toBeLessThan(at(text, 'Who checked in'))
-    expect(at(text, 'Who checked in')).toBeLessThan(at(text, 'Reports'))
+    await screen.findByRole('heading', { name: 'Your team' }, { timeout: 30000 })
+    const text = read(container)
+    expect(at(text, '[Do these first]')).toBeLessThan(at(text, '[Your team]'))
+    expect(at(text, '[Your team]')).toBeLessThan(at(text, '[Reports]'))
+    /* "Who checked in" is not a part of its own here any more: each person's own check-ins are under their name in Your team. */
+    expect(text).not.toContain('Who checked in')
+    const team = within(screen.getByRole('list', { name: 'Your team' })).getAllByRole('listitem')
+    expect(team).toHaveLength(5)
+    for (const r of team) expect(within(r).getByRole('img', { name: /^Checked in \d of the last 3$/ })).toBeTruthy()
     /* The board ported from the prototype (prototype/TheSalesBoardAsPictured.tsx) draws "Open issues" only with an issue in it, as the
        prototype does; this check-in has none, so it reads Reports, then Where this is heading. */
-    expect(at(text, 'Reports')).toBeLessThan(at(text, 'Where this is heading'))
+    expect(at(text, '[Reports]')).toBeLessThan(at(text, '[What should you do next?]'))
     /* Changed 23 November (journey 3): "What keeps coming up" with nothing in it is not drawn (rule 10), and the note that explains
-       The team today is gone, as on every board since 15 November (rule 6). */
+       Your team is gone, as on every board since 15 November (rule 6). */
     expect(text).not.toContain('Nothing has come up in three check-ins in a row yet.')
     expect(text).not.toContain('These are about the work. Open anyone to see what they said and what the proof shows.')
-    expect(text).not.toContain('Your team, person by person')
+    expect(text).not.toContain('Each person, in detail')
   })
 });

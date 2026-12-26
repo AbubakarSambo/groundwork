@@ -47,9 +47,9 @@ function Surface({ n, name, cell, note, children }: {
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 4 }}>
         <span style={{
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11,
-          fontWeight: 700, color: 'var(--gw-sub)',
+          fontWeight: 600, color: 'var(--gw-sub)',
         }}>{String(n).padStart(2, '0')}</span>
-        <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: 'var(--gw-text)' }}>{name}</h2>
+        <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0, color: 'var(--gw-text)' }}>{name}</h2>
         <span style={{
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 10,
           letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gw-navy)',
@@ -108,7 +108,7 @@ function NothingStored({ what }: { what: string }) {
 function AsItIsSent({ head, lines }: { head: string; lines: string[] }) {
   return (
     <div style={{ border: '1px solid var(--gw-border)', borderRadius: 10, padding: 16, maxWidth: 620, background: 'var(--gw-card)' }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-sub-d)', marginBottom: 8 }}>{head}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-sub-d)', marginBottom: 8 }}>{head}</div>
       {lines.map(l => (
         <p key={l} style={{ fontSize: 13, color: 'var(--gw-text)', margin: '0 0 8px', lineHeight: '20px' }}>{l}</p>
       ))}
@@ -166,7 +166,7 @@ export default function EveryReportSideBySide() {
 
   return (
     <div style={WRAP}>
-      <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Every report surface</h1>
+      <h1 style={{ fontSize: 22, fontWeight: 600, margin: '0 0 4px' }}>Every report surface</h1>
       <p style={{ fontSize: 13, color: 'var(--gw-text)', margin: '0 0 18px', maxWidth: '80ch' }}>
         All of them, on one check-in, on real data. Four reports - two readers by two scopes - drawn by eight surfaces, two of which turn out to carry no report at all. This page is for
         judging the rebuild against what it replaces, and it goes when the last surface is ported.

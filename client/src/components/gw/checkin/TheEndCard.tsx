@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button } from '@/components/gw/ui/Button'
 import { ProofMark } from '@/components/gw/ui/ProofMark'
 import '@/components/gw/ui/gw-ui.css'
@@ -57,6 +58,7 @@ export function TheEndCard({
   /** Back to the conversation, with the line they say is wrong, or with nothing when something is missing. */
   onChange: (line?: string) => void
 }) {
+  const [changing, setChanging] = useState(false)
   const record = (engine?.inYourRecord ?? []).filter(l => typeof l?.says === 'string' && l.says.trim())
   const next = (engine?.next ?? []).filter(l => typeof l === 'string' && l.trim())
 
@@ -82,7 +84,8 @@ export function TheEndCard({
       {record.length > 0 && (
         <>
           {/* The approved rename of "1. What is now in your record" (sales-first.md). */}
-          <h2 className="ds-text-card">What goes in your record</h2>
+          <h2 className="ds-text-card">Here’s what I wrote down. Is it right?</h2>
+          <p className="ds-text-secondary">{changing ? 'Tap the one that is not right.' : 'This goes in your record.'}</p>
           <ul className="ds-rows">
             {record.map((l, i) => (
               <li key={i} className="ds-row ds-row-marked">
@@ -91,7 +94,7 @@ export function TheEndCard({
                   <p className="ds-text-body">{l.says}</p>
                   {l.how && <p className="ds-text-meta">{l.how}</p>}
                 </div>
-                <div className="ds-row-actions">
+                <div className="ds-row-actions" hidden={!changing}>
                   <button type="button" className="ds-btn ds-btn-link" onClick={() => onChange(l.says)} disabled={finishing}>{THATS_NOT_RIGHT}</button>
                 </div>
               </li>
@@ -117,9 +120,13 @@ export function TheEndCard({
       )}
 
       {finishing && whileFinishing}
-      <Button kind="primary" wide onClick={onFinish} disabled={finishing}>
-        {finishing ? 'Saving…' : 'That’s right, finish'}
+      <div className="ds-actions">
+      <Button kind="primary" onClick={onFinish} disabled={finishing}>
+        {/* With no card at all there is nothing to say is right, so it is "Finish". */}
+        {finishing ? 'Saving…' : !engine && !beingWritten ? 'Finish' : 'Yes, that’s right'}
       </Button>
+      {record.length > 0 && <Button kind="quiet" onClick={() => setChanging(v => !v)} disabled={finishing}>{changing ? 'Keep it all' : 'Change it'}</Button>}
+      </div>
     </section>
   )
 }

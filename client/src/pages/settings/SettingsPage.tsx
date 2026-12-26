@@ -1,3 +1,4 @@
+import { billingApi, isWhatsAppBillingAdmin } from '@/api/billing'
 import { useTheDesignPass } from '@/lib/the-design-pass'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { TheWordForABill } from '@/components/gw/TheWordForABill'
@@ -7,7 +8,6 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
-import { billingApi, isWhatsAppBillingAdmin } from '@/api/billing'
 import { myDataApi, type MyData } from '@/api/my-data'
 import { todaysPasswordRules } from '@/pages/auth/password-rules'
 import { scrollToId } from '@/lib/scroll-to'
@@ -135,6 +135,9 @@ export function SettingsPage() {
   const whatsappOn = useWhatsAppIsOn()
   const navigate = useNavigate()
   const user = useAuthStore(s => s.user)
+  /* When the month's WhatsApp messages are used up, a lead or a member reads it here in the server's own sentence. An admin reads it on Plan and billing. */
+  const { data: whatsappBilling } = useQuery({ queryKey: ['billing-whatsapp', 'settings'], queryFn: billingApi.getWhatsApp, enabled: whatsappOn && !!user && user.role !== 'ADMIN', retry: false })
+  const whatsAppOffSays = whatsappBilling && !isWhatsAppBillingAdmin(whatsappBilling) ? whatsappBilling.says : null
   const updateUser = useAuthStore(s => s.updateUser)
   /*
    * THE NUMBER AS IT IS NOW, NOT AS IT WAS AT SIGN-IN (reviewer, 14 October). An admin added Kevin's number on People after he
@@ -146,23 +149,6 @@ export function SettingsPage() {
   }, [freshMe]) // eslint-disable-line react-hooks/exhaustive-deps
   const logout = useAuthStore(s => s.logout)
   const orgName = user?.organizationName ?? ''
-  const isAdmin = user?.role === 'ADMIN'
-
-  /*
-   * THE WHATSAPP ADD-ON, FOR A LEAD OR A MEMBER (decision 78, screens gap closed 5 October). Plan
-   * and billing says why their check-ins stay in the app, but that page is admin-only - a lead or
-   * member who opens it reads only "You need admin access". So the server's own sentence lands
-   * here instead, on the one row that already talks about WhatsApp. An admin manages this on
-   * /settings/billing already, so this does not ask for it again.
-   */
-  const { data: whatsappBilling } = useQuery({
-    queryKey: ['billing-whatsapp', 'settings'],
-    queryFn: billingApi.getWhatsApp,
-    enabled: whatsappOn && !isAdmin,
-  })
-  const whatsAppOffSays = whatsappBilling && !isWhatsAppBillingAdmin(whatsappBilling) && !whatsappBilling.on
-    ? whatsappBilling.says
-    : null
 
   const [firstName, setFirstName] = useState(user?.firstName ?? '')
   const [lastName, setLastName] = useState(user?.lastName ?? '')
@@ -191,7 +177,7 @@ export function SettingsPage() {
   const savePhone = useMutation({
     mutationFn: (val: string | null) => authApi.setPhoneNumber(val),
     onSuccess: (updated) => { updateUser(updated); setEditingPhone(false); toast.success('Saved.') },
-    /* The server's own sentence, which says why (Drop Access, 21 October): a number on somebody else's sign-in, or one that needs its country code. */
+    /* The server's own sentence, which says why (Baridi Appliances, 21 October): a number on somebody else's sign-in, or one that needs its country code. */
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That didn’t save. Try again.'),
   })
 
@@ -383,10 +369,7 @@ export function SettingsPage() {
               value={!editingPhone ? (
                 <span>
                   {user?.phoneNumber || 'Not set'}
-                  {whatsappOn && <span className="gwui-field-help">You can check in by replying on WhatsApp.</span>}
-                  {whatsappOn && whatsAppOffSays && (
-                    <span className="gwui-field-help">{whatsAppOffSays}</span>
-                  )}
+                  {whatsappOn && <span className="gwui-field-help">{whatsAppOffSays ?? 'You can check in by replying on WhatsApp.'}</span>}
                   {/*
                    * "CONNECT WHATSAPP" (decision 106, 5 October, night): an optional convenience,
                    * never something a person must do to get their check-ins. Groundwork already

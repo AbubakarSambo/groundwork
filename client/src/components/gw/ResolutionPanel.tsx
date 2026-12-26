@@ -136,7 +136,7 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
   const paraClass = 'gwui-fs-13 gwui-ink-sub gwui-mb-12'
   const paraStyle = { lineHeight: 1.6 } as const
   const subheadingClass = 'gwui-fs-13 gwui-ink-text gwui-mt-14 gwui-mb-6'
-  const subheadingStyle = { fontWeight: 700 } as const
+  const subheadingStyle = { fontWeight: 600 } as const
 
   /* What a participant reads while it is open. The lead is shown the same words, word for word. */
   const whatTheyRead = viewerIsParty
@@ -147,7 +147,7 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
   const howItEnded = closed && resolution && (
     <Panel className="gwui-mb-12">
       <div className={headingClass}>How this ended</div>
-      <div className="gwui-fs-15 gwui-ink-green" style={{ fontWeight: 700 }}>{label(resolution.endState)}</div>
+      <div className="gwui-fs-15 gwui-ink-green" style={{ fontWeight: 600 }}>{label(resolution.endState)}</div>
       <div className="gwui-mt-4">
         <Note>
           {viewerIsLead
@@ -216,31 +216,22 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
         </div>
       )}
 
-      {canChoose && <div className={subheadingClass} style={subheadingStyle}>The outcome</div>}
-      <div className="gwui-gap-6 gwui-mb-12" style={{ display: 'flex', flexDirection: 'column' }}>
+      <div className="gwui-mb-12 nl-picks" role="group" aria-label="The outcome">
         {options.map(o => canChoose ? (
           <button
             key={o.value}
             type="button"
             aria-pressed={picked === o.value}
             onClick={() => setPicked(o.value)}
-            className="gwui-rule gwui-fs-13 gwui-pt-10 gwui-pr-12 gwui-pb-10 gwui-pl-12"
-            style={{
-              textAlign: 'left', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
-              borderColor: picked === o.value ? 'var(--gw-navy)' : undefined,
-              borderWidth: picked === o.value ? 2 : undefined,
-              background: picked === o.value ? 'var(--gw-blue-bg)' : 'white',
-            }}
+            className="nl-pick"
           >
-            <div className="gwui-ink-text" style={{ fontWeight: 700 }}>{o.label}</div>
-            {o.description && (
-              <div className="gwui-fs-13 gwui-ink-sub gwui-mt-3" style={{ lineHeight: '19px' }}>{o.description}</div>
-            )}
+            <i aria-hidden />
+            <span><b>{o.label}</b>{o.description && <small>{o.description}</small>}</span>
           </button>
         ) : (
           /* A person who does not decide sees the outcomes as a list, never as buttons to press. */
           <div key={o.value} className="gwui-rule gwui-fs-13 gwui-pt-8 gwui-pr-12 gwui-pb-8 gwui-pl-12" style={{ borderRadius: 8 }}>
-            <div className="gwui-ink-text" style={{ fontWeight: 700 }}>{o.label}</div>
+            <div className="gwui-ink-text" style={{ fontWeight: 600 }}>{o.label}</div>
             {o.description && (
               <div className="gwui-fs-13 gwui-ink-sub gwui-mt-3" style={{ lineHeight: '19px' }}>{o.description}</div>
             )}
@@ -248,7 +239,8 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
         ))}
       </div>
 
-      {canChoose && (
+      {/* One step at a time: the reason and the button come once an outcome is chosen. */}
+      {canChoose && picked && (
         <>
           <label htmlFor={`why-${groundId}`} className={subheadingClass} style={{ ...subheadingStyle, display: 'block' }}>Why, in a sentence or two</label>
           <textarea
@@ -266,7 +258,7 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
         </>
       )}
 
-      {canChoose && !confirming && (
+      {canChoose && picked && !confirming && (
         <button
           type="button"
           onClick={() => picked && setConfirming(true)}
@@ -295,8 +287,9 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
               ? `Ending means nobody can add to it. Both of you keep your own history, and ${oneOther} can still correct what they said.`
               : 'Ending means nobody can add to it. Everyone keeps their own history, and can still correct what they said.'}
           </div>
-          <div className={subheadingClass} style={subheadingStyle}>{oneOther ? `What ${oneOther} sees now` : 'What everyone else sees now'}</div>
+          <details className="nl-why"><summary>{oneOther ? `What ${oneOther} sees now` : 'What everyone else sees now'}</summary>
           <div className="gwui-fs-13 gwui-ink-sub" style={{ lineHeight: '21px' }}>“{`These are the outcomes this check-in can reach. ${leadNameAsOthersReadIt} ${decidesVerb(leadNameAsOthersReadIt)} which one it is. Your words are kept either way, and you can still correct or add to them.`}”</div>
+          </details>
         </>
       )}
 

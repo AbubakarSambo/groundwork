@@ -1,10 +1,11 @@
+import { PersonByPerson } from '@/components/gw/ui/PersonByPerson'
 import { isTheDirectMorningOn } from '@/lib/the-direct-morning'
 import { useQuery } from '@tanstack/react-query'
 import { TheLeadsOwnWayIn } from '@/components/gw/TheLeadsOwnWayIn'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { groundsApi } from '@/api/grounds'
 import { reportsApi } from '@/api/reports'
-import { Page, PageTitle, Section, Note, Button, NumberTiles, EdgeList, EdgeRow, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Note, Button, NumberTiles, EdgeList, EdgeRow, Skeleton, Placed } from '@/components/gw/ui'
 import { whatWentWrong, whyYouCannotSeeThis } from './why-you-cannot-see-this'
 import './weekly-report.css'
 import { TheCheckInsOwnHeader, YourCheckIn } from './pictured/TheCheckInsOwnHeader'
@@ -149,9 +150,9 @@ export default function WeeklyReportPage() {
         {data.saying && <Note>{data.saying}</Note>}
         {data.inNumbers && data.inNumbers.length > 0 && (
           <Section heading="The week in numbers">
-            <div className="g4">
+            <div className="nl-numbers">
               {data.inNumbers.map((row, i) => (
-                <div key={i} className="panel pad wr-tile"><b>{String(row.figure)}</b><span className="t-small mut">{row.of}</span></div>
+                <div key={i} className="nl-number"><b>{String(row.figure)}</b><span className="t-small mut">{row.of}</span></div>
               ))}
             </div>
           </Section>
@@ -159,14 +160,14 @@ export default function WeeklyReportPage() {
         {/* A sales check-in (Release 1): the server's paragraphs, read from the deals, as the kit has them. */}
         {(data.whatThisWeekShows ?? []).length > 0 ? (
           <Section heading="What this week shows">
-            <div className="panel pad stack gw-gap-10">{(data.whatThisWeekShows ?? []).map((p, i) => <p key={i}>{p}</p>)}</div>
+            <PersonByPerson paragraphs={data.whatThisWeekShows ?? []} label="What this week shows" />
             {/* sales-weekly-report.txt: the amber strip under the panel (quality pass, 18 October, W-8). */}
             {(data.acrossTheTeam ?? []).map((line, i) => <div key={`att-${i}`} className="panel pad gw-att-strip"><b>{line}</b></div>)}
           </Section>
         ) : (data.eachPerson.length > 0 || (data.acrossTheTeam && data.acrossTheTeam.length > 0)) && (
           <Section heading="What this week shows">
             {data.eachPerson.length > 0 && (
-              <div className="panel pad stack gw-gap-10">{data.eachPerson.map((p, i) => <p key={i}>{p.says}</p>)}</div>
+              <PersonByPerson paragraphs={data.eachPerson.map((p) => p.says)} label="What this week shows" />
             )}
             {(data.acrossTheTeam ?? []).map((line, i) => <div key={`att-${i}`} className="panel pad gw-att-strip"><b>{line}</b></div>)}
           </Section>
@@ -176,7 +177,7 @@ export default function WeeklyReportPage() {
             ? <EdgeList label="Things that happened in three check-ins in a row">{(data.threeInARow ?? []).map((row, i) => (
               <EdgeRow key={i} kind="look" title={row.isYou ? 'You' : row.who} detail={row.says} />
             ))}</EdgeList>
-            : <p className="gwui-panel-text">Nothing happened three check-ins in a row this week.</p>}
+            : <p className="gwui-panel-text">Nothing kept repeating this week.</p>}
         </Section>
         {data.saidAndProof && (
           <Section heading="What people said, and what the proof shows">
@@ -229,9 +230,9 @@ export default function WeeklyReportPage() {
         {(ground as any)?.viewerIsInitiator && !['CLOSED', 'RESOLVED', 'STALLED', 'PAUSED'].includes((ground as any)?.status) && (
           <TheLeadsOwnWayIn groundId={id!} asLinks />
         )}
-        <div className="pb-whole-board-link">
+        <Placed as="The rest of this report"><div className="pb-whole-board-link">
           <a className="gwui-plain-link" href={`?${new URLSearchParams({ ...(week ? { week } : {}), whole: '1' }).toString()}`} onClick={(e) => { e.preventDefault(); navigate({ search: `?${new URLSearchParams({ ...(week ? { week } : {}), whole: '1' }).toString()}` }) }}>See every other part of this report</a>
-        </div>
+        </div></Placed>
       </Page>
     )
   }
@@ -270,7 +271,7 @@ export default function WeeklyReportPage() {
                   <p className="gwui-panel-text-muted">{row.says}</p>
                 </div>
               ))
-              : <p className="gwui-panel-text">Nothing happened three check-ins in a row this week.</p>}
+              : <p className="gwui-panel-text">Nothing kept repeating this week.</p>}
           </div>
         </Section>
         {data.saidAndProof && (

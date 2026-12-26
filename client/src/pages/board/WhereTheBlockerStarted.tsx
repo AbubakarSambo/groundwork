@@ -1,3 +1,4 @@
+import { aFirstName } from '@/lib/a-first-name'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
@@ -26,7 +27,7 @@ type Any = any
 interface AStep { kind: string; checkIn: string; checkInId: string; owner: string | null; text: string }
 interface ATrace { id: string; steps: AStep[]; whereItStarted: string | null; decisionNeeded: string | null; decidedBy: string | null; waitingOn: string | null }
 
-const firstName = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+const firstName = (n: string | null | undefined) => aFirstName(n) || ''
 
 export function WhereTheBlockerStarted() {
   const { id } = useParams<{ id: string }>()
@@ -71,7 +72,7 @@ export function WhereTheBlockerStarted() {
       />
       <h2 className="pb-trace-title">Where the blocker started</h2>
       {!data ? null : traces.length === 0 ? (
-        <Panel><p className="gwui-panel-text">Nothing on record follows a blocker here back to another team yet.</p></Panel>
+        <Panel><p className="gwui-panel-text">No blocker here has been traced back to another team yet.</p></Panel>
       ) : traces.map((t) => {
         const asker = t.steps.find((s) => s.owner && s.checkInId === id)?.owner ?? null
         return (

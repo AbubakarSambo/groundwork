@@ -114,7 +114,7 @@ import { heldUntilTheMorning, QUIET_HOURS_HELD } from './quiet-hours-are-the-org
 import { giveTheAskBack, theAskWent } from '../executive-onboarding/information-gaps';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { GROUNDWORK_IS_PAUSED_THERE, CHECK_INS_ARE_PAUSED, thisOrganisationIsPaused } from '../billing/the-trial-grace';
-import { ATemplate, insideTheServiceWindow, isBusinessInitiated, WENT_BEFORE_THIS_RELEASE, NOT_TURNED_ON_QUIETLY, templateFor, theTemplateToUse, OUTSIDE_THE_WINDOW, THEY_SAID_STOP, FIRST_MESSAGES, APPROVALS, ONLY_HELD_BY_NOT_NOW, OPENING_OR_CLOSING, NOT_TODAY, THEY_SAID_NOT_NOW, NEVER_THE_FIRST_MESSAGE } from './a-message-outside-the-window';
+import { ATemplate, insideTheServiceWindow, isBusinessInitiated, WENT_BEFORE_THIS_RELEASE, templateFor, theTemplateToUse, OUTSIDE_THE_WINDOW, THEY_SAID_STOP, FIRST_MESSAGES, APPROVALS, ONLY_HELD_BY_NOT_NOW, OPENING_OR_CLOSING, NOT_TODAY, THEY_SAID_NOT_NOW, NEVER_THE_FIRST_MESSAGE } from './a-message-outside-the-window';
 
 /**
  * Single Groundwork-owned WhatsApp Business number, shared across every org -
@@ -228,11 +228,11 @@ export class WhatsAppService implements OnModuleInit {
       return result;
     }
     if (!this.addOn) return null;
-    const may = await this.addOn.mayWeSend(organizationId, new Date(), to);
+    const may = await this.addOn.mayWeSend(organizationId);
     if (may.send) return null;
     const result: SendResult = { sent: false, error: may.saying };
     await this.writeItDown(organizationId, to, result, { ...context, kind: context.kind ? `${context.kind}:held` : 'held' });
-    await this.addOn.countHeld(organizationId, may.why);
+    await this.addOn.countHeld(organizationId);
     await this.tellThemItIsHeld(organizationId, to, context, may.saying).catch((err: any) => this.logger.warn(`Could not tell ${to} that WhatsApp is held: ${err?.message}`));
     return result;
   }
@@ -872,16 +872,6 @@ export class WhatsAppService implements OnModuleInit {
    */
   private async mayInitiate(organizationId: string | null, to: string, context: SendContext, via: WhichNumber, text = ''): Promise<{ free: true } | { free: false; template: ATemplate | null; because: string; quiet?: boolean; params?: string[] }> {
     if (!isBusinessInitiated(context.kind)) return { free: true };
-    /*
-     * NOTHING NEW GOES TO AN ORGANISATION THAT NEVER TURNED WHATSAPP ON (decisions 78 and 88). The
-     * morning sweeps ask this before they read a row; the opening notice, the approvals, the questions
-     * and the reviews did not, and while the paid-add-on switch is off the add-on gate lets everything
-     * go. So it is asked here, once, for every message Groundwork starts except the report, which went
-     * before. An organisation that already had a number of its own connected keeps what it had.
-     */
-    if (organizationId && !WENT_BEFORE_THIS_RELEASE.has(context.kind as string) && !(await this.hasTurnedItOn(organizationId))) {
-      return { free: false, template: null, because: NOT_TURNED_ON_QUIETLY, quiet: true };
-    }
     const person = await this.prisma.person
       .findFirst({
         where: { phone: { in: formsOfTheSameNumber(to) }, ...(organizationId ? { organizationId } : {}) },
@@ -1096,17 +1086,6 @@ export class WhatsAppService implements OnModuleInit {
     await this.prisma.whatsAppSend
       .create({ data: { organizationId, phone: WhatsAppService.normalize(phoneNumber), kind: word, checkInId: null, sentAt: null, failedAt: null, status: null, error: null, createdAt: new Date() } })
       .catch((err: any) => this.logger.warn(`Could not record "${word}" from ${phoneNumber}: ${err?.message}`));
-  }
-
-  /** Whether the organisation turned WhatsApp on (the add-on), or already had a number of its own. True when that cannot be read. */
-  private async hasTurnedItOn(organizationId: string): Promise<boolean> {
-    const org = await (this.prisma as any).organization?.findUnique?.({ where: { id: organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } })?.catch?.(() => null);
-    if (!org) return true;
-    if (org.whatsappAddOnOn) return true;
-    /* Every organisation's free WhatsApp month (Hafsah, 13 October 2026, evening): on without anybody turning it on. */
-    if (org.whatsappFreeUntil && new Date(org.whatsappFreeUntil).getTime() > Date.now()) return true;
-    const own = await this.prisma.whatsAppConnection?.findUnique?.({ where: { organizationId }, select: WHAT_SAYS_IT_WORKS })?.catch?.(() => null);
-    return itSendsFromTheirNumber(own);
   }
 
   /**
@@ -1437,7 +1416,7 @@ export class WhatsAppService implements OnModuleInit {
     if (all.length < 2 || !this.addOn) return all;
     const works: { id: string; name: string }[] = [];
     for (const o of all) {
-      const may = await this.addOn.mayWeSend(o.id, new Date(), rawNumber).catch(() => ({ send: true as const }));
+      const may = await this.addOn.mayWeSend(o.id).catch(() => ({ send: true as const }));
       if (may.send) works.push(o);
     }
     return works.length ? works : all;

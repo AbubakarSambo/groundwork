@@ -1,3 +1,4 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { useTheDirectMorning } from '@/lib/the-direct-morning'
 import { createContext, useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -550,7 +551,7 @@ function howMuchWasSaidSentence(value: string): string {
   const pct = value.match(/^(\d+)% documented$/)
   if (pct) return `${pct[1]} of every 100 things people said have a document behind them.`
   if (value === 'All from memory') return 'Nothing said this check-in was anchored to a document. It is all from memory.'
-  return 'There is nothing on record yet, so there is nothing to check against a document.'
+  return 'There’s nothing here yet, so there’s nothing to check.'
 }
 
 export function tileSentence(r: { label: string; value: string; sub: string }): string {
@@ -1172,6 +1173,7 @@ export function ShareThisReport({ groundId, saying }: { groundId: string; saying
     },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That did not share. Nothing has been sent, so try again.'),
   })
+  if (send.isPending) return <div className="gwui-sr-row gwui-light-report-share"><SharingNow /></div>
   return (
     <div className="gwui-sr-row gwui-light-report-share">
       {saying && <p className="gwui-sr-muted-prose">{saying}</p>}

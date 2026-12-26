@@ -148,7 +148,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Update the monthly price (in cents) for a subscription plan' })
   async setPricing(
     @Param('plan') plan: string,
-    @Body() body: { amountCents?: number; memberCap?: number | null; whatsappAddOnCents?: number | null; whatsappMonthlyLimit?: number | null; extraSeatCents?: number | null; whatsappPersonCents?: number | null },
+    @Body() body: { amountCents?: number; memberCap?: number | null; whatsappMonthlyLimit?: number | null; extraSeatCents?: number | null },
   ) {
     if (!Object.values(SubscriptionPlan).includes(plan as SubscriptionPlan)) {
       throw new BadRequestException('That plan does not exist, so choose one from the list.');
@@ -172,33 +172,17 @@ export class AdminController {
       await this.pricing.setMemberCap(plan as SubscriptionPlan, cap);
     }
 
-    /**
-     * WHATSAPP, THE PAID ADD-ON, AND ITS MONTHLY LIMIT (decision 78). Edited here the way the plan
-     * price is, so neither lives in code. The add-on price is bounded like a plan price, because it
-     * bills the same cards; null takes it off sale on this plan. The limit is a count of messages a
-     * month; null means no limit.
-     */
-    if (body?.whatsappAddOnCents !== undefined) {
-      const c = body.whatsappAddOnCents;
-      if (c !== null && (!Number.isInteger(c) || c < MIN_PLAN_AMOUNT_CENTS || c > MAX_PLAN_AMOUNT_CENTS)) {
-        throw new BadRequestException(`The WhatsApp price must be empty, or a whole number of cents between ${MIN_PLAN_AMOUNT_CENTS} and ${MAX_PLAN_AMOUNT_CENTS}.`);
-      }
-      await this.pricing.setWhatsAppAddOnCents(plan as SubscriptionPlan, c);
-    }
     /*
-     * THE EXTRA SEAT AND WHATSAPP PER PERSON (fix list item 6): edited here like the plan price, so neither lives in code.
-     * A whole number of cents from 50 (Stripe refuses less) to $1,000; empty takes it off sale on this plan.
+     * THE EXTRA SEAT (fix list item 6): edited here like the plan price, so it never lives in code. A whole number of cents
+     * from 50 (Stripe refuses less) to $1,000; empty takes it off sale on this plan. WhatsApp is in the plan's price
+     * (Hafsah, 10 December 2026), so only its monthly limit is edited here: a count of messages a month, null for no limit.
      */
-    for (const [field, what, set] of [
-      ['extraSeatCents', 'An extra seat', (c: number | null) => this.pricing.setExtraSeatCents(plan as SubscriptionPlan, c)],
-      ['whatsappPersonCents', 'WhatsApp for each person', (c: number | null) => this.pricing.setWhatsAppPersonCents(plan as SubscriptionPlan, c)],
-    ] as const) {
-      const c = (body as any)?.[field];
-      if (c === undefined) continue;
+    if (body?.extraSeatCents !== undefined) {
+      const c = body.extraSeatCents;
       if (c !== null && (!Number.isInteger(c) || c < MIN_PLAN_AMOUNT_CENTS || c > 100_000)) {
-        throw new BadRequestException(`${what} must be empty, or a whole number of cents between ${MIN_PLAN_AMOUNT_CENTS} and 100000.`);
+        throw new BadRequestException(`An extra seat must be empty, or a whole number of cents between ${MIN_PLAN_AMOUNT_CENTS} and 100000.`);
       }
-      await set(c);
+      await this.pricing.setExtraSeatCents(plan as SubscriptionPlan, c);
     }
     if (body?.whatsappMonthlyLimit !== undefined) {
       const l = body.whatsappMonthlyLimit;
@@ -210,8 +194,8 @@ export class AdminController {
 
     /** Enterprise has no self-serve price, but it does have a cap, so it reaches this method. */
     if (body?.amountCents === undefined) {
-      if (body?.memberCap === undefined && body?.whatsappAddOnCents === undefined && body?.whatsappMonthlyLimit === undefined && body?.extraSeatCents === undefined && body?.whatsappPersonCents === undefined) {
-        throw new BadRequestException('Nothing to change. Send amountCents, memberCap, extraSeatCents, whatsappPersonCents, whatsappAddOnCents or whatsappMonthlyLimit.');
+      if (body?.memberCap === undefined && body?.whatsappMonthlyLimit === undefined && body?.extraSeatCents === undefined) {
+        throw new BadRequestException('Nothing to change. Send amountCents, memberCap, extraSeatCents or whatsappMonthlyLimit.');
       }
       return this.pricing.listPlans();
     }

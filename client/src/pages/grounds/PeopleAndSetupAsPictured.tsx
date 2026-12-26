@@ -6,8 +6,7 @@ import { groundsApi, type GroundCadence, type PeopleAndSetup, type ASetupProblem
 import { conversationApi } from '@/api/conversation'
 import { participantRequestsApi, type ParticipantRequest } from '@/api/participantRequests'
 import {
-  Section, Panel, FieldRows, FieldRow, SwitchRow, FieldLabel, TextField, Select, Button, Note, Stack, FlexRow, Text, Folded, SmallMenu,
-} from '@/components/gw/ui'
+  Section, Panel, FieldRows, FieldRow, SwitchRow, FieldLabel, TextField, Select, Button, Note, Stack, FlexRow, Text, Folded, SmallMenu, OpenRow } from '@/components/gw/ui'
 import { AddPeopleForm, whereThisPersonIs, whosInItSays } from '@/components/gw/WhosInItRoster'
 import { useTheNextSeat } from '@/components/gw/this-adds-a-seat'
 import { TheStartingPoint } from '@/components/gw/StartingPointPanel'
@@ -325,7 +324,7 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
   const peersOptions = [{ key: 'named', label: 'Seen once the team’s report is shared, with names.' }, { key: 'unnamed', label: 'Seen once the team’s report is shared, without names.' }]
   const contactOptions = [{ key: 'hidden', label: 'Hidden from each other.' }, { key: 'visible', label: 'Visible, so people can contact each other.' }]
   const togetherOptions = [
-    ...(draft.workTogether === '' ? [{ key: '', label: 'Not said yet, so it is assumed from the kind of check-in.' }] : []),
+    ...(draft.workTogether === '' ? [{ key: '', label: 'You haven’t chosen, so I’m using what’s usual for this kind of check-in.' }] : []),
     { key: 'yes', label: 'They see each other’s work day to day, so they can confirm it.' },
     { key: 'no', label: 'They don’t see each other’s work.' },
   ]
@@ -392,18 +391,17 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
     const bounced = !p.userId && p.inviteDeliveryStatus === 'BOUNCED'
     const menu: { label: string; act: () => void }[] = [
       ...(isInitiator ? [{ label: p.roleAsDescribed?.trim() ? 'Change their role here' : 'Add their role here', act: () => openPart(p.id, 'role') }] : []),
-      ...(props.eachPerson && !p.managingOnly ? [{ label: isSelf ? 'What is on record for you' : 'What is on record for them', act: () => openPart(p.id, 'card') }] : []),
+      ...(props.eachPerson && !p.managingOnly ? [{ label: isSelf ? 'What’s written about you' : 'What’s written about them', act: () => openPart(p.id, 'card') }] : []),
       ...(isInitiator && latest?.id && latest.status !== 'COMPLETED' && p.userId && !isSelf ? [{ label: 'Send them a reminder', act: () => remind.mutate(latest.id) }] : []),
       ...(isInitiator && !p.userId && !p.awaitingSeat ? [{ label: 'Copy their invite link', act: () => copyInviteLink.mutate(p.id) }] : []),
       ...(isInitiator && bounced ? [{ label: 'Fix the address', act: () => { props.setFixingEmailId(p.id); props.setFixingEmailValue(p.email ?? '') } }] : []),
       ...(p.sharedSoloReport ? [{ label: 'Read the report they shared with you', act: () => openPart(p.id, 'report') }] : []),
     ]
     return (
-      <li id={`person-${p.id}`} key={p.id} className="ds-row">
-        <div className="ds-row-main">
+      <OpenRow key={p.id} id={`person-${p.id}`} name={`${row.name}${p.organisationGiven?.trim() ? ` (${p.organisationGiven.trim()})` : ''}`} round show={!!part || roleOpen || props.fixingEmailId === p.id}
+        sub={p.email || null}
+        side={theirSessions.length > 0 ? <span className="nl-ten" role="img" aria-label={`${theirSessions.filter((c: any) => c.status === 'COMPLETED').length} of ${theirSessions.length} check-ins done`}>{theirSessions.map((c: any) => <i key={c.id} className={c.status === 'COMPLETED' ? 'on' : ''} />)}</span> : p.managingOnly ? 'Runs it' : 'Not started'}>
           <Stack gap={4}>
-            <p className="ds-text-card">{row.name}</p>
-            {p.userId && p.email && <p className="ds-text-secondary">{p.email}</p>}
             {/* The lead reads her own note; anybody else reads only that there is one, as the server serves it, never its words. */}
             {isInitiator
               ? p.roleAsDescribed?.trim() && <p className="ds-text-secondary" data-leads-note>{theLeadsNote(p.roleAsDescribed)}</p>
@@ -447,8 +445,7 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
             {part === 'card' && props.eachPerson?.(p.id)}
             {part === 'report' && p.sharedSoloReport && <SoloReportBody report={p.sharedSoloReport as Record<string, unknown>} dense on="light" />}
           </Stack>
-        </div>
-        <div className="ds-row-actions">
+        <div className="nl-or-links">
           {isInitiator && p.userId && !(isSelf && p.managingOnly) && (
             <button type="button" className="gwui-plain-link" disabled={copyCheckInLink.isPending} onClick={() => copyCheckInLink.mutate(p.id)}>Copy check-in link</button>
           )}
@@ -458,7 +455,7 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
             </SmallMenu>
           )}
         </div>
-      </li>
+      </OpenRow>
     )
   }
 
@@ -641,8 +638,8 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
           {aSetting('contact', 'Email addresses', said(contactOptions, draft.contactHidden ? 'hidden' : 'visible'), canEditLeadOnly, (
             choose('Email addresses', draft.contactHidden ? 'hidden' : 'visible', contactOptions, (v) => set('contactHidden', v === 'hidden'))
           ))}
-          {aSetting('together', 'Confirming each other’s work', said(togetherOptions, draft.workTogether), canEditRunOrAdmin, (
-            choose('Confirming each other’s work', draft.workTogether, togetherOptions, (v) => set('workTogether', v))
+          {aSetting('together', 'Do people work together?', said(togetherOptions, draft.workTogether), canEditRunOrAdmin, (
+            choose('Do people work together?', draft.workTogether, togetherOptions, (v) => set('workTogether', v))
           ))}
           {page?.othersWithAccess && <FieldRow label="Who else can see it" value={page.othersWithAccess} />}
         </FieldRows>
@@ -783,7 +780,7 @@ function EndEarly({ groundId }: { groundId: string }) {
     <li className="ds-row" aria-label="Ending early">
       <div className="ds-row-main">
         <Stack gap={8}>
-          <p className="ds-text-secondary">Ending early makes everyone’s next check-in their last one. The final report reads the whole record.</p>
+          <p className="ds-text-secondary">Ending early makes everyone’s next check-in their last one. You then get one last report covering everything.</p>
           {asking && (
             <FlexRow gap={8} wrap align="center">
               <span>End early? Everyone’s next check-in becomes their final one.</span>

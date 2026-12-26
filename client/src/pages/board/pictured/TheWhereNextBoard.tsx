@@ -1,10 +1,11 @@
+import { aFirstName } from '@/lib/a-first-name'
 import { Section, Table } from '@/components/gw/ui'
 import { TheBar } from './TheBar'
 import './pictured-board.css'
 
 type Any = any
 const NOT_SAID = 'Not said yet'
-const firstName = (n: unknown) => String(n ?? '').trim().split(/\s+/)[0] ?? ''
+const firstName = (n: unknown) => aFirstName(n)
 
 /**
  * WHERE NEXT, RANKED (mvnext.jpg): one open table, a row for each theme people named, in the order of how many named it. The priorities

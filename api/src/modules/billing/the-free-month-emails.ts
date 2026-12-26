@@ -18,8 +18,8 @@ import { theirRoutineMessagesToday } from '../engagement/one-routine-message-a-d
  * THE FREE MONTH'S EMAILS, AND THE FOUR WEEKS AFTER IT (Hafsah, 15 October and 2 November 2026).
  *
  *   1. Three days before an organisation's free month ends, counted in the organisation's own day: what it will pay from
- *      then, worked out exactly as Plan and billing works out a month (the plan, each extra seat, WhatsApp for each person
- *      who used it, and the total), and the link to Plan and billing. To its admins, and the admin's one routine message that day.
+ *      then, worked out exactly as Plan and billing works out a month (the plan, each extra seat, and the total; WhatsApp is
+ *      in the plan's price), and the link to Plan and billing. To its admins, and the admin's one routine message that day.
  *   2. Once the free month has ended, the four weeks (`pricing.trialGrace`, see the-trial-grace.ts): everything keeps working,
  *      and the admins and leads are told how long is left and how to pay. One email a week, at the start of each week, and
  *      one a day in the last week, counting down ("Groundwork pauses in 5 days") to the last day. Then Groundwork pauses, and
@@ -67,11 +67,6 @@ export function whatItWillCost(orgName: string, after: { month: AMonth; planLabe
     : `${orgName} has ${people(after.people)}. The ${after.planLabel} plan is ${dollarsOf(m.planCents)} a month, and it includes ${m.included} seats.`);
   if (m.extraSeats > 0) {
     out.push(`You have ${m.extraSeats} ${m.extraSeats === 1 ? 'seat' : 'seats'} more than that, at ${dollarsOf(m.extraSeatCents)} each, which is ${dollarsOf(m.extraSeatsCents)} a month.`);
-  }
-  if (m.whatsappOn) {
-    out.push(m.whatsappFlatCents !== null
-      ? `WhatsApp stays at the price you have paid until now, which is ${dollarsOf(m.whatsappFlatCents)} a month.`
-      : `WhatsApp is ${dollarsOf(m.whatsappPersonCents)} a month for each person who uses it. ${m.whatsappPeople === 1 ? '1 person has used it' : `${m.whatsappPeople} people have used it`} this month, which is ${dollarsOf(m.whatsappCents)}.`);
   }
   out.push(`That is ${dollarsOf(m.totalCents)} a month in all.`);
   return out;

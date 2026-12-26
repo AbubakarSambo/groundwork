@@ -25,13 +25,16 @@ function mount(node: React.ReactNode) {
 }
 
 describe('the check-ins list row title', () => {
-  it('carries the 40px tap class', () => {
+  /* The whole row is the link now: the name's ::after covers it (the-new-look.css), which is well over 44px tall. */
+  it('the whole row can be tapped, not only the name', () => {
     mount(
       <table><tbody>
         <CheckInRow to="/grounds/g1" name="Sales team, Q3" forWhat="OKRs" stands="Check-in 1" />
       </tbody></table>,
     )
-    expect(screen.getByRole('link', { name: 'Sales team, Q3' }).className).toContain('gwui-tap-44')
+    expect(screen.getByRole('link', { name: 'Sales team, Q3' }).className).toContain('gwui-ci-table-name')
+    const look = readFileSync(join(__dirname, '..', '..', 'styles', 'the-new-look.css'), 'utf8')
+    expect(look).toMatch(/\.nl-ci \.gwui-ci-table-name::after \{ content: ''; position: absolute; inset: 0; \}/)
   })
 })
 

@@ -96,7 +96,7 @@ export function SpendRequestNewPage() {
               <TextField id="spend-amount" type="number" min={0} step="any" value={amount} onChange={e => setAmount(e.target.value)} />
             </div>
             <div className="gwui-suite-q">
-              <FieldLabel htmlFor="spend-what">What it is for</FieldLabel>
+              <FieldLabel htmlFor="spend-what">What do you need?</FieldLabel>
               <TextField id="spend-what" value={what} maxLength={300} onChange={e => setWhat(e.target.value)} />
             </div>
             {form.data?.categories && form.data.categories.length > 0 && (

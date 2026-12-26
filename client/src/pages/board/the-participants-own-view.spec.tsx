@@ -217,7 +217,7 @@ describe('the participant’s own view, first (board-as-participant.txt)', () =>
     }))
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     expect(screen.getByText('Your deals, day by day')).toBeTruthy()
-    expect(screen.getByText('You have no deals on record yet.')).toBeTruthy()
+    expect(screen.getByText('You have no deals yet.')).toBeTruthy()
   })
 
   it('Wairimu, who runs the check-in, reads her board exactly as before - no personal view, no fold', async () => {

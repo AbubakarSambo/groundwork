@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EveryDealDayByDay, ThePicturedOwnDeals, TheTeamToday } from './ThePicturedSalesBoard'
 
 /**
- * HAFSAH'S POINTS OF 17 OCTOBER (Drop Access), AS GRACE AND MERCY READ THEM ON THE PAGE. The rows are as the server serves them
- * with Release 1's sales board on (api: hafsahs-drop-access-points-as-each-reader-reads-them.spec.ts).
+ * HAFSAH'S POINTS OF 17 OCTOBER (Baridi Appliances), AS GRACE AND MERCY READ THEM ON THE PAGE. The rows are as the server serves them
+ * with Release 1's sales board on (api: hafsahs-sales-points-as-each-reader-reads-them.spec.ts).
  */
 const NOW = new Date('2026-10-15T17:00:00Z')
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
@@ -44,9 +44,10 @@ it('Grace reads each person\'s line from today, and "Not in yet" only for somebo
     patterns: [],
   }
   wrap(<TheTeamToday b={b} deals={{ rows: [] }} today="2026-10-15" groundId="g1" />)
-  const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+  const rowOf = (name: string) => screen.getByText(name).closest('[role="listitem"]') as HTMLElement
   expect(rowOf('Mercy').textContent).toContain('Greenfield Supermarket ordered 25 units')
   expect(rowOf('Mercy').textContent).not.toContain('Not in yet')
-  expect(rowOf('Omar').textContent).toContain('Hasn’t checked in today.')
+  /* Said once, as the word beside the name. */
+  expect(rowOf('Omar').textContent).not.toContain('Hasn’t checked in today.')
   expect(rowOf('Omar').textContent).toContain('Not in yet')
 })

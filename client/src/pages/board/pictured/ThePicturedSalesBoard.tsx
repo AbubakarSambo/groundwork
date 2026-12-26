@@ -1,4 +1,11 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
+import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
+import { aFirstName } from '@/lib/a-first-name'
+import { TheGoal } from '../new/TheGoal'
+import { saidPlainly } from '../new/in-plain-words'
 import { TICKET_KINDS, isATicketsKind, theTicketGrid } from './TheTicketsBoard'
+import { ThePeople } from '../new/ThePeople'
+import { WhatIsStuck } from '../new/WhatIsStuck'
 import { namesToCallAmong } from '@/lib/names-that-tell-people-apart'
 import { WhereThisIsHeadingBody } from '../WhereThisIsHeadingBody'
 import { theShapeOfTheRecords } from './the-shape-of-a-list'
@@ -11,7 +18,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { reportsApi } from '@/api/reports'
 import { toast } from 'sonner'
-import { Section, Panel, Tag, Button, EdgeList, EdgeRow, Table, Dot, OnAPhoneShowFirst } from '@/components/gw/ui'
+import { Section, Panel, Tag, Button, EdgeList, EdgeRow, Table, Dot, OnAPhoneShowFirst, Placed } from '@/components/gw/ui'
 import { checkInLinksApi } from '@/api/check-in-links'
 import { TheDealsCanBeChanged, WhatShowsItBlock } from '../WorkRecords'
 import './pictured-board.css'
@@ -96,7 +103,7 @@ export function aShortDay(at: string | Date): string {
   return `${day} ${month}`
 }
 
-const firstName = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+const firstName = (n: string | null | undefined) => aFirstName(n) || ''
 /* Each person by first name, and by the whole name where somebody else on the check-in has the same first name (page audit, 24 November, row 11). */
 const callThemOn = (b: Any) => namesToCallAmong(((b?.participants ?? []) as Any[]).map((p) => p?.name))
 /* Only a detail kept as the deal's value (the server's theValueOf), never another detail standing in for one ("Kevin, Paul"). */
@@ -136,7 +143,7 @@ export function soldAndProven(c: { counts: string; sold: number; proven: number 
 }
 
 /**
- * THE TEAM'S GOAL AS IT STANDS, AND WHAT STOPS THE WORK, AT THE TOP OF THE LEAD'S SALES BOARD (Drop Access, final run of 22 November, bug N1).
+ * THE TEAM'S GOAL AS IT STANDS, AND WHAT STOPS THE WORK, AT THE TOP OF THE LEAD'S SALES BOARD (Baridi Appliances, final run of 22 November, bug N1).
  * Wairimu changed the goal to a waitlist of shops because the freezers are out of stock. Amani's board said the new goal and when and why
  * it changed, and Wairimu's own board said none of it: the sales board drew only the headline question and a bar, and no headline question is
  * made of a waitlist. The goal's name (where no question says it) and what changed it are drawn here, as the engine serves them to this reader.
@@ -171,7 +178,7 @@ export function HeadlineAndGap({ b, deals, groups }: { b: Any; deals: Any; group
   const target = aim?.target ?? null
   const gapAfterLikely = target != null && done != null ? Math.max(0, target - done - likely) : null
   /*
-   * THE SERVER COUNTS THE GAP BY WHAT EACH DEAL HOLDS (Drop Access, 17 October): "To close the gap, all seven of these" was said
+   * THE SERVER COUNTS THE GAP BY WHAT EACH DEAL HOLDS (Baridi Appliances, 17 October): "To close the gap, all seven of these" was said
    * of 55 units over seven deals holding 13 between them. Where the server sent its own heading, that is the one read, with its
    * sentence under it where the deals hold units or value; where it sent none, the deals are counted one each, as before.
    */
@@ -187,38 +194,25 @@ export function HeadlineAndGap({ b, deals, groups }: { b: Any; deals: Any; group
   return (
     <div className="pb-head">
       <div>
-        {headline?.question && <p className="pb-q">{headline.question}</p>}
-        {headline?.answer && <p className="pb-answer">{headline.answer}</p>}
-        <TheGoalAsItStands b={b} aim={aim} cls={{ label: 'pb-q', goal: 'pb-answer', said: 'pb-note' }} />
-        {target != null && done != null && (
-          <TheBar of={target} shown={done} likely={Math.min(likely, target - done)} label={`${done} of ${target} done, ${likely} more likely.`} />
-        )}
-        {deals && (
-          <>
-            <div className="pb-tiles">
-              {/* Counted from the deals on record, the picture's "21 sold, 17 with proof of payment" (Hafsah, 17 October). */}
-              {done != null && (aim?.fromTheDeals && aim.fromTheDeals.counts !== 'new leads'
-                ? <span>{soldAndProven(aim.fromTheDeals)}</span>
-                : <span><b>{done}</b> {aim?.name && /sale/i.test(aim.name) ? 'sold' : 'done'}</span>)}
-              <span><b>{likely}</b> likely</span>
-              <span><b>{possible.length}</b> possible</span>
-            </div>
-            <div className="pb-tiles pb-tiles-2">
-              <span><b>{nextQuarter}</b> next quarter, <b>{coolingOrCold}</b> cooling or cold</span>
-              {/* One question, one target: new leads are their own line (quality pass, 18 October, B-1). */}
-              {((headline?.besides ?? []) as Any[]).map((x: Any) => <span key={x.objectiveId}>{x.says}</span>)}
-            </div>
-            <p className="pb-note">No chance-to-close percentages yet. They need a quarter of this team’s own results.</p>
-          </>
-        )}
+        {/* The same goal card as the pictured board, so a reader without the design pass reads the same plain words. Nothing at nought is counted out loud. */}
+        <TheGoal b={b} aim={aim} today={isoDay(theServersNow())} quiet={coolingOrCold} legend={aim?.fromTheDeals ? [
+          { n: aim.fromTheDeals.proven ?? 0, says: 'paid', tone: 'good' }, { n: aim.fromTheDeals.shown ?? 0, says: 'on a signed order', tone: 'soon' },
+          { n: Math.max(0, (aim.fromTheDeals.sold ?? 0) - (aim.fromTheDeals.proven ?? 0) - (aim.fromTheDeals.shown ?? 0)), says: 'still need proof', tone: 'warn' },
+        ] : undefined}>
+          {headline?.answer && <p>{saidPlainly(headline.answer)}</p>}
+          <TheGoalAsItStands b={b} aim={aim} cls={{ label: 'ds-text-secondary', goal: 'ds-text-body', said: 'ds-text-body' }} />
+          {deals && <p>{[likely && `${likely} nearly there`, possible.length && `${possible.length} in progress`, nextQuarter && `${nextQuarter} for later`, coolingOrCold && `${coolingOrCold} going quiet`].filter(Boolean).join(', ') || 'No open deals yet'}.</p>}
+          {((headline?.besides ?? []) as Any[]).map((x: Any) => <p key={x.objectiveId}>{x.says}</p>)}
+          {deals && <p>There are no chances of closing here yet. They need a quarter of this team’s own results.</p>}
+        </TheGoal>
       </div>
       {deals && gapHeading && possible.length > 0 && (
-        <Panel>
+        <Placed as={gapHeading}><Panel>
           <h2 className="pb-gap-h">{gapHeading}</h2>
           {gapSays && <p className="pb-note">{gapSays}</p>}
           {/* Every one of them, open (Hafsah, 13 November 2026): the list of deals that could close the gap is read, not folded. */}
           <OnAPhoneShowFirst items={possible} first={6} render={(d: Any) => <AGapRow key={d.id} d={d} releaseOne={!!b.releaseOneSalesBoard} />} />
-        </Panel>
+        </Panel></Placed>
       )}
     </div>
   )
@@ -248,13 +242,13 @@ export function WhatTheTargetAssumes({ b }: { b: Any }) {
   return (
     <>
       {rows.map((o: Any) => (
-        <Panel key={o.id}>
+        <Placed key={o.id} as="What this target assumes"><Panel>
           {/* A bold line in its panel, not a section heading, as the prototype's board draws it. */}
           <b className="t-h3">{`What the target of ${Number(o.target).toLocaleString('en-GB')} assumes`}</b>
           <ul className="pb-bullets">
             {o.assumes.map((a: string) => <li key={a}>{a}</li>)}
           </ul>
-        </Panel>
+        </Panel></Placed>
       ))}
     </>
   )
@@ -313,7 +307,7 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
       detail: 'Share it when you are ready.',
       node: (
         <span className="pb-own-team-actions">
-          <Button kind="quiet" onClick={() => shareNow.mutate()} disabled={shareNow.isPending}>Share now</Button>
+          {shareNow.isPending ? <SharingNow /> : <Button kind="quiet" onClick={() => shareNow.mutate()}>Share now</Button>}
           {!sharing?.held && sharing?.at && <Button kind="quiet" onClick={() => holdIt.mutate()} disabled={holdIt.isPending}>Hold it</Button>}
         </span>
       ),
@@ -340,7 +334,7 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
       items.push({
         key: `chasing-${c.participantId}`, kind: 'look',
         title: `${c.first} has followed up ${c.deals === 1 ? 'a lead' : `the same ${c.deals} leads`} with no reply for ${c.checkIns} check-ins`,
-        detail: `The stall rule says drop ${c.deals === 1 ? 'it' : 'them'}. Nothing on record says why ${c.first} is still following ${c.deals === 1 ? 'it' : 'them'} up.`,
+        detail: `The stall rule says drop ${c.deals === 1 ? 'it' : 'them'}. Nobody has said why ${c.first} is still following ${c.deals === 1 ? 'it' : 'them'} up.`,
         node: <Button kind="quiet" to={`/grounds/${groundId}?tab=context`}>{`Ask ${c.first}`}</Button>,
       })
     }
@@ -456,7 +450,7 @@ export function EveryDealDayByDay({ b, section, now, groundId, heading = 'Every 
       {rows.length === 0 ? (
         <p className="gwui-panel-text">{lost.length
           ? 'No deal is open now. The deals that were lost are listed under Lost deals, and why.'
-          : 'No deal is on record yet.'}</p>
+          : 'No deals yet.'}</p>
       ) : (
         <>
         {/* The key, one line, with the marks the table uses (the prototype's "Ringed is someone's word; filled is proven"). */}
@@ -543,7 +537,7 @@ export function EveryDealDayByDay({ b, section, now, groundId, heading = 'Every 
  * open grid above, and no open total counts it.
  */
 export const LOST_NOTE = 'A reason with no source stays unverified. An unknown reason is flagged, because it can’t be learned from.'
-export const NO_LESSON_ON_RECORD = 'Nothing on record teaches anything from it yet.'
+export const NO_LESSON_ON_RECORD = 'Nothing to learn from it yet.'
 export const NO_REASON_GIVEN_YET = 'Nobody has said why yet.'
 
 export function LostDeals({ lost, myParticipantId }: { lost: Any[]; myParticipantId: string | null }) {
@@ -605,7 +599,7 @@ export function TheOpenDeal({ r, groupNote, today, groundId, onChange, ownTag = 
           {(r.valueLine ?? r.value) && <span>{r.valueLine ?? r.value}</span>}
         </div>
         <div className="pb-detail-who">
-          {/* On a person's own board, the deal is named as theirs, said to them as "you" like "Your read, in your words" below it (Drop Access short run, item 14: "Mercy’s account" beside "Your read"). */}
+          {/* On a person's own board, the deal is named as theirs, said to them as "you" like "Your read, in your words" below it (Baridi Appliances short run, item 14: "Mercy’s account" beside "Your read"). */}
           {ownTag ? <Tag tone="attention">{ownTag}</Tag> : <Tag tone={r.mark === 'proven' ? 'proven' : 'plain'}>{PROOF_TAG[r.mark ?? 'said'] ?? 'In their words'}</Tag>}
           <span>{ownTag
             ? (lastContactIn(r, today) ? `Your last contact was ${lastContactIn(r, today)}.` : '')
@@ -669,7 +663,7 @@ export function TheOpenDeal({ r, groupNote, today, groundId, onChange, ownTag = 
 
 const TEAM_TAG: Record<string, { word: string; tone: 'proven' | 'attention' | 'plain' }> = {
   'has not answered': { word: 'Not in yet', tone: 'plain' },
-  'nothing to do': { word: 'Nothing needs you', tone: 'proven' },
+  'nothing to do': { word: 'Nothing to do', tone: 'proven' },
   'waiting on someone': { word: 'Waiting on someone', tone: 'attention' },
   'something in the way two weeks': { word: 'Stuck two weeks', tone: 'attention' },
   'behind the pace': { word: 'Behind the pace', tone: 'attention' },
@@ -730,75 +724,28 @@ export function TheTeamToday({ b, deals: dealSection, today, groundId }: { b: An
     return [done, `${first}’s target is ${Number(o.target).toLocaleString('en-GB')}.`].filter(Boolean).join(' ')
   }
   return (
-    <Section heading="The team today" note={designPass ? "Each person’s line, their last 10 check-ins, and what keeps coming up" : undefined}>
-      {/* Who has answered this session, the one count Today, the check-in's page and Ask say (api this-sessions-count.ts). */}
-      {!designPass && theClocksSessionSaid(b)?.says && <p className="pb-foot" data-testid="the-team-today-count">{theClocksSessionSaid(b)!.says}</p>}
-      {/* One open table, a row for every person (Hafsah, 13 November 2026), in the prototype's order: the person, their line, the tag, the last ten check-ins, and what keeps coming up. */}
-      <Table
-        caption="The team today, one row for each person"
-        phone="stack"
-        hideHeader
-        columns={theWork ? [
-          { key: 'who', header: 'Person', rowHeader: true, width: '11%' },
-          { key: 'line', header: 'Their line this week', width: '14%' },
-          { key: 'work', header: `Their ${theWork.many} on record`, width: '15%' },
-          { key: 'tag', header: 'What their work shows', width: '16%' },
-          { key: 'squares', header: 'Their last 10 check-ins', width: '15%' },
-          { key: 'keeps', header: 'What keeps coming up', width: '29%' },
-        ] : [
-          /* With the design pass on, the line has the room board-as-lead.jpg gives it, so each row stays one line high. */
-          { key: 'who', header: 'Person', rowHeader: true, width: designPass ? '10%' : '14%' },
-          { key: 'line', header: 'Their line this week', width: designPass ? '38%' : '15%' },
-          { key: 'tag', header: 'What their work shows', width: designPass ? '14%' : '19%' },
-          { key: 'squares', header: 'Their last 10 check-ins', width: designPass ? '14%' : '17%' },
-          { key: 'keeps', header: 'What keeps coming up', width: designPass ? '24%' : '35%' },
-        ]}
-        rows={rows.map((r) => {
-          /*
-           * ABOUT TODAY (Hafsah's point 10): where the server says whether they checked in today, "Not in yet" is for somebody who
-           * has not, never for somebody who did and whose next session has opened since.
-           */
-          const served = String(reasonOf.get(r.participantId) ?? '')
-          const reason = r.checkedInToday === false ? 'has not answered' : r.checkedInToday === true && served === 'has not answered' ? '' : served
-          /* On a day the check-in does not run, the day they were last in (quality pass, 18 October, B-21). */
-          /* What they said today is said in full beside them, so the tag is about the work only, never the reason said short. */
-          const says = saysOf.get(r.participantId) ?? null
-          const tag = r.lastIn ? { word: `Last in ${r.lastIn}`, tone: 'plain' as const } : aTagForTheWork(says ? '' : reason, dealsOf(r.participantId), today, r.workTag)
-          /* Each sentence once: the person's line already is what the board says of them, so it is not said again under it (round 3: every row read its line twice). */
-          const more = [...new Set([theirTarget(r.participantId, firstName(r.who)), says, ...morning.filter((l) => l.participantId === r.participantId).map((l) => l.text)].filter(Boolean) as string[])].filter((x) => x !== r.line)
-          return {
-            who: <Link className="pb-name-link" to={`/grounds/${groundId}/person/${r.participantId}`}>{callThemOn(b)(r.who)}</Link>,
-            line: designPass ? <>{r.line}</> : <>{r.line}{more.map((x) => <span className="pb-row-more" key={x}>{x}</span>)}{/* "Nudge Peter": served to the lead alone, with the direct morning on (TheNudgeButton.tsx). */}{r.nudge && <span className="pb-row-more"><TheNudgeButton groundId={groundId} nudge={r.nudge} /></span>}</>,
-            ...(theWork ? { work: (() => {
-              const mine = workOf(r.participantId)
-              const proven = mine.filter((w) => w.mark === 'proven').length
-              if (!mine.length) return <span className="pb-sub">None on record yet</span>
-              return <><b>{mine.length}</b>{` ${mine.length === 1 ? theWork.one : theWork.many}`}<TheBar of={mine.length} shown={proven} said={mine.length - proven} label={`${callThemOn(b)(r.who)} has ${mine.length} ${mine.length === 1 ? theWork.one : theWork.many}, ${proven} shown by a document`} /></>
-            })() } : {}),
-            tag: tag ? { tag: tag.word, tone: tag.tone } : null,
-            /* A person with no check-in yet has no squares to draw: the cell says so in words, never an empty cell (boards pass 4, defect 9). */
-            squares: lastTen(b, r.participantId).length === 0 ? <span className="pb-sub">No check-in yet.</span> : (
-              <span className="pb-squares" aria-label={`${callThemOn(b)(r.who)}, the last 10 check-ins`}>
-                {lastTen(b, r.participantId).map((s, i) => <span key={i} className={`pb-sq${s === 'miss' ? ' pb-sq-miss' : s === 'up' ? ' pb-sq-up' : ''}`} />)}
-              </span>
-            ),
-            /* What keeps coming up, then what to coach this week, about the work (quality pass, 18 October, Q6). */
-            keeps: <><span className="pb-sub">{[r.keepsComingUp ?? theirWorkPattern(r.participantId), r.thisWeek].filter(Boolean).join(' ')}</span>{/* The lead's nudge stays on the row, at its end, so the line stays one line (design pass). */}{designPass && r.nudge && <TheNudgeButton groundId={groundId} nudge={r.nudge} />}</>,
-          }
-        })}
-      />
-      {designPass && <p className="pb-foot">These are about the work. Open anyone to see what they said and what the proof shows.</p>}
+    <Section heading="The team today">
+      {/* How many have answered this check-in, in the server's own words, so every screen says the same number. */}
+      {!designPass && theClocksSessionSaid(b)?.says && <p className="nl-line" data-testid="the-team-today-count">{theClocksSessionSaid(b)!.says}</p>}
+      <ThePeople people={rows.map((r) => {
+        const served = String(reasonOf.get(r.participantId) ?? '')
+        const reason = r.checkedInToday === false ? 'has not answered' : r.checkedInToday === true && served === 'has not answered' ? '' : served
+        const says = saysOf.get(r.participantId) ?? null
+        const more = [...new Set([theirTarget(r.participantId, firstName(r.who)), designPass ? null : says, ...morning.filter((l) => l.participantId === r.participantId).map((l) => l.text), r.keepsComingUp ?? theirWorkPattern(r.participantId), r.thisWeek].filter(Boolean) as string[])].filter((x) => x !== r.line)
+        const mine = workOf(r.participantId), proven = mine.filter((w) => w.mark === 'proven').length
+        return {
+          id: r.participantId, name: callThemOn(b)(r.who), to: `/grounds/${groundId}/person/${r.participantId}`, line: r.line, inToday: r.checkedInToday ?? null, lastIn: r.lastIn ?? null,
+          tag: aTagForTheWork(says ? '' : reason, dealsOf(r.participantId), today, r.workTag), squares: lastTen(b, r.participantId).filter((x) => x !== 'up').map((x) => x === 'done'), about: more,
+          work: theWork && mine.length ? <p className="nl-line nl-about">{`${mine.length} ${mine.length === 1 ? theWork.one : theWork.many}, ${proven === mine.length ? 'all with proof' : proven ? `${proven} with proof` : 'no proof yet'}`}</p> : null,
+          nudge: r.nudge ? <TheNudgeButton groundId={groundId} nudge={r.nudge} /> : null,
+        }
+      })} />
     </Section>
   )
 }
 
 /* ------------------------------------------------------------------ blockers */
 
-const BLOCKER_TAG: Record<string, { word: string; tone: 'concern' | 'attention' | 'action' }> = {
-  blocking: { word: 'Blocking', tone: 'concern' },
-  waiting: { word: 'Waiting', tone: 'attention' },
-  decision: { word: 'Decision', tone: 'action' },
-}
 
 export function Blockers({ b, groundId }: { b: Any; groundId: string }) {
   const { data: links } = useQuery({ queryKey: ['check-in-links', groundId], queryFn: () => checkInLinksApi.get(groundId), staleTime: 30_000, retry: false })
@@ -806,34 +753,9 @@ export function Blockers({ b, groundId }: { b: Any; groundId: string }) {
   const elsewhere = new Set(((links as Any)?.waitingOnOtherTeams ?? []).map((w: Any) => w.id))
   const rows: Any[] = (b.blockers ?? []).filter((x: Any) => x.state !== 'cleared' && !elsewhere.has(x.id))
   if (!rows.length) return null
-  const leadId = b.myParticipantId
   return (
     <Section heading="Blockers">
-      <div className="pb-cards">
-        <OnAPhoneShowFirst items={rows} first={5} render={(x) => {
-          const isADecision = !!leadId && x.onParticipantId === leadId
-          const tag = BLOCKER_TAG[isADecision ? 'decision' : x.state] ?? BLOCKER_TAG.waiting
-          const on = isADecision ? 'You' : (x.on ?? x.onLabel ?? (x.says?.match(/waiting on (.+?) for /)?.[1]) ?? null)
-          return (
-            <div className="pb-card" key={x.id}>
-              <div className="pb-card-top">
-                <h3 className="pb-card-h">{x.name ? x.name.charAt(0).toUpperCase() + x.name.slice(1) : x.says}</h3>
-                <Tag tone={tag.tone}>{tag.word}</Tag>
-              </div>
-              <div className="pb-facts">
-                {on && <span><span className="pb-l">Waiting on:</span> {on}</span>}
-                {x.raised && <span><span className="pb-l">Raised:</span> {x.raised.says}</span>}
-                {x.holdingUp && <span><span className="pb-l">Affects:</span> {x.holdingUp}</span>}
-                {x.timeGiven && !/^No time has been given/.test(x.timeGiven) && <span className="pb-wide"><span className="pb-l">Promised:</span> {x.timeGiven}</span>}
-                {/* What was tried, as a full sentence; the kit has no "Tried:" label (quality pass, 18 October, Q4). */}
-                {x.tried && <span className="pb-wide">{x.tried}</span>}
-                {x.proof?.says && <span className="pb-wide"><span className="pb-l">What the proof shows:</span> {x.proof.says}</span>}
-              </div>
-              <div className="pb-clear"><b>Would clear it:</b> {x.wouldClearIt ?? x.wouldClearItSays}</div>
-            </div>
-          )
-        }} />
-      </div>
+      <WhatIsStuck rows={rows} me={b.myParticipantId ?? null} today={isoDay(theServersNow())} />
     </Section>
   )
 }
@@ -898,7 +820,7 @@ export function TheStageBars({ data }: { data: Any }) {
             <FragmentRow key={s.stage}>
               <span>{s.stage}</span>
               <TheBar form="stage" label={s.says} of={most} said={s.reported ?? 0} shown={s.lost ? (s.withAReason ?? 0) : (s.met ?? s.withProof ?? 0)} />
-              <span>{s.lost ? `${s.reported} lost, ${s.withAReason ?? 0} with a reason` : s.met != null ? (s.reported == null ? `${s.met} met` : `${s.reported} said, ${s.met} met`) : `${s.reported} said, ${s.withProof} with proof`}</span>
+              <span>{s.lost ? `${s.reported} lost, ${s.withAReason ?? 0} with a reason` : s.met != null ? howMany(s) : `${s.reported}, ${s.withProof ? `${s.withProof} with proof` : 'no proof yet'}`}</span>
             </FragmentRow>
           ))}
         </div>
@@ -906,8 +828,8 @@ export function TheStageBars({ data }: { data: Any }) {
         <p className="gwui-panel-text">{data.says ?? data.why}</p>
       )}
       {criteriaKnown
-        ? <p className="pb-foot">Outlined: what people reported. Filled: what meets the criteria.</p>
-        : <p className="pb-foot">Outlined: what people reported. Filled: what has proof behind it.</p>}
+        ? <p className="pb-foot">The outline is what people told us. The solid part is what we could confirm.</p>
+        : <p className="pb-foot">The outline is what people told us. The solid part has proof.</p>}
     </>
   )
 }
@@ -917,7 +839,7 @@ export function ReportedAgainstCriteria({ b, heading = 'Reported vs criteria met
   if (!data) return null
   const criteriaKnown = (data.stages ?? []).some((s: Any) => s.met != null)
   return (
-    <Section heading={heading} note="The shape of the work">
+    <Section heading={heading}>
       <Panel>
         <TheStageBars data={data} />
       </Panel>
@@ -934,7 +856,7 @@ export function WhoCheckedIn({ b }: { b: Any }) {
   const rows: Any[] = (b.checkInGrid?.rows ?? []).filter((r: Any) => !r.managingOnly)
   if (!rows.length) return null
   return (
-    <Section heading="Who checked in" note="The last 10 check-ins, one row each">
+    <Section heading="Who checked in" note="A coloured square is a check-in they did">
       <div className="pb-who-grid">
         {rows.map((r) => (
           <FragmentRow key={r.participantId}>
@@ -1072,6 +994,13 @@ export function WaitingOnOtherTeams({ groundId }: { groundId: string }) {
 
 /* ------------------------------------------------------------------ open issues */
 
+/** "11, all confirmed": how many are at a stage, and how many of them we could confirm. */
+export const howMany = (s: Any): string => { const met = s.met ?? 0, n = Math.max(s.reported ?? 0, met); return n === 0 ? 'None yet' : met >= n ? `${n}, all confirmed` : `${n}, ${met || 'none'} confirmed` }
+/** Where an issue is, in words. */
+const STEP_WORDS: Record<string, string> = { Unclear: 'Not clear yet', Understood: 'You both understand it', Options: 'Choosing what to do', Decided: 'Decided', 'Being done': 'Being done', Checked: 'Done and checked' }
+export function WhereItIs({ at }: { at: number }) {
+  return <p className="nl-step-line" aria-label="Where it is"><span className="nl-along" aria-hidden>{ISSUE_STEPS.map((s, i) => <i key={s} className={i <= at ? 'on' : ''} />)}</span><b>{STEP_WORDS[ISSUE_STEPS[at]]}</b><small>{`Step ${at + 1} of ${ISSUE_STEPS.length}`}</small></p>
+}
 export const ISSUE_STEPS = ['Unclear', 'Understood', 'Options', 'Decided', 'Being done', 'Checked']
 
 function TheQuietOne({ quiet }: { quiet: { label: string; says: string } }) {
@@ -1098,11 +1027,7 @@ export function OpenIssues({ b, renderActions }: { b: Any; renderActions: (a: An
             return (
               <Panel key={i.id}>
                 <h3 className="pb-card-h">{i.title}</h3>
-                <div className="pb-steps">
-                  {ISSUE_STEPS.map((s, n) => (
-                    <span key={s} className={`pb-step${n < at ? ' pb-step-done' : n === at ? ' pb-step-now' : ''}`}>{n < at ? `✓ ${s}` : n === at ? `${s} (now)` : s}</span>
-                  ))}
-                </div>
+                <WhereItIs at={at} />
                 {i.next && <p className="pb-issue-next">{`Next: ${i.next}`}</p>}
                 {i.conversation && (
                   <div className="pb-convo">

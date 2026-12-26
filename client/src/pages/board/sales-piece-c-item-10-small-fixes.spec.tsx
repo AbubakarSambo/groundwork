@@ -78,7 +78,7 @@ describe('sales piece C, item 10: small fixes', () => {
   it('ends "The team today" with the short footnote, since no row opens to a person’s page', async () => {
     renderBoard()
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
-    const section = screen.getByText('The team today').closest('section') as HTMLElement
+    const section = screen.getByText('Your team').closest('section') as HTMLElement
     expect(within(section).getByText('These are about the work.')).toBeTruthy()
     expect(within(section).queryByText(/Open anyone to see/)).toBeNull()
   })

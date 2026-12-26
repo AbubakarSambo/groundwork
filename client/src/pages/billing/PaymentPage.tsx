@@ -74,7 +74,7 @@ export function PaymentPage() {
             underneath, that sessions are not charged for - a title that contradicted its own
             body. The only thing left to do here is redeem an access code (the session-purchase
             form is gone; see the comment below), so the title now says that. */}
-        <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--gw-dark)', marginBottom: 4 }}>
+        <div style={{ fontSize: 22, fontWeight: 600, color: 'var(--gw-dark)', marginBottom: 4 }}>
           {ground?.isFreeGround ? 'This check-in' : 'Use an access code'}
         </div>
         {groundName && (
@@ -118,7 +118,7 @@ export function PaymentPage() {
             </button>
           ) : (
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 10 }}>Access code</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 10 }}>Access code</div>
               <input
                 type="text"
                 value={code}

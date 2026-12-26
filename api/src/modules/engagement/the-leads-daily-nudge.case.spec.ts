@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import { TodayController } from '../grounds/today.controller';
 import { everythingOutstandingFor, sendTheLeadsDailyNudges, theWindowForm, theTemplateParagraph, theNudgeParts, theNudgeSubject, atMostThreeLines, type WhatIsOutstanding } from './the-leads-daily-nudge';
-import { TEMPLATES, A_TEMPLATE_BODY_LIMIT, OUTSIDE_THE_WINDOW, NOT_TODAY, THEY_SAID_NOT_NOW, NOT_TURNED_ON_QUIETLY } from '../whatsapp/a-message-outside-the-window';
+import { TEMPLATES, A_TEMPLATE_BODY_LIMIT, OUTSIDE_THE_WINDOW, NOT_TODAY, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { THEY_HAD_ONE_TODAY } from './one-routine-message-a-day';
 import { THEIR_KEYS_CANNOT_BE_OPENED } from '../whatsapp/an-organisations-own-keys';
-import { WHATSAPP_NOT_ON_A_PAID_PLAN } from '../billing/whatsapp-add-on.service';
+import { whatThePersonReads } from '../billing/whatsapp-add-on.service';
 import { theFirstContactLine, ITS_OWN_WORDS_AT_MOST } from '../whatsapp/the-first-message-to-a-number';
 
 /**
@@ -201,10 +201,17 @@ describe('who gets it, and how', () => {
   it.each([
     ['the day\'s one message has already gone', NOT_TODAY],
     ['she replied "Not now" today', THEY_SAID_NOT_NOW],
-    ['her organisation has not turned WhatsApp on', NOT_TURNED_ON_QUIETLY],
     ['she has had her one routine message today', THEY_HAD_ONE_TODAY],
   ])('when %s, nothing more is sent by any door', async (_why, error) => {
     const m = aMorning({ sendResult: { sent: false, error } });
+    expect(await m.run()).toEqual({ tried: 1 });
+    expect(m.whats).toHaveLength(1);
+    expect(m.mails).toEqual([]);
+  });
+
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('a lead whose organisation never turned WhatsApp on gets it on WhatsApp like everyone, and no email', async () => {
+    const m = aMorning({ sendResult: { sent: true } });
     expect(await m.run()).toEqual({ tried: 1 });
     expect(m.whats).toHaveLength(1);
     expect(m.mails).toEqual([]);
@@ -215,7 +222,8 @@ describe('who gets it, and how', () => {
     ['Meta refuses it', '{"error":{"message":"(#131026) Message undeliverable","type":"OAuthException","code":131026}}'],
     ['WhatsApp is not configured on this server', 'WhatsApp is not configured on this deployment'],
     ['the organisation\'s keys cannot be opened', THEIR_KEYS_CANNOT_BE_OPENED],
-    ['the WhatsApp add-on is held', WHATSAPP_NOT_ON_A_PAID_PLAN],
+    /* Hafsah, 10 December 2026: the add-on is gone; the only WhatsApp hold left is the month's limit. */
+    ['the organisation has used all its WhatsApp messages this month', whatThePersonReads(new Date('2026-10-12T06:00:00Z'))],
     ['the template could not be sent', 'template send failed'],
     ['no reason is given', undefined],
   ])('when %s, she is owed it by email, once, with the same facts', async (_why, error) => {

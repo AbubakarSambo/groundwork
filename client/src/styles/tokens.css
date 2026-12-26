@@ -73,7 +73,8 @@
   /* THE GRID (rule 1): the content column beside the side rail, and where a phone begins. */
   --ds-content: 1150px;
   --ds-rail: 232px;
-  --ds-phone: 860px; /* a media query cannot read a variable, so blocks.css writes 860px in its @media line; the check holds the two equal */
+  --ds-picker: 240px; /* the column a choice sits in beside its words, as on Who looks after what */
+  --ds-phone: 860px; /* a query cannot read a variable, so blocks.css writes 860px in its @container line; the check holds the two equal */
   /* The conversation's one column (rule 1): a check-in is read, so it keeps the prototype's .ci-focus width. */
   --ds-conversation: 560px;
 

@@ -1,10 +1,10 @@
 import { CheckInOnWhatsApp } from '@/components/gw/CheckInOnWhatsApp'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { boardApi } from '@/api/board'
 import { toast } from 'sonner'
 import { Link, useSearchParams } from 'react-router-dom'
-import { todayApi, type Need } from '@/api/today'
+import { todayApi } from '@/api/today'
+import { WhatNeedsYouList } from './WhatNeedsYouList'
 import { withComingUpTellingTwoApart } from './tell-apart-coming-up'
 import { useAuthStore } from '@/stores/auth'
 import { Page, Section, EdgeList, EdgeRow, Button, Note, Empty, ComingUp, Panel, Held } from '@/components/gw/ui'
@@ -15,13 +15,12 @@ import { AppealsToDecide } from '@/components/gw/Suggestions'
 import { groundsApi } from '@/api/grounds'
 import { YouAreIn } from './YouAreIn'
 import { NameYourOrganisation } from './NameYourOrganisation'
-import { TheReasonYouMissed } from './TheReasonYouMissed'
 import { firstWordOfAName } from '@/lib/the-first-word-of-a-name'
 import { RequestLinks } from '@/pages/suites/QueuePage'
 import { yourRequestsApi, reviewsApi } from '@/api/suites'
 import { useSuitesOnForYou } from '@/hooks/useSuitesOnForYou'
 import { useSuitesKnownOffStore } from '@/stores/suites-known-off'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { todayGreetingLine } from '@/lib/the-greeting-line-does-not-claim-what-needs-you-does-not'
 import { useAnUnfinishedSetup } from '@/pages/auth/entry-handover'
 import { TheSetupNotSavedYet } from '@/components/gw/TheSetupNotSavedYet'
@@ -133,6 +132,7 @@ export function TodayPage() {
   /* Where each item goes is the server's `to` alone (waiting-for-you-to-approve.ts, what-needs-you.service.ts): an approval opens the
      queue filtered to this reader, and finance's item opens the requests for finance. */
   const comingUp = data?.comingUp ?? []
+  const [allComingUp, setAllComingUp] = useState(false)
 
   /*
    * A SETUP LEFT UNFINISHED IS THE FIRST THING THAT NEEDS YOU (Hafsah's blocker, 31 October 2026). Three leads in round 3 told the
@@ -166,28 +166,6 @@ export function TodayPage() {
     onError: () => toast.error('That didn’t send. Try again.'),
   })
 
-  /* The rows of "What needs you", in order, every one drawn (Hafsah, 21 November: nothing folded away). */
-  const firstStart = needs.findIndex((m: Need) => m.action.label === 'Start it')
-  const needRows: ReactNode[] = [
-    ...(unfinished ? [<TheSetupNotSavedYet key="unfinished" unfinished={unfinished} primary />] : []),
-    ...needs.map((n: Need, i: number) => (
-      <EdgeRow
-        key={n.key}
-        kind={n.kind}
-        /* One line of title: a second sentence goes to the detail line when there is none (Hafsah, 25 October). */
-        title={aSentenceAsARow(n.title, n.detail).title}
-        detail={aSentenceAsARow(n.title, n.detail).detail}
-        to={n.action.to}
-        actions={<>
-          {/* ONE NAVY BUTTON (Hafsah, 30 September): only the first "Start it", the most important, is navy. With the design pass on,
-              every other action is a quiet link. */}
-          <Button kind={!unfinished && n.action.label === 'Start it' && i === firstStart ? 'primary' : 'quiet'} to={n.action.to}>{n.action.label}</Button>
-          {n.missedReason && <TheReasonYouMissed checkInId={n.missedReason.checkInId} given={n.missedReason.given} />}
-        </>}
-      />
-    )),
-  ]
-
   /* The line under the greeting, with its one quiet link where the server gives one ("Send it to him on WhatsApp", C1). */
   const lede = (
     <>
@@ -204,15 +182,19 @@ export function TodayPage() {
    * spacing, the sizes and the buttons are the twelve rules' own. In the prototype's order (C1): what needs you, then since yesterday.
    */
   return (
+    <div className="nl">
     <Page
       title={greeting}
       lede={lede}
       side={comingUp.length > 0 ? (
+        <div className={allComingUp ? undefined : 'nl-first-two'}>
         <ComingUp items={withComingUpTellingTwoApart(comingUp).map(c => ({
           when: whenItComes(c.at, now),
           what: c.apart ? `${c.what} (${c.apart})` : c.what,
           to: c.to,
         }))} />
+        {comingUp.length > 2 && <Button kind="quiet" onClick={() => setAllComingUp(v => !v)}>{allComingUp ? 'Show fewer' : `Show ${comingUp.length - 2} more`}</Button>}
+        </div>
       ) : undefined}
     >
       {params.get('welcome') === '1' && (
@@ -235,7 +217,7 @@ export function TodayPage() {
         <Section heading="What needs you" note={allNeeds > 1 ? `${allNeeds} things, most important first` : undefined}
           action={<RequestLinks userId={user?.id} requests={{ show: aSuiteIsOnForYou, label: requestsLinkLabel }} />}>
           {data && allNeeds === 0 && <Empty>Nothing needs you right now.</Empty>}
-          {allNeeds > 0 && <EdgeList label="What needs you">{needRows}</EdgeList>}
+          {allNeeds > 0 && <WhatNeedsYouList needs={needs} unfinished={unfinished ? <TheSetupNotSavedYet unfinished={unfinished} primary /> : null} />}
           {isError && (
             <>
               <Note tone="error">What needs you didn’t load. Try again.</Note>
@@ -279,5 +261,6 @@ export function TodayPage() {
         <AdminFirstRun />
       </Held>
     </Page>
+    </div>
   )
 }

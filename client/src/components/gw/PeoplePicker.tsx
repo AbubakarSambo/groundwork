@@ -102,7 +102,7 @@ export function PeoplePicker({
             else shown.forEach((p) => next.add(p.id))
             return next
           })}
-          style={{ background: 'none', border: 'none', color: 'var(--gw-navy)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: '0 4px', whiteSpace: 'nowrap' }}
+          style={{ background: 'none', border: 'none', color: 'var(--gw-navy)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '0 4px', whiteSpace: 'nowrap' }}
         >
           {allShownChosen ? 'Clear' : shown.length === candidates.length ? 'Select everyone' : `Select these ${shown.length}`}
         </button>
@@ -121,11 +121,11 @@ export function PeoplePicker({
               style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', cursor: 'pointer', borderTop: '1px solid var(--gw-border)', background: on ? 'var(--gw-bg)' : 'white' }}
             >
               <input type="checkbox" checked={on} onChange={() => toggle(p.id)} aria-label={p.name} />
-              <span style={{ width: 28, height: 28, borderRadius: 14, background: 'var(--gw-navy)', color: 'white', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <span style={{ width: 28, height: 28, borderRadius: 14, background: 'var(--gw-navy)', color: 'white', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 {p.name.trim().charAt(0).toUpperCase()}
               </span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--gw-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+                <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--gw-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
                 {roleAndTeam(p) && <span style={{ display: 'block', fontSize: 12, color: 'var(--gw-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roleAndTeam(p)}</span>}
               </span>
             </label>

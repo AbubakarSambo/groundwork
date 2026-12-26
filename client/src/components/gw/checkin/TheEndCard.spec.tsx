@@ -65,7 +65,7 @@ describe('TheEndCard, what it says where her answers should be', () => {
   it('with her answers, shows them as the first part and says nothing else about it', () => {
     draw({ engine: { inYourRecord: [{ says: 'You will chase the payment provider on Friday.', how: 'You said you will do this. I will ask you how it went.' }] } })
     /* The approved rename (sales-first.md), with no number. */
-    expect(screen.getByText('What goes in your record')).toBeTruthy()
+    expect(screen.getByText('Here’s what I wrote down. Is it right?')).toBeTruthy()
     expect(screen.getByText('You will chase the payment provider on Friday.')).toBeTruthy()
     expect(screen.queryByText(/did not find anything|could not show you/)).toBeNull()
   })
@@ -84,12 +84,14 @@ describe('TheEndCard, what it says where her answers should be', () => {
         nextOpens={null} finishing={false} onFinish={() => {}} onChange={onChange}
       />
     )
+    /* 23 December: the lines are plain to read, and "Change it" brings up the way to say one is wrong. */
+    fireEvent.click(screen.getByRole('button', { name: 'Change it' }))
     const buttons = screen.getAllByRole('button', { name: 'That’s not right' })
     expect(buttons).toHaveLength(2)
     fireEvent.click(buttons[1])
     expect(onChange).toHaveBeenCalledWith('I will visit Westgate on Friday.')
     expect(screen.queryByText('Change something')).toBeNull()
-    expect(screen.getByRole('button', { name: 'That’s right, finish' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Yes, that’s right' })).toBeTruthy()
   })
   it('with no card at all, says it could not be loaded', () => {
     draw({ engine: null })

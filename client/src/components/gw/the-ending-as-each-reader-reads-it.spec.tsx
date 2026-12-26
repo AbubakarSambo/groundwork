@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ResolutionPanel, type WhereThePanelSits } from './ResolutionPanel'
@@ -72,7 +72,10 @@ describe('Wairimu, who runs it, on the ending page', () => {
     expect(screen.getByText(
       'This one is yours to decide. Kwame can see the possible outcomes and where things stand, and what each of you shared stays whichever way you go.',
     )).toBeTruthy()
-    expect(screen.getByText('The outcome')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'The outcome' })).toBeTruthy()
+    /* One thing at a time: the reason and the button come once she has chosen. */
+    expect(screen.queryByLabelText('Why, in a sentence or two')).toBeNull()
+    fireEvent.click(screen.getByText('Keep the hire'))
     expect(screen.getByLabelText('Why, in a sentence or two')).toBeTruthy()
     expect(screen.getByText('Kwame reads this with the outcome.')).toBeTruthy()
     expect(screen.getByText('Save the outcome and end it')).toBeTruthy()

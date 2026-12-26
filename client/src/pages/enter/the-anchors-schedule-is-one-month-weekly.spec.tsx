@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -76,7 +76,13 @@ describe("the anchor's schedule default is one month, weekly", () => {
     expect(screen.queryByText(/not set yet/i)).toBeNull()
   })
 
+  afterEach(() => { vi.useRealTimers() })
+
+  /* The month is counted from the organisation's day, not the browser's. The clock is pinned to a moment when the two differ: 24 December
+     here (the tests run in UTC), already 25 December in the product's own zone, Lagos. This read the browser's day and failed near midnight. */
   it('commits cadence WEEKLY and an end date one month after the start', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-24T23:25:00Z'))
     seedAnchorDraft()
     renderPage()
     const emailField = await screen.findByPlaceholderText(/your@email/i, {}, { timeout: 4000 })
@@ -95,12 +101,8 @@ describe("the anchor's schedule default is one month, weekly", () => {
      * what this screen showed or sent. The anchor's weekly default has to be sent as a choice.
      */
     expect(payload.cadenceChosen).toBe(true)
-    expect(payload.lastCheckInBy).toBeTruthy()
-
-    const start = payload.checkInBy ? new Date(`${payload.checkInBy}T00:00:00`) : new Date()
-    const expectedEnd = new Date(start.getFullYear(), start.getMonth() + 1, start.getDate())
-    const expected = `${expectedEnd.getFullYear()}-${String(expectedEnd.getMonth() + 1).padStart(2, '0')}-${String(expectedEnd.getDate()).padStart(2, '0')}`
-    expect(payload.lastCheckInBy).toBe(expected)
+    expect(payload.checkInBy).toBeUndefined()
+    expect(payload.lastCheckInBy).toBe('2027-01-25')
   })
 })
 

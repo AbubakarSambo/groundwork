@@ -96,7 +96,7 @@ describe('"What needs you in this check-in" does not repeat a blocker', () => {
   it('draws Baraka’s discount decision once, as the lead action, not again as a decision', async () => {
     renderBoard()
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
-    const section = screen.getByText('What needs you in this check-in').closest('section') as HTMLElement
+    const section = screen.getByText('Do these first').closest('section') as HTMLElement
     expect(within(section).getByText('You need to get back to Baraka Mwangi, who is waiting on you for the discount decision.')).toBeTruthy()
     expect(within(section).queryByText('Baraka Mwangi is waiting on the discount decision, so it needs deciding.')).toBeNull()
     // The unrelated divergence decision is untouched.

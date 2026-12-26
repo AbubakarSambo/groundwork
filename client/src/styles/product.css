@@ -36,6 +36,7 @@
 .gw-link { background: none; border: 0; padding: 0; font: inherit; color: var(--act); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
 .gw-link:disabled { color: var(--muted); cursor: not-allowed; }
 /* A setting that is on or off, as B8 draws it: a plain checkbox in the navy. */
+.gw-tick { display: flex; align-items: flex-start; gap: 8px; }
 .gw-check { width: 20px; height: 20px; margin: 0; accent-color: var(--navy); cursor: pointer; flex: none; }
 /* The prototype's sign-in links sit at the two ends of their row; its own rule styles them as links (a), these are buttons. */
 .signlinks .btn { font-size: var(--ds-text-secondary); white-space: nowrap; min-height: 44px; padding: 0; }
@@ -58,7 +59,7 @@
 .gw-when-row a { color: var(--ink); text-decoration: none; }
 .gw-when-row a:hover { text-decoration: underline; }
 .gw-block { display: block; }
-.gw-bold { font-weight: 700; }
+.gw-bold { font-weight: 600; }
 .gw-pad0 { padding: 0; }
 .gw-mt-4 { margin-top: 4px; }
 .gw-mb-4 { margin-bottom: 4px; }
@@ -107,15 +108,17 @@ p button.gw-link, .t-small button.gw-link { min-height: 0; display: inline; }
 /* Release 6, the direction: what changed as numbered steps; a brief line's three fields in one row. */
 .gw-numbered { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; counter-reset: gwn; }
 .gw-numbered li { counter-increment: gwn; display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: baseline; }
-.gw-numbered li::before { content: counter(gwn); width: 22px; height: 22px; border-radius: 50%; background: var(--chat); font-size: var(--ds-text-meta); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.gw-numbered li::before { content: counter(gwn); width: 22px; height: 22px; border-radius: 50%; background: var(--chat); font-size: var(--ds-text-meta); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 .gw-brief-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 200px; gap: 8px; }
 @media (max-width: 640px) { .gw-brief-row { grid-template-columns: 1fr; } }
-.gw-caps { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.gw-caps { text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
 
 /* A quiet button inside a sentence, as the prototype's "Send it to him on WhatsApp" (C1). */
 .gw-inline-btn { padding: 0 4px; vertical-align: baseline; }
-/* A tag keeps the prototype's own line height wherever it sits, even inside small text. */
-.tag { line-height: 1.5; }
+/* A tag keeps the prototype's own line height wherever it sits, even inside small text. A tag that holds a sentence ("This is still
+   open, and nobody has disagreed about it.") wraps inside its column instead of running off a phone (day 1 retest 4, D-112). */
+/* It wraps between words only, never inside one: "Yours to approve" broke as "approv e" in a narrow table cell that breaks anywhere (D-198). */
+.tag { line-height: 1.5; max-width: 100%; white-space: normal; overflow-wrap: normal; word-break: normal; }
 /* A page held until you check in: one sentence and one button, centred in the column. */
 .gw-locked { max-width: 620px; margin: 48px auto; padding: 0 16px; }
 .gw-locked .panel { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }

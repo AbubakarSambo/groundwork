@@ -109,7 +109,7 @@ describe('Tag', () => {
     expect(PROTO).toMatch(/\.tag\{[^}]*min-height:26px/)
     expect(PROTO).toMatch(/\.tag\{[^}]*border-radius:999px/)
     expect(PROTO).toMatch(/\.tag\{[^}]*font-size:14px/)
-    expect(PROTO).toMatch(/\.tag\{[^}]*font-weight:700/)
+    expect(PROTO).toMatch(/\.tag\{[^}]*font-weight:600/)
   })
 })
 
@@ -154,7 +154,7 @@ describe('Section', () => {
     render(<Section heading="What needs you" note="Today">content</Section>)
     expect(screen.getByRole('heading', { name: 'What needs you' })).toHaveClass('t-h2')
     expect(PROTO).toMatch(/\.t-h2\{font-size:21px/)
-    expect(PROTO).toMatch(/\.t-h2\{[^}]*font-weight:700/)
+    expect(PROTO).toMatch(/\.t-h2\{[^}]*font-weight:600/)
     expect(PROTO).not.toMatch(/\.t-h2\{[^}]*color/)
     expect(PROTO).not.toMatch(/\.t-h2\{[^}]*navy/)
   })
@@ -204,7 +204,7 @@ describe('EdgeRow', () => {
 
   it('title 18px bold, line 14px muted, 16px above and below, seven text sizes (the edge is a dot, set in design-rules.css)', () => {
     expect(PROTO).toMatch(/\.item \.h\{font-size:18px/)
-    expect(PROTO).toMatch(/\.item \.h\{[^}]*font-weight:700/)
+    expect(PROTO).toMatch(/\.item \.h\{[^}]*font-weight:600/)
     expect(PROTO).toMatch(/\.item \.s\{font-size:14px/)
     expect(PROTO).toMatch(/\.item\{[^}]*grid-template-columns:4px minmax\(0,1fr\) auto/)
     expect(PROTO).toMatch(/\.item\{[^}]*padding:16px 0/)

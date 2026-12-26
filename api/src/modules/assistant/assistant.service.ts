@@ -192,7 +192,6 @@ import { keepWhatTheLeadTyped, readTheTargetsSheGaveAtSetUp } from '../grounds/w
 import { CHECK_IN_SETUP_KIND, CHECK_IN_SETUP_PROMPT, CHECK_IN_SETUP_PROMPT_KEY, CHECK_IN_SETUP_SCHEMA, NOTHING_YET, SETUP_STOPPED, readyToSayBack, saidBack, theBriefOf, theModelsTurn, theNameFor, theSituationFor, theTurnForTheModel, whatToSayWithNoModel, type AChange, type ALiveCheckIn, type ANewCheckIn, type APerson, type OnTheRosterForSetUp, type TheSetupSoFar, type WhatSheRuns } from './a-check-in-set-up-by-talking';
 import { NOTHING_CHANGED, notWritten, whatWasDone, type ASetUpWrite, type AWrite } from './what-was-done';
 import { A_GROUND_IS_OVER, A_GROUND_HAS_STOPPED, A_GROUND_IS_HELD } from '../grounds/a-ground-that-has-ended';
-import { whatsAppIsOnFor } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { asALine, whatIsMissingAcrossThem } from './what-a-target-was-for';
 import {
   THINK_IT_THROUGH_PROMPT, THINK_IT_THROUGH_PROMPT_KEY, THINK_IT_THROUGH_SCHEMA, WHAT_TO_THINK_ABOUT, COULD_NOT_LAY_OUT, NOT_ENOUGH_TO_GO_ON,
@@ -2453,9 +2452,9 @@ export class AssistantService {
         name: [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || String(p.nameGiven ?? '').trim() || String(p.email ?? '').split('@')[0] || 'Somebody',
       })),
     }));
-    const org: any = await Promise.resolve(this.prisma.organization.findUnique({ where: { id: organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } } as any)).catch(() => null);
+    const whatsAppIsOn = !!this.whatsapp && (await this.whatsapp.isEnabled().catch(() => false));
     const signIn: any = me?.phone ? null : await Promise.resolve(this.prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } })).catch(() => null);
-    return { live, herNumberIsMissing: whatsAppIsOnFor(org) && !me?.phone && !signIn?.phoneNumber, userId };
+    return { live, herNumberIsMissing: whatsAppIsOn && !me?.phone && !signIn?.phoneNumber, userId };
   }
 
   /**

@@ -1,3 +1,6 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
+import { aFirstName } from '@/lib/a-first-name'
+import { saidPlainly, theGoalIs } from '@/pages/board/new/in-plain-words'
 import { theZoneDatesAreIn } from '@/lib/a-date-reads-the-same-everywhere'
 import { namesToCallAmong } from '@/lib/names-that-tell-people-apart'
 import { ThatsNotRight } from '@/components/gw/ThatsNotRight'
@@ -6,7 +9,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Page, PageTitle, Section, Panel, Button } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Panel, Button, Placed } from '@/components/gw/ui'
 import { reportsApi } from '@/api/reports'
 import { boardApi } from '@/api/board'
 import { isASalesKind } from '@/lib/a-sales-kind'
@@ -30,13 +33,13 @@ import type { TheCollectionsTeamReport } from '@/lib/collect-whats-owed'
  */
 type Any = any
 
-const firstName = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+const firstName = (n: string | null | undefined) => aFirstName(n) || ''
 const aDay = (at: string | Date) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: theZoneDatesAreIn() }).format(new Date(at))
 const aTime = (at: string | Date) => new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: theZoneDatesAreIn() }).format(new Date(at)).replace(':00', '').replace(/\s/g, '').toLowerCase()
 const isoDay = (at: string | Date) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: theZoneDatesAreIn() }).format(new Date(at))
 const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? '')
 /* How much the report can be relied on, said as a sentence with no colon (page audit, 24 November, rows 6 and 9). */
-const RELY: Record<string, string> = { thin: 'a little', partial: 'a fair amount', solid: 'a lot' }
+const RELY: Record<string, string> = { thin: 'Read this with care', partial: 'You can rely on some of this', solid: 'You can rely on most of this' }
 const theNoFor = (yes: string) => (/^Yes, it /.test(yes) ? 'No, it doesn’t' : 'No')
 
 export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { groundId: string; sessionNumber: number; ground: Any }) {
@@ -96,7 +99,7 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
     ? ((teamsDay.moved ?? []) as Any[]).map((m) => {
       const row = (grid?.rows ?? []).find((x: Any) => x.id === m.dealId) ?? (grid?.rows ?? []).find((x: Any) => x.name === m.name) ?? {}
       /* The line is what moved, from the server (whatAMoveSays): the stage it reached and the owner's own line about it, never the
-         deal's latest sentence, which can be about a budget nobody gave (Drop Access, 18 October). */
+         deal's latest sentence, which can be about a budget nobody gave (Baridi Appliances, 18 October). */
       return { ...row, id: m.dealId, name: m.name, owner: m.owner ?? row.owner, stage: m.to, mark: m.proven ? 'proven' : 'said', movedSays: typeof m.says === 'string' ? m.says : null }
     })
     : day ? (grid?.rows ?? []).filter((row: Any) => row.kind !== 'county' && row.lastSaidOn === day) : []
@@ -175,32 +178,26 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
             <h3 className="pb-card-h">Only you can see this until you share it</h3>
             <p className="gwui-panel-text">When you share this report, everyone in the team gets it, with names. Each person already has their own report of what they said today.</p>
           </div>
-          <div className="pb-share-actions">
-            <Button kind="secondary" onClick={() => share.mutate('ANONYMOUS')} disabled={share.isPending}>Share without names</Button>
-            <Button kind="primary" onClick={() => share.mutate('NAMED')} disabled={share.isPending}>Share with the team</Button>
-          </div>
+          {share.isPending ? <SharingNow /> : <div className="pb-share-actions">
+            <Button kind="secondary" onClick={() => share.mutate('ANONYMOUS')}>Share without names</Button>
+            <Button kind="primary" onClick={() => share.mutate('NAMED')}>Share with the team</Button>
+          </div>}
         </div>
       ) : (
-        <Panel>
-          <h3 className="pb-card-h">Shared with the team</h3>
-          <p className="gwui-panel-text">Everyone in the team got this report, and each person has their own report of what they said.</p>
-        </Panel>
+        <p className="nl-small">Shared with the team. Everyone got this report, and each person has their own report of what they said.</p>
       )}
 
       {confidence?.saying && (
-        <Panel>
-          {/* team-report.jpg: three bars, as many filled as the report can rely on, beside the reading in bold and its reasons under it. */}
-          <div className="pb-rely">
-            <span className="pb-rely-bars" aria-hidden="true">
-              {[1, 2, 3].map((i) => <i key={i} className={i <= (({ thin: 1, partial: 2, solid: 3 } as Record<string, number>)[confidence.band] ?? 0) ? 'on' : ''} />)}
-            </span>
-            <div>
-              <p className="pb-rely-h">{[RELY[confidence.band] ? `This report can be relied on ${RELY[confidence.band]}.` : null, confidence.saying].filter(Boolean).join(' ')}</p>
-              {/* How sure Groundwork is (sales-team-report.txt's closing line) belongs with how much the report can rely on: said once, here. */}
-              {[...((confidence.reasons ?? []) as string[]), teamsDay?.howSure].filter(Boolean).length > 0 && <p className="pb-sub pb-rely-why">{[...((confidence.reasons ?? []) as string[]), teamsDay?.howSure].filter(Boolean).join(' ')}</p>}
-            </div>
+        <div className="nl-rely">
+          {/* Three bars, as many filled as the report can rely on, beside the reading in a few words; its reasons open under it. */}
+          <span className="pb-rely-bars" aria-hidden="true">
+            {[1, 2, 3].map((i) => <i key={i} className={i <= (({ thin: 1, partial: 2, solid: 3 } as Record<string, number>)[confidence.band] ?? 0) ? 'on' : ''} />)}
+          </span>
+          <div>
+            <p>{RELY[confidence.band] ? RELY[confidence.band] : 'How far to rely on this'}</p>
+            <details className="nl-why"><summary>Why</summary>{[confidence.saying, ...((confidence.reasons ?? []) as string[]), teamsDay?.howSure].filter(Boolean).map((x: string) => <p key={x}>{x}</p>)}</details>
           </div>
-        </Panel>
+        </div>
       )}
 
       {/* Release 2: on a "Collect what's owed" check-in where the switchboard picks the collections board, the team's report on the
@@ -213,8 +210,8 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
           Nothing where the record holds no team aim with a number and a date. */}
       {b?.headline?.question && (
         <Section heading="Against the target">
-          <p className="pb-read">{b.headline.question}</p>
-          {b.headline.answer && <p className="gwui-panel-text">{b.headline.answer}</p>}
+          <p className="pb-read">{theGoalIs(b.headline.question)}</p>
+          {b.headline.answer && <p className="gwui-panel-text">{saidPlainly(b.headline.answer)}</p>}
         </Section>
       )}
 
@@ -282,7 +279,7 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
 
       {/* What was asked and not answered yet, and what happens next (moved up in F5 with what isn't known yet). Served to whoever runs the check-in only (what-i-dont-know-yet.ts). */}
       {!collections && Array.isArray(rep.whatIDontKnowYet) && (
-        <Panel className="pb-unknowns">
+        <Placed as="What I don’t know yet"><Panel className="pb-unknowns">
           <h3 className="pb-box-h">What I don’t know yet</h3>
           {!direct && <p className="pb-sub pb-unknowns-note">Things Groundwork can’t tell from what it has, and what it will ask next.</p>}
           {(rep.whatIDontKnowYet as Any[]).length
@@ -293,7 +290,7 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
               </div>
             ))
             : <p className="gwui-panel-text">{direct ? 'Nothing asked for in this check-in is still waiting for an answer.' : 'Nothing Groundwork asked for in this check-in is still waiting for an answer.'}</p>}
-        </Panel>
+        </Panel></Placed>
       )}
 
       {/* sales-team-report.txt: "Why the numbers don’t match", only where the record can work it out (the price range). */}
@@ -304,7 +301,7 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
       )}
 
       {moved.length > 0 && (
-        <Section heading="What moved" note="Ringed is someone’s word; filled is proven">
+        <Section heading="What moved" note="An empty dot is their word. A full dot has proof.">
           <div className="pb-rows pb-rows-flat">
             {moved.map((row) => {
               const at = Math.max(-1, stages.findIndex((s) => s.toLowerCase() === String(row.stage ?? '').toLowerCase()))
@@ -366,12 +363,12 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
 
       </>)}
 
-      <Link to={`/grounds/${groundId}?tab=report`} className="pb-wide-btn">Every check-in</Link>
+      <Placed as="Every report"><Link to={`/grounds/${groundId}?tab=report`} className="gwui-plain-link">Every report</Link></Placed>
 
 
-      <div className="pb-whole-board-link">
+      <Placed as="The rest of this report"><div className="pb-whole-board-link">
         <Link to={`/grounds/${groundId}/session/${sessionNumber}?whole=1`} className="gwui-plain-link">See every other part of this report</Link>
-      </div>
+      </div></Placed>
     </Page>
   )
 }

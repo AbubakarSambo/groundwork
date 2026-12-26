@@ -12,7 +12,7 @@ import WeeklyReportPage from './WeeklyReportPage'
 
 /**
  * THE SALES WEEKLY REPORT, AS GRACE AND MERCY READ IT (Hafsah's points 23 to 25, 18 October; the kit's
- * B4-reports-every-check-in/sales-weekly-report.txt). Each payload is what the server served each of them on the Drop Access
+ * B4-reports-every-check-in/sales-weekly-report.txt). Each payload is what the server served each of them on the Baridi Appliances
  * test bed. Where the server sends "What this week shows" as paragraphs from the deals, the page draws those paragraphs and
  * no sentence about the words somebody named.
  */

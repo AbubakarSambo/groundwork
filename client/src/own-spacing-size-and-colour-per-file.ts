@@ -58,7 +58,6 @@ export const OWN_SPACING_SIZE_AND_COLOUR_PER_FILE: Record<string, number> = {
   'components/gw/TheTeamBox.tsx': 14,
   'components/gw/two-accounts-side-by-side.tsx': 17,
   'components/gw/ui/Avatar.tsx': 2,
-  /* 1779: the participant page's 600px reading column moved here from an inline style on the page (8d287f526, rule 12's own direction). */
   'components/gw/ui/gw-ui.css': 1779,
   'components/gw/ui/PatternPanel.tsx': 3,
   'components/gw/ui/PeopleTable.tsx': 2,
@@ -165,7 +164,10 @@ export const OWN_SPACING_SIZE_AND_COLOUR_PER_FILE: Record<string, number> = {
   'pages/suites/WhoLooksAfterWhat.tsx': 1,
   'pages/talk/TalkToUsPage.tsx': 42,
   'styles/design-rules.css': 41,
-  'styles/product.css': 103,
+  'styles/product.css': 104,
   'styles/prototype.css': 686,
   'styles/the-design-pass.css': 155,
+  'pages/board/new/TheGoal.tsx': 1,
+  'pages/suites/SpendingPage.tsx': 1,
+  'styles/the-new-look.css': 1500,
 }

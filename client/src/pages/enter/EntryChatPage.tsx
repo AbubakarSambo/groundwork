@@ -24,7 +24,7 @@ import { useEntryStore, hasNoNameYet } from '@/stores/entry'
 import { useEntryFillsInPanelStore } from '@/stores/entry-fills-in-panel'
 import { useAuthStore } from '@/stores/auth'
 import { planLimitNotice } from '@/lib/the-plan-limit-notice-fits-the-reader'
-import { VennIcon } from '@/components/gw/VennIcon'
+import { cadenceLabel } from '@/lib/cadence'
 import { plannedSessionsFor } from '@/lib/sessionCount'
 import { SlowStep, CLOSING_STEPS } from '@/components/gw/SlowStep'
 import { toast } from 'sonner'
@@ -2068,7 +2068,7 @@ export function EntryChatPage() {
       if (saved.closed) setClosed(true)
       /* Her setup conversation comes back whichever step she left at. Restored only while setup was open, a lead who came back to
          the save card saved with none of her own words, so her setup was read from nothing and the target she gave never became a
-         target (Drop Access and RHEA Soil, 22 November). */
+         target (Baridi Appliances and Kilimo Traders, 22 November). */
       if ((saved as any).onboardingHistory) {
         setOnboardingHistory((saved as any).onboardingHistory)
         setOnboardingReady((saved as any).onboardingReady ?? false)
@@ -2247,7 +2247,7 @@ export function EntryChatPage() {
    * came back as "1 session planned" after a reload, with the conversation intact above it.
    */
   /* Her setup conversation is in every save, because `saveSession` writes the record whole: a save without it erased it, and the save
-     then sent none of her words, so the target she gave in setup was never read (Drop Access and RHEA Soil, 22 November). */
+     then sent none of her words, so the target she gave in setup was never read (Baridi Appliances and Kilimo Traders, 22 November). */
   function persistCheckin(h: Turn[], cl = false, rep = '') {
     saveSession({ scenario, history: h, closed: cl, report: rep, onboardingStep: ONBOARDING_STEPS, onboardingSelections, sessions, cadence, cadenceChosen, groundName, plannedFrom, thePeopleStep: thePeopleStepRules, anchorGroundLabel, schedule: theScheduleSoFar(), teamText: teamTextNow.current, onboardingHistory, onboardingReady } as any)
   }
@@ -3242,7 +3242,7 @@ export function EntryChatPage() {
     if (history.length === 0) {
       setShowSave(false)
       setClosed(false)
-      toast.info('Nothing is on record yet. Your first check-in opens now; save when it closes.')
+      toast.info('Nothing is saved yet. Your first check-in opens now. Save when you finish it.')
       startCheckin.mutate()
       return
     }
@@ -3502,6 +3502,11 @@ export function EntryChatPage() {
    */
   const atTheDoor = phase === 'onboarding' && onboardingHistory.length === 1 && !onboardingLoading && !pickedSituation && !anchorConversationOpensDirectly()
   /*
+   * NOTHING HAS BEEN SAID YET (25 December 2026). The first message failed and is back in the box, so there is no conversation to draw. The
+   * page was empty from the title down to the box at its foot, with "Who's in it" alone at the side. Now the box sits under the title.
+   */
+  const nothingSaidYet = phase === 'onboarding' && !atTheDoor && !onboardingLoading && !choosingAnotherKind && !closed && onboardingHistory.every((t) => t.role === 'assistant' && t.content === THE_OPENING_QUESTION)
+  /*
    * B-218: TELL THE SHELL "FillsInAsYouTalk" IS ON SCREEN, THE SAME WAY `useCheckInFocusStore`
    * already tells it about the live conversation. The panel renders exactly when
    * `phase === 'onboarding' && !atTheDoor` (see its own `{!atTheDoor && (...)}` below) - mirrored
@@ -3573,7 +3578,7 @@ export function EntryChatPage() {
             <div className="gwui-ec-savecard-name-block">
               {withLabel && <div className="gwui-ec-savecard-name-label">Name this check-in</div>}
               <TextField
-                type="text" aria-label="Name this check-in" placeholder="e.g. Agent activation, Q1" value={groundName}
+                type="text" aria-label="Name this check-in" placeholder="For example, Sales team, January" value={groundName}
                 onChange={e => setGroundName(e.target.value)}
                 className="gwui-ec-savecard-field"
               />
@@ -3789,8 +3794,8 @@ export function EntryChatPage() {
       <div className="gwui-ec-savecard-invite-banner">
         {/* Piece 3a: a signed-in lead has no email to confirm, so she is not told to confirm one. */}
         {user
-          ? 'Everyone in the box above is on the check-in when you save it. Nobody is invited before you save this check-in.'
-          : 'Everyone in the box above is on the check-in when you save it. Nobody is invited before you save this check-in and confirm your email.'}
+          ? 'Nobody is invited before you save this check-in.'
+          : 'Nobody is invited before you save this check-in and confirm your email.'}
         {!isAnchor && (
           <>
             {' '}
@@ -3823,13 +3828,13 @@ export function EntryChatPage() {
           is being asked to name the other party at the moment they are
           least sure, and silence about a later made that feel final. */}
       <div className="gwui-ec-savecard-invite-later">
-        Not ready? You can add people any time from the check-in itself. Nothing goes out until you do.
+        Not ready? You can add people later.
       </div>
       {(() => {
         const s = onboardingSelections.classifiedScenario || onboardingSelections.mode || scenario
         const notices: Record<string, string> = {
           PIP: 'Performance improvement check-ins document a process. They do not replace formal HR procedures, employment policy, or legal obligation. Ensure your organisation\'s HR process is followed in parallel.',
-          DRIFT: 'This check-in was opened on a situation that has already moved off course. Inviting people now means what they write will reflect the current state, not the original agreement. Make sure that is what you want on record.',
+          DRIFT: 'This check-in was opened on work that has already gone off course. People you invite now will write about where it stands today. They will not write about the original agreement. Make sure that is what you want.',
           REALIGN_TEAM: 'Realignment check-ins surface disagreement directly. The other participants will answer independently, and may differ significantly from yours. The report will show those gaps without filtering them.',
         }
         const notice = notices[s ?? '']
@@ -3944,7 +3949,7 @@ export function EntryChatPage() {
    * of the conversation where it does not: the same panel, the same box, the same kept lines.
    */
   const namedInTheSetup = theTeamNamedInTheSetup()
-  const thePanel = atTheDoor ? null : (
+  const thePanel = atTheDoor || nothingSaidYet ? null : (
     <FillsInAsYouTalk
       /*
        * FAULT 4 (live walk, 6 October 2026): "A NAME" STAYED UNTICKED THOUGH THE PERSON
@@ -4070,7 +4075,7 @@ export function EntryChatPage() {
         {phase === 'onboarding' && (
           /* Once the conversation has begun (not at the door, which draws its own card), it sits in one card with the reply row at its
              foot, and the side panel is a card beside it (start-chat.jpg; Hafsah, 22 November). */
-          <div className={atTheDoor ? 'gwui-ec-onboarding' : 'gwui-ec-onboarding gwui-ec-onboarding-talk'}>
+          <div className={atTheDoor ? 'gwui-ec-onboarding' : `gwui-ec-onboarding gwui-ec-onboarding-talk${nothingSaidYet ? ' gwui-ec-nothing-yet' : ''}`}>
           <div className="gwui-ec-onboarding-col">
             {/*
               * SAID BEFORE THE SETUP WORK, NOT AFTER IT.
@@ -4365,11 +4370,11 @@ export function EntryChatPage() {
             ) : closed && !showSave ? (
               <div className="gwui-ec-invite-bar">
                 <div className="gwui-ec-invite-bar-text">
-                  <div className="gwui-ec-invite-bar-title">{'What you said is on record.'}</div>
+                  <div className="gwui-ec-invite-bar-title">{'Your answers are saved.'}</div>
                   {/* FAULT 10 (live review): "RELEASES WHEN ALL PARTIES ARE IN" WAS THE PRODUCT'S OWN
                       JARGON FOR ITSELF, NOT A SENTENCE A LEAD WOULD SAY. Said plainly: everybody gets
                       the shared report once everyone involved has checked in. */}
-                  <div className="gwui-ec-invite-bar-sub">{skippedCheckin ? 'After this one, only the people you invite check in. You read what comes back.' : 'Invite others to check in. What they send comes to you first.'}</div>
+                  <div className="gwui-ec-invite-bar-sub">{skippedCheckin ? `From now on, only the people you invite check in.${isAnchorDraft() ? '' : ' You see their answers first.'}` : isAnchorDraft() ? 'Invite your people.' : 'Invite your people. You see their answers first.'}</div>
                 </div>
                 <Button kind="primary" onClick={() => setShowSave(true)}>
                   Invite and finish
@@ -4454,55 +4459,35 @@ export function EntryChatPage() {
              * conversation) still claimed a report and a record that do not exist yet - both
              * written for after the first session, not before it has started.
              */
-            const hasAnswered = history.some(m => m.role === 'user')
+            /*
+             * WHAT IT IS ABOUT, BEFORE HOW IT IS SET (Hafsah, 26 December 2026: "i still dont get the summary ... does it talk about the setup and what
+             * you are getting updates for"). It is the lead's own first words, else what this kind of
+             * check-in is for. Nothing is made up here.
+             */
+            const firstWords = onboardingHistory.find((t) => t.role === 'user' && !SITUATION_CARDS.some((c) => c.message === t.content))?.content.trim()
+            const kind = theKindOfCheckIn(onboardingSelections.classifiedScenario || pickedScenario || scenario, onboardingSelections.brief)?.meaning
+            const about = firstWords ?? kind
+            const names = teamText.split('\n').map((l) => l.split(',')[0].trim()).filter((n) => n && !n.includes('@'))
+            const asked = names.length === 0 || names.length > 3 ? 'the people you add' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+            const rhythm = cadence === 'SEQUENTIAL' ? 'whenever you choose' : cadence === 'ONE_TIME' ? 'once' : cadenceLabel(cadence as never, null).toLowerCase()
+            const howItWorks = `Groundwork asks ${asked} how it’s going, ${rhythm}.${isAnchorDraft() ? '' : ' You see the answers first.'}${skippedCheckin ? ' From now on, only the people you invite check in.' : ''}`
             return (
           <div className="gwui-ec-savecard-header">
             {/* Full sentence, no dot, no capitals label (U.8 review): CLAUDE.md's wording rule
                 applies here the same as everywhere else a person reads. */}
             <div className="gwui-ec-savecard-eyebrow">
               {skippedCheckin
-                ? 'This is check-in 1. You set the context here.'
-                : hasAnswered ? 'This is check-in 1.' : 'This will be check-in 1.'}
+                ? 'You’ve given the background.'
+                : 'Almost done.'}
             </div>
-            <div className="gwui-ec-savecard-title">{groundName || (hasAnswered ? 'What you said is on record.' : 'Nothing is on record yet.')}</div>
-            <div className="gwui-ec-savecard-venn-row">
-              <div className="gwui-ec-savecard-venn-icon"><VennIcon size={22} /></div>
-              <div className="gwui-ec-savecard-venn-text">
-                {skippedCheckin
-                  ? <>You did the first check-in; after this one, only the people you invite check in. What they send comes to you first.</>
-                  /* No privacy note here (the standards: "no privacy notes in messages or screens"; Hafsah's pane test, 21 November 2026). */
-                  /* True for every kind of check-in (Halden quarter test, R70), as on the page after the sign-up link. */
-                  : <>What the people you add send comes to you first, on your check-in’s page.</>}
-              </div>
-            </div>
-            {history.filter(m => m.role === 'user').length > 0 && !reportFailed && (() => {
-              /**
-               * NOT WHEN THE REPORT FAILED.
-               *
-               * The meter is honest about what it measures - it counts the person's own turns, so
-               * it describes how much they said, not the report. But rendering "Specificity:
-               * Moderate, a solid start" directly above "We could not generate your report" reads
-               * as a page arguing with itself, which is the same defect as "Reports ready 0" over
-               * a finished report. The number was never wrong; the place was.
-               */
-              /*
-               * AND NOT A MEASUREMENT IT IS NOT. This was a five-dot bar and a grade word ("Thin",
-               * "Moderate", "Strong") under a tooltip claiming it measured how concrete the answers
-               * were. It was a turn count. The real specificity read is server-side and not on the
-               * anonymous entry report, so nothing is invented: the number is labelled as what it
-               * counts, and the bar out of five - which specificity-shows-as-what-it-is-made-of.spec
-               * records as decided may not come back - is gone with the grade word.
-               */
-              const turns = history.filter(m => m.role === 'user').length
-              /* A full sentence, not a label ("Depth:") joined to a clause with a dot (U.8 review). */
-              const said = `You gave ${turns} ${turns === 1 ? 'answer' : 'answers'}.`
-              const more = turns < 4 ? ' More answers make the report stronger.' : ''
-              return (
-                <div className="gwui-ec-savecard-stat-row">
-                  <span className="gwui-ec-savecard-stat">{said}{more}</span>
-                </div>
-              )
-            })()}
+            <div className="gwui-ec-savecard-title">{groundName || theDefaultGroundName() || 'Check this, then save'}</div>
+            {showSave && about && (
+              <>
+                <h3 className="nl-about-head">What you’ll get updates on</h3>
+                <p className="nl-about">{about}</p>
+              </>
+            )}
+            {showSave && <><h3 className="nl-about-head">How it works</h3><p className="nl-about">{howItWorks}</p></>}
           </div>
             )
           })()}
@@ -4534,10 +4519,10 @@ export function EntryChatPage() {
             {reportFailed && (
               <div className="gwui-ec-savecard-retry">
                 <div className="gwui-ec-savecard-retry-text">
-                  I could not write your report. What you said is saved.
+                  We couldn’t write your summary just now. Your answers are safe.
                 </div>
                 <Button kind="secondary" size="small" onClick={() => generateSessionReport(reportTurnsForRetry)}>
-                  Retry
+                  Try again
                 </Button>
               </div>
             )}
@@ -4600,9 +4585,10 @@ export function EntryChatPage() {
                 * `thePeopleStepRules.button` and sends whatever is in `inviteAdded`.
                 */}
               <div className="gwui-ec-savecard-divider" />
-              <Section heading="Set up a check-in">
-                <Note>Change anything. After it starts, changes apply from the next check-in.</Note>
+              <Section heading="Check the details">
+                <Note>A tick means it’s done. You can skip the rest and save now. We’ll use what’s shown, and you can change it later.</Note>
                 <TheSetup
+                  asLines={{ name: groundName.trim() || theDefaultGroundName() || 'No name yet', named: !!groundName.trim(), endSettled: endChosen || runsUntilEnded || !!plannedFrom?.timelineDays, peopleAdded: peopleOnTheList > 0, people: peopleOnTheList === 0 ? 'Only you so far' : `${peopleOnTheList === 1 ? '1 person' : `${peopleOnTheList} people`} and you` }}
                   cadence={cadence}
                   cadenceChosen={cadenceChosen}
                   onCadence={(c) => { cadenceChangedOnTheSummary.current = true; setCadence(c); setCadenceChosen(true); keepTheRhythm({ cadence: c, cadenceChosen: true }) }}
@@ -4618,7 +4604,7 @@ export function EntryChatPage() {
                   onRunsUntilEnded={(until) => { endChangedOnTheSummary.current = true; setEndChosen(true); setRunsUntilEnded(until); keepTheSchedule({ runsUntilEnded: until, endChosen: true }) }}
                   nameField={!isAnchorDraft() ? renderTheName(false, false) : undefined}
                   /* Setup page review: "You have not added anybody else yet" is about the people, so it is said there. */
-                  peopleNote={!isAnchorDraft() && peopleOnTheList === 0 ? 'You have not added anybody else yet. A check-in with one person still works, and it stays a note to yourself until somebody joins it.' : undefined}
+                  peopleNote={!isAnchorDraft() && peopleOnTheList === 0 ? 'Only you are in it so far. You can add people now or later.' : undefined}
                   people={renderPeopleStep(true)}
                   takes={takes}
                 />
@@ -4629,16 +4615,16 @@ export function EntryChatPage() {
                 <div className="gwui-ec-savecard-whatnext-list">
                   {(user
                     ? [
-                      startsLater ? `Save this. Nobody is invited before ${theDay(new Date(`${checkInBy}T00:00:00`))}.` : 'Save this. You then see who was invited and who has to wait.',
+                      startsLater ? `Save this. Nobody is invited before ${theDay(new Date(`${checkInBy}T00:00:00`))}.` : 'Press Save. You’ll see who has been invited.',
                       /* SCREEN FAULT 1: no shared report, no round, for an anchor draft - each
                          person reads their own account, not a report that releases once everyone
                          has checked in (docs/anchor-scenario.md). */
-                      ...(isAnchorDraft() ? [] : ['Once they check in, what they send comes to you first, on your check-in’s page.']),
+                      ...(isAnchorDraft() ? [] : ['You go to your check-in’s page. Answers show there as they come in.']),
                     ]
                     : [
-                      'Save your email below to keep access to this report.',
-                      'Open the confirmation link we email you. That saves it, then shows who was invited and who has to wait.',
-                      ...(isAnchorDraft() ? [] : ['Once they check in, what they send comes to you first, on your check-in’s page.']),
+                      'Save your email below to keep this check-in.',
+                      'Open the link we email you. That saves it, and you’ll see who has been invited.',
+                      ...(isAnchorDraft() ? [] : ['When they answer, you see it first, on your check-in’s page.']),
                     ]).map((step, i) => (
                     <div key={i} className="gwui-ec-savecard-whatnext-row">
                       <div className="gwui-ec-savecard-whatnext-num">{i + 1}</div>

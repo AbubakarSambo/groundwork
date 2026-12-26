@@ -63,8 +63,13 @@ describe('the reminders by email', () => {
     await svc.sendMissedCheckIns('amani@kito.test', 'You have missed', ['You have missed your last two check-ins.'], 'Check in now', 'https://app/checkin/c1', 'g-1');
     expect(sent[0].html).toContain(`<p>${LINE}</p>`);
   });
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('they say it where her organisation never turned WhatsApp on, like everywhere else', async () => {
+    const { svc, sent } = mailer({ on: false });
+    await svc.sendNudge('amani@kito.test', 'Sales team, Q4', 'https://app/checkin/c1', undefined, false, null, 'p-amani');
+    expect(sent.map((m) => m.html).join('')).toContain(`<p>${LINE}</p>`);
+  });
   it.each([
-    ['WhatsApp is off for her organisation', { on: false }],
     ['the check-in is kept in the app', { keptInTheApp: true }],
     ['she already writes from her number, so she is reminded there', { wrote: true }],
   ])('none of them says it when %s', async (_why, o) => {
@@ -86,10 +91,11 @@ describe('Today', () => {
       says: 'You can also check in on WhatsApp.', link: 'https://wa.me/447700900123?text=Hi', label: 'Connect WhatsApp',
     });
   });
-  it('says nothing with no check-in to answer, where WhatsApp is off, or on a check-in kept in the app', async () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('says nothing with no check-in to answer, or on a check-in kept in the app; says it where her organisation never turned WhatsApp on', async () => {
     const READ_IT = [{ ...DUE[0], action: { label: 'Read it', to: '/checkin/c1/report' } }];
     expect(await todays().checkInOnWhatsAppFor('u-amani', 'amani@kito.test', 'org-1', READ_IT)).toBeNull();
-    expect(await todays({ on: false }).checkInOnWhatsAppFor('u-amani', 'amani@kito.test', 'org-1', DUE)).toBeNull();
+    expect(await todays({ on: false }).checkInOnWhatsAppFor('u-amani', 'amani@kito.test', 'org-1', DUE)).not.toBeNull();
     expect(await todays({ keptInTheApp: true }).checkInOnWhatsAppFor('u-amani', 'amani@kito.test', 'org-1', DUE)).toBeNull();
   });
 });

@@ -426,7 +426,7 @@ export function TheCheckInYouJustFinished({ checkInId, groundId, sessionNumber, 
             <div style={{ display: 'grid', gap: 12, marginTop: open.length > 0 ? 14 : 0 }}>
               {couldTry.map(b => (
                 <div key={b.id} className="gw-try">
-                  <p className="gw-p" style={{ margin: '0 0 4px', color: 'var(--gw-text)', fontWeight: 700 }}>
+                  <p className="gw-p" style={{ margin: '0 0 4px', color: 'var(--gw-text)', fontWeight: 600 }}>
                     Ways through {'\u201C'}{b.what}{'\u201D'}
                   </p>
                   <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 3 }}>
@@ -497,7 +497,7 @@ export function TheCheckInYouJustFinished({ checkInId, groundId, sessionNumber, 
     const releaseOne = d?.releaseOneSalesReport === true
     const story: string | null = releaseOne ? null : artifact.data?.artifact?.summary ?? null
     const aQuestion: string | null = ((note?.beforeNextTime ?? []) as string[]).find((b) => /\?\s*$/.test(b)) ?? null
-    /* Each line once (Drop Access short run, item 14), on Release 1's sales check-in: a line in What you did well is not listed again under What you told us. */
+    /* Each line once (Baridi Appliances short run, item 14), on Release 1's sales check-in: a line in What you did well is not listed again under What you told us. */
     const toldUs = releaseOne ? said.filter((x) => !didWell.includes(x)) : said
     const toThinkAbout: string[] = releaseOne
       ? (d?.forYouToThinkAbout ? [d.forYouToThinkAbout as string] : [])

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { onboardingBoardApi, type NewPerson } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
-import { Page, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Button, Note, Empty, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import { SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
 
 /**
@@ -84,26 +84,13 @@ function ANewPerson({ p }: { p: NewPerson }) {
   const first = p.firstName
   const started = p.startedAt ? `${first} started on ${whenItWas(p.startedAt, 'dayAndMonthLong')}. ` : ''
   return (
-    <Section heading={`${p.name} is getting set up`}>
-      <p className="gwui-panel-text-muted">{`${started}This board is only about getting ${first} set up. It is never used to judge ${first}’s work.`}</p>
-      <Panel>
-        <div className="gwui-suite-head">
-          <h3 className="t-h3">{first}’s to-do list</h3>
-          <span className="gwui-ink-sub">{p.done} of {p.of} done</span>
-        </div>
-        <RowList label={`${first}’s to-do list`}>
-          {p.steps.map((s, i) => (
-            <Row key={i} columns="minmax(0, 1fr) auto">
-              <span>{s.name}{s.description && <small className="gwui-ink-sub">{s.description}</small>}</span>
-              <span>
-                {s.optional && <Tag>Optional</Tag>}
-                {s.state === 'done' && <Tag>Done</Tag>}
-                {s.state === 'not needed' && <Tag>Not needed</Tag>}
-              </span>
-            </Row>
-          ))}
-        </RowList>
-      </Panel>
+    <Section heading={`${p.name} is getting set up`} note={`${p.done} of ${p.of} done`}>
+      <p className="nl-small">{`${started}This board is only about getting ${first} set up. It is never used to judge ${first}’s work.`}</p>
+      <OpenRows label={`${first}’s to-do list`}>
+        {p.steps.map((s, i) => (
+          <OpenRow key={i} name={s.name} mark={s.state === 'done' ? 'done' : 'todo'} sub={s.description ?? undefined} side={s.state === 'done' ? 'Done' : s.state === 'not needed' ? 'Not needed' : s.optional ? 'Optional' : undefined} />
+        ))}
+      </OpenRows>
     </Section>
   )
 }

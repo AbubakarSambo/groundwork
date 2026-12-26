@@ -116,7 +116,7 @@ describe('a lead, a member and a guest', () => {
       unmount()
       open(user, 'whatsapp')
       expect(screen.getByText('Only an admin in your organisation can set this up. Ask whoever manages Groundwork for your organisation.')).toBeTruthy()
-      expect(screen.queryByText('Use your organisation’s own WhatsApp number')).toBeNull()
+      expect(screen.queryByText('Use your own WhatsApp number')).toBeNull()
       for (const fn of Object.values(api)) expect(fn).not.toHaveBeenCalled()
     })
   }
@@ -229,125 +229,68 @@ describe('Grace, an admin, reads Connections', () => {
    * sentence is now said only while the organisation's own add-on is confirmed off - see the two
    * tests below.
    */
-  it('with WhatsApp on and no number of her own: Groundwork’s own number, and her own folded under "Advanced"', async () => {
+  it('with WhatsApp on and no number of her own: Groundwork’s own number, and her own folded away as optional', async () => {
     serve()
     open(GRACE)
     const wa = await screen.findByRole('region', { name: 'WhatsApp' })
     expect(within(wa).getByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')).toBeTruthy()
     expect(within(wa).queryByText(/turns WhatsApp on|turn WhatsApp on/)).toBeNull()
     // B-231 (said why in the commit): "Advanced: ..." joined two pieces with a colon.
-    const advanced = within(wa).getByText('Use your organisation’s own WhatsApp number').closest('details') as HTMLElement
+    const advanced = within(wa).getByText('Use your own WhatsApp number').closest('details') as HTMLElement
     expect(advanced).toBeTruthy()
     expect(advanced.hasAttribute('open')).toBe(false)
-    expect(within(advanced).getByText('Not set up')).toBeTruthy()
-    expect(within(advanced).getByText('Most organisations never need this. Groundwork’s own number already works for everyone.')).toBeTruthy()
+    expect(within(advanced).getByText('Optional')).toBeTruthy()
+    expect(within(advanced).getByText('You don’t need this. WhatsApp already works for everyone, on our number.')).toBeTruthy()
     expect(hrefOf(advanced, 'Set it up')).toBe('/settings/whatsapp')
   })
 
   /*
-   * B-219 (REVIEW 4): THE PLATFORM SWITCH AND THE ORGANISATION'S OWN ADD-ON CAN DISAGREE, AND
-   * DID. Walked live at Riverbank: the platform switch (`whatsappOn`, which still gates whether
-   * this section shows at all) was on while Riverbank's own add-on (`billingApi.getWhatsApp().on`)
-   * was off - so this state is real, not academic, and Mira read no way to turn WhatsApp on about
-   * a setting that was genuinely off for her. An earlier note here called this state
-   * "unreachable", reasoning from the old code that tied the sentence to the same `whatsappOn` the
-   * section's own visibility already depends on - that reasoning no longer holds now that the
-   * sentence reads a different, independent fact.
+   * WHATSAPP IS PART OF EVERY PLAN (Hafsah, 10 December 2026). Updated 25 December 2026: these tests pinned the "has not turned on
+   * WhatsApp" sentence and its link to Plan and billing (B-219, reviews 4 to 6, and the free month of 15 October). There is no
+   * add-on to be off any more, so whatever Plan and billing would answer, Connections says the one true sentence, never the off
+   * sentence or a link to turn it on, and does not need to ask Plan and billing at all.
    */
-  /*
-   * B-219 (REVIEW 6): THE FIRST SENTENCE IS NOW SAID TO HER, AS THE ADMIN WHO CAN FIX IT - NOT THE
-   * SERVER'S OWN SENTENCE FOR SETTINGS, WHERE A MEMBER READS IT ABOUT THEMSELVES. And the "Plan and
-   * billing" link no longer shows here: at release the server serves every admin the minimal shape
-   * (no `says` object - `billingWhatsAppAdminShape` stays false, its default), so Plan and billing's
-   * own WhatsApp part - gated on that same admin shape - is not there for the link to go to, and
-   * showing it would have sent Mira and Esther to a page with no WhatsApp section on it at all
-   * (see the next test for the one case the link is real).
-   */
-  it('with WhatsApp on for Groundwork but the organisation’s own add-on off: told as hers to fix, with no dead link', async () => {
-    billingWhatsAppOn = false
-    billingWhatsAppSending = false
-    billingWhatsAppSays = 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.'
+  const neverSaysItIsOff = async () => {
     serve()
     open(GRACE)
     const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await within(wa).findByText('Your organisation has not turned on WhatsApp, so Groundwork does not send your people reminders or summaries on WhatsApp.')
-    expect(within(wa).queryByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')).toBeNull()
-    expect(within(wa).queryByText(/You can turn it on in/)).toBeNull()
+    await within(wa).findByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')
+    expect(within(wa).queryByText(/has not turned on WhatsApp|turn WhatsApp on|You can turn it on in/)).toBeNull()
     expect(within(wa).queryByRole('link', { name: 'Plan and billing' })).toBeNull()
+    expect(getWhatsAppMock).not.toHaveBeenCalled()
+  }
+
+  it('an organisation that never turned the old add-on on: Groundwork’s number, never an off sentence', async () => {
+    billingWhatsAppOn = false
+    billingWhatsAppSending = false
+    billingWhatsAppSays = 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.'
+    await neverSaysItIsOff()
   })
 
-  /*
-   * B-219 (REVIEW 5): MIRA'S ACTUAL SHAPE - `on` MISSING ENTIRELY (never `false`), `sending: false`.
-   * The minimal shape an ordinary admin reads never sends `on` at all (`whatTheyRead`'s own branch
-   * for everyone but a full admin read); only the test above forced `on: false` to pin the admin
-   * shape's own case. This is what Mira, at Riverbank, actually got back, checked live against the
-   * bed - the platform switch on, `on` undefined, `sending: false` - and (review 6) it must read
-   * exactly the same as the test above: told as hers to fix, no dead "Plan and billing" link.
-   */
-  it('Mira’s real shape - `on` missing, `sending: false` - is read as off too, with no dead link', async () => {
+  it('Mira’s old shape - `on` missing, `sending: false` - reads the same, with no link', async () => {
     billingWhatsAppOn = undefined
     billingWhatsAppSending = false
-    billingWhatsAppSays = 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.'
-    serve()
-    open(GRACE)
-    const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await within(wa).findByText('Your organisation has not turned on WhatsApp, so Groundwork does not send your people reminders or summaries on WhatsApp.')
-    expect(within(wa).queryByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')).toBeNull()
-    expect(within(wa).queryByRole('link', { name: 'Plan and billing' })).toBeNull()
+    await neverSaysItIsOff()
   })
 
-  /*
-   * B-219 (REVIEW 6): AND THE ONE CASE THE LINK IS REAL - PLAN AND BILLING HAS ACTUALLY TURNED ITS
-   * OWN WHATSAPP PART ON. Once the server serves the full admin shape (`says` an object, the same
-   * `isWhatsAppBillingAdmin` check BillingPage.tsx itself uses to draw that part), "You can turn it
-   * on in Plan and billing" is true again, and the link goes somewhere real.
-   */
-  it('once Plan and billing actually shows its WhatsApp part: the link is there too', async () => {
+  it('with the admin shape served, there is still nothing to turn on and no link', async () => {
     billingWhatsAppOn = false
     billingWhatsAppSending = false
-    billingWhatsAppSays = 'Turn WhatsApp on for your organisation.'
     billingWhatsAppAdminShape = true
-    serve()
-    open(GRACE)
-    const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await within(wa).findByText('Your organisation has not turned on WhatsApp, so Groundwork does not send your people reminders or summaries on WhatsApp.')
-    await within(wa).findByText(/You can turn it on in/)
-    expect(hrefOf(wa, 'Plan and billing')).toBe('/billing#billing-whatsapp')
+    await neverSaysItIsOff()
   })
 
-  /*
-   * LOCAL TEST OF STAGING, 15 OCTOBER: IN THE FREE MONTH THE ADD-ON SWITCH IS OFF AND WHATSAPP IS ON. Drop Access read
-   * "Your organisation has not turned on WhatsApp" here and "WhatsApp is on for your organisation during its free month"
-   * on Plan and billing, and the opening message did go. Both read the server's one fact now.
-   */
-  it('in the free month, with the add-on switch still off: said as on, the same as Plan and billing', async () => {
+  it('in the free month: the same sentence as any other month', async () => {
     billingWhatsAppOn = false
     billingWhatsAppSending = true
     billingWhatsAppOnForOrg = true
-    billingWhatsAppSays = 'WhatsApp is on for your organisation during its free month.'
     billingWhatsAppAdminShape = true
-    serve()
-    open(GRACE)
-    const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await waitFor(() => expect(getWhatsAppMock).toHaveBeenCalled())
-    await within(wa).findByText('Your people check in by replying to Groundwork’s WhatsApp number. A reply is their check-in, exactly as if typed here.')
-    expect(within(wa).queryByText(/has not turned on WhatsApp/)).toBeNull()
+    await neverSaysItIsOff()
   })
 
-  /*
-   * B-219 (REVIEW 4): AN ANSWER THE SERVER HAS NOT GIVEN YET IS NOT READ AS "OFF". The minimal
-   * shape `GET /billing/whatsapp` serves while `release.planAndBillingNewParts` is off - every
-   * admin in the sweep bed, checked live - carries no `on` field at all. Guessing "off" from its
-   * absence would have been exactly as wrong as the bug this fixes, just for a different reason;
-   * nothing is said until the server actually answers.
-   */
-  it('with no answer yet on the organisation’s own add-on: nothing extra is said', async () => {
+  it('with no answer from Plan and billing at all: the same sentence', async () => {
     billingWhatsAppOn = undefined
-    serve()
-    open(GRACE)
-    const wa = await screen.findByRole('region', { name: 'WhatsApp' })
-    await waitFor(() => expect(getWhatsAppMock).toHaveBeenCalled())
-    expect(within(wa).queryByText(/turn WhatsApp on/)).toBeNull()
+    await neverSaysItIsOff()
   })
 
   it('while WhatsApp is not switched on, and she has no number of her own, the page does not mention it', async () => {
@@ -367,7 +310,7 @@ describe('Grace, an admin, reads Connections', () => {
     expect(within(wa).getByText('Switched off')).toBeTruthy()
   })
 
-  it('a row switched on but never finished reads "Not finished", says Groundwork’s number is in use, and where a team member’s number goes (Drop Access, 21 October)', async () => {
+  it('a row switched on but never finished reads "Not finished", says Groundwork’s number is in use, and where a team member’s number goes (Baridi Appliances, 21 October)', async () => {
     const says = "Your organisation's own WhatsApp number is not finished, so Groundwork writes to your people from Groundwork's own WhatsApp number until it is."
     serve({ connection: { ...CONNECTED, displayNumber: '0712 345 678', webhookProvenAt: null, lastInboundAt: null, lastOutboundAt: null, inUse: false, notInUseSays: says } })
     open(GRACE)
@@ -375,9 +318,10 @@ describe('Grace, an admin, reads Connections', () => {
     await within(wa).findByText('Not finished')
     expect(within(wa).queryByText('Connected')).toBeNull()
     expect(within(wa).getByText(says)).toBeTruthy()
-    expect(wa.textContent).toContain("This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup.")
     expect(wa.textContent).not.toContain('Your people check in by replying to 0712 345 678')
-    expect(within(wa).getByRole('link', { name: 'People and setup' }).getAttribute('href')).toBe('/grounds')
+    /* The page is called "People" now, so that is the name the admin is sent to. */
+    expect(wa.textContent).toContain("This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People.")
+    expect(within(wa).getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/grounds')
   })
 
   it('"Your numbers", with only the rows something real stands behind', async () => {
@@ -590,12 +534,10 @@ describe('Grace, an admin, connects WhatsApp step by step', () => {
     expect(connectionsLink.closest('nav')?.textContent).toBe('Connections')
     /* DECISION 112, 7 October: retitled, and its first sentence says it is optional and advanced,
        because Groundwork's own number already works for everyone without any of this. */
-    expect(screen.getByRole('heading', { name: 'Use your organisation’s own WhatsApp number' })).toBeTruthy()
-    expect(screen.getByText('This is optional and advanced. Groundwork’s own number already works for everyone, without any of this. Most of it happens in Meta’s settings. You can stop at any step, and what you have entered is kept.')).toBeTruthy()
-    /* Five, not the prototype's three (Drop Access, 21 October): a connection is saved only with every key. */
+    expect(screen.getByRole('heading', { name: 'Use your own WhatsApp number' })).toBeTruthy()
+    expect(screen.getByText('You don’t need this. WhatsApp already works for everyone, on our number. Do this only if you want messages to come from your own.')).toBeTruthy()
+    /* Five, not the prototype's three (Baridi Appliances, 21 October): a connection is saved only with every key. */
     await screen.findByText('Paste five things from Meta')
-    expect(screen.getByText((_t, el) => el?.tagName === 'P' && el.textContent === "This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup.")).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'People and setup' }).getAttribute('href')).toBe('/grounds')
     for (const [label, hint] of [
       ['Phone number ID', 'You find it in Meta, under WhatsApp, then API Setup.'],
       ['Access token', 'Use a permanent token from a system user, not the one that lasts 24 hours. You find it in Meta, under Business Settings, then System users.'],
@@ -634,6 +576,9 @@ describe('Grace, an admin, connects WhatsApp step by step', () => {
     expect(screen.getByText('Keep your number on your own system instead')).toBeTruthy()
     expect(screen.getByText('If your WhatsApp number already runs through your own customer system, it can pass check-in messages to us and send our replies back. Nothing moves to Meta. Whoever runs your systems sets this up with a key.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Read how this works' }).getAttribute('href')).toBe('/settings/tools')
+    /* The page is called "People" now, so that is the name the admin is sent to. */
+    expect(screen.getByText((_t, el) => el?.tagName === 'P' && el.textContent === "This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People.")).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/grounds')
   })
 
   it('"Connect" sends what was typed to the server, which decides what is missing', async () => {
@@ -650,17 +595,16 @@ describe('Grace, an admin, connects WhatsApp step by step', () => {
     await waitFor(() => expect(api.connectWhatsapp).toHaveBeenCalledWith(expect.objectContaining({ phoneNumberId: '109822345561', accessToken: 'EAA-token', appSecret: 'secret' })))
   })
 
-  it('Grace types Kevin’s number where the organisation’s number goes: nothing is saved, and the page says why, with People and setup to open', async () => {
+  it('Grace types Kevin’s number where the organisation’s number goes: nothing is saved, and the page says why and what to do instead, in the server’s words', async () => {
     serve()
-    const why = "Nothing was saved, because that is Kevin Omondi's number, not a WhatsApp Business number. This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup."
+    const why = "Nothing was saved, because that is Kevin Omondi's number, not a WhatsApp Business number. This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, send me their name and number in Ask, and I will add them."
     api.connectWhatsapp.mockRejectedValue({ response: { data: { message: why } } })
     open(GRACE, 'whatsapp')
     const connect = await screen.findByRole('button', { name: 'Connect' })
     fireEvent.change(screen.getByRole('textbox', { name: 'Phone number ID' }), { target: { value: '0712 345 678' } })
     fireEvent.click(connect)
     await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent === why)).toBe(true))
-    const alert = screen.getAllByRole('alert').find((a) => a.textContent === why)!
-    expect(within(alert).getByRole('link', { name: 'People and setup' }).getAttribute('href')).toBe('/grounds')
+    expect(api.whatsapp).toHaveBeenCalledTimes(1)
   })
 
   it('once saved, step 3 shows the address and token to copy, and waits for Meta', async () => {

@@ -119,7 +119,7 @@ export function TargetsBand({
       <Row key={t.id} columns="1fr" inset="panel">
         <div data-gw-target={t.id} className="gwui-pt-9 gwui-pb-9">
           <div className="gwui-gap-12" style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap' }}>
-            <span className="gwui-fs-13 gwui-ink-dark" style={{ flex: '1 1 140px', fontWeight: 700 }}>{t.name}</span>
+            <span className="gwui-fs-13 gwui-ink-dark" style={{ flex: '1 1 140px', fontWeight: 600 }}>{t.name}</span>
             <span className="gwui-fs-13 gwui-ink-text" style={{ flex: '0 0 110px', fontVariantNumeric: 'tabular-nums' }}>
               {figure ?? <span className="gwui-fs-13 gwui-ink-muted">No number set</span>}
             </span>
@@ -192,7 +192,7 @@ export function TargetsBand({
           with the others. The link sits at its right, as in the prototype. */}
       {isTheLead && (
         <div className="gwui-mb-8" style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <a href={`/grounds/${groundId}?tab=settings`} className="gwui-fs-13 gwui-ink-navy" style={{ fontWeight: 700 }}>
+          <a href={`/grounds/${groundId}?tab=settings`} className="gwui-fs-13 gwui-ink-navy" style={{ fontWeight: 600 }}>
             Change who sees them
           </a>
         </div>
@@ -237,7 +237,7 @@ export function WhatTheTargetAssumes({ figure, assumes, assumesSays }: {
   return (
     <div className="gwui-mt-8 gwui-pt-12 gwui-pr-14 gwui-pb-12 gwui-pl-14" style={{ background: 'var(--gw-bg)', borderRadius: 8, maxWidth: 560 }}>
       {/* Picture-check round 6, item H: named directly as the prototype's own card-title example - 18px/700/near-black, not 12.5px. */}
-      <div className="gwui-fs-18 gwui-ink-text gwui-mb-6 gwui-assumes-title" style={{ fontWeight: 700 }}>
+      <div className="gwui-fs-18 gwui-ink-text gwui-mb-6 gwui-assumes-title" style={{ fontWeight: 600 }}>
         {figure ? `What the target of ${figure} assumes` : 'What this target assumes'}
       </div>
       {assumes.length ? (

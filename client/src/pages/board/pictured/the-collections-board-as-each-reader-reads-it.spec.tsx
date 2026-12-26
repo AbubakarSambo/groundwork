@@ -155,7 +155,7 @@ describe('on the board page', () => {
     me = { id: 'u-wanjiru', firstName: 'Wanjiru', role: 'LEAD' }
     renderBoard(base({ collections: S.boards.wanjiru, switchboard: { type: 'invoices or fee notes', typeConfirmed: true, board: 'the collections board', reports: 'full' } }))
     expect(await screen.findByText('Are the fee notes being paid, and why not where they aren’t?')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'See every other part of this board' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Show the whole board' })).toBeTruthy()
   })
 
   it('where it does not (Release 2 off), nothing of it is drawn', async () => {

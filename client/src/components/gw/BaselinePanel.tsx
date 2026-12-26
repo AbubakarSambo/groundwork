@@ -61,7 +61,7 @@ export function BaselinePanel({ groundId, canState, groundStartedAt, asFold }: {
         changeReason: reason.trim() || undefined,
       }),
     onSuccess: () => {
-      toast.success(current ? 'Recorded as a new version. The earlier one stays on the record.' : 'Recorded.')
+      toast.success(current ? 'Recorded as a new version. The earlier one is kept.' : 'Recorded.')
       setOpen(false); setSuccess(''); setConditions(''); setReason('')
       qc.invalidateQueries({ queryKey: ['baseline', groundId] })
       /** The context read on this page counts the conditions, so it has to be refetched too. */
@@ -78,7 +78,7 @@ export function BaselinePanel({ groundId, canState, groundStartedAt, asFold }: {
           * correction, and a corrected baseline stops being a record of what was believed at the
           * start. The old statement is above, to be read rather than overwritten.
           */}
-        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>What would doing well look like?</div>
+        <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>What would doing well look like?</div>
         <textarea className="gwui-input"
           value={success}
           onChange={e => setSuccess(e.target.value)}
@@ -86,7 +86,7 @@ export function BaselinePanel({ groundId, canState, groundStartedAt, asFold }: {
           placeholder="In your own words. Not a target for one person - what would make you say, at the end, that this went the way it should have."
           style={{ width: '100%' }}
         />
-        <div style={{ fontSize: 12, fontWeight: 700, margin: '12px 0 4px' }}>What has to be true for it? One per line.</div>
+        <div style={{ fontSize: 12, fontWeight: 600, margin: '12px 0 4px' }}>What has to be true for it? One per line.</div>
         <textarea className="gwui-input"
           value={conditions}
           onChange={e => setConditions(e.target.value)}
@@ -96,7 +96,7 @@ export function BaselinePanel({ groundId, canState, groundStartedAt, asFold }: {
         />
         {current && (
           <>
-            <div style={{ fontSize: 12, fontWeight: 700, margin: '12px 0 4px' }}>Why is this changing?</div>
+            <div style={{ fontSize: 12, fontWeight: 600, margin: '12px 0 4px' }}>Why is this changing?</div>
             <input className="gwui-input"
               value={reason}
               onChange={e => setReason(e.target.value)}
@@ -134,7 +134,7 @@ export function BaselinePanel({ groundId, canState, groundStartedAt, asFold }: {
     return (
       <div>
         <p className="ds-text-secondary">
-          What doing well looks like is not stated yet.
+          Nobody has written down what success looks like yet.
           {canState && !open && <>{' '}<button type="button" className="gwui-plain-link" onClick={() => setOpen(true)}>Say what doing well looks like</button></>}
         </p>
         {canState && open && theForm}
@@ -155,7 +155,7 @@ export function BaselinePanel({ groundId, canState, groundStartedAt, asFold }: {
             )}
             {current.conditions.length > 0 && (
               <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>What that rests on</div>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>What that rests on</div>
                 <ul style={{ margin: 0, paddingLeft: 17 }}>
                   {current.conditions.map((c, i) => (
                     <li key={i} style={{ fontSize: 13, color: 'var(--gw-text)', lineHeight: '21px', marginBottom: 2 }}>{c}</li>

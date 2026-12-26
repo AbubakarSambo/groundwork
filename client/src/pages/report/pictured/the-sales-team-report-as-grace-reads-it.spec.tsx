@@ -8,7 +8,7 @@ import { boardApi } from '@/api/board'
 
 /**
  * THE TEAM'S REPORT AS GRACE READS IT, ON RELEASE 1'S SALES CHECK-IN (Hafsah's points 15, 16 and 18, and "What each person
- * did", 18 October 2026; sales-team-report.txt). The report below is what the API served Grace Achieng in Drop Access (test)
+ * did", 18 October 2026; sales-team-report.txt). The report below is what the API served Grace Achieng in Baridi Appliances (test)
  * for session 5, cut to the parts this page reads: the title by its day, In short from the deals, what moved, each person's
  * short line with their own words behind "Open a person", and no "Why the numbers don’t match" where the record cannot work
  * it out. With the switch off the server sends none of it, and the page reads as before.
@@ -78,7 +78,7 @@ describe('the team’s report, as Grace reads it', () => {
     expect(screen.queryByText('Why the numbers don’t match')).toBeNull()
   })
 
-  it('under What moved, a deal says the stage it reached and the line about it, never a budget nobody gave (Drop Access, 18 October)', async () => {
+  it('under What moved, a deal says the stage it reached and the line about it, never a budget nobody gave (Baridi Appliances, 18 October)', async () => {
     /* gw_sweep_drop3: Mama Mboga Mart's latest sentence on the board was "Mama Mboga Mart didn't state a budget.", and What moved showed it. */
     const says = 'Now quoted. Mercy said, "I quoted her KES 10,000 for the two units."'
     vi.mocked(boardApi.get).mockResolvedValue({ ...BOARD, workRecords: [{ ...BOARD.workRecords[0], rows: [
@@ -116,7 +116,7 @@ describe('the team’s report, as Grace reads it', () => {
   })
 
   /*
-   * 14 October on the test bed (Drop Access short run, 18 October): the board as the API served it to Grace. Mercy's and
+   * 14 October on the test bed (Baridi Appliances short run, 18 October): the board as the API served it to Grace. Mercy's and
    * Joseph's "him" is named from the line before in their check-in; Kevin's is named nowhere, so his own words stay, in
    * quotation marks; Greenfield's "they'll pay then" is what happened, never Mercy's "Will do".
    */
@@ -184,10 +184,15 @@ describe('the team’s report, as Grace reads it', () => {
     wrap()
     await screen.findByRole('heading', { name: 'The team’s report, Wednesday 14 October' })
     const text = document.body.textContent ?? ''
-    /* Changed 24 November (page audit, rows 6 and 9): one line on how much it can rely on, with no colon, and how sure Groundwork is
-       said with it, once, not again at the foot. */
-    expect(text).toContain('This report can be relied on a fair amount. All 3 people checked in, and 3 of the 26 things said have a document behind them.')
-    expect(text).toContain(`Joseph’s “I'll ask Grace first about the price, then I'll call Mr Kariuki back” has no date. ${DAY.howSure}`)
+    /* Changed 24 November (page audit, rows 6 and 9): how much it can rely on is said with no colon, and how sure Groundwork is
+       said with it, once, not again at the foot. The reading is beside the bars, and its reasons are under "Why". */
+    expect(text).toContain('You can rely on some of this')
+    const why = [...document.querySelectorAll('.nl-rely details p')].map((p) => p.textContent)
+    expect(why).toEqual([
+      'All 3 people checked in, and 3 of the 26 things said have a document behind them.',
+      `Joseph’s “I'll ask Grace first about the price, then I'll call Mr Kariuki back” has no date.`,
+      DAY.howSure,
+    ])
     expect(text.split(DAY.howSure).length).toBe(2)
     expect(text).not.toMatch(/can rely on:|How sure Groundwork is about this report:/)
     for (const l of DAY.inShort) expect(screen.getByText(l)).toBeTruthy()
@@ -229,13 +234,13 @@ describe('the team’s report, as Grace reads it', () => {
 
 /* F5 part 3 (stage 9): the report opens with "Against the target", the board's own question and answer, as the lead reads it. */
 describe('the team’s report, against the target, as the lead reads it', () => {
-  it('says the board’s question and its answer under "Against the target"', async () => {
+  it('says the board’s target and its answer under "Against the target"', async () => {
     vi.mocked(reportsApi.sessionReport).mockResolvedValue(SERVED as any)
     vi.mocked(boardApi.get).mockResolvedValue({ ...BOARD, headline: { question: 'Will we reach 25 sales by 31 December?', answer: '3 deals named today, none closed yet.', bars: [] } } as any)
     wrap()
     const h = await screen.findByRole('heading', { name: 'Against the target' })
     const section = h.closest('section') as HTMLElement
-    expect(within(section).getByText('Will we reach 25 sales by 31 December?')).toBeTruthy()
+    expect(within(section).getByText('25 sales by 31 December')).toBeTruthy()
     expect(within(section).getByText('3 deals named today, none closed yet.')).toBeTruthy()
   })
   it('draws nothing where the record holds no team aim', async () => {

@@ -28,8 +28,8 @@ describe('the collect what is owed switch, as staff read it', () => {
   })
 
   it('reads off when the list says nothing about it, as for every organisation before Release 2', () => {
-    renderWith(<Release2CollectionsSwitch org={{ id: 'org-drop', name: 'Drop Access (test)' }} />)
-    expect(screen.getByRole('button', { name: 'Switch collecting what is owed on for Drop Access (test)' }).getAttribute('aria-pressed')).toBe('false')
+    renderWith(<Release2CollectionsSwitch org={{ id: 'org-drop', name: 'Baridi Appliances (test)' }} />)
+    expect(screen.getByRole('button', { name: 'Switch collecting what is owed on for Baridi Appliances (test)' }).getAttribute('aria-pressed')).toBe('false')
   })
 
   it('switching it on sends on for that organisation alone, and says back what the server says', async () => {

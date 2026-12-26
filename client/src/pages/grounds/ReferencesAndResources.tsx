@@ -55,8 +55,8 @@ export function ReferencesAndResourcesPage({ groundId, ground, isTheLead }: { gr
     queryFn: () => groundsApi.referencesAndResources(groundId),
     enabled: !!groundId,
   })
-  if (isLoading) return <Skeleton what="Getting References and resources" shape="rows" />
-  if (error || !data) return <Callout tone="warning">References and resources could not be read just now. Try again in a moment.</Callout>
+  if (isLoading) return <Skeleton what="Getting the files" shape="rows" />
+  if (error || !data) return <Callout tone="warning">The files didn’t load. Try again in a moment.</Callout>
   if (!data.on) return null
   /* The direct morning (lib/the-direct-morning.tsx): said once for the page, from what it is served. */
   return <TheDirectMorning on={isTheDirectMorningOn(data)}><ThePage groundId={groundId} served={data} ground={ground} isTheLead={isTheLead} /></TheDirectMorning>
@@ -77,11 +77,11 @@ function ThePage({ groundId, served, ground, isTheLead }: { groundId: string; se
       <div data-gw-references-top>
         {/* B6: the top line sits in a light band, with its two actions at the right. */}
         <div className="gwui-ref-band">
-        <FlexRow gap={12} align="center" wrap justify="space-between">
-          <Text size="15" ink="sub" as="p">{served.topLine}</Text>
+        <FlexRow gap={12} align="center" wrap>
+          <Text size="secondary" ink="sub" as="p">{served.topLine}</Text>
           <FlexRow gap={8} wrap>
-            <Button kind="secondary" size="small" onClick={() => show()}>Ask about this work</Button>
             {served.mayAdd && <Button kind="primary" size="small" onClick={() => setAdding(adding ? null : 'RULE')}>Add</Button>}
+            <Button kind="quiet" size="small" onClick={() => show()}>Ask about this work</Button>
           </FlexRow>
         </FlexRow>
         </div>
@@ -160,7 +160,7 @@ function Suggested({ groundId, items, onDone }: { groundId: string; items: NonNu
   const dismiss = useMutation({ mutationFn: (id: string) => groundsApi.planCardNotNow(groundId, id), onSuccess: onDone, onError: failed })
   const edit = useMutation({ mutationFn: (e: { id: string; says: string }) => groundsApi.editPlanCard(groundId, e.id, { says: e.says }), onSuccess: () => { setEditing(null); onDone() }, onError: failed })
   return (
-    <Section heading="Suggested from your check-ins">
+    <Section heading="Add these to About?">
       <Stack gap={10}>
         {items.slice(0, showAll ? items.length : 2).map((s, i) => (
           /* B6: one compact amber row each, what it says on the left and its three actions on the right. */
@@ -260,7 +260,7 @@ function Documents({ served }: { served: Served }) {
     .filter((d) => !kind || d.kind === kind)
     .filter((d) => !q.trim() || [d.name, d.summary, d.added].some((x) => String(x ?? '').toLowerCase().includes(q.trim().toLowerCase())))
   return (
-    <Section heading="Documents" note={docs.notOpenToYou ? undefined : `${plural(docs.total, 'document')}.`}>
+    <Section heading="Documents" count={docs.notOpenToYou || !docs.total ? undefined : plural(docs.total, 'document')}>
       {docs.notOpenToYou ? (
         <Note>You can’t open these documents from here.</Note>
       ) : docs.total === 0 ? (
@@ -321,10 +321,11 @@ function Evidence({ groundId, served }: { groundId: string; served: Served }) {
   const first = ev.total ? (ev.page - 1) * ev.pageSize + 1 : 0
   const last = Math.min(ev.page * ev.pageSize, ev.total)
   return (
-    <Section heading="Evidence" note={`${plural(served.evidence.total, 'piece')} of evidence. ${served.evidenceSays}`}>
+    <Section heading={/^Proof you added/.test(served.evidenceSays ?? '') ? 'Proof you added' : 'Proof your team added'} count={served.evidence.total ? String(served.evidence.total) : undefined} note={served.evidenceSays}>
       <Stack gap={10}>
-        <FlexRow gap={8} wrap>
-          <TextField value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} placeholder="Search evidence" aria-label="Search evidence" />
+        {/* Search and filters only when there is more than can be seen at once. */}
+        {(served.evidence.total > 5 || filtered) && <FlexRow gap={8} wrap>
+          <TextField value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} placeholder="Search" aria-label="Search evidence" />
           {ev.people.length > 0 && (
             <Select value={person} onChange={(e) => { setPerson(e.target.value); setPage(1) }} aria-label="Person">
               <option value="">Everyone</option>
@@ -341,7 +342,7 @@ function Evidence({ groundId, served }: { groundId: string; served: Served }) {
             <option value="">All</option>
             {(served.evidenceGroups ?? GROUPS).map((g) => <option key={g} value={g}>{g}</option>)}
           </Select>
-        </FlexRow>
+        </FlexRow>}
         {ev.total === 0 ? (
           <Note tone="muted">{filtered ? 'No evidence matches that.' : 'No evidence yet. When someone adds a photo, slip or document as proof in their check-in, it shows here.'}</Note>
         ) : (
@@ -369,7 +370,7 @@ function Evidence({ groundId, served }: { groundId: string; served: Served }) {
             {/* "and N more" counts what the tap shows, this page's rest; the count and the pages are always there (restored,
                 30 October 2026: they were hidden until the tap, and N counted every page). */}
             {!showAllEvidence && ev.items.length > 3 && <button type="button" className="gw-link t-small gw-start" onClick={() => setShowAllEvidence(true)}>{`and ${ev.items.length - 3} more`}</button>}
-            {<FlexRow gap={8} align="center" wrap>
+            {ev.total > ev.pageSize && <FlexRow gap={8} align="center" wrap>
               <Note tone="muted">{`Newest first. ${first} to ${last} of ${ev.total.toLocaleString('en-GB')}.`}</Note>
               <Button kind="secondary" size="small" disabled={ev.page <= 1} onClick={() => setPage(ev.page - 1)}>Previous</Button>
               <Button kind="secondary" size="small" disabled={last >= ev.total} onClick={() => setPage(ev.page + 1)}>Next</Button>
@@ -386,7 +387,7 @@ function Evidence({ groundId, served }: { groundId: string; served: Served }) {
 function QuestionsAndAnswers({ served }: { served: Served }) {
   const qa = served.questions
   return (
-    <Section heading="Questions and answers" note={qa.total ? `${plural(qa.total, 'question')}.` : undefined}>
+    <Section heading="Questions and answers" count={qa.total ? plural(qa.total, 'question') : undefined}>
       {qa.items.length === 0 ? (
         <Note tone="muted">{qa.emptySays}</Note>
       ) : (
@@ -442,7 +443,7 @@ function People({ groundId, people, onDone, onAddOne }: { groundId: string; peop
     )
   )
   return (
-    <Section heading="People" note="Your notes on each person. Their check-ins do not use them yet.">
+    <Section heading="Your notes on people" note="You and your admins can read these. They never come up in anybody’s check-in.">
       <Stack gap={10}>
         {people.length > 5 && (
           <FlexRow gap={8} align="center" wrap>
@@ -462,7 +463,7 @@ function People({ groundId, people, onDone, onAddOne }: { groundId: string; peop
               <SubHeading as="h3">Help them with</SubHeading>
               {editor(p, 'HELP_WITH', p.helpWith)}
               {p.earlier.length > 0 && (
-                <Folded summary="Your earlier notes" note="Written before References and resources. Their check-ins do not use these.">
+                <Folded summary="Your earlier notes" note="Written earlier. Their check-ins do not use these.">
                   <ul className="gwui-panel-list gwui-stack-6">{p.earlier.map((t, i) => <li key={i}>{t}</li>)}</ul>
                 </Folded>
               )}
