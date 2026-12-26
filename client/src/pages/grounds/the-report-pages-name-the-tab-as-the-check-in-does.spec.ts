@@ -9,7 +9,7 @@ import { checkInHeaderTabs, groundTabs } from './ground-tabs'
 describe('the report pages name the tab as the check-in page does', () => {
   it('says "References and resources" on both, for the lead and for a team member', () => {
     for (const who of [{ canRunThisCheckIn: true, isAParty: false }, { canRunThisCheckIn: false, isAParty: true }]) {
-      expect(checkInHeaderTabs({ id: 'g1', ...who }).find((t) => t.key === 'context')!.label).toBe('References and resources')
+      expect(checkInHeaderTabs('g1', who.canRunThisCheckIn ? { initiatorId: 'u' } : { participants: [{ userId: 'u' }] }, 'u').find((t) => t.key === 'context')!.label).toBe('References and resources')
       expect(groundTabs(who).find((t) => t.key === 'context')!.label).toBe('References and resources')
     }
   })

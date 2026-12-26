@@ -19,6 +19,7 @@
  * longer read anywhere: Msingi round 8, R8-6).
  */
 import { aWaitForTheirCheckIn } from '../conversation/a-wait-for-a-check-in-is-not-a-wait';
+import { whenAWaitEnded } from '../account/a-wait-is-open';
 
 export interface AWaitTheyRaised {
   what: string;
@@ -49,8 +50,8 @@ export function notABlockerTheyRaised(d: AWaitTheyRaised, how: { sales: boolean;
   if (ASKING_FOR_A_VIEW.test(what) && !(how.keepTheAsks && d.onParticipantId)) return true;
   /* Something said to have come in the same check-in it was first mentioned ("Jamii said they've cleared our fee note too") is news, not a
      blocker: it was cleared on the day it was raised (final check, item 7). */
-  if (!how.keepWhatCleared && String(d.status ?? '').toUpperCase() === 'CLEARED' && d.createdAt && d.clearedAt
-    && Math.abs(new Date(d.clearedAt).getTime() - new Date(d.createdAt).getTime()) < 18 * 3_600_000) return true;
+  const ended = whenAWaitEnded(d)?.on;
+  if (!how.keepWhatCleared && ended && d.createdAt && Math.abs(ended.getTime() - new Date(d.createdAt).getTime()) < 18 * 3_600_000) return true;
   /* Only a wait on somebody outside the check-in (a customer) is read as the customer's own state. */
   if (how.sales && !d.onParticipantId && A_CUSTOMERS_OWN.test(what)) return true;
   return false;

@@ -118,23 +118,59 @@ export const FIRST_TAB: GroundTabKey = 'chat'
  * (read-only-view.txt: Board, Context, People and setup only) - this mirrors the same rule from one
  * place, rather than a third copy of it, so a role that should not see a tab on the check-in page
  * does not see it here either. "Report" is not one of the prototype's five tabs (see
- * TheCheckInHeader.tsx's own note); kept reachable as a sixth, unconditionally.
+ * TheCheckInHeader.tsx's own note); the report pages add it as a sixth, unconditionally.
+ *
+ * THE ONE OWNER OF WHICH TABS A PERSON HAS (recording 18, F1.2 and F1.4): the check-in page, the participant's page, the board and the
+ * report pages all draw this list, read from the check-in and who is reading, so the same person never has a tab on one and not another.
  */
-export function checkInHeaderTabs({
-  id, canRunThisCheckIn, isAParty,
-}: { id: string; ground?: unknown } & TabContext): { key: string; label: string; to: string }[] {
+export function checkInHeaderTabs(id: string, ground: unknown, me: string | null | undefined): { key: string; label: string; to: string }[] {
+  const { runsIt, isAParty, answersIt } = whoTheyAreIn(ground, me)
   /* My work is one page for the lead and each person in it (MyWorkPage.tsx, B7), so every tab row sends it to one key. */
   const myWorkTab = 'record'
   return [
-    { key: 'board', label: 'Board', to: `/grounds/${id}/board` },
-    ...(canRunThisCheckIn || isAParty ? [{ key: 'chat', label: 'Check-in', to: `/grounds/${id}` }] : []),
+    /* No Board tab for a check-in the server says has no board (Hafsah, 15 November 2026): nobody is sent to a page that only points elsewhere. */
+    ...((ground as any)?.boardRenders === false ? [] : [{ key: 'board', label: 'Board', to: `/grounds/${id}/board` }]),
+    /* Check-in only for somebody who answers it: a lead or a person who only runs it has none of their own to answer (recording 18,
+       F1.2 and F1.4: Abubakar's board had a Check-in tab and his check-in page had none). */
+    ...(answersIt ? [{ key: 'chat', label: 'Check-in', to: `/grounds/${id}` }] : []),
     /* Named as the check-in page names it: "References and resources" where Release 1B is on (browser test, 20 October:
        the report pages still said "Context and resources" beside a check-in page that said "References and resources"). */
     { key: 'context', label: REFERENCES_AND_RESOURCES, to: `/grounds/${id}?tab=context` },
-    ...(canRunThisCheckIn || isAParty ? [{ key: myWorkTab, label: 'My work', to: `/grounds/${id}?tab=${myWorkTab}` }] : []),
+    ...(runsIt || isAParty ? [{ key: myWorkTab, label: 'My work', to: `/grounds/${id}?tab=${myWorkTab}` }] : []),
     { key: 'settings', label: 'People and setup', to: `/grounds/${id}?tab=settings` },
-    { key: 'report', label: 'Report', to: `/grounds/${id}?tab=report` },
   ]
+}
+
+/**
+ * THE BUTTON TO THE READER'S OWN CHECK-IN, from the same answer as the Check-in tab: "Your check-in" for whoever runs it and answers it,
+ * "Start my check-in" for one of its people, and none for somebody who answers none of it. Abubakar set up two check-ins with no part in
+ * either and read "Your check-in" on both boards (recording 19, F1).
+ */
+export function theButtonToTheirCheckIn(ground: unknown, me: string | null | undefined): 'Your check-in' | 'Start my check-in' | null {
+  const { runsIt, answersIt } = whoTheyAreIn(ground, me)
+  return !answersIt ? null : runsIt ? 'Your check-in' : 'Start my check-in'
+}
+
+/**
+ * WHAT THE READER'S OWN ROW SAYS WHERE THEY RUN IT AND ANSWER NONE OF IT, from the same answer as the button and the Check-in tab. Abubakar
+ * set up both check-ins with no part in either and his own row said "You check in when you choose. Use Check in yourself any time."
+ * (recording 19, F1). Null for anybody else, whose row says their own count.
+ */
+export function whatYourOwnPartIs(ground: unknown, me: string | null | undefined): string | null {
+  const { runsIt, answersIt } = whoTheyAreIn(ground, me)
+  return runsIt && !answersIt ? 'You run this check-in and answer nothing.' : null
+}
+
+/**
+ * WHO THE READER IS IN A CHECK-IN, READ FROM THE CHECK-IN ITSELF, for the tabs and for each page that asks: whether they run it, whether
+ * they are one of its people, and whether they answer it (one of its people who does not only manage it).
+ */
+export function whoTheyAreIn(ground: unknown, me: string | null | undefined): { runsIt: boolean; isAParty: boolean; answersIt: boolean } {
+  const g = ground as any
+  const mine = (g?.participants ?? []).find((p: any) => !!me && p.userId === me)
+  /* The server's own answer where it gives one, else the check-in's lead compared with the reader (as the check-in page always read it). */
+  const runsIt = g?.viewerIsInitiator ?? (!!g && me === g.initiatorId)
+  return { runsIt, isAParty: !!mine, answersIt: !!mine && !mine.managingOnly }
 }
 
 /**
@@ -156,4 +192,10 @@ export function whereAConversationLives(checkInId: string, groundId?: string | n
 
 export function whereYourReportLives(groundId: string, checkInId?: string | null): string {
   return `/grounds/${groundId}?tab=mywork${checkInId ? `&report=${checkInId}` : ''}`
+}
+
+/** The same tabs for the check-in page itself, which switches them in place: its own keys, and only the board is another address. */
+const ON_THE_CHECK_IN_PAGE: Record<string, string> = { chat: 'checkin', record: 'mywork', settings: 'people' }
+export function theCheckInPagesTabs(id: string, ground: unknown, me: string | null | undefined): { key: string; label: string; to?: string }[] {
+  return checkInHeaderTabs(id, ground, me).map((t) => (t.key === 'board' ? t : { key: ON_THE_CHECK_IN_PAGE[t.key] ?? t.key, label: t.label }))
 }

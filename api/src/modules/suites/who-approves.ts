@@ -26,7 +26,7 @@ export async function whoApprovesFor(
   const workflow = await readWorkflow(prisma, input.organizationId, suite);
   const rules = suite === 'leave' && (input.days != null || input.kind) ? await readLeaveRules(prisma, input.organizationId).catch(() => ({})) : undefined;
   const who = await theOneWhoDecides(prisma, theStepsFor(suite, { workflow, rules }, input.days, input.kind)[0], {
-    organizationId: input.organizationId, requesterUserId: input.personUserId, managerExternalId: input.managerExternalId,
+    organizationId: input.organizationId, requesterUserId: input.personUserId, suite, managerExternalId: input.managerExternalId,
   });
   if (who.kind === 'manager') return { kind: 'manager', userId: who.userId, firstName: who.firstName };
   if (who.kind === 'person') {

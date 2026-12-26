@@ -9,7 +9,7 @@ import { atAGlanceTiles } from '../reports/what-this-session-holds';
  *
  * "A second founder joining" (local test database, 9a904212): Ada, who runs it, read "Blockers 2
  * worries. You said, "We haven't actually gotten to that part yet, specifically." There is 1 more
- * worry on record, and no wait has been recorded against a named person." On the same board Tunde had been waiting on her
+ * worry on record, and no one has named a person they are waiting for." On the same board Tunde had been waiting on her
  * for three things since session 4. This session raised no new wait; the earlier ones were still
  * open. The tile now says so, for every reader it is served to.
  */
@@ -71,7 +71,7 @@ function prismaFor(role: string) {
   });
 }
 
-async function theTileAs(userId: string, role = 'MEMBER'): Promise<{ value?: string; sub?: string }> {
+async function theTileAs(userId: string, role = 'MEMBER'): Promise<{ value?: string; says?: string }> {
   const prisma = prismaFor(role);
   const reports = Object.create(ReportsService.prototype) as any;
   reports.prisma = prisma;
@@ -80,38 +80,42 @@ async function theTileAs(userId: string, role = 'MEMBER'): Promise<{ value?: str
   const board = await new BoardService(prisma, { respond: jest.fn(async () => null) } as any, { getSessionProgress: async () => null } as any, reports)
     .get('g-founder', userId) as any;
   const t = (board.quickRead ?? []).find((x: any) => x.label === 'Blockers');
-  return { value: t?.value, sub: t?.sub };
+  return { value: t?.value, says: t?.says };
 }
 
 describe('the Blockers tile, with three waits from an earlier session still open', () => {
-  const READS = 'You said, "We haven\'t actually gotten to that part yet, specifically." There is 1 more worry on record. Nobody named a new wait this check-in, and 3 waits from earlier check-ins are still open.';
+  /* Changed 17 December (D-261A): a wait from an earlier check-in is counted as a wait, so the tile counts the three open waits and names
+     the one the top line and the Blockers section name, instead of leading with the worries and saying "Nothing is blocking work" above a
+     wait the board shows.
+     Changed 25 December: since 21 December the tile gives the count of the one list of waits and the board's own top line (theBlockersTileIsTheTopLine). */
+  const READS = '3 things are in the way. The one waiting longest is the co-founder agreement, since 15 September.';
 
   it('Ada, who runs it, reads that three earlier waits are still open', async () => {
-    expect(await theTileAs('u-ada')).toEqual({ value: '2 worries', sub: READS });
+    expect(await theTileAs('u-ada')).toEqual({ value: '3', says: READS });
   });
   /* Changed 6 December (second review, group D item 1): Hafsah's decision of 22 November, an admin outside the check-in reads no member's
      exact words, so Grace reads the same waits without Ada's line. */
   it('an admin outside the check-in reads the same waits, without Ada\'s words', async () => {
-    const sub = (await theTileAs('u-grace', 'ADMIN')).sub;
+    const t = await theTileAs('u-grace', 'ADMIN');
     /* And with no note on why Ada's words are not there (6 December: no privacy notes on a screen). */
-    expect(sub).toBe('Two worries are on record. Nobody named a new wait this check-in, and 3 waits from earlier check-ins are still open.');
+    expect(t).toEqual({ value: '3', says: READS });
   });
   it('Tunde, who checks in, is served no tile before the team picture is shared, as before', async () => {
-    expect(await theTileAs('u-tunde')).toEqual({ value: undefined, sub: undefined });
+    expect(await theTileAs('u-tunde')).toEqual({ value: undefined, says: undefined });
   });
   it('no reader is told that nobody is waiting on anybody', async () => {
     for (const [u, r] of [['u-ada', 'MEMBER'], ['u-tunde', 'MEMBER'], ['u-grace', 'ADMIN']] as const) {
-      expect(String((await theTileAs(u, r)).sub)).not.toMatch(/nobody is waiting on anybody/i);
+      expect(String((await theTileAs(u, r)).says)).not.toMatch(/nobody is waiting on any(?:body|one)/i);
     }
   });
 });
 
 describe('the tile itself', () => {
-  const base = { agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, backedPct: null, numberWasSaid: false } as const;
+  const base = { agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, proof: null, numberWasSaid: false } as const;
   it('with nothing waiting anywhere, nobody waits, as before', () => {
     expect(atAGlanceTiles({ ...base, worries: 1, theWorry: null }).find((t) => t.label === 'Blockers')!.sub)
       /* Changed 5 Oct 2026 (request 127 item 7): the count says why no worry is shown. */
-      .toBe('One worry is on record. No wait has been recorded against a named person.');
+      .toBe('People raised one worry. No one has named a person they are waiting for.');
   });
   it('with one earlier wait and no worry, it says so', () => {
     expect(atAGlanceTiles({ ...base, waitsFromEarlier: 1 }).find((t) => t.label === 'Blockers')!.sub)

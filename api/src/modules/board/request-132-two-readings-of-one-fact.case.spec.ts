@@ -1,15 +1,25 @@
-import { theQuickReadAgreesWithTheReport } from './the-quick-read-agrees-with-the-report';
+import { theSessionReport } from '../reports/the-session-report';
 
-/** Request 132 (c): the report said "They give different numbers for the total plan." and the Differences tile said nobody sees anything differently. */
+/**
+ * Request 132 (c): the report said "They give different numbers for the total plan." and the Differences tile said nobody sees anything
+ * differently. Changed in fix plan 16 (V3, D-02-R16-04): the tile was rewritten from the report's opening text by a text match
+ * (theQuickReadAgreesWithTheReport, deleted). It now reads the report's one list of differences, the list the Differences section and Today
+ * read, and the report's writer puts every disagreement it names in that list (EVERY_DISAGREEMENT_IS_IN_THE_LIST).
+ */
+const base: any = {
+  sessionNumber: 1, closed: true, agreements: ['Both want the plan funded'], entries: [], previousEntries: [], baselineSuccess: null,
+  startingPoint: null, previousSharedPicture: null, evidence: [], specificityLevel: null, movedOnTargets: null, blocked: 0, centralQuestion: null,
+  peopleInAll: 2, answeredThisSession: [{ who: 'Amina Yusuf', isYou: false }, { who: 'Tobi Adeyemi', isYou: false }],
+};
+const tile = (out: any) => out.atAGlance.find((t: any) => t.label === 'Differences');
+
 describe('the Differences tile, as the lead and a participant read it', () => {
-  const tiles = [{ label: 'Differences', value: 'None', sub: 'Nobody sees anything differently. The written report finds no disagreement.' }];
-  it('says the difference the report opens with', () => {
-    const t = theQuickReadAgreesWithTheReport(tiles, 'The plan is on track. They give different numbers for the total plan. The ministry has not answered.')!;
-    expect(t[0].value).toBe('1');
-    expect(t[0].sub).not.toMatch(/Nobody sees anything differently|no disagreement/);
-    expect(t[0].sub).toMatch(/total plan/);
+  it('counts the difference the report lists', () => {
+    const t = tile(theSessionReport({ ...base, divergences: [{ topic: 'They give different numbers for the total plan.', positions: [] }] }));
+    expect(t.value).toBe('1');
+    expect(t.sub).not.toMatch(/Nobody sees anything differently|no disagreement/);
   });
-  it('leaves the tile alone where the report names no difference', () => {
-    expect(theQuickReadAgreesWithTheReport(tiles, 'They give the same numbers for the total plan.')).toEqual(tiles);
+  it('and reads the list, never the opening text', () => {
+    expect(tile(theSessionReport({ ...base, divergences: [] })).value).toBe('None');
   });
 });

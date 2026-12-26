@@ -22,13 +22,33 @@ export function aDayIsNamedRight(text: string, now: Date, timeZone = 'Africa/Nai
     today: weekdayOf(now, timeZone),
     tomorrow: weekdayOf(new Date(now.getTime() + DAY), timeZone),
   };
-  let out = text.replace(new RegExp(`\\b(yesterday|today|tomorrow)(,?\\s+\\(?)${A_DAY}\\b`, 'gi'), (m, word: string, between: string) => `${word}${between}${near[word.toLowerCase()]}`);
-  out = out.replace(new RegExp(`\\b${A_DAY}(,?\\s+)(yesterday|today|tomorrow)\\b`, 'gi'), (m, _d: string, between: string, word: string) => `${near[word.toLowerCase()]}${between}${word}`);
-  /* "Wednesday 13 October": the date is what was meant, so the weekday follows it. The year is this one. */
-  const year = Number(new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone }).format(now));
-  out = out.replace(new RegExp(`\\b${A_DAY}(,?\\s+)(\\d{1,2})(?:st|nd|rd|th)?(\\s+)(${MONTHS.join('|')})\\b`, 'g'), (m, _d: string, a: string, day: string, b: string, month: string) => {
-    const at = new Date(Date.UTC(year, MONTHS.indexOf(month), Number(day), 12));
-    return `${weekdayOf(at, 'UTC')}${a}${day}${b}${month}`;
-  });
+  /* "Wednesday 13 October": the date is what was meant, so the weekday follows it, in the year said with it, or this one. Its own year was not
+     read, so Tunde's "Monday 30 November 2026", said on 8 January 2027, was put "right" to 2027's Tuesday (recording 14, F4.E1). */
+  const thisYear = Number(new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone }).format(now));
+  const putRight = (part: string) => part
+    .replace(new RegExp(`\\b(yesterday|today|tomorrow)(,?\\s+\\(?)${A_DAY}\\b`, 'gi'), (m, word: string, between: string) => `${word}${between}${near[word.toLowerCase()]}`)
+    .replace(new RegExp(`\\b${A_DAY}(,?\\s+)(yesterday|today|tomorrow)\\b`, 'gi'), (m, _d: string, between: string, word: string) => `${near[word.toLowerCase()]}${between}${word}`)
+    .replace(new RegExp(`\\b${A_DAY}(,?\\s+)(\\d{1,2})(?:st|nd|rd|th)?(\\s+)(${MONTHS.join('|')})\\b(,?\\s+(\\d{4})\\b)?`, 'g'), (m, _d: string, a: string, day: string, b: string, month: string, said = '', year?: string) => {
+      const at = new Date(Date.UTC(year ? Number(year) : thisYear, MONTHS.indexOf(month), Number(day), 12));
+      return `${weekdayOf(at, 'UTC')}${a}${day}${b}${month}${said ?? ''}`;
+    });
+  const [out] = outsideTheirQuotes(text, false, putRight);
   return { text: out, changed: out !== text };
+}
+
+/**
+ * NOTHING INSIDE QUOTATION MARKS IS CHANGED (20-day run, retest 3, D-02-R3-01): a quotation is their words as they wrote them. `change` is
+ * run on each stretch of `text` outside quotation marks only. A turn is read sentence by sentence and a quotation can run across two, so
+ * whether `text` starts inside one is given, and whether it ends inside one is returned.
+ */
+export function outsideTheirQuotes(text: string, startsInside: boolean, change: (part: string) => string): [string, boolean] {
+  let out = '';
+  let part = '';
+  let inside = startsInside;
+  for (const ch of text) {
+    if (!inside && (ch === '“' || ch === '"')) { out += change(part); part = ch; inside = true; continue; }
+    if (inside && (ch === '”' || ch === '"')) { out += part + ch; part = ''; inside = false; continue; }
+    part += ch;
+  }
+  return [out + (inside ? part : change(part)), inside];
 }

@@ -6,7 +6,7 @@ import { ChatPage } from './ChatPage'
 import { conversationApi, streamMessage } from '@/api/conversation'
 
 /**
- * AN ANSWER SENT WHILE THE QUESTION IS STILL BEING TYPED OUT (Drop Access, 16 October). Mercy answered as her first question
+ * AN ANSWER SENT WHILE THE QUESTION IS STILL BEING TYPED OUT (Baridi Appliances, 16 October). Mercy answered as her first question
  * arrived, and the question stayed on her screen as "Last t" for the rest of the check-in. The whole question stays.
  */
 vi.mock('@/stores/auth', () => ({ useAuthStore: (sel: any) => sel({ user: { id: 'u1', firstName: 'Mercy', email: 'mercy@x.test' } }) }))

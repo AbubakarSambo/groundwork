@@ -63,9 +63,10 @@ describe('once the free trial is switched on', () => {
     expect(got).toEqual({ granted: true, plan: 'SMALL_TEAM', until: new Date('2026-10-27T10:00:00Z') });
     expect(writes).toHaveLength(1);
     expect(writes[0].where).toEqual({ id: 'org-baridi', freeTrialStartedAt: null, freeUntil: null });
-    expect(writes[0].data).toEqual({ freeTrialStartedAt: NOW, freeUntil: new Date('2026-10-27T10:00:00Z'), freePlan: 'SMALL_TEAM' });
+    /* Changed 17 December 2026 (D-18-03, 20-day run): WhatsApp's free period is written with the free run, so the two dates are one. */
+    expect(writes[0].data).toEqual({ freeTrialStartedAt: NOW, freeUntil: new Date('2026-10-27T10:00:00Z'), freePlan: 'SMALL_TEAM', whatsappFreeUntil: new Date('2026-10-27T10:00:00Z') });
     /* Only the free run's own fields: no subscription, no status, no Stripe customer. */
-    expect(Object.keys(writes[0].data).sort()).toEqual(['freePlan', 'freeTrialStartedAt', 'freeUntil']);
+    expect(Object.keys(writes[0].data).sort()).toEqual(['freePlan', 'freeTrialStartedAt', 'freeUntil', 'whatsappFreeUntil']);
   });
 
   it('the size and the length come from the setting, and the plan from the table', async () => {
@@ -112,7 +113,7 @@ describe('where the answer comes from', () => {
     const users = readFileSync(join(__dirname, '../users/users.service.ts'), 'utf8');
     const auth = readFileSync(join(__dirname, '../auth/auth.service.ts'), 'utf8');
     expect(users).toMatch(/GroundworkEvents\.ORG_SIZE_SAID/);
-    expect(auth).toMatch(/if \(what\.teamSize\) this\.sizeSaid\(org\.id, what\.teamSize\)/);
+    expect(auth).toMatch(/await this\.theTrialIsGivenBeforeTheyGoOn\(org\.id\)/);
   });
 
   it('nothing in the trial reaches Stripe', () => {
@@ -143,7 +144,9 @@ describe('what Plan and billing serves once the trial is given', () => {
     const status = await billing.getStatus('org-baridi');
     expect(status.onTheHouse).toEqual({ plan: 'SMALL_TEAM', until, freeTrial: true });
     /* No people limit in the trial (25 November 2026). */
-    expect(status.people).toEqual({ count: 12, cap: null });
+    /* Updated 15 December 2026 (D-069, group C second review): the number of people People lists is served beside the seats; this store
+       holds no rows to list, so it is not known here. */
+    expect(status.people).toEqual({ count: 12, cap: null, guestsSay: 'Guests from other companies are free, up to 5 for each paid person.', listed: null, inTheSeats: expect.any(Array) });
     expect(status.subscription.plan).toBeNull();
   });
 });

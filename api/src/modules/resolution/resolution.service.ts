@@ -1,15 +1,14 @@
 import { Injectable, Logger, Optional, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { readsAsAnAdmin, WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS } from '../grounds/who-may-read-this-check-in';
-import { refuseSomeoneHeldForASeat, refuseSomeoneAwaitingTheOrganisation } from '../participants/held-for-a-seat';
-import { CANNOT_CHECK_IN_YET } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
+import { refuseSomeoneHeldForASeat } from '../participants/held-for-a-seat';
 import { PrismaService } from '../prisma/prisma.service';
 import { IntelligenceService } from '../intelligence';
 import { ReportsService } from '../reports';
 import { EmailService } from '../email/email.service';
 /** What the lead reads when they choose "not settled yet" at the ending. */
 export const NOT_SETTLED_KEEPS_IT_RUNNING = 'Nothing has ended. This check-in keeps running. If it needs more time, choose "Give it more time".';
-import { endStatesFor, isValidEndState, closingNeedsEveryone } from './end-states';
+import { endStatesFor, isValidEndState, closingNeedsEveryone, theEndingsAreOf } from './end-states';
 import { GroundStatus, PartyType } from '@prisma/client';
 import { SuggestionsService } from '../suggestions/suggestions.service';
 import { ReviewsProposedService } from '../suites/the-reviews-proposed.service';
@@ -17,7 +16,7 @@ import { theEndingPageFor } from './what-the-ending-page-reads';
 import { whoTheEndingIsAbout } from './who-the-ending-is-about';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { whatEachLabelIsCalled } from '../reports/no-internal-label-reaches-anyone';
-import { labelsForParties, namesVisibleTo, displayName, plainWordsByPerson, atTheStart } from '../reports/party-labels';
+import { everybodyTheLettersBelongTo, labelsForParties, namesVisibleTo, displayName, plainWordsByPerson, atTheStart } from '../reports/party-labels';
 
 /**
  * Resolution. A ground closes only when every ACTIVE party confirms the SAME
@@ -61,7 +60,6 @@ export class ResolutionService {
     /* Nobody held for a seat or waiting for the organisation reads how everybody else means to end it (privacy row 5). */
     if (ground.initiatorId !== userId) {
       await refuseSomeoneHeldForASeat(this.prisma as any, groundId, userId);
-      await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, userId, CANNOT_CHECK_IN_YET);
     }
     const isParty = !!(await this.prisma.groundParticipant.findFirst({ where: { groundId, userId }, select: { id: true } }));
     if (!isParty) {
@@ -89,7 +87,7 @@ export class ResolutionService {
     if (ground.status === GroundStatus.CLOSED || ground.status === GroundStatus.RESOLVED) {
       throw new BadRequestException('This check-in has already ended, so there is nothing more to do here.');
     }
-    if (!isValidEndState(ground.scenario, endState)) {
+    if (!isValidEndState(theEndingsAreOf(ground as any), endState)) {
       throw new BadRequestException('That is not a way this kind of check-in can end, so choose one from the list.');
     }
 
@@ -251,7 +249,7 @@ export class ResolutionService {
       );
     }
 
-    if (!isValidEndState(ground.scenario, proposedEndState)) {
+    if (!isValidEndState(theEndingsAreOf(ground as any), proposedEndState)) {
       throw new BadRequestException('That is not a way this kind of check-in can end, so choose one from the list.');
     }
 
@@ -275,11 +273,9 @@ export class ResolutionService {
     });
 
     // Notify the other active parties.
-    const active = await this.prisma.groundParticipant.findMany({
-      where: { groundId, userId: { not: null } },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, email: true, partyType: true, createdAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true, email: true } } },
-    });
+    /* Everybody ever on it, so a letter is the one the report was written with (everybodyTheLettersBelongTo); the email goes to whoever joined. */
+    const everybody = await this.prisma.groundParticipant.findMany({ where: { groundId }, ...everybodyTheLettersBelongTo({ user: { select: { firstName: true, lastName: true, email: true } } }) });
+    const active = everybody.filter((p) => p.userId);
     /**
      * The eighth hand-written name chain. Same shape as the others: the role, else a raw address,
      * with the person's actual NAME never consulted - and this one goes out in an email.
@@ -302,7 +298,7 @@ export class ResolutionService {
     for (const p of others) {
       await this.email
         .sendResolutionProposal(p.email, proposerLabel, proposedEndState, groundUrl, ground.scenario,
-          whoTheEndingIsAbout(active as any, namesVisibleTo(p.id, active as any), p.id))
+          whoTheEndingIsAbout(everybody as any, namesVisibleTo(p.id, everybody as any), p.id))
         .catch((err: any) =>
           this.logger.error(`Counter-proposal email failed for participant ${p.id}: ${err.message}`),
         );
@@ -348,7 +344,7 @@ export class ResolutionService {
       where: { id: groundId },
       select: {
         label: true, scenario: true,
-        participants: { orderBy: { createdAt: 'asc' }, select: { id: true, email: true, partyType: true, createdAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true, email: true } } } },
+        participants: everybodyTheLettersBelongTo({ user: { select: { firstName: true, lastName: true, email: true } } }),
       },
     });
     if (ground) {
@@ -381,28 +377,19 @@ export class ResolutionService {
    * parties have confirmed, and the valid end-state options for this scenario.
    */
   private async buildState(groundId: string, viewerUserId?: string) {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, include: { objectives: { select: { id: true } } } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
     const resolution = await this.prisma.resolution.findUnique({
       where: { groundId },
       include: { confirmations: true },
     });
-    const active = await this.prisma.groundParticipant.findMany({
-      where: { groundId, userId: { not: null } },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        email: true,
-        userId: true,
-        partyType: true,
-        createdAt: true,
-        nameGiven: true,
-        roleAsDescribed: true,
-        /** For `labelsForParties`, which reads the name before anything else. */
-        user: { select: { firstName: true, lastName: true, email: true } },
-      },
+    /* Everybody ever on it, so the letters are the ones the report was written with (everybodyTheLettersBelongTo). */
+    const everybody = await this.prisma.groundParticipant.findMany({
+      where: { groundId },
+      ...everybodyTheLettersBelongTo({ roleAsDescribed: true, user: { select: { firstName: true, lastName: true, email: true } } }),
     });
+    const active = everybody.filter((p) => p.userId);
 
     /**
      * THE SEVENTH HAND-WRITTEN NAME CHAIN, AND THE WORST OF THEM. W-UX-4.
@@ -416,7 +403,7 @@ export class ResolutionService {
      * report, so it must use the same map - which also gets the privacy rule right for free: a viewer
      * not entitled to somebody's real name sees their role, and the address never appears.
      */
-    const labels = labelsForParties(active as any);
+    const labels = labelsForParties(everybody as any);
     /**
      * AND THEN THE NAMES GO BACK IN, WHICH IS THE SECOND HALF.
      *
@@ -429,13 +416,13 @@ export class ResolutionService {
      * name, anybody else sees their own and the lead's. So a party who may not know another party's
      * name still gets their role here, and nobody ever gets an email address.
      */
-    const viewer = viewerUserId ? active.find((p) => p.userId === viewerUserId) : undefined;
+    const viewer = viewerUserId ? everybody.find((p) => p.userId === viewerUserId) : undefined;
     /* An admin who is not in it reads the ending as a person who is not the lead does, as the options below already say it. */
     const viewerIsLead = viewer?.partyType === PartyType.INITIATOR;
     /* The check-in's own setting for whether colleagues see each other's names (decision 115), as every report read takes it. */
     const peersAreNamed = peersAreNamedOn(ground as any, { participantId: viewer?.id ?? null });
-    const names = namesVisibleTo(viewer?.id ?? null, active as any, viewerIsLead || peersAreNamed);
-    const called = whatEachLabelIsCalled(active as any, {
+    const names = namesVisibleTo(viewer?.id ?? null, everybody as any, viewerIsLead || peersAreNamed);
+    const called = whatEachLabelIsCalled(everybody as any, {
       viewerParticipantId: viewer?.id ?? null,
       viewerIsLead,
       peersAreNamed,
@@ -474,7 +461,7 @@ export class ResolutionService {
       confirmedCount: confirmations.filter((c) => c.confirmed).length,
       totalActive: active.length,
       /* The ending about a person leaving names them, through the same names this panel reads (request 123 item 8). */
-      options: endStatesFor(ground.scenario, whoTheEndingIsAbout(active as any, names, viewer?.id ?? null)),
+      options: endStatesFor(theEndingsAreOf(ground as any), whoTheEndingIsAbout(everybody as any, names, viewer?.id ?? null)),
       groundStatus: ground.status,
       /**
        * Who closes this ground, so the screen can stop asking the wrong person.
@@ -496,7 +483,7 @@ export class ResolutionService {
   }
 
   private async assertParty(groundId: string, userId: string) {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, include: { objectives: { select: { id: true } } } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /**
      * `user` is included so callers can NAME this person. `displayName` reads `user.firstName`, and

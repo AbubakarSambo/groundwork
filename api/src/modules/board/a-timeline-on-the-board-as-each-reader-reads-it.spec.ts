@@ -46,6 +46,14 @@ describe('The timeline, as each person reads it', () => {
     expect(JSON.stringify(b.timeline)).not.toMatch(/Rukia|Westgate|Finance/);
   });
 
+  it('a check-in finished and opened again for more is answered on the day of its first answer (D-12-R16-08, Peter on S3-12)', async () => {
+    /* Rukia answered on 2 September, finished, then sent more on the 5th: IN_PROGRESS with completedAt, as aFinishedSessionTakesWords keeps it. */
+    const reopened = { ...answered('p-rukia', 1, '2026-09-05T16:00:00Z'), status: 'IN_PROGRESS', turns: [{ id: 't1', createdAt: new Date('2026-09-02T09:00:00Z') }] };
+    const b = await boardAs({ ...RECORD, checkIns: [reopened, answered('p-baraka', 1, '2026-09-03T08:00:00Z')] }, ...AMINA);
+    expect(lines(b)[0]).toBe('On 2 September, the first answers for check-in 1 came in.');
+    expect((b.personHistory ?? []).map((h: any) => h.who)).toEqual(expect.arrayContaining(['Rukia Mwangi', 'Baraka Otieno']));
+  });
+
   it('an admin who only reads an ordinary check-in reads the whole timeline', async () => {
     expect(lines(await boardAs(RECORD, ...JUMA))).toHaveLength(8);
   });

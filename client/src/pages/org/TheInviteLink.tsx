@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AChoiceOfTwo } from './a-choice-of-two'
 import { apiClient } from '@/api/client'
-import { Button, SwitchRow, Note } from '@/components/gw/ui'
+import { Button, SwitchRow, Note, FlexRow } from '@/components/gw/ui'
+import { useALinksQrCode } from '@/lib/a-links-qr-code'
 
 /**
  * "BARIDI'S INVITE LINK" ON THE PEOPLE PAGE (A4 people.txt, lines 239 to 241; U.3).
@@ -46,6 +47,8 @@ export function TheInviteLink({ orgName }: { orgName: string }) {
     onSuccess: (next) => { setProblem(''); qc.setQueryData(['org-invite-link'], next) },
     onError: (e: any) => setProblem(e?.response?.data?.message ?? 'That did not change. Try again.'),
   })
+  /* The QR code is drawn from the link, so the two are on or off together (D-013). */
+  const qr = useALinksQrCode(data?.on && data.code ? `${window.location.origin}/j/${data.code}` : null)
   if (!data) return null
   const address = data.code ? `${window.location.host}/j/${data.code}` : null
 
@@ -74,6 +77,13 @@ export function TheInviteLink({ orgName }: { orgName: string }) {
           {theLinkSays(data.role)}
           {data.guestsMayJoin && <>{' '}<button type="button" className="gwui-plain-link" aria-expanded={changingRole} onClick={() => setChangingRole((c) => !c)}>{changingRole ? 'Done' : 'Change'}</button></>}
         </p>
+      )}
+      {address && qr && (
+        <FlexRow gap={12} wrap align="center">
+          <img src={qr} alt={`The QR code for the invite link for ${orgName}`} width={120} height={120} />
+          <p className="gwui-switch-row-detail">Scanning the QR code opens the same link. It works on any phone.</p>
+          <a className="btn sec sm" href={qr} download="invite-link-qr-code.png">Download the QR code</a>
+        </FlexRow>
       )}
       {address && data.guestsMayJoin && changingRole && (
         <AChoiceOfTwo

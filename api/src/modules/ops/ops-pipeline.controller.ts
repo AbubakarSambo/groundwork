@@ -31,6 +31,14 @@ export class OpsPipelineController {
 
   // --- Deployment ---------------------------------------------------------
 
+  /** Every company that has signed up, read from the product's own record, with how far it has got and its coach requests (D-018). */
+  @Get('signed-up')
+  @NeedsOps('deployment:read')
+  @ApiOperation({ summary: 'Every company that has signed up, how far it has got, and what it has asked for' })
+  signedUp() {
+    return this.pipeline.companiesThatSignedUp();
+  }
+
   @Get('deployments')
   @NeedsOps('deployment:read')
   @ApiOperation({ summary: 'Deployments, optionally only the blocked ones' })

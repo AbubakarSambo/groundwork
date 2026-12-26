@@ -75,12 +75,12 @@ export const THE_SEVEN_BEHAVIOURS: readonly ABehaviour[] = [
   },
   {
     key: 'handling-blockers',
-    name: 'Handling blockers',
+    name: 'Getting unstuck',
     looksAt: 'Blockers raised against cleared by the person, and how quickly they were raised',
-    strength: 'Clearing blockers yourself shows ownership.',
-    needsWork: 'Raising a blocker without saying what you tried makes it hard for others to help.',
-    toImprove: 'Try one thing before you raise a blocker, and say what you tried.',
-    keepDoing: 'Trying one thing yourself before you raise a blocker.',
+    strength: 'Getting yourself unstuck shows ownership.',
+    needsWork: 'Saying you are stuck without saying what you tried makes it hard for others to help.',
+    toImprove: 'When you are stuck, try one thing first, then say what you tried.',
+    keepDoing: 'Trying one thing yourself before you say you are stuck.',
     linesFrom: 'the spec, added to the library',
     keepDoingFrom: 'written here',
     nearestPatterns: ['K3', 'B5', 'R1'],
@@ -136,7 +136,7 @@ export const THE_SEVEN_BEHAVIOURS: readonly ABehaviour[] = [
 ];
 
 /** The library's footnote, as the pictures say it. */
-export const WHERE_THE_WORDS_COME_FROM = 'What each behaviour means and how to improve come from the behaviour and pattern library, so the words are the same in every check-in.';
+export const WHERE_THE_WORDS_COME_FROM = 'Everybody is described with the same words, so it is fair to all.';
 
 export function theBehaviour(key: ABehaviourKey): ABehaviour {
   const b = THE_SEVEN_BEHAVIOURS.find((x) => x.key === key);

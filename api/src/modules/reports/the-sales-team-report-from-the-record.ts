@@ -3,6 +3,8 @@ import { aDayKey, aDayInWords, aDayWithItsWeekday } from './a-sales-report-read-
 import { aPromiseSomebodyElseMade } from '../conversation/a-promise-somebody-else-made';
 import { aNumberPeopleCanRead } from '../board/an-aim-is-a-sentence-about-somebody';
 import { whatIDontKnowYet, type AGapOnRecord } from './what-i-dont-know-yet';
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * THE SALES TEAM'S REPORT, EACH PART READ FROM THE RECORD (Hafsah's quality pass of 18 October, section 4, T-1 to T-12; behind
@@ -126,7 +128,7 @@ export function theQuotesSaidYesTo(deals: readonly ADealOnRecord[], days: Readon
 /** What the customer pays, and when: "a KES 15,000 deposit on Friday 16 October", from the wait on them and the day the deal keeps. */
 export function whatTheyPay(d: ADealOnRecord, waits: readonly AWaitOnTheDay[]): string | null {
   const contact = field(d, 'Contact').toLowerCase();
-  const w = waits.find((x) => x.fromParticipantId === d.ownerParticipantId && !x.onParticipantId && !x.clearedAt
+  const w = waits.find((x) => x.fromParticipantId === d.ownerParticipantId && !x.onParticipantId && aWaitIsStillWaitedFor(x)
     && String(x.onLabel ?? '').trim().toLowerCase() === contact && /\b(?:deposit|payment|pay)\b/i.test(String(x.what ?? '')));
   const day = w?.dueOn ? aDayKey(new Date(w.dueOn), 'UTC') : field(d, 'Buying date').slice(0, 10) || null;
   if (!w || !day) return null;
@@ -272,7 +274,7 @@ export function whereTheySeeItDifferently(input: {
   zone: string;
 }): string[] {
   if (!input.targets.length) return [];
-  const OWN = /\b(?:my (?:personal |own )?target is|I['’]m working towards (?:selling|hitting)|I am working towards (?:selling|hitting)|personally aiming (?:to sell|at))\D{0,30}?(\d[\d,]*)\s*units?\b/i;
+  const OWN = new RegExp(String.raw`\b(?:my (?:personal |own )?target is|I['’]m working towards (?:selling|hitting)|I am working towards (?:selling|hitting)|personally aiming (?:to sell|at))\D{0,30}?(${A_NUMBER})\s*units?\b`, 'i');
   const out: string[] = [];
   const differs: string[] = [];
   for (const t of input.targets) {
@@ -315,7 +317,7 @@ export function whatWentQuietSince(input: {
   const byWho = new Map<string, string[]>();
   let n = 0;
   for (const w of input.waits) {
-    if (w.onParticipantId || w.clearedAt || !w.sourceCheckInId || !input.dayCheckIns.has(w.sourceCheckInId)) continue;
+    if (w.onParticipantId || !aWaitIsStillWaitedFor(w) || !w.sourceCheckInId || !input.dayCheckIns.has(w.sourceCheckInId)) continue;
     const contact = String(w.onLabel ?? '').trim();
     if (!contact) continue;
     const d = input.deals.find((x) => x.ownerParticipantId === w.fromParticipantId && field(x, 'Contact').toLowerCase() === contact.toLowerCase());
@@ -357,7 +359,7 @@ export function whatIsNotKnownYet(input: {
   /* A colleague's promise, its day passed, and nothing said since. One per person and thing. */
   const seen = new Set<string>();
   for (const w of input.waits) {
-    if (!w.onParticipantId || w.onParticipantId === w.fromParticipantId || w.clearedAt || !w.dueOn) continue;
+    if (!w.onParticipantId || w.onParticipantId === w.fromParticipantId || !aWaitIsStillWaitedFor(w) || !w.dueOn) continue;
     const due = new Date(w.dueOn);
     if (aDayKey(due, 'UTC') >= aDayKey(input.now, input.zone)) continue;
     const thing = stop(String(w.what ?? '')).replace(/^(?:the|a|an|some)\s+/i, '');
@@ -373,7 +375,7 @@ export function whatIsNotKnownYet(input: {
     });
   }
   const open = input.deals.filter((d) => !d.dropped && String(d.stage ?? '').toLowerCase() !== input.lastStage.toLowerCase() && String(d.stage ?? '').trim());
-  const waitingOnAColleague = (d: ADealOnRecord) => input.waits.some((w) => w.fromParticipantId === d.ownerParticipantId && w.onParticipantId && w.onParticipantId !== d.ownerParticipantId && !w.clearedAt
+  const waitingOnAColleague = (d: ADealOnRecord) => input.waits.some((w) => w.fromParticipantId === d.ownerParticipantId && w.onParticipantId && w.onParticipantId !== d.ownerParticipantId && aWaitIsStillWaitedFor(w)
     && String(w.what ?? '').toLowerCase().includes(d.name.toLowerCase()));
   /* Open deals the customer is talking about, with no buying date on record. */
   const noDate = open.filter((d) => !d.buyingDate && !d.notAnsweringSince && field(d, 'Contact') && !waitingOnAColleague(d));
@@ -381,7 +383,7 @@ export function whatIsNotKnownYet(input: {
     const owners = [...new Set(noDate.map((d) => name(d.ownerParticipantId)))];
     out.push({
       title: `When ${listed(noDate.map((d) => field(d, 'Contact')))} will buy`,
-      says: `No buying date is on record for ${noDate.length === 1 ? 'that deal' : noDate.length === 2 ? 'either of them' : 'any of them'}. Next: ${Cap(listed(owners))} will be asked.`,
+      says: `There is no buying date yet for ${noDate.length === 1 ? 'that deal' : noDate.length === 2 ? 'either of them' : 'any of them'}. Next: ${Cap(listed(owners))} will be asked.`,
     });
   }
   /* A customer who has not answered, whose need nobody knows. */

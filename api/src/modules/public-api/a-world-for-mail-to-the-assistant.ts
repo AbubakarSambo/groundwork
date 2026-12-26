@@ -39,7 +39,7 @@ export interface AWorld {
   people?: Row[];
   users?: Row[];
   /** Check-ins: id, label, brief, lead (a user id), and who is on each (address, sign-in once in, an invitation token while waiting). */
-  checkIns: { id: string; label: string; brief?: string | null; lead: string; status?: string; on: { participantId: string; email: string; userId?: string | null; inviteToken?: string | null }[] }[];
+  checkIns: { id: string; label: string; brief?: string | null; lead: string; status?: string; on: { participantId: string; email: string; userId?: string | null; inviteToken?: string | null; invitedAt?: Date | null }[] }[];
   /** What the one reading says about mail from somebody nobody added: the check-in it fits. */
   placeOutsideMailIn?: string | null;
   /**
@@ -64,6 +64,8 @@ export function aWorldForMail(w: AWorld) {
   const grounds = w.checkIns.map((g) => ({ id: g.id, organizationId: w.org.id, label: g.label, brief: g.brief ?? null, initiatorId: g.lead, status: g.status ?? 'ACTIVE', createdAt: new Date() }));
   const participants: Row[] = w.checkIns.flatMap((g, gi) => g.on.map((p, i) => ({
     id: p.participantId, groundId: g.id, email: p.email.toLowerCase(), userId: p.userId ?? null, inviteToken: p.inviteToken ?? null, leftAt: null,
+    /* A row with an invitation link was sent its invitation, as on the database (invitedAt is what says one went). */
+    invitedAt: p.invitedAt !== undefined ? p.invitedAt : p.inviteToken ? new Date('2026-11-01') : null,
     createdAt: new Date(2026, 0, 1 + gi, i), nameGiven: null, acceptedAt: p.userId ? new Date() : null, ground: grounds[gi],
   })));
   const forwards: Row[] = [];
@@ -148,9 +150,9 @@ export function aWorldForMail(w: AWorld) {
   };
   const email: any = { sendTheAssistantsReply: async (to: string, subject: string, text: string) => { sent.push({ to, subject, text }); return 'sent'; } };
   /* An upload is kept as a document whose words are its bytes as text: the stand-in for reading a file. */
-  const documents: any = { upload: async (groundId: string, userId: string, file: any, _c: boolean, _n: any, o: any) => {
+  const documents: any = { upload: async (groundId: string, userId: string, file: any, _c: boolean, note: any, o: any) => {
     const text = file.buffer.toString('utf8');
-    uploads.push({ groundId, userId, name: file.originalname, text, shared: !!o?.sharedWithTheCheckIn });
+    uploads.push({ groundId, userId, name: file.originalname, text, shared: !!o?.sharedWithTheCheckIn, note: note ?? null });
     const id = `d${uploads.length}`;
     documents_.push({ id, groundId, fileName: file.originalname, content: text, synthesis: null });
     return { id };
@@ -169,10 +171,15 @@ export function aWorldForMail(w: AWorld) {
   const readings: any[] = [];
   const assistant: any = { whatTheMessageIs: async (_org: string, _p: any, input: any) => { readings.push(input); return { is: 'note', checkInId: w.placeOutsideMailIn ?? null, stops: false }; } };
   const service = new AForwardFromATeamMemberService(prisma, email, documents, conversation, whatsapp, client, {} as any, anthropic, undefined, undefined, undefined, assistant);
-  const mail = (from: string, data: Row = {}) => service.handle({
-    type: 'email.received',
-    data: { email_id: `em-${Math.random().toString(36).slice(2)}`, from, to: [`assistant+${w.org.slug}@myground.work`], subject: 'Update', text: 'An update.', created_at: clock.now.toISOString(), ...data },
-  });
+  /* What the door does after the writer's reply runs in the background (R11-18); a spec reads everything sent, so it is let finish. */
+  const mail = async (from: string, data: Row = {}) => {
+    const became = await service.handle({
+      type: 'email.received',
+      data: { email_id: `em-${Math.random().toString(36).slice(2)}`, from, to: [`assistant+${w.org.slug}@myground.work`], subject: 'Update', text: 'An update.', created_at: clock.now.toISOString(), ...data },
+    });
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    return became;
+  };
   const at = (iso: string) => { clock.now = new Date(iso); };
   /* `whatsapp`: the ports the mail door shares, so a spec can put the real one reading in place of the stand-in. */
   return { service, mail, prisma, people, users, participants, forwards, uploads, sent, answers, accepted, readings, sessionOf, sessions, turns, readBacks, at, items, asked, whatsapp };

@@ -1,3 +1,4 @@
+import { theRoleTheyHoldHere } from '../participants/held-for-a-seat';
 import { A_FILE_TOO_LARGE } from '../../common/the-most-a-file-may-weigh';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -30,11 +31,7 @@ export class PersonDetailsService {
 
   /** Who is reading, as the rule reads them: their role from their membership, and nobody's while they wait to be let in. */
   private async theReader(organizationId: string, userId: string): Promise<Reader> {
-    const [m, u] = await Promise.all([
-      this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } }),
-      this.prisma.user.findUnique({ where: { id: userId }, select: { awaitingOrgApproval: true } }),
-    ]);
-    return { userId, role: u?.awaitingOrgApproval ? null : (m?.role ?? null) };
+    return { userId, role: await theRoleTheyHoldHere(this.prisma, organizationId, userId) };
   }
 
   private async theSubject(organizationId: string, userId: string): Promise<Subject> {

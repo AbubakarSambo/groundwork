@@ -36,7 +36,7 @@ export class EmbedSessionGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('That session has expired. The panel is asking the page it sits on for another one.');
     }
-    if (claims.typ !== 'embed') throw new UnauthorizedException('That token is not a panel session.');
+    if (claims.typ !== 'embed') throw new UnauthorizedException('That token is not a panel session. This call is made as one signed-in person, so send the token POST /api/org/v1/embed/session returns, not a key token.');
     if (!claims.pid || !claims.org) throw new UnauthorizedException('That session is missing who it is for.');
     /* A person deactivated on the roster stops now, not when the panel session expires (B16, P2-026). */
     const person = await this.prisma.person.findUnique({ where: { id: claims.pid }, select: { deactivatedAt: true } });

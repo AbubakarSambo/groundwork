@@ -60,7 +60,7 @@ export function ADoorYouCannotOpen({
     const thing = what === 'open People' ? 'People' : 'Plan and billing'
     return (
       <div className="gw-bd" style={{ maxWidth: 540, margin: '0 auto', padding: '48px 20px' }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--gw-navy)', margin: '0 0 10px' }}>
+        <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--gw-navy)', margin: '0 0 10px' }}>
           Only an admin can open {thing}.
         </h1>
         {/*
@@ -81,8 +81,8 @@ export function ADoorYouCannotOpen({
         */}
         <p style={{ fontSize: 14, color: 'var(--gw-sub)', lineHeight: '23px', margin: '0 0 20px' }}>
           {adminName
-            ? `Your role here is not an admin’s. ${adminName} is an admin here and can change it.`
-            : 'Your role here is not an admin’s. An admin can change it.'}
+            ? `You’re not an admin here. If you need something changed, ask ${adminName}.`
+            : 'You’re not an admin here. If you need something changed, ask your admin.'}
         </p>
         {/*
           B-216: BillingPage.tsx (a rebuilt page) now imports this file directly, so nothing in it
@@ -106,7 +106,7 @@ export function ADoorYouCannotOpen({
   if (what === 'connect your organisation’s WhatsApp number') {
     return (
       <div className="gw-bd" style={{ maxWidth: 540, margin: '0 auto', padding: '48px 20px' }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--gw-navy)', margin: '0 0 10px' }}>
+        <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--gw-navy)', margin: '0 0 10px' }}>
           Only an admin can connect your organisation’s WhatsApp number.
         </h1>
         <p style={{ fontSize: 14, color: 'var(--gw-sub)', lineHeight: '23px', margin: '0 0 20px' }}>
@@ -125,7 +125,7 @@ export function ADoorYouCannotOpen({
   if (what === 'open a check-in') {
     return (
       <div className="gw-bd" style={{ maxWidth: 540, margin: '0 auto', padding: '48px 20px' }}>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--gw-navy)', margin: '0 0 10px' }}>
+        <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--gw-navy)', margin: '0 0 10px' }}>
           You cannot open a check-in here
         </h1>
         {because && (
@@ -138,7 +138,7 @@ export function ADoorYouCannotOpen({
 
   return (
     <div className="gw-bd" style={{ maxWidth: 540, margin: '0 auto', padding: '48px 20px' }}>
-      <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--gw-navy)', margin: '0 0 10px' }}>
+      <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--gw-navy)', margin: '0 0 10px' }}>
         You cannot {what} here
       </h1>
       <p style={{ fontSize: 14, color: 'var(--gw-sub)', lineHeight: '23px', margin: '0 0 8px' }}>

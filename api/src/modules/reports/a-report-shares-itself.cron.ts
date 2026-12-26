@@ -17,6 +17,10 @@ export class AReportSharesItselfCron {
   async shareTheReportsWhoseTimeHasCome() {
     const now = new Date();
     const slot = new Date(Math.floor(now.getTime() / (15 * 60 * 1000)) * 15 * 60 * 1000).toISOString();
-    await onceAcrossCopies(this.prisma, 'a-report-shares-itself', slot, () => this.reports.shareTheReportsWhoseTimeHasCome(now));
+    /* And the shares somebody pressed that a stopped server left (a-share-is-a-job.ts), each claimed on its own row. */
+    await Promise.all([
+      this.reports.finishTheSharesAskedFor(),
+      onceAcrossCopies(this.prisma, 'a-report-shares-itself', slot, () => this.reports.shareTheReportsWhoseTimeHasCome(now)),
+    ]);
   }
 }

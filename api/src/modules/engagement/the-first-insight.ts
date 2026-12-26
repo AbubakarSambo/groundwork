@@ -29,21 +29,6 @@ export interface TheInsight {
 
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
-/*
- * WHAT EACH PERSON SAID, NEVER "YOUR ACCOUNT STATES" (Hafsah, 19 October, point 5: "Never ... 'your account states' to the person who
- * runs it."). Grace's shared-picture email of Tuesday 13 October opened "Your account states that no sales have been confirmed with proof
- * of payment, while Kevin Omondi's account states that a 40-unit sale has been closed and paid for". A person said it: "You said that no
- * sales have been confirmed with proof of payment, while Kevin Omondi said that a 40-unit sale has been closed and paid for". For every
- * reader, since "account" is never said about what a person said.
- */
-const AN_ACCOUNT_VERB = '(?:states|says|shows|describes|reports|indicates|notes|mentions|claims)';
-export function whatEachPersonSaid(t: string): string {
-  return String(t ?? '')
-    .replace(new RegExp(`\\b((?:[A-Z][\\p{L}'’-]+)(?:\\s+[A-Z][\\p{L}'’-]+)*)['’]s accounts? ${AN_ACCOUNT_VERB}(?:\\s+that)?\\s+`, 'gu'), '$1 said that ')
-    .replace(new RegExp(`\\bYour accounts? ${AN_ACCOUNT_VERB}(?:\\s+that)?\\s+`, 'g'), 'You said that ')
-    .replace(new RegExp(`\\byour accounts? ${AN_ACCOUNT_VERB}(?:\\s+that)?\\s+`, 'g'), 'you said that ');
-}
-
 /** What the report names as still open, cleaned: no full stop or colon at its end, and not longer than a line. */
 export function anOpenThing(t: unknown): string | null {
   const x = String(t ?? '').replace(/\s+/g, ' ').trim().replace(/[.:;,\s]+$/, '');
@@ -84,9 +69,9 @@ const withoutItsStop = (s: string) => capital(String(s ?? '').trim().replace(/[.
  * "The people in "X" differ on "T"" and a sentence is said as itself: "In "X", who owns the next step ... is not agreed upon by the team". The same test the
  * report's own tile uses (isAWholeSentence), so the mail and the page say it the same way.
  */
-function firstOpenSaid(label: string, items: string[], capitalised: boolean): string {
+function firstOpenSaid(label: string, items: string[], capitalised: boolean, counted = items.length): string {
   const first = items[0];
-  const more = items.length - 1;
+  const more = counted - 1;
   const rest = more > 0 ? `, and ${aNumberInWords(more)} more ${more === 1 ? 'difference is' : 'differences are'} still open` : '';
   if (isAWholeSentence(first)) {
     return capitalised ? `${capital(first)}${rest}.` : `${withoutItsStop(first)}, in "${label}"${rest}`;
@@ -101,6 +86,14 @@ export const aSubjectThatFits = (said: string, instead: string) => (said.length 
 const cutLabel = (label: string, max: number) => (label.length <= max ? label : `${label.slice(0, max).replace(/\s+\S*$/, '')}...`);
 
 /**
+ * HOW MANY DIFFERENCES ARE OPEN IS THE LENGTH OF THE LIST THE BOARD SHOWS (retest 19, D-12-R19-06). The report's named list keeps only the
+ * differences with a topic, so S3-12's mail said "three differences still open" beside the board's four: the training difference has no
+ * topic and is on the board with its sides. The count is the served report's own list of differences; the names come from the named list.
+ */
+const howManyAreOpen = (report: any, named: string[]): number =>
+  Array.isArray(report?.divergences) && Array.isArray(report?.whereThingsStand?.differences) ? report.divergences.length : named.length;
+
+/**
  * The insight for one reader from the report they are served. Null where the report has nothing settled and nothing open yet (it is still forming, or
  * nobody has said enough to name either), so nothing is claimed.
  */
@@ -112,27 +105,28 @@ export function theFirstInsight(report: any, label: string, reader: { isTheLead:
   const stand = report?.whereThingsStand;
   if (!stand || report?.withheldUntilYouAnswer) return null;
   const settled = Array.isArray(stand.settled) ? stand.settled.length : Number(stand.agreed) || 0;
-  const open: string[] = (Array.isArray(stand.differences) ? stand.differences : Array.isArray(stand.open) ? stand.open : []).map(anOpenThing).filter((t: string | null): t is string => !!t).map(whatEachPersonSaid);
-  if (settled === 0 && open.length === 0) return null;
+  const open: string[] = (Array.isArray(stand.differences) ? stand.differences : Array.isArray(stand.open) ? stand.open : []).map(anOpenThing).filter((t: string | null): t is string => !!t);
+  const counted = howManyAreOpen(report, open);
+  if (settled === 0 && counted === 0) return null;
 
   const lines: string[] = [];
   const name = cutLabel(label, 60);
   const ordered = nameableFirst(open);
-  const noneNameable = open.length > 0 && isAStandIn(ordered[0]);
-  const theCount = (l: string) => `The report for "${l}" found ${aNumberInWords(open.length)} ${open.length === 1 ? 'difference' : 'differences'} still open`;
-  if (open.length) lines.push(noneNameable ? `${theCount(name)}.` : firstOpenSaid(name, ordered, true));
+  const noneNameable = counted > 0 && (!ordered.length || isAStandIn(ordered[0]));
+  const theCount = (l: string) => `The report for "${l}" found ${aNumberInWords(counted)} ${counted === 1 ? 'difference' : 'differences'} still open`;
+  if (counted) lines.push(noneNameable ? `${theCount(name)}.` : firstOpenSaid(name, ordered, true, counted));
   /* What the report holds open is where people see things differently, never the waits: "Nothing ... is still open" sat under "Four
      handoffs are still waiting" (release test, 22 November 2026, bug 20). So it says which it is. */
   else lines.push(`The report for "${name}" found nothing that people see differently.`);
-  const question = whatEachPersonSaid(String(report?.theConversationWorthHaving ?? '').replace(/\s+/g, ' ').trim());
+  const question = String(report?.theConversationWorthHaving ?? '').replace(/\s+/g, ' ').trim();
   /* What the report writes about one finding can say it in all three places; a line that repeats one already in the mail is left out (a-sentence-said-twice.ts). */
   if (question && !lines.some((l) => saysTheSame(l, question))) lines.push(/[.!?]$/.test(question) ? question : `${question}.`);
 
-  if (reader.isTheLead && open.length) {
+  if (reader.isTheLead && counted) {
     /* What would settle the one named first, never a stand-in's. */
     const reasons: any[] = Array.isArray(stand.openWithReasons) ? stand.openWithReasons : [];
     const first = noneNameable ? null : reasons.find((r) => !isAStandIn(String(r?.topic ?? '')) && anOpenThing(r?.topic) === anOpenThing(ordered[0])) ?? reasons.find((r) => !isAStandIn(String(r?.topic ?? '')));
-    const settledBy = whatEachPersonSaid(String(first?.settledBy ?? '').replace(/\s+/g, ' ').trim());
+    const settledBy = String(first?.settledBy ?? '').replace(/\s+/g, ' ').trim();
     if (settledBy && lines.some((l) => saysTheSame(l, settledBy))) {
       /* It says what the mail already says, so it is not said again. */
     } else {
@@ -145,8 +139,8 @@ export function theFirstInsight(report: any, label: string, reader: { isTheLead:
   }
 
   return {
-    hasAFinding: open.length > 0,
-    subjectForTheLead: reader.isTheLead && open.length ? (noneNameable ? theCount(cutLabel(label, 40)) : aSubjectThatFits(firstOpenSaid(cutLabel(label, 40), ordered, false), theCount(cutLabel(label, 40)))) : null,
+    hasAFinding: counted > 0,
+    subjectForTheLead: reader.isTheLead && counted ? (noneNameable ? theCount(cutLabel(label, 40)) : aSubjectThatFits(firstOpenSaid(cutLabel(label, 40), ordered, false, counted), theCount(cutLabel(label, 40)))) : null,
     lines,
   };
 }
@@ -177,5 +171,5 @@ export function theFindingOnItsOwn(report: any, label: string): { finding: strin
   if (!first) return null;
   const finding = isAWholeSentence(first) ? `${capital(first)}.` : `The people in "${cutLabel(label, 60)}" differ on "${first}".`;
   const question = String(report.theConversationWorthHaving ?? '').replace(/\s+/g, ' ').trim();
-  return { finding, moreStillOpen: open.length - 1, conversationWorthHaving: question || null };
+  return { finding, moreStillOpen: howManyAreOpen(report, open) - 1, conversationWorthHaving: question || null };
 }

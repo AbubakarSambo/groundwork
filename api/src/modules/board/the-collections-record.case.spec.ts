@@ -146,9 +146,14 @@ describe('when a check-in completes', () => {
     world.lines.push(lineToday);
     const prisma = thePrismaFor(world);
     const anthropic = { extract: jest.fn(async () => answer) };
+    /* Changed 24 December (one-source plan, step 3): the check-in's record says the record changed through the one event, whose follower
+       the app's reports listener runs; here it is run directly, with this world's database and model. */
+    require('../account/the-record-changed').theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await require('./the-risk-writer').afterTheRecordChanged({ prisma, anthropic }, p.groundId, p.heard, !!p.everything)] });
     await new BoardListener(prisma, anthropic as any).onCheckInCompleted({ checkInId: 'c-njeri-4', groundId: 'g-muchemi-fee-notes', participantId: 'p-njeri', sessionNumber: 4 });
-    expect(anthropic.extract).toHaveBeenCalledTimes(1);
+    /* Changed in fix round 6 (D-02-R4-01): What needs you is read again after every check-in's record, so the risk writer is the second call. */
+    expect(anthropic.extract).toHaveBeenCalledTimes(2);
     expect((anthropic.extract.mock.calls[0] as any[])[0]).toContain('People here call a bill a fee note.');
+    expect((anthropic.extract.mock.calls[1] as any[])[0]).toMatch(/^You read the work a check-in keeps on record against today's date/);
     const fn012 = world.items.find((i) => i.name === 'FN-012');
     expect(fn012).toMatchObject({ kind: BILL, stage: 'Invoiced', ownerParticipantId: 'p-njeri', fields: expect.objectContaining({ Amount: 'KES 75,000', [FOLLOWS_UP_ID]: 'p-aisha', 'Falls due': '2026-11-05' }) });
     const fn009 = world.items.find((i) => i.id === 'w-fn009');

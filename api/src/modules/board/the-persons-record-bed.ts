@@ -1,4 +1,6 @@
 import * as RUN from './__fixtures__/the-persons-record-night-run-2.json';
+import { aClaimIn } from './the-persons-record';
+import { intoSentences } from '../conversation/nothing-invented-reaches-them';
 
 /**
  * THE SECOND NIGHT RUN, AS A DATABASE THE PEOPLE'S RECORDS ARE BUILT FROM (test data only).
@@ -10,6 +12,37 @@ import * as RUN from './__fixtures__/the-persons-record-night-run-2.json';
 export const R2: any = (RUN as any).default ?? RUN;
 export type AGroundOfTheRun = 'drop' | 'fees' | 'lit';
 
+/**
+ * A line as the writer writes it today: these runs were kept before a line carried its standing, and the writer that anchors a document to
+ * a line (anchorRecordToDocuments) now writes it as proved, which the one owner of proof reads (the-proof-on-each-item.ts; one-source audit, R2).
+ */
+export const aLineAsWrittenToday = (l: any): any => (l && l.standing == null && l.anchoredDocumentId && l.recallBased === false ? { ...l, standing: 'proved' } : l);
+
+/**
+ * A check-in as the read keeps it today: whether a line claims a piece of their own work done is the read's (the model's `whatItIs`, read back
+ * as `isWork`; retest 26, cause P). These runs were kept without the read's claims, so each line that said something was sold, paid or
+ * signed stands as the read held it then, a claim of their own work done. A check-in that carries its read keeps it.
+ */
+export const aCheckInAsReadToday = (c: any, lines: any[]): any => (c?.sessionReport ? c : {
+  ...c,
+  sessionReport: { kind: 'assessment', version: 1, about: { checkInId: c.id, groundId: c.groundId, participantId: c.participantId, sessionNumber: c.sessionNumber, endedAt: c.completedAt ?? null }, claims: lines.filter((l) => l.checkInId === c.id && intoSentences(String(l.text ?? '')).some((x) => !!aClaimIn(x))).map((l) => ({ words: l.text, isWork: true })) },
+});
+
+/**
+ * A promise as its one writer ends it today (what-happened-to-what-they-said.ts). These runs were kept before a promise was ended by what its maker
+ * said of it, so three promises their makers plainly kept stood open on their rows. Each is ended on the day its maker said so: Kevin had
+ * spoken to Jane by Wednesday 14 October ("Jane said yes to 6 units"), and Mercy to Mrs. Achola on Friday 16 October ("Mrs. Achola at
+ * Greenfield said the quote is fine") and on Monday 19 October ("Greenfield signed the order today").
+ * And one its maker said was not done, in the final check's run: Mercy, on Wednesday 14 October, "Still haven't called Greenfield, I know".
+ */
+const ENDED_BY_WHAT_THEY_SAID: Record<string, { status: string; settledAt: string }> = {
+  '209f20fc-78ce-4819-99d7-3be0f33631e0': { status: 'DONE', settledAt: '2026-10-14T11:04:00.000Z' },
+  'bcc3fb65-097d-4aa3-9f3a-73aa1eccc527': { status: 'DONE', settledAt: '2026-10-16T11:06:00.000Z' },
+  '79d008f0-bfd2-4f66-8e8c-8af33f685464': { status: 'DONE', settledAt: '2026-10-19T11:06:00.000Z' },
+  '3813cdc2-e32d-4b85-857d-14267f369587': { status: 'NOT_DONE', settledAt: '2026-10-14T11:03:00.000Z' },
+};
+export const aPromiseAsEndedToday = (c: any): any => (c?.status === 'UNKNOWN' && ENDED_BY_WHAT_THEY_SAID[c.id] ? { ...c, ...ENDED_BY_WHAT_THEY_SAID[c.id] } : c);
+
 const DATE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 export const dated = (v: any): any => {
   if (Array.isArray(v)) return v.map(dated);
@@ -17,13 +50,15 @@ export const dated = (v: any): any => {
   return typeof v === 'string' && DATE.test(v) ? new Date(v) : v;
 };
 const same = (a: any, b: any) => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b);
-export function matches(row: any, where: any): boolean {
+export /* Inside NOT, as Prisma reads it: a list is none of them, a field the row does not hold is null, and every condition on a field holds. */
+function matches(row: any, where: any, strict = false): boolean {
   if (!where) return true;
   return Object.entries(where).every(([k, w]: [string, any]) => {
-    if (k === 'AND') return (w as any[]).every((x) => matches(row, x));
-    if (k === 'OR') return (w as any[]).some((x) => matches(row, x));
-    if (k === 'NOT') return !matches(row, w);
-    if (!(k in row)) return true;
+    if (k === 'AND') return (w as any[]).every((x) => matches(row, x, strict));
+    if (k === 'OR') return (w as any[]).some((x) => matches(row, x, strict));
+    if (k === 'NOT') return !(Array.isArray(w) ? w : [w]).some((x) => matches(row, x, true));
+    if (!(k in row) && !strict) return true;
+    if (strict && w && typeof w === 'object' && !(w instanceof Date) && Object.keys(w).length > 1) return Object.entries(w).every(([op, x]) => matches(row, { [k]: { [op]: x } }, true));
     const v = row[k];
     if (w === null) return v === null || v === undefined;
     if (w instanceof Date || typeof w !== 'object') return same(v, w);
@@ -85,7 +120,8 @@ export function asItStoodAt(R: any, at: Date): any {
 
 /** One check-in of the run as a database, with the switches as given. */
 export function theRunAsADatabase(g: AGroundOfTheRun, opts: { directMorning?: boolean; judgements?: boolean; personRecord?: ReturnType<typeof aPersonRecordTable>; others?: AGroundOfTheRun[]; asOf?: Date } = {}) {
-  const R = opts.asOf ? asItStoodAt(dated(R2[g]), opts.asOf) : dated(R2[g]);
+  const asKept = dated({ ...R2[g], commitments: (R2[g].commitments as any[]).map(aPromiseAsEndedToday) });
+  const R = opts.asOf ? asItStoodAt(asKept, opts.asOf) : asKept;
   const all = [g, ...(opts.others ?? [])].map((x) => ({ key: x, R: x === g ? R : dated(R2[x]) }));
   const ground = (x: any) => ({ ...x.ground, organization: { timeZone: (R2.org as any[]).find((o) => o.id === x.ground.organizationId)?.timeZone ?? 'Africa/Nairobi', name: (R2.org as any[]).find((o) => o.id === x.ground.organizationId)?.name }, initiator: (() => { const p = x.participants.find((y: any) => y.userId === x.ground.initiatorId); return p ? { firstName: p.user?.firstName ?? null, lastName: p.user?.lastName ?? null, email: p.email } : null; })(), participants: x.participants });
   const org = { ...(R2.org as any[]).find((o) => o.id === R.ground.organizationId), directMorningOn: opts.directMorning ?? false, personJudgementsOn: opts.judgements ?? true, release1bTabsOn: true, release1SalesBoardOn: true };
@@ -98,8 +134,8 @@ export function theRunAsADatabase(g: AGroundOfTheRun, opts: { directMorning?: bo
     },
     groundParticipant: table(R.participants),
     /* A check-in carries its turns, as a read that selects them gets them. */
-    checkIn: table(R.checkIns.map((c: any) => ({ ...c, turns: R.turns.filter((x: any) => x.checkInId === c.id) }))),
-    recordEntry: table(R.lines),
+    checkIn: table(R.checkIns.map((c: any) => ({ ...aCheckInAsReadToday(c, R.lines), turns: R.turns.filter((x: any) => x.checkInId === c.id) }))),
+    recordEntry: table(R.lines.map(aLineAsWrittenToday)),
     groundCommitment: table(R.commitments),
     groundDependency: table(R.waits),
     /* A turn is read by its check-in's person, as `where: { checkIn: { participantId } }` reads it. */

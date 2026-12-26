@@ -42,13 +42,15 @@ function world(serve: (userId: string) => any) {
   const ground = {
     id: 'g1', label: 'Kenya launch', organizationId: 'org1', initiatorId: 'u-lead', scenario: 'ALIGNMENT', brief: '', simplerWords: false,
     participants: [
-      { id: 'p-lead', userId: 'u-lead', email: 'wairimu@x.test', inviteToken: null, wantsTheReport: null, user: { passwordHash: 'h' } },
-      { id: 'p-abi', userId: 'u-abi', email: 'abigail@x.test', inviteToken: null, wantsTheReport: null, user: { passwordHash: 'h' } },
-      { id: 'p-link', userId: null, email: 'omar@x.test', inviteToken: 'tok', wantsTheReport: null, user: null },
+      { id: 'p-lead', userId: 'u-lead', partyType: 'INITIATOR', email: 'wairimu@x.test', inviteToken: null, wantsTheReport: null, user: { passwordHash: 'h' } },
+      { id: 'p-abi', userId: 'u-abi', partyType: 'PARTICIPANT', email: 'abigail@x.test', inviteToken: null, wantsTheReport: null, user: { passwordHash: 'h' } },
+      { id: 'p-link', userId: null, partyType: 'PARTICIPANT', email: 'omar@x.test', inviteToken: 'tok', wantsTheReport: null, user: null },
     ],
   };
   const prisma: any = {
-    ground: { findUnique: jest.fn(async () => ground) },
+    /* With its check-ins where they are asked for, as the database gives them to the round's one count (theRoundOn): Abigail and Omar
+       have answered check-in 1. */
+    ground: { findUnique: jest.fn(async (a: any) => (a?.select?.checkIns ? { ...ground, checkIns: ['p-abi', 'p-link'].map((id) => ({ id: `${id}-1`, participantId: id, sessionNumber: 1, status: 'COMPLETED', turns: [{ id: `t-${id}` }] })) } : ground)) },
     reportNotice: { findMany: jest.fn(async () => []), create: jest.fn(async () => ({})), deleteMany: jest.fn(async () => ({})) },
     /* Added 16 November (fix plan, group 6): the report goes to people who have started a check-in, and the lead. Abigail and Omar have. */
     checkIn: { findMany: jest.fn(async ({ where }: any) => (where.status?.in ? [{ participantId: 'p-abi' }, { participantId: 'p-link' }] : [])) },

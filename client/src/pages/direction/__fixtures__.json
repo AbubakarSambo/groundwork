@@ -64,36 +64,44 @@
      "groundId": "g-sales",
      "title": "Sales",
      "says": "Ask about payment history before promising terms. Fewer new small accounts this quarter.",
-     "tag": "Wairimu approved",
+     "tag": "Wairimu agreed",
      "approved": true,
-     "youLeadIt": true
+     "youLeadIt": true,
+     "key": "g-sales",
+     "for": "checkIn"
     },
     {
      "groundId": "g-delivery",
      "title": "Delivery",
      "says": "Tell finance the same day when a customer is unhappy.",
-     "tag": "Lucy approved",
-     "approved": true
+     "tag": "Lucy agreed",
+     "approved": true,
+     "key": "g-delivery",
+     "for": "checkIn"
     },
     {
      "groundId": "g-finance",
      "title": "Finance",
      "says": "Call about the fridge before calling about the money.",
-     "tag": "Grace approved",
-     "approved": true
+     "tag": "Grace agreed",
+     "approved": true,
+     "key": "g-finance",
+     "for": "checkIn"
     },
     {
      "groundId": "g-ops",
      "title": "Operations",
      "says": "Check stock before sales promises a date. This depends on sales sharing orders a day earlier.",
      "tag": "Waiting for Njeri",
-     "approved": false
+     "approved": false,
+     "key": "g-ops",
+     "for": "checkIn"
     }
    ],
    "realigned": [
     {
-     "title": "Teams that have not agreed what it means for them",
-     "says": "Operations is waiting for Njeri."
+     "title": "Who has not agreed yet",
+     "says": "What it means for Operations is waiting for Njeri."
     },
     {
      "title": "Commitments that no longer make sense",
@@ -111,7 +119,9 @@
      "setOn": "1 July",
      "says": "Win 200 new shops this year."
     }
-   ]
+   ],
+   "realignedSays": "Not yet. 3 of the 4 people who must agree have agreed, and none of the 2 goals on the board has been continued, changed or stopped yet.",
+   "whoMustAgreeAsks": null
   }
  },
  "brief": {

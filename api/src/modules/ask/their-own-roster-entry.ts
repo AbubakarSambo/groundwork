@@ -24,14 +24,17 @@ export async function theirOwnRosterEntry(prisma: PrismaService | any, organizat
     select: { id: true },
   });
   if (off) return null;
-  if (user.email) {
+  /* Their entry is found by their email or their number: Joseph was on Amani's list by number, and when he was invited by email a second
+     Joseph was made, without the role Amani gave him, so his check-in asked him which department he runs (channels month, run 3). */
+  const theirs = [...(user.email ? [{ email: { equals: user.email, mode: 'insensitive' } }] : []), ...((user as any).phoneNumber ? [{ phone: (user as any).phoneNumber }] : [])];
+  if (theirs.length) {
     const unclaimed = await prisma.person.findFirst({
-      where: { organizationId, active: true, linkedUserId: null, email: { equals: user.email, mode: 'insensitive' } },
-      select: { id: true, externalId: true },
+      where: { organizationId, active: true, linkedUserId: null, OR: theirs },
+      select: { id: true, externalId: true, email: true },
     });
     if (unclaimed) {
-      const took = await prisma.person.updateMany({ where: { id: unclaimed.id, linkedUserId: null }, data: { linkedUserId: userId } });
-      if (took.count === 1) return unclaimed;
+      const took = await prisma.person.updateMany({ where: { id: unclaimed.id, linkedUserId: null }, data: { linkedUserId: userId, ...(unclaimed.email ? {} : { email: user.email }) } });
+      if (took.count === 1) return { id: unclaimed.id, externalId: unclaimed.externalId };
       return linked();
     }
   }

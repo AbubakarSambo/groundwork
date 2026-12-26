@@ -142,7 +142,7 @@ export async function keepAsHistory(
   const words = String(input.words ?? '').trim();
   const caption = String(input.caption ?? '').trim();
   const key = aHistoryKeyFor(input.fileName, words || caption);
-  const known: AHistoryDocument[] = (await Promise.resolve(db.findMany?.({ where: { organizationId: input.organizationId, key: { startsWith: HISTORY_KEY_PREFIX } }, select: { id: true, key: true, history: true } })).catch(() => [])) ?? [];
+  const known: AHistoryDocument[] = (await Promise.resolve(db.findMany?.({ where: { organizationId: input.organizationId, key: { startsWith: HISTORY_KEY_PREFIX } }, select: { id: true, key: true, history: true, addedByUserId: true } })).catch(() => [])) ?? [];
   const before = known.find((d: any) => d.key === key) ?? null;
   const others = known.filter((d: any) => d.key !== key);
   const docId = (before as any)?.id ?? key.slice(HISTORY_KEY_PREFIX.length);
@@ -167,7 +167,8 @@ export async function keepAsHistory(
   const kept = await db.upsert({
     where: { organizationId_key: { organizationId: input.organizationId, key } },
     create: { organizationId: input.organizationId, key, ...row, forEveryone: false, addedByUserId: input.userId },
-    update: row,
+    /* The first sender is kept; one that was kept with nobody as sender gets the sender now. */
+    update: { ...row, ...(input.userId && !(before as any)?.addedByUserId ? { addedByUserId: input.userId } : {}) },
     select: { id: true },
   });
   return { id: kept?.id ?? docId, key, name: title, periodSaid: row.periodSaid };
@@ -192,8 +193,9 @@ function inAList(items: string[]): string {
 const cite = (d: Pick<AHistoryDocument, 'id'>) => `r:desk-documents:${d.id}`;
 const fromThe = (docs: AHistoryDocument[]) => `This is from ${inAList([...new Set(docs.map((d) => d.title))])}.`;
 
-/** Who reads one group of documents: everyone once it is on the Desk, else who sent it, the leads and the admins. */
-function readersOf(d: AHistoryDocument): { group: string; readers: ReaderKind[]; sentBy?: string[] } {
+/** Who reads one group of documents: everyone once it is on the Desk, else who sent it, the leads and the admins. Ask reads the same rule
+    to know what an asker may not read (assistant/a-question-is-answered-from-the-documents.ts, whatTheyMayNotRead). */
+export function readersOf(d: AHistoryDocument): { group: string; readers: ReaderKind[]; sentBy?: string[] } {
   if (d.forEveryone) return { group: 'everyone', readers: ['everyone'] };
   return d.addedByUserId ? { group: `sent:${d.addedByUserId}`, readers: ['leaders', 'sent-it'], sentBy: [d.addedByUserId] } : { group: 'leaders', readers: ['leaders'] };
 }

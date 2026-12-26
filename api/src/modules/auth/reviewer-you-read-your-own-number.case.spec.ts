@@ -1,3 +1,4 @@
+import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 
 /**
@@ -30,5 +31,18 @@ describe('who you are includes your own WhatsApp number', () => {
   });
   it('and null when there is none, so Settings says it is not set', async () => {
     expect((await kevin({ phoneNumber: null, rosterPhone: null }).getProfile('u-kevin') as any).phoneNumber).toBeNull();
+  });
+  /* 25 December 2026: every way of signing in carries it, so nobody who gave a number is asked for it again as they come in. */
+  it('and signing in returns it too: the one on the sign-in, else the one on the roster', async () => {
+    const signIn = async (opts: { phoneNumber: string | null; rosterPhone: string | null }) => {
+      const svc = kevin(opts);
+      const prisma = (svc as any).prisma;
+      const him = await prisma.user.findUnique();
+      prisma.user.findUnique.mockResolvedValue({ ...him, isActive: true, isEmailVerified: true, deletedAt: null, passwordHash: await bcrypt.hash('a test password', 4) });
+      return (await svc.login({ email: 'kevin@kilima.test', password: 'a test password' } as any)).user as any;
+    };
+    expect((await signIn({ phoneNumber: '+254722000202', rosterPhone: null })).phoneNumber).toBe('+254722000202');
+    expect((await signIn({ phoneNumber: null, rosterPhone: '+254722000202' })).phoneNumber).toBe('+254722000202');
+    expect((await signIn({ phoneNumber: null, rosterPhone: null })).phoneNumber).toBeNull();
   });
 });

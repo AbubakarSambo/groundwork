@@ -21,8 +21,16 @@ describe('who can join', () => {
   it('the prototype\'s switch, off, with the admin\'s own domain', async () => {
     open({ on: false, domain: 'baridi.co.ke', whyNot: null })
     expect(await screen.findByText('Anyone with an @baridi.co.ke email')).toBeTruthy()
-    expect(screen.getByText('They can join Baridi Appliances without an invitation, as “Takes part”. You can change their role after.')).toBeTruthy()
+    /* Off, the sentence says they cannot join without an invitation (D-014: it said they could). */
+    expect(screen.getByText('They cannot join Baridi Appliances without an invitation until you turn this on.')).toBeTruthy()
+    expect(screen.queryByText(/can join Baridi Appliances without an invitation/)).toBeNull()
     expect(screen.getByRole('switch', { name: 'Anyone with an @baridi.co.ke email' })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('on, the sentence says they can join without an invitation', async () => {
+    open({ on: true, domain: 'baridi.co.ke', whyNot: null })
+    expect(await screen.findByText('They can join Baridi Appliances without an invitation, as “Takes part”. You can change their role after.')).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Anyone with an @baridi.co.ke email' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('switching it on asks the server, and shows what it says', async () => {
@@ -113,9 +121,19 @@ describe('the organisation\'s invite link, under it', () => {
     expect(screen.getByText('Anyone with this link can join as “Takes part”. Turning it off closes it at once.')).toBeTruthy()
   })
 
-  it('when off: says turning it on makes a new link', async () => {
+  it('when on: its QR code sits under it, drawn from the same link, with a way to download it (D-013)', async () => {
+    open({ on: false, domain: 'baridi.co.ke', whyNot: null }, { on: true, code: 'baridi-appliances-7k2p' })
+    const qr = await screen.findByRole('img', { name: 'The QR code for the invite link for Baridi Appliances' })
+    expect(qr.getAttribute('src')).toMatch(/^data:image\/png/)
+    expect(screen.getByText('Scanning the QR code opens the same link. It works on any phone.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Download the QR code' })).toBeTruthy()
+  })
+
+  it('when off: says turning it on makes a new link, and there is no QR code', async () => {
     open({ on: false, domain: 'baridi.co.ke', whyNot: null }, { on: false, code: null })
     expect(await screen.findByText('The link is off. Turning it on makes a new link, so any old one stays closed.')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: /QR code/ })).toBeNull()
+    expect(screen.queryByText('Download the QR code')).toBeNull()
     const patch = vi.spyOn(apiClient, 'patch').mockResolvedValue({ data: { success: true, data: { on: true, code: 'baridi-appliances-9x3m' } } } as any)
     fireEvent.click(screen.getByRole('switch', { name: 'The invite link for Baridi Appliances' }))
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/users/organization/invite-link', { on: true }))

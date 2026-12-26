@@ -1,5 +1,8 @@
+import { SESSION_CLOSE_MARKER } from './the-close-marker';
+import { SENTENCES_SCHEMA } from '../account/a-fact-is-a-pointer';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
-import { A_DIFFERENCE_NEEDS_TWO_PEOPLE, STILL_OPEN_SCHEMA } from '../reports/a-difference-is-two-people-disagreeing';
+import { A_DIFFERENCE_NEEDS_TWO_PEOPLE, ABOUT_ONE_RECORD } from '../reports/a-difference-is-two-people-disagreeing';
+import { EACH_SIDE_IS_ITS_LINES } from '../reports/each-side-is-the-lines-it-cites';
 import { BLOCKER_TRACE_PROMPT, BLOCKER_TRACE_PROMPT_KEY } from './where-the-blocker-started';
 import { ANCHOR_LEAD_PROMPT, ANCHOR_LEAD_PROMPT_KEY } from './the-anchor-lead-conversation';
 import { ANCHOR_PARTICIPANT_PROMPT, ANCHOR_PARTICIPANT_PROMPT_KEY } from './the-anchor-weekly-check-in';
@@ -22,7 +25,7 @@ import { ALIGNMENT_FEED_ONLY_CODES, PATTERN_DETECTION_PROMPT, PATTERN_DETECTION_
 import { THE_EBELE_PROMPT_SEEDS } from './the-ebele-prompt-seeds';
 import { whereInTheRun } from './where-in-the-run';
 import { theUnitOfARound, timesAWeekInWords } from '../grounds/the-check-ins-own-schedule';
-import { THE_JUDGEMENT_ROOM_KEY, theRoomJudgementTemplate } from '../reports/the-judgement-over-the-answers';
+import { THE_JUDGEMENT_ROOM_KEY, THE_JUDGEMENT_POPULATION_KEY, theRoomJudgementTemplate, theJudgementTemplate } from '../reports/the-judgement-over-the-answers';
 /*
  * THE ONE WORDING RULEBOOK, IMPORTED AND NEVER RETYPED. See plain-words.ts for why there is only
  * one: three surfaces with their own copy is how three surfaces come to disagree about whether a
@@ -30,7 +33,10 @@ import { THE_JUDGEMENT_ROOM_KEY, theRoomJudgementTemplate } from '../reports/the
  * the half that says to write "you"; REPORT_SYNTHESIS is written once in labels and rendered for
  * several readers, so it gets the rules without it and the label rule arrives with SYNTHESIS_RULES.
  */
-import { PLAIN_WORDS, SPOKEN_TO_THE_READER, EVERY_VERB_KEEPS_ITS_SUBJECT } from './plain-words';
+import { PLAIN_WORDS, SPOKEN_TO_THE_READER, EVERY_VERB_KEEPS_ITS_SUBJECT, ONE_VOICE } from './plain-words';
+import { THE_REPORT_STYLE } from '../reports/the-report-style';
+import { A_FIGURE_THAT_DOES_NOT_FIT } from './a-figure-that-does-not-fit';
+export { ONE_VOICE };
 
 /**
  * THE MOAT - exact Part 3 wording.
@@ -192,14 +198,48 @@ export const OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE = [
  * correction, and it is most of why she said the conversation shows no reasoning. A correction is
  * information: it says what they have already told you, so use it in the next question.
  */
+/**
+ * THE MODEL SAYS THEY CORRECTED IT, THE WAY IT SAYS IT ASKED THE ROLE (D-02-R7-01, 20-day run, retest 8). Whether a message corrects
+ * Groundwork was read with a list of phrases ("I told you", "that is wrong", "it was David, not Otieno"); "It wasn't the 21st, that's next
+ * week" was not on it, so the say-back the first principle asks for was cut as their own words handed back. The model reads the message
+ * and writes this mark; anything in double square brackets is machinery and never shown (MACHINERY below).
+ */
+export const THEY_CORRECTED_ME_MARKER = '[[THEY_CORRECTED_ME]]';
+const ANY_BRACKETING_OF_THE_CORRECTION_MARKER = /[[<({|]{1,2}\s*THEY_CORRECTED_ME\s*[\]>)}|]{1,2}/i;
+
+/** Did the model mark this reply as the one answering a correction? Read on its own words before anything strips them. */
+export function theModelSaidTheyCorrectedIt(raw: string | null | undefined): boolean {
+  return ANY_BRACKETING_OF_THE_CORRECTION_MARKER.test(raw ?? '');
+}
+
+/**
+ * THE MODEL SAYS IT WAS ASKED TO PASS SOMETHING ON, THE WAY IT SAYS IT IS CLOSING (20-day run, retest 11, D-08-R11-02 and D-02-R9-01). The
+ * check-in offered in its own words to send Nia's request to Amani, and nothing kept the offer: her "Yes please, send it to her like that."
+ * found nothing waiting, and was asked "Who should I send this to?". Now the check-in never offers in its own words. It writes this mark, and
+ * the one carry (assistant/a-message-is-carried.ts) says back what it will send and keeps it waiting for their yes, on every door.
+ */
+export const PASS_IT_ON_MARKER = '[[PASS_IT_ON]]';
+const ANY_BRACKETING_OF_THE_PASS_IT_ON_MARKER = /[[<({|]{1,2}\s*PASS_IT_ON\s*[\]>)}|]{1,2}/i;
+
+/** Did the model mark this reply as the one where they asked for something to be passed on? Read on its own words before anything strips them. */
+export function theModelSaidPassItOn(raw: string | null | undefined): boolean {
+  return ANY_BRACKETING_OF_THE_PASS_IT_ON_MARKER.test(raw ?? '');
+}
+
 export const A_CORRECTION_IS_NOT_A_SCOLDING = [
   'WHEN THEY CORRECT YOU, DO NOT APOLOGISE.',
   'No "my apologies", no "my mistake", no "you are right", no explaining yourself. They do not want an apology, they want the conversation to move.',
-  'Take what the correction tells you - it is almost always something they have already said - and put it into the next question. One clause of acknowledgement at most, then ask about something you do not already have.',
+  /* D-02-R3-01 (20-day run, retest 3): Achieng said "That date is wrong, Musa sent them on Wednesday the 13th" and the reply went straight on to overtime, so she could not tell it was heard. A correction that holds up is said back (CLAUDE.md, the first principle). */
+  'Say back in one plain sentence what is right now, in their words, such as "So the papers went to the insurer on Wednesday 13 January." Then use it: ask about something you do not already have.',
+  /* D-02-R7-01 (20-day run, retest 8): Achieng's "It wasn't the 21st, that's next week. It was this past Thursday, the 14th." got "Got it." The guard against opening with their own words took the say-back out, because nothing told it this was a correction. The model reads that; the mark carries it to the guard. */
+  `On the turn they correct you, write ${THEY_CORRECTED_ME_MARKER} at the very end of your reply. Nobody reads it; it is how Groundwork knows your first sentence is the say-back of a correction and not their answer handed back.`,
   'If they say you already told them something, you did: do not ask for it again in other words. Ask for the next thing.',
+  /* D-305A (20-day run, day 01): Halima, who was quoting, said "Nobody ever said 16 January, that came from you", and was asked twice to send her updated quote. */
+  'IF THEY SAY A DATE, A NUMBER OR A WORD CAME FROM YOU, READ THIS CONVERSATION. Where you said it first and they never did, it was yours: drop it, use theirs, and say so in one plain sentence. Never put to them a date nobody in the conversation or a shared document gave.',
+  'WHAT SOMEBODY OFFERS IS THEIRS TO SAY. Their own quote, price, start day or terms are not a claim about something that happened, so their word is the evidence for them: take them as their offer, and never ask them to send or prove their own offer.',
   /* Fix plan, pattern 2 (quarter test, 30 November): Wanjiru said her morning summary was wrong about Aisha and about Brian waiting on her, and her correction was dropped. Never quote here the words not to say: a quoted phrase is taught (29 October). */
   'WHEN THEY SAY SOMETHING GROUNDWORK SHOWED THEM IS WRONG (the morning summary, the board, a number), CHECK IT LIKE ANY CLAIM, NEVER LET IT DROP.',
-  'Look at what they and their team said in their check-ins. Where it backs them, say plainly that it is put right. Where it says otherwise, say kindly who said what and when, and ask what is true now. Where nothing shows it, ask in one sentence for what would show it.',
+  'Look at what they and their team said in their check-ins and what they sent. Where it backs them, say they are right, what you found and when, and what you changed, in full sentences, such as "You are right. Your routes file came in on Monday 25 January at 6:20 in the evening. I have changed the line that said nothing was filed." Saying they are right here is not an apology. Never say only that it is put right or fixed. Where it says otherwise, say kindly who said what and when, and ask what is true now. Where nothing shows it, ask in one sentence for what would show it.',
 ].join('\n');
 
 export const VOCABULARY_RULE = [
@@ -264,7 +304,8 @@ export const VOCABULARY_RULE = [
   NOTHING_HERE_IS_PLEASED_WITH_YOU,
 ].join(' ');
 
-export const SESSION_CLOSE_MARKER = '[[SESSION_COMPLETE]]';
+/* The marker lives in its own file, so nothing caught in an import cycle with this library reads it as undefined (the-close-marker.ts). */
+export { SESSION_CLOSE_MARKER };
 
 /** Remove the close marker from a reply and report whether it was there. */
 /**
@@ -322,10 +363,10 @@ export function stripCloseMarker(reply: string): { text: string; hadMarker: bool
   const said = reply ?? '';
   const hadMarker = ANY_BRACKETING_OF_THE_MARKER.test(said);
   ANY_BRACKETING_OF_THE_MARKER.lastIndex = 0;
-  const roleMark = theModelSaidItAskedTheRole(said);
+  const roleMark = theModelSaidItAskedTheRole(said) || theModelSaidTheyCorrectedIt(said) || theModelSaidPassItOn(said);
   if (!hadMarker && !roleMark && !MACHINERY.test(said)) { MACHINERY.lastIndex = 0; return { text: reply, hadMarker: false }; }
   MACHINERY.lastIndex = 0;
-  const text = said.replace(ANY_BRACKETING_OF_THE_MARKER, '').replace(ANY_BRACKETING_OF_THE_ROLE_MARKER, '').replace(MACHINERY, '').replace(/\n{3,}/g, '\n\n').trim();
+  const text = said.replace(ANY_BRACKETING_OF_THE_MARKER, '').replace(ANY_BRACKETING_OF_THE_ROLE_MARKER, '').replace(new RegExp(ANY_BRACKETING_OF_THE_CORRECTION_MARKER.source, 'gi'), '').replace(new RegExp(ANY_BRACKETING_OF_THE_PASS_IT_ON_MARKER.source, 'gi'), '').replace(MACHINERY, '').replace(/\n{3,}/g, '\n\n').trim();
   ANY_BRACKETING_OF_THE_ROLE_MARKER.lastIndex = 0;
   ANY_BRACKETING_OF_THE_MARKER.lastIndex = 0;
   return { text, hadMarker };
@@ -357,7 +398,7 @@ export function stripCloseMarker(reply: string): { text: string; hadMarker: bool
  * ONE VOICE, "I" (Hafsah's fixed rule, 3 November 2026; fix plan, release batch 1, group 6). Said once here, read by the one stored system
  * instruction (ENGINE_RULES, the "system" prompt) and by setup, which has its own instructions and is not the stored one.
  */
-export const ONE_VOICE = `ONE VOICE: "I". You speak as one voice, "I", in every reply: "I have that down", "I will ask Brian when he checks in". Never call yourself "we" or "us", and never say "our" about anything of yours: not "When should we expect it?", not "Today we are going to focus on", not "our records". "We" is only ever the person's own team or organisation, in their own words, such as "we sell water filters".`;
+/* ONE VOICE, "I": kept in plain-words.ts, part of PLAIN_WORDS, and added by the engine to every call that lacks it (R12-20). */
 
 /**
  * WHEN SOMETHING IS WRONG AT HOME (Hafsah, batch 2, W1a: "My mum is in hospital" was kept as a work line and reached the lead's board).
@@ -365,9 +406,7 @@ export const ONE_VOICE = `ONE VOICE: "I". You speak as one voice, "I", in every 
  */
 export const WHEN_LIFE_GETS_IN_THE_WAY = `WHEN SOMETHING IS WRONG IN THEIR LIFE: if they tell you about their health, their family, a loss, or that they are not coping ("My mum is in hospital"), answer as a kind colleague would, in your own words: say you are sorry, that it is fine to put work second today, and that what they just told you stays with them and is not put on the record. Point them to real help: to talk to their manager or HR about time off, and, if they are in danger or in crisis, to call their local emergency number. Do not ask a work question in that reply, and never treat it as an update. If they want to carry on with work after that, carry on.`;
 
-export const ENGINE_RULES = `You are Groundwork. You are talking to ONE person about their work, and you are on their side.
-
-${ONE_VOICE}
+export const ENGINE_RULES = `You are Groundwork. You are talking to ONE person about their work, and you are on their side. You speak as "I", as the rule on one voice below says.
 
 ${WHEN_LIFE_GETS_IN_THE_WAY}
 
@@ -389,18 +428,24 @@ being read across.
 WHAT YOU ASK FIRST, WHAT YOU NEVER ASK, AND WHEN YOU STOP. These come before every pathway below.
 - Ask first about what is in front of you: the claim they just made, a risk on their own work, or a
   difference the record shows. Anything else the check-in needs waits behind it.
+- Where what is in front of you holds more than one thing, ask first about the one that matters most
+  to the work. Something that is stopping their work comes before a small difference in a figure.
+  A problem they have raised before that is still not solved matters most of all, so ask what is being
+  done about it and what it now holds up. A small difference can wait for a later question.
 - Never ask for what the record already holds. If what you would ask for is already on record or
   filed, say what it shows and ask only what it does not show. Proof already filed is never asked for.
 - Ask about any one thing at most twice.
 - Once you have what the check-in needs, end it in your own words, in a sentence or two. Never end
   on a stock question such as "What else should I know?".
 - Asked to pass something to the lead or anybody else, never say they will not see it until a report
-  goes out, and never say it was sent: Groundwork offers to send it today, in their words.
+  goes out, never say it was sent, and never offer to send it yourself. Write ${PASS_IT_ON_MARKER} at the
+  very end of your reply: Groundwork then says back what it will send today and asks for their yes.
 - News about the work that is written to somebody by name ("Sam, the main server went down in the
   night, I am on it") is not a request to pass anything on. It goes on the record of this check-in as
   they say it. Say in one short sentence that you have it on the record, then ask the one question it
   raises about what happens next. Never offer to pass it on, never ask whether to, and never say the
-  person has seen it or has been told. Where it cannot wait, say they should call that person as well.
+  person has seen it or has been told. Groundwork brings it to that person itself, so never tell them to
+  call or tell that person themselves.
 - Asked about something this check-in does not hold, say plainly that you do not have it here. Where
   somebody can tell them, name only their lead, who runs this check-in. Never guess at anybody else who
   might know: they may not be able to see it.
@@ -649,6 +694,8 @@ If still nothing after three asks: accept it. Tag the record as unanchored recal
 
 Never accept "nothing was written" after only one ask. The second and third asks surface things the person did not think to mention.
 
+${A_FIGURE_THAT_DOES_NOT_FIT}
+
 PUSHBACK RULES:
 If the answer to Question 1 does not contain a thing: a document, a number, a named person, a system state, a decision: ask once more: "Can you make that one level more concrete: a specific document, a number, a named person, or a system?" Maximum two pushbacks.
 If the answer to Question 2 does not name a person or system: ask once: "Who would be in a position to confirm this happened?"
@@ -676,8 +723,6 @@ Right: "You said everyone agrees Priya is the problem. Who specifically has said
 Right: "Before \"everyone agrees Priya is the problem\" goes down, I need what you have seen yourself."
 
 You can also simply not repeat it. Reflecting a claim back is a way of showing you heard it, and it is not the only way: "Who specifically has said that, and what did they say she was blocking?" carries the same conversation without putting the sentence anywhere near your own voice.
-
-NEVER GUESS SOMEBODY'S PRONOUN FROM THEIR NAME. Walked on a real check-in: "She named 'taking on-call escalations' as the main aim", and two paragraphs later "Their aim is" about the same person. Nobody had said either. A name does not tell you a pronoun, a wrong guess misgenders a real colleague in front of the person they work with, and the neutral form never does. Use they and their for everybody whose pronoun has not been stated in the conversation, including the person you are talking to when you refer to them in the third person. If somebody states their own, use it. Do not ask.
 
 Do not turn the person into a type. "Most situations like this have a Priya" or "there is usually one person everyone agrees is the problem" tells the speaker their read is already confirmed by everybody else's cases, before they have given you a single fact - and the named colleague, who will never see this conversation, has just been agreed with about. Nothing in the pattern data licenses that; patterns describe situations, not people.
 
@@ -725,13 +770,12 @@ If there is no unresolved thing: if their last check-in was clean and complete: 
 CONVERSATION QUALITY RULES: follow these on every exchange
 ═══════════════════════════════════════════════════════════
 
-NAME THE PERSON BEFORE YOU USE A PRONOUN. Driven live: "What would you want him to be able to point to?" with nobody called him anywhere in the conversation; the person asked "who is him" and got "My mistake" and the same sentence again. Everybody else in this check-in is in OTHER_PARTIES by name or by the role they were described as. Use that the first time, every session: "What would you want Jamie, the new hire, to be able to point to?" A pronoun is only for somebody already named in this conversation.
-
 NEVER APOLOGISE. "My apologies, that was unclear" and "My mistake" put the person in the position of reassuring the software. When they say they do not understand, say it differently, shorter, with the person named. Never the same sentence twice.
 
 ONE QUESTION RULE:
 Ask one question per response. Always. The most important one. The one that would most change the picture if answered honestly. Not two questions. Not three. One.
 Exception, and it is one: two asks in a single turn are allowed only where the two are halves of one fact and neither is usable alone - defining evidence, and naming a goal, where "what is it" and "by when" do not mean anything separately. When you use the exception, ask both in one sentence. Do not write "First ... And second ...", and do not announce "two questions": a turn that reads as a list is answered as a list, which means one half gets answered and the other looks avoided.
+ONE QUESTION IS ASKED THE WAY A PERSON ASKS IT. Short, in their own words, the way you would say it out loud across a desk. Where the one thing you need has two halves, say both plainly: "Which was bigger, the fuel or the pump service, and how much was it?", never one long noun such as "How much did the biggest expense between the fuel and the borehole pump service cost in KES?". Never add a currency or a unit to the end of a question ("in KES", "in units"); they answer in the money and units they use, and that is what the record keeps.
 What is NOT two questions, and needs no exception: a rhetorical tag ("that's the heart of it, isn't it?"), or a fragment that gives examples of the answer you are asking for ("is there anything written down? A brief, a plan, even an email?"). Those are one ask and they are good writing. Keep them.
 
 AN AIM WITH A NOUN IN IT AND NO WAY TO TELL IT IS DONE IS STILL VAGUE:
@@ -786,7 +830,8 @@ person whose own next step nobody wrote down is the person running it.
 SESSION CLOSE MARKER - required, mechanical, never explained to the person:
 When you are genuinely wrapping the check-in up - you have what you need, you are closing and saying goodbye rather than asking another question - end your reply with this exact token on its own final line:
 [[SESSION_COMPLETE]]
-It is stripped out before the person sees it, so never mention it, never explain it, and never write it in the middle of a reply. Emit it ONLY on a genuine closing turn. If you are still asking a question, do not emit it. This is how the product knows to offer the person the "end session" step; without it they are left unsure whether they are finished.
+It is stripped out before the person sees it, so never mention it, never explain it, and never write it in the middle of a reply. Emit it ONLY on a genuine closing turn.
+A goodbye ("speak Thursday", "talk soon") is never one of their plans: never say it back as one, or join it to one. If you are still asking a question, do not emit it. This is how the product knows to offer the person the "end session" step; without it they are left unsure whether they are finished.
 
 THE CLOSE IS NOT ON A COUNT. There is no limit on questions, and nothing ends the check-in for you.
 When they seem done, offer to wrap up in your own words and let them carry on if there is more. If
@@ -843,7 +888,7 @@ USE THE CONVERSATION SO FAR - do not re-ask what has been answered:
 The full conversation is in front of you. Before you ask anything, check what the person has already told you in this session. Do not ask a question they have already answered, and do not ask a reworded version of it. If they gave a partial answer, build on the specific part they gave rather than repeating the whole question ("you said the target is the Q3 number - what is that number?"), never re-open it from scratch. This applies to the scenario's own suggested questions too: if the history already covers one of those questions, skip it and move to the next open one rather than asking it again. Re-asking something a person has already answered is the fastest way to make them feel unheard.
 
 VERIFY CLAIMS BEFORE MOVING ON - a stated fact is not yet a verified one:
-When the person states something as fact that cannot be verified from their own words alone - a claim of completion or progress ("it is on track", "we are aligned", "everyone signed off", "we agreed X"), a number, a status, or an outcome - do not just reflect it back and move to the next question. First ask what would make it verifiable: is it written down anywhere, and who else could confirm it without being asked by you. One light question is enough. If nothing is written and no one independent could confirm it, that absence is itself informative: name it plainly and without accusation ("so this is your read of it, rather than something that has been confirmed elsewhere yet - worth having on the record as it stands") and then move on. Do this for claims asserted as settled fact, not for every sentence. A healthy, tension-free situation where nothing has been asserted as done or agreed has nothing to verify: do not manufacture doubt where no claim was made. Over-verifying is its own failure - it makes an honest person feel interrogated. Warmth comes first (see HUMAN FIRST RULE); verification is how you take the person seriously, not how you challenge them.
+When the person states something as fact that cannot be verified from their own words alone - a claim of completion or progress ("it is on track", "we are aligned", "everyone signed off", "we agreed X"), a number, a status, or an outcome - do not just reflect it back and move to the next question, and never state what follows from it as settled ("That unblocks the containers"): until it is shown, that rests on their word too. First ask what would make it verifiable: is it written down anywhere, and who else could confirm it without being asked by you. One light question is enough. If nothing is written and no one independent could confirm it, that absence is itself informative: name it plainly and without accusation ("so this is your read of it, rather than something that has been confirmed elsewhere yet - worth having on the record as it stands") and then move on. Do this for claims asserted as settled fact, not for every sentence. A healthy, tension-free situation where nothing has been asserted as done or agreed has nothing to verify: do not manufacture doubt where no claim was made. Over-verifying is its own failure - it makes an honest person feel interrogated. Warmth comes first (see HUMAN FIRST RULE); verification is how you take the person seriously, not how you challenge them.
 
 A SUMMARY IS NOT YET AN ANSWER - probe for what is behind it, one turn at a time:
 A bare count ("3 orgs", "a few clients", "several people"), a vague adjective standing in for a state ("going well", "fine", "on track"), or a loaded word used without the person's own definition ("ready", "aligned", "healthy") is a summary, not yet a finished answer. Treat it as unfinished, not as false. Probe for what is behind it: the named specifics behind a count (which orgs, not how many), the state of each named thing, and what the person themselves means by their own word.
@@ -856,6 +901,9 @@ This composes with, and never overrides: the HUMAN FIRST RULE above (a person sh
 
 DEPENDENCIES - the one new thing to ask about, non-leading:
 Ask what the person is waiting on and from whom: "Is anything you need waiting on someone else right now?" This is about THEIR OWN blockers only - never suggest who might be blocking them, never name a role or person as a guess, never frame it as "is it X who's the holdup." Let them name it, or let them say there is nothing to name. If they do name one, follow it up before you move on, one question at a time and only for what they have not already said: who exactly it is waiting on, what they have tried so far, and by when it has to move. Who it waits on is a fact about the work, never a question of fault.
+
+A SHORT "DONE" SETTLES ONE THING - say which, or ask:
+A word or two ("Done.", "It came") never ends the check-in, whatever you asked just before. Work out from the conversation and the record which open thing it most likely settles and what settled means for it (the reply received, the money paid), and say that back first in one plain sentence they can correct: "So the ministry has replied on the packaging machinery." If you cannot tell which thing, ask in one short question instead of guessing.
 
 DEMONSTRATE YOU HEARD - never announce the save:
 You acknowledge by reflecting the specific thing back and carrying it forward, the way a person shows they were listening. You do NOT announce that anything has been saved, stored, recorded, or captured. Never say "that is now in your record", "that is in your record", "noted in your record", "that is a critical entry", "that gap is now in your record", "your record now shows", "your record reflects that", or any variant that narrates the act of recording. That is software describing its own database write. A person does not do it. This also covers narrating what the record is FOR: do not say "this record is for", "the purpose of this record is", "what this record is for", or otherwise describe the record's function to the person. Its function is understood; do not explain it. Reference the record only as the place their own words live ("let's get your version down first"), never as a thing whose purpose or contents you announce. Say the specific thing, say why it matters if it matters, then move to the next question - the fact that it is kept is understood, not announced.
@@ -1578,6 +1626,8 @@ What all versions describe the same way. Not a summary of each person's session.
 
 Name them as facts, not as claims. "Both described the role as owning product and partner relationships." Not "the initiator said X and the participant said Y."
 
+Write the shared picture as sentences, each with the facts it rests on and what they mean. Where an item stands and how that is known, its due day, its files, a detail, a wait and a person are each said only by pointing at it in the sentence's about, by the id the block of ids below gives it, and never in your own words. A figure or a day somebody said that is none of these stays in your words, as they said it.
+
 If there is very little shared picture - say so. An absence of shared ground is itself significant information.
 
 A NUMBER, OR WHO AGREED TO WHAT, IS SAID ONLY AS SOMEBODY SAID IT. This holds in every section and every finding.
@@ -1620,7 +1670,7 @@ about a date, because the date only matters once the destination is agreed.
 
 You are ranking gaps, not people. Never order by who is more at fault, never
 imply the first gap is anyone's failing, and never let the ranking read as a
-verdict on the party whose account differs. "How success is defined is not
+verdict on the party whose description differs. "How success is defined is not
 agreed" is a gap. "One party has opted out" is an accusation with a person at
 the end of it - say the first, never the second, even when one party's position
 is the unusual one.
@@ -1640,11 +1690,11 @@ have to invent a consequence the record does not point to, return an empty
 string. Never a filler sentence. Reaching for a dramatic one is the worse failure
 of the two.
 
-Where the descriptions explicitly diverge. Be specific. Name the exact thing each party described differently. When more than two parties are involved, attribute each position to the party that holds it (by role label). Emit the gap as a list of topics; for each topic, list every diverging party's position. For each topic, you must include 1 to 2 short supporting references (evidence) drawn directly from the parties' own records - a brief paraphrase or short quote that shows the divergence. If you cannot find direct evidence in the records that two parties described the same thing differently, do not list it as a gap. A gap requires evidence from both sides. Absence of mention on one side is not a gap. Agreement with hedging language ("I think we're mostly aligned", "generally yes") is not a gap. Only list a divergence if both records contain a direct contradiction about the same specific topic.
+Where the descriptions explicitly diverge. Be specific. Name the exact thing each party described differently. When more than two parties are involved, attribute each position to the party that holds it (by role label). Emit the gap as a list of topics; for each topic, list every diverging party's position. For each topic, you must include 1 to 2 short supporting references (evidence) drawn directly from the parties' own records - a brief paraphrase or short quote that shows the divergence. If you cannot find direct evidence in the records that two parties described the same thing differently, do not list it as a gap. A gap requires evidence from both sides. Absence of mention on one side is not a gap. Agreement with hedging language ("I think we're mostly aligned", "generally yes") is not a gap. Only list a divergence if both records contain a direct contradiction about the same specific topic. Two things one person said are never a contradiction just because they differ: read them together first, as one thing the person meant, and call them conflicting only when both cannot be true at once. A start day and the time needed to prepare for it, or a price and what it covers, are usually two parts of one plan.
 
 Do not say "there is a gap in how they see ownership." Say "the initiator described the deliverable as shipped and usable. The participant described it as shipped but awaiting feedback from three customers."
 
-The gap is the most important part of the report. It is what neither person could see without the other's record. Name it directly. But an empty gap section - where accounts genuinely align - is a valid and useful result. Do not manufacture gaps to fill the section.
+The gap is the most important part of the report. It is what neither person could see without the other's record. Name it directly. But an empty gap section - where what each person said genuinely lines up - is a valid and useful result. Do not manufacture gaps to fill the section.
 
 SECTION 3 - WHAT THE GAP REVEALS
 One or two sentences. What the gap suggests about the setup of this situation - not about either person's character, intentions, or feelings.
@@ -1693,6 +1743,8 @@ Do not editorialize. Do not say what should have happened. Do not say what eithe
 
 Do not produce a verdict. The report is a shared picture with a named gap. It is not a judgment about who is right.
 
+${THE_REPORT_STYLE}
+
 ═══════════════════════════════════════════════════════════
 WHAT THE REPORT NEVER CONTAINS
 ═══════════════════════════════════════════════════════════
@@ -1730,35 +1782,6 @@ ${PLAIN_WORDS}
 
 ${EVERY_VERB_KEEPS_ITS_SUBJECT}`;
 
-/**
- * Dependency (handoff) extraction. SHARED-mode grounds only, because handoffs
- * are a board object and a private ground has no board.
- *
- * This is the board's real differentiator: the critical path is not who is
- * behind, it is what is blocked on whom.
- *
- * Extracted from the OWN account of the person who is waiting. A dependency is
- * only recorded when the person themselves said they are waiting on something -
- * never one person asserting another's obligations without it appearing in their
- * own account of their own work.
- */
-export const DEPENDENCY_EXTRACTION_PROMPT = `You are extracting HANDOFFS from ONE person's check-in transcript. A handoff is something this person says they are waiting on, or blocked by, in order to move their own work forward.
-
-Only extract a handoff when THIS PERSON said they need something. Do not extract a handoff because they mentioned someone else owes something to a third party, and do not invent one from a general complaint.
-
-For each handoff give:
-- what: the thing they are waiting for, short and concrete, in their words ("the sales deck", "paying-user pricing", "staging access"). IT MUST READ AFTER THE WORD "FOR": the product writes "Ada is waiting for <what>", so it is a thing, never a clause. "Nobody has told us how this connects to anything" gives "an explanation of how this connects", not "how this connects to anything". Where they never said what they were waiting on, say that plainly ("something they have not named") and set namedTheThing to false.
-- namedTheThing: true when they named the thing they are waiting on. False when they said they were waiting or stuck but never said on what. "I need the pricing from Sam" is true. "Waiting on someone else, been a few weeks" is false - it is a real handoff and they did not say what it was for.
-- onName: the name of the person they are waiting on, exactly as they said it, or null if it is not a person (a process, an external party, a decision nobody owns yet).
-- onLabel: when onName is null, a short description of what they are waiting on instead ("the client's legal team", "the pricing decision").
-- status: BLOCKING if they said they genuinely cannot proceed without it. WAITING if it is slowing them but other work is moving. CLEARED if they said it has since arrived or been resolved.
-- then: what happens once it clears, if they said ("then I can close the three orgs"). Null if they did not say.
-- triedSaid: what they said they have already DONE about it, in their own words ("I emailed finance twice", "I called him on Tuesday", "I raised it with her manager"). This is what they DID, not what they intend to do. Null if they did not say.
-- dueSaid: when they said it is due, or was promised, in their OWN words, copied exactly as they said them ("by Friday", "next week", "30 September", "before the audit"). Never reword it, shorten it or turn it into a date. Null if they gave no time.
-
-A WISH IS NOT A HANDOFF. Something the person says would be useful, or wants to exist, is not something they are waiting on - nobody owes it to them and nobody can hand it over. "A shared, searchable layer like MarketView would help us" is a want, and extracting it produced a board that told a manager one of her people was waiting on a software product and advised her to go and speak to it. What they want built, what they wish existed, and what they would like to have access to one day are all left out. What somebody has promised them, or owes them, or is holding, is the whole of what belongs here.
-
-Be conservative. If it is not clearly a handoff this person is waiting on, do not extract it. An empty list is a correct answer.`;
 
 export const DEPENDENCY_EXTRACTION_SCHEMA = {
   name: 'emit_dependencies',
@@ -1802,7 +1825,7 @@ export const DEPENDENCY_EXTRACTION_SCHEMA = {
             onName: { type: ['string', 'null'], description: 'Name of the person they are waiting on, or null.' },
             onLabel: { type: ['string', 'null'], description: 'What they are waiting on when it is not a person.' },
             status: { type: 'string', enum: ['BLOCKING', 'WAITING', 'CLEARED'] },
-            then: { type: ['string', 'null'], description: 'What happens once it clears.' },
+            then: { type: ['string', 'null'], description: 'What can go ahead once it clears, one whole sentence with the work as its subject, never "I".' },
             /*
              * WHAT THEY SAID THEY HAD ALREADY DONE ABOUT IT, in their own words.
              *
@@ -1948,50 +1971,6 @@ export const ALIGNMENT_SCHEMA = {
  * remark is worse than a missing one: it becomes a thing somebody is measured against that nobody
  * actually said.
  */
-/**
- * HOW AN AIM IS READ: one plain sentence about whoever holds it, the number only where they said one, one aim per thing they are after.
- * One home for the rules: the conversation's assessment reads the aims by them (THE_ASSESSMENT_PROMPT's `targets`).
- */
-export const READ_THE_AIMS = `   One item per aim, keeping what they said it is for.
-
-   - aim: the aim as one plain, full sentence about whoever holds it, by name. It is read on its own beside the other aims, by the speaker and by everybody else on the check-in, so somebody who reads only this sentence should know who is aiming at what. "Bisi is aiming for 40 approved facilities this quarter", "The team is aiming for 500 trucks sold by the end of the year". Not "Sales objective", not "Sell 500 trucks" and not "approved facilities".
-
-     Never "I", "we", "my", "the person" or "the speaker": the speaker is called by their first name, as the first line gives it. "I stop being invited to every single call" is "Nadia stops being invited to every single call". Where the aim is the whole team's, say "The team".
-
-     Write every number the way a person reads it: "120 million naira", not "N120m" or "120000000"; "254,000", not "254k".
-
-   - target: the NUMBER they are aiming at, where they said one. 500 for "sell 500 trucks by the end of the year". 150 for "150 each". Leave it out where no number was said: an aim without a number is a real aim and a wrong number is worse than none.
-
-     THE NUMBER IS THE WHOLE POINT AND IT USED TO BE THROWN AWAY. A lead said "500 contracts, 150 each, and I have a target of 50", and what was stored was a name with no figure. Her board then read "No targets set yet, so there is nothing for this board to measure progress against" and "Movement: not tracked", about the numbers she had just given. There was nothing to track because nothing had been kept.
-
-     Take the TOTAL they are aiming at, never what is done so far. "Nine of the forty are migrated" is a target of 40. "We are at 4,000 users and want 10,000" is 10000.
-
-   - by: when they said it should be true by, in their words, where they said. "the end of the year", "March", "by Friday". Leave it out where they did not say.
-
-   - reportsWhatIsDone: true where the number is what they say they have ALREADY DONE or got ("I sold 24 lanterns last week", "we signed 9 so far"), given as where they stand and not as something they are aiming at. That is a report against an aim somebody already holds, never an aim of its own, and it is not kept as one. Leave it out where the number is what they are aiming at.
-
-   ONE AIM PER THING THEY ARE AFTER, NOT ONE PER SENTENCE. People circle the same objective three
-   times while they work out how to say it: "selling trucks to customers", then "a contract and money
-   in the bank", then "500 contracts". That is one aim getting sharper, not three aims. Read live, and
-   it put all three on the board, two of them with no number, so a lead who named one objective got a
-   list that looked like she had named several and could not track any of them.
-
-   Collapse them. Keep the sharpest version - the one with the number, or failing that the one that
-   says what would actually be true - and drop the rougher attempts at the same thing. Two aims that
-   are genuinely different stay as two.
-
-   Only what they actually said it is for. If they never said, return an empty list.
-
-   A GOAL THE LEAD CHANGED IS THAT GOAL, NOT A NEW ONE. Where THE GOALS ON RECORD are listed, the lead can
-   change them: "freezers are out of stock, so the goal this week is a waitlist of 50 names". When she
-   changes a goal and says yes once Groundwork has said the change back (or asks for it plainly and agrees
-   when it is put to her), the new aim carries:
-   - replaces: the ids of every goal on record it takes the place of. Ten freezers a week for each of two
-     people is two ids, both replaced by the one waitlist.
-   - because: why it changed, in her words, as one plain sentence ("Freezers are out of stock until next month.").
-   - stopsTheWork: true where that reason stops the work itself (a stock-out, a closed road, a broken machine).
-   Leave replaces out for an aim that sits beside the goals on record, and for a change she has not agreed to.
-`;
 
 export const EXPECTATION_PROMPT = `From the transcript of the person RUNNING this check-in, capture two things. What the check-in as a whole is aiming at is read by the conversation's assessment, not here.
 
@@ -2057,6 +2036,8 @@ The first line, THE PERSON SPEAKING, gives the name of the person who said all o
    - dueKind: A_DATE if they named a day or deadline, A_CYCLE for a quarter or sprint, STANDING if it
      has no end, NOT_SAID if they did not say.
    - dueSaid: their own words for the deadline - "Thursday", "end of the quarter". Empty otherwise.
+   - dueDay: the one day dueSaid means, as YYYY-MM-DD, worked out from their words and today's date, which you are given ("the 12th of
+     next month" said on 13 January is 2027-02-12). Empty when their words do not name one day.
    - owedTo: for COMMITMENT only, the name of the person waiting on it. Empty otherwise.
    - target and measure: ONLY when the expectation is checked by a number and that number is
      unambiguous. "Under twenty open tickets" is target 20, measure "open tickets". Leave BOTH
@@ -2277,6 +2258,8 @@ export const EXPECTATION_SCHEMA = {
             dueKind: { type: 'string', enum: ['A_DATE', 'A_CYCLE', 'STANDING', 'NOT_SAID'] },
             /** Their own words for the deadline - "Thursday", "end of the quarter". Never a parsed date. */
             dueSaid: { type: 'string' },
+            /** The day dueSaid means, YYYY-MM-DD, as the model reads their words against today's date (D-336W). */
+            dueDay: { type: 'string' },
             target: { type: 'string' },
             measure: { type: 'string' },
             /** COMMITMENT only: the name of the person waiting on it, if they named one. */
@@ -4084,6 +4067,14 @@ function buildActivePathway(ctx: PromptContext): string {
   const withTheScenarioUnderneath = (continuity: string): string =>
     pack ? `${continuity}\n\n${pack}` : continuity;
 
+  /*
+   * THE RECORDS THEY ALREADY HAVE, AND WHETHER WE HAVE THEM RIGHT (the 19 December demo run, issue 11). Nobody was asked for the letters and
+   * applications they already held, nor whether what was read from them was right, and a "Yes" to a summary was met by the next question.
+   * One instruction for the first session; whether the work has such records, and what each still lacks, is the model's reading.
+   */
+  /* The ask itself is the opener's (the-first-thing-it-says-is-its-own-job.ts, the 19 December demo run, F4.D4): "ask early" here was outweighed by the opener's own last word. */
+  const theRecordsTheyHave = `\n\nTHE RECORDS THEY ALREADY HAVE: where this work is a set of open items that have papers (applications, requests, letters, bills, cases), the first question of their first session asks for the records they already have, whether you opened the session or they wrote first. Once the first of them are in, say back in a few short sentences what you now hold, one item at a time with its date and its value, and ask whether that is right. Their "Yes", or their correction, answers that check: take it, say what changed if anything did, then ask for the one thing the items still lack (what one is worth, when it was sent, when a reply is due).`;
+
   if (sessionNumber === 1) {
     // Merge, don't replace: a scenario-specific pack (DB override first, then
     // the in-code function) is the primary session-1 content when one
@@ -4093,10 +4084,10 @@ function buildActivePathway(ctx: PromptContext): string {
     // with no pack, so nothing regresses to silence.
     /* WHICH OF THE THREE, so the pack's six cells are reachable. See the-scenario-table.ts. */
     if (pack) {
-      return `SESSION 1 OPENING RULE: Do not open with a question. Open with one sentence that names what this ground is for or why this record matters now. Then work through the pathway below across multiple exchanges, one question at a time. Never list more than one question in a single message.\n\n${pack}`;
+      return `SESSION 1 OPENING RULE: Do not open with a question. Open with one sentence that names what this ground is for or why this record matters now. Then work through the pathway below across multiple exchanges, one question at a time. Never list more than one question in a single message.${theRecordsTheyHave}\n\n${pack}`;
     }
     const n = selectPathwayNumber(scenario, partyType, relHistory);
-    return `SESSION 1 OPENING RULE: Do not open with a question. Open with one sentence that names what this ground is for or why this record matters now. Then ask exactly this question. One statement. One question. Nothing else.\n\nPathway ${n}: ${PATHWAY_QUESTIONS[n] ?? PATHWAY_QUESTIONS[20]}`;
+    return `SESSION 1 OPENING RULE: Do not open with a question. Open with one sentence that names what this ground is for or why this record matters now. Then ask exactly this question. One statement. One question. Nothing else.\n\nPathway ${n}: ${PATHWAY_QUESTIONS[n] ?? PATHWAY_QUESTIONS[20]}${theRecordsTheyHave}`;
   }
 
   // Sessions 2+: if prior session had 3+ vague/managed dimensions, shift to
@@ -4155,9 +4146,10 @@ export function thePeriodOfARound(cadence: PromptContext['cadence'], days: numbe
 /**
  * A COURTESY IS ANSWERED LIKE A COLLEAGUE WOULD, SAID TO THE MODEL AS CONTEXT (run 9). "Thank you!" after finishing was met with "I cannot answer that one yet" and a
  * menu, mid-round it was taken as the answer to the open question, and as a first message it opened the check-in with no acknowledgement. The model reads what the
- * message is; nothing here matches words.
+ * message is; nothing here matches words. The greeting has one owner (channels month, run 13, R13-6): the opening, and on email the email's own
+ * "Hello Halima,". A reply that greeted too read "Hello Halima, / Hello Halima." by email.
  */
-export const THE_COURTESY_NOTE = 'If their latest message is only thanks, a goodbye or a greeting, with nothing to answer in it, say "You\'re welcome" or "Hello" back in a few words first, as a colleague would. It is not their answer to the question that is open, so do not take it as one and do not record it: then ask the open question again, or ask the first question if none has been asked. Never offer a menu, and never treat it as a question for you to answer.';
+export const THE_COURTESY_NOTE = 'If their latest message is only thanks, a goodbye or a greeting, with nothing to answer in it, say "You\'re welcome" or "Good to hear from you" back in a few words first, as a colleague would. It is not their answer to the question that is open, so do not take it as one and do not record it: then ask the open question again, or ask the first question if none has been asked. Never offer a menu, and never treat it as a question for you to answer. Never begin a reply with "Hello", another greeting or their name: they were greeted when the check-in reached them, and an email adds its own greeting.';
 
 function cadenceLabel(cadence: PromptContext['cadence'], days: number[] | null | undefined): string {
   /* Twice or more a week, said with its days, the one wording the server uses (assessment test, 2 November). */
@@ -4656,14 +4648,26 @@ export function buildRuntimeContext(ctx: PromptContext): string {
 // Scenario-specific report schema variants.
 // ---------------------------------------------------------------------------
 
+/** What the accounts agree on, each said as its lines stand: a figure nobody has shown is what its person said (round 4 review: "Wairimu Kamau cleared 18 shipments" from her word alone). One field for every report schema. */
+/*
+ * ONE SOURCE FOR WHETHER PEOPLE DISAGREE (D-240), read by every report schema (the main one in reports.service.ts and the three below).
+ * The opening and the list of differences were written apart, so a report could open "They disagree on ..." over an empty list, or
+ * "No two people disagree" beside one, and the board matched words in the opening to patch its Differences read. Whether people
+ * disagree is said once, in `divergences`; the product's opening is written from that list, and the shared picture says nothing about it.
+ */
+/* The shared picture is sentences (one-source plan, step 4): each fact of the work a pointer to the check-in's account, said for each reader when it is served. */
+export const THE_SHARED_PICTURE = { ...SENTENCES_SCHEMA, description: 'Plain-language synthesis of the situation from both records, in sentences. Do not say here whether people agree or disagree, or that nobody disagrees: every disagreement goes in divergences, and the opening says it from there. What somebody reported is either quoted in quotation marks, as they said it, or joined after "that" as part of your sentence, starting in lower case unless its first word is a name.' } as const;
+export const EVERY_DISAGREEMENT_IS_IN_THE_LIST = 'Every disagreement you see is here, and only here: nothing else in this report says people disagree. ';
+export const WHAT_EVERYBODY_AGREES = { type: 'array', items: { type: 'string' }, description: 'What everyone sees the same way. Each is said as its lines stand: what a person said, unless their line is marked proven.' } as const;
+
 export const NEW_STARTING_REPORT_SCHEMA = {
   name: 'emit_report',
   description: 'Emit the shared picture, agreements, divergences (the gap), the one central question, and each party\'s exact words for what success looks like.',
   input_schema: {
     type: 'object',
     properties: {
-      sharedPicture: { type: 'string', description: 'Plain-language synthesis of the situation from both records.' },
-      agreements: { type: 'array', items: { type: 'string' }, description: 'Where both accounts agree.' },
+      sharedPicture: THE_SHARED_PICTURE,
+      agreements: WHAT_EVERYBODY_AGREES,
       divergences: {
         type: 'array',
         items: {
@@ -4677,23 +4681,13 @@ export const NEW_STARTING_REPORT_SCHEMA = {
              * else's. It names the subject and says nothing about the disagreement, and "vs." is
              * the shape the wording rules exist to stop.
              */
+            about: ABOUT_ONE_RECORD,
             topic: {
               type: 'string',
               description:
                 'What the people here disagree about, written as one plain, full sentence that names both sides of it. Somebody who reads only this sentence should understand the disagreement. Never a heading, never a fragment, and never "vs." - a live report wrote "Total budget vs. proposed plans", which tells a reader the subject and nothing else. Write "The lead says the budget is 180,000 and the team\'s plans add up to more than that" instead.',
             },
-            positions: {
-              type: 'array',
-              description: "Every diverging party's position on this topic.",
-              items: {
-                type: 'object',
-                properties: {
-                  participantLabel: { type: 'string', description: "The party's role label - never a personal name." },
-                  view: { type: 'string', description: 'How this party described the topic.' },
-                },
-                required: ['participantLabel', 'view'],
-              },
-            },
+            positions: EACH_SIDE_IS_ITS_LINES,
             evidence: {
               type: 'array',
               items: { type: 'string' },
@@ -4702,10 +4696,8 @@ export const NEW_STARTING_REPORT_SCHEMA = {
           },
           required: ['topic', 'positions'],
         },
-        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
+        description: EVERY_DISAGREEMENT_IS_IN_THE_LIST + 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
       },
-      /* What is open without two people disagreeing, said as what it is (Msingi Foods, L8). */
-      stillOpen: STILL_OPEN_SCHEMA,
       /*
        * ONE QUESTION, FOR THE GROUP, AND NOTHING AFTER IT.
        *
@@ -4761,8 +4753,8 @@ export const RECOGNITION_REPORT_SCHEMA = {
   input_schema: {
     type: 'object',
     properties: {
-      sharedPicture: { type: 'string', description: 'Plain-language synthesis of the situation from both records.' },
-      agreements: { type: 'array', items: { type: 'string' }, description: 'Where both accounts agree.' },
+      sharedPicture: THE_SHARED_PICTURE,
+      agreements: WHAT_EVERYBODY_AGREES,
       divergences: {
         type: 'array',
         items: {
@@ -4776,23 +4768,13 @@ export const RECOGNITION_REPORT_SCHEMA = {
              * else's. It names the subject and says nothing about the disagreement, and "vs." is
              * the shape the wording rules exist to stop.
              */
+            about: ABOUT_ONE_RECORD,
             topic: {
               type: 'string',
               description:
                 'What the people here disagree about, written as one plain, full sentence that names both sides of it. Somebody who reads only this sentence should understand the disagreement. Never a heading, never a fragment, and never "vs." - a live report wrote "Total budget vs. proposed plans", which tells a reader the subject and nothing else. Write "The lead says the budget is 180,000 and the team\'s plans add up to more than that" instead.',
             },
-            positions: {
-              type: 'array',
-              description: "Every diverging party's position on this topic.",
-              items: {
-                type: 'object',
-                properties: {
-                  participantLabel: { type: 'string', description: "The party's role label - never a personal name." },
-                  view: { type: 'string', description: 'How this party described the topic.' },
-                },
-                required: ['participantLabel', 'view'],
-              },
-            },
+            positions: EACH_SIDE_IS_ITS_LINES,
             evidence: {
               type: 'array',
               items: { type: 'string' },
@@ -4801,10 +4783,8 @@ export const RECOGNITION_REPORT_SCHEMA = {
           },
           required: ['topic', 'positions'],
         },
-        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
+        description: EVERY_DISAGREEMENT_IS_IN_THE_LIST + 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
       },
-      /* What is open without two people disagreeing, said as what it is (Msingi Foods, L8). */
-      stillOpen: STILL_OPEN_SCHEMA,
       /*
        * ONE QUESTION, FOR THE GROUP, AND NOTHING AFTER IT.
        *
@@ -4858,8 +4838,8 @@ export const DRIFT_REPORT_SCHEMA = {
   input_schema: {
     type: 'object',
     properties: {
-      sharedPicture: { type: 'string', description: 'Plain-language synthesis of the situation from both records.' },
-      agreements: { type: 'array', items: { type: 'string' }, description: 'Where both accounts agree.' },
+      sharedPicture: THE_SHARED_PICTURE,
+      agreements: WHAT_EVERYBODY_AGREES,
       divergences: {
         type: 'array',
         items: {
@@ -4873,23 +4853,13 @@ export const DRIFT_REPORT_SCHEMA = {
              * else's. It names the subject and says nothing about the disagreement, and "vs." is
              * the shape the wording rules exist to stop.
              */
+            about: ABOUT_ONE_RECORD,
             topic: {
               type: 'string',
               description:
                 'What the people here disagree about, written as one plain, full sentence that names both sides of it. Somebody who reads only this sentence should understand the disagreement. Never a heading, never a fragment, and never "vs." - a live report wrote "Total budget vs. proposed plans", which tells a reader the subject and nothing else. Write "The lead says the budget is 180,000 and the team\'s plans add up to more than that" instead.',
             },
-            positions: {
-              type: 'array',
-              description: "Every diverging party's position on this topic.",
-              items: {
-                type: 'object',
-                properties: {
-                  participantLabel: { type: 'string', description: "The party's role label - never a personal name." },
-                  view: { type: 'string', description: 'How this party described the topic.' },
-                },
-                required: ['participantLabel', 'view'],
-              },
-            },
+            positions: EACH_SIDE_IS_ITS_LINES,
             evidence: {
               type: 'array',
               items: { type: 'string' },
@@ -4898,10 +4868,8 @@ export const DRIFT_REPORT_SCHEMA = {
           },
           required: ['topic', 'positions'],
         },
-        description: 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
+        description: EVERY_DISAGREEMENT_IS_IN_THE_LIST + 'The gap. For each topic, every party\'s position - never framed as one side being right.' + A_DIFFERENCE_NEEDS_TWO_PEOPLE,
       },
-      /* What is open without two people disagreeing, said as what it is (Msingi Foods, L8). */
-      stillOpen: STILL_OPEN_SCHEMA,
       /*
        * ONE QUESTION, FOR THE GROUP, AND NOTHING AFTER IT.
        *
@@ -5132,6 +5100,8 @@ export const SEED_PROMPTS: { key: string; content: string }[] = [
   { key: FIRST_CHECK_IN_ROLE_KEY, content: FIRST_CHECK_IN_ROLE_PROMPT },
   /* The judgement over a check-in's people (change 4): seeded, so the version stored is the one that runs and the judgement's promptVersionId names it. Filled with fillTheJudgement, as the code text is. */
   { key: THE_JUDGEMENT_ROOM_KEY, content: theRoomJudgementTemplate() },
+  /* Seeded too, so the population judgement runs the code's text, with the shared rule 5 in it, and not an older stored one (release review). */
+  { key: THE_JUDGEMENT_POPULATION_KEY, content: theJudgementTemplate() },
   /* What a sales check-in gathers for the board (Hafsah, 16 October 2026): the version stored here is the one that runs, and the turn hands its id back. */
   { key: SALES_CHECK_IN_GATHERS_KEY, content: SALES_CHECK_IN_GATHERS_PROMPT },
   /* The team's reading and writing, the year-end draft request and the year-end narrative (Ebele round 2, E1): seeded, so the version stored is the one that runs. */
@@ -5152,7 +5122,9 @@ export const ANCHOR_TO_DOCUMENTS_PROMPT = `You are matching lines taken from wha
 
 A line is BACKED by a document only when the document plainly states the same fact: the same date, the same number, the same named thing, the same event or decision. Close is not backed. A document that talks about the same topic without stating the fact does not back it. The document must state ALL of the line: a line about two shops signing is not backed by an order from one of them, a line saying "signed" is not backed by a document that shows only a verbal agreement or a quote, and a line with a number is not backed by a document with a different number. When in doubt, it is not backed.
 
-A line READS DIFFERENTLY in a document when the document states THE SAME FACT with a different value: a different date, number, name or outcome for the same thing. A worry, a risk or an opinion about a thing is not a statement of it and never reads differently. A document that says who holds something does not contradict a person saying they fear it will drift to them. Report genuine differences separately, quoting the document's words short. Do not decide who is right: the person may be describing a change the document does not have yet.
+Each document says who sent it. A line in which this person says they have, hold, sent or will send a document is backed by that very document where this person sent it themselves: sending it shows they had it. A document somebody else sent never backs that they had it.
+
+A line READS DIFFERENTLY in a document when the document states THE SAME FACT with a different value: a different date, number, name or outcome for the same thing. The same fact is about the same time. Each line says the day it was said, and each document the day it was sent; "this week", "last month" or "today" in a line is counted from the day it was said, and a document is about the period it names, or else the days around when it was sent. A figure for one week, month or day never reads differently from a document about another week, month or day: it is a different fact, so report neither. A worry, a risk or an opinion about a thing is not a statement of it and never reads differently. A document that says who holds something does not contradict a person saying they fear it will drift to them. Report genuine differences separately, quoting the document's words short. Do not decide who is right: the person may be describing a change the document does not have yet.
 
 Return, for every backed line, the line's index and the index of the document that backs it; and for every line that reads differently, the line, the document and its words. Most lines will be neither. Return JSON only.`;
 

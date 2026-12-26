@@ -80,7 +80,7 @@ const rows = () => [...document.querySelectorAll('.ds-row')].map(li => ({
 describe('Today, as the lead', () => {
   it('greets her, says the date and who has checked in, in full sentences', async () => {
     open(WAIRIMU, LEAD_READ)
-    expect(screen.getByRole('heading', { level: 1, name: 'Morning, Wairimu' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Morning, Wairimu' })).toBeTruthy()
     expect(await screen.findByText('Wednesday 23 September. In Sales team, Q3, 5 of 6 have checked in for check-in 38; Omar hasn’t yet.')).toBeTruthy()
   })
 
@@ -89,7 +89,7 @@ describe('Today, as the lead', () => {
      "Morning, Rukia Otieno" - group 2's review, fault D. It greets by the first word alone. */
   it('greets by the first word alone, when the account holds a whole name', async () => {
     open({ ...WAIRIMU, firstName: 'Rukia Otieno' }, LEAD_READ)
-    expect(screen.getByRole('heading', { level: 1, name: 'Morning, Rukia' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Morning, Rukia' })).toBeTruthy()
   })
 
   it('lists what needs her, most important first, each with the one button that does it', async () => {
@@ -153,7 +153,7 @@ describe('Today: the lead’s daily summary, as rows of the one list', () => {
     count: 6,
     needs: [
       ...LEAD_READ.needs,
-      summaryRow('outstanding-needs-you-0', 'Kofi is waiting on you for the pricing for Q4 since Thursday 8 October.'),
+      summaryRow('outstanding-needs-you-0', 'Kofi is waiting on you for the pricing for Q4, since Thursday 8 October.'),
       summaryRow('outstanding-overdue-0', 'Omar committed to “send the price list” by Tuesday 6 October, and it is six days late.'),
       summaryRow('outstanding-risks-0', 'Bisi has been waiting on Omar for the price list since Monday 21 September.'),
     ],
@@ -164,8 +164,8 @@ describe('Today: the lead’s daily summary, as rows of the one list', () => {
     expect(screen.getByText('Since Thursday 8 October.')).toBeTruthy()
     const titles = rows().map(r => r.title)
     const at = (t: string) => titles.indexOf(t)
-    expect(at('Kofi is waiting on you for the pricing for Q4.')).toBeLessThan(at('Omar committed to “send the price list” by Tuesday 6 October.'))
-    expect(at('Omar committed to “send the price list” by Tuesday 6 October.')).toBeLessThan(at('Bisi has been waiting on Omar for the price list.'))
+    expect(at('Kofi is waiting on you for the pricing for Q4.')).toBeLessThan(at('Omar committed to “send the price list” by Tuesday 6 October, and it is six days late.'))
+    expect(at('Omar committed to “send the price list” by Tuesday 6 October, and it is six days late.')).toBeLessThan(at('Bisi has been waiting on Omar for the price list since Monday 21 September.'))
     expect(titles).toHaveLength(6)
     expect(screen.getByText('6 things, most important first')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Needs you' })).toBeNull()

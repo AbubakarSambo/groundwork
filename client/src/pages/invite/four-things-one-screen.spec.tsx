@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { InvitePage, theInvitation, whereAndUntil } from './InvitePage'
-import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
+import { whenItWas, theServerSaysNowIs } from '@/lib/a-date-reads-the-same-everywhere'
 
 /**
  * THE INVITATION, AS THE PROTOTYPE HAS IT (A3, join-invite.txt, U.3).
@@ -77,9 +77,7 @@ describe('the invitation a participant reads', () => {
       'Baridi Appliances, until 30 September.',
       'What it asks',
       'About ten minutes each weekday.',
-      'Who sees your answers',
-      /* 15 November 2026 (rows 12 and 14, and Hafsah's wording): the callout and the modal are gone; this one short block is all that is said. */
-      'You see your own report straight away. Wairimu shares a team report when it is ready. Nobody else reads your conversation.',
+      /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): "Who sees your answers" and its sentence are gone. */
       'Answer today’s check-in now',
       'About ten minutes. You choose how you sign in afterwards.',
     ].map(t => text.replace(/\s+/g, ' ').indexOf(t))
@@ -89,7 +87,7 @@ describe('the invitation a participant reads', () => {
 
   it('leaves out the two held sentences, and the old three questions', async () => {
     open()
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     const text = document.body.textContent ?? ''
     /* Changed 15 November 2026: "Nobody else reads your conversation." is back, as the end of the server's one sentence (Hafsah's decision), so it is no longer barred; "reads the report, not your words" still is. */
     expect(text).not.toMatch(/reads the report, not your words/)
@@ -100,7 +98,7 @@ describe('the invitation a participant reads', () => {
 
   it('shows no "Your number" block, because the invitation carries no share of a target', async () => {
     open()
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     expect(screen.queryByText('Your number')).toBeNull()
   })
 
@@ -109,14 +107,14 @@ describe('the invitation a participant reads', () => {
      engine's own visibility rule (participants.service.ts's preview). */
   it('shows "Your number" the prototype\'s way when it is you and the lead', async () => {
     open({ ...PREVIEW, yourNumberIsSeenBy: 'you-and-lead' })
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     expect(screen.getByText('Your number')).toBeTruthy()
     expect(screen.getByText('Only you and Wairimu see your share of the target.')).toBeTruthy()
   })
 
   it('says so when the check-in shows everybody every number', async () => {
     open({ ...PREVIEW, yourNumberIsSeenBy: 'everybody' })
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     expect(screen.getByText('Everybody in this check-in sees every number, including yours.')).toBeTruthy()
   })
 })
@@ -125,11 +123,21 @@ describe('the invitation a participant reads', () => {
    the evaluation scenarios moved to the server's own spec (api grounds/who-can-read-what-you-say.spec.ts). Here the page is held to drawing
    exactly what it is served, once, and to naming no admins. */
 describe('who sees your answers, as served', () => {
-  it('draws the served sentence once, under "Who sees your answers", and nothing of its own', async () => {
-    open({ ...PREVIEW, whoCanReadWhatYouSay: 'You see your own report straight away. Wairimu reads it too. Nobody else reads your conversation.' })
-    await screen.findByText('Who sees your answers')
-    expect(screen.getAllByText('You see your own report straight away. Wairimu reads it too. Nobody else reads your conversation.')).toHaveLength(1)
-    expect(document.body.textContent).not.toMatch(/Admins at|can see what you say in it/)
+  /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the page draws no sentence about who sees what, even if a server sent one. */
+  it('draws no "Who sees your answers" block, even if a server sent the sentence', async () => {
+    open({ ...PREVIEW, whoCanReadWhatYouSay: 'You see your own report straight away. Wairimu reads it too. Nobody else reads your conversation.' } as any)
+    await screen.findByText('What it asks')
+    expect(screen.queryByText('Who sees your answers')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Nobody else reads your conversation|Admins at|can see what you say in it/)
+  })
+
+  /* Put back the same day: the privacy page is a legal page people need, so its plain link stays, at the foot of the page. */
+  it('keeps the plain link to how Groundwork handles your answers', async () => {
+    open()
+    await screen.findByText('What it asks')
+    const link = screen.getByRole('link', { name: 'How Groundwork handles your answers' }) as HTMLAnchorElement
+    expect(link.getAttribute('href')).toBeTruthy()
+    expect(link.getAttribute('target')).toBe('_blank')
   })
 
   it('draws no block at all when nothing is served, rather than guessing', async () => {
@@ -170,6 +178,17 @@ describe('the two lines built from the record', () => {
       `Msingi Foods, until ${whenItWas(endsAt, 'dayAndMonthLong')}.`,
     )
   })
+
+  /* Retest 16: the page said "Baraka Logistics Group, until 26 March 2027." on a server whose year was 2027, counting from the browser's year. */
+  it('a day in the server\'s year carries no year, whatever year the browser is in', () => {
+    theServerSaysNowIs('2027-01-17T20:00:00Z')
+    try {
+      expect(whereAndUntil({ organisationName: 'Baraka Logistics Group', endsAt: '2027-03-26T12:00:00.000Z' })).toBe('Baraka Logistics Group, until 26 March.')
+      expect(whereAndUntil({ organisationName: 'Baraka Logistics Group', endsAt: '2028-03-26T12:00:00.000Z' })).toBe('Baraka Logistics Group, until 26 March 2028.')
+    } finally {
+      theServerSaysNowIs(new Date().toISOString())
+    }
+  })
 })
 
 describe('the rest of the page, as the participant reads it (U.3 review)', () => {
@@ -177,14 +196,14 @@ describe('the rest of the page, as the participant reads it (U.3 review)', () =>
 
   it('says the organisation in a full sentence when there is no end date', async () => {
     open({ ...PREVIEW, organisationName: 'Coamana', endsAt: null })
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     expect(screen.getByText('A check-in at Coamana.')).toBeTruthy()
   })
 
   /* Changed 15 November 2026 (audit rows 13 and 15): the name help line and the "You never have to take part" note with its "Not right now" button are gone. */
   it('reads in plain sentences with no dashes, and has no reassurance note or button that does nothing', async () => {
     open()
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     expect(read()).not.toContain('Your name is optional')
     expect(read()).not.toContain('You never have to take part')
     expect(screen.queryByRole('button', { name: 'Not right now' })).toBeNull()
@@ -194,7 +213,7 @@ describe('the rest of the page, as the participant reads it (U.3 review)', () =>
 
   it('no longer asks anyone to agree that their "contribution record belongs to" them', async () => {
     open()
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     expect(read()).not.toMatch(/contribution record|By joining, you agree/)
   })
 
@@ -207,7 +226,7 @@ describe('the rest of the page, as the participant reads it (U.3 review)', () =>
    */
   it('has the prototype\'s look: the small mark, no header band, the note in beige', async () => {
     open()
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     expect(document.querySelector('.gwui-page-narrow .gwui-mark')).not.toBeNull()
     expect(document.querySelector('.gw-hdr')).toBeNull()
     expect(document.querySelector('.gw-box-blue')).toBeNull()
@@ -219,7 +238,7 @@ describe('the rest of the page, as the participant reads it (U.3 review)', () =>
 describe('what the lead wrote about the person is not on their invitation (U.6 review)', () => {
   it('Daniel does not read the lead\'s sentence about him, even if a server sent it', async () => {
     open({ ...PREVIEW, roleAsDescribed: 'Daniel - Your sales manager, who you said is not meeting his agreed targets for pipeline building and coaching.' })
-    await screen.findByText('Who sees your answers')
+    await screen.findByText('What it asks')
     const text = document.body.textContent ?? ''
     expect(text).not.toContain('Your part in this')
     expect(text).not.toContain('sales manager')

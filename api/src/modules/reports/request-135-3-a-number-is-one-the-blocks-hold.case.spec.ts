@@ -34,6 +34,19 @@ describe('a number in the judgement is one the blocks hold', () => {
     expect(leftOut.length).toBe(2);
   });
 
+  /* What we failed to ask is written in `about` (the schema's own field); the check read "what" and "why", so its numbers were never checked. */
+  it('checks the numbers in what we failed to ask, which is written in "about"', () => {
+    const { judgement } = onlyNumbersTheBlocksHold({
+      theGap: 'Participant A grows two crops in two places.',
+      whatToDo: [], whatTheNumbersSay: [], whatThisCannotTellYou: [],
+      whatWeFailedToAsk: [
+        { about: 'Nobody asked participant A about the four activities.', howManyMissedIt: 1 },
+        { about: 'Nobody asked participant A which of the two places sells more.', howManyMissedIt: 1 },
+      ],
+    }, AMANI_BLOCK);
+    expect(judgement.whatWeFailedToAsk.map((w: any) => w.about)).toEqual(['Nobody asked participant A which of the two places sells more.']);
+  });
+
   it('leaves alone a date, a year, a time the block holds, words in quotation marks, and small counts', () => {
     const held = theNumbersTheMaterialHolds('Tunde said the alert fired at 02:14, and 11 applications are with credit.');
     for (const line of [

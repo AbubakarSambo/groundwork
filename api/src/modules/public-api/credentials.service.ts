@@ -184,10 +184,6 @@ export class CredentialsService {
     return row;
   }
 
-  /** Written on token issue rather than per request - see the schema note. */
-  async stampUse(id: string) {
-    await this.prisma.apiCredential.update({ where: { id }, data: { lastUsedAt: new Date() } });
-  }
 }
 
 /**

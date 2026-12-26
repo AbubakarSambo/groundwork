@@ -1,3 +1,4 @@
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { thisSuiteIsOff } from './a-suite-that-is-off-says-what-to-do';
 import { PrismaService } from '../prisma/prisma.service';
@@ -101,8 +102,7 @@ export class TodosService {
     const labelOf = new Map(readable.map((g) => [g.id, g.label]));
 
     const groundIds = readable.map((g) => g.id);
-    const rows = await this.prisma.groundCommitment.findMany({
-      where: { groundId: { in: groundIds }, participantId: { not: null }, status: 'UNKNOWN' },
+    const rows = await thePromisesNow<any>(this.prisma, { groundId: { in: groundIds }, participantId: { not: null }, status: 'UNKNOWN' }, {
       select: { id: true, groundId: true, text: true, source: true, createdAt: true, participant: { select: { userId: true } } },
       orderBy: { createdAt: 'desc' },
     });

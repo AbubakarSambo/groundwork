@@ -212,7 +212,7 @@ export function howCompleteThePictureIs(m: Material): Completeness {
   const gaps: string[] = [];
 
   if (m.finishedCheckIns === 0) {
-    gaps.push('No check-in of theirs has finished, so none of their own account of the work is in here.');
+    gaps.push('No check-in of theirs has finished, so nothing they said about their own work is in here.');
   }
   if (!m.carrying.length) {
     gaps.push('No objective has been sent that they are seen working on, so there is nothing here about what they are for.');

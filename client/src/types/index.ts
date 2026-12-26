@@ -23,6 +23,8 @@ export interface User {
   role: 'ADMIN' | 'LEAD' | 'MEMBER' | 'GUEST'
   organizationId: string
   organizationName?: string
+  /** Whether Groundwork made the organisation's name up, from the record (D-008). Today asks an admin for the real name only then. */
+  organizationNameMadeUp?: boolean
   /** The organisation's design setting, served with the session: whether its people read the new designs. */
   designPassOn?: boolean
   /** Server-decided: does this person still have to set their organisation up. See App.tsx. */
@@ -35,6 +37,8 @@ export interface User {
    * it. A convenience for the screen, never a permission: the API asks again on every create.
    */
   mayOpenCheckIns?: boolean
+  /** Whether a check-in this person opens waits for an admin before anybody is invited, from the same rule the save asks (D-022). */
+  checkInsWaitForAnAdmin?: boolean
   /** When they may not, why, in the server's own sentence (who-may-open-a-check-in.ts). */
   whyYouCannotOpenCheckIns?: string
   /**

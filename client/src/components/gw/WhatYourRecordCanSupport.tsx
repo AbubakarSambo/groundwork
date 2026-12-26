@@ -25,7 +25,6 @@
 
 import { WhatTheReportCanSayYet, type CoverageFacts } from './WhatTheReportCanSayYet'
 
-export type RecordStrength = { score?: number; label?: string; description?: string } | null | undefined
 
 /** done: finished. corrected: finished and later corrected. Anything beyond is still to come. */
 export interface SessionDot {
@@ -49,11 +48,14 @@ export interface SessionDot {
  * was the single most prominent thing on a page about somebody's own work. A sentence says the
  * same and cannot be read as a mood.
  */
-function howMuchItSupports(score?: number): { says: string } {
-  if (score != null && score >= 4) {
+/* From the one count of specific check-ins My work shows ("Specific 1 of 1", api board/my-work.ts), never from a score that counts finished
+   check-ins: Halima read "Not much yet. Most of this is general" beside "Specific 1 of 1" (D-302A). Nothing is said without that count. */
+function howMuchItSupports(specific?: { count: number; of: number } | null): { says: string } | null {
+  if (!specific || specific.of <= 0) return null
+  if (specific.count >= specific.of) {
     return { says: 'A fair amount. Someone reading only this would know what happened.' }
   }
-  if (score != null && score >= 2) {
+  if (specific.count > 0) {
     return { says: 'Some of it. You have said what you did; there is not much yet to check it against.' }
   }
   return { says: 'Not much yet. Most of this is general, so a reader could not tell what actually happened.' }
@@ -69,14 +71,15 @@ function howTheAnswersAreGoing(trend: string | undefined, comparedWith: number |
 }
 
 export function WhatYourRecordCanSupport({
-  strength,
+  specific,
   trend,
   sessions,
   totalSessions,
   coverage,
   alsoNoticed,
 }: {
-  strength: RecordStrength
+  /** How many finished check-ins were specific, the count My work shows; null where it is not served. */
+  specific?: { count: number; of: number } | null
   trend?: 'rising' | 'steady' | 'falling' | 'new'
   sessions: SessionDot[]
   /**
@@ -100,7 +103,7 @@ export function WhatYourRecordCanSupport({
   /** Patterns the engine noticed. A line here rather than a card - it was the fourth restatement. */
   alsoNoticed?: string[]
 }) {
-  const read = howMuchItSupports(strength?.score)
+  const read = howMuchItSupports(specific)
   const done = sessions.filter(s => s.state !== 'todo')
   /* Padded to the length of the run, so the dots show what is still to come rather than only what
      has already been opened. */
@@ -117,10 +120,10 @@ export function WhatYourRecordCanSupport({
     <div style={{ background: 'white', border: '1px solid var(--gw-border)', borderRadius: 12, padding: '15px 17px' }}>
       <div>
         {/* REVIEW ROUND 3, ITEM 5: NOT SHOUTED IN CAPITALS. */}
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-text)', marginBottom: 3 }}>
-          Where what you have shared stands
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-text)', marginBottom: 3 }}>
+          How clear your check-ins have been
         </div>
-        <div style={{ fontSize: 14, lineHeight: '22px', color: 'var(--gw-text)' }}>{read.says}</div>
+        {read && <div style={{ fontSize: 14, lineHeight: '22px', color: 'var(--gw-text)' }}>{read.says}</div>}
         {going && (
           <div style={{ fontSize: 12, lineHeight: '19px', color: 'var(--gw-sub)', marginTop: 5 }}>{going}</div>
         )}
@@ -182,7 +185,7 @@ export function WhatYourRecordCanSupport({
               named here, and they are the same three the card below asks for - so a person reading
               a short bar can see what a taller one would have taken.
             */}
-            How specific each check-in was. A bar fills with dates, numbers, and saying who you were
+            A taller bar means a clearer check-in. A bar fills with dates, numbers, and saying who you were
             waiting on. Dashed ones have not happened yet.
           </div>
         </div>

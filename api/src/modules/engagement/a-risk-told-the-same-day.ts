@@ -1,15 +1,18 @@
 import { GroundStatus } from '@prisma/client';
-import { theRisksAsThisReaderReadsThem, type ARiskForAReader } from '../board/the-risk-writer';
-import { aRiskToldKey } from './the-direct-morning';
-import { hasBeenToldOnce, nowToldOnce, whenItWasTold } from './a-message-sent-once';
+import { theRisksAsThisReaderReadsThem, aRiskWriteIsUnderWay, type ARiskForAReader } from '../board/the-risk-writer';
+import { aRiskToldKey, theFactsUnder } from './the-direct-morning';
+import { hasBeenToldOnce, nowToldOnce, whenItWasTold, theFactsItWasToldIn } from './a-message-sent-once';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { aNumberInWords } from './a-number-in-words';
 import { THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
+import { theyAnswerByEmail } from '../whatsapp/connect-whatsapp';
+import { theNextSummarySaid } from '../grounds/which-days-this-team-works';
+import { inQuietHours } from '../email/nothing-lands-at-3am';
 
 /**
  * A RISK WHOSE LATEST USEFUL DAY FALLS BEFORE THE NEXT MORNING GOES TO THE LEAD THE SAME DAY, AS ONE MESSAGE (Halden round 3, group 11;
@@ -38,13 +41,17 @@ const theHourIn = (now: Date, zone: string) => Number(new Intl.DateTimeFormat('e
 const theDirectMorningsKey = (userId: string, day: string) => `direct-morning.${userId}.${day}`;
 
 /** The one message: who it is for, how many things need her today, each risk in full, and where to see it with the rest. */
-export function theSameDayMessage(firstName: string | null | undefined, risks: (ARiskForAReader & { label?: string })[], link: string, several: boolean): string {
+/* `nextSummary` is the schedule's own words for her next summary (theNextSummarySaid): "tomorrow's summary", or "Monday's summary" on a Friday. */
+export function theSameDayMessage(firstName: string | null | undefined, risks: (ARiskForAReader & { label?: string })[], link: string, several: boolean, nextSummary = "tomorrow's summary"): string {
   const name = String(firstName ?? '').trim();
   const n = risks.length;
   const opening = n === 1
-    ? `${name ? `${name}, this` : 'This'} needs you today, before tomorrow's summary.`
-    : `${name ? `${name}, ` : ''}${n <= 10 ? aNumberInWords(n) : n} things need you today, before tomorrow's summary.`;
-  const lines = risks.map((r) => (several && r.label ? `In “${r.label}”, ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}` : r.text));
+    ? `${name ? `${name}, this` : 'This'} needs you today, before ${nextSummary}.`
+    : `${name ? `${name}, ` : ''}${n <= 10 ? aNumberInWords(n) : n} things need you today, before ${nextSummary}.`;
+  /* A risk that opens with its item's name keeps the name's own capitals: "import Duty Exemption Certificate" and "tED/IDEC/2026/0418" went
+     to Fatima (recording 13, F5.E5). Only a sentence's own first word is made small after "In ...,". */
+  const after = (r: ARiskForAReader) => (r.itemName && r.text.startsWith(r.itemName) ? r.text : `${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}`);
+  const lines = risks.map((r) => (several && r.label ? `In “${r.label}”, ${after(r)}` : r.text));
   return [opening.charAt(0).toUpperCase() + opening.slice(1), ...lines, `You can see it with everything else on your board here ${link}`].join('\n\n');
 }
 
@@ -75,7 +82,7 @@ export async function sendTheSameDay(doors: TheSameDayDoors, a: {
   oneMessageKey?: string;
 }): Promise<HowItWent> {
   const stopped = a.phone && doors.whatsapp.hasSaidStop ? await doors.whatsapp.hasSaidStop(a.phone).catch(() => false) : false;
-  const turnedOn = await organisationsThatTurnedWhatsAppOn(doors.prisma, doors.whatsapp as any, [a.organizationId]).catch(() => new Set<string>());
+  const turnedOn = await organisationsWhereWhatsAppIsOn(doors.whatsapp as any, [a.organizationId]).catch(() => new Set<string>());
   let heldOnThePhone = false;
   if (a.phone && !stopped && turnedOn.has(a.organizationId) && a.mayGoToAPhone) {
     const result: any = await doors.whatsapp.sendFor(a.organizationId, a.phone, a.text, { kind: a.kind, ...(a.oneMessageKey ? { oneMessageKey: a.oneMessageKey } : {}) }).catch((e: any) => ({ sent: false, error: String(e?.message ?? e) }));
@@ -99,15 +106,53 @@ export async function sendTheSameDay(doors: TheSameDayDoors, a: {
 const toldAgainKey = (itemId: string, day: string) => `risk.told-again.${itemId}.${day}`;
 
 /**
- * A RISK SHE WAS TOLD OF, WRITTEN AGAIN FROM SOMETHING SAID SINCE, IS NEWS (Msingi round 9, R9-17). Baraka was told on 14 November that the cold
- * room was warm. On 16 November Tobi wrote that its compressor had failed and the room was at 14. A risk is told once for its item and its
- * day, and it keeps its day (R9-14), so the failure would not have gone. Whether the risk comes from what was just said is the risk writer's
- * own reading (`cameFrom`). At most once a day for one item, so an hour of messages about it is not an hour of alerts.
+ * A RISK SHE WAS TOLD OF IS TOLD AGAIN WHEN THE FACTS UNDER IT MOVED (Msingi round 9, R9-17; recording 11, F4.E4). A risk keeps its key for its
+ * item and its day, so Tobi's failed compressor, or the IDEC letters filed after her morning said "only on somebody's word", would not have
+ * gone. What it was told in is its item's fingerprint, kept with the telling; new words on the same facts are not news. At most once a day for
+ * one item; a telling kept with no facts counts as told in the facts as they are.
  */
-async function somethingNewWasSaidSince(prisma: any, r: ARiskForAReader, today: string): Promise<boolean> {
-  if (!r.risk.cameFrom) return false;
-  const at = await whenItWasTold(prisma, aRiskToldKey(r.itemId, r.risk.key));
-  return !!at && new Date(r.risk.cameFrom).getTime() > at.getTime() && !(await hasBeenToldOnce(prisma, toldAgainKey(r.itemId, today)));
+async function theFactsMovedSince(prisma: any, key: string, facts: string | undefined, itemId: string, today: string): Promise<boolean> {
+  const then = await theFactsItWasToldIn(prisma, key);
+  return !!then && !!facts && then !== facts && !(await hasBeenToldOnce(prisma, toldAgainKey(itemId, today)));
+}
+
+/** The risks on these check-ins that the lead has not been told, or whose facts moved since; and today, in her organisation's zone. */
+export interface TheRisksNotToldYet { today: string; risks: (ARiskForAReader & { label: string; groundId: string; facts?: string; again: boolean })[] }
+
+/**
+ * WHAT THE LEAD HAS NOT BEEN TOLD YET, ONE OWNER FOR EVERY MESSAGE THAT TELLS HER A RISK (recording 13, F4: at seven on Friday Fatima's close
+ * message and her morning summary said the same risks in the same minute; recording 14, F2.6: again on Tuesday and Wednesday, for risks not
+ * due yet). Her morning tells every risk and marks each told; this message and the close message tell only what is still untold
+ * (`risk.told.<item>.<key>`), or told in facts that have moved since.
+ *
+ * Her morning carries everything: before it has gone, and before midday, nothing is untold yet (null), so nothing is said ahead of it. The
+ * night is before her morning too: a message written then is held to seven, beside it. Only a morning on record counts as gone; a read that
+ * failed used to count as one (the 19 December demo recording, issue 9: the demurrage risk went on its own at seven, a moment before
+ * Fatima's morning was on record).
+ */
+export async function theRisksTheLeadHasNotBeenTold(prisma: any, userId: string, grounds: readonly { id: string; label?: string | null }[], zone: string, now: Date): Promise<TheRisksNotToldYet | null> {
+  const today = theDayIn(now, zone);
+  if (inQuietHours(now, zone, null) || (!(await whenItWasTold(prisma, theDirectMorningsKey(userId, today))) && theHourIn(now, zone) < 12)) return null;
+  const untold: TheRisksNotToldYet['risks'] = [];
+  for (const g of grounds) {
+    const risks = await theRisksAsThisReaderReadsThem(prisma, g.id, { runsIt: true, participantId: null }, now).catch(() => [] as ARiskForAReader[]);
+    const facts = risks.length ? await theFactsUnder(prisma, g.id, risks) : {};
+    for (const r of risks) {
+      const key = aRiskToldKey(r.itemId, r.risk.key);
+      const told = await hasBeenToldOnce(prisma, key);
+      if (told && !(await theFactsMovedSince(prisma, key, facts[key], r.itemId, today))) continue;
+      untold.push({ ...r, label: String(g.label ?? ''), groundId: g.id, facts: facts[key], again: told });
+    }
+  }
+  return { today, risks: untold };
+}
+
+/** Each risk a message told her, kept as told in the facts it was told in: what the morning and every other message read. */
+export async function markTheRisksTold(prisma: any, told: TheRisksNotToldYet | null | undefined): Promise<void> {
+  for (const d of told?.risks ?? []) {
+    await nowToldOnce(prisma, aRiskToldKey(d.itemId, d.risk.key), 'sent', null, d.facts);
+    if (d.again) await nowToldOnce(prisma, toldAgainKey(d.itemId, told!.today), 'sent');
+  }
 }
 
 /**
@@ -118,7 +163,7 @@ export async function tellTheLeadsTheSameDay(doors: TheSameDayDoors, now: Date =
   const { prisma } = doors;
   const grounds: any[] = ((await Promise.resolve(prisma.ground?.findMany?.({
     where: { status: { notIn: [...A_GROUND_NO_MESSAGE_IS_ABOUT, GroundStatus.AWAITING_APPROVAL] }, workItems: { some: {} } },
-    select: { id: true, label: true, organizationId: true, initiatorId: true, scenario: true, overWhatsApp: true },
+    select: { id: true, label: true, organizationId: true, initiatorId: true, scenario: true, overWhatsApp: true, workingDays: true },
   })).catch(() => [])) ?? []) as any[];
   const byLead = new Map<string, { userId: string; organizationId: string; grounds: any[] }>();
   for (const g of grounds.filter((x) => !isEvaluationCheckIn(x.scenario))) {
@@ -133,20 +178,12 @@ export async function tellTheLeadsTheSameDay(doors: TheSameDayDoors, now: Date =
     try {
       const zone = (await theOrganisationsZone(prisma, lead.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
       const today = theDayIn(now, zone);
-      /* Her morning carries what is due today: before it has gone, and before midday, wait for it. */
-      if (!(await hasBeenToldOnce(prisma, theDirectMorningsKey(lead.userId, today))) && theHourIn(now, zone) < 12) continue;
-      const again = new Set<string>();
-      const due: (ARiskForAReader & { label: string; groundId: string; kept: boolean })[] = [];
-      for (const g of lead.grounds) {
-        for (const r of await theRisksAsThisReaderReadsThem(prisma, g.id, { runsIt: true, participantId: null }, now).catch(() => [] as ARiskForAReader[])) {
-          if (r.risk.actBy > today) continue;
-          const told = await hasBeenToldOnce(prisma, aRiskToldKey(r.itemId, r.risk.key));
-          if (told && !(await somethingNewWasSaidSince(prisma, r, today))) continue;
-          if (told) again.add(r.itemId);
-          due.push({ ...r, label: g.label, groundId: g.id, kept: keptOffThePhone(g) });
-        }
-      }
-      if (!due.length) continue;
+      /* A write of her risks under way would make what is kept old: this run never waits for it, the next run sends from what it kept (recording 11). */
+      if (lead.grounds.some((g) => aRiskWriteIsUnderWay(g.id))) continue;
+      const untold = await theRisksTheLeadHasNotBeenTold(prisma, lead.userId, lead.grounds, zone, now);
+      /* Only what cannot wait for her next morning goes the same day: a risk due by today. */
+      const due = (untold?.risks ?? []).filter((r) => r.risk.actBy <= today).map((r) => ({ ...r, kept: keptOffThePhone(lead.grounds.find((g) => g.id === r.groundId)) }));
+      if (!untold || !due.length) continue;
       const user: any = await prisma.user.findUnique({ where: { id: lead.userId }, select: { firstName: true, email: true, phoneNumber: true, deletedAt: true, isActive: true } });
       if (!user || user.deletedAt || user.isActive === false) continue;
       const several = new Set(due.map((d) => d.groundId)).size > 1;
@@ -155,16 +192,13 @@ export async function tellTheLeadsTheSameDay(doors: TheSameDayDoors, now: Date =
       const subject = due.length === 1 ? `${due[0].itemName} needs you today` : `${aNumberInWords(due.length).replace(/^./, (c) => c.toUpperCase())} things need you today`;
       const how = await sendTheSameDay(doors, {
         organizationId: lead.organizationId, phone: entry?.phone ?? user.phoneNumber ?? null, email: user.email ?? null,
-        text: theSameDayMessage(user.firstName, due, link, several), subject, link, linkLabel: 'Open your board', kind: THE_SAME_DAY_KIND,
+        text: theSameDayMessage(user.firstName, due, link, several, theNextSummarySaid(now, lead.grounds, zone)), subject, link, linkLabel: 'Open your board', kind: THE_SAME_DAY_KIND,
         /* Only what may go to a phone goes on WhatsApp; her own "Not now" today, or the night, holds it for the next sweep. */
-        mayGoToAPhone: due.every((d) => !d.kept), emailWhenThePhoneHoldsIt: false,
+        mayGoToAPhone: due.every((d) => !d.kept) && !(await theyAnswerByEmail(prisma, { organizationId: lead.organizationId, userId: lead.userId, email: user.email })), emailWhenThePhoneHoldsIt: false,
       });
       const went = how.went !== null;
       if (!went) continue;
-      for (const d of due) {
-        await nowToldOnce(prisma, aRiskToldKey(d.itemId, d.risk.key), 'sent');
-        if (again.has(d.itemId)) await nowToldOnce(prisma, toldAgainKey(d.itemId, today), 'sent');
-      }
+      await markTheRisksTold(prisma, { today, risks: due });
       told += 1;
     } catch {
       /* One lead who could not be told never stops the others. */

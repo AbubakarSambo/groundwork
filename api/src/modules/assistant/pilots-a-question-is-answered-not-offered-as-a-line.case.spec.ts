@@ -1,5 +1,5 @@
 import { AssistantService } from './assistant.service';
-import { isAQuestion, answerFromTheDocuments, theFiguresThatCannotBeChecked, NO_PART_COULD_BE_CHECKED, NO_DOCUMENTS_TO_READ } from './a-question-is-answered-from-the-documents';
+import { isAQuestion, answerFromTheDocuments, theFiguresThatCannotBeChecked, THE_RECORD_HOLDS_NO_FIGURE_FOR_IT, NO_DOCUMENTS_TO_READ } from './a-question-is-answered-from-the-documents';
 import { askedOnceAndNeverTwiceInOneReply } from '../grounds/the-context-chat';
 
 /**
@@ -65,8 +65,10 @@ describe('the answer comes from the documents, with every figure as written', ()
     const said = await answerFromTheDocuments({ prisma, engine: engine({ found: true, answer: 'The total due is KES 470,000.' }) }, { organizationId: 'o', userId: 'u-me', groundId: 'g-1', question: 'What is the total due?' });
     /* Not "the answer is not in them": an answer was found, and a figure in it could not be checked (change B). CHANGED 2 December 2026
        (Msingi round 3, A-new): the figure is named as one that could not be checked, and never said as the total. */
-    expect(said).toBe(NO_PART_COULD_BE_CHECKED(['KES 470,000']));
-    expect(said).toBe('I could not check one figure in my answer against the record, so I have not given my answer. Please ask me again, or ask about one part of it.');
+    /* CHANGED for R11-14 (run 11): a person never reads about Groundwork's own checks. The model is asked once more without the figure;
+       when nothing it writes can be carried, the person is told plainly what the record does not hold. */
+    expect(said).toBe(THE_RECORD_HOLDS_NO_FIGURE_FOR_IT);
+    expect(said).toBe('The record does not hold the figures that would answer that.');
     expect(said).not.toMatch(/total due is KES 470,000/);
   });
 
@@ -145,5 +147,20 @@ describe('"I want to do my own check-in" in the setup conversation opens her own
     expect(svc.runContextChat).not.toHaveBeenCalled();
     expect(reply.blocks[0].body).toBe('Your own check-in is open. Open it to answer.');
     expect(reply.blocks[1]).toMatchObject({ type: 'next_step', label: 'Open my check-in', href: '/checkin/ci-own', kind: 'open_a_check_in' });
+  });
+});
+
+/* Channels month, run 13, R13-4: Amani read "the KES 11850 courier payment". A figure is written with commas, as people write it, even where the sheet did not, and the check still finds it in the sheet. */
+describe('a figure from a sheet is written as people write it', () => {
+  const { ANSWER_FROM_THE_DOCUMENTS_PROMPT } = require('./a-question-is-answered-from-the-documents');
+  const { PLAIN_WORDS } = require('../conversation/plain-words');
+  it('the plain words say a thousand or more takes commas, and the answer from the documents reads them', () => {
+    expect(PLAIN_WORDS).toMatch(/"KES 11,850", never "KES 11850"/);
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain(PLAIN_WORDS);
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toMatch(/even where a sheet wrote "12400"/);
+  });
+  it('"KES 11,850" is carried by a sheet that wrote 11850', () => {
+    const sheet = 'date,item,amount,approver\n2027-01-13,Courier payment for disconnection notices,11850,';
+    expect(theFiguresThatCannotBeChecked('Ask Halima Said first about the KES 11,850 courier payment for disconnection notices.', [{ content: sheet }])).toEqual([]);
   });
 });

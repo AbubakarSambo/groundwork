@@ -1,5 +1,3 @@
-import { withWhatEachPersonSent } from '../board/did-they-say-anything';
-import { A_SESSION_OF_THEIRS } from '../grounds/the-sessions-done';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { workingDaysOf } from '../grounds/which-days-this-team-works';
 import { aRoundCouldHaveBeenAnswered, whenACheckInBegan } from '../grounds/a-round-that-could-be-answered';
@@ -15,8 +13,9 @@ import { aRoundCouldHaveBeenAnswered, whenACheckInBegan } from '../grounds/a-rou
  *   Where there are fewer than 3, the check-in's own opening is used instead: three hours after today's session opened (a check-in that
  *   opens at 8am is late at 11am). Which of the two was used is kept with the answer (`from`), so a sentence can say it.
  *
- * ON TIME. A session answered on the day it opened, by their usual time and its hour (or, with no usual time yet, within three hours of
- * its opening). "Days running" is the number of their latest sessions, one after another, each answered on time.
+ * ON TIME is the account's to count (account/the-account.ts, people[].checkIns): how many check-ins each person answered before their next
+ * one opened, and how many of the latest in a row. This file kept a second count of its own, "on time N days running", which said "2 days
+ * running" after one day (the 21 December demo run, F2.3); it is gone, and every reader says the account's count with theFactSaid.
  *
  * MISSED DAYS. A day after the last day they checked in, before today, on which a session of theirs opened and was not answered that day.
  * Two or more in a row is when the lead is told to call them, and when the same opening or reminder is not sent to them again.
@@ -25,7 +24,9 @@ import { aRoundCouldHaveBeenAnswered, whenACheckInBegan } from '../grounds/a-rou
  */
 
 import { theyAnsweredIn, whenTheyAnswered } from '../board/a-day-they-checked-in';
-import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { theAccountOf } from '../account/the-account';
+import { theAccountForThisReader } from '../account/the-account-for-this-reader';
+import { theFactSaid } from '../account/the-facts-said';
 
 export const AN_HOUR_AFTER_THEIR_USUAL_TIME = 60;
 export const THREE_HOURS_AFTER_IT_OPENED = 180;
@@ -81,16 +82,6 @@ export interface TheirDay {
   lastCheckedIn: string | null;
   /** Days before today, after the last day they checked in, on which a session opened and was not answered that day, oldest first. */
   missedDays: string[];
-  /** Their latest sessions answered on time, one after another. */
-  onTimeRunning: number;
-  /** The day of the latest of those, or null. */
-  onTimeLastDay: string | null;
-  /**
-   * What one of those sessions is, read from the days they opened (browser test, 20 October 2026: a weekly check-in read "5 days
-   * running"). 'day' where each opened within four days of the one before (a daily check-in, over a weekend); 'week' where each
-   * opened five to nine days after the one before; 'time' otherwise. Absent on a day built before this was kept, which reads as 'day'.
-   */
-  onTimeEvery?: 'day' | 'week' | 'time';
   /** Groundwork is paused for the organisation: nothing is open and nobody can answer, so nothing is late and nothing is missed (run 10: "has checked in" beside "hasn't checked in since 13 January"). */
   paused?: boolean;
 }
@@ -216,26 +207,7 @@ export function theirDay(participantId: string, all: ASessionOnRecord[], now: Da
   }
   const missedDays = [...missed].sort();
 
-  /* On time, running: their latest sessions, newest first, skipping today's while it is still open and not late. */
-  let onTimeRunning = 0;
-  let onTimeLastDay: string | null = null;
-  const runningOpened: string[] = [];
-  for (const c of [...mine].reverse()) {
-    const opened = aDayIn(openedAt(c)!, zone);
-    if (!answeredOn(c) && opened === today && !lateToday) continue;
-    /*
-     * A session left quiet on a day they answered another does not break the run (polish round 15). Kevin answered every day, but his Tuesday
-     * session, opened from his email the evening before and closed by the clock that morning, stopped his run: "on time 4 days running".
-     */
-    if (!answeredOn(c) && c.opensDaily && answeredDays.has(opened)) continue;
-    if (!onTimeFor(c)) break;
-    onTimeRunning++;
-    onTimeLastDay = onTimeLastDay ?? answeredOn(c);
-    runningOpened.push(opened);
-  }
-  const gaps = runningOpened.slice(1).map((d, i) => Math.round((new Date(`${runningOpened[i]}T12:00:00Z`).getTime() - new Date(`${d}T12:00:00Z`).getTime()) / 86_400_000));
-  const onTimeEvery: TheirDay['onTimeEvery'] = gaps.every((g) => g <= 4) ? 'day' : gaps.every((g) => g >= 5 && g <= 9) ? 'week' : 'time';
-  return { opensDaily: mine.length ? mine.some((c) => !!c.opensDaily) : undefined, participantId, dueToday, answeredToday, answeredOnTimeToday, lateAfter, lateToday, lastCheckedIn, missedDays, onTimeRunning, onTimeLastDay, onTimeEvery, paused };
+  return { opensDaily: mine.length ? mine.some((c) => !!c.opensDaily) : undefined, participantId, dueToday, answeredToday, answeredOnTimeToday, lateAfter, lateToday, lastCheckedIn, missedDays, paused };
 }
 
 /** Whether the days follow one another, counting only the days the team works. */
@@ -283,45 +255,21 @@ export function notInTodaySaid(who: string, d: TheirDay, today: string): string 
     : `${who} hasn't checked in today, and has not checked in yet.`;
 }
 
-/** "5 days running" for a daily check-in, "5 weeks running" for a weekly one, "5 check-ins in a row" otherwise. */
-function running(d: TheirDay): string {
-  const n = d.onTimeRunning;
-  return d.onTimeEvery === 'week' ? `${n} weeks running` : d.onTimeEvery === 'time' ? `${n} check-ins in a row` : `${n} days running`;
-}
-
-/** "Kevin checked in on time 5 days running." / "Kevin checked in on time today." Null with nothing to credit. */
-export function onTimeSaid(who: string, d: TheirDay, today: string): string | null {
-  if (d.onTimeRunning >= 2) return `${who} checked in on time ${running(d)}.`;
-  if (d.onTimeRunning === 1 && d.onTimeLastDay === today) return `${who} checked in on time today.`;
-  return null;
-}
-
-/** To the person, on their own page: "You checked in on time today, 5 days running." Null with nothing to credit. */
-export function onTimeSaidToYou(d: TheirDay, today: string): string | null {
-  if (!d.onTimeRunning || !d.onTimeLastDay) return null;
-  const when = d.onTimeLastDay === today ? 'today' : whenTheyLastCheckedIn(d.onTimeLastDay, today);
-  return d.onTimeRunning >= 2 ? `You checked in on time ${when}, ${running(d)}.` : `You checked in on time ${when}.`;
-}
-
 /** Whether the lead may nudge them today: their session is open and not answered, and they are late today or missed a day before it. */
 export const mayBeNudged = (d: TheirDay) => d.dueToday && !d.answeredToday && (d.lateToday || d.missedDays.length > 0);
 
 /**
- * ON THEIR OWN PAGE (their own report): "You checked in on time today, 5 days running." For the person whose report it is, read by
- * nobody else (the route serves a session's report to its owner alone). Null with nothing to credit, or with the direct morning off.
+ * ON THEIR OWN PAGE (their own report): "You answered 5 of 5 check-ins, 5 of them on time, the last 5 in a row." As the account counts it,
+ * cut for the person whose report it is (the route serves a session's report to its owner alone). Null where their latest check-in was not
+ * answered on time.
  */
 export async function onTimeForThemselves(prisma: any, groundId: string | null | undefined, participantId: string, now: Date = theQuietHoursNow()): Promise<string | null> {
   try {
     if (!groundId) return null;
-    const g = await prisma?.ground?.findUnique?.({ where: { id: groundId }, select: { organizationId: true, cadence: true, cadenceDays: true, workingDays: true } });
-    const zone = (g?.organizationId ? await theOrganisationsZone(prisma, g.organizationId).catch(() => null) : null) ?? THE_PRODUCTS_OWN_ZONE;
-    const sessions: ASessionOnRecord[] = await withWhatEachPersonSent(prisma, [groundId], (await prisma?.checkIn?.findMany?.({
-      where: { groundId, participantId, ...A_SESSION_OF_THEIRS },
-      select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
-    })) ?? [], now);
-    /* Whether it opens each working day, read the same way as the lead's morning (the-direct-morning.ts). */
-    const daily = String(g?.cadence ?? '').toUpperCase() === 'DAILY';
-    return onTimeSaidToYou(theirDay(participantId, sessions.map((c) => ({ ...c, opensDaily: daily, workingDays: g?.workingDays ?? null })), now, zone), aDayIn(now, zone));
+    const a = theAccountForThisReader(await theAccountOf(prisma, groundId, now), { participantId, runsIt: false, onlyTheirOwn: true });
+    if (!a.people.find((p) => p.participantId === participantId)?.checkIns.onTimeInARow) return null;
+    const said = theFactSaid({ fact: 'onTime', ref: participantId }, a, new Map([[participantId, 'you']]));
+    return said ? `You ${said}.` : null;
   } catch {
     return null;
   }

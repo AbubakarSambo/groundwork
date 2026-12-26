@@ -39,7 +39,7 @@ const evidence = [
 const prismaWith = (filed: any[]) => ({
   workItem: { findMany: async () => [savannah] },
   recordEntry: { findMany: async () => lines },
-  itemEvidence: { findMany: async ({ where }: any) => filed.filter((e) => e.groundId === where.groundId && where.workItemId.in.includes(e.workItemId) && e.countsAsProof === where.countsAsProof) },
+  itemEvidence: { findMany: async ({ where }: any) => filed.filter((e) => e.groundId === where.groundId && where.workItemId.in.includes(e.workItemId) && where.countsAs.in.includes(e.countsAs)) },
 });
 
 async function whatGraceReads(filed: any[]): Promise<string[]> {
@@ -66,7 +66,7 @@ describe("Kevin's Savannah Cafe deposit, filed on the deal, in Grace's weekly re
   });
 
   it('a photo filed on the deal that is no proof does not make it paid', async () => {
-    const moved = await whatGraceReads([{ ...evidence[0], readAs: 'A photo', countsAsProof: false }]);
+    const moved = await whatGraceReads([{ ...evidence[0], readAs: 'A photo', countsAs: null }]);
     expect(moved).toContain('Savannah Cafe bought. Nothing written shows it yet, only what Kevin Omondi said.');
   });
 });

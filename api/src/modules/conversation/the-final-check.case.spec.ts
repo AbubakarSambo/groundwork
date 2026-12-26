@@ -15,7 +15,6 @@ const hassan: WhatTheRecordHolds = {
   ],
   people: ['Hassan Mwenda', 'Amina Otieno', 'Esther Wanjiru'],
   theirOwnWords: [{ name: 'Hassan Mwenda', text: 'I restock the shops in Kisii once a month. I sent the order on Tuesday afternoon, around four.' }],
-  shownOrConfirmed: [],
   reader: 'Hassan Mwenda',
 };
 
@@ -24,53 +23,39 @@ const collins: WhatTheRecordHolds = {
   texts: ['I did eleven kits this week.', 'Honestly eleven was rounding up, it is lower, maybe four or five.', 'Do ten kits.'],
   people: ['Collins Odhiambo', 'Esther Wanjiru'],
   theirOwnWords: [{ name: 'Collins Odhiambo', text: 'I did eleven kits this week. Honestly eleven was rounding up, it is lower, maybe four or five.' }],
-  shownOrConfirmed: [],
   reader: 'Collins Odhiambo',
 };
 
-describe('the final check: a number the record does not hold', () => {
-  it('removes "twelve refills a year across forty shops", which nobody said, and keeps the question after it', () => {
-    const r = theFinalCheck('Monthly restocking caps you at twelve refills a year across forty shops. What would it take to restock every two weeks?', hassan, { log: quiet });
-    expect(r.text).toBe('What would it take to restock every two weeks?');
-    expect(r.removed.map((x) => x.why)).toEqual(['a number the record does not hold']);
-  });
-  it('keeps a number he said himself', () => {
-    const r = theFinalCheck('You said you sent the order around four on Tuesday afternoon.', hassan, { log: quiet });
-    expect(r.text).toBe('You said you sent the order around four on Tuesday afternoon.');
-    expect(r.removed).toEqual([]);
-  });
-  it('keeps the target the lead set', () => {
-    const r = theFinalCheck('Your target is 8 kits a week.', hassan, { log: quiet });
-    expect(r.removed).toEqual([]);
-  });
-});
-
-describe('the final check: a status the record does not hold', () => {
-  it('removes "weekly sales confirmed by M-Pesa messages" when no message was shown', () => {
-    const r = theFinalCheck('Collins Odhiambo sells kits in Kendu Bay, with weekly sales confirmed by M-Pesa messages. He plans to do ten kits.', collins, { log: quiet });
-    expect(r.text).not.toMatch(/confirmed by M-Pesa/);
-    expect(r.text).toBe('He plans to do ten kits.');
-  });
-  it('removes "eleven ... Won" when nothing was shown, and keeps his own words in quotation marks', () => {
-    expect(theFinalCheck('"I did eleven kits this week", Won.', collins, { log: quiet, whenNothingIsLeft: null }).text).toBe('');
-    expect(theFinalCheck('Eleven kits were won this week.', collins, { log: quiet, whenNothingIsLeft: null }).text).toBe('');
-    expect(theFinalCheck('You said "I did eleven kits this week".', collins, { log: quiet }).text).toBe('You said "I did eleven kits this week".');
-  });
-  it('removes "All 3 check-ins due this week were made." when Amina was still due', () => {
-    const esther: WhatTheRecordHolds = { texts: ['Amina Otieno is due. Yours is the last one we are waiting for.'], numbers: [2, 3], shownOrConfirmed: [], people: ['Amina Otieno'] };
-    const r = theFinalCheck('All 3 check-ins due this week were made. Amina Otieno has not checked in yet.', esther, { log: quiet });
-    expect(r.text).toBe('Amina Otieno has not checked in yet.');
-  });
-  it('puts "You have finished four check-ins." right to the two Jared answered', () => {
-    const r = theFinalCheck('You have finished four check-ins.', { checkInsAnswered: 2 }, { log: quiet });
-    expect(r.text).toBe('You have finished two check-ins.');
-    expect(theFinalCheck('You have finished two check-ins.', { checkInsAnswered: 2 }, { log: quiet }).text).toBe('You have finished two check-ins.');
-  });
-  it('keeps a status a document backs', () => {
-    const backed: WhatTheRecordHolds = { shownOrConfirmed: ['Order DN-1258 delivered to Kisii, receipt attached.'], texts: ['Order DN-1258 delivered to Kisii.'] };
-    expect(theFinalCheck('The Kisii order was delivered and is confirmed by the receipt.', backed, { log: quiet }).removed).toEqual([]);
-  });
-  it('keeps a question that asserts nothing', () => {
+/*
+ * WHAT THE FINAL CHECK NO LONGER JUDGES FROM WORDS (one-source plan, step 5, 24 December 2026). These tests used to assert that a number,
+ * a date, a status, a confirmation or a count of check-ins the record's texts did not hold word for word was cut or put right. Over the
+ * 20-day rebuild's 74 check-ins those lists cut 818 sentences, mostly true. The lines below are true lines the lists cut on that run
+ * (pseudonyms), with a record that does not hold them word for word: each now reaches the reader whole. Truth is kept where the sentence
+ * is written, from one account, and the reader cut works by the ids each sentence carries.
+ */
+describe('the final check keeps a true line it used to cut on a number, a date, a status or a confirmation', () => {
+  const held: WhatTheRecordHolds = {
+    texts: ['The maize is coming in from Kitale. The minutes went to the committee.'],
+    people: ['Hassan Mwenda', 'Amina Otieno'],
+    theirOwnWords: [{ name: 'Amina Otieno', text: 'The maize is coming in from Kitale.' }],
+    reader: 'Amina Otieno',
+  };
+  for (const line of [
+    'Nothing here is backed by a document.',
+    'By Friday, 330 of the 400 maize tonnes had arrived at the Kitale store.',
+    'In the week of 11 January, Hassan Mwenda filed the committee minutes signed by the committee secretary.',
+    'No evidence shows whether the four roofed latrine blocks are finished.',
+    'The target for 5 March stands at 0 of 50 billed hours for the team.',
+    'You have finished four check-ins.',
+  ]) {
+    it(`keeps "${line}"`, () => {
+      const r = theFinalCheck(line, held, { log: quiet });
+      expect(r.removed).toEqual([]);
+      expect(r.text).toBe(line);
+    });
+  }
+  it('keeps a number he said himself, and a question that asserts nothing', () => {
+    expect(theFinalCheck('You said you sent the order around four on Tuesday afternoon.', hassan, { log: quiet }).removed).toEqual([]);
     expect(theFinalCheck('Were all eleven kits won this week?', collins, { log: quiet }).text).toBe('Were all eleven kits won this week?');
   });
 });
@@ -92,11 +77,12 @@ describe('the final check: credit no transcript holds', () => {
   });
 });
 
-describe('the final check: a date or a name the record does not hold', () => {
-  it('removes a date nobody gave and keeps one the record holds', () => {
-    const held: WhatTheRecordHolds = { texts: ['Kendu Bay and Oyugis by Friday 30 October.'] };
-    expect(theFinalCheck('You agreed Kendu Bay by 30 October.', held, { log: quiet }).removed).toEqual([]);
-    expect(theFinalCheck('You agreed Kendu Bay by 14 November.', held, { log: quiet, whenNothingIsLeft: null }).text).toBe('');
+describe('the final check: a name the record does not hold', () => {
+  /* The 20 December demo run, F1.10: the reading back of Tunde's voice note was cut down to "What would you like to add about that?". */
+  it('keeps a date read back from "the 23rd of December"', () => {
+    const held: WhatTheRecordHolds = { texts: ['The two 40-foot containers of sugar refinery spare parts arrived at Apapa Port on the 23rd of December.'] };
+    const readBack = 'So the two containers of spare parts reached Apapa Port on 23 December, free storage ends on 7 January and demurrage starts on 8 January. Is that right?';
+    expect(theFinalCheck(readBack, held, { log: quiet })).toEqual({ text: readBack, removed: [] });
   });
   it('removes a person nobody in the check-in is called', () => {
     const r = theFinalCheck('Peter said the stock was ready. Amina Otieno sent it.', { people: ['Amina Otieno', 'Hassan Mwenda'], texts: [] }, { log: quiet });
@@ -104,34 +90,28 @@ describe('the final check: a date or a name the record does not hold', () => {
   });
 });
 
-describe('the final check keeps blame somebody gave', () => {
-  it('a colleague\'s fault Hassan gave stays as his account, with the note, and is not removed', () => {
-    const r = theFinalCheck('Amina Otieno sent the wrong mix of kits.', {
-      blame: {
-        people: ['Hassan Mwenda', 'Amina Otieno'],
-        waits: [{ by: 'Hassan Mwenda', on: 'Amina Otieno', what: 'the mix of kits', triedSaid: null, confirmed: false }],
-        theirOwnWords: [{ name: 'Hassan Mwenda', text: 'Amina sent the wrong mix of kits.' }],
-        speaker: null,
-      },
-      texts: ['Amina sent the wrong mix of kits.'],
-      people: ['Hassan Mwenda', 'Amina Otieno'],
-    }, { log: quiet });
-    expect(r.text).toMatch(/^Hassan Mwenda says Amina Otieno sent the wrong mix of kits\./);
+/* A wait between two people is a fact on the record, not blame to rewrite (one-source plan, step 5): the line the report wrote reaches the
+   reader as it was written. It used to come back as "Hassan Mwenda says ...". */
+describe('the final check leaves a wait between two people as the report wrote it', () => {
+  it('keeps "Since Thursday 14 January, Hassan Mwenda has been waiting on Amina Otieno ..." whole', () => {
+    const line = "Since Thursday 14 January, Hassan Mwenda has been waiting on Amina Otieno to send a copy of the welding contractor's invoice.";
+    const r = theFinalCheck(line, { texts: ['Amina has the invoice.'], people: ['Hassan Mwenda', 'Amina Otieno'] }, { log: quiet });
+    expect(r).toEqual({ text: line, removed: [] });
   });
 });
 
 describe('a reworded board line holds nothing its engine line did not', () => {
-  it('refuses a reworded line that says a promise was kept, or adds a count', () => {
+  /* It no longer reads a status or a number in words (step 5); a name nobody gave, credit and a label are still refused. */
+  it('refuses a reworded line that adds a person nobody named, and passes a plain rewording', () => {
     const engine = 'Collins Odhiambo said he would do ten kits.';
-    expect(theRewordingHoldsNothingNew(engine, 'Collins Odhiambo said he would do ten kits, and that promise was kept.')).toBe(false);
-    expect(theRewordingHoldsNothingNew(engine, 'Collins Odhiambo said he would do eleven kits.')).toBe(false);
+    expect(theRewordingHoldsNothingNew(engine, 'Collins Odhiambo told Peter he would do ten kits.')).toBe(false);
     expect(theRewordingHoldsNothingNew(engine, 'Collins Odhiambo told you he would do ten kits.')).toBe(true);
   });
 });
 
 describe('every line of a stored value', () => {
-  it('takes an untrue item out of a list and leaves the true ones', () => {
-    const r = everyLineTheFinalCheckPasses({ findings: ['Monthly restocking caps you at twelve refills a year across forty shops.', 'You restock the shops in Kisii once a month.'] }, hassan, { log: quiet });
+  it('takes an item that labels a person out of a list and leaves the others', () => {
+    const r = everyLineTheFinalCheckPasses({ findings: ['Amina Otieno is stuck and not chasing.', 'You restock the shops in Kisii once a month.'] }, hassan, { log: quiet });
     expect(r.value.findings).toEqual(['You restock the shops in Kisii once a month.']);
   });
 });
@@ -141,18 +121,18 @@ describe('the board\'s reworded reason and pattern lines go through the final ch
   const { safeToUse } = require('../assistant/the-model-words-it-and-nothing-more');
   const { wordPatternEvidence } = require('../reports/pattern-evidence-in-plain-words');
 
-  it('a reason line reworded to say a promise was kept ships the engine\'s line instead', () => {
-    const engine = 'Collins Odhiambo said he would do ten kits.';
-    expect(safeToUse(engine, 'Collins Odhiambo said he would do ten kits, and the promise was kept.')).toBe(false);
-    expect(safeToUse(engine, 'Collins Odhiambo said he would do eleven kits.')).toBe(false);
-    expect(safeToUse(engine, 'Collins Odhiambo told you he would do ten kits.')).toBe(true);
+  /* The status and number-word reading went in step 5; a number in digits the draft did not hold is still refused by safeToUse's own rule. */
+  it('a reason line reworded with a number the engine never wrote ships the engine\'s line instead', () => {
+    const engine = 'Collins Odhiambo said he would do 10 kits.';
+    expect(safeToUse(engine, 'Collins Odhiambo said he would do 11 kits.')).toBe(false);
+    expect(safeToUse(engine, 'Collins Odhiambo told you he would do 10 kits.')).toBe(true);
   });
 
-  it('a pattern line reworded to say a deal was won reads as the detector wrote it', async () => {
+  it('a pattern line reworded to name somebody nobody named reads as the detector wrote it', async () => {
     const detector = 'Collins reported eleven kits, then said the real number was four or five.';
     const served = [{ participantId: 'p1', yours: false, whatHappened: detector }];
-    const [won] = await wordPatternEvidence(served, () => 'Collins', async () => 'Collins reported eleven kits, which were won, then said the real number was four or five.');
-    expect(won.whatHappened).toBe(detector);
+    const [named] = await wordPatternEvidence(served, () => 'Collins', async () => 'Collins reported eleven kits to Peter, then said the real number was four or five.');
+    expect(named.whatHappened).toBe(detector);
     const [plain] = await wordPatternEvidence(served, () => 'Collins', async () => 'Collins said eleven kits at first, then said the real number was four or five.');
     expect(plain.whatHappened).toBe('Collins said eleven kits at first, then said the real number was four or five.');
   });
@@ -160,12 +140,8 @@ describe('the board\'s reworded reason and pattern lines go through the final ch
 
 describe('a sentence that says when something will be is not a status', () => {
   it('keeps the product\'s own "The shared picture is made once people have answered." (B-009)', () => {
-    const r = theFinalCheck('Nobody has checked in yet, out of two people. The shared picture is made once people have answered.', { shownOrConfirmed: [], theirOwnWords: [] } as any, { log: quiet });
+    const r = theFinalCheck('Nobody has checked in yet, out of two people. The shared picture is made once people have answered.', { theirOwnWords: [] }, { log: quiet });
     expect(r.text).toBe('Nobody has checked in yet, out of two people. The shared picture is made once people have answered.');
-  });
-  it('still cuts "The ten kits are done." when nothing backs it', () => {
-    const r = theFinalCheck('The ten kits are done.', { shownOrConfirmed: [], theirOwnWords: [] } as any, { log: quiet });
-    expect(r.text).not.toMatch(/are done/);
   });
 });
 

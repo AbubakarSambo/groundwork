@@ -21,7 +21,7 @@ let currentUser: { id: string; role: string; email: string }
 vi.mock('@/stores/auth', () => ({
   useAuthStore: (sel: any) => sel({ user: currentUser, isAuthenticated: true }),
 }))
-vi.mock('@/api/grounds', () => ({ groundsApi: { get: vi.fn() } }))
+vi.mock('@/api/grounds', () => ({ groundsApi: { get: vi.fn(), myNotes: vi.fn().mockResolvedValue([]) } }))
 vi.mock('@/api/participantRequests', () => ({ participantRequestsApi: { list: vi.fn().mockResolvedValue([]) } }))
 vi.mock('@/api/reports', () => ({ reportsApi: { get: vi.fn() } }))
 vi.mock('@/api/documents', () => ({ documentsApi: { list: vi.fn() } }))
@@ -29,13 +29,13 @@ vi.mock('@/api/resolution', () => ({ resolutionApi: { get: vi.fn().mockResolvedV
 vi.mock('@/api/conversation', () => ({ conversationApi: { remind: vi.fn() } }))
 vi.mock('@/api/billing', () => ({ billingApi: { status: vi.fn().mockResolvedValue(null), getContributorCodeShareCard: vi.fn() } }))
 
-function renderPage() {
+function renderPage(at = '/grounds/g1?tab=record') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
       {/* ?tab=sessions opens People and setup now (page audit, 24 November 2026, row 8), which has no header button; My work does. */}
-      <MemoryRouter initialEntries={['/grounds/g1?tab=record']}>
-        <Routes><Route path="/grounds/:id" element={<GroundAdminPage />} /></Routes>
+      <MemoryRouter initialEntries={[at]}>
+        <Routes><Route path="/grounds/:id" element={<GroundAdminPage />} /><Route path="/grounds/:id/board" element={<p>The board of this check-in</p>} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -82,5 +82,25 @@ describe('a lead who only manages: no "Your check-in" tab or header button', () 
     await screen.findByText('My work')
     expect(screen.getByText('Check-in')).toBeTruthy()
     expect(screen.getByText('Your check-in')).toBeTruthy()
+  })
+
+  /*
+   * THE 21 DECEMBER DEMO RUN, F1.3. Abubakar set up the National Assembly check-in, said he has no part in it, and saved it. Its check-in
+   * page then told him "You have not checked in here yet, and you check in when you choose", with "Check in now". A lead who only runs it
+   * reads what anybody who does not answer it reads.
+   */
+  /* Changed for recording 17, F1.3: after saving, the page sat on the Check-in tab she does not have, with no tab marked open, under a card
+     that only pointed at the board. It opens on the board itself. */
+  it('her check-in page opens on the board, never saying she has not checked in yet', async () => {
+    ;(groundsApi.get as any).mockResolvedValue(groundWithAManagingLead)
+    renderPage('/grounds/g1?tab=chat')
+    expect(await screen.findByText('The board of this check-in')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/You have not checked in here yet|Check in now/)
+  })
+
+  it('and with no address for a tab at all, as after saving, on the board too', async () => {
+    ;(groundsApi.get as any).mockResolvedValue(groundWithAManagingLead)
+    renderPage('/grounds/g1')
+    expect(await screen.findByText('The board of this check-in')).toBeTruthy()
   })
 })

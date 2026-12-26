@@ -1,8 +1,10 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { PartyType } from '@prisma/client';
 import { theDealsOnRecord, theUnitsOf, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { thePromisesCarriedOver } from '../board/a-promise-carried-over';
 import { notAnsweringSince, theContactOf, theNamesOnOurSide, thePeopleAtEachCustomer } from '../board/a-deal-that-has-stalled';
 import { theBillsOnRecord, theBillsThisReaderMayRead } from '../board/the-collections-board.service';
+import { STAGE_WAITING } from '../board/an-offices-open-items';
 import { anAmount, money, theDueDay, type ABillOnTheBoard } from '../board/the-collections-board';
 import { F, FOLLOWS_UP_ID } from '../board/the-collections-record';
 import { peersAreNamedOn } from '../reports/peers-are-named';
@@ -12,6 +14,10 @@ import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-or
 import { aCheckInStartedFromTheAnchor } from './the-anchor-weekly-check-in';
 import { forHumans } from '../presentation/outbound';
 import { theDraftNothingHasChangedSince, theOpeningAsRead } from './the-opening-prepared-in-advance';
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { theAccountOf } from '../account/the-account';
+import { theAccountForThisReader } from '../account/the-account-for-this-reader';
+import { theFactSaid, type AFactPart } from '../account/the-facts-said';
 
 /**
  * EACH TEAM MEMBER'S OPENING, THE ONE THING THAT MATTERS TO THEM TODAY (the direct morning, part 3; Hafsah, 20 October 2026; for
@@ -29,6 +35,9 @@ import { theDraftNothingHasChangedSince, theOpeningAsRead } from './the-opening-
  *   3. a deal of theirs whose customer said they would pay or buy today or tomorrow;
  *   4. a sale of theirs marked won with no payment record;
  *   5. a lead of theirs that has not answered for a week.
+ * And, with the waits, an item of theirs on the check-in whose day has come (an office's open items): "Tunde, the reply on the Import Duty
+ * Exemption Certificate for the packaging machinery was due today. Is there any news?", asked that day and each check-in day after, until
+ * the record shows it done or gives it a new day.
  * On a "collect what's owed" check-in, a bill they follow up that is disputed, due, or marked paid with no proof comes after the waits
  * and in place of the deals. Names, customers, amounts and days are said. Nothing is read from patterns, coaching or verdicts (what
  * person-judgements.ts holds back), and nothing judges the person: it says what is on record and asks what is next.
@@ -85,7 +94,6 @@ const dayAndMonth = (key: string) => { const [, m, d] = key.split('-').map(Numbe
 const stop = (s: string) => String(s ?? '').trim().replace(/[.\s]+$/, '');
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const field = (fields: Record<string, unknown> | null | undefined, k: string) => String((fields ?? {})[k] ?? '').trim();
-const isOpen = (w: { status?: string | null; clearedAt?: unknown }) => String(w.status ?? '').toUpperCase() !== 'CLEARED' && !w.clearedAt;
 const FIRST_PERSON = /\b(?:I|me|my|mine|we|us|our)\b/;
 
 /** "on Monday 19 October" for a day past, "today", "tomorrow", "on Friday 23 October". */
@@ -110,6 +118,13 @@ export function sinceTheDay(key: string, today: string): string {
 function itOrThem(thing: string): string {
   const head = String(thing ?? '').trim().replace(/^(?:the|a|an|some|your|his|her|their)\s+/i, '').split(/\s+/)[0] ?? '';
   return /[^s]s$/i.test(head) ? 'them' : 'it';
+}
+
+/** An item's name as it is said inside a sentence: "the Import Duty Exemption Certificate ...", "the ministry's letter ...". */
+function theItemAsSaid(name: string): string {
+  const n = stop(cleanText(String(name ?? ''))).replace(/\s+/g, ' ');
+  const [first, ...rest] = n.split(' ');
+  return /^(?:the|a|an|our|your|their|his|her|its)$/i.test(first ?? '') ? [first.toLowerCase(), ...rest].join(' ') : `the ${n}`;
 }
 
 /** The wait's own words, said to the person it is on: their name's possessive becomes "your"; null where it cannot be said to them plainly. */
@@ -150,7 +165,8 @@ export function theOpeningFrom(firstName: string | null, things: AThingThatMatte
   if (late) {
     const two = kept.slice(0, 2);
     const line = two.length === 2 ? byName(`two things are open from last time. ${capital(two[0].says)} ${capital(two[1].says)}`) : byName(two[0].says);
-    const question = two.length === 2 ? `${capital(two[0].short)}, and ${two[1].short}?` : `${capital(two[0].short)}?`;
+    /* One thing is asked the way it is asked on time: its short form, built to stand beside a second, only repeats the line. */
+    const question = two.length === 2 ? `${capital(two[0].short)}, and ${two[1].short}?` : two[0].asks;
     return {
       line, question, text: `${line} ${question}`,
       subject: `${name ? `${name}, just` : 'Just'} ${two.length === 2 ? 'two things' : 'one thing'} today on ${label}`,
@@ -172,12 +188,17 @@ export function theOpeningFrom(firstName: string | null, things: AThingThatMatte
 
 export interface AWaitRead {
   id: string;
+  /** Whether it is still waited for, and the day it began, as the check-in's account holds them (account/a-wait-is-open.ts). */
+  open: boolean;
+  began: Date | string;
   fromParticipantId: string | null;
   onParticipantId: string | null;
   onLabel?: string | null;
   what: string | null;
   status: string;
   createdAt: Date | string;
+  /** The day the wait began, where somebody said one earlier than the day it was written down (whenAWaitBegan). */
+  waitingSince?: Date | string | null;
   dueOn?: Date | string | null;
   clearedAt?: Date | string | null;
 }
@@ -195,6 +216,8 @@ export interface TheRecordForOnePerson {
   silentSince: Map<string, Date>;
   bills: ABillOnTheBoard[] | null;
   billWord: string;
+  /** Their own items on the check-in, as the account holds them: whether each is said to be done, and the day it is due. */
+  items?: { id: string; name: string; stage: string | null; isDone: boolean; dueAt: Date | string | null; dueSaid: string | null; fields?: Record<string, unknown> | null }[];
   now: Date;
   zone: string;
 }
@@ -217,16 +240,18 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
 
   /* 1. Somebody waiting on them, most overdue first: a day it was due that has passed, the earliest first; then the oldest. */
   for (const w of r.waits) {
-    if (!isOpen(w) || w.onParticipantId !== mine || !w.fromParticipantId || w.fromParticipantId === mine) continue;
+    if (!w.open || w.onParticipantId !== mine || !w.fromParticipantId || w.fromParticipantId === mine) continue;
     const who = r.callThem(w.fromParticipantId);
     const what = whatTheyAreWaitedOnFor(w.what, r.firstName);
     if (!who || !what) continue;
     /* Said after "{Name}, ", so a colleague stays "a colleague"; a name keeps its own capital. */
     const Who = who;
     const due = w.dueOn ? keyIn(new Date(w.dueOn), 'UTC') : null;
-    const since = keyIn(new Date(w.createdAt), r.zone);
+    /* The day the wait began, as the account holds it, never the day it was written down. */
+    const began = new Date(w.began);
+    const since = keyIn(began, r.zone);
     const overdue = !!due && due < today;
-    const order = overdue ? noon(due!).getTime() : 1e15 + new Date(w.createdAt).getTime();
+    const order = overdue ? noon(due!).getTime() : 1e15 + began.getTime();
     if (r.carriedWaitIds.has(w.id)) {
       const them = itOrThem(what);
       out.push({
@@ -245,6 +270,46 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
       asks: `When will ${who === 'a colleague' ? 'they' : Who} have it?`,
       short: `when will ${who === 'a colleague' ? 'your colleague' : Who} have ${what}`,
       subject: `${Who} is waiting on you for ${what}`,
+    });
+  }
+
+  /*
+   * AN ITEM OF THEIRS WHOSE DAY HAS COME (the 19 December demo run, F2.5, F4.E3, F5.E4). The packaging machinery reply was due on Tuesday 5
+   * January, the lead's morning called it overdue, and its owner was asked "Did any request move today?": items were never on this list.
+   * Asked on the day it is due and each check-in day after, the same as a wait on them, until the record shows it done or a new day.
+   */
+  /*
+   * A REPLY ONLY ON WHAT WAS SENT (the 21 December demo run, F2.5). The two containers at Apapa Port were waiting on the exemption, with
+   * the last day of free storage as their day, and Tunde read "The reply on the two 40-foot containers ... was due today": nothing had been
+   * sent about them, so no reply was owed. A reply is owed on what the office sent, which the record holds as the day it went (Sent);
+   * anything else waiting is named as itself, with its day.
+   */
+  for (const i of r.items ?? []) {
+    if (!i.dueAt || !i.dueSaid || i.isDone) continue;
+    const due = keyIn(new Date(i.dueAt), 'UTC');
+    if (due > today) continue;
+    const waiting = i.stage === STAGE_WAITING && !!field(i.fields, 'Sent');
+    /*
+     * WHAT WAS DUE IS WHAT WAS ASKED, NOT THE THING IT WAS ASKED ON (the 21 December demo run, F5.E1). Ngozi read "the National Sugar
+     * Development Council (Amendment) Bill 2026 was due on Friday 8 January": the bill was not due, the memo and the attendance asked of the
+     * office on it were. An item's day is the day of what was asked on it (its What is asked), so that is what is said to be due.
+     */
+    /*
+     * THE DAY IS THE ITEM'S, WHAT WAS ASKED IS SAID AS IT WAS ASKED (the 21 December demo run, F4.E1). "What was asked ... was due today, which
+     * was to confirm who will attend and send any written memo by 8 January 2027, and attend the public hearing on 13 January 2027" put the
+     * hearing among what was due that day. What was asked keeps its own days, so it is said as a sentence of its own, never as what was due.
+     */
+    const asked = stop(field(i.fields, 'What is asked'));
+    const theAsk = !waiting && asked && asked.toLowerCase() !== stop(i.name).toLowerCase() ? asked : null;
+    const what = waiting ? `the reply on ${theItemAsSaid(i.name)}` : theAsk ? `something asked on ${theItemAsSaid(i.name)}` : theItemAsSaid(i.name);
+    out.push({
+      key: `item:${i.id}`, rank: 1, order: noon(due).getTime(),
+      /* What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM), so it is said as that sentence,
+         never joined into "What was asked is to ..." (recording 13, F5.E1: "What was asked is to the House of Representatives Committee ..."). */
+      says: `${what} ${i.dueSaid}.${theAsk ? ` ${theAsk.charAt(0).toUpperCase()}${theAsk.slice(1)}.` : ''}`,
+      asks: 'Is there any news?',
+      short: waiting ? `has ${what} come` : `where does ${theItemAsSaid(i.name)} stand`,
+      subject: `${what} ${i.dueSaid}`,
     });
   }
 
@@ -295,9 +360,9 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
   /* 2. A deal of theirs waiting on a price: a wait of theirs that names the price the deal carries. One line per deal. */
   const priced = new Set<string>();
   for (const w of [...r.waits].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())) {
-    if (!isOpen(w) || w.fromParticipantId !== mine || w.onParticipantId === mine) continue;
+    if (!w.open || w.fromParticipantId !== mine || w.onParticipantId === mine) continue;
     const what = String(w.what ?? '');
-    const amount = (what.match(/\d[\d,]*/) ?? [])[0]?.replace(/,/g, '') ?? null;
+    const amount = (what.match(new RegExp(String.raw`${A_NUMBER}`)) ?? [])[0]?.replace(/,/g, '') ?? null;
     if (!amount || !A_PRICE.test(what)) continue;
     const deal = theirs.find((d) => !won(d) && field(d.fields, 'Price each').replace(/,/g, '').includes(amount));
     if (!deal || priced.has(deal.id)) continue;
@@ -315,7 +380,7 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
 
   /* And a deal of theirs waiting on the customer's decision: a wait of theirs on the deal's contact, or on the customer, for a decision. */
   for (const w of [...r.waits].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())) {
-    if (!isOpen(w) || w.fromParticipantId !== mine || w.onParticipantId || !A_CUSTOMERS_DECISION.test(String(w.what ?? ''))) continue;
+    if (!w.open || w.fromParticipantId !== mine || w.onParticipantId || !A_CUSTOMERS_DECISION.test(String(w.what ?? ''))) continue;
     const on = String(w.onLabel ?? '').trim();
     const norm = (s: string) => s.toLowerCase().replace(/[.]/g, '').replace(/\s+/g, ' ').trim();
     const deal = on ? theirs.find((d) => !won(d) && !priced.has(d.id) && (norm(theContactOf(d.fields) ?? '') === norm(on) || norm(d.name) === norm(on))) : null;
@@ -339,7 +404,7 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
     const forWhat = `${amount ? ` ${amount}` : ''}${units ? ` for ${units} ${units === 1 ? 'unit' : 'units'}` : ''}`;
     /* A deposit or payment they wait on from the customer, with its day. */
     const contact = (theContactOf(d.fields) ?? '').toLowerCase();
-    const wait = r.waits.find((w) => isOpen(w) && w.fromParticipantId === mine && !w.onParticipantId && w.dueOn && PAY_WORDS.test(String(w.what ?? ''))
+    const wait = r.waits.find((w) => w.open && w.fromParticipantId === mine && !w.onParticipantId && w.dueOn && PAY_WORDS.test(String(w.what ?? ''))
       && [contact, d.name.toLowerCase()].filter(Boolean).includes(String(w.onLabel ?? '').trim().toLowerCase()));
     const waitDay = wait ? keyIn(new Date(wait.dueOn as any), 'UTC') : null;
     if (wait && waitDay && (waitDay === today || waitDay === plus(today, 1))) {
@@ -441,16 +506,26 @@ export async function aTeamMembersOpeningFor(
 ): Promise<ATeamMembersOpening | null> {
   const open = await whatIsOpenFor(prisma, opts);
   if (!open) return null;
-  const opening = theOpeningFrom(open.firstName, open.things, open.late, open.label);
-  if (!opening) return null;
   const prepared = await theDraftNothingHasChangedSince(prisma, opts).catch(() => null);
+  /*
+   * NOTHING ON THE SHORT LIST, AND STILL A REAL QUESTION (the 19 December demo recording, issue 3). With no wait, deal or bill of theirs on record the
+   * opening was the notice "your check-in is open, just reply when you are ready", so nobody was asked anything on a working morning. The
+   * first question the model prepared from the whole record (their own risks first, what moved since last time) is the opening then.
+   */
+  const opening = theOpeningFrom(open.firstName, open.things, open.late, open.label)
+    ?? (prepared ? { line: prepared.line, question: prepared.question, text: '', subject: `${open.firstName ? `${open.firstName}, your` : 'Your'} check-in for ${open.label} is open`, late: open.late, things: [], firstName: open.firstName } : null);
+  if (!opening) return null;
   const text = prepared ? theOpeningAsRead(prepared.line, prepared.question) : opening.text;
   /* In the house's own style, once, so the phone, the mailbox and the check-in read the same words. */
   return { ...opening, line: forHumans(opening.line) || opening.line, text: forHumans(text) || text };
 }
 
 /** What is open for one team member, from the record only: their first name, the things that matter to them today, and whether they were late. */
-export interface WhatIsOpen { organizationId: string; firstName: string | null; things: AThingThatMatters[]; late: boolean; label: string }
+export interface WhatIsOpen {
+  organizationId: string; firstName: string | null; things: AThingThatMatters[]; late: boolean; label: string; hadASessionBefore: boolean;
+  /** Each thing's facts as the account says them to this person now: what a prepared opening is compared against (nothingChangedSince). */
+  facts: string[];
+}
 
 /**
  * What the opening and the prepared opener's fact line are both written from (the-opening-prepared-in-advance), the things best first.
@@ -485,8 +560,10 @@ export async function whatIsOpenFor(
       return named ? firstOf(p) ?? 'a colleague' : 'a colleague';
     };
 
-    const checkIns: any[] = ((await Promise.resolve(prisma?.checkIn?.findMany?.({ where: { groundId: ground.id }, select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true } })).catch(() => [])) ?? []) as any[];
-    const waits: AWaitRead[] = ((await Promise.resolve(prisma?.groundDependency?.findMany?.({ where: { groundId: ground.id } })).catch(() => [])) ?? []) as any[];
+    const checkIns: any[] = ((await Promise.resolve(prisma?.checkIn?.findMany?.({ where: { groundId: ground.id }, select: { id: true, participantId: true, sessionNumber: true, status: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, completedAt: true, availableFrom: true, createdAt: true, closedReason: true } })).catch(() => [])) ?? []) as any[];
+    /* What is open for them, and their own items, from the check-in's account cut for them (one-source plan, step 4): an item said to be done
+       is never asked about as due, and a wait that ended is never asked about (the 21 December demo run, F2.5). */
+    const account = theAccountForThisReader(await theAccountOf(prisma, ground.id, now), { participantId: me.id, runsIt: false });
     const lines: any[] = (((await Promise.resolve(prisma?.recordEntry?.findMany?.({ where: { participant: { groundId: ground.id }, disputedAt: null }, select: { text: true, participantId: true, checkInId: true, createdAt: true } })).catch(() => [])) ?? []) as any[])
       .map((l) => ({ ...l, text: cleanText(String(l.text ?? '')) }));
     const turns: any[] = ((await Promise.resolve(prisma?.conversationTurn?.findMany?.({ where: { checkIn: { groundId: ground.id } }, select: { checkInId: true, role: true, content: true }, orderBy: { createdAt: 'asc' } })).catch(() => [])) ?? []) as any[];
@@ -498,7 +575,7 @@ export async function whatIsOpenFor(
     const saidAnything = !!previous && turns.some((t) => t.checkInId === previous.id && String(t.role ?? '').toUpperCase() === 'PERSON' && String(t.content ?? '').trim());
     const late = wasLateLastTime(previous, saidAnything, zone);
 
-    const open = waits.filter(isOpen);
+    const open: AWaitRead[] = account.waits.filter((w) => w.open) as any[];
     const done = checkIns.filter((c) => !c.completedAt || new Date(c.completedAt) <= now);
 
     let bills: ABillOnTheBoard[] | null = null;
@@ -524,11 +601,23 @@ export async function whatIsOpenFor(
       }
     }
     const carried = thePromisesCarriedOver(open as any, done, lines, turns, deals.map((d) => d.name)).filter((c) => c.participantId === me.id);
+    /* Their own items, read the way the board reads them, behind the same wall. */
+    const said = (part: AFactPart) => theFactSaid(part, account) ?? '';
+    /* Its due day said as the account says it, never in this file's own words (one-source plan, step 4). */
+    const items = account.items.filter((i) => i.ownerParticipantId === me.id)
+      .map((i) => ({ id: i.id, name: i.name, stage: i.stage, isDone: i.isDone, dueAt: i.due?.day ? `${i.due.day}T12:00:00Z` : null, dueSaid: theFactSaid({ fact: 'due', ref: i.id }, account), fields: (i.record?.fields ?? null) as Record<string, unknown> | null }));
     const things = theThingsThatMatter({
       participantId: me.id, firstName: firstOf(me), callThem, waits: open, carriedWaitIds: new Set(carried.map((c) => c.waitId)),
-      deals, silentSince, bills, billWord, now, zone,
+      deals, silentSince, bills, billWord, items, now, zone,
     });
-    return { organizationId: ground.organizationId, firstName: firstOf(me), things: inTheOrderTheyAreSaid(things), late, label: String(ground.label ?? 'your check-in') };
+    const ordered = inTheOrderTheyAreSaid(things);
+    const facts = ordered.map((t) => {
+      const [kind, id] = [t.key.slice(0, t.key.indexOf(':')), t.key.slice(t.key.indexOf(':') + 1)];
+      if (kind === 'wait') return said({ fact: 'wait', ref: id });
+      const item = account.items.find((i) => i.id === id);
+      return item ? [said({ fact: 'stands', ref: id }), said({ fact: 'due', ref: id }), said({ fact: 'files', ref: id }), ...item.waits.map((w) => said({ fact: 'wait', ref: w.id })), ...item.saidSince.map((l) => l.id)].join('|') : t.key;
+    });
+    return { organizationId: ground.organizationId, firstName: firstOf(me), things: ordered, late, label: String(ground.label ?? 'your check-in'), hadASessionBefore: !!previous, facts };
   } catch {
     /* Nothing that could not be read changes what anybody reads: today's opening goes. */
     return null;
@@ -546,8 +635,7 @@ export function theOneThingTodayBlock(opening: ATeamMembersOpening | null): stri
   return [
     "TODAY'S OPENING QUESTION (written from the record and already asked, word for word, as your first message in this check-in):",
     `"${opening.text}"`,
-    'What the record holds behind it:',
-    facts,
+    ...(facts ? ['What the record holds behind it:', facts] : []),
     opening.late
       ? 'They were late last time, so keep today short: settle these one or two things first, in plain words, and do not add others unless they bring them up.'
       : 'Follow their answer to it first: what happened, what is next, and the day it happens. Do not ask the same question again once they have answered it.',

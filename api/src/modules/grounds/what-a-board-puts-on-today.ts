@@ -1,5 +1,13 @@
 import type { Need } from './what-needs-you';
 import { theRecordABoardRowIsAbout } from './what-needs-you-said-once';
+import { aTargetNobodyHolds } from '../board/whose-number-is-whose-business';
+
+/**
+ * The records a decision row is about: the one the writer said it is about where it said one (a difference about a wait, fix plan 15, U7),
+ * otherwise the record its own ref names. A difference about a wait is that wait, so the one list says it once.
+ */
+const theRecordsADecisionIsAbout = (d: any): string[] =>
+  Array.isArray(d?.about) && d.about.length ? d.about.map(String) : theRecordABoardRowIsAbout(d?.ref);
 
 /**
  * WHAT THE BOARD ASKS OF THE LEAD, ON TODAY (screens request 122, part 1; Msingi round 7, R7-4).
@@ -9,8 +17,6 @@ import { theRecordABoardRowIsAbout } from './what-needs-you-said-once';
  * different records. Today now takes these items from the board's own `leadActions` and `decisions`, as the board
  * serves them to this reader. Only for a check-in this reader runs, because those are written to the one who runs
  * it ("You need to get back to Baraka Mwangi..."), and nobody else is given them.
- *
- * A line the report says does not need the lead (round 6, A8) is served on the board as `stillOpen`, not as a decision, so it is not one of these.
  *
  * TODAY'S LIST IS THE ONE OWNER OF WHAT NEEDS THE LEAD (R7-4). Baraka's Today listed 14 things while his stock board listed 12, not
  * the same 12, his spend board none and Team boards 7: the board page built its own list from these same rows by other rules. The
@@ -39,7 +45,9 @@ export function whatABoardPutsOnToday(board: any, check: { id: string; organizat
     if (!owner) return {};
     const who = people.find((p) => said(p?.name) === owner);
     if (who) return { from: who.id && who.id === board.myParticipantId ? 'You' : `This comes from ${owner}.` };
-    return { from: d?.source === 'blocker' ? 'This comes from a blocker that keeps coming back.' : 'Decision needed' };
+    if (d?.source !== 'blocker') return { from: 'Decision needed' };
+    /* "Keeps coming back" was said from a count of how often the wait was raised, which has no source (fix plan 15, U2b). */
+    return { from: 'This comes from a blocker.' };
   };
   /* Each thing once, however the board lists it (request 151, E6). */
   const seen = new Set<string>();
@@ -51,7 +59,7 @@ export function whatABoardPutsOnToday(board: any, check: { id: string; organizat
    */
   const nobodyOwns = () => {
     if (!said(board.targetsNobodyOwns)) return;
-    const unowned = (Array.isArray(board.objectives) ? board.objectives : []).filter((t: any) => t?.id && !t.ownerParticipantId && t.target != null);
+    const unowned = (Array.isArray(board.objectives) ? board.objectives : []).filter((t: any) => t?.id && aTargetNobodyHolds(t) && t.target != null);
     if (!unowned.length) return;
     const numbers = [...new Set(unowned.map((t: any) => Number(t.target).toLocaleString('en-GB')))] as string[];
     const listed = numbers.length > 1 ? `${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]}` : numbers[0];
@@ -83,6 +91,8 @@ export function whatABoardPutsOnToday(board: any, check: { id: string; organizat
       if (!title || !isNew(title)) return;
       const ref = said(part?.about?.[i]?.ref);
       const records = ref ? theRecordABoardRowIsAbout(ref) : [];
+      /* A line about a record the board's own row already says (Baraka's wait, said as "You need to get back to Baraka Mwangi") is that row again. */
+      if (records.length && records.every((r) => out.some((n) => n.about?.includes(r)))) return;
       out.push({ ...base, key: `board-morning-${check.id}-${ref ?? i}`, kind: 'look', title, detail: row ? said(row.detail) : null, about: records.length ? records : ref ? [ref] : [] });
     });
   };
@@ -128,7 +138,7 @@ export function whatABoardPutsOnToday(board: any, check: { id: string; organizat
       if (d?.source === 'blocker' || (d?.source === 'divergence' && openIssues)) continue;
       const title = said(d?.question);
       if (!title || !isNew(title)) continue;
-      out.push({ ...base, ...buttons(d?.action), ...from(d), key: `board-decision-${check.id}-${out.length}`, kind: 'decide', title, detail: said(d?.why), about: theRecordABoardRowIsAbout(d?.ref) });
+      out.push({ ...base, ...buttons(d?.action), ...from(d), key: `board-decision-${check.id}-${out.length}`, kind: 'decide', title, detail: said(d?.why), about: theRecordsADecisionIsAbout(d) });
     }
     for (const a of Array.isArray(board.leadActions) ? board.leadActions : []) {
       if (!String(a?.id ?? '').startsWith('own-')) continue;
@@ -150,7 +160,7 @@ export function whatABoardPutsOnToday(board: any, check: { id: string; organizat
     const title = said(d?.question);
     if (!title || !isNew(title)) continue;
     if (d?.source === 'blocker' && actedOn.has(/^wait-(.+)$/.exec(String(d?.ref ?? ''))?.[1])) continue;
-    out.push({ ...base, ...buttons(d?.action), ...from(d), key: `board-decision-${check.id}-${out.length}`, kind: 'decide', title, detail: said(d?.why), about: theRecordABoardRowIsAbout(d?.ref) });
+    out.push({ ...base, ...buttons(d?.action), ...from(d), key: `board-decision-${check.id}-${out.length}`, kind: 'decide', title, detail: said(d?.why), about: theRecordsADecisionIsAbout(d) });
   }
   for (const a of Array.isArray(board.leadActions) ? board.leadActions : []) {
     /* A wait a yes or a no answers is said as the decision the board draws it as (Hafsah, 17 October). */

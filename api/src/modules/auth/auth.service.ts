@@ -1,3 +1,4 @@
+import { whoAnInvitationIsFrom } from '../email/who-an-invitation-is-from';
 import { aPersonWhoWasRemoved, REMOVED_FROM_THE_CHECK_IN_AT_SIGN_IN, REMOVED_FROM_THE_CHECK_IN_BY_LINK } from '../participants/held-for-a-seat';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { theRoleThisPersonMayGive, theRolesTheyMayGive, howPeopleJoinHere, type AnInvitedRole } from '../users/the-role-an-invitation-gives';
@@ -6,8 +7,12 @@ import { TheWaysToStopMail } from '../engagement/the-ways-to-stop-mail';
 import { theDomainOf, mayBeJoinedBy } from '../../common/an-email-domain';
 import { aPathInThisApp, theInviteLinkCodeIn } from '../../common/a-path-in-this-app';
 import { whatTheirWorkspaceIsCalled } from './a-roster-row-is-not-a-life-sentence';
-import { needsApproval, isAnAdminOf, whoToAsk, howTheyStandIn } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
-import { tellTheAdminsSomebodyIsWaiting } from '../participants/somebody-is-waiting-at-the-door';
+import { isAnAdminOf, whoToAsk, howTheyStandIn } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
+import { theirPlaceHereOnceAdded } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
+import { anInvitationThatStands } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
+
+/** What somebody inviting a person from People reads when the plan has no seat for them: nothing was made. */
+const noSeatFor = (organisation: string) => `${organisation} has no room for another person on its plan right now, so nobody was invited. Make room first, then invite them again.`;
 import { hashed } from './a-token-is-stored-as-its-hash';
 import { sessionClaims, ASessionHolder, SignedInVia } from './a-session-token';
 import {
@@ -43,8 +48,9 @@ import {
   MemberSigninDto,
 } from './dto';
 import { TokenType } from '@prisma/client';
-import { mayOpen, HOW_A_NEW_ORG_WORKS } from '../grounds/who-may-open-a-check-in';
+import { mayOpen, howThisOrgWorks } from '../grounds/who-may-open-a-check-in';
 import { theFirstAdminHoldsIt } from '../users/the-person-who-set-this-up';
+import { aUniqueSlug } from './a-workspace-for-somebody-new';
 import { whatToSayAboutADeadLink, expiresAtFor, howLongInWords } from './how-long-a-link-lasts';
 import { isTheirEmail, IS_THEIR_EMAIL } from './the-password-rules';
 import { THE_SAME_ANSWER_EITHER_WAY, type WhyTheyCouldNotSignIn } from './one-answer-at-the-door';
@@ -79,7 +85,6 @@ type UserWithOrg = {
     guestsMayJoin?: boolean;
     whoMayAddPeople?: string;
   };
-  awaitingOrgApproval?: boolean;
 };
 
 import { whereTheyBelong, ROLE_FOR_SOMEBODY_EXPECTED } from './they-are-already-on-somebodys-roster';
@@ -141,7 +146,7 @@ function goOnTo<T extends object>(res: T, kept: string | null | undefined): T & 
  * The sign-up answer names the address only because it is the person's own: they typed it a moment ago.
  */
 /** Said to somebody who set a password and never opened the link. */
-export const YOUR_SIGN_UP_IS_NOT_FINISHED = 'You have not finished signing up yet. We have emailed you the link again. Open it, say where you work, and then sign in with your password.';
+export const YOUR_SIGN_UP_IS_NOT_FINISHED = 'You have not finished signing up yet. I have emailed you the link again. Open it, say where you work, and then sign in with your password.';
 
 export const theConfirmationLinkWasSent = (email: string): string =>
   `Check your email. I sent a link to ${email} to confirm it is yours. Open it on any device.`;
@@ -162,28 +167,19 @@ export class AuthService {
     private events: EventEmitter2,
   ) {}
 
-  /** Billing hears what somebody said about their team's size, for the free trial (U.19). Best-effort. */
-  private sizeSaid(organizationId: string, teamSize: { said: 'fewer' | 'more'; line: number }) {
-    try {
-      this.events.emit(GroundworkEvents.ORG_SIZE_SAID, { organizationId, said: teamSize.said, line: teamSize.line } satisfies OrgSizeSaidEvent);
-    } catch (err: any) {
-      this.logger.warn(`org.sizeSaid did not emit for ${organizationId}: ${err?.message}`);
-    }
-  }
-
   /**
    * A TEAM NAMED ON THE SIGN-UP FORM HAS ITS TRIAL BEFORE THE LINK ANSWERS (release check, 8 October 2026). The month was
    * given by a listener of the sign-up event, which is sent from inside the transaction that makes the organisation, so
    * it landed a moment after this answer. The page then saved the check-in it was holding at once, and that save was
    * refused with "Your organisation has no plan yet" (seen on the test bed: the refusal at 15:48:29.136, the month
-   * written at 15:48:29.21). This waits for the same rule, after the organisation exists: the form promises the month to
-   * teams of fewer than 20, and billing still checks that against who is really there. Never throws.
+   * written at 15:48:29.21). This waits for the same rule, after the organisation exists: every team gets the month, whatever
+   * its size. Never throws.
    */
   private async theTrialIsGivenBeforeTheyGoOn(organizationId: string): Promise<void> {
     try {
       const events: any = this.events;
       if (typeof events?.emitAsync !== 'function') return;
-      await events.emitAsync(GroundworkEvents.ORG_SIZE_SAID, { organizationId, said: 'fewer', line: 20 } satisfies OrgSizeSaidEvent);
+      await events.emitAsync(GroundworkEvents.ORG_SIZE_SAID, { organizationId } satisfies OrgSizeSaidEvent);
     } catch (err: any) {
       this.logger.warn(`The trial for ${organizationId} was not in place before the link answered: ${err?.message}`);
     }
@@ -379,7 +375,7 @@ export class AuthService {
     const isPasswordValid = await bcrypt.compare(dto.password, user.passwordHash);
     if (!isPasswordValid) refuse('the password was wrong');
 
-    return await this.buildAuthResponse(user as unknown as UserWithOrg);
+    return await this.signedInWhereTheyBelong(user as unknown as UserWithOrg);
   }
 
   async verifyEmail(dto: VerifyEmailDto): Promise<AuthResponseDto> {
@@ -438,7 +434,7 @@ export class AuthService {
       const already = await this.prisma.user.findUnique({ where: { email: pending.email }, include: { organization: true } });
       if (already) {
         await this.prisma.pendingSignup.delete({ where: { id: pending.id } }).catch(() => undefined);
-        return goOnTo(await this.buildAuthResponse(already as unknown as UserWithOrg, 'link'), pending.next);
+        return goOnTo(await this.signedInWhereTheyBelong(already as unknown as UserWithOrg, 'link'), pending.next);
       }
 
       /*
@@ -452,69 +448,32 @@ export class AuthService {
        * when somebody who is not an admin invited them, with their place on the check-in joined to them.
        */
       const invitedTo = await this.prisma.groundParticipant.findFirst({
-        where: { email: pending.email, userId: null },
+        where: anInvitationThatStands(pending.email),
         orderBy: { createdAt: 'asc' },
         select: { groundId: true, addedByUserId: true, ground: { select: { organizationId: true, initiatorId: true } } },
       });
       if (invitedTo?.ground) {
         const orgId = invitedTo.ground.organizationId;
-        /* As they stand in the check-in's organisation, not in whichever one they have open now (15 October). */
-        const inviter = await howTheyStandIn(this.prisma, whoToAsk(invitedTo.addedByUserId, invitedTo.ground.initiatorId), orgId);
-        const wait = needsApproval({
-          groundOrganizationId: orgId,
-          theirHomeOrganizationId: null,
-          alreadyAMemberHere: false,
-          addedByAnAdminOfThisOrg: isAnAdminOf(orgId, inviter as any),
-        });
-        const invited = await this.prisma.$transaction(async (tx) => {
-          const u = await tx.user.create({
-            data: {
-              organizationId: orgId,
-              email: pending.email,
-              firstName: pending.firstName,
-              lastName: pending.lastName ?? '',
-              passwordHash,
-              googleId: pending.googleId ?? undefined,
-              role: 'MEMBER',
-              isEmailVerified: true,
-              /* Holds no seat and cannot check in until somebody says yes, as on accepting. */
-              awaitingOrgApproval: wait,
-            },
-            include: { organization: true },
-          });
-          if (wait) {
-            await tx.membershipRequest.upsert({
-              where: { organizationId_userId: { organizationId: orgId, userId: u.id } },
-              create: { organizationId: orgId, userId: u.id, email: pending.email, requestedByUserId: invitedTo.ground!.initiatorId, groundId: invitedTo.groundId, viaInvitation: true },
-              update: {},
-            });
-          }
+        const { user: invited } = await this.placeSomebodyInvited(invitedTo, {
+          email: pending.email, firstName: pending.firstName, lastName: pending.lastName ?? '', passwordHash, googleId: pending.googleId ?? undefined,
+        }, async (tx, u) => {
           if (pending.draftToken) {
             await tx.entryDraft.create({
               data: { userId: u.id, draftToken: pending.draftToken, payload: (pending.payload ?? {}) as any, history: (pending.history ?? []) as any },
             });
           }
-          await tx.groundParticipant.updateMany({
-            where: { email: pending.email, userId: null, awaitingSeat: false, ground: { status: { not: 'AWAITING_APPROVAL' } } },
-            data: { userId: u.id },
-          });
           await tx.pendingSignup.delete({ where: { id: pending.id } });
-          return u;
         });
-        if (wait) {
-          tellTheAdminsSomebodyIsWaiting({ prisma: this.prisma, email: this.emailService, logger: this.logger }, orgId, invitedTo.groundId, invitedTo.ground.initiatorId, pending.email)
-            .catch((err: any) => this.logger.warn(`Could not tell the admins about ${pending.email}: ${err?.message}`));
-        }
         this.logger.log(`${pending.email} confirmed an address that was invited to a check-in, and joined the organisation that invited them`);
         /*
-         * Waiting: the app takes them to "Almost in". Not waiting: STRAIGHT INTO THEIR CHECK-IN, as opening
-         * the invitation does (InvitePage after accept). '/today' was a "home", and the link's page
+         * STRAIGHT INTO THEIR CHECK-IN, as opening the invitation does (InvitePage after accept), waiting for an
+         * admin's yes or not: they do their own check-in meanwhile (third review, item 6). '/today' was a "home", and the link's page
          * answers a home by posting /entry/commit for somebody who had nothing to save; a real
          * destination goes there without a commit, so no 400 and nothing made. A draft they wrote in
          * the entry chat still goes home, so the page saves it.
          */
-        let onward = wait ? '/join/waiting' : '/today';
-        if (!wait && !pending.draftToken) {
+        let onward = '/today';
+        if (!pending.draftToken) {
           const open = await Promise.resolve(this.prisma.checkIn?.findFirst?.({
             where: { participant: { userId: invited.id, groundId: invitedTo.groundId }, status: { not: 'COMPLETED' as any } },
             orderBy: { sessionNumber: 'asc' },
@@ -551,19 +510,14 @@ export class AuthService {
       );
 
       if (belongs.join) {
+        const seatsIncluded = await this.billing.theSeatsThePlanIncludes(belongs.organizationId);
         const joined = await this.prisma.$transaction(async (tx) => {
-          const u = await tx.user.create({
-            data: {
-              organizationId: belongs.organizationId,
-              email: pending.email,
-              firstName: pending.firstName,
-              lastName: pending.lastName ?? '',
-              passwordHash,
-              googleId: pending.googleId ?? undefined,
-              /* Never an admin. Being listed is not authority over the company. */
-              role: ROLE_FOR_SOMEBODY_EXPECTED as any,
-              isEmailVerified: true,
-            },
+          /* Placed by the one owner of a person's place (third review, item 3): being on the roster is the organisation's yes, as the role
+             somebody expected takes, never an admin (being listed is not authority over the company). Held when the plan has no seat. */
+          await theirPlaceHereOnceAdded(tx as any, belongs.organizationId, pending.email, { name: [pending.firstName, pending.lastName].filter(Boolean).join(' '), byAnAdmin: true, addedBy: null, groundId: null, seatsIncluded, role: ROLE_FOR_SOMEBODY_EXPECTED });
+          const u = await tx.user.update({
+            where: { email: pending.email },
+            data: { firstName: pending.firstName, lastName: pending.lastName ?? '', passwordHash, googleId: pending.googleId ?? undefined, isEmailVerified: true },
             include: { organization: true },
           });
           /* The roster row and the account meet, so the panel and every check-in
@@ -573,7 +527,7 @@ export class AuthService {
           /* A sign-in made with no number takes the roster's (decision 106 item 3). */
           await aSignInWithNoNumberTakesTheRosters(tx, u.id, listed?.phone);
           await tx.groundParticipant.updateMany({
-            where: { email: pending.email, userId: null, awaitingSeat: false, ground: { status: { not: 'AWAITING_APPROVAL' } } },
+            where: { ...anInvitationThatStands(pending.email), awaitingSeat: false },
             data: { userId: u.id },
           });
           await tx.pendingSignup.delete({ where: { id: pending.id } });
@@ -609,40 +563,29 @@ export class AuthService {
         }
         let problem: string | null = where.linkProblem;
         if (chosen) {
-          const room = await this.billing.canInviteMember(chosen.id);
-          if (room.allowed) {
-            const joined = await this.prisma.$transaction(async (tx) => {
-              const u = await tx.user.create({
-                data: {
-                  organizationId: chosen.id,
-                  email: pending.email,
-                  firstName: pending.firstName,
-                  lastName: pending.lastName ?? '',
-                  passwordHash,
-              googleId: pending.googleId ?? undefined,
-                  /* "Takes part". Never an admin: joining is not authority over the company. */
-                  role: ROLE_FOR_SOMEBODY_EXPECTED as any,
-                  isEmailVerified: true,
-                  /*
-                   * THE ONE MEMBERSHIP, NESTED HERE (U.3 re-review). The database client's hook
-                   * (prisma.service.ts, theMembershipFollowsTheUser) adds a membership to every user
-                   * created with an organisation, unless the create brings its own. A second, separate
-                   * create collided with it on every join against the real database. So the membership
-                   * comes with the user, carrying how they joined, and the hook leaves it alone.
-                   */
-                  memberships: { create: { organizationId: chosen.id, role: ROLE_FOR_SOMEBODY_EXPECTED as any, joinedHow: chosen.how } },
-                },
-                include: { organization: true },
-              });
-              if (pending.draftToken) {
-                await tx.entryDraft.create({
-                  data: { userId: u.id, draftToken: pending.draftToken, payload: (pending.payload ?? {}) as any, history: (pending.history ?? []) as any },
-                });
-              }
-              await tx.groundParticipant.updateMany({ where: { email: pending.email, userId: null, awaitingSeat: false, ground: { status: { not: 'AWAITING_APPROVAL' } } }, data: { userId: u.id } });
-              await tx.pendingSignup.delete({ where: { id: pending.id } });
-              return u;
+          /* Placed by the one owner of a person's place (third review, item 3): the link or the domain is the organisation's yes, as "Takes
+             part", counted under the lock. With no seat for them nothing is made, and they are told. */
+          const seatsIncluded = await this.billing.theSeatsThePlanIncludes(chosen.id);
+          const noRoom = new Error('no room');
+          const joined = await this.prisma.$transaction(async (tx) => {
+            const placed = await theirPlaceHereOnceAdded(tx as any, chosen.id, pending.email, { name: [pending.firstName, pending.lastName].filter(Boolean).join(' '), byAnAdmin: true, addedBy: null, groundId: null, seatsIncluded, role: ROLE_FOR_SOMEBODY_EXPECTED, joinedHow: chosen.how });
+            /* Thrown so the step is undone: nothing is made for somebody there is no seat for. */
+            if (placed === 'held for a seat') throw noRoom;
+            const u = await tx.user.update({
+              where: { email: pending.email },
+              data: { firstName: pending.firstName, lastName: pending.lastName ?? '', passwordHash, googleId: pending.googleId ?? undefined, isEmailVerified: true },
+              include: { organization: true },
             });
+            if (pending.draftToken) {
+              await tx.entryDraft.create({
+                data: { userId: u.id, draftToken: pending.draftToken, payload: (pending.payload ?? {}) as any, history: (pending.history ?? []) as any },
+              });
+            }
+            await tx.groundParticipant.updateMany({ where: { ...anInvitationThatStands(pending.email), awaitingSeat: false }, data: { userId: u.id } });
+            await tx.pendingSignup.delete({ where: { id: pending.id } });
+            return u;
+          }).catch((err: any) => { if (err === noRoom) return null; throw err; });
+          if (joined) {
             this.logger.log(`${pending.email} joined ${chosen.name} ${chosen.how === 'link' ? 'by its invite link' : 'by email domain'} on confirming`);
             /* Joined, so not back to the invite link's "Join" button: on to Today. */
             return { ...(await this.buildAuthResponse(joined as unknown as UserWithOrg, 'link')), justCreated: true, next: '/today' };
@@ -671,13 +614,17 @@ export class AuthService {
        * to join, so a name they only left as suggested is not used: they get "<first name>'s
        * workspace", which they can rename. A plain sign-up keeps the suggestion, as Hafsah decided.
        */
-      const onlySuggested = !!dto.createMyOwn && (pending.payload as any)?.orgNameSuggested === true;
-      const orgName = (onlySuggested ? '' : pending.orgName?.trim()) || `${pending.firstName}'s workspace`;
+      const suggested = (pending.payload as any)?.orgNameSuggested === true;
+      const onlySuggested = !!dto.createMyOwn && suggested;
+      const typed = onlySuggested ? '' : (pending.orgName?.trim() ?? '');
+      const orgName = typed || `${pending.firstName}'s workspace`;
+      /* Made up when nobody typed a name, or when the one kept is the suggestion from the address, left as it was (D-008). */
+      const nameMadeUp = !typed || suggested;
       const slug = await this.generateUniqueSlug(orgName);
 
       const created = await this.prisma.$transaction(async (tx) => {
         /* The contact email is the admin's until they say otherwise - see the note on register. */
-        const org = await tx.organization.create({ data: { name: orgName, slug, email: pending.email } });
+        const org = await tx.organization.create({ data: { name: orgName, slug, email: pending.email, nameMadeUp } });
         /* A sign-up link that makes an organisation never asks the team's size, named or not (decision 121, item 3), so billing applies the trial rule itself. */
         this.signedUp(org, pending.email, true);
         const u = await tx.user.create({
@@ -709,7 +656,7 @@ export class AuthService {
         }
         // Connect any check-ins made under this address before the account existed.
         await tx.groundParticipant.updateMany({
-          where: { email: pending.email, userId: null, awaitingSeat: false, ground: { status: { not: 'AWAITING_APPROVAL' } } },
+          where: { ...anInvitationThatStands(pending.email), awaitingSeat: false },
           data: { userId: u.id },
         });
         await tx.pendingSignup.delete({ where: { id: pending.id } });
@@ -732,13 +679,17 @@ export class AuthService {
       // Link any groundParticipant records whose email matches but have no userId yet.
       // This connects participants who checked in before creating their account.
       await tx.groundParticipant.updateMany({
-        where: { email: tokenRecord.user.email.toLowerCase(), userId: null, awaitingSeat: false, ground: { status: { not: 'AWAITING_APPROVAL' } } },
+        where: { ...anInvitationThatStands(tokenRecord.user.email.toLowerCase()), awaitingSeat: false },
         data: { userId: tokenRecord.userId },
       });
       return { user: tokenRecord.user };
     });
+    /* An admin who signed up by chat: the invitations that waited for this go now (grounds/invitations-wait-for-their-address.ts). */
+    if (!tokenRecord.user.isEmailVerified) {
+      try { this.events.emit(GroundworkEvents.ADDRESS_CONFIRMED, { userId: tokenRecord.userId }); } catch { /* The address is confirmed either way. */ }
+    }
 
-    return goOnTo(await this.buildAuthResponse(user as unknown as UserWithOrg, 'link'), tokenRecord.next);
+    return goOnTo(await this.signedInWhereTheyBelong(user as unknown as UserWithOrg, 'link'), tokenRecord.next);
   }
 
   async setPassword(dto: SetPasswordDto): Promise<AuthResponseDto> {
@@ -752,7 +703,7 @@ export class AuthService {
       // Link any groundParticipant records whose email matches - same as verifyEmail.
       // Covers participants who were invited before creating their account.
       await tx.groundParticipant.updateMany({
-        where: { email: tokenRecord.user.email.toLowerCase(), userId: null, awaitingSeat: false, ground: { status: { not: 'AWAITING_APPROVAL' } } },
+        where: { ...anInvitationThatStands(tokenRecord.user.email.toLowerCase()), awaitingSeat: false },
         data: { userId: tokenRecord.userId },
       });
       return tokenRecord.user;
@@ -1017,9 +968,12 @@ export class AuthService {
      * and the name typed beside the address. Both optional: every other caller invites a member, and
      * a missing name is still made from the address.
      */
-    how: { role?: AnInvitedRole; name?: string | null } = {},
+    how: { role?: AnInvitedRole; name?: string | null; by?: string | null; welcomedByTheirCheckIns?: boolean } = {},
   ): Promise<{ message: string }> {
     const lower = inviteeEmail.toLowerCase();
+    /* Who invited them, by first name, the assistant a reply reaches, and what they hold here: the invitation is signed by the person, never only
+       by the organisation (the 19 December demo run, F1.6), and says what they will be asked about (the 20 December demo run, F5.D3). */
+    const by = (toUserId: string) => whoAnInvitationIsFrom(this.prisma, inviterOrganizationId, how.by, toUserId);
     const role = how.role ?? 'MEMBER';
     /*
      * THE ORGANISATION'S OWN NAME, FROM THE RECORD. The caller passed `user.organizationName`, which the signed-in
@@ -1040,16 +994,12 @@ export class AuthService {
       // moves that user into inviterOrganizationId). Only check when we
       // actually have an inviter org - the standalone-workspace fallback
       // below has no org, and no plan cap can apply to an org that doesn't exist yet.
-      if (inviterOrganizationId) {
-        const canInvite = await this.billing.canInviteMember(inviterOrganizationId);
-        if (!canInvite.allowed) throw new BadRequestException(canInvite.reason);
-      }
-
       const localPart = lower.split('@')[0].replace(/[._\-+]/g, ' ').trim();
       const typed = (how.name ?? '').replace(/\s+/g, ' ').trim();
       const firstName = (typed ? typed.split(' ')[0] : (localPart.charAt(0).toUpperCase() + localPart.slice(1).split(' ')[0])).slice(0, 40) || 'there';
       const lastName = typed ? typed.split(' ').slice(1).join(' ').slice(0, 100) : '';
 
+      const seatsIncluded = inviterOrganizationId ? await this.billing.theSeatsThePlanIncludes(inviterOrganizationId) : null;
       const result = await this.prisma.$transaction(async (tx) => {
         let organizationId = inviterOrganizationId;
         if (!organizationId) {
@@ -1057,14 +1007,23 @@ export class AuthService {
           const domainBase = lower.split('@')[1]?.split('.')[0] ?? 'workspace';
           const slug = await this.generateUniqueSlug(domainBase);
           /* Their own workspace, so their own address. See the note on register. */
-          const org = await tx.organization.create({ data: { name: `${firstName}'s workspace`, slug, email: lower } });
+          const org = await tx.organization.create({ data: { name: `${firstName}'s workspace`, slug, email: lower, nameMadeUp: true } });
           this.signedUp(org, lower);
           organizationId = org.id;
         }
-        const u = await tx.user.create({
-          /* The role the admin chose here (U.4); the membership row the middleware makes copies it. */
-          data: { organizationId, email: lower, firstName, lastName, role: inviterOrganizationId ? role : 'MEMBER', isEmailVerified: false },
-        });
+        /*
+         * Into an organisation that exists: placed by the one owner of a person's place (third review, item 3), as the role the admin chose
+         * (U.4). An invitation from People is the organisation's yes, so they hold a seat, counted under the lock; with no seat for them
+         * nothing is made and the inviter is told. Only a workspace made for them a line above makes its own sign-in.
+         */
+        let u: { id: string };
+        if (inviterOrganizationId) {
+          const placed = await theirPlaceHereOnceAdded(tx as any, organizationId, lower, { name: [firstName, lastName].filter(Boolean).join(' '), byAnAdmin: true, addedBy: null, groundId: null, seatsIncluded, role });
+          if (placed === 'held for a seat') throw new BadRequestException(noSeatFor(inviterOrgName));
+          u = (await tx.user.findUnique({ where: { email: lower }, select: { id: true } }))!;
+        } else {
+          u = await tx.user.create({ data: { organizationId, email: lower, firstName, lastName, role: 'MEMBER', isEmailVerified: false } });
+        }
         /*
          * ONLY WHERE WE JUST MADE THE WORKSPACE FOR THEM. This branch also runs for somebody being
          * invited INTO an existing organisation, and claiming that one for the invitee would hand a
@@ -1077,10 +1036,11 @@ export class AuthService {
         await tx.emailVerificationToken.create({
           data: { userId: u.id, token: hashed(token), type: TokenType.PASSWORD_SETUP, expiresAt: expiresAtFor('set a password from a team invitation') },
         });
-        return { firstName, token };
+        return { firstName, token, userId: u.id };
       });
 
-      await this.emailService.sendUserInvite(lower, result.firstName, result.token, inviterOrgName);
+      /* Put on check-ins as they are invited: each check-in's own invitation is their one welcome, and its link signs them in. */
+      if (!how.welcomedByTheirCheckIns) await this.emailService.sendUserInvite(lower, result.firstName, result.token, inviterOrgName, await by(result.userId));
     } else {
       /*
        * THEY ALREADY HAVE AN ACCOUNT, AND THE INVITE USED TO DO NOTHING.
@@ -1104,12 +1064,12 @@ export class AuthService {
           select: { id: true },
         });
         if (!already) {
-          /* A person joining costs a seat here exactly as a new account does. */
-          const canInvite = await this.billing.canInviteMember(inviterOrganizationId);
-          if (!canInvite.allowed) throw new BadRequestException(canInvite.reason);
-          /* The role this organisation's admin chose for them here (U.4), never their role at home. */
-          await this.prisma.organizationMembership.create({
-            data: { userId: user.id, organizationId: inviterOrganizationId, role },
+          /* A person joining costs a seat here exactly as a new account does, asked by the one owner under the lock; the role this
+             organisation's admin chose for them here (U.4), never their role at home. */
+          const seatsIncluded = await this.billing.theSeatsThePlanIncludes(inviterOrganizationId);
+          await this.prisma.$transaction(async (tx) => {
+            const placed = await theirPlaceHereOnceAdded(tx as any, inviterOrganizationId, lower, { byAnAdmin: true, addedBy: null, groundId: null, seatsIncluded, role });
+            if (placed === 'held for a seat') throw new BadRequestException(noSeatFor(inviterOrgName));
           });
           this.logger?.log?.(`Existing account ${lower} added to org ${inviterOrganizationId} as a member.`);
           addedNow = true;
@@ -1126,8 +1086,8 @@ export class AuthService {
         data: { userId: user.id, token: hashed(token), type: TokenType.EMAIL_VERIFICATION, expiresAt: expiresAtFor('sign in from a team invitation') },
       });
       /* Added to a new organisation just now: told so, by name, in a plain email (Hafsah, 12 October). */
-      if (addedNow) await this.emailService.sendAddedToAnotherOrganisation(lower, user.firstName, token, inviterOrgName);
-      else await this.emailService.sendMagicLinkEmail(lower, user.firstName, token);
+      if (addedNow && !how.welcomedByTheirCheckIns) await this.emailService.sendAddedToAnotherOrganisation(lower, user.firstName, token, inviterOrgName, await by(user.id));
+      else if (!how.welcomedByTheirCheckIns) await this.emailService.sendMagicLinkEmail(lower, user.firstName, token);
     }
 
     return { message: 'Invite sent.' };
@@ -1137,7 +1097,25 @@ export class AuthService {
     const message = 'I have sent a sign-in link to that address, if I know it. Check your email.';
     const email = dto.email.toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user || user.deletedAt || !user.isActive) return { message, email };
+    if (!user) {
+      /*
+       * SOMEBODY THEIR ORGANISATION ALREADY LISTED, WHO HAS NEVER SIGNED IN (D-102). A person pushed by SCIM has no sign-in yet, so this sent
+       * nothing and a developer had no way to get them signed in. The link is the sign-up link, which signs them in to the organisation that
+       * listed them when they open it (verifyEmail, whereTheyBelong). Nothing is made before they open it, and the answer is the same as for
+       * any address.
+       */
+      const listedAs = await this.prisma.person.findMany({
+        where: { email: { equals: email, mode: 'insensitive' } },
+        select: { id: true, organizationId: true, email: true, active: true, linkedUserId: true, displayName: true },
+      });
+      const belongs = whereTheyBelong(listedAs.map((r) => ({ personId: r.id, organizationId: r.organizationId, email: r.email, active: r.active, linkedUserId: r.linkedUserId })));
+      if (belongs.join) {
+        const [firstName, ...rest] = (listedAs.find((r) => r.id === belongs.personId)?.displayName ?? '').trim().split(' ');
+        await this.registerMagicLink({ email, firstName: firstName || undefined, lastName: rest.join(' ') || undefined } as MagicLinkRegisterDto);
+      }
+      return { message, email };
+    }
+    if (user.deletedAt || !user.isActive) return { message, email };
 
     const recentToken = await this.prisma.emailVerificationToken.findFirst({
       where: { userId: user.id, type: TokenType.EMAIL_VERIFICATION, usedAt: null, createdAt: { gte: new Date(Date.now() - 2 * 60 * 1000) } },
@@ -1214,6 +1192,36 @@ export class AuthService {
   }
 
   /**
+   * SOMEBODY INVITED TO A CHECK-IN SIGNS UP, BY EMAIL OR BY GOOGLE (third review, item 1). Their place in the inviting organisation is
+   * decided by the one owner every way in reads (theirPlaceHereOnceAdded): a guest inside the free allowance comes in, somebody an admin
+   * added holds a seat if the plan has one, anybody else waits for an admin's yes. Then their sign-in is confirmed and their rows on
+   * check-ins that stand are joined to it. Only an invitation that stands brings them here (anInvitationThatStands).
+   */
+  private async placeSomebodyInvited(
+    invitedTo: { groundId: string; addedByUserId: string | null; ground: { organizationId: string; initiatorId: string } | null },
+    who: { email: string; firstName: string; lastName: string; passwordHash?: string | null; googleId?: string },
+    alsoInTheSameStep?: (tx: any, u: { id: string }) => Promise<void>,
+  ): Promise<{ user: any }> {
+    const orgId = invitedTo.ground!.organizationId;
+    const addedBy = whoToAsk(invitedTo.addedByUserId, invitedTo.ground!.initiatorId);
+    /* As they stand in the check-in's organisation, not in whichever one they have open now (15 October). */
+    const byAnAdmin = isAnAdminOf(orgId, (await howTheyStandIn(this.prisma, addedBy, orgId)) as any);
+    const seatsIncluded = byAnAdmin ? await this.billing.theSeatsThePlanIncludes(orgId) : undefined;
+    const user = await this.prisma.$transaction(async (tx) => {
+      await theirPlaceHereOnceAdded(tx as any, orgId, who.email, { name: [who.firstName, who.lastName].filter(Boolean).join(' ') || null, byAnAdmin, addedBy, groundId: invitedTo.groundId, seatsIncluded });
+      const u = await tx.user.update({
+        where: { email: who.email },
+        data: { firstName: who.firstName, lastName: who.lastName ?? '', ...(who.passwordHash !== undefined ? { passwordHash: who.passwordHash } : {}), googleId: who.googleId ?? undefined, isEmailVerified: true },
+        include: { organization: true },
+      });
+      await tx.groundParticipant.updateMany({ where: { ...anInvitationThatStands(who.email), awaitingSeat: false }, data: { userId: u.id } });
+      if (alsoInTheSameStep) await alsoInTheSameStep(tx, u);
+      return u;
+    });
+    return { user };
+  }
+
+  /**
    * Sign in with Google, and only invent an organisation when there is genuinely
    * nobody expecting this person.
    *
@@ -1271,25 +1279,16 @@ export class AuthService {
          * own with the ground they were invited to sitting somewhere else.
          */
         const invited = await this.prisma.groundParticipant.findFirst({
-          where: { email, userId: null },
-          select: { ground: { select: { organizationId: true } } },
+          where: anInvitationThatStands(email),
+          select: { groundId: true, addedByUserId: true, ground: { select: { organizationId: true, initiatorId: true } } },
           orderBy: { createdAt: 'asc' },
         });
-        if (invited?.ground?.organizationId) {
-          user = await this.prisma.user.create({
-            data: {
-              organizationId: invited.ground.organizationId,
-              email,
-              googleId: googleUser.googleId,
-              firstName: googleUser.firstName,
-              lastName: googleUser.lastName,
-              role: 'MEMBER',
-              isEmailVerified: true,
-            },
-            include: { organization: true },
-          });
-          if (!user.isActive) throw new UnauthorizedException(YOU_CAN_NO_LONGER_SIGN_IN_HERE);
-          return { token: this.generateToken(user, 'google'), isNewUser, needsOrgName: false };
+        if (invited?.ground) {
+          /* Placed exactly as confirming a sign-up by email places them (third review, item 1): one owner, never a MEMBER made here. */
+          const placed = await this.placeSomebodyInvited(invited, { email, firstName: googleUser.firstName, lastName: googleUser.lastName, googleId: googleUser.googleId });
+          user = placed.user as any;
+          if (!user!.isActive) throw new UnauthorizedException(YOU_CAN_NO_LONGER_SIGN_IN_HERE);
+          return { token: this.generateToken(user!, 'google'), isNewUser, needsOrgName: false };
         }
 
         /*
@@ -1332,7 +1331,7 @@ export class AuthService {
 
         user = await this.prisma.$transaction(async (tx) => {
           /* The contact email is the admin's until they say otherwise - see the note on register. */
-          const organization = await tx.organization.create({ data: { name: orgName, slug, email } });
+          const organization = await tx.organization.create({ data: { name: orgName, slug, email, nameMadeUp: true } });
           this.signedUp(organization, email, true);
           const created = await tx.user.create({
             data: {
@@ -1409,7 +1408,7 @@ export class AuthService {
     /* One builder. A field added to it cannot fail to reach this route now. */
     const belongsElsewhere = await this.belongsElsewhere(user.id, user.organizationId);
     return {
-      ...this.theUserShape(user as unknown as UserWithOrg, belongsElsewhere), orgCode: user.organization.slug, emailNotifications: user.emailNotifications,
+      ...(await this.theUserShape(user as unknown as UserWithOrg, belongsElsewhere)), orgCode: user.organization.slug, emailNotifications: user.emailNotifications,
       /* THE ORGANISATION'S OWN DAY, FOR THE SCREENS (B-094; browser test, 20 October 2026): the zone every sentence the engine writes
          counts its days in, so a date the screen formats itself says the same day ("Session 3 opens on Monday 26 October", not Sunday
          25 in a reader's browser an hour or two behind). */
@@ -1417,9 +1416,6 @@ export class AuthService {
       /* THE SERVER'S OWN NOW (Msingi round 6, R6-9): the setup card counted the first check-in's day from the browser's clock, so it said
          "Friday 11 December" for a check-in the server opens on 6 November. The screen counts from this, as the server does. */
       serverNow: theQuietHoursNow().toISOString(),
-      /* Their own WhatsApp number, on their own read only (reviewer, 14 October): Settings read "WhatsApp Not set" with
-         Kevin's number saved, because this route never sent it. The sign-in's number, else the one on their roster entry. */
-      phoneNumber: (user as any).phoneNumber ?? await this.theirRosterNumber(user.organizationId, user.id, user.email),
       /* True when they used the link in one of our emails. Settings says so, in the words of THE_SETTINGS_LABEL, and the switch turns it back on (decision 109). */
       emailsStoppedFromAMail: await new TheWaysToStopMail(this.prisma).stoppedFromAMail(user.email).catch(() => false),
       /* "Connect WhatsApp" for the person's own Settings, or null (decision 106 item 4). Only on their own read. */
@@ -1504,11 +1500,30 @@ export class AuthService {
     return other > 0;
   }
 
+  /**
+   * SIGNING IN OPENS AN ORGANISATION THEY ARE IN (D-15-01, 20-day run). Zuri, an admin of her own firm, asked to join another;
+   * the sign-in opened the one she was still waiting at, and every page sent her to "Almost in". Where the organisation on their
+   * sign-in still holds them at the door and they belong to another, they are signed in there, by the same switch the
+   * organisation picker makes. The request waits where it was made.
+   */
+  private async signedInWhereTheyBelong(user: UserWithOrg, via: SignedInVia = 'password'): Promise<AuthResponseDto> {
+    const m = (this.prisma as any).organizationMembership;
+    const here = await Promise.resolve().then(() => m.findUnique({ where: { userId_organizationId: { userId: user.id, organizationId: user.organizationId } }, select: { heldForASeat: true } })).catch(() => null);
+    if (here?.heldForASeat) {
+      const own = await Promise.resolve().then(() => m.findFirst({ where: { userId: user.id, heldForASeat: false, organizationId: { not: user.organizationId } }, orderBy: { createdAt: 'asc' }, select: { organizationId: true } })).catch(() => null);
+      if (own?.organizationId) {
+        const moved = await this.switchOrganization(user.id, own.organizationId, via).catch(() => null);
+        if (moved) return { accessToken: moved.accessToken, user: moved.user } as AuthResponseDto;
+      }
+    }
+    return this.buildAuthResponse(user, via);
+  }
+
   private async buildAuthResponse(user: UserWithOrg, via: SignedInVia = 'password'): Promise<AuthResponseDto> {
     return {
       /* `via` reaches the back-office door: a session that began with an emailed link says 'link' (B16). */
       accessToken: this.generateToken(user, via),
-      user: this.theUserShape(user, await this.belongsElsewhere(user.id, user.organizationId)),
+      user: await this.theUserShape(user, await this.belongsElsewhere(user.id, user.organizationId)),
     };
   }
 
@@ -1523,22 +1538,29 @@ export class AuthService {
    * SEPARATE FROM `buildAuthResponse` RATHER THAN CALLING IT, because that one also mints an access
    * token, and fetching a profile is not a reason to issue a credential.
    */
-  private theUserShape(user: UserWithOrg, belongsElsewhere: boolean) {
-    const mayOpenACheckIn = mayOpen(
-      { role: user.role },
-      {
-        whoMayOpen: (user.organization.whoMayOpenCheckIns as 'NAMED_LEADS' | 'EVERYONE') ?? HOW_A_NEW_ORG_WORKS.whoMayOpen,
-        needsApproval: user.organization.checkInsNeedApproval ?? HOW_A_NEW_ORG_WORKS.needsApproval,
-      },
-    );
+  private async theUserShape(user: UserWithOrg, belongsElsewhere: boolean) {
+    /* The role is the membership row here, the one source mayOpenHere reads, so the button and the create always agree (D-082). */
+    /*
+     * THE ROLE THEY HOLD HERE, ONE SOURCE FOR EVERY BUTTON (third review, item 8): their membership's, nobody's while their place is held,
+     * and nobody's when it cannot be read, so a guest is never shown a member's buttons. Only somebody of this organisation with no
+     * membership row at all (an older sign-in, counted among the seats) keeps the role on their sign-in.
+     */
+    const here = await Promise.resolve().then(() => this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId: user.id, organizationId: user.organizationId } }, select: { role: true, heldForASeat: true } })).catch(() => undefined);
+    const roleHere: string | null = here === undefined ? null : here === null ? (user.role as string) : here.heldForASeat ? null : here.role;
+    const mayOpenACheckIn = roleHere ? mayOpen({ role: roleHere }, howThisOrgWorks(user.organization)) : { may: false as const, because: 'An admin here has not let you in yet, so you cannot open a check-in until they do.' };
     return {
         id: user.id,
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        /* Their own phone number: the sign-in's, else the one on their roster entry. Here, so every way of signing in carries it, and nobody
+           who gave a number is asked for it again as they come in. This shape is only ever sent to the person it is about. */
+        phoneNumber: (user as any).phoneNumber ?? await this.theirRosterNumber(user.organizationId, user.id, user.email),
         role: user.role,
         organizationId: user.organizationId,
         organizationName: user.organization.name,
+        /* Whether Groundwork made that name up, from the record (D-008): the one fact Today reads before asking an admin for the real name. */
+        organizationNameMadeUp: (user.organization as { nameMadeUp?: boolean }).nameMadeUp === true,
         /* The organisation's design setting, the one owner of whether its people read the new designs (the-design-pass.ts reads it). */
         designPassOn: (user.organization as { designPassOn?: boolean }).designPassOn !== false,
         isPlatformAdmin: user.isPlatformAdmin,
@@ -1560,12 +1582,17 @@ export class AuthService {
         /* And why not, in the rule's own sentence, so the door on /start says what the server says: a guest reads the guest's
            sentence, not the one about named leads (release test, 21 November 2026, bug 95). */
         ...(mayOpenACheckIn.may ? {} : { whyYouCannotOpenCheckIns: mayOpenACheckIn.because }),
+        /*
+         * WHETHER A CHECK-IN THEY OPEN WAITS FOR AN ADMIN (20-day run, D-022), from the same answer the save asks. A member was told
+         * "1 person gets an invitation now" and nothing went, because the check-in waited for an admin. The set-up says it from this.
+         */
+        checkInsWaitForAnAdmin: mayOpenACheckIn.may ? mayOpenACheckIn.waits : false,
         /**
          * WHETHER THIS PERSON MAY ADD PEOPLE HERE (Hafsah, 21 November 2026), from the same rule every invite route asks
          * (users/the-role-an-invitation-gives.ts), so People and its "Invite a colleague" show only to who the server lets in.
          * A convenience for the screen, never a permission.
          */
-        mayAddPeople: !user.awaitingOrgApproval && theRolesTheyMayGive(user.role, howPeopleJoinHere(user.organization)).length > 0,
+        mayAddPeople: !!roleHere && theRolesTheyMayGive(roleHere as any, howPeopleJoinHere(user.organization)).length > 0,
         /**
          * WHETHER THIS PERSON STILL HAS TO SET THEIR ORGANISATION UP, DECIDED HERE.
          *
@@ -1939,11 +1966,12 @@ export class AuthService {
       where: { userId_organizationId: { userId, organizationId } }, select: { id: true },
     });
     if (!already) {
-      const room = await this.billing.canInviteMember(organizationId);
-      if (!room.allowed) {
-        throw new BadRequestException(`${org!.name} has no room for another person on its plan right now. Ask an admin there to make room, or to invite you when there is.`);
-      }
-      await this.prisma.organizationMembership.create({ data: { userId, organizationId, role: ROLE_FOR_SOMEBODY_EXPECTED as any, joinedHow: 'domain' } });
+      /* Placed by the one owner of a person's place (third review, item 3): the domain the organisation lets join is its yes, counted under the lock. */
+      const seatsIncluded = await this.billing.theSeatsThePlanIncludes(organizationId);
+      await this.prisma.$transaction(async (tx) => {
+        const placed = await theirPlaceHereOnceAdded(tx as any, organizationId, user.email, { byAnAdmin: true, addedBy: null, groundId: null, seatsIncluded, role: ROLE_FOR_SOMEBODY_EXPECTED, joinedHow: 'domain' });
+        if (placed === 'held for a seat') throw new BadRequestException(`${org!.name} has no room for another person on its plan right now. Ask an admin there to make room, or to invite you when there is.`);
+      });
     }
     return this.switchOrganization(userId, organizationId, via);
   }
@@ -1979,6 +2007,8 @@ export class AuthService {
      * the one-press door from the organisation menu. Never the email domain.
      */
     const name = (what.name ?? '').trim() || whatTheirWorkspaceIsCalled(user.firstName, user.lastName);
+    /* Made up only when they typed nothing (D-008). */
+    const nameMadeUp = !(what.name ?? '').trim();
     /* From the NAME, never the email domain - the same rule as `register`. */
     const slug = await this.generateUniqueSlug(name);
     /* The billing email is optional. Without one, bills go to the person who made it, as at every other door. */
@@ -1989,7 +2019,7 @@ export class AuthService {
     const sizeSaid = what.teamSize ? { teamSizeSaid: what.teamSize.said, teamSizeLine: what.teamSize.line } : {};
 
     const org = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.organization.create({ data: { name: name, slug: slug, email: billingEmail, ...sizeSaid } });
+      const created = await tx.organization.create({ data: { name: name, slug: slug, email: billingEmail, nameMadeUp, ...sizeSaid } });
       /*
        * AND SOMEBODY HOLDS IT.
        *
@@ -2019,17 +2049,13 @@ export class AuthService {
     });
 
     this.logger?.log?.(`${user.email} started their own workspace, and keeps the one they were listed in.`);
-    if (what.teamSize) this.sizeSaid(org.id, what.teamSize);
+    /* Every team gets the free month, whatever its size and whether or not the screen said one (Hafsah, 24 December 2026). */
+    await this.theTrialIsGivenBeforeTheyGoOn(org.id);
     return this.switchOrganization(userId, org.id);
   }
 
-  private async generateUniqueSlug(name: string): Promise<string> {
-    const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'workspace';
-    let slug = baseSlug;
-    let counter = 2;
-    while (await this.prisma.organization.findUnique({ where: { slug } })) {
-      slug = `${baseSlug}-${counter++}`;
-    }
-    return slug;
+  /* One maker of slugs for every new organisation, the web's and the one made by chat (a-workspace-for-somebody-new.ts). */
+  private generateUniqueSlug(name: string): Promise<string> {
+    return aUniqueSlug(this.prisma, name);
   }
 }

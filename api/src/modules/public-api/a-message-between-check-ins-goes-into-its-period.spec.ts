@@ -12,8 +12,6 @@ function lerato(session: { id: string; status: 'COMPLETED' | 'NOT_STARTED' | 'IN
   const h = anInboundHarness({ open: [] });
   h.prisma.checkIn.updateMany = jest.fn(async () => ({ count: 1 }));
   h.prisma.checkIn.update = jest.fn(async () => ({}));
-  /* No opening went to them as a message, so what they wrote is the first answer (the harness's send log does not read the kind). */
-  (h.service as any).thePersonalOpeningWentAsAMessage = jest.fn(async () => false);
   (h.service as any).theirSessionsNow = jest.fn(async () => (session ? [{ ...session, label: 'The new stock system, four depots' }] : []));
   return h;
 }
@@ -44,7 +42,8 @@ describe('a message between check-ins goes into the session of its period', () =
   it('"back" with nothing open this minute goes back to her session for this period', async () => {
     const h = lerato({ id: 's1', status: 'COMPLETED', sessionNumber: 1 });
     await h.service.handle('org-1', h.message('back'), 'ours');
-    expect(h.said).toEqual(['You are back in your check-in. The new stock system, four depots, session 1. Carry on where you left off.']);
+    /* One plain sentence, not a label (the 21 December demo run, F1.8). */
+    expect(h.said).toEqual(['You are back in the first session of your check-in for "The new stock system, four depots". Carry on where you left off.']);
   });
 
   it('"switch" with nothing open this minute names her session for this period, never "no check-in open"', async () => {

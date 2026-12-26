@@ -77,11 +77,15 @@ describe('a quote is what they said, restored before the report is stored', () =
     expect(r.value).toEqual({ evidence: ['The handover was late.'] });
   });
 
-  it('suggested wording is nobody\'s quote: it keeps its words, as the writer\'s own, without the marks', () => {
+  it('suggested wording is nobody\'s quote: it keeps its words, as the writer\'s own, in their marks', () => {
+    /* CHANGED (channels month, run 14, R14-9): the marks used to come off with a colon in their place, and Amani read "by saying,: Joseph,
+       every Tuesday send me the updated sheet". Words to say keep their marks, so the reader sees where they begin and end. */
     expect(whatTheySaidInQuotes('Change the regular check-in to ask "What are you waiting for?"', RECORD).text)
-      .toBe('Change the regular check-in to ask: What are you waiting for?');
+      .toBe('Change the regular check-in to ask "What are you waiting for?"');
     expect(whatTheySaidInQuotes('Try saying "we can pick this up on Monday" when it comes up.', RECORD).text)
-      .toBe('Try saying we can pick this up on Monday when it comes up.');
+      .toBe('Try saying "we can pick this up on Monday" when it comes up.');
+    expect(whatTheySaidInQuotes('You can agree on one habit by saying, "Joseph, every Tuesday send me the routes sheet."', RECORD).text)
+      .toBe('You can agree on one habit by saying, "Joseph, every Tuesday send me the routes sheet."');
     /* "asked" puts the words in somebody's mouth, so it is not a suggestion and the rule for a quote holds. */
     expect(whatTheySaidInQuotes('First. Zainab asked "What are you waiting for?" Last.', RECORD).text).toBe('First. Last.');
   });
@@ -291,8 +295,8 @@ describe('whether a record line is their own words, stamped when it is written',
        (theRecordLinesFromTheAssessment), not from a separate record read. What is pinned is the same: the stamp is
        made on the line as it is stored, against what the person typed in this check-in, with their own quotation
        marks put back (see conversation/their-quotation-marks-are-theirs). */
-    expect(src).toMatch(/const whatTheyTyped = theWorkTheySaid\(turns\)\.map\(/);
-    expect(src).toMatch(/const text = theirQuotationMarksBack\(theLineWithoutItsDanglingJoin\(l\.text\), whatTheyTyped\);/);
+    expect(src).toMatch(/const whatTheyTyped = turns\.map\(/);
+    expect(src).toMatch(/const text = theirQuotationMarksBack\(theLineWithoutItsDanglingJoin\(l\.text, \{ typed: whatTheyTyped, otherLines: lines\.map\(\(o\) => o\.text\) \}\), whatTheyTyped\);/);
     expect(src).toMatch(/text, saidWordForWord: saidWordForWord\(text, whatTheyTyped\)/);
   });
 });

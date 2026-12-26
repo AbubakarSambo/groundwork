@@ -10,7 +10,7 @@ import { UsersService } from './users.service';
 function theList(mayOpen: string[]) {
   const prisma: any = {
     organizationMembership: {
-      findMany: jest.fn(async ({ where }: any) => (where.user ? [{ role: 'MEMBER', user: { id: 'arjun', email: 'arjun@kijani.test', firstName: 'Arjun', lastName: 'Shah', isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-01'), phoneNumber: null, awaitingOrgApproval: false } }] : [])),
+      findMany: jest.fn(async ({ where }: any) => (where.user ? [{ role: 'MEMBER', user: { id: 'arjun', email: 'arjun@kijani.test', firstName: 'Arjun', lastName: 'Shah', isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-01'), phoneNumber: null } }] : [])),
       count: jest.fn(async () => 1),
     },
     groundParticipant: {

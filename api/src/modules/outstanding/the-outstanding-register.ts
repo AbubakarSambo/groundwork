@@ -1,3 +1,4 @@
+import { thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 /**
  * THE OUTSTANDING REGISTER: A VIEW OVER WHAT IS ALREADY KEPT, NEVER A SECOND STORE (spec 30.2).
  *
@@ -16,12 +17,14 @@
  * WHAT A DELEGATE READS is what the principal could read, minus the principal's private to-do list. The
  * list is not built for a delegate at all (`forADelegate`).
  */
-import { whenTheyMeant } from '../conversation/when-words-mean-a-date';
+import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { thePaymentsNow } from '../principal-work/the-payments-work';
 import { sayMoney } from '../principal-work/the-money';
 import { itemsFromRows, rowKeyId, whereTheRowIs } from '../principal-work/the-rows-in-a-report';
 import { theFlags, theThresholds, type AFlag } from '../principal-work/the-row-rules';
 import { theQuestionsAndAnswers, theQuestionsAsked } from '../executive-onboarding/information-gaps';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
@@ -62,6 +65,8 @@ export interface TheRegisterRow {
   dueOn: Date | null;
   dueInferred: boolean;
   dependency: string | null;
+  /** The day a wait on somebody began, from the one owner (whenAWaitBegan): what "it has been waiting since" says. Null for anything that is not a wait. */
+  waitingSince: Date | null;
   decision: { question: string; options: string[] } | null;
   sources: ASource[];
   lastVerifiedAt: Date;
@@ -243,6 +248,8 @@ interface Raw {
   external: boolean;
   dependency: string | null;
   decision: { question: string; options: string[] } | null;
+  /** For a wait, the day it began (whenAWaitBegan). */
+  waitingSince?: Date | null;
   disputed?: boolean;
   flag?: TheFlagOnTheRecord;
 }
@@ -288,7 +295,8 @@ export async function buildTheRegister(prisma: any, a: BuildArgs): Promise<TheRe
       return n !== 'unconfirmed' ? n : (p.email ?? 'unconfirmed').split('@')[0];
     };
 
-    const commitments: any[] = (await prisma.groundCommitment.findMany({ where: { groundId: { in: groundIds } } })) ?? [];
+    /* A dropped promise is said as cancelled, so it is asked for by name (where-each-thing-stands-now.ts). */
+    const commitments: any[] = await thePromisesNow(prisma, { groundId: { in: groundIds }, status: { in: EVERY_STATE_A_PROMISE_IS_IN } });
     for (const c of commitments) {
       raws.push({
         sourceKind: 'commitment', sourceId: c.id, from: FROM[c.source] ?? 'a check-in', text: c.text,
@@ -298,14 +306,14 @@ export async function buildTheRegister(prisma: any, a: BuildArgs): Promise<TheRe
       });
     }
 
-    const dependencies: any[] = (await prisma.groundDependency.findMany({ where: { groundId: { in: groundIds }, status: { notIn: ['CLEARED'] } } })) ?? [];
+    const dependencies: any[] = (await prisma.groundDependency.findMany({ where: theOpenWaits({ groundId: { in: groundIds } }) })) ?? [];
     for (const d of dependencies) {
       const onWhom = d.onParticipantId ? ownerOf(d.onParticipantId) : (d.onLabel ?? null);
       raws.push({
         sourceKind: 'dependency', sourceId: d.id, from: 'a check-in', text: `Get ${d.what}`,
         action: onWhom ? `Get ${d.what} from ${onWhom}.` : `Get ${d.what}.`, owner: ownerOf(d.fromParticipantId), workstream: labelOf.get(d.groundId) ?? null,
         whenSaid: null, dueGiven: null, state: d.status, settledBy: null, settledAt: null,
-        at: d.createdAt ?? new Date(0), updatedAt: d.updatedAt ?? d.createdAt ?? new Date(0), external: !d.onParticipantId, dependency: onWhom ? `Waiting on ${onWhom}` : 'Waiting on somebody outside', decision: null,
+        at: whenAWaitBegan(d) ?? new Date(0), waitingSince: whenAWaitBegan(d), updatedAt: d.updatedAt ?? d.createdAt ?? new Date(0), external: !d.onParticipantId, dependency: onWhom ? `Waiting on ${onWhom}` : 'Waiting on somebody outside', decision: null,
       });
     }
 
@@ -489,7 +497,7 @@ export function assemble(raws: Raw[], noteOf: Map<string, any>, a: Pick<BuildArg
     const noted = ordered.map((r) => noteOf.get(keyOf(r))).filter(Boolean);
     const givenDue = ordered.find((r) => r.dueGiven)?.dueGiven ?? null;
     const notedDue: Date | null = noted.find((n) => n.dueOn)?.dueOn ?? null;
-    const readDue = !givenDue && !notedDue && withWhen ? whenTheyMeant(withWhen.whenSaid, withWhen.at) : null;
+    const readDue = !givenDue && !notedDue && withWhen ? theDayTheyMeant(withWhen.whenSaid, withWhen.at) : null;
     const dueOn = givenDue ?? notedDue ?? readDue;
     const decisionNote = noted.find((n) => n.decisionQuestion);
     const fromRequest = ordered.find((r) => r.decision)?.decision ?? null;
@@ -511,6 +519,7 @@ export function assemble(raws: Raw[], noteOf: Map<string, any>, a: Pick<BuildArg
       dueOn,
       dueInferred: !!readDue && !givenDue && !notedDue,
       dependency: ordered.find((r) => r.dependency)?.dependency ?? null,
+      waitingSince: ordered.find((r) => r.waitingSince)?.waitingSince ?? null,
       decision,
       sources: ordered.map((r) => ({ kind: r.sourceKind, id: r.sourceId, from: r.from, said: r.text, at: r.at })),
       lastVerifiedAt: verifiedAt,

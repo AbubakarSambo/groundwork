@@ -2,6 +2,9 @@ import { ReportsService } from './reports.service';
 import { THE_PICTURE_SCHEMA } from './the-picture-in-plain-sentences';
 import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
 import { REPORT_SYNTHESIS, SEED_PROMPTS } from '../conversation/prompt-library';
+import { PromptsService, SEEDED_ON_START } from '../prompts/prompts.service';
+import { SAY_EACH_FACT_AS_THE_RECORD_DOES } from '../account/the-facts-said';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * A REPORT IS ABOUT THE WHOLE CHECK-IN, NOT THE LATEST ROUND (Halden quarter test, run 2, R52).
@@ -39,7 +42,7 @@ const ITEMS = [
   { kind: 'office item', name: 'A private matter', stage: 'Logged', dueAt: null, fields: {}, ownerParticipantId: 'pid-2', sourceEntryId: 'r-not-readable' },
 ];
 
-function harness() {
+function harness(prompts: any = { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) }) {
   const upserts: any[] = [];
   const asked: { schema: any; content: string; system: string }[] = [];
   const any = () => jest.fn(async () => [] as any[]);
@@ -47,11 +50,16 @@ function harness() {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: any() },
     ground: {
-      findUnique: jest.fn(async () => ({
+      findUnique: jest.fn(async (args: any) => ({
         id: 'g-nass', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'TEAM_UPDATES', label: 'National Assembly liaison',
         kindOfWork: "an office's open items", cadence: 'WEEKLY',
         brief: BRIEF, whatACompleteAnswerHolds: [{ id: 'potential-cost', asks: 'What is the potential cost of this bill for the business unit?' }],
         peopleWorkTogether: true, participants: PARTICIPANTS, leadContextNotes: [],
+        /* Ibrahim's thirteen check-ins from 16 September to 25 November, where they are asked for, as the database returns them (the round's
+           one count reads them so, and numbers them by the schedule's thirteen opening days). */
+        ...(args?.select?.checkIns ? { checkIns: Array.from({ length: 13 }, (_, i) => [i + 1, new Date(ROUND_1.getTime() + (i * (ROUND_13.getTime() - ROUND_1.getTime())) / 12)] as const).map(([n, on]) => ({
+          id: `c-${n}`, participantId: 'pid-2', sessionNumber: n, status: 'COMPLETED', createdAt: on, availableFrom: on, completedAt: on, turns: [{ id: `t${n}` }],
+        })) } : {}),
       })),
       update: jest.fn(async () => ({})),
     },
@@ -75,7 +83,6 @@ function harness() {
         { participantId: 'pid-2', sessionNumber: 13, status: 'COMPLETED', turns: [] },
       ]),
       findFirst: jest.fn(async () => ({ specificityDimensions: null, sessionNumber: 13 })),
-      aggregate: jest.fn(async () => ({ _max: { sessionNumber: 13 } })),
     },
     groundDocument: { count: jest.fn(async () => 0), groupBy: any(), findMany: any() },
     adminProfile: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
@@ -96,7 +103,7 @@ function harness() {
   });
 
   /* The stand-in model writes in labels, as the real one is told to; it says the early item only if it was given it. */
-  const anthropic: any = {
+  const anthropic: any = aModelWhoseCheckFindsNothing({
     respond: jest.fn(async (_s: string, h: any[]) => String(h?.[0]?.content ?? '')),
     extract: jest.fn(async (system: string, history: any[], schema: any) => {
       const content = String(history?.[0]?.content ?? '');
@@ -124,9 +131,9 @@ function harness() {
         centralQuestion: 'Who will brief Cement on HB 1423 before 2 December?',
       };
     }),
-  };
+  });
 
-  const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
+  const service = new ReportsService(prisma, prompts, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
   return { service, upserts, asked };
 }
 
@@ -158,7 +165,8 @@ describe('a report after thirteen rounds is about the whole check-in, as each re
     const picture = h.asked.find((a) => a.schema === THE_PICTURE_SCHEMA)!;
     const synthesis = h.asked.find((a) => a.content.includes('PARTY ROSTER'))!;
     for (const a of [picture, synthesis]) {
-      expect(a.content).toContain("- office item: HB 1423 mining levy bill, Participant A's, under way, due 2026-12-02 (Affected business unit Cement; Potential cost NGN 174,000,000 a year)");
+      /* Changed in the one-source plan, step 4, part 6: where it stands is said as the account says it, with how it is known. */
+      expect(a.content).toContain("- office item: HB 1423 mining levy bill, Participant A's, under way, as Participant A said, with nothing filed that shows it yet, due 2026-12-02 (Affected business unit Cement; Potential cost NGN 174,000,000 a year)");
       expect(a.content).toContain('Tell me plainly when a bill could cost a business unit money, even if Ibrahim does not flag it.');
       expect(a.content).toContain('THIS REPORT IS ABOUT EVERY CHECK-IN SO FAR, NOT ONLY CHECK-IN 13.');
       expect(a.content).not.toContain('A private matter');
@@ -199,5 +207,49 @@ describe('a report after thirteen rounds is about the whole check-in, as each re
     const all = everyString(served.ibrahim).join('\n');
     expect(all).toMatch(/You logged HB 1423, the mining levy bill, as routine/);
     expect(all).not.toMatch(/Participant A|the initiator/i);
+  });
+});
+
+/**
+ * THE VERSION OF report_synthesis THAT RUNS IS THE ONE THAT SAYS A FACT ONLY AS A POINTER (one-source plan, step 4, part 6; CLAUDE.md, "The
+ * engine's instructions live in two places"). The stored version can override the file. This starts the prompt store, as the API does on
+ * every start, from a row in the state a bed holds (version 1, active, seeded on start, the old words), then writes the report and reads which
+ * version it ran: the report's promptVersionId is the new version's id, and the instruction the writer was given begins with its words.
+ */
+describe('the report_synthesis that runs is the new one, proved by the report\'s promptVersionId', () => {
+  type Row = { id: string; key: string; version: number; content: string; summary: string | null; isActive: boolean; activatedAt: Date | null; activatedBy: string | null };
+  const rows: Row[] = [{ id: 'pv-old', key: 'report_synthesis', version: 1, content: 'OLD WORDS. Write the shared picture as one string.', summary: null, isActive: true, activatedAt: new Date('2026-12-20T06:00:00Z'), activatedBy: SEEDED_ON_START }];
+  const matches = (r: Row, where: any) => Object.entries(where ?? {}).every(([k, v]) => (r as any)[k] === v);
+  const promptVersion = {
+    findFirst: jest.fn(async (a: any) => [...rows.filter((r) => matches(r, a?.where))].sort((x, y) => y.version - x.version)[0] ?? null),
+    findUnique: jest.fn(async (a: any) => rows.find((r) => r.id === a.where.id) ?? null),
+    create: jest.fn(async (a: any) => { const row: Row = { id: `pv-${rows.length + 1}`, summary: null, isActive: false, activatedAt: null, activatedBy: null, ...a.data }; rows.push(row); return row; }),
+    updateMany: jest.fn(async (a: any) => { for (const r of rows.filter((x) => matches(x, a.where))) Object.assign(r, a.data); return {}; }),
+    update: jest.fn(async (a: any) => { const r = rows.find((x) => x.id === a.where.id)!; Object.assign(r, a.data); return r; }),
+  };
+
+  it('runs the file\'s words as a new version the start activated, and the report records that version', async () => {
+    const prompts = new PromptsService({ promptVersion, $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops) } as any, {} as any);
+    await prompts.onModuleInit();
+    const runs = await prompts.getActive('report_synthesis');
+    expect(runs.content).toBe(REPORT_SYNTHESIS);
+    /* Changed 24 December 2026 (one-source plan, step 4): the shared picture is written as sentences, each its facts as pointers and its own words. */
+    expect(runs.content).toContain('Write the shared picture as sentences, each with the facts it rests on and what they mean. Where an item stands and how that is known, its due day, its files, a detail, a wait and a person are each said only by pointing at it in the sentence\'s about');
+    expect(runs).toMatchObject({ key: 'report_synthesis', version: 2, activatedBy: SEEDED_ON_START });
+    expect(runs.id).not.toBe('pv-old');
+    expect(rows.find((r) => r.id === 'pv-old')!.isActive).toBe(false);
+
+    const h = harness(prompts);
+    await h.service.synthesize('g-nass');
+    const stored = h.upserts[0];
+    expect(stored.create.promptVersionId).toBe(runs.id);
+    expect(stored.update.promptVersionId).toBe(runs.id);
+    const synthesis = h.asked.find((a) => a.content.includes('PARTY ROSTER'))!;
+    expect(synthesis.system.startsWith(REPORT_SYNTHESIS)).toBe(true);
+    expect(synthesis.system).not.toContain('OLD WORDS');
+    /* The one sentence every writer is told is said beside the report's form, after the stored words (which never say "account"). */
+    expect(synthesis.system).toContain(`THE SHARED PICTURE'S FACTS. ${SAY_EACH_FACT_AS_THE_RECORD_DOES}`);
+    /* And the writer is handed the ids its pointers take: the check-in's items as every writer reads them (changed 24 December 2026, one-source plan, step 4). */
+    expect(synthesis.content).toContain("THE CHECK-IN'S ITEMS, each with its id:\n{\"items\":[");
   });
 });

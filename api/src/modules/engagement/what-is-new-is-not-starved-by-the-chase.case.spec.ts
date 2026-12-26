@@ -11,7 +11,7 @@ import { ENGAGEMENT_MOMENT_KEY } from './the-engagement-release-moment';
  */
 const RELEASE = new Date('2026-10-01T00:00:00Z');
 const NOW = new Date('2026-10-02T05:30:00Z');
-const row = (first: string, status: string) => ({ status, sessionNumber: 1, participant: { userId: `u-${first}`, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: '', email: '', awaitingOrgApproval: false } } });
+const row = (first: string, status: string) => ({ status, sessionNumber: 1, participant: { userId: `u-${first}`, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: '', email: '' } } });
 
 function lead(grounds: any[]) {
   const sent: any[] = [];

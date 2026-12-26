@@ -1,3 +1,4 @@
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { theGuestsHere, isAGuestHere, isAGuestIn } from '../participants/a-guest-is-never-somebody-on-the-hosts-list';
@@ -5,9 +6,11 @@ import { howForecastsHaveGone, NEVER_CONCLUDE_FROM_FORECASTS } from '../detector
 import { whereItStands, mayMarkMet, NEVER_CONCLUDE_FROM_CRITERIA } from './what-would-have-to-be-true';
 import { theReadFor, NOTHING_ON_RECORD } from '../detectors/what-a-lead-should-read-first';
 import { PrismaService } from '../prisma/prisma.service';
+import { whoIsNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 import { GroundsService } from '../grounds/grounds.service';
 import { ReportsService } from '../reports/reports.service';
-import { ObjectiveKind, ProposedChangeState, GroundScenario, GroundMoment } from '@prisma/client';
+import { ObjectiveKind, ProposedChangeState } from '@prisma/client';
+import { VOCABULARY } from './what-you-need-to-know-before-you-start';
 import { textAfter } from './six-is-still-the-target';
 import { Fence, isFenced, mayTouch, mayReadGround, OUTSIDE_THE_FENCE } from './a-fence-around-a-credential';
 import { Finding, Attention, attentionFor, ATTENTION_MEANS } from './where-a-finding-came-from';
@@ -17,16 +20,17 @@ import { ConfigService } from '@nestjs/config';
 import { SeedInput, normalise, missingOwedTo, NOT_A_KIND } from './what-was-already-agreed';
 
 /*
- * THE SITUATIONS AND MOMENTS WE HAVE, taken from the enum rather than typed out here.
- *
- * A hand-written copy is a list that goes stale the first time somebody adds a scenario, and the
- * failure it produces is the exact one this validation exists to stop: a valid value refused, with
- * a helpful error naming a set that is missing it.
+ * THE CLOSED SETS ARE THE ONES how-to-connect LISTS (VOCABULARY), taken from the enums, so the
+ * guide and this check cannot name different sets. A value outside one is a 400 naming the field
+ * and the values it takes; cadence used to reach the database and come back as "the wrong shape".
  */
-/* Not the anchor's own situation: it starts from its link, and the developer API keeps working exactly as it did. */
-/* Collect what's owed (Release 2) is a real situation and is listed; a check-in with it is refused by createForLead unless the organisation's Release 2 switch is on. */
-const SCENARIOS = Object.values(GroundScenario).filter((s) => s !== GroundScenario.HELP_TEAM_UNDERSTAND);
-const MOMENTS = Object.values(GroundMoment);
+function oneOf(field: string, sent: unknown, allowed: readonly string[]): string {
+  const value = String(sent).toUpperCase();
+  if (!allowed.includes(value)) {
+    throw new BadRequestException(`"${sent}" is not a ${field} we have. Send one of: ${allowed.join(', ')}.`);
+  }
+  return value;
+}
 
 /**
  * OPENING A GROUNDWORK FROM SOMEBODY ELSE'S PRODUCT.
@@ -34,7 +38,8 @@ const MOMENTS = Object.values(GroundMoment);
  * The whole point of this file is how LITTLE it does. `GroundsService.createForLead` already opens a
  * ground on behalf of a lead, with participants pre-added by email and their role as described - an
  * admin doing for somebody else exactly what an integration does for its user. So this resolves who
- * is acting and calls it. Nothing about the ground that comes out differs from one opened in the
+ * is acting and calls it, and it reads the one rule on who may open a check-in and whether it waits
+ * for an admin for that person, as the product does (D-082). Nothing about the ground that comes out differs from one opened in the
  * product, which is what makes parity the default rather than something to maintain: no engine
  * downstream asks how a ground was made.
  *
@@ -99,12 +104,19 @@ export class GroundsByApiService {
       select: { id: true, email: true },
     });
     if (!user) {
-      throw new NotFoundException(
-        `${person.displayName ?? personExternalId} is in the directory but has never signed in to Groundwork, `
-        + 'so there is no account to open a check-in as.',
-      );
+      /* Somebody who has signed in and is waiting for an admin here has signed in: saying "never signed in" was untrue (D-103). Who is waiting
+         is read from its one owner, as the People page reads it. */
+      const elsewhere = await this.prisma.user.findUnique({ where: { email: person.email }, select: { id: true } });
+      const atTheDoor = elsewhere ? (await whoIsNotLetInYet(this.prisma, [{ id: elsewhere.id, userId: elsewhere.id }], organizationId)).get(elsewhere.id) : undefined;
+      const name = person.displayName ?? personExternalId;
+      throw new NotFoundException(atTheDoor
+        ? (atTheDoor.declined
+          ? `${name} asked to join and an admin here did not let them in, so nobody can open a check-in or read a report as them.`
+          : `${name} has signed in to Groundwork and is waiting for an admin here to let them in, so nobody can open a check-in or read a report as them yet. An admin can let them in on the People page.`)
+        : `${name} is in the directory but has never signed in to Groundwork, so nobody can open a check-in or read a report as them yet. `
+          + 'Send their email address to POST /api/v1/auth/member-signin and Groundwork emails them a sign-in link. Once they open it, this works.');
     }
-    return user;
+    return { ...user, name: person.displayName ?? personExternalId };
   }
 
   /**
@@ -139,7 +151,11 @@ export class GroundsByApiService {
     },
     fence: Fence = { boundToPersonExternalIds: [] },
   ) {
-    if (!dto?.actingPersonExternalId) throw new BadRequestException('actingPersonExternalId is required.');
+    if (!dto?.actingPersonExternalId) {
+      throw new BadRequestException(
+        'actingPersonExternalId is required. It is your id for the person opening the check-in, who leads it unless you also send leadPersonExternalId.',
+      );
+    }
     /*
      * A START DATE THE PRODUCT ALREADY HONOURED AND THIS ROUTE NEVER PASSED. The ground and its
      * first check-in both read `startsAt`; the API dropped it, so "start on 1 October" had to be
@@ -155,32 +171,13 @@ export class GroundsByApiService {
     if (!dto?.scenario) throw new BadRequestException('scenario is required. A check-in without a situation is a form.');
 
     /*
-     * A SCENARIO WE DO NOT HAVE IS A 400 THAT NAMES THE ONES WE DO.
-     *
-     * Found by driving it: sending `"scenario": "performance"` - a perfectly reasonable first
-     * guess - reached Prisma and came back as a 500 whose body carried a source path, a line
-     * number and the whole insert. Two things wrong at once. An integrator's opening mistake got
-     * an error that does not say what to send instead, and the error told them about the inside of
-     * this codebase, which is nobody's business but ours.
-     *
-     * Listed rather than described, because the answer to "what should I have sent" is a list.
+     * A SCENARIO WE DO NOT HAVE IS A 400 THAT NAMES THE ONES WE DO. Sending "performance" used to
+     * reach Prisma and come back as a 500 carrying a source path; the answer to "what should I have
+     * sent" is a list. The moment and the cadence fail the same way, one line later.
      */
-    const scenario = String(dto.scenario).toUpperCase();
-    if (!(SCENARIOS as readonly string[]).includes(scenario)) {
-      throw new BadRequestException(
-        `"${dto.scenario}" is not a situation we have. Send one of: ${SCENARIOS.join(', ')}.`,
-      );
-    }
-    /* Same for the moment, which fails the same way and one line later. */
-    const moment = dto.moment ? String(dto.moment).toUpperCase() : undefined;
-    if (moment && !(MOMENTS as readonly string[]).includes(moment)) {
-      throw new BadRequestException(
-        /* Points at where the rest of the closed sets are, so somebody who has
-           just guessed one wrong does not have to guess the next. */
-        `"${dto.moment}" is not a moment we have. Send one of: ${MOMENTS.join(', ')}. ` +
-          'GET /api/org/v1/how-to-connect lists every closed set on this API.',
-      );
-    }
+    const scenario = oneOf('situation', dto.scenario, VOCABULARY.scenario);
+    const moment = dto.moment ? oneOf('moment', dto.moment, VOCABULARY.moment) : undefined;
+    const cadence = dto.cadence ? oneOf('cadence', dto.cadence, VOCABULARY.cadence) : undefined;
 
     const acting = await this.actingUser(organizationId, dto.actingPersonExternalId, fence);
     const lead = dto.leadPersonExternalId
@@ -217,7 +214,7 @@ export class GroundsByApiService {
       ...(dto.mode ? { mode: dto.mode as any } : {}),
       ...(dto.timelineDays ? { timelineDays: dto.timelineDays } : {}),
       ...(dto.runsUntilEnded === true ? { runsUntilEnded: true } : {}),
-      ...(dto.cadence ? { cadence: dto.cadence as any } : {}),
+      ...(cadence ? { cadence: cadence as any } : {}),
       ...(dto.leadRemit ? { leadRemit: dto.leadRemit } : {}),
       ...(startsAt ? { startsAt: startsAt.toISOString() } : {}),
       ...(endsAt ? { endsAt: endsAt.toISOString() } : {}),
@@ -241,7 +238,8 @@ export class GroundsByApiService {
      * for yet, and two invitations reaching somebody is a smaller problem than none.
      */
     const invited = await this.prisma.groundParticipant.findMany({
-      where: { groundId: ground.id, inviteToken: { not: null } },
+      /* Only who was invited: on a check-in waiting for an admin nobody is yet, and a link handed back here would skip the approval (D-082). */
+      where: { groundId: ground.id, inviteToken: { not: null }, invitedAt: { not: null } },
       select: { email: true, inviteToken: true, inviteTokenExpiresAt: true },
     });
     const base = (this.config.get<string>('resend.frontendUrl') ?? 'http://localhost:5173').replace(/\/$/, '');
@@ -341,6 +339,14 @@ export class GroundsByApiService {
       if (!mayReadGround(fence, ids)) throw new ForbiddenException(OUTSIDE_THE_FENCE);
     }
 
+    /* Invited and not joined: the participant row is there with nobody on it yet. The report read would say the check-in cannot be found,
+       which is untrue of somebody the check-in has asked (D-135). */
+    const joined = ground.participants.some((p) => p.userId === user.id);
+    const invited = ground.participants.some((p) => !p.userId && p.email?.toLowerCase() === user.email.toLowerCase());
+    if (!joined && invited) {
+      throw new NotFoundException(`${user.name} was invited to this check-in and has not opened the invitation yet, so there is no report to read as them. Once they open it and answer, their report is written.`);
+    }
+
     return this.reports.get(groundId, user.id, organizationId);
   }
 
@@ -358,7 +364,7 @@ export class GroundsByApiService {
    * integration asserting it on their behalf would quietly disarm that. A customer who has genuinely
    * shown somebody their target can say so, and it is recorded as their claim.
    */
-  async seedObjectives(organizationId: string, groundId: string, items: SeedInput[]) {
+  async seedObjectives(organizationId: string, groundId: string, items: SeedInput[], machine?: { clientId: string }) {
     const ground = await this.prisma.ground.findFirst({
       where: { id: groundId, organizationId },
       select: { id: true },
@@ -404,6 +410,8 @@ export class GroundsByApiService {
       checked.push({ item, participantId: participant.id, owedToId: owedTo?.id ?? null });
     }
 
+    /* Who set it: the key that sent it, by the name an admin gave it on Connect (20-day run, D-084: every row said "lovedida"). */
+    const author = await this.theKeyThatSent(machine);
     const out = await this.prisma.$transaction(async (tx) => {
       const rows: { externalId: string; id: string; kind: string | null }[] = [];
       for (const { item, participantId, owedToId } of checked) {
@@ -420,7 +428,6 @@ export class GroundsByApiService {
             participantId,
             text: item.text.trim(),
             ...shape,
-            dueSaid: item.dueSaid ?? null,
             whyThisNumber: item.whyThisNumber?.trim() || null,
             owedToParticipantId: owedToId,
             /*
@@ -428,7 +435,7 @@ export class GroundsByApiService {
              * agreement the honest answer is the customer's system - which is what makes the intake
              * block able to say "your organisation records this" rather than "the lead said this".
              */
-            authoredBy: 'lovedida',
+            authoredBy: author,
             sourceSystem: 'api',
             externalId: item.externalId,
             approvedByExternalId: item.approvedByExternalId ?? null,
@@ -439,7 +446,6 @@ export class GroundsByApiService {
           update: {
             text: item.text.trim(),
             ...shape,
-            dueSaid: item.dueSaid ?? null,
             whyThisNumber: item.whyThisNumber?.trim() || null,
             owedToParticipantId: owedToId,
             approvedByExternalId: item.approvedByExternalId ?? null,
@@ -456,6 +462,12 @@ export class GroundsByApiService {
 
     this.logger.log(`Seeded ${out.length} agreed objective(s) onto ground ${groundId}.`);
     return { seeded: out };
+  }
+
+  /** The name an admin gave the key that sent this, on Connect; its system's name when the key has none on record. */
+  private async theKeyThatSent(machine?: { clientId: string }): Promise<string> {
+    const key = machine?.clientId ? await this.prisma.apiCredential.findUnique({ where: { clientId: machine.clientId }, select: { name: true, sourceSystem: true } }) : null;
+    return key?.name?.trim() || key?.sourceSystem || 'api';
   }
 
   /** A person on this ground, by their directory id. Both sides of a commitment must be on it. */
@@ -622,6 +634,7 @@ export class GroundsByApiService {
     organizationId: string,
     id: string,
     dto: { approve: boolean; decidedByExternalId: string; decidedIn?: string; note?: string },
+    machine?: { clientId: string },
   ) {
     if (typeof dto?.approve !== 'boolean') throw new BadRequestException('approve must be true or false.');
     if (!dto?.decidedByExternalId) throw new BadRequestException('decidedByExternalId is required - who decided.');
@@ -641,7 +654,7 @@ export class GroundsByApiService {
       data: {
         state,
         decidedByExternalId: dto.decidedByExternalId,
-        decidedIn: dto.decidedIn?.trim() || 'lovedida',
+        decidedIn: dto.decidedIn?.trim() || (await this.theKeyThatSent(machine)),
         decidedAt: new Date(),
         decisionNote: dto.note?.trim() || null,
       },
@@ -917,7 +930,7 @@ export class GroundsByApiService {
         onLabel: w.onLabel ?? null,
         escalatedAt: w.escalatedAt ?? null,
         /* The day it began, so the read says a date and not a count that changes on opening. */
-        since: w.createdAt ?? null,
+        since: whenAWaitBegan(w),
         /* Whether the claim names who and what - the board already decides this, and a read that
            decided it again would be a second opinion on the same question. */
         hasSubstance: w.hasSubstance ?? true,

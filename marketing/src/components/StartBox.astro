@@ -1,0 +1,17 @@
+---
+/**
+ * START BY TYPING. The words go to the app's own start page, which already reads `?new=1&initial=` (EntryChatPage.tsx) and lets
+ * somebody in without an account. A plain form, so it works before any script has loaded.
+ */
+const { id = 'start', note = '' } = Astro.props;
+const APP_URL = import.meta.env.PUBLIC_APP_URL ?? 'https://app.myground.work';
+---
+<form class="sb" action={`${APP_URL}/start`} method="get">
+  <input type="hidden" name="new" value="1" />
+  <label for={id}>What does your team need to get done?</label>
+  <div class="sb-b">
+    <textarea id={id} name="initial" rows="2" maxlength="600" required placeholder="For example, launch the new product by 31 October"></textarea>
+    <button type="submit">Start</button>
+  </div>
+  {note && <small class="sb-n">{note}</small>}
+</form>

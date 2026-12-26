@@ -1,3 +1,4 @@
+import { howManyPromisesNow } from '../board/where-each-thing-stands-now';
 import { GroundStatus } from '@prisma/client';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { theEngagementMoment } from './the-engagement-release-moment';
@@ -8,6 +9,7 @@ import { theNextCheckInFor, theSuggestionSaid } from './the-next-check-in-from-w
 import { aSubjectThatFits } from './the-first-insight';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
+import { theOpenWaits, theWaitsEndedBetween } from '../account/a-wait-is-open';
 
 /**
  * THE FOLLOW-UP AFTER A REPORT (decision 109; spec sections 11 and 36, journey 6).
@@ -115,10 +117,10 @@ export async function sendTheReportFollowUps(
       if (next) continue;
       const since = { gte: r.releasedAt as Date, lte: now };
       const [done, cleared, waiting, open] = await Promise.all([
-        prisma.groundCommitment.count({ where: { groundId: r.groundId, status: 'DONE', settledAt: since } }),
-        prisma.groundDependency.count({ where: { groundId: r.groundId, status: 'CLEARED', clearedAt: since } }),
-        prisma.groundDependency.count({ where: { groundId: r.groundId, status: { not: 'CLEARED' } } }),
-        prisma.groundCommitment.count({ where: { groundId: r.groundId, status: 'UNKNOWN' } }),
+        howManyPromisesNow(prisma, { groundId: r.groundId, status: 'DONE', settledAt: since }),
+        theWaitsEndedBetween(prisma, { groundId: r.groundId }, since.gte, since.lte).then((x) => x.length),
+        prisma.groundDependency.count({ where: theOpenWaits({ groundId: r.groundId }) }),
+        howManyPromisesNow(prisma, { groundId: r.groundId, status: 'UNKNOWN' }),
       ]);
       const difference = deps.theDifference
         ? await deps.theDifference({ groundId: r.groundId, organizationId: r.ground.organizationId, leadUserId: r.ground.initiatorId, lastReleasedSession: Math.max(1, ...((r.releasedSessions as number[] | undefined) ?? [1])) }).catch(() => null)

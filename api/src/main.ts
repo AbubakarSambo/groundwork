@@ -157,6 +157,8 @@ async function bootstrap() {
    * code, was readable by anybody at /api/docs: the one document somebody copying us wants most.
    * It opens with a one-hour key an approved organisation gets from the Connect page (see
    * CredentialsController.docsLink); the key is kept in a cookie so the reference's own assets load.
+   * The JSON and YAML copies are served under the same path, so the one gate covers the whole
+   * reference: Swagger's own default put them at /api/docs-json, beside the gate (D-085).
    * DOCS_OPEN=true leaves it open, for local work.
    */
   const docsJwt = app.get(JwtService, { strict: false });
@@ -174,7 +176,7 @@ async function bootstrap() {
       res.status(403).type('text/plain').send('The API reference opens from the Connect page of an organisation with API access.');
     }
   });
-  SwaggerModule.setup('api/docs', app, document);
+  SwaggerModule.setup('api/docs', app, document, { jsonDocumentUrl: 'api/docs/json', yamlDocumentUrl: 'api/docs/yaml' });
 
   const httpAdapter = app.getHttpAdapter();
   httpAdapter.get('/health', (_req: unknown, res: ExpressResponse) => res.status(200).send('ok'));

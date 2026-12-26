@@ -15,7 +15,8 @@ const ONLY_THE_LEAD_CONFIRMS_SETUP = onlyTheLeadConfirmsSetup('Tunde Ade');
  * `declineQuestionForPerson` (a question for somebody on the check-in). The same four cases, on
  * both doors:
  *   1. the lead can;
- *   2. an admin cannot while the lead is still in the organisation, with the plain refusal sentence;
+ *   2. an admin of the organisation can while the lead is still in it, named as an admin (the 19 December demo run, issue 8, an exception
+ *      to decision 63 for Hafsah to confirm; it was refused with the plain sentence);
  *   3. an admin can once the lead has left, and the row a participant may read carries a sentence
  *      naming them;
  *   4. a participant (neither the lead nor an admin) never can.
@@ -72,7 +73,7 @@ function makeService(opts: { leadIsActive: boolean }) {
 
 describe('the refusal an admin or a participant reads', () => {
   it('names the lead and says plainly that nothing was changed', () => {
-    expect(ONLY_THE_LEAD_CONFIRMS_SETUP).toBe('Only Tunde Ade, who runs this check-in, can change how it is set up. An admin can only do that once Tunde has left the organisation. Nothing was changed.');
+    expect(ONLY_THE_LEAD_CONFIRMS_SETUP).toBe('Only Tunde Ade, who runs this check-in, or an admin of the organisation, can change how it is set up. Nothing was changed.');
   });
 });
 
@@ -85,10 +86,10 @@ describe('decision 63: who may confirm setup on a check-in', () => {
       expect((made as any).confirmedByAdminNote).toBeNull();
     });
 
-    it('an admin cannot add a context line while the lead is still in the organisation, and reads the plain refusal', async () => {
+    it('an admin of the organisation can add a context line while the lead is still in it, and the line names them as an admin', async () => {
       const { service } = makeService({ leadIsActive: true });
-      await expect(service.addContextLine(GROUND_ID, ADMIN_ID, { kind: 'NOTE', text: 'We are pausing the pilot.' }))
-        .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
+      const made = await service.addContextLine(GROUND_ID, ADMIN_ID, { kind: 'NOTE', text: 'We are pausing the pilot.' });
+      expect((made as any).confirmedByAdminNote).toBe('Ngozi Bello, an admin of the organisation, confirmed this.');
     });
 
     it('an admin can add a context line once the lead has left the organisation, and the line carries a sentence naming them', async () => {
@@ -121,12 +122,11 @@ describe('decision 63: who may confirm setup on a check-in', () => {
       expect(result.say).toContain('I have left it out.');
     });
 
-    it('an admin cannot confirm or decline a question while the lead is still in the organisation, and reads the plain refusal', async () => {
+    it('an admin of the organisation can confirm or decline a question while the lead is still in it', async () => {
       const { service } = makeService({ leadIsActive: true });
-      await expect(service.confirmQuestionForPerson(GROUND_ID, ADMIN_ID, 'q1', {}))
-        .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
-      await expect(service.declineQuestionForPerson(GROUND_ID, ADMIN_ID, 'q1'))
-        .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
+      const result = await service.confirmQuestionForPerson(GROUND_ID, ADMIN_ID, 'q1', {});
+      expect(result.confirmedByAdminNote).toBe('Ngozi Bello, an admin of the organisation, confirmed this.');
+      expect((await service.declineQuestionForPerson(GROUND_ID, ADMIN_ID, 'q1')).say).toContain('I have left it out.');
     });
 
     it('an admin can confirm a question once the lead has left, and the card carries a sentence naming them', async () => {

@@ -24,7 +24,7 @@ describe('ConversationContextService - feed-only code filtering (GW-07)', () => 
       },
     };
     const service = new ConversationContextService(prisma);
-    const { block } = await service.build({ groundId: 'g1', participantId: 'p1', sessionNumber: 1 });
+    const { block } = await service.build({ groundId: 'g1', participantId: 'p1', sessionNumber: 1, aMemberHere: true });
     expect(asked.filter((w) => w?.code !== undefined)).toEqual([]);
     for (const code of ALIGNMENT_FEED_ONLY_CODES) expect(block).not.toContain(code);
     expect(block).not.toContain('Surface to alignment feed only');
@@ -56,6 +56,7 @@ describe('ConversationContextService - disclosure detection (GW-08) & cross-refe
   it('GW-08: returns DISCLOSURE MODE block for harassment keyword - skips contribution-chat', async () => {
     const service = makeService();
     const { tone, block } = await service.build({
+      aMemberHere: true,
       groundId: 'g1', participantId: 'p1', sessionNumber: 2,
       latestMessage: 'I have been harassed and I do not feel safe.',
     });
@@ -67,6 +68,7 @@ describe('ConversationContextService - disclosure detection (GW-08) & cross-refe
   it('GW-08: returns CRISIS block for self-harm language', async () => {
     const service = makeService();
     const { tone, block } = await service.build({
+      aMemberHere: true,
       groundId: 'g1', participantId: 'p1', sessionNumber: 1,
       latestMessage: "I can't go on like this anymore.",
     });
@@ -77,6 +79,7 @@ describe('ConversationContextService - disclosure detection (GW-08) & cross-refe
   it('GW-08: legal proceedings message routes to the legal block', async () => {
     const service = makeService();
     const { block } = await service.build({
+      aMemberHere: true,
       groundId: 'g1', participantId: 'p1', sessionNumber: 2,
       latestMessage: 'My attorney has already filed a complaint.',
     });
@@ -86,6 +89,7 @@ describe('ConversationContextService - disclosure detection (GW-08) & cross-refe
   it('GW-08: ordinary message passes through to contribution-chat mode', async () => {
     const service = makeService();
     const { block } = await service.build({
+      aMemberHere: true,
       groundId: 'g1', participantId: 'p1', sessionNumber: 1,
       latestMessage: 'I shipped the API integration last month.',
     });
@@ -133,6 +137,7 @@ describe('ConversationContextService - Degree-3 invisible labour cross-reference
     const prisma: any = makePrisma({ crossOrgMentionCount: 3 });
     const service = new ConversationContextService(prisma);
     const { block } = await service.build({
+      aMemberHere: true,
       groundId: 'g1', participantId: 'p1', sessionNumber: 2,
       latestMessage: 'We shipped the migration this week.',
     });
@@ -149,6 +154,7 @@ describe('ConversationContextService - Degree-3 invisible labour cross-reference
     const prisma: any = makePrisma({ crossOrgMentionCount: 1 });
     const service = new ConversationContextService(prisma);
     const { block } = await service.build({
+      aMemberHere: true,
       groundId: 'g1', participantId: 'p1', sessionNumber: 2,
       latestMessage: 'We shipped the migration this week.',
     });
@@ -159,6 +165,7 @@ describe('ConversationContextService - Degree-3 invisible labour cross-reference
     const prisma: any = makePrisma({ crossOrgMentionCount: 0 });
     const service = new ConversationContextService(prisma);
     const { block } = await service.build({
+      aMemberHere: true,
       groundId: 'g1', participantId: 'p1', sessionNumber: 2,
       latestMessage: 'We shipped the migration this week.',
     });
@@ -169,6 +176,7 @@ describe('ConversationContextService - Degree-3 invisible labour cross-reference
     const prisma: any = makePrisma({ crossOrgMentionCount: 5 });
     const service = new ConversationContextService(prisma);
     const { block } = await service.build({
+      aMemberHere: true,
       groundId: 'g1', participantId: 'p1', sessionNumber: 1,
       latestMessage: 'We shipped the migration this week.',
     });

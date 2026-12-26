@@ -75,13 +75,13 @@ export function aPeriodReportSaid(f: APeriodReportFacts): string {
       const bits: string[] = [];
       if (p.rulesWritten > 0) bits.push(`${plural(p.rulesWritten, 'rule is', 'rules are')} written down for everyone`);
       if (p.decisionsOpen > 0) bits.push(`${plural(p.decisionsOpen, 'decision is', 'decisions are')} still open`);
-      lines.push(`In References and resources, ${bits.join(' and ')}.`);
+      lines.push(`On the Files page, ${bits.join(' and ')}.`);
     }
     out.push(`${p.label}. ${lines.join(' ')}`);
   }
   if (f.desk) out.push(`On the Desk, ${f.desk.replace(/^./, (c) => c.toLowerCase())}`);
   const names = f.parts.map((p) => `"${p.label}"`);
-  out.push(`This comes from the finished check-ins and boards of ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}${f.desk ? ', from the Desk,' : ''} and from References and resources.`);
+  out.push(`This comes from the finished check-ins and boards of ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}${f.desk ? ', from the Desk,' : ''} and from the Files page.`);
   return out.join('\n\n');
 }
 

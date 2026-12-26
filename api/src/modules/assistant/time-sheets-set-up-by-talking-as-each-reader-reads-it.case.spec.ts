@@ -40,9 +40,10 @@ describe('Grace, an admin, sets up time sheets by talking', () => {
   it('a change before the yes is said back again; on the yes it is written through the Suites service and read back the same', async () => {
     const o = anOrganisationToSetUp();
     await o.talk('u-grace', GRACES_ANSWERS);
-    expect(await o.says('u-grace', 'make it 35 hours a week')).toBe(`I have changed that. ${SAID_BACK(35)}`);
+    /* Changed 15 December 2026 (round 4, group F, D-091): "I have changed that." now says the lines that changed, read from the say-back kept for the yes, before the whole of it. */
+    expect(await o.says('u-grace', 'make it 35 hours a week')).toBe(`I have changed that. Each person is asked for 35 hours a week.\n\n${SAID_BACK(35)}`);
     expect(o.writes).toEqual([]);
-    expect(await o.says('u-grace', 'yes')).toBe(`I have set it up, and time sheets are switched on. ${THE_RULES_SAID(35)} You can change any of it by telling me, or on the Suites page.`);
+    expect(await o.says('u-grace', 'yes')).toBe(`I have set it up, and time sheets are switched on.\n\n${THE_RULES(35).join('\n')}\n\nYou can change any of it by telling me, or on the Suites page.`);
     const grace = o.as('u-grace');
     const page: any = await o.suites.forReader(grace);
     /* Batch S, S1: "Who approves?" is no longer saved: it was kept and never read. Who approves is the approval steps, checked below. */

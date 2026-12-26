@@ -1,10 +1,11 @@
 import { Cadence, CheckInStatus } from '@prisma/client';
-import { theRoundOn, whenTheFirstRoundOpens, type TheSchedule } from './the-check-ins-own-schedule';
+import { theRoundOn, whenTheFirstRoundOpens, type TheSchedule, THE_TIME_IT_OPENS, theTimeACheckInOpens, theStartOfTheDayIn } from './the-check-ins-own-schedule';
+import { theDayIn } from './when-a-handoff-is-due';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { totalSessionsFor } from './session-count';
 import { checksInOnlyWhenTheyChoose } from './the-lead-checks-in-when-they-choose';
 import { isShut, A_GROUND_IS_OVER, A_GROUND_HAS_STOPPED, A_GROUND_IS_HELD } from './a-ground-that-has-ended';
-import { theOrganisationsZone } from '../../common/the-organisations-own-day';
+import { isAZone, theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { WHAT_WOULD_YOU_LIKE_TO_ADD } from '../conversation/add-something';
 
 /**
@@ -35,6 +36,8 @@ export const NOT_IN_A_RUNNING_CHECK_IN = 'You are not in a check-in that is runn
 export type AScheduledCheckIn = {
   cadence?: Cadence | string | null;
   cadenceAnchorDay?: number | null;
+  /** Its own time of day, "HH:MM" (Ground.opensAt). */
+  opensAt?: string | null;
   cadenceDays?: number[] | null;
   workingDays?: number[] | null;
   startsAt?: Date | null;
@@ -51,6 +54,7 @@ function theScheduleOf(g: AScheduledCheckIn, zone: string | null): TheSchedule |
   return {
     cadence: g.cadence as Cadence,
     anchorDay: g.cadenceAnchorDay ?? null,
+    opensAt: g.opensAt ?? null,
     days: g.cadenceDays ?? null,
     workingDays: g.workingDays ?? [],
     startedAt: g.startsAt ?? g.createdAt ?? new Date(),
@@ -66,13 +70,69 @@ function theScheduleOf(g: AScheduledCheckIn, zone: string | null): TheSchedule |
 export async function whenTheirFirstSessionOpens(db: any, groundId: string, now: Date = theQuietHoursNow()): Promise<Date | null> {
   const g: any = await Promise.resolve(db?.ground?.findUnique?.({
     where: { id: groundId },
-    select: { organizationId: true, cadence: true, cadenceAnchorDay: true, cadenceDays: true, workingDays: true, startsAt: true, createdAt: true },
+    select: { organizationId: true, cadence: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, cadenceDays: true, workingDays: true, startsAt: true, createdAt: true },
   })).catch(() => null);
   if (!g) return null;
   const s = theScheduleOf(g, g.organizationId ? await theOrganisationsZone(db, g.organizationId).catch(() => null) : null);
   if (!s) return null;
   const opens = whenTheFirstRoundOpens(s);
   return opens > now ? opens : null;
+}
+
+/**
+ * A DAY MOVED MOVES EVERY CHECK-IN STILL TO OPEN (channels month, run 6, R6-29). Amani asked to move his Monday check-in to Tuesday from next
+ * week. The set day is the schedule's, but a person's next session is written with its day when they finish the one before, so a day changed
+ * on Tuesday still opened next week's on Monday for everybody who had already answered. Now each session still to open (not started, its day
+ * still to come) moves to the new day nearest the one it was given, in its own week: Monday 15 February becomes Tuesday 16 February. A session
+ * already open is left as it is, and session 1 keeps its own rule (whenTheirFirstSessionOpens). A day already gone is the same day the week after.
+ */
+export async function theCheckInsStillToOpenMoveToTheDay(db: any, groundId: string, day: number, now: Date = theQuietHoursNow()): Promise<number> {
+  const g: any = await Promise.resolve(db?.ground?.findUnique?.({ where: { id: groundId }, select: { organizationId: true } })).catch(() => null);
+  const zone = g?.organizationId ? await theOrganisationsZone(db, g.organizationId).catch(() => null) : null;
+  const rows: any[] = (await Promise.resolve(db?.checkIn?.findMany?.({
+    where: { groundId, isSetup: false, status: CheckInStatus.NOT_STARTED, sessionNumber: { gt: 1 }, availableFrom: { gt: now } },
+    select: { id: true, availableFrom: true },
+  })).catch(() => [])) ?? [];
+  const weekday = (d: Date) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: isAZone(zone) ? zone : THE_PRODUCTS_OWN_ZONE }));
+  let moved = 0;
+  for (const r of rows) {
+    const was = new Date(r.availableFrom);
+    let by = (day - weekday(was) + 7) % 7;
+    if (by > 3) by -= 7;
+    if (!by) continue;
+    /* Never into the past: a day already gone this week is the same day next week. */
+    const to = new Date(was.getTime() + (by * 86_400_000 > now.getTime() - was.getTime() ? by : by + 7) * 86_400_000);
+    await db.checkIn.update({ where: { id: r.id }, data: { availableFrom: to } });
+    moved += 1;
+  }
+  return moved;
+}
+
+/**
+ * A TIME CHANGED MOVES THE CHECK-INS STILL TO OPEN (the 19 December demo recording, issue 3). "Send the Federal liaison question at 9am" is kept on the
+ * check-in (Ground.opensAt), and every session that has not opened yet keeps its own day and opens at the new time. Whoever changes the time
+ * calls this once after writing it. A session already open is left as it is.
+ */
+export async function theCheckInsStillToOpenMoveToTheTime(db: any, groundId: string, now: Date = new Date()): Promise<number> {
+  const g: any = await Promise.resolve(db?.ground?.findUnique?.({ where: { id: groundId }, select: { organizationId: true, cadence: true, ...THE_TIME_IT_OPENS } })).catch(() => null);
+  if (!g) return 0;
+  const own = g.organizationId ? await theOrganisationsZone(db, g.organizationId).catch(() => null) : null;
+  const zone: string = isAZone(own) ? own : THE_PRODUCTS_OWN_ZONE;
+  const time = theTimeACheckInOpens(String(g.cadence), g.opensAt);
+  if (!time) return 0;
+  const rows: any[] = (await Promise.resolve(db?.checkIn?.findMany?.({
+    where: { groundId, isSetup: false, status: CheckInStatus.NOT_STARTED, availableFrom: { gt: now } },
+    select: { id: true, availableFrom: true },
+  })).catch(() => [])) ?? [];
+  let moved = 0;
+  for (const r of rows) {
+    const day = theDayIn(zone, new Date(r.availableFrom)).getTime();
+    const to = theStartOfTheDayIn(zone, day + time.hour * 3_600_000 + time.minute * 60_000);
+    if (to.getTime() === new Date(r.availableFrom).getTime()) continue;
+    await db.checkIn.update({ where: { id: r.id }, data: { availableFrom: to < now ? now : to } });
+    moved += 1;
+  }
+  return moved;
 }
 
 /**
@@ -112,7 +172,7 @@ export async function theSessionForADay(prisma: any, participantId: string, at: 
     where: { id: participantId },
     select: {
       id: true, groundId: true, partyType: true, managingOnly: true,
-      ground: { select: { status: true, organizationId: true, cadence: true, cadenceAnchorDay: true, cadenceDays: true, workingDays: true, startsAt: true, createdAt: true, endsAt: true, runsUntilEnded: true, timelineDays: true } },
+      ground: { select: { status: true, organizationId: true, cadence: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, cadenceDays: true, workingDays: true, startsAt: true, createdAt: true, endsAt: true, runsUntilEnded: true, timelineDays: true } },
     },
   });
   if (!p?.ground || checksInOnlyWhenTheyChoose(p) || isShut(p.ground.status)) return null;

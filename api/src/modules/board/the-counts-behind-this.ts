@@ -1,5 +1,5 @@
-import { CheckInStatus } from '@prisma/client';
-import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
+import { theThingsWithProof } from '../reports/the-weekly-report';
+import { theAccountOf, type TheAccount } from '../account/the-account';
 
 /**
  * THE COUNTS BEHIND THIS (decision 141 (2), Hafsah, 12 October 2026).
@@ -11,7 +11,7 @@ import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
  * each person's answers were rated), and it was taken away from every reader in `aba063cd`. What comes
  * back is not that sheet. It is a handful of plain sentences, every number counted here, by code, from
  * the record: sessions answered and missed, commitments made, kept, not kept and still open, waits still
- * open and cleared, and how many lines on the record a document backs. The model writes none of it and
+ * open and cleared, and how many of the things people said are proved, said the one way the week and the quick read say it. The model writes none of it and
  * nothing here rates a person.
  *
  * It travels inside `theJudgement`, so it reaches exactly the readers the judgement reaches and is taken
@@ -19,21 +19,27 @@ import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
  */
 
 export interface TheRecordToCount {
-  sessions: { status: string; isSetup?: boolean | null; closedReason?: string | null; personTurns: number }[];
+  /** Each person's check-ins, as the account counts them (the one count; fix round 27, AA). */
+  checkIns: TheAccount['people'][number]['checkIns'][];
   commitments: { status: string }[];
-  waits: { status: string }[];
-  lines: { anchoredDocumentId?: string | null; recallBased?: boolean | null; disputedAt?: Date | null }[];
+  waits: { open: boolean }[];
+  /** The lines said and the things proved among them, from the one count (the-lines-said.ts; fix plan 16, V2). */
+  proof: { said: number; proved: number };
 }
 
 export interface TheCountsBehindThis {
   answered: number;
   missed: number;
+  started: number;
   commitmentsMade: number;
   commitmentsKept: number;
   commitmentsNotKept: number;
   commitmentsOpen: number;
+  /** Called off (DROPPED): nobody failed it, so it is neither kept nor not kept. */
+  commitmentsCalledOff: number;
   waitsOpen: number;
   waitsCleared: number;
+  /** The lines said, and the things proved among them. */
   lines: number;
   backedLines: number;
   /** The same numbers, as sentences a person reads. */
@@ -41,7 +47,6 @@ export interface TheCountsBehindThis {
 }
 
 const OPEN_COMMITMENT = new Set(['OPEN', 'UNKNOWN']);
-const OPEN_WAIT = new Set(['WAITING', 'BLOCKING']);
 
 const a = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const was = (n: number) => (n === 1 ? 'was' : 'were');
@@ -49,58 +54,55 @@ const is = (n: number) => (n === 1 ? 'is' : 'are');
 
 /** Counts the record. Pure, so the numbers can be checked against a fixture. */
 export function countTheRecord(r: TheRecordToCount): TheCountsBehindThis {
-  const sessions = (r.sessions ?? []).filter((s) => !s.isSetup && s.status === CheckInStatus.COMPLETED);
-  const missed = sessions.filter((s) => s.closedReason === CLOSED_BY_THE_CLOCK && s.personTurns === 0).length;
-  const answered = sessions.length - missed;
-  const commitments = (r.commitments ?? []).filter((c) => c.status !== 'DROPPED');
+  /* By the one count each person's record, My work and the morning read (D-04-R27-01: these said "0 answered and 0 missed" beside a
+     morning that said Daniel answered 1 of 1 and his record that he had started one and missed Monday's). */
+  const sum = (f: (c: TheRecordToCount['checkIns'][number]) => number) => (r.checkIns ?? []).reduce((n, c) => n + f(c), 0);
+  const answered = sum((c) => c.made);
+  const started = sum((c) => c.started);
+  const missed = sum((c) => c.missed);
+  const commitments = r.commitments ?? [];
   const commitmentsKept = commitments.filter((c) => c.status === 'DONE').length;
   const commitmentsNotKept = commitments.filter((c) => c.status === 'NOT_DONE' || c.status === 'MISSED').length;
   const commitmentsOpen = commitments.filter((c) => OPEN_COMMITMENT.has(c.status)).length;
-  const waitsOpen = (r.waits ?? []).filter((w) => OPEN_WAIT.has(w.status)).length;
-  const waitsCleared = (r.waits ?? []).filter((w) => w.status === 'CLEARED').length;
-  const lines = (r.lines ?? []).filter((l) => !l.disputedAt);
-  const backedLines = lines.filter((l) => !!l.anchoredDocumentId).length;
+  /* A promise called off is said so, as the board's own card and Ask say it (retest 24, D-12-R23-04), never as not kept. */
+  const commitmentsCalledOff = commitments.filter((c) => c.status === 'DROPPED').length;
+  const waitsOpen = (r.waits ?? []).filter((w) => w.open).length;
+  const waitsCleared = (r.waits ?? []).length - waitsOpen;
+  const { said, proved } = r.proof ?? { said: 0, proved: 0 };
 
   const says: string[] = [];
-  says.push(`${a(answered, 'check-in was', 'check-ins were')} answered and ${missed} ${was(missed)} missed.`);
+  says.push(`${a(answered, 'check-in was', 'check-ins were')} answered and ${missed} ${was(missed)} missed.${started ? ` ${a(started, 'more was', 'more were')} started and not finished yet.` : ''}`);
   if (commitments.length === 0) {
     says.push('Nobody has made a commitment on the record yet.');
+  } else if (commitments.length === 1) {
+    /* One commitment is said with where it stands, never as "Of it, 0 were kept" (fix plan 15, U4). */
+    const where = commitmentsKept ? 'it was kept' : commitmentsNotKept ? 'it was not kept' : commitmentsCalledOff ? 'it was called off' : 'it is still open';
+    says.push(`1 commitment was made, and ${where}.`);
   } else {
-    const parts = [`${commitmentsKept} ${was(commitmentsKept)} kept`];
-    if (commitmentsNotKept) parts.push(`${commitmentsNotKept} ${was(commitmentsNotKept)} not kept`);
-    parts.push(`${commitmentsOpen} ${is(commitmentsOpen)} still open`);
-    const joined = parts.length === 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
-    says.push(`${a(commitments.length, 'commitment was', 'commitments were')} made. Of ${commitments.length === 1 ? 'it' : 'these'}, ${joined}.`);
+    const parts = [
+      commitmentsKept ? `${commitmentsKept} ${was(commitmentsKept)} kept` : null,
+      commitmentsNotKept ? `${commitmentsNotKept} ${was(commitmentsNotKept)} not kept` : null,
+      commitmentsCalledOff ? `${commitmentsCalledOff} ${was(commitmentsCalledOff)} called off` : null,
+      commitmentsOpen ? `${commitmentsOpen} ${is(commitmentsOpen)} still open` : null,
+    ].filter((p): p is string => !!p);
+    const joined = parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+    says.push(`${commitments.length} commitments were made.${joined ? ` ${joined.charAt(0).toUpperCase()}${joined.slice(1)}.` : ''}`);
   }
   if (waitsOpen + waitsCleared === 0) {
     says.push('Nobody has said they are waiting on anyone.');
   } else {
     says.push(`${a(waitsOpen, 'wait is', 'waits are')} still open and ${waitsCleared} ${waitsCleared === 1 ? 'has' : 'have'} been cleared.`);
   }
-  if (lines.length) says.push(`${backedLines} of the ${a(lines.length, 'line', 'lines')} on the record ${is(backedLines)} backed by a document.`);
-  else says.push('Nothing is on the record yet.');
+  says.push(theThingsWithProof(said, proved, false, '')?.says ?? 'Nothing is on the record yet.');
 
-  return { answered, missed, commitmentsMade: commitments.length, commitmentsKept, commitmentsNotKept, commitmentsOpen, waitsOpen, waitsCleared, lines: lines.length, backedLines, says };
+  return { answered, missed, started, commitmentsMade: commitments.length, commitmentsKept, commitmentsNotKept, commitmentsOpen, commitmentsCalledOff, waitsOpen, waitsCleared, lines: said, backedLines: proved, says };
 }
 
-/** Reads the record of one check-in and counts it. */
+/** Counts one check-in's account. */
 export async function theCountsBehindThis(prisma: any, groundId: string): Promise<TheCountsBehindThis | null> {
   try {
-    const [sessions, commitments, waits, lines] = await Promise.all([
-      prisma.checkIn.findMany({
-        where: { groundId, isSetup: false, status: CheckInStatus.COMPLETED },
-        select: { status: true, isSetup: true, closedReason: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } } },
-      }),
-      prisma.groundCommitment.findMany({ where: { groundId }, select: { status: true } }),
-      prisma.groundDependency.findMany({ where: { groundId }, select: { status: true } }),
-      prisma.recordEntry.findMany({ where: { participant: { groundId } }, select: { anchoredDocumentId: true, recallBased: true, disputedAt: true } }),
-    ]);
-    return countTheRecord({
-      sessions: (sessions ?? []).map((s: any) => ({ ...s, personTurns: Array.isArray(s?.turns) ? s.turns.length : 0, turns: undefined })),
-      commitments: commitments ?? [],
-      waits: waits ?? [],
-      lines: lines ?? [],
-    });
+    const a = await theAccountOf(prisma, groundId);
+    return countTheRecord({ checkIns: a.people.map((p) => p.checkIns), commitments: a.promises, waits: a.waits, proof: { said: a.checkIn.counts.linesSaid, proved: a.checkIn.counts.linesShown } });
   } catch {
     return null;
   }

@@ -1,5 +1,6 @@
 import { Section, Button, Empty, RowList, Row } from '@/components/gw/ui'
 import { useAskStore } from '@/stores/ask'
+import { useAskName } from '@/lib/ask-name'
 import type { YourBoard } from '@/api/you'
 import { TenAPage } from './TenAPage'
 
@@ -10,11 +11,12 @@ import { TenAPage } from './TenAPage'
  */
 export function YourToDos({ b }: { b: YourBoard }) {
   const showAsk = useAskStore(s => s.show)
+  const askName = useAskName()
   const todos = b.todos ?? []
   return (
     <Section heading="Your to-dos" action={<Button kind="secondary" size="small" onClick={showAsk}>Add a to-do</Button>}>
       {todos.length === 0 ? (
-        <Empty>You have no to-dos open. To add one, tell Groundwork in Ask what you want to remember.</Empty>
+        <Empty>{`You have no to-dos open. To add one, tell ${askName} what you want to remember.`}</Empty>
       ) : (
         <TenAPage items={todos} label="your to-dos">
           {shown => (

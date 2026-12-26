@@ -170,19 +170,19 @@ describe('a name with no verb, and "my" in the lead\'s own line, as each reader 
   ];
   it('Bisi, the lead, reads a full sentence for each, and "your team"', async () => {
     expect(await namesAs(people, 'u-bisi', objectives, 'u-bisi')).toEqual([
-      'The team is keeping spending on field visits to no more than 180,000.',
+      'Spending on field visits should stay at no more than 180,000 for the team.',
       'You need your team to stop missing documents.',
     ]);
   });
   it('Ngozi, in the check-in, reads them about the team and about Bisi, never "Bisi\'s team"', async () => {
     expect(await namesAs(people, 'u-bisi', objectives, 'u-ngozi')).toEqual([
-      'The team is keeping spending on field visits to no more than 180,000.',
+      'Spending on field visits should stay at no more than 180,000 for the team.',
       'Bisi Adeyemi needs the team to stop missing documents.',
     ]);
   });
   it('an admin outside the check-in reads the same as Ngozi', async () => {
     expect(await namesAs(people, 'u-bisi', objectives, ...ADMIN)).toEqual([
-      'The team is keeping spending on field visits to no more than 180,000.',
+      'Spending on field visits should stay at no more than 180,000 for the team.',
       'Bisi Adeyemi needs the team to stop missing documents.',
     ]);
   });
@@ -211,7 +211,7 @@ describe('a sentence that says its own number is kept, whatever its verb', () =>
     expect(said('The teams hit a total revenue target of 12 million for the quarter.', 12_000_000)).toBe('The teams hit a total revenue target of 12 million for the quarter.');
   });
   it('still gives a name that only says what is counted its holder and its number', () => {
-    expect(said('Spending on field visits.', 180_000)).toBe('The team is aiming for 180,000 spending on field visits.');
+    expect(said('Spending on field visits.', 180_000)).toBe('Spending on field visits should reach 180,000 for the team.');
     expect(said('10,000 units', 10_000)).toBe('The team is aiming for 10,000 units.');
     expect(said('Activate 4 points a week', 4, 'Brian Otieno')).toBe('Brian Otieno is aiming for 4 points a week.');
     expect(aThingToDoIsWhatItCounts('Open 10 new leads weekly')).toBe('10 new leads weekly');
@@ -246,5 +246,24 @@ describe('an aim already written as a sentence reads as itself', () => {
     expect(said('Activate 4 points a week', 4, 'Brian Otieno')).toBe('Brian Otieno is aiming for 4 points a week.');
     expect(aThingToDoIsWhatItCounts('Open 10 new leads weekly')).toBe('10 new leads weekly');
     expect(aThingToDoIsWhatItCounts('Sell 8 freezers per week.')).toBe('8 freezers per week.');
+  });
+});
+
+describe('a place the lead wrote keeps its capital (D-324W)', () => {
+  it('Achieng reads Wairimu\'s and Musa\'s aims as she wrote them, with whose they are at the end', () => {
+    expect(anAimAsASentence('Malaba border dwell per truck', { speaker: null, holder: 'Wairimu Kamau', target: 36, direction: 'LIMIT' }))
+      .toBe('Malaba border dwell per truck should stay at no more than 36 for Wairimu Kamau.');
+    expect(anAimAsASentence('Busia border wait per truck', { speaker: null, holder: 'Musa Kiprono', target: 30, direction: 'LIMIT' }))
+      .toBe('Busia border wait per truck should stay at no more than 30 for Musa Kiprono.');
+  });
+
+  it('the lead reads "Malaba border dwell per truck" as she wrote it', () => {
+    expect(anAimAsASentence('Malaba border dwell per truck', { speaker: null, holder: null, target: 36, direction: 'LIMIT' }))
+      .toBe('Malaba border dwell per truck should stay at no more than 36 for the team.');
+    expect(anAimAsASentence('Kisumu depot lease renewed', { speaker: null, holder: null, target: null }))
+      .toBe('Kisumu depot lease renewed is what the team is working towards.');
+    /* D-08-R3-01: "Menus should be met for Kito Mwangi." did not read. */
+    expect(anAimAsASentence('Menus', { speaker: null, holder: 'Kito Mwangi', target: null })).toBe('Menus is what Kito Mwangi is working towards.');
+    expect(anAimAsASentence('Menus', { speaker: null, holder: 'You', target: null })).toBe('Menus is what you are working towards.');
   });
 });

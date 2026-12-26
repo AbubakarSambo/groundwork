@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { EXPECTATION_PROMPT, EXPECTATION_SCHEMA, READ_THE_AIMS } from './prompt-library';
+import { EXPECTATION_PROMPT, EXPECTATION_SCHEMA } from './prompt-library';
+import { READ_THE_AIMS } from './the-assessment';
 import { THE_ASSESSMENT_PROMPT, THE_ASSESSMENT_SCHEMA } from './the-assessment';
 
 /**
@@ -110,9 +111,9 @@ describe('a number said about one person is that person\'s', () => {
   });
 
   it('does not duplicate one they restate, and never overwrites a number already on the board', () => {
-    /* Matched by owner and by what the aim is about, not only its exact name (requests 109 b, 111 b): see
-       one-aim-said-three-times-is-one-target.spec.ts for what a person reads. */
-    expect(owned).toMatch(/theAimsThatAreNew\(\[aim\], theirOwn\)/);
+    /* Matched by holder and figure (theAimItIs, fix round 5, D-02-R4-02: the wording match let "Seal 60 containers" stand beside
+       Hamid's "Containers stuffed and sealed at Kitengela" of 60). See one-holder-one-figure-is-one-aim.spec.ts for what a person reads. */
+    expect(owned).toMatch(/theAimItIs\(aim, theirOwn\)/);
     expect(owned).toMatch(/data: fresh\.map/);
   });
 

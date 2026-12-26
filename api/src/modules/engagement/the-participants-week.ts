@@ -1,3 +1,6 @@
+import { mayBeQuoted, whatTheyNowSaySaid } from '../conversation/their-words-as-said';
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
+import { waitingForAnAdminsYesIn } from '../participants/held-for-a-seat';
 import { GroundStatus } from '@prisma/client';
 import { theConfirmedWaits, whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
@@ -11,6 +14,8 @@ import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 import { cleanText } from '../reports/what-the-record-actually-holds';
+import { theLinesThisReaderMayRead, thePerson, theirOwnLinesWhereverTheyAre } from '../conversation/who-may-read-a-line';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 /**
  * THE PARTICIPANT'S WEEK, BY EMAIL (decision 109; engagement spec section 25), FROM THEIR OWN YOU BOARD.
@@ -118,7 +123,7 @@ export interface TheirWeek {
   /** What they said they would do, still open, in their own words. */
   open: string[];
   /** The same, with the check-in and the day each was said, where known: each is then said on its own (messages test, 19 October, finding 14). */
-  openSaid?: { text: string; checkIn: string; day: string | null; since?: WhatWasSaidSince }[];
+  openSaid?: { text: string; checkIn: string; day: string | null; since?: WhatWasSaidSince; /** Their words, only where typed word for word. */ theirWords?: string }[];
   /** What they kept, in their own words, where the count can say which (finding 14: "You kept the one thing" said not which). */
   keptWhat?: string[];
   /**
@@ -142,7 +147,7 @@ export interface TheirWeek {
 }
 
 /** The line said since about a promise still open: who said it ("you", a first name, or "somebody in the check-in"), on which day, in their words. */
-export interface WhatWasSaidSince { who: string; day: string | null; words: string }
+export interface WhatWasSaidSince { who: string; day: string | null; words: string; /** Quoted only where they typed it word for word (mayBeQuoted). */ saidWordForWord?: boolean }
 
 /**
  * WHAT WAS SAID SINCE OF EACH OPEN PROMISE, FROM THE ONE LINE THE RECORD KEEPS ON IT (Msingi round 8, U-D). Imani read "Two things you said
@@ -164,22 +169,22 @@ export async function whatWasSaidSinceOf(
   const wanted = new Set(open.map(key));
   const idOf = new Map((board?.saidYoudDo ?? []).filter((s) => s?.id && wanted.has(key(s))).map((s) => [String(s.id), key(s)] as [string, string]));
   if (!idOf.size) return out;
-  const promises: any[] = (await Promise.resolve(prisma.groundCommitment?.findMany?.({
-    where: { id: { in: [...idOf.keys()] }, status: 'UNKNOWN', saidSinceEntryId: { not: null } },
-    select: { id: true, saidSinceEntryId: true, ground: { select: { peersVisibleToEachOther: true } } },
-  })).catch(() => [])) ?? [];
+  const promises: any[] = await thePromisesNow(prisma, { id: { in: [...idOf.keys()] }, status: 'UNKNOWN', saidSinceEntryId: { not: null } }, {
+    select: { id: true, participantId: true, saidSinceEntryId: true, ground: { select: { peersVisibleToEachOther: true, whoSeesTargets: true } } },
+  });
   if (!Array.isArray(promises) || !promises.length) return out;
   const lines: any[] = (await Promise.resolve(prisma.recordEntry?.findMany?.({
-    where: { id: { in: promises.map((p) => p.saidSinceEntryId) }, disputedAt: null },
-    select: { id: true, participantId: true, text: true, createdAt: true, standing: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+    /* Each line only where the person whose promise it is may read it (who-may-read-a-line.ts): never a line about a colleague. */
+    where: { disputedAt: null, OR: promises.map((p) => ({ id: p.saidSinceEntryId, ...theLinesThisReaderMayRead(thePerson(p.participantId), p.ground?.whoSeesTargets) })) },
+    select: { id: true, participantId: true, text: true, createdAt: true, saidWordForWord: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
   })).catch(() => [])) ?? [];
   for (const p of promises) {
     const line = (Array.isArray(lines) ? lines : []).find((l) => l.id === p.saidSinceEntryId);
-    const words = line && line.standing !== 'cannot be true' ? cleanText(String(line.text ?? '')).trim() : '';
+    const words = line ? cleanText(String(line.text ?? '')).trim() : '';
     if (!words) continue;
     const named = p.ground?.peersVisibleToEachOther !== false ? nameToCall(line.participant) : null;
     const who = ownParticipantIds.includes(line.participantId) ? 'you' : named && aNameToList(named) ? named : 'somebody in the check-in';
-    out.set(idOf.get(String(p.id))!, { who, day: line.createdAt ? whenItWas(new Date(line.createdAt), 'weekdayAndDay', zone) : null, words });
+    out.set(idOf.get(String(p.id))!, { who, day: line.createdAt ? whenItWas(new Date(line.createdAt), 'weekdayAndDay', zone) : null, words, saidWordForWord: line.saidWordForWord === true });
   }
   return out;
 }
@@ -218,7 +223,11 @@ export function theirWeekInWords(firstName: string | null | undefined, w: TheirW
     const when = w.keptSince ? `since ${w.keptSince}` : 'in the last four weeks';
     lines.push(kept.of === 1 ? `You kept the one thing you said you would do ${when}${which}.` : kept.kept === kept.of ? `You kept all ${aNumberInWords(kept.of)} things you said you would do ${when}${which}.` : `You kept ${aNumberInWords(kept.kept)} of the ${aNumberInWords(kept.of)} things you said you would do ${when}${which}.`);
   }
-  const saidWhere = (o: { text: string; checkIn: string; day: string | null }) => `${o.day ? `On ${o.day}, in` : 'In'} "${o.checkIn}", you said "${trimmed(o.text)}".`;
+  /* A promise's text is the promise as an action, not their words: quoted only where their own words were typed word for word (mayBeQuoted,
+     carried as theirWords), otherwise said plainly (D-02-R26-04). */
+  const saidWhere = (o: { text: string; checkIn: string; day: string | null; theirWords?: string }) => `${o.day ? `On ${o.day}, in` : 'In'} "${o.checkIn}", ${o.theirWords
+    ? `you said "${trimmed(o.theirWords)}".`
+    : `you said you would do this. ${cap(trimmed(o.text))}.`}`;
   if (quiet?.length) {
     /* EACH ON ITS OWN, WITH WHERE AND WHEN IT WAS SAID (messages test, 19 October, finding 14): "Follow up with her" in a list of three said
        nothing about which customer or when. The latest first; the rest are counted, and are on their page. */
@@ -230,7 +239,11 @@ export function theirWeekInWords(firstName: string | null | undefined, w: TheirW
   if (spoken.length) {
     const n = spoken.length;
     lines.push(`Here is what was said since about ${n === 1 ? 'one thing' : `${aNumberInWords(n)} things`} you said you would do.`);
-    for (const o of [...spoken].reverse().slice(0, 3)) lines.push(`${saidWhere(o)} ${o.since!.day ? `On ${o.since!.day}, ${o.since!.who}` : `Since then, ${o.since!.who}`} said "${trimmed(o.since!.words)}".`);
+    /* Their words quoted only where they typed them word for word; the record's sentence about it is said plainly (D-02-R26-04). */
+    for (const o of [...spoken].reverse().slice(0, 3)) {
+      const whoSaid = `${o.since!.day ? `On ${o.since!.day}, ${o.since!.who}` : `Since then, ${o.since!.who}`} said`;
+      lines.push(`${saidWhere(o)} ${mayBeQuoted(o.since!.saidWordForWord) ? `${whoSaid} "${trimmed(o.since!.words)}".` : whatTheyNowSaySaid(whoSaid, o.since!.words)}`);
+    }
     if (n > 3) lines.push(`The other ${aNumberInWords(n - 3)} ${n - 3 === 1 ? 'is' : 'are'} on your page.`);
   }
   if (!w.openSaid?.length && w.open.length) {
@@ -276,52 +289,54 @@ export async function sendTheParticipantsWeeks(
     where: { userId: { not: null }, managingOnly: false, ground: { status: { notIn: TERMINAL }, ...inThisRunsOrganisation() } },
     select: {
       id: true, userId: true, groundId: true, partyType: true,
-      ground: { select: { label: true, report: { select: { releasedAt: true } }, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true } },
+      ground: { select: { label: true, initiatorId: true, report: { select: { releasedAt: true } }, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true } },
       checkIns: { where: { status: 'COMPLETED', completedAt: { gte: began } }, select: { id: true }, take: 1 },
     },
     orderBy: { id: 'asc' },
     ...page,
   }), 1000);
-  const open = new Map<string, { labels: Set<string>; participantIds: string[]; groundIds: string[]}>();
+  const open = new Map<string, { labels: Set<string>; participantIds: string[]; groundIds: string[]; places: { participantId: string; runsIt: boolean }[] }>();
   for (const r of rows) {
     const stillGoing = (r.checkIns?.length ?? 0) > 0 || thereIsASessionToCome(r.ground, now);
     if (!stillGoing) continue;
-    const o = open.get(r.userId) ?? { labels: new Set<string>(), participantIds: [], groundIds: [] };
+    const o = open.get(r.userId) ?? { labels: new Set<string>(), participantIds: [], groundIds: [], places: [] };
     o.labels.add(r.ground.label);
     o.groundIds.push(r.groundId);
     o.participantIds.push(r.id);
+    o.places.push({ participantId: r.id, runsIt: r.ground.initiatorId === r.userId });
     open.set(r.userId, o);
   }
   const link = `${(deps.frontendUrl || '').replace(/\/$/, '')}/you`;
   let tried = 0;
   for (const [userId, mine] of open) {
     try {
-      const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, firstName: true, role: true, organizationId: true, isActive: true, deletedAt: true, awaitingOrgApproval: true } });
-      if (!user?.email || user.deletedAt || user.isActive === false || user.awaitingOrgApproval) continue;
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, firstName: true, role: true, organizationId: true, isActive: true, deletedAt: true } });
+      if (!user?.email || user.deletedAt || user.isActive === false) continue;
+      /* Nor anybody waiting for an admin's yes where their week is read, by the one reader of waiting (group C third review). */
+      if (await waitingForAnAdminsYesIn(prisma, user.organizationId, userId)) continue;
       const board = await deps.board.forReader({ userId, email: user.email, organizationId: user.organizationId, role: user.role });
       const inOpen = (label: string) => mine.labels.has(label);
       /* What they are waiting on: their own handoffs, in their own words, in check-ins still going. Who they wait on is said only where they named a
          person who is somebody the check-in lets them see (peers visible), or in their own words for it. */
       const waits: any[] = await prisma.groundDependency.findMany({
-        where: { fromParticipantId: { in: mine.participantIds }, status: { in: ['WAITING', 'BLOCKING'] }, clearedAt: null },
+        where: theOpenWaits({ fromParticipantId: { in: mine.participantIds } }),
         select: { what: true, onLabel: true, ground: { select: { label: true, peersVisibleToEachOther: true } }, onParticipant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
         orderBy: { createdAt: 'asc' },
       });
       /* What they kept, only from check-ins still going: their own settled commitments there, in the last four weeks. */
       /* Their own words, for "my supervisor" said back to them as "your supervisor". */
-      const ownLines: any[] = await Promise.resolve(prisma.recordEntry?.findMany?.({ where: { participantId: { in: mine.participantIds }, disputedAt: null }, select: { text: true } }) ?? []).catch(() => []);
-      const commitments: any[] = await Promise.resolve(prisma.groundCommitment.findMany({
-        where: { groundId: { in: mine.groundIds }, participantId: { in: mine.participantIds }, status: { in: ['DONE', 'NOT_DONE'] } },
+      const ownLines: any[] = await Promise.resolve(prisma.recordEntry?.findMany?.({ where: { disputedAt: null, ...theirOwnLinesWhereverTheyAre(mine.places) }, select: { text: true } }) ?? []).catch(() => []);
+      const commitments: any[] = await thePromisesNow(prisma, { groundId: { in: mine.groundIds }, participantId: { in: mine.participantIds }, status: { in: ['DONE', 'NOT_DONE'] } }, {
         select: { status: true, createdAt: true, settledAt: true, text: true },
-      })).catch(() => []);
+      });
       /* The day each open thing was said, in the organisation's own zone. */
       const zone = await theOrganisationsZone(prisma, user.organizationId).catch(() => null);
       const own = theOwnWeekOf(board);
       const since = await whatWasSaidSinceOf(prisma, board, own.open, mine.participantIds, zone ?? undefined);
       /* Which of the waits on them only the speaker claims: no promise of theirs in that check-in names it (decision 137). */
       const onThem: any[] = await Promise.resolve(prisma.groundDependency.findMany({
-        where: { onParticipantId: { in: mine.participantIds }, status: { in: ['WAITING', 'BLOCKING'] }, clearedAt: null },
-        select: { id: true, groundId: true, onParticipantId: true, what: true, triedSaid: true, ground: { select: { label: true } } },
+        where: theOpenWaits({ onParticipantId: { in: mine.participantIds } }),
+        select: { id: true, groundId: true, onParticipantId: true, what: true, triedSaid: true, triedSaidAt: true, ground: { select: { label: true } } },
       })).catch(() => []);
       const confirmed = await theConfirmedWaits(prisma, Array.isArray(onThem) ? onThem : []);
       const onlyClaimed = new Map((Array.isArray(onThem) ? onThem : []).filter((d) => !confirmed.has(d.id)).map((d) => [`${d.ground?.label ?? ''}|${(d.what ?? '').trim().toLowerCase()}`, d] as [string, any]));
@@ -330,7 +345,7 @@ export async function sendTheParticipantsWeeks(
       const week: TheirWeek = {
         kept: theOwnKept(Array.isArray(commitments) ? commitments : [], now),
         open: own.open.filter((s) => inOpen(s.checkIn)).map((s) => s.text),
-        openSaid: own.open.filter((s) => inOpen(s.checkIn)).map((s) => ({ text: s.text, checkIn: s.checkIn, day: s.saidAt ? whenItWas(s.saidAt, 'weekdayAndDay', zone ?? undefined) : null, ...(since.has(`${s.checkIn}|${s.text}`) ? { since: since.get(`${s.checkIn}|${s.text}`) } : {}) })),
+        openSaid: own.open.filter((s) => inOpen(s.checkIn)).map((s) => ({ text: s.text, checkIn: s.checkIn, ...(s.theirWords ? { theirWords: s.theirWords } : {}), day: s.saidAt ? whenItWas(s.saidAt, 'weekdayAndDay', zone ?? undefined) : null, ...(since.has(`${s.checkIn}|${s.text}`) ? { since: since.get(`${s.checkIn}|${s.text}`) } : {}) })),
         keptWhat: theOwnKeptWords(Array.isArray(commitments) ? commitments : [], now),
         keptSince: theDayTheCountBegins(Array.isArray(commitments) ? commitments : [], now, zone ?? undefined),
         waitingOn: waits.filter((d) => inOpen(d.ground?.label)).filter((d) => !!d.what?.trim()).map((d) => ({

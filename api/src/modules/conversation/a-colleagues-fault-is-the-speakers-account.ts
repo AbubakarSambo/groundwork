@@ -25,7 +25,7 @@
  */
 
 import { intoSentences } from './nothing-invented-reaches-them';
-import { labelsForParties } from '../reports/party-labels';
+import { everybodyTheLettersBelongTo, labelsForParties } from '../reports/party-labels';
 import { whatTheyTriedInFull, theConfirmedWaits, theirOwnPromiseNamesIt } from '../grounds/a-wait-is-the-speakers-account';
 
 export interface AWaitAsTheRecordHoldsIt {
@@ -272,7 +272,7 @@ export async function whatTheRecordHoldsForBlame(
   try {
     const parts: any[] = (await prisma.groundParticipant?.findMany?.({
       where: { groundId },
-      select: { id: true, partyType: true, nameGiven: true, roleAsDescribed: true, createdAt: true, user: { select: { firstName: true, lastName: true } } },
+      ...everybodyTheLettersBelongTo({ roleAsDescribed: true }),
     })) ?? [];
     const nameOf = new Map<string, string>();
     if (opts.asLabels) for (const [id, label] of labelsForParties(parts as any)) { if (label) nameOf.set(id, label); }

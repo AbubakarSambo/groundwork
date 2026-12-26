@@ -85,13 +85,13 @@ describe('Brian, invited and not joined, writes "Hi" from the number the company
     h.prisma.person.updateMany = jest.fn(async () => ({ count: 1 }));
     h.prisma.groundParticipant.findFirst = jest.fn(async (q: any) => (q?.where?.inviteToken ? { inviteToken: 'tok-brian' } : null));
     /* Every invitation waiting is read now, not only the first (polish round 15): the mock answers the list the same way. */
-    h.prisma.groundParticipant.findMany = jest.fn(async (q: any) => (q?.where?.inviteToken && !joined ? [{ inviteToken: 'tok-brian' }] : []));
+    h.prisma.groundParticipant.findMany = jest.fn(async (q: any) => (q?.where?.invitedAt && !joined ? [{ id: 'p-brian', userId: null, inviteToken: 'tok-brian', invitedAt: new Date() }] : []));
     h.prisma.user = { findFirst: jest.fn(async () => (joined ? { id: 'u-brian' } : null)), findUnique: jest.fn(async () => null) };
     h.prisma.checkIn.findMany = jest.fn(async () => (joined ? [{ id: 'ci-brian-1', status: 'NOT_STARTED', sessionNumber: 1, availableFrom: null, createdAt: new Date(), ground: { label: 'Litigation team daily', scenario: 'PULSE_CHECK', overWhatsApp: null, cadence: 'DAILY' } }] : []));
     await h.service.handle('org-1', h.message('Hi'), 'ours');
     expect(participants.accept).toHaveBeenCalledWith('tok-brian');
     /* A lapsed emailed link does not stop the number the company added (Halden quarter test: Garba wrote three weeks after his invitation). */
-    expect(h.prisma.groundParticipant.updateMany).toHaveBeenCalledWith({ where: { inviteToken: { in: ['tok-brian'] }, userId: null }, data: { inviteTokenExpiresAt: null } });
+    expect(h.prisma.groundParticipant.updateMany).toHaveBeenCalledWith({ where: { id: 'p-brian', userId: null }, data: { inviteToken: 'tok-brian', inviteTokenExpiresAt: null } });
     expect(h.conversation.open).toHaveBeenCalledWith('ci-brian-1', 'u-brian', undefined); /* a greeting opens with no added question */
     expect(h.said.join(' ')).not.toMatch(/You have no check-in open right now|not connected to a Groundwork sign-in/);
   });
@@ -105,7 +105,7 @@ describe('Brian, invited and not joined, writes "Hi" from the number the company
     h.prisma.person.findFirst = jest.fn(async () => ({ id: 'person-brian', email: 'brian@muchemi.test', phone: '+254712345678' }));
     h.prisma.person.updateMany = jest.fn(async () => ({ count: 1 }));
     h.prisma.groundParticipant.findFirst = jest.fn(async () => (joined ? null : { ground: { label: 'Litigation team daily' } }));
-    h.prisma.groundParticipant.findMany = jest.fn(async (q: any) => (q?.where?.inviteToken && !joined ? [{ inviteToken: 'tok-brian' }] : []));
+    h.prisma.groundParticipant.findMany = jest.fn(async (q: any) => (q?.where?.invitedAt && !joined ? [{ id: 'p-brian', userId: null, inviteToken: 'tok-brian', invitedAt: new Date() }] : []));
     h.prisma.user = { findFirst: jest.fn(async () => (joined ? { id: 'u-brian' } : null)), findUnique: jest.fn(async () => null), updateMany: jest.fn(async () => ({ count: 0 })) };
     h.prisma.checkIn.findMany = jest.fn(async () => (joined ? [{ id: 'ci-brian-1', status: 'NOT_STARTED', sessionNumber: 1, availableFrom: null, createdAt: new Date(), ground: { label: 'Litigation team daily', scenario: 'PULSE_CHECK', overWhatsApp: null, cadence: 'DAILY' } }] : []));
     const photo = { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.p1', from: '2348012345678', type: 'image', image: { id: 'media-1', mime_type: 'image/jpeg', caption: 'Hearing notice attached.' } }] } }] }] };
@@ -131,7 +131,7 @@ describe('the opening goes on WhatsApp to somebody invited by their number, once
     cron.logger = { warn: jest.fn(), log: jest.fn() };
     expect(await cron.openTheCheckInOnWhatsAppForTheInvited(new Date('2026-10-19T05:00:00Z'))).toEqual({ sent: 1 });
     expect(sends[0][1]).toBe('+254712345678');
-    expect(sends[0][2]).toBe('Hi Brian, your check-in for Litigation team daily is open. It takes about ten minutes, and you can answer right here. Reply START to begin.');
+    expect(sends[0][2]).toBe('Hi Brian, your check-in for Litigation team daily is open. It takes about ten minutes, and you can answer right here. Just reply when you are ready.');
     expect(sends[0][3]).toMatchObject({ checkInId: 'ci-brian-1', kind: 'checkin-open' });
     expect(await cron.openTheCheckInOnWhatsAppForTheInvited(new Date('2026-10-19T05:15:00Z'))).toEqual({ sent: 0 });
   });
@@ -163,7 +163,7 @@ describe('one number for a person (reviewer, 14 October)', () => {
     h.prisma.person.updateMany = jest.fn(async () => ({ count: 0 }));
     h.prisma.groundParticipant.findFirst = jest.fn(async (q: any) => (q?.where?.inviteToken ? { inviteToken: 'tok-kevin' } : (q?.where?.userId === null ? { ground: { label: 'Sales daily' } } : null)));
     /* Every invitation waiting is read now, not only the first (polish round 15): the mock answers the list the same way. */
-    h.prisma.groundParticipant.findMany = jest.fn(async (q: any) => (q?.where?.inviteToken && !joined ? [{ inviteToken: 'tok-kevin' }] : []));
+    h.prisma.groundParticipant.findMany = jest.fn(async (q: any) => (q?.where?.invitedAt && !joined ? [{ id: 'p-kevin', userId: null, inviteToken: 'tok-kevin', invitedAt: new Date() }] : []));
     h.prisma.user = { findFirst: jest.fn(async () => ({ id: 'u-kevin' })), findUnique: jest.fn(async () => null) };
     h.prisma.checkIn.findMany = jest.fn(async () => (joined ? [{ id: 'ci-kevin-1', status: 'NOT_STARTED', sessionNumber: 1, availableFrom: null, createdAt: new Date(), ground: { label: 'Sales daily', scenario: 'PULSE_CHECK', overWhatsApp: null, cadence: 'DAILY' } }] : []));
     await h.service.handle('org-1', h.message('Hi'), 'ours');

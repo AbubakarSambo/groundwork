@@ -1,7 +1,7 @@
 import { serviceFor, theSessionReportAs, everyString, at } from './__fixtures__/sales-team-q3-two-sessions';
 import { ReportsListener } from './reports.listener';
-import { asTheClockSaysIt, theTimeItSharesItself, whenItSharesItself } from './a-report-shares-itself';
-/* Changed 1 November 2026: the report is written when the check-in's assessment is ready (onTheAssessmentReady), not on the completion itself; the same release logic, checked the same way. */
+import { asTheClockSaysIt, theTimeItSharesItself, whenItSharesItself, whatTheLeadIsToldAboutSharing } from './a-report-shares-itself';
+/* Changed 26 December 2026 (recording 15): everybody in, or the set time, asks for that session's share through the one share job (shareItself), so the mocks stand in for it and not for release. Changed 1 November 2026: the report is written when the check-in's assessment is ready (onTheAssessmentReady), not on the completion itself; the same release logic, checked the same way. */
 
 /**
  * A REPORT SHARES ITSELF AT ITS SET TIME, UNLESS THE LEAD HOLDS IT (Hafsah's answers 1 and 5, 16 October 2026).
@@ -52,8 +52,11 @@ describe('a team member does not read the team report of a session until it is s
 describe('when the report shares itself, as each reader reads it', () => {
   it('Rukia reads "Today’s report shares itself at 6:30pm."', async () => {
     const { svc } = serviceFor('sales');
-    const said = await svc.howTodaysReportIsShared('g1', 'u-rukia', 'org1');
-    expect(said).toEqual({ sessionNumber: 2, shared: false, held: false, at: '6:30pm', says: 'Today’s report shares itself at 6:30pm.' });
+    /* Read on the morning after the session's first answer (7pm in Lagos on Wednesday 30 September), before its 6:30pm share. The read
+       used no clock, so read in December it still said "Today's" about September's report (retest 20, D-03-R20-03). */
+    (svc as any).prisma.checkIn.findFirst = async () => ({ completedAt: at('30') });
+    const said = await svc.howTodaysReportIsShared('g1', 'u-rukia', 'org1', new Date('2026-09-30T20:00:00Z'));
+    expect(said).toEqual({ sessionNumber: 2, shared: false, held: false, at: '6:30pm', says: 'Today’s report shares itself at 6:30pm on Thursday 1 October.' });
   });
 
   it('Amani reads "It is usually shared by 6:30pm. You’ll get an email when it is."', async () => {
@@ -71,6 +74,16 @@ describe('when the report shares itself, as each reader reads it', () => {
     const amani = await svc.howTodaysReportIsShared('g1', 'u-amani', 'org1');
     expect(amani?.says).toBe('Rukia is reading it first. You’ll get an email when Rukia shares it.');
     expect(amani?.held).toBe(false);
+  });
+
+  it('before any team report is written, Rukia and Amani read that it is not written yet, never that it is ready to share (D-17-05)', async () => {
+    const { svc, w } = serviceFor('sales');
+    w.report = null;
+    for (const who of ['u-rukia', 'u-amani']) {
+      const said = await svc.howTodaysReportIsShared('g1', who, 'org1');
+      expect(said).toMatchObject({ ready: false, shared: false, says: 'Today’s report is not written yet. It is written once people have checked in, and you can read it then.' });
+    }
+    expect(await svc.howTodaysReportIsShared('g1', 'u-stranger', 'org2')).toBeNull();
   });
 
   it('somebody with no part in the check-in is told nothing', async () => {
@@ -109,7 +122,7 @@ describe('the reports whose time has come share themselves', () => {
     (svc as any).prisma.ground.findMany = async () => [{ ...w.ground, report: w.report }];
     (svc as any).prisma.checkIn.findFirst = async () => ({ completedAt: at('30') });
     const released: string[] = [];
-    (svc as any).release = async (id: string) => { released.push(id); return null; };
+    (svc as any).shareItself = async (id: string) => { released.push(id); };
     return { svc, released };
   };
 
@@ -136,7 +149,7 @@ describe('everyone checking in no longer shares a repeating check-in’s report 
   const listener = (cadence: string, reportSharesAt: string | null = '18:30') => {
     const prisma: any = { ground: { findUnique: jest.fn(async () => ({ organizationId: 'org', status: 'ACTIVE', cadence, reportSharesAt })), update: jest.fn() }, report: { findUnique: jest.fn(async () => null) } };
     const grounds: any = { isSessionReadyForReport: jest.fn(async () => true) };
-    const reports: any = { synthesize: jest.fn(), release: jest.fn(), tellThemTheReportIsReady: jest.fn(async () => ({ attempted: 0, failed: 0 })), wordTheReadsFor: jest.fn(async () => []) };
+    const reports: any = { synthesize: jest.fn(), shareItself: jest.fn(), tellThemTheReportIsReady: jest.fn(async () => ({ attempted: 0, failed: 0 })), wordTheReadsFor: jest.fn(async () => []) };
     const l = new ReportsListener(prisma, grounds, reports, {} as any, { get: () => undefined } as any);
     return { l, reports };
   };
@@ -144,13 +157,13 @@ describe('everyone checking in no longer shares a repeating check-in’s report 
   it('a weekly check-in waits for its set time', async () => {
     const { l, reports } = listener('WEEKLY');
     await l.onTheAssessmentReady({ groundId: 'g', sessionNumber: 2 } as any);
-    expect(reports.release).not.toHaveBeenCalled();
+    expect(reports.shareItself).not.toHaveBeenCalled();
   });
 
   it('a one-time check-in shares once everyone is in, as before', async () => {
     const { l, reports } = listener('ONE_TIME');
     await l.onTheAssessmentReady({ groundId: 'g', sessionNumber: 1 } as any);
-    expect(reports.release).toHaveBeenCalled();
+    expect(reports.shareItself).toHaveBeenCalledWith('g', 1);
   });
 });
 
@@ -181,7 +194,7 @@ describe('an existing check-in keeps sharing as it always did (Hafsah, 18 Octobe
     (svc as any).prisma.ground.findMany = async () => [ground];
     (svc as any).prisma.checkIn.findFirst = async () => ({ completedAt: at('30') });
     const released: string[] = [];
-    (svc as any).release = async (id: string) => { released.push(id); return null; };
+    (svc as any).shareItself = async (id: string) => { released.push(id); };
     return { svc, released };
   };
 
@@ -195,10 +208,10 @@ describe('an existing check-in keeps sharing as it always did (Hafsah, 18 Octobe
   it('everyone checking in shares an existing weekly check-in\u2019s report at once, as before', async () => {
     const prisma: any = { ground: { findUnique: jest.fn(async () => ({ organizationId: 'org', status: 'ACTIVE', cadence: 'WEEKLY', reportSharesAt: null })), update: jest.fn() }, report: { findUnique: jest.fn(async () => null) } };
     const grounds: any = { isSessionReadyForReport: jest.fn(async () => true) };
-    const reports: any = { synthesize: jest.fn(), release: jest.fn(), tellThemTheReportIsReady: jest.fn(async () => ({ attempted: 0, failed: 0 })), wordTheReadsFor: jest.fn(async () => []) };
+    const reports: any = { synthesize: jest.fn(), shareItself: jest.fn(), tellThemTheReportIsReady: jest.fn(async () => ({ attempted: 0, failed: 0 })), wordTheReadsFor: jest.fn(async () => []) };
     const l = new ReportsListener(prisma, grounds, reports, {} as any, { get: () => undefined } as any);
     await l.onTheAssessmentReady({ groundId: 'g', sessionNumber: 2 } as any);
-    expect(reports.release).toHaveBeenCalled();
+    expect(reports.shareItself).toHaveBeenCalledWith('g', 2);
   });
 });
 
@@ -209,5 +222,45 @@ describe('a new check-in starts with its scenario\u2019s default', () => {
     expect(theShareTimeANewCheckInStartsWith('OKR_ALIGNMENT', 'ONE_TIME')).toBeNull();
     expect(theShareTimeANewCheckInStartsWith('PULSE_CHECK', 'DAILY')).toBeNull();
     expect(theShareTimeANewCheckInStartsWith('NEW_HIRE', 'WEEKLY')).toBeNull();
+  });
+});
+
+describe('the lead is told when the report shares itself by the report\'s own day (retest 20, D-03-R20-03)', () => {
+  /* Session 2's first answer was at 7pm in Lagos on Wednesday 30 September, so it shares at 6:30pm on Thursday 1 October. */
+  const day = (now: string) => ({ reportOn: at('30'), sharesAt: whenItSharesItself(at('30'), '18:30', 'Africa/Lagos'), zone: 'Africa/Lagos', now: new Date(now) });
+  const says = (now: string) => whatTheLeadIsToldAboutSharing(2, false, false, '18:30', day(now)).says;
+
+  it('on the evening of its first answer, the report is today\'s and shares itself tomorrow', () => {
+    expect(says('2026-09-30T20:00:00Z')).toBe('Today’s report shares itself at 6:30pm on Thursday 1 October.');
+  });
+  it('the next day, it is named by its own day and shares itself today', () => {
+    expect(says('2026-10-01T09:00:00Z')).toBe('The report of Wednesday 30 September shares itself at 6:30pm.');
+  });
+  it('once its time has passed, it is not shared yet, never "today\'s report shares itself"', () => {
+    const late = says('2026-10-03T18:10:00Z');
+    console.log(`TWO DAYS LATER, THE LEAD READS\n${late}`);
+    expect(late).toBe('The report of Wednesday 30 September is not shared yet.');
+  });
+  it('Rukia reads it from the board\'s own read, with the session\'s first answer', async () => {
+    const { svc } = serviceFor('sales');
+    (svc as any).prisma.checkIn.findFirst = async () => ({ completedAt: at('30') });
+    (svc as any).prisma.organization = { ...((svc as any).prisma.organization ?? {}), findUnique: async () => ({ timeZone: 'Africa/Lagos' }) };
+    const said = await svc.howTodaysReportIsShared('g1', 'u-rukia', 'org1');
+    expect(said?.says).toBe('The report of Wednesday 30 September is not shared yet.');
+  });
+  /* D-02-R29-02: D2U2's session 2 opened on Friday 22 January, but Achieng's optional answer of Thursday 14 January was its first, and the
+     lead read "The report of Thursday 14 January is not shared yet." It is named by the day its session opened, the board's own line. */
+  it('a session whose first answer came before it opened is named by the day it opened', async () => {
+    const { svc } = serviceFor('sales');
+    (svc as any).prisma.checkIn.findFirst = async () => ({ completedAt: at('30') });
+    (svc as any).prisma.organization = { ...((svc as any).prisma.organization ?? {}), findUnique: async () => ({ timeZone: 'Africa/Lagos' }) };
+    const round = jest.spyOn(require('../grounds/this-sessions-count'), 'theRoundOn').mockResolvedValue({
+      clock: { currentSession: 2 },
+      bySession: { 2: { sessionNumber: 2, answered: ['p-rukia'], declined: [] } },
+      rows: [{ sessionNumber: 2, status: 'IN_PROGRESS', availableFrom: new Date('2026-10-02T06:00:00Z'), startedAt: new Date('2026-10-02T07:00:00Z'), completedAt: null }],
+    } as any);
+    const said = await svc.howTodaysReportIsShared('g1', 'u-rukia', 'org1');
+    round.mockRestore();
+    expect(said?.says).toBe('The report of Friday 2 October is not shared yet.');
   });
 });

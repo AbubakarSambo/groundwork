@@ -1,3 +1,4 @@
+import { theirWayInEnds } from '../users/their-way-in-ends';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { thisSuiteIsOff } from './a-suite-that-is-off-says-what-to-do';
 import { PrismaService } from '../prisma/prisma.service';
@@ -179,6 +180,12 @@ export class LeavingBoardService {
       create: { checklistId: list.id, step, ...data },
       update: data,
     });
+    /* Access marked done ends their way in here, by the same write as removing them on People; what they said stays (D-06-11, 20-day run). */
+    if (step === 'access' && input.done === true) {
+      const leaver = (await this.directory(reader.organizationId)).get(list.personExternalId)?.linkedUserId ?? null;
+      const user = leaver && leaver !== reader.userId ? await this.prisma.user.findFirst({ where: { id: leaver, deletedAt: null }, select: { id: true, organizationId: true } }) : null;
+      if (user) await theirWayInEnds(this.prisma, user, reader.organizationId);
+    }
     return this.board(reader, today);
   }
 

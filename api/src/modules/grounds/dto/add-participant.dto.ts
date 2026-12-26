@@ -41,6 +41,13 @@ export class AddParticipantDto {
   @MaxLength(120)
   displayName?: string;
 
+  /** The company this person answers for, when it is not the organisation's own, as the lead said it (D-258A). */
+  @ApiPropertyOptional({ example: 'Safi Cleaners', description: 'The company this person answers for. Optional.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  organisationGiven?: string;
+
   @ApiPropertyOptional({ example: 'Looking forward to aligning on the roadmap with you.', description: 'Optional personal note included in the invite email' })
   @IsOptional()
   @IsString()
@@ -71,6 +78,13 @@ export class AddParticipantDto {
   @IsOptional()
   @IsBoolean()
   heldUntilSent?: boolean;
+
+  /** Their WhatsApp number, kept before the invitation goes, so somebody known only by their number is invited on WhatsApp (the 19 December demo run, issue 5). */
+  @ApiPropertyOptional({ example: '+234 803 000 0000', description: 'Their WhatsApp number. Optional.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  phone?: string;
 
   @ApiPropertyOptional({ description: 'Pre-generated invite token from the anonymous entry flow. If absent, a new token is generated.' })
   @IsOptional()

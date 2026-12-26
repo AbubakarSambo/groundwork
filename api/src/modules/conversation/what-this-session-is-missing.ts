@@ -1,3 +1,4 @@
+import { aNumberMadeOfParts } from '../reports/do-the-parts-add-up-to-the-whole';
 /**
  * "THE FIRST SESSION GIVES ME AN INSIGHT INTO SOMETHING I NEED TO DO BETTER."
  *
@@ -37,7 +38,7 @@
 
 export interface WhatTheCheckInHas {
   /** Every objective on the check-in, owned and unowned. */
-  objectives: { name: string; target: number | null; ownerParticipantId?: string | null; dueDate?: Date | string | null }[];
+  objectives: { name: string; target: number | null; ownerParticipantId?: string | null; dueDate?: Date | string | null; direction?: string | null }[];
   /** People being asked, not counting anybody managing only. */
   peopleInIt: number;
   /** Is this person the one who runs it - the lecture is only ever theirs to receive. */
@@ -67,7 +68,8 @@ export function theOneThingToDoBetter(has: WhatTheCheckInHas): string | null {
   if ((has.answersSoFar ?? 0) < 1) return null;
   const said = has.alreadySaidThisSession ?? [];
 
-  const withNumbers = (has.objectives ?? []).filter((o) => typeof o.target === 'number' && o.target! > 0);
+  /* Only an aim is split between people: a limit, a share, a date or a zero is kept by everybody (aNumberMadeOfParts, D-06-R25-01). */
+  const withNumbers = (has.objectives ?? []).filter((o) => typeof o.target === 'number' && o.target! > 0 && aNumberMadeOfParts(o));
   const whole = withNumbers.filter((o) => !o.ownerParticipantId);
   const parts = withNumbers.filter((o) => !!o.ownerParticipantId);
   const peopleWithOne = new Set(parts.map((p) => p.ownerParticipantId)).size;

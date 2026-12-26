@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * "YES, BUT IT'S 45 NOW" IS A YES, AND 45 IS THE NUMBER (week 14, screens request 6c).
  *
@@ -18,7 +19,7 @@
 const A_YES = /^(yes|yep|yeah|yup|ok|okay|sure|correct|that is right|thats right|that's right|right|confirmed?|take (it|them|those)|record (it|them|those))\b/i;
 const A_BARE_YES = new RegExp(`${A_YES.source}[\\s\\S]{0,40}$`, 'i');
 const BUT = /\b(but|except|although|though|only|apart from)\b([\s\S]*)$/i;
-const A_NUMBER = /(?<![A-Za-z\d.])(\d[\d,]*(?:\.\d+)?)\s*(k|m|mn|million|thousand)?\b/gi;
+const A_NUMBER_SAID = new RegExp(String.raw`(?<![A-Za-z\d.])(${A_NUMBER}(?:\.\d+)?)\s*(k|m|mn|million|thousand)?\b`, 'gi');
 
 /** Whether an answer opens with a word of agreement at all: the cheap check before any read. */
 export const startsWithAYes = (said: string): boolean => A_YES.test((said ?? '').trim());
@@ -31,7 +32,7 @@ export type WhatTheYesSays =
 
 /** The numbers in some words, read as a person writes them: "45", "45,000", "45k", "1.2m". */
 export function theNumbersIn(words: string): number[] {
-  return [...words.matchAll(A_NUMBER)].map((m) => {
+  return [...words.matchAll(A_NUMBER_SAID)].map((m) => {
     const n = Number(m[1].replace(/,/g, ''));
     const unit = (m[2] ?? '').toLowerCase();
     return Math.round(n * (unit === 'k' || unit === 'thousand' ? 1e3 : unit === 'm' || unit === 'mn' || unit === 'million' ? 1e6 : 1));

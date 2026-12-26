@@ -2,6 +2,7 @@ import { aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { aDaySaidInFull } from './a-day-said-in-full';
 import { theCallsNotAnswered, theDaysInWords, NUMBER_SAID } from './what-needs-you-and-what-to-do';
+import { A_NUMBER, theNumbersIn } from '../../common/a-number-as-written';
 
 /**
  * WHAT A DEAL STILL NEEDS, AND FROM WHOM, IN ONE LINE (Hafsah's quality pass, 18 October: Q3, B-5, B-16, R-2, R-4).
@@ -64,8 +65,7 @@ export interface WhoIsWho {
 }
 
 const OPEN = new Set(['WAITING', 'BLOCKING', 'OPEN']);
-const AMOUNTS = /\d[\d,]*(?:\.\d+)?/g;
-const amountsIn = (s: string) => new Set((String(s ?? '').match(AMOUNTS) ?? []).map((a) => a.replace(/,/g, '')).filter((a) => a.length >= 3));
+const amountsIn = (s: string) => new Set(theNumbersIn(s).filter((a) => a.length >= 3));
 const field = (d: ADealToSay, k: string) => String(d.fields?.[k] ?? '').trim();
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 const stop = (s: string) => s.trim().replace(/[.\s]+$/, '');
@@ -173,7 +173,7 @@ export function whatTheDealStillNeeds(d: ADealToSay, waits: readonly AWaitAboutA
   /* 6. A quote the customer has, with nothing booked. */
   if (quoted && !d.buyingDate && contact && !field(d, 'Next step')) {
     if (ownerSaid === 'You') return said(`Nothing booked. ${contact} has your ${quoted} quote. Ask ${contact} when ${d.name} will buy.`);
-    return said(`Nothing booked. ${contact} has ${ownerSaid ? `${ownerSaid}'s` : 'the'} ${quoted} quote, and no buying date is on record.`);
+    return said(`Nothing booked. ${contact} has ${ownerSaid ? `${ownerSaid}'s` : 'the'} ${quoted} quote, and there is no buying date yet.`);
   }
   return null;
 }
@@ -214,7 +214,7 @@ export function anUnansweredAsk(d: ADealToSay, lines: readonly ADealsLine[]): { 
   const unanswered = owners.some((l) => new Date(l.createdAt) >= new Date(asks[0].createdAt) && /\bha(?:ve|s)n['’]?t (?:responded|answered|replied)\b|\bno answer\b/i.test(l.text) && /\bdiscount|\brequest|\bprice\b/i.test(l.text));
   const answered = owners.some((l) => new Date(l.createdAt) > new Date(last.createdAt) && /\b(?:agreed|approved|gave (?:her|him|them) the discount|said no to the discount|turned down the discount)\b/i.test(l.text));
   if (!unanswered || answered) return null;
-  const amount = last.text.match(/(?:KES|Ksh)\s?(\d[\d,]*)|(\d[\d,]*)\s?(?:KES|Ksh)/i);
+  const amount = last.text.match(new RegExp(String.raw`(?:KES|Ksh)\s?(${A_NUMBER})|(${A_NUMBER})\s?(?:KES|Ksh)`, 'i'));
   const units = last.text.match(/\bfor\s+(\d+)\s+units?\b/i);
   return {
     amount: amount ? Number(String(amount[1] ?? amount[2]).replace(/,/g, '')) : null,

@@ -103,10 +103,21 @@ describe('Today, as the lead who runs the sales team', () => {
 describe('Today, as Miriam, who takes part in the sales team', () => {
   const r = whatNeedsYou([salesAsMiriam], { userId: MIRIAM, role: 'MEMBER', organizationId: 'org' }, [{ id: 'g-x', label: 'Supplier review', createdBy: 'Omar Ali' }], NOW);
 
-  it('tells her about her report and her own report, and nothing that is not hers', () => {
-    expect(titles(r)).toEqual(['The report for Sales team, Q3 is ready', 'Your own report for Sales team, Q3 is ready']);
-    expect(r.needs[0].detail).toBe('Three deals moved stage.');
-    expect(r.needs[1]).toMatchObject({ detail: null, action: { label: 'Read it', to: '/checkin/c4/report' } });
+  /* Her report and her own report are one page for somebody who does not run it, so it is said once (screenshot audit, 17 December). */
+  it('tells her about her report once, and nothing that is not hers', () => {
+    expect(titles(r)).toEqual(['The report for Sales team, Q3 is ready']);
+    expect(r.needs[0]).toMatchObject({ detail: 'Three deals moved stage.', action: { label: 'Read it', to: '/checkin/c4/report' } });
+    expect(r.count).toBe(1);
+  });
+
+  it('puts what she said she would do before a report to read', () => {
+    const promise = { key: 'promise-1', kind: 'look' as const, title: 'Email Kevin the quote.', detail: null, action: { label: 'Look at it', to: '/you' }, groundId: 'g-sales', organizationId: 'org' };
+    expect(titles(whatNeedsYou([salesAsMiriam], { userId: MIRIAM, role: 'MEMBER', organizationId: 'org' }, [], NOW, [], [promise]))).toEqual(['Email Kevin the quote.', 'The report for Sales team, Q3 is ready']);
+  });
+
+  it('says the day her check-in ends as a day, and that it is the check-in that ends', () => {
+    const ending = whatNeedsYou([{ ...sales, endsAt: '2026-09-25T00:00:00.000Z' }], { userId: MIRIAM, role: 'MEMBER', organizationId: 'org' }, [], NOW);
+    expect(ending.comingUp.find((c) => c.dayOnly)).toMatchObject({ what: 'The “Sales team, Q3” check-in ends.', at: '2026-09-25T00:00:00.000Z' });
   });
 
   it('never tells a participant who else has not checked in', () => {
@@ -135,7 +146,9 @@ describe('Today, as an admin of the organisation', () => {
       expect.objectContaining({
         title: 'Supplier review is waiting for you to approve it',
         detail: 'Omar Ali set it up. Nothing goes out until you approve it.',
-        action: { label: 'Look at it', to: '/grounds/g-x' },
+        /* Changed 14 December 2026 (20-day run, D-053): it opened the check-in, which lands an admin who is not in it on the board, where
+           there is no Approve. It opens People and setup, where Approve and "Not this one" are. */
+        action: { label: 'Look at it', to: '/grounds/g-x?tab=people' },
       }),
     ]);
   });
@@ -265,5 +278,20 @@ describe('"Decide how it ends" is not offered beside a check-in of your own that
   it('the rule is in the one place Today is built', () => {
     const src = require('fs').readFileSync(__dirname + '/what-needs-you.ts', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(src).toContain('done >= planned && !aTurnOfMineIsOpenHere');
+  });
+});
+
+describe('Today, for a lead whose new check-in is waiting for an admin (20-day run, day 2)', () => {
+  const waiting: ListedCheckIn = { id: 'g-tax', label: 'D2 Tax weekly', status: 'AWAITING_APPROVAL', organizationId: 'org', initiatorId: 'u-kwabena', participants: [], checkIns: [] } as any;
+
+  it('says it is waiting for an admin to accept it, rather than only that nothing needs him', () => {
+    const t = whatNeedsYou([waiting], { userId: 'u-kwabena', role: 'MEMBER', organizationId: 'org' } as any, [], NOW);
+    expect(t.count).toBe(0);
+    expect(t.line).toBe('“D2 Tax weekly” is waiting for an admin in your organisation to accept it. Nobody is invited until they do.');
+  });
+
+  it('says nothing of it once it is accepted, and nothing of it to anybody else', () => {
+    expect(whatNeedsYou([{ ...waiting, status: 'ACTIVE' } as any], { userId: 'u-kwabena', role: 'MEMBER', organizationId: 'org' } as any, [], NOW).line ?? '').not.toContain('waiting for an admin');
+    expect(whatNeedsYou([waiting], { userId: 'u-other', role: 'MEMBER', organizationId: 'org' } as any, [], NOW).line ?? '').not.toContain('waiting for an admin');
   });
 });

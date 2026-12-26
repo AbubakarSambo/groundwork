@@ -140,8 +140,12 @@ export class ExecutiveOnboardingService {
   }
 
   /** An administrator adds a senior person. The permission is checked in here, in the backend. */
-  add(args: Omit<AddAnExecutive, 'now'>): Promise<TheAddition> {
-    return addAnExecutive(this.db, this.ports(), { ...args, now: theQuietHoursNow() });
+  async add(args: Omit<AddAnExecutive, 'now'>): Promise<TheAddition> {
+    /* What the plan includes, for the seat question her placement asks (third review, item 4). */
+    const { BillingService } = await import('../billing/billing.service');
+    const billing: any = this.moduleRef.get(BillingService, { strict: false });
+    const seatsIncluded = await billing.theSeatsThePlanIncludes(args.organizationId);
+    return addAnExecutive(this.db, this.ports(), { ...args, seatsIncluded, now: theQuietHoursNow() });
   }
 
   /** Her hello, met with what was set up for her office (her-welcome.ts). Null for anybody an admin did not set up. */
@@ -170,9 +174,35 @@ export class ExecutiveOnboardingService {
    * own words with what the record holds, and sent the same day by the one same-day send path only on their yes (assistant/a-message-is-carried.ts).
    * Null when there is nobody it can be carried to, so the caller hands it on as before.
    */
-  async aCarry(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null }): Promise<string | null> {
+  async aCarry(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; onlyAtOnce?: boolean }): Promise<string | null> {
     const { hearACarry } = await import('../assistant/a-message-is-carried');
     return hearACarry(await this.theCarrysDoors(), { ...a, now: theQuietHoursNow() });
+  }
+
+  /**
+   * THE OFFER WAITING OWNS WHAT THE NEXT REPLY ANSWERS (fix plan 15, U6: D-12-R15-01). While a message said back for passing on waits for their
+   * yes, their next reply on any door is read against it first, by the model (whatTheyDoWithTheSayBack, inside answerTheCarryWaiting), whatever
+   * state their check-in is in: a yes sends it and says so, a no lets it go, and a change or their answer to "who is it for?" is read with it.
+   * Null where nothing waits, or where the reply is about something else, so the door reads it as anything else. Mercy's "Yes please." to "Shall
+   * I send it?" came by email three seconds after her check-in closed, the mail door read it by her check-in first, it was kept as an answer in
+   * that check-in, and nothing went to Lilian. `door` is the channel it came on, so the offer said back there is the one it answers; by email
+   * `thread` is the mail they replied to, which the model reads beside the offer.
+   */
+  async theReplyToTheOfferWaiting(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; door?: 'email' | 'whatsapp' | 'web'; thread?: string | null }): Promise<string | null> {
+    if (!a.userId || !String(a.message ?? '').trim()) return null;
+    const { answerTheCarryWaiting, theCarryWaiting } = await import('../assistant/a-message-is-carried');
+    const { byEmail, onWhatsApp } = await import('../assistant/a-check-in-kept-in-the-app-is-not-read-on-whatsapp');
+    const read = async (): Promise<string | null> => {
+      /* At the mail and phone doors, the offer said back on that door: a yes there to a check-in's own question never sends a message offered on
+         another door. The app's check-in also hears an offer made on another door, for its yes only (D-309A). */
+      if (a.door && a.door !== 'web' && !(await theCarryWaiting(this.db, a.organizationId, a.userId!).catch(() => null))) return null;
+      const answered = await answerTheCarryWaiting(await this.theCarrysDoors(), { organizationId: a.organizationId, userId: a.userId, message: a.message, now: theQuietHoursNow() }).catch(() => ({ said: null, waiting: null }));
+      if (answered.said !== null) return answered.said;
+      /* Their answer to the question about the message waiting (who it is for, or a change to it) is read with that message, never alone (D-194). */
+      if ('change' in answered && answered.change) return this.aCarry({ organizationId: a.organizationId, userId: a.userId, message: a.message, checkInId: a.checkInId ?? null });
+      return null;
+    };
+    return (a.door === 'email' ? byEmail(read, a.thread ?? null) : a.door === 'whatsapp' ? onWhatsApp(read) : read()).catch(() => null);
   }
 
   /** What a carry is read and sent with: the model, the prompt store, and the one same-day send path. */
@@ -193,20 +223,54 @@ export class ExecutiveOnboardingService {
    * WHILE A CARRY WAITS FOR THEIR YES, their next message is heard as its yes or no first (Halden round 3, group 12 review), as on WhatsApp, so
    * "yes" sends Musa's message to Ebele and is never read as an answer to the check-in. Anything that is not a yes or a no is read as usual.
    */
-  async aCarryFromACheckIn(a: { checkInId: string; message: string }): Promise<string | null> {
-    const ci: any = await Promise.resolve(this.db.checkIn?.findUnique?.({ where: { id: a.checkInId }, select: { id: true, participant: { select: { userId: true } }, ground: { select: { organizationId: true, label: true } } } })).catch(() => null);
+  async aCarryFromACheckIn(a: { checkInId: string; message: string; offered?: boolean }): Promise<string | null> {
+    const ci: any = await Promise.resolve(this.db.checkIn?.findUnique?.({ where: { id: a.checkInId }, select: { id: true, participant: { select: { userId: true } }, groundId: true, ground: { select: { organizationId: true, label: true, initiatorId: true } } } })).catch(() => null);
     const userId: string | null = ci?.participant?.userId ?? null;
     const organizationId: string | null = ci?.ground?.organizationId ?? null;
     if (!userId || !organizationId) return null;
-    const { answerTheCarryWaiting, aCarryWaitingForTheReading } = await import('../assistant/a-message-is-carried');
-    const answered = await answerTheCarryWaiting(await this.theCarrysDoors(), { organizationId, userId, message: a.message, now: theQuietHoursNow() }).catch(() => ({ said: null, waiting: null }));
-    if (answered.said !== null) return answered.said;
+    /* The check-in was asked to pass it on, on any door: said back by the one carry and kept waiting for their yes (D-08-R11-02). */
+    if (a.offered) return this.aCarry({ organizationId, userId, message: a.message, checkInId: ci.id });
+    const toTheOffer = await this.theReplyToTheOfferWaiting({ organizationId, userId, message: a.message, checkInId: ci.id });
+    if (toTheOffer !== null) return toTheOffer;
+    const { aCarryWaitingForTheReading } = await import('../assistant/a-message-is-carried');
+    /*
+     * A DEADLINE OR TARGET SHE SETS FOR SOMEBODY IN A CHECK-IN SHE RUNS (20-day run, D-194) goes the one way a target is kept, Ask's: said
+     * back here, written by the board's one writer on her yes here, and said back from the row. Her answer to that say-back is heard first.
+     */
+    const turns: any[] = ((await Promise.resolve(this.db.conversationTurn?.findMany?.({ where: { checkInId: ci.id }, orderBy: { createdAt: 'desc' }, take: 5, select: { role: true, content: true } })).catch(() => [])) ?? []) as any[];
+    /* What was just said in this check-in, oldest first, so an answer to its question ("Kiprono.") is read with what she first wrote. */
+    const before = turns.filter((t) => String(t.content ?? '').trim() && String(t.content).trim() !== String(a.message).trim()).slice(0, 4).reverse();
+    const justSaid = before.map((t) => `${t.role === 'AI' ? 'Groundwork' : 'She'} said: ${String(t.content).trim().slice(0, 400)}`).join('\n');
+    const targets = ci.ground?.initiatorId === userId ? await this.theAssistant() : null;
+    const forTheTarget = { organizationId, userId, checkInId: ci.id, groundId: ci.groundId, message: a.message, justSaid };
+    const answeredTheTargets = targets ? await targets.aTargetSetInACheckIn({ ...forTheTarget, onlyAnAnswer: true }).catch(() => null) : null;
+    if (answeredTheTargets) return answeredTheTargets;
     const { whatTheMessageIs } = await import('../assistant/who-a-message-is-for');
-    const waiting = answered.waiting ? await aCarryWaitingForTheReading(this.db, organizationId, userId).catch(() => null) : null;
-    const reading = await whatTheMessageIs(this.engine as any, await this.thePrompts(), { message: a.message, channel: 'web', open: [{ id: ci.id, label: ci.ground.label ?? 'your check-in' }], waiting: waiting ? [waiting] : [] });
+    const { theReadingOfThisMessage } = await import('../assistant/the-reading-of-this-message');
+    const waiting = await aCarryWaitingForTheReading(this.db, organizationId, userId).catch(() => null);
+    /* Her words are read with what was just said in this check-in, oldest first, so "Kiprono." is read as the answer it is. */
+    const recent = before.map((t) => ({ from: t.role === 'AI' ? 'groundwork' as const : 'them' as const, said: String(t.content).slice(0, 600) }));
+    /* Kept as the reading of this message for the rest of the check-in's answer, which reads from it whether to offer to pass something on (D-08-R13-01). */
+    const prompts = await this.thePrompts();
+    const reading = await theReadingOfThisMessage(a.message, () => whatTheMessageIs(this.engine as any, prompts, { message: a.message, channel: 'web', open: [{ id: ci.id, label: ci.ground.label ?? 'your check-in' }], waiting: waiting ? [waiting] : [], recent }));
     this.logger.log(`A message typed in check-in ${ci.id} was read as ${reading.is}.`);
+    /* The goal reader says itself whether her words set a target, as in Ask (D-287M), however they are put: "the Naivasha ICD clearance report is
+       due from Musa by 19 February" read as an answer, so it never reached it, and the check-in told Achieng she could not put it on his list
+       because he has to agree to his own deadlines; it was kept only on her third ask (D-273W). Only a message to pass on is kept from it. */
+    if (reading.is !== 'carry' && targets) {
+      const said = await targets.aTargetSetInACheckIn(forTheTarget).catch(() => null);
+      if (said) return said;
+    }
     if (reading.is !== 'carry') return null;
     return this.aCarry({ organizationId, userId, message: a.message, checkInId: ci.id });
+  }
+
+  /** Ask, found when it is needed, so this service does not depend on the one that depends on it. */
+  private async theAssistant(): Promise<{ aTargetSetInACheckIn: (a: any) => Promise<string | null> } | null> {
+    return (async () => {
+      const { AssistantService } = await import('../assistant/assistant.service');
+      return this.moduleRef.get(AssistantService, { strict: false });
+    })().catch(() => null);
   }
 
   /** The prompt store, so a version stored in the database is the one that runs. Found when it is needed. */

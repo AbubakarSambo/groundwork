@@ -1,3 +1,4 @@
+import { whenAWaitEnded } from '../account/a-wait-is-open';
 /**
  * WHEN THE BOARD LAST CHANGED, FROM THE RECORD (U.10, board-as-lead.txt).
  *
@@ -49,7 +50,7 @@ export function whenTheBoardLastChanged(from: WhatTheBoardIsBuiltFrom): string |
     ...(from.checkIns ?? []).map((c) => c.completedAt),
     ...(from.lines ?? []).map((l) => l.createdAt),
     ...(from.objectives ?? []).map((o) => o.createdAt ?? o.updatedAt),
-    ...(from.dependencies ?? []).map((d) => d.clearedAt ?? d.createdAt ?? d.updatedAt),
+    ...(from.dependencies ?? []).map((d) => whenAWaitEnded(d)?.on ?? d.createdAt ?? d.updatedAt),
     ...(from.documentsEveryoneMayRead ?? []).map((d) => d.createdAt),
   ];
   const lastIn = Math.max(...cameIn.map(ms).filter(Number.isFinite), -Infinity);
@@ -59,6 +60,9 @@ export function whenTheBoardLastChanged(from: WhatTheBoardIsBuiltFrom): string |
   const times: (Date | string | null | undefined)[] = [
     ...cameIn,
     rewriteCounts ? rewrite : from.report?.createdAt,
+    /* The report shared is something that happened, as a decision is: the board says Shared from then. Its rewrite at the share moved
+       updatedAt past the hour, so the time fell back to the report's first writing, earlier than the time it had shown (Y5, D-12-R19-04). */
+    from.report?.releasedAt,
     ...(from.agreedWithThePerson ?? []).filter((a) => a.seenBySubject === true).map((a) => a.updatedAt ?? a.createdAt),
     from.decidedAt,
     from.monthEndedAt,

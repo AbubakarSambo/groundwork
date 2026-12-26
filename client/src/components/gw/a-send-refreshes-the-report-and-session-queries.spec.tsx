@@ -38,7 +38,7 @@ describe('a send refreshes the report and session queries, not only the ground',
 
   it('invalidates the ground, the report, and every session-shaped report for this ground', async () => {
     vi.mocked(reportsApi.sendToEveryone).mockResolvedValue({
-      sessionNumber: 1, sent: 1, failed: 0, alreadyTold: 0, notAsked: 0, sharedAs: 'NAMED',
+      state: 'SHARED', says: 'The report is shared with the team.', sessionNumber: 1, sent: 1, failed: 0, alreadyTold: 0, notAsked: 0, sharedAs: 'NAMED',
     })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const invalidated: unknown[][] = []
@@ -60,7 +60,7 @@ describe('a send refreshes the report and session queries, not only the ground',
 
   it('so an active session-shaped report query is refetched after the send, not left stale', async () => {
     vi.mocked(reportsApi.sendToEveryone).mockResolvedValue({
-      sessionNumber: 1, sent: 1, failed: 0, alreadyTold: 0, notAsked: 0, sharedAs: 'NAMED',
+      state: 'SHARED', says: 'The report is shared with the team.', sessionNumber: 1, sent: 1, failed: 0, alreadyTold: 0, notAsked: 0, sharedAs: 'NAMED',
     })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     const sessionReportFetch = vi.fn().mockResolvedValue({ releasedAt: null })

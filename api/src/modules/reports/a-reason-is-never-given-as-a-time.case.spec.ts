@@ -25,15 +25,15 @@ describe('a reason is never given as a time', () => {
       nameOf: () => 'Wanjiru Muchemi', aColleague: () => 'a colleague', readerParticipantId: 'p-wanjiru', isTheLead: true,
     };
     const rows = theWorkPlan([{
-      id: 'c-1', participantId: 'p-wanjiru', text: wanjirus.what, whenSaid: 'given their histories', explicit: true, status: 'UNKNOWN', source: 'CHECK_IN',
+      id: 'c-1', participantId: 'p-wanjiru', text: wanjirus.what, whenSaid: 'given their histories', theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN',
       statedInSession: 1, saidAgainIn: [], settledBy: null, settledAt: null, saidWordForWord: true, whenSaidWordForWord: true, createdAt: new Date('2026-10-12T08:33:25Z'),
-    }], [{ id: 's1', participantId: 'p-wanjiru', sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2026-10-12T08:40:00Z'), isSetup: false, closedReason: null, turns: [] }] as any, r);
+    }], 1, r);
     expect(rows[0].says).not.toContain('given their histories');
     expect(rows[0].when).toBeNull();
   });
 
   it('a time said word for word is still said: "by Friday"', () => {
     expect(aCommitmentSaid({ ...wanjirus, what: 'I will draft the reply and ensure it is filed', when: 'by Friday' }, 1))
-      .toBe('In check-in 1, you said, "I will draft the reply and ensure it is filed". The time you gave for it was "by Friday". Nobody has said yet whether it happened.');
+      .toBe('In check-in 1, you said, "I will draft the reply and ensure it is filed". You said it would be done "by Friday". Nobody has said yet whether it happened.');
   });
 });

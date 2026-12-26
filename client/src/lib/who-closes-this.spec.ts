@@ -31,7 +31,7 @@ describe('when the lead decides, there is no tally to show', () => {
   })
 
   it('the closed line does not claim everyone confirmed either', () => {
-    expect(closedByLine({ leadDecides: true, totalActive: 3 })).toBe('Decided by the lead. Every account stays on the record.')
+    expect(closedByLine({ leadDecides: true, totalActive: 3 })).toBe('Decided by the lead. What everybody said is kept.')
   })
 })
 

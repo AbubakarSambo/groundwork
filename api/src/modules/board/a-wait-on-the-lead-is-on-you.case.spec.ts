@@ -5,7 +5,7 @@ import { theEndOfMonthRead } from './the-anchor-end-of-month';
  * Release check, 9 October. Baraka runs the anchor check-in and Lerato waits on him for labels. His own board, his end of the month and
  * his weekly insight read "Lerato is waiting on Baraka for labels with big dates." The month record is the lead's alone: it is "you".
  */
-const person = (id: string, first: string) => ({ id, userId: `u-${id}`, managingOnly: false, nameGiven: null, createdAt: new Date('2026-10-01'), user: { firstName: first, lastName: 'Test', awaitingOrgApproval: false } });
+const person = (id: string, first: string) => ({ id, userId: `u-${id}`, managingOnly: false, nameGiven: null, createdAt: new Date('2026-10-01'), user: { firstName: first, lastName: 'Test' } });
 
 function prismaWith(waits: any[]) {
   return {

@@ -18,7 +18,7 @@ const SUMMARY = 'All three people agree that the finance role is being handed ov
 
 const p = (id: string, userId: string, first: string, last: string, partyType = 'PARTICIPANT') => ({
   id, userId, email: `${first.toLowerCase()}@x.test`, partyType, createdAt: new Date('2026-09-01'), managingOnly: false, awaitingSeat: userId === HELD,
-  user: { firstName: first, lastName: last, awaitingOrgApproval: false },
+  user: { firstName: first, lastName: last },
 });
 const done = (id: string, pid: string) => ({ id, participantId: pid, sessionNumber: 1, status: 'COMPLETED', isSetup: false, createdAt: new Date('2026-09-21'), completedAt: new Date('2026-09-23'), availableFrom: new Date('2026-09-21') });
 const ground = () => ({
@@ -40,7 +40,7 @@ const prismaFor = (list: any[] = []) => withTheRest({
     updateMany: jest.fn(async () => ({ count: 0 })),
   },
   organizationMembership: { findMany: jest.fn(async () => []) },
-  user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false })), findMany: jest.fn(async () => []) },
+  user: { findUnique: jest.fn(async () => ({})), findMany: jest.fn(async () => []) },
   membershipRequest: { findMany: jest.fn(async () => []) },
   personObjective: { findMany: jest.fn(async () => []) },
   person: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []) },
@@ -106,7 +106,12 @@ describe('a person held for a seat, on the list, on Today and on You', () => {
 describe('a person waiting for the organisation to let them in, on the list and on You', () => {
   const waitingPrisma = () => {
     const prisma = prismaFor([{ ...ground(), participants: ground().participants.map((x: any) => ({ ...x, awaitingSeat: false })) }]);
-    prisma.user.findUnique = jest.fn(async ({ where }: any) => ({ awaitingOrgApproval: where.id === HELD }));
+    /* Updated 15 December 2026 (group C third review): Tobi waits by the one fact of waiting, his place here held with a request for an
+       admin's yes; the old flag on his sign-in is no longer read. */
+    prisma.organizationMembership.findUnique = jest.fn(async ({ where }: any) => ({ role: 'MEMBER', heldForASeat: where.userId_organizationId.userId === HELD }));
+    prisma.organizationMembership.findMany = jest.fn(async ({ where }: any) => (where?.heldForASeat === true && (where?.userId?.in ?? [HELD]).includes(HELD) ? [{ userId: HELD }] : []));
+    prisma.membershipRequest.findFirst = jest.fn(async ({ where }: any) => (where.userId === HELD && where.status === 'PENDING' ? { id: 'r-tobi' } : null));
+    prisma.membershipRequest.findMany = jest.fn(async () => [{ userId: HELD, status: 'PENDING', decidedByUserId: null, decidedAt: null }]);
     prisma.groundParticipant.findMany = jest.fn(async () => []);
     return prisma;
   };
@@ -127,7 +132,10 @@ describe('a person waiting for the organisation to let them in, on the list and 
     expect(said).not.toContain('Chidi');
     expect(said).not.toContain(SUMMARY);
     expect(said).not.toContain('You have not finished a check-in yet.');
-    expect(board.waitingToBeLetIn).toBe('Your sign-in is ready, and one thing has to happen before you can start: an admin at the organisation that invited you has to approve you joining it. They have been asked. Nothing you do here is lost in the meantime, and you will be able to check in as soon as they answer.');
+    /* Updated 15 December 2026 (group C fourth review, the coordinator's decision for the client): Tobi may do his own check-in while he
+       waits (Hafsah, 26 November 2026), so he is never told he cannot start. Only this expected sentence changed; every privacy
+       assertion above and below is as it was. */
+    expect(board.waitingToBeLetIn).toBe('An admin has not let you into this organisation yet, so the board and the reports open once they do. You can do your own check-in in the meantime.');
     const inIt: any = await new YourBoardService(prisma, grounds).forReader({ userId: IN, email: 'chidi@x.test', organizationId: ORG, role: 'MEMBER' }, null);
     expect(inIt.waitingToBeLetIn).toBeUndefined();
     expect(JSON.stringify(inIt)).toContain('Sahar handing finance to Amina');

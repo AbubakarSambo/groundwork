@@ -1,3 +1,5 @@
+import { A_DOCUMENT_TAKEN_BACK } from './a-document-in-the-corpus';
+import { SENTENCES_SCHEMA, SAY_EACH_FACT_AS_THE_RECORD_DOES, type ASaid } from '../account/a-fact-is-a-pointer';
 /**
  * ONE MODEL CALL TURNS THE FACTS INTO SENTENCES A PERSON CAN READ.
  *
@@ -22,13 +24,17 @@
  * the one thing that fallback is not allowed to do is glue slot names - see `plainlyWithoutAModel`.
  */
 import type { PersonFacts } from './the-facts-about-a-person';
+import { HOW_IT_WAS_PROVED_IN_WORDS } from '../board/the-proof-on-each-item';
+import { A_CLAIM_STANDS_ON_THE_RECORD } from './the-report-style';
 import { PLAIN_WORDS_WITH_EXAMPLES, WRITTEN_ONCE_FOR_SEVERAL_READERS, EVERY_VERB_KEEPS_ITS_SUBJECT } from '../conversation/plain-words';
 
 export interface ThePicture {
-  /** What is true across everybody, in one or two sentences. Never a fixed sentence. */
+  /** What is true across everybody, in one or two sentences. Never a fixed sentence. Filled for the lead, with each person's letter. */
   opening: string;
   /** One paragraph per person, in the same order they were given. */
-  perPerson: { participantId: string; text: string; headline: string | null }[];
+  perPerson: { participantId: string; text: string; headline: string | null; parts?: ASaid[] }[];
+  /** The opening's sentences, each with the things it is about (one-source plan, step 4); absent where code wrote it. */
+  openingParts?: ASaid[];
 }
 
 /**
@@ -83,13 +89,13 @@ work is on track" was read by a lead (B-111): one person had answered, so only o
 anything.
 ${a.differenceTopics.length
     ? `People disagree on ${a.differenceTopics.length}: ${a.differenceTopics.join('; ')}.`
-    : 'Nothing in the record yet shows one account disagreeing with another, so say that plainly.'}
+    : 'Nothing in the record yet shows one person disagreeing with another, so say that plainly.'}
 
-Never write a sentence claiming the accounts do not contradict each other. Say what the accounts
-actually do.
+Never write a sentence claiming that what people said does not contradict. Say what each person
+actually said.
 
-WHEN IT WAS SAID, AND WHERE IT STANDS NOW. Where an item stands is given from the record, as "where their
-items stand now". A finding about an item starts from there, and says where it stands now,
+WHEN IT WAS SAID, AND WHERE IT STANDS NOW. Where an item stands is given from the record, in THE CHECK-IN'S
+ITEMS. A finding about an item starts from there, and says where it stands now,
 never the stage they gave then. Each thing a person said is given as what they said, with the day they said it: say the
 day with it ("On 9 November, Musa said ..."), and never write an older line as if it were said this week.
 If somebody said an invoice was unpaid on 9 November and the record shows it paid on 28 November, it is paid.
@@ -111,10 +117,10 @@ paragraph, and a small thing the person handling it can settle is not one of tho
 have never mentioned, say so as a plain fact about what was and was not said - never as a criticism
 of them.
 
-AND WHO ASKED THEM FOR IT, WHERE THEY SAID. If somebody's account gives a reason they are doing
+AND WHO ASKED THEM FOR IT, WHERE THEY SAID. If what somebody said gives a reason they are doing
 this work rather than something else - a person who asked them, a request, an instruction, a
 conversation - that reason goes in their paragraph, named. It is usually the single most useful
-fact in the whole account, and it is the one most easily lost, because it sits next to the work
+fact in all they said, and it is the one most easily lost, because it sits next to the work
 rather than in it.
 
 A live example, and the paragraph that dropped it. Three engineers were each working on something
@@ -144,21 +150,19 @@ disagreement.
 Use the label you are given for each person, exactly. The product turns it into a name, or into
 "you" for whoever is reading, when the report is served.
 
-WHAT SOMEBODY REPORTS ABOUT A CUSTOMER STAYS THE CUSTOMER'S (run 32, the discovery report). Martin
-told the check-in what a prospect had said, and his paragraph came back "You are a solutions
-engineer, and you want to expand your use of data analytics... You are worried that you will not be
-able to hire enough analysts." That is the prospect's job, the prospect's wish and the prospect's
-worry, all put in Martin's mouth as his own. Where somebody is relaying what a customer, a
-supplier, a partner or anybody outside this check-in said, write it as what they reported: "Martin
-says the customer cannot hire enough analysts", never "Martin cannot hire enough analysts". If you
-cannot tell whose it is, it is theirs to report and not theirs to own.
+HOW EACH THING IS SAID, in the opening and in every paragraph. ${A_CLAIM_STANDS_ON_THE_RECORD} Everything each person said is listed below with whether it has proof
+or is their word only. Martin relaying what a prospect said is "Martin says the customer cannot hire enough analysts", never "Martin
+cannot hire enough analysts". If you cannot tell whose it is, it is theirs to report and not theirs to own.
 
 AND A HEADLINE PER PERSON, only where the record shows something the lead should look at. One plain
 sentence, not a label. Null where there is nothing.
 
 USE THE NOUNS THE PEOPLE USED. Their own words for the thing are in the quotations below. If they
 said "renewals", write "renewals" - not "the performance target", not "the initial success metric",
-not "the delivery objective". A noun nobody in the room used is jargon even when it is accurate.${single}`;
+not "the delivery objective". A noun nobody in the room used is jargon even when it is accurate.
+
+THE OPENING'S AND EACH PARAGRAPH'S FACTS. ${SAY_EACH_FACT_AS_THE_RECORD_DOES} The ids are in THE CHECK-IN'S ITEMS, and each person's is
+given with them.${single}`;
 }
 
 export const THE_PICTURE_SCHEMA = {
@@ -168,8 +172,8 @@ export const THE_PICTURE_SCHEMA = {
     type: 'object',
     properties: {
       opening: {
-        type: 'string',
-        description: 'One or two plain, full sentences saying what is true across everybody. Never a fixed sentence, never a claim that accounts do not contradict each other.',
+        ...SENTENCES_SCHEMA,
+        description: 'One or two plain, full sentences saying where things stand across everybody, each thing said as its lines stand (what a person said, or shown). Never a fixed sentence, never a claim that what people said does not contradict.',
       },
       perPerson: {
         type: 'array',
@@ -178,7 +182,7 @@ export const THE_PICTURE_SCHEMA = {
           type: 'object',
           properties: {
             participantId: { type: 'string', description: 'Exactly the id given for this person.' },
-            text: { type: 'string', description: 'Two or three plain, full sentences about what this person has done and is waiting on. Uses their name.' },
+            text: { ...SENTENCES_SCHEMA, description: 'Two or three plain, full sentences about what this person has done and is waiting on. Each lists the person, and every thing it speaks of, in about.' },
             headline: { type: ['string', 'null'], description: 'One plain full sentence where the record shows something the lead should look at. Null otherwise. Never a label.' },
           },
           required: ['participantId', 'text'],
@@ -189,16 +193,15 @@ export const THE_PICTURE_SCHEMA = {
   },
 } as const;
 
-/** The facts for one person, as the model sees them. Plain lines, no slot names, no prose. */
-export function factsAsLines(f: PersonFacts, nameFor: (label: string) => string): string {
+/**
+ * One person as the picture's writer reads them, beside the check-in's items by id: what they said and sent, and what only their record holds
+ * (who asked them, how the work really runs, the numbers). Plain lines, no slot names, no prose. Where their items stand is the account's,
+ * given by id, never said here in words for the writer to copy (one-source plan, step 4).
+ */
+export function aPersonAsTheWriterReadsIt(f: PersonFacts, nameFor: (label: string) => string): string {
   const who = nameFor(f.label);
   const lines: string[] = [`PERSON id=${f.participantId} name=${who}${f.isLead ? ' (runs this check-in)' : ''}`];
   if (f.whatTheySaidItWasFor) lines.push(`  they said this was for, in their words: "${f.whatTheySaidItWasFor}"`);
-  /*
-   * WHERE THEIR ITEMS STAND COMES FROM THE ITEMS AND THEIR HISTORY, AND FIRST (R76). The IDEC report said 029 was unpaid on 30 November,
-   * because the finding was written from the latest thing Musa had said. A finding about an item starts from the record's own line for it.
-   */
-  if (f.whereTheirItemsStand?.length) lines.push(`  where their items stand now, from the record: ${f.whereTheirItemsStand.join('; ')}`);
   /* What they said is only what they said, on the day they said it, else the week (R76: old words were given as this week's). */
   const when = (day: string | null | undefined, w: string | null | undefined) => (day ? ` on ${day}` : w ? ` in the week of ${w}` : '');
   if (f.whereTheySayTheyAre) lines.push(`  what they said${when(f.dayOfWhereTheyAre, f.weekOfWhereTheyAre)}, in their words: "${f.whereTheySayTheyAre}"`);
@@ -239,16 +242,28 @@ export function theirWholeRecord(f: Pick<PersonFacts, 'everythingTheySaid' | 'wh
   const given = said.slice(-THE_LINES_GIVEN);
   if (given.length) {
     lines.push(`  everything they said, oldest first, each with the day they said it${said.length > given.length ? ` (the latest ${given.length} of ${said.length})` : ''}:`);
-    for (const x of given) lines.push(`    ${x.day ? `on ${x.day}, ` : ''}"${x.text}"`);
+    /* With whether it has proof and how the assessment read it, so what is concluded about a line rests on both (round 4 review). A line
+       with nothing of its own behind it is their word; whether the thing it is about is proven is the one owner's to say (WHAT PROVES EACH
+       ITEM, where-each-thing-stands-now.ts), never this line's: "with nothing on record to show it" became "the bank account ... has no
+       documents on record" beside Mercy's proved letter (D-12-R13-01). How it was proved is the one owner's (the-proof-on-each-item.ts): a line
+       its recipient confirmed was said to have "a document behind it" (one-source audit, R2). */
+    /* How the promise a line made ended comes last, after its reading, from the promise's own row (a-promise-line-carries-how-it-ended.ts). */
+    for (const x of given) {
+      const line = `    ${x.day ? `on ${x.day}, ` : ''}"${x.text}"${x.proved ? `, ${HOW_IT_WAS_PROVED_IN_WORDS[x.proved]}` : x.standing ? ', their word' : ''}${x.reading ? `, read as ${x.reading}` : ''}`;
+      lines.push(`${x.ended ? `${line.replace(/[.\s]+$/, '')}. ${x.ended}` : line}${x.about ?? ''}`);
+    }
   }
   for (const d of f.whatTheySent ?? []) {
-    lines.push(`  a document they sent${d.day ? ` on ${d.day}` : ''}, ${d.called}. ${d.reads.length ? `What it shows: ${d.reads.join(' ')}` : 'Nothing was read from it.'}`);
+    /* A document they took back shows nothing, said in the one sentence every writer reads of it (retest 23, D-12-R20-01): the report body
+       still read Mercy's withdrawn Kabarnet letters, under "What it shows", as the account opened. */
+    lines.push(`  a document they sent${d.day ? ` on ${d.day}` : ''}, ${d.called}. ${d.takenBack ? A_DOCUMENT_TAKEN_BACK : d.reads.length ? `What it shows: ${d.reads.join(' ')}` : 'Nothing was read from it.'}`);
   }
   return lines;
 }
 
 /**
- * WHEN THE PICTURE CANNOT BE WRITTEN, SAY SO IN ONE SENTENCE AND STOP.
+ * WHEN THE PICTURE CANNOT BE WRITTEN, SAY ONLY WHAT IS TRUE AND STOP: the product's own count of who answered. It said "will appear here
+ * shortly" too, which was untrue where nothing would write it again before the next check-in (the 21 December demo run).
  *
  * The first version of this tried to keep writing: a flat sentence per person, built from the same
  * facts, with connectors instead of slot names. Hafsah asked to see it, which is how it was caught.
@@ -273,7 +288,7 @@ export function theirWholeRecord(f: Pick<PersonFacts, 'everythingTheySaid' | 'wh
 export function whenThePictureCannotBeWritten(peopleAnswered: number, peopleExpected: number): ThePicture {
   const count = howManyAnsweredInWords(peopleAnswered, peopleExpected);
   return {
-    opening: `${count} The full picture could not be written just now, and will appear here shortly.`,
+    opening: count,
     perPerson: [],
   };
 }

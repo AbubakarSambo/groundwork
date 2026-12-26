@@ -25,8 +25,7 @@ const READERS: [string, string][] = [
 const theCount = (r: any) => `${r.counting.filter((c: any) => c.answered).length} of ${r.counting.length}`;
 
 function letFarajiIn(svc: any, w: any) {
-  const faraji = w.ground.participants.find((p: any) => p.id === 'p-faraji');
-  if (faraji) faraji.user.awaitingOrgApproval = false;
+  (w as any).heldHere?.delete('u-faraji');
   svc.prisma.user.findMany = async () => [];
 }
 

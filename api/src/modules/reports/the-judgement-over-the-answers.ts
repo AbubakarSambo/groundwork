@@ -40,7 +40,8 @@
  * themselves - full sentences, plain words, no labels on people - hold either way, so those go in
  * and the naming stays where it already is.
  */
-import { PLAIN_WORDS, EVERY_VERB_KEEPS_ITS_SUBJECT } from '../conversation/plain-words';
+import { PLAIN_WORDS, EVERY_VERB_KEEPS_ITS_SUBJECT, A_DAY_IN_A_SENTENCE } from '../conversation/plain-words';
+import { THE_REPORT_STYLE } from '../reports/the-report-style';
 import type { AField } from '../conversation/what-a-complete-answer-holds';
 import type { AFittedAnswer } from './fitting-an-answer-into-the-frame';
 
@@ -383,7 +384,7 @@ export function fillTheJudgement(template: string, a: { whoIsReading: string; wh
  * sentence about the lead on the page ("you were late"). Who a pronoun means, which thing a number belongs to, and what
  * was promised by when, are the writer's to say.
  */
-export const NEVER_A_PRONOUN_FOR_A_PERSON = 'NEVER A PRONOUN FOR A PERSON, AND EACH PERSON NAMED ONCE IN A SENTENCE. Do not write he, she, him, her, his, hers, they, them, their, theirs or themselves about a person. The reader may be one of these people. Their label becomes "you" when they read it, and a pronoun left behind then reads as somebody else: "You are holding up the office move, and your account does not show that they know it." Never repeat a label inside one sentence either: "Participant A said Participant A would send the sheets" reads as two people. Name each person once, and write the sentence so it needs no second mention: "Participant A said the sheets would go on Friday." What somebody did or said is in the past tense, which reads right whether the label is a name or "you": "Participant B sent the signed order on Tuesday." What somebody is to do next is the thing to do, with the label after "for": "The next step is for Participant B to send the signed order", never "Participant B needs to send the signed order", so it reads right as "The next step is for you to send the signed order".';
+export const NEVER_A_PRONOUN_FOR_A_PERSON = 'NEVER A PRONOUN FOR A PERSON, AND EACH PERSON NAMED ONCE IN A SENTENCE. Do not write he, she, him, her, his, hers, they, them, their, theirs or themselves about a person. The reader may be one of these people. Their label becomes "you" when they read it, and a pronoun left behind then reads as somebody else: "You are holding up the office move, and what you said does not show that they know it." Never repeat a label inside one sentence either: "Participant A said Participant A would send the sheets" reads as two people. Name each person once, and write the sentence so it needs no second mention: "Participant A said the sheets would go on Friday." What somebody did or said is in the past tense, which reads right whether the label is a name or "you": "Participant B sent the signed order on Tuesday." What somebody is to do next is the thing to do, with the label after "for": "The next step is for Participant B to send the signed order", never "Participant B needs to send the signed order", so it reads right as "The next step is for you to send the signed order".';
 
 export const A_PROMISE_IS_ASKED_ABOUT_BY_ITS_DAY = 'A PROMISE IS ASKED ABOUT AS WHAT WAS PROMISED, BY ITS DAY. A block lists what the person said they would do, and the time they gave where they gave one. A move about it asks whether it happened by that time: "Ask Participant A whether the bundle was filed by Thursday 1 October." Never quote a promise back as a fragment, such as "the open commitment to \'I will file the bundle\'", and never write a line that only lists promises.';
 
@@ -403,9 +404,9 @@ export const AN_OUT_OF_DATE_THING_IS_THE_FINDING = 'AN OUT-OF-DATE THING IS THE 
  * Felix's own job. In the room judgement's stored prompt (`the_judgement_room`), so the version that runs
  * says it and the judgement's `promptVersionId` shows it.
  */
-export const A_WAIT_ON_A_COLLEAGUE_IS_THEIR_ACCOUNT = 'A WAIT ON A COLLEAGUE, OR ON THE PERSON RUNNING THIS, IS THE ACCOUNT OF THE PERSON WHO SAID IT, NEVER A FACT. When one block says that person is blocked by, held up by, or waiting on another person in this check-in, or on the person running it, write it as what they say: "Participant A says Participant A is waiting on Participant B for the Kenya Power contacts." Never write it as a fact about the other person, and never make the other person the cause of it in the gap, in what the record shows, or in a move. It is a fact only when the other person\'s own block confirms it: they said they owe that thing or promised it. Where the other person\'s block says nothing about it, say that too. A move about it asks the person who said it what was in their own hands, before anything is asked of anybody else.';
+export const A_WAIT_ON_A_COLLEAGUE_IS_THEIR_ACCOUNT = 'A WAIT ON A COLLEAGUE, OR ON THE PERSON RUNNING THIS, IS WHAT THE PERSON WHO SAID IT SAYS, NEVER A FACT. When one block says that person is blocked by, held up by, or waiting on another person in this check-in, or on the person running it, write it as what they say: "Participant A says Participant A is waiting on Participant B for the Kenya Power contacts." Never write it as a fact about the other person, and never make the other person the cause of it in the gap, in what the record shows, or in a move. It is a fact only when the other person\'s own block confirms it: they said they owe that thing or promised it. Where the other person\'s block says nothing about it, say that too. A move about it asks the person who said it what was in their own hands, before anything is asked of anybody else.';
 
-export const SOMEBODY_CREDITED_WHO_IS_NOT_IN_THE_ROOM = 'SOMEBODY CREDITED WHO IS NOT IN THE ROOM. When a block names a person who has no block of their own, and says what that person did, name that person in the gap and say who said it. That person cannot speak in this check-in, and somebody one account thanks and no other account names is often the finding. Write what the block says they did, and nothing more.';
+export const SOMEBODY_CREDITED_WHO_IS_NOT_IN_THE_ROOM = 'SOMEBODY CREDITED WHO IS NOT IN THE ROOM. When a block names a person who has no block of their own, and says what that person did, name that person in the gap and say who said it. That person cannot speak in this check-in, and somebody one person thanks and nobody else names is often the finding. Write what the block says they did, and nothing more.';
 
 export const EVERY_PIECE_NOT_THE_FIRST_ONE = 'EVERY PIECE, NOT THE FIRST ONE. When several people each hold a piece of one story, write every piece the blocks give, one short sentence each, with the person who held it, before you write who did not know. A story told with one piece when the blocks give three has left out the rest of what the reader asked for.';
 
@@ -436,6 +437,8 @@ export function theJudgementTemplate(): string {
     '4. WHAT THIS CANNOT TELL YOU. Every field the table marks THIN or SPLIT, and what it would take to know. A reader who cannot see the edge of the data calls the whole thing abstract.',
     '',
     '5. WHAT I FAILED TO ASK. Every field marked WE_NEVER_ASKED, with the number of conversations that missed it. This is my failure, said plainly, and it is the instruction for the next round.',
+    '',
+    THE_REPORT_STYLE,
     '',
     NEVER_A_PRONOUN_FOR_A_PERSON,
     '',
@@ -511,7 +514,7 @@ export interface SomebodyInTheRoom {
    */
   patterns: { name: string; observation: string; seenInSessions: number[] }[];
   /** What they said they would do and nobody has closed: as an action with the time they gave, or their words where it cannot be said that way. */
-  openCommitments: (string | { clause: string; when: string | null })[];
+  openCommitments: (string | { clause: string; when: string | null; settled?: string | null })[];
   /**
    * EVERYTHING THEY SAID, WITH ITS DAY, AND WHAT EACH DOCUMENT THEY SENT SHOWS (Msingi round 5, R5-7), as the picture is given it
    * (theirWholeRecord). The finding above is a paragraph written from the record; this is the record. Without it the judgement told Baraka
@@ -524,6 +527,12 @@ export interface SomebodyInTheRoom {
    * the check-ins did not get to was a guess. Groundwork's own questions, never anybody's words.
    */
   asked?: string[];
+  /**
+   * WHAT THEY PASSED TO SOMEBODY IN THIS CHECK-IN THROUGH GROUNDWORK, each with its day and who it went to (D-12-R17-04): something they said
+   * in this check-in. Lilian's answer to Mercy about the float form went only that way, and What to do still said Mercy was waiting for her
+   * to decide. The judgement is the lead's alone, and the lead may read every message passed in their check-in.
+   */
+  passedOn?: string[];
 }
 
 /**
@@ -545,6 +554,14 @@ export function whatTheyAreWorkingTowards(rules: { says: string }[], risks: { te
   ].join('\n');
 }
 
+/**
+ * A DATED CLAIM CARRIES ITS OWN LINE'S DAY (20-day run, retest 17, D-12-R17-06). The judgement told Lilian "On 16 January and 17 January, Mercy
+ * requested that you revise the kiosk float transfer form from 40,000 shillings to 45,000 shillings". Mercy asked for the 45,000 on 17 January
+ * only; on 16 January she asked for a signature. Each of her lines came with its own day, and the judgement joined the days of two lines about
+ * one form into one claim. A claim says the day of the line that says it, and two lines that say different things stay two claims.
+ */
+export const A_DATED_CLAIM_CARRIES_ITS_OWN_LINES_DAY = 'A DAY BELONGS TO THE LINE THAT SAYS IT. When you say when somebody said, asked for or did something, give only the day of the line that says that very thing. Two lines about the same piece of work that say different things, such as a request for a signature on one day and a request for a new amount on the next, are two things, each with its own day: never join them into one claim with both days, and never give a thing a day on which nobody said it.';
+
 /** The room, as the model is given it. One block per person, and the differences between them. */
 export function theRoom(
   people: SomebodyInTheRoom[],
@@ -553,8 +570,11 @@ export function theRoom(
   /* What more than one person's record names. Counted, not judged - see
      what-more-than-one-person-named.ts. Omitted where nothing is shared. */
   sharedNames = '',
+  /* The day it is written, in full, so a thing proven is a thing that has happened by then (fix round 28, BE: D-12-R28-02). */
+  today = '',
 ): string {
   const lines: string[] = [
+    ...(today ? [`Today is ${today}.`] : []),
     `${people.length} people, ${sessions} ${sessions === 1 ? 'check-in' : 'check-ins'}.`,
     '',
   ];
@@ -568,9 +588,14 @@ export function theRoom(
     for (const c of p.openCommitments.slice(0, 6)) {
       /* As what was promised, with the time they gave, so a move can ask whether it happened by then (request 134 item 4). */
       if (typeof c === 'string') lines.push(`    said they would, nobody has closed it: "${c}"`);
-      else lines.push(`    said they would ${c.clause}${c.when ? `, and the time they gave was "${c.when}"` : ''}. Nobody has closed it.`);
+      /* One their own words settled says what settled it, the sentence the work plan says (whatSettledIt; day 2, retest 8). */
+      else lines.push(`    said they would ${c.clause}${c.when ? `, and the time they gave was "${c.when}"` : ''}. ${c.settled ?? 'Nobody has closed it.'}`);
     }
     for (const r of p.record ?? []) lines.push(`  ${r}`);
+    if (p.passedOn?.length) {
+      lines.push('    what they passed to somebody in this check-in through Groundwork, which is something they said in it:');
+      for (const m of p.passedOn) lines.push(`      ${m}`);
+    }
     if (p.asked?.length) {
       lines.push('    what Groundwork asked them:');
       for (const q of p.asked) lines.push(`      ${q}`);
@@ -578,7 +603,7 @@ export function theRoom(
     lines.push('');
   }
   if (differences.length) {
-    lines.push('WHERE THE ACCOUNTS DIFFER');
+    lines.push('WHERE WHAT PEOPLE SAID DIFFERS');
     for (const d of differences) {
       lines.push(`  ${d.topic}`);
       for (const pos of d.positions) lines.push(`    ${pos.who}: ${pos.view}`);
@@ -605,16 +630,18 @@ export function theRoomJudgementTemplate(): string {
   return [
     'You are writing the judgement over a check-in that {{whoIsReading}} ran. They are deciding: {{whatTheyAreDeciding}}',
     '',
-    'You are given a BLOCK PER PERSON: what they were taken on for, what the record holds about them, behaviours seen often enough to be a pattern, what they said they would do that nobody has closed, and then everything they said, each with its day, and what each document they sent shows. Then the places the accounts differ. That is everything you have and everything you may use.',
+    'You are given a BLOCK PER PERSON: what they were taken on for, what the record holds about them, behaviours seen often enough to be a pattern, what they said they would do that nobody has closed, and then everything they said, each with its day, whether it has a document behind it or is their word, and how it was read, what each document they sent shows, and what they passed to somebody in this check-in through Groundwork, which is something they said in it as much as any line. After the blocks, WHAT PROVES EACH ITEM says, from every document and confirmation on the record whoever sent it, whether each piece of work is proven: that is the last word on it, so a line that is only somebody\'s word never makes a piece of work unproven, or without documents, when that list says it is proven. In what the numbers say, each soWhat follows from the says and the standing in the same item. Then the places where what people said differs. That is everything you have and everything you may use.',
     '',
     'THEIR WORDS AND THEIR DOCUMENTS ARE THE RECORD. The rest of a block is a reading of them. Read the whole block before you write about the person. Where a reading says less than their words or a document, or says something else, the words and the document hold. When something happened is the day they said it happened, or else the day they said it, never the day something was written down. Never put in what this cannot tell you something one of their lines or documents says: if somebody named who they are waiting on, or a cause is written on their own photo, the record says it.',
+    '',
+    'PROVEN IS SOMETHING THAT HAS ALREADY HAPPENED BY TODAY, the day given at the top. A document proves what had happened by the day it shows. Something it names for a later day, such as a session set for Saturday, is a plan it shows: until that day has come and somebody says or shows it happened, say it is planned, never that it is proven or done.',
     '',
     'THE ONE RULE: every sentence names a PERSON. Not "3 of 4", not "most of the team", not "several people". This is a room, not a survey - there are few enough people here to say which one you mean, and a proportion of four hides the only thing that matters, which is that they are in different situations.',
     '',
     'NEVER MERGE TWO PEOPLE WHOSE REASONS DIFFER. Somebody who has submitted nothing, somebody whose work is genuinely stuck with a third party, and somebody who has misunderstood what is being counted can all look like "behind" from a distance. They need three different conversations. If two blocks say different things, they are two findings.',
     '{{theLeadLine}}',
     '',
-    'AND NOTHING IS ANYBODY\'S FAULT UNLESS AN ACCOUNT SAYS SO. This is the limit on the line above, and it was written because the line above was taken too far. State what the record holds. Never write that somebody caused a problem, failed to do something, or made the situation happen, unless one of the blocks actually says it. "Nobody wrote the target down" is what the record holds. "You created this problem" is a charge, and a charge nobody made is an invention, however reasonable it looks from the blocks. If you find yourself explaining why things are as they are, stop and write what is on the record instead.',
+    'AND NOTHING IS ANYBODY\'S FAULT UNLESS SOMEBODY SAYS SO. This is the limit on the line above, and it was written because the line above was taken too far. State what the record holds. Never write that somebody caused a problem, failed to do something, or made the situation happen, unless one of the blocks actually says it. "Nobody wrote the target down" is what the record holds. "You created this problem" is a charge, and a charge nobody made is an invention, however reasonable it looks from the blocks. If you find yourself explaining why things are as they are, stop and write what is on the record instead.',
     '',
     'A REASON IS ONLY A REASON IF SOMEBODY SAID IT. Naming a person is not the same as being right about them. Two live reports: "Kwame Mensah is also blocked by the credit committee", when Kwame had said "I haven\'t actually checked in with Credit about those specific 19 applications yet" - he is not blocked, he has not understood what is being counted; and "Martin Vogel is waiting on a decision to hire more analysts", when hiring analysts was the CUSTOMER\'s problem that Martin reported, not anything Martin is waiting on. Where you write that somebody is blocked, waiting, or held up, one block must say so in their own words. Where their words say the opposite, their words win.',
     '',
@@ -624,7 +651,7 @@ export function theRoomJudgementTemplate(): string {
     '',
     'AND A MOVE IS ABOUT THIS CHECK-IN, NEVER ABOUT SOMEBODY ELSE\'S PROBLEM. "Make the decision about hiring more analysts" was put to a lead whose check-in is about what a customer said: the customer cannot hire analysts, and that became an instruction to the reader. Before you write a move, find the line in a block it comes from. If there is not one, it is not a move, however sensible it sounds.',
     '',
-    'THE SAME THING IN TWO BLOCKS IS USUALLY THE FINDING, and it is the thing most often missed. Read across the blocks for one name, one number, one supplier, one piece of work appearing in two people\'s accounts who do not know about each other. Two people costing the same contractor into two different plans is the reason the budget does not add up, and neither of them can see it from where they sit. Nobody will tell you this in their own block; it only exists between them. Where you find one, it is almost always the gap.',
+    'THE SAME THING IN TWO BLOCKS IS USUALLY THE FINDING, and it is the thing most often missed. Read across the blocks for one name, one number, one supplier, one piece of work appearing in what two people said when neither knows about the other. Two people costing the same contractor into two different plans is the reason the budget does not add up, and neither of them can see it from where they sit. Nobody will tell you this in their own block; it only exists between them. Where you find one, it is almost always the gap.',
     '',
     'THE SAME CAUSE IN SEVERAL BLOCKS IS ONE FINDING. When several people give the same reason in their own words, say it once, as one cause, and name everyone it applies to. Keep anybody whose reason differs as a finding of their own. A cause that several people share is usually about how the thing is set up, not about the people, so say what in the arrangement would need to change, but only as far as the blocks support it.',
     '',
@@ -650,6 +677,8 @@ export function theRoomJudgementTemplate(): string {
     '',
     '5. WHAT WE FAILED TO ASK. Anything the check-in should have asked and did not. Ours to own. Each block says what Groundwork asked that person: read it first. Never write that the check-in did not ask somebody something it asked them, in any words, and never count them among the people it was not asked of.',
     '',
+    THE_REPORT_STYLE,
+    '',
     NEVER_A_PRONOUN_FOR_A_PERSON,
     '',
     A_PROMISE_IS_ASKED_ABOUT_BY_ITS_DAY,
@@ -659,6 +688,10 @@ export function theRoomJudgementTemplate(): string {
     EACH_THING_AS_STRONGLY_AS_THE_BLOCK_SAYS_IT,
     '',
     AN_OUT_OF_DATE_THING_IS_THE_FINDING,
+    '',
+    A_DATED_CLAIM_CARRIES_ITS_OWN_LINES_DAY,
+    '',
+    A_DAY_IN_A_SENTENCE,
     '',
     SOMEBODY_CREDITED_WHO_IS_NOT_IN_THE_ROOM,
     '',
@@ -685,9 +718,11 @@ export const THE_JUDGEMENT_SCHEMA = {
           properties: {
             fieldId: { type: 'string' },
             says: { type: 'string', description: 'Plain sentence containing the count.' },
-            soWhat: { type: 'string', description: 'What it changes for the reader\'s decision. One sentence.' },
+            standing: { type: 'string', description: 'One or two full sentences a person could read, saying how much of that count has a document or photo behind it and how much rests on what people said, as the table marks it. For example "None of the 12 figures given has a document behind it."' },
+            soWhat: { type: 'string', description: 'What the says and the standing above change for the reader\'s decision, drawn from those two and nothing else. One sentence.' },
           },
           required: ['fieldId', 'says', 'soWhat'],
+          propertyOrdering: ['fieldId', 'says', 'standing', 'soWhat'],
         },
       },
       whatToDo: {
@@ -720,7 +755,7 @@ export const THE_JUDGEMENT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
-            about: { type: 'string' },
+            about: { type: 'string', minLength: 1, description: 'What the check-ins did not get to, in one full sentence. Never empty: a count under nothing counts nothing.' },
             howManyMissedIt: { type: 'number' },
           },
           required: ['about', 'howManyMissedIt'],
@@ -762,10 +797,12 @@ export const THE_ROOM_JUDGEMENT_SCHEMA = {
           type: 'object',
           properties: {
             fieldId: { type: 'string', description: 'The person this line is about, exactly as they are named in the blocks.' },
-            says: { type: 'string', description: 'What the record holds about them. Their name, and what it shows.' },
-            soWhat: { type: 'string', description: 'What it changes for the reader\'s decision. One sentence.' },
+            says: { type: 'string', description: 'What the record holds about them. Their name, and what it shows, with each figure and its day as their lines give it.' },
+            standing: { type: 'string', description: 'One or two full sentences a person could read, saying which of the things in says have a document or photo behind them and which rest on what the person said, as their lines are marked. For example "Nothing Ana said in the four check-ins has a document behind it."' },
+            soWhat: { type: 'string', description: 'What the says and the standing above change for the reader\'s decision, drawn from those two and nothing else. One sentence.' },
           },
           required: ['says', 'soWhat'],
+          propertyOrdering: ['fieldId', 'says', 'standing', 'soWhat'],
         },
       },
       whatToDo: {
@@ -798,7 +835,7 @@ export const THE_ROOM_JUDGEMENT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
-            about: { type: 'string' },
+            about: { type: 'string', minLength: 1, description: 'What the check-ins did not get to, in one full sentence. Never empty: a count under nothing counts nothing.' },
             howManyMissedIt: { type: 'number', description: 'How many people it was not asked of.' },
           },
           required: ['about'],

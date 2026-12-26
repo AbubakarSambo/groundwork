@@ -13,7 +13,7 @@ const WEDNESDAY = new Date('2026-10-14T08:00:00Z');
 
 const person = (id: string, userId: string, first: string, lastNudgedAt: Date | null = null) => ({
   id, userId, email: `${first.toLowerCase()}@msingi.test`, managingOnly: false, nameGiven: null, lastNudgedAt,
-  user: { firstName: first, lastName: null, awaitingOrgApproval: false },
+  user: { firstName: first, lastName: null },
 });
 
 function aFriday(ledger: { channel: string; outcome: string; sender: string; toAddress: string; createdAt: Date }[]) {

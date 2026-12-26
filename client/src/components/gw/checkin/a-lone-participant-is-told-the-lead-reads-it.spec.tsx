@@ -14,15 +14,17 @@ import { TheEndCard } from './TheEndCard'
  */
 const base = { engine: null, nextOpens: null, finishing: false, onFinish: () => {}, onChange: () => {} }
 
+/* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the end card no longer says who reads what, so the lone participant is not told the lead reads it either; the false
+   "stays yours alone" stays gone. Who may read what is the server's rule and is unchanged. */
 describe('the end card, where nobody else answers', () => {
-  it('tells a participant that the lead reads what they said', () => {
-    render(<TheEndCard {...base} othersCanSeeWhatYouSay={false} whoCanReadWhatYouSay="You see your own report straight away. Amina reads it too. Nobody else reads your conversation." />)
-    expect(screen.getByText('You see your own report straight away. Amina reads it too. Nobody else reads your conversation.')).toBeTruthy()
+  it('says nothing about who reads it, and never that it stays theirs alone', () => {
+    render(<TheEndCard {...base} />)
+    expect(screen.queryByText(/Nobody else reads your conversation|reads it too/)).toBeNull()
     expect(screen.queryByText(/stays yours alone/)).toBeNull()
   })
 
-  it('the check-in page passes the lead to everybody but the lead herself', () => {
+  it('the check-in page passes no sentence about who reads it', () => {
     const page = readFileSync(join(__dirname, '../../../pages/chat/ChatPage.tsx'), 'utf8')
-    expect(page).toMatch(/whoCanReadWhatYouSay=\{\(ground\.data as any\)\?\.viewerIsInitiator \? null : \(ground\.data as any\)\?\.whoCanReadWhatYouSay\}/)
+    expect(page).not.toMatch(/whoCanReadWhatYouSay=/)
   })
 })

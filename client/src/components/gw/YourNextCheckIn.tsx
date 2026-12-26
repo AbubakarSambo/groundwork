@@ -26,7 +26,8 @@ export function YourNextCheckIn({ groundId }: { groundId: string }) {
     return <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--gw-sub)', }}>That was the last check-in planned.</p>
   }
   const opens = next.availableFrom ? new Date(next.availableFrom) : null
-  const later = !!opens && opens.getTime() > Date.now()
+  /* The server's, by its own clock (20-day run, D-066). */
+  const later = !!opens && !!next.opensLater
   return (
     <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--gw-sub)', }}>
       {later

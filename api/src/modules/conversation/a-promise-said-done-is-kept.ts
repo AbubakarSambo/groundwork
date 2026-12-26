@@ -1,4 +1,5 @@
 import { theReleaseOneSalesBoardIsOnFor } from '../board/release-one-sales-board';
+import { whenAWaitEnded } from '../account/a-wait-is-open';
 
 /**
  * A PROMISE SAID DONE IS KEPT, AND IS NEVER LATE AFTER THAT (Drop Access run 1, item 13; release plan Part 1A: "A wait is cleared
@@ -366,8 +367,8 @@ export function thePromisesSaidDone(
       /* Said with no thing of its own ("I'll bring them on Thursday"), it is about what they were waiting on him for. */
       : itsThing.some((x) => theThingIn(w.what).includes(x)) || itsThing.every((x) => Object.values(FORMS).includes(x)));
     const cleared = waits.find((w) => w.onParticipantId === p.participantId && forWhom.includes(w.fromParticipantId)
-      && !!w.clearedAt && new Date(w.clearedAt).getTime() > made && theSameThing(w));
-    if (cleared) out.push({ id: p.id, keptAt: new Date(cleared.clearedAt as any), because: cleared.id });
+      && (whenAWaitEnded(w)?.on?.getTime() ?? 0) > made && theSameThing(w));
+    if (cleared) out.push({ id: p.id, keptAt: whenAWaitEnded(cleared)!.on!, because: cleared.id });
   }
   return out;
 }

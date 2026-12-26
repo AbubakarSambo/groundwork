@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * ONE DEAL PER CUSTOMER, AND PROOF THAT NAMES THE CUSTOMER COUNTS FOR THE DEAL (pilots, 13 October 2026, problem 2).
  *
@@ -15,7 +16,7 @@
 const squash = (s: string) => (s ?? '').toLowerCase().replace(/[‘’“”'"]/g, '').replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /* Words that say how a deal was paid or counted, never who the customer is. */
-const NOT_THE_CUSTOMER = /^(?:\d[\d,.]*|m-?pesa|mpesa|payment|paid|order|orders|deal|units?|pcs|invoice|receipt|ksh|kes|deposit|ltd|limited|plc|inc|co|company|llc)$/;
+const NOT_THE_CUSTOMER = new RegExp(String.raw`^(?:${A_NUMBER}(?:\.\d+)?|m-?pesa|mpesa|payment|paid|order|orders|deal|units?|pcs|invoice|receipt|ksh|kes|deposit|ltd|limited|plc|inc|co|company|llc)$`);
 /* "KILELE HOTEL LTD", as an M-Pesa message names the payer, is Kilele Hotel (pilots after fixes, A3). */
 
 /** The customer a deal's name names: its words, without a leading article and without amounts or payment words at the end. */

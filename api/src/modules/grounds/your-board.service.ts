@@ -1,10 +1,12 @@
-import { withTheirCountNow } from '../board/an-aim-is-counted-now';
+import { theTargetsNow, thePromisesNow } from '../board/where-each-thing-stands-now';
+import { theAccountOf } from '../account/the-account';
+import { whatTheyReportedBesideTheTarget } from '../board/what-people-said-against-a-target';
+import { theCheckInsWhoseReportIsReady } from '../conversation/where-a-sessions-report-stands';
 import { theRunningRecordFrom, type TheRunningRecord } from '../suites/the-running-record';
 import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
 import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
-import { theCheckInsHeldForASeat } from '../participants/held-for-a-seat';
-import { WAITING_TO_BE_LET_IN } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
+import { theCheckInsHeldForASeat, waitingForAnAdminsYesIn, WAITING_FOR_AN_ADMINS_YES } from '../participants/held-for-a-seat';
 import { aWaitOnOneself } from '../board/a-thing-is-not-somebody';
 import { notToldYet, aWeekHasPassedSinceNotTold, whatThePersonReadsAfterAWeek } from './a-goal-not-told-stays-with-the-lead';
 import { areaOfGoalOrFallback } from './the-area-of-a-goal-is-worded-once';
@@ -21,12 +23,11 @@ import { SuggestionsService } from '../suggestions/suggestions.service';
 import type { ForThePerson } from '../suggestions/a-suggestion-told-like-a-signal';
 import { askedOfYou, type AskedOfYou } from './asked-of-you';
 import { theDayIn } from './when-a-handoff-is-due';
-import { theCommitmentsTheBoardReads } from './the-commitments-the-board-reads';
-import { thePromisesAsTheRecordKeepsThem } from './a-promise-said-done-is-read-the-same-everywhere';
 import {
   PATTERN_ROW_SELECT, servedPatterns, whoIsWhoIn,
   type APatternRow,
 } from '../patterns/who-reads-a-pattern';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 /** Said to anybody who asks for a You board that is not their own. */
 export const NOT_YOURS = 'Only the person whose page this is can read it.';
@@ -60,7 +61,8 @@ export class YourBoardService {
     /* Only the check-ins in this organisation that you run or take part in, and only your own place in each. */
     /* Nothing of a check-in the reader is held for a seat on: no goal, no report, no card (second review, new leak A; privacy row 5, kept by decision 93). */
     const heldForASeat = await theCheckInsHeldForASeat(this.prisma as any, list.map((g) => g.id), reader.userId);
-    const heldForTheOrganisation = !!(await Promise.resolve((this.prisma as any).user?.findUnique?.({ where: { id: reader.userId }, select: { awaitingOrgApproval: true } })).catch(() => null))?.awaitingOrgApproval;
+    /* Waiting for an admin's yes: told so, with what they can do meanwhile, from the one reader of waiting (third review, item 6). */
+    const heldForTheOrganisation = await waitingForAnAdminsYesIn(this.prisma as any, reader.organizationId, reader.userId);
     const mine = list.filter(
       (g) => !heldForASeat.has(g.id) && g.organizationId === reader.organizationId
         && (g.initiatorId === reader.userId || (g.participants ?? []).some((p: any) => p.userId === reader.userId)),
@@ -93,16 +95,15 @@ export class YourBoardService {
             })))
         : none,
       participantIds.length
-        ? this.prisma.groundObjective.findMany({
-            where: { groundId: { in: groundIds }, ownerParticipantId: { in: participantIds } },
+        /* Each target's number as it is counted now, the way the board and My work count it (where-each-thing-stands-now.ts). */
+        ? theTargetsNow(this.prisma, { groundId: { in: groundIds }, ownerParticipantId: { in: participantIds } }, {
             select: { id: true, groundId: true, name: true, target: true, count: true, ownerParticipantId: true, isADecisionAboutAPerson: true },
             orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
           })
         : none,
       participantIds.length
-        ? this.prisma.groundCommitment.findMany({
-            where: { groundId: { in: groundIds }, participantId: { in: participantIds } },
-            select: { id: true, groundId: true, participantId: true, text: true, whenSaid: true, status: true, settledBy: true, settledAt: true, createdAt: true },
+        ? thePromisesNow(this.prisma, { groundId: { in: groundIds }, participantId: { in: participantIds } }, {
+            select: { id: true, groundId: true, participantId: true, text: true, whenSaid: true, status: true, settledBy: true, settledAt: true, createdAt: true, saidWordForWord: true },
             orderBy: { createdAt: 'asc' },
           })
         : none,
@@ -116,12 +117,10 @@ export class YourBoardService {
       /* Everything asked of you (D3, U.16): open handoffs on your own place in your own check-ins. */
       participantIds.length
         ? this.prisma.groundDependency.findMany({
-            where: {
+            where: theOpenWaits({
               groundId: { in: groundIds },
               onParticipantId: { in: participantIds },
-              status: { in: ['WAITING', 'BLOCKING'] as any },
-              clearedAt: null,
-            },
+            }) as any,
             select: {
               id: true, groundId: true, fromParticipantId: true, onParticipantId: true, onLabel: true,
               what: true, status: true, namedTheThing: true, createdAt: true, dueSaid: true, dueOn: true, blockerKind: true,
@@ -162,14 +161,10 @@ export class YourBoardService {
     ]);
 
     /*
-     * WHAT THE RECORD SAYS IS DONE IS NOT LISTED AS OPEN (messages test, third run, item 4). Mercy said on Monday "I'll follow up with
-     * Joseph again", and on Wednesday "I called Joseph yesterday about the samples, and he said he'll have them ready by Thursday." Her
-     * week on Thursday listed it under "Two things you said you would do are still open". The same reading the lead's summary uses
-     * (a-promise-said-done-is-kept) is applied here, as served: nothing is written, and only her own promises are read.
+     * Each promise reads as its row stands, as its one writer settled it (assistant/a-commitment-has-one-writer.ts) and the board reads it.
+     * No served reading of the lines marks one done (retest 24, D-03-R21-01), and no record line is read as a promise (fix round 28, BB).
      */
-    /* With the commitments kept only as record lines, which the board shows under the person's name (the-commitments-the-board-reads.ts). */
-    const everyCommitment = await theCommitmentsTheBoardReads(this.prisma, participantIds, commitments as any[]);
-    const { commitments: commitmentsRead, objectives: objectivesRead } = await thePromisesAsTheRecordKeepsThem(this.prisma as any, everyCommitment as any[], objectives as any[]);
+    const objectivesRead = objectives;
 
     /* Groundwork's suggestions about you, in the shape the person it is about may read (facts and
        the decision with its reasons, never the verdict). Left off when there are none. */
@@ -182,18 +177,32 @@ export class YourBoardService {
           select: { groundId: true, participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
         })
       : [];
-    /* Each target's number as it is counted now, the way the board and My work count it (board/an-aim-is-counted-now.ts). */
-    const ownedCountedNow = await this.theTargetsCountedNow(ownedTargets as any[]);
+    const ownedCountedNow = ownedTargets as any[];
     const targetsYouMayRead = ownedCountedNow.filter((t) => {
       const g = mine.find((x) => x.id === t.groundId);
       const runsIt = theyRunThisCheckIn(reader.userId, g as any);
       return withoutWhatTheLeadHasNotToldThemAbout([t], untoldRows.filter((r) => r.groundId === t.groundId), (g?.participants ?? []) as any[], runsIt).kept.length === 1;
     });
 
+    /*
+     * WHAT YOU LAST REPORTED OF EACH TARGET OF YOURS, BESIDE IT, from the account's `reported`, as the board, My work and the weekly say it
+     * (fix round 28, BJ: D-03-R28-03). Moses's own goal read "You have 0 of 15." where the board and the weekly said his ten beside it.
+     */
+    const now = new Date();
+    const accounts = new Map(await Promise.all([...new Set(targetsYouMayRead.map((t: any) => String(t.groundId)))].map(async (g) => [g, await theAccountOf(this.prisma, g, now).catch(() => null)] as const)));
+    const withWhatYouReported = targetsYouMayRead.map((t: any) => {
+      const x = accounts.get(String(t.groundId))?.targets.find((y) => y.id === t.id)?.reported?.find((y) => participantIds.includes(y.participantId));
+      const saidBeside = x ? whatTheyReportedBesideTheTarget(x, { name: null, isYou: true }, t.count ?? 0, now) : null;
+      return saidBeside ? { ...t, saidBeside } : t;
+    });
+    /* Your own reports, only where the report is ready by its one state, the one the end of a check-in reads (D-255A). */
+    const myRows = new Set(participantIds);
+    const reportReady = await theCheckInsWhoseReportIsReady(this.prisma, (mine as any[]).flatMap((g) => (g.checkIns ?? []) as any[]).filter((c) => myRows.has(c.participantId) && c.status === 'COMPLETED').map((c) => c.id).filter(Boolean));
     const board = yourBoard(mine, { userId: reader.userId, organizationId: reader.organizationId }, {
+      reportReady,
       objectives: objectivesRead as any,
-      ownedTargets: this.onlyYours(targetsYouMayRead, participantIds),
-      commitments: commitmentsRead as any,
+      ownedTargets: this.onlyYours(withWhatYouReported, participantIds),
+      commitments: commitments as any,
       coaching: coaching as any,
       todos: todos as any,
       leave: await theirApprovedLeave(this.prisma as any, reader.userId, reader.organizationId),
@@ -215,24 +224,12 @@ export class YourBoardService {
       : board;
     return {
       ...withHeld,
-      ...(heldForTheOrganisation ? { waitingToBeLetIn: WAITING_TO_BE_LET_IN } : {}),
+      ...(heldForTheOrganisation ? { waitingToBeLetIn: WAITING_FOR_AN_ADMINS_YES } : {}),
       ...(aboutYou.length ? { suggestionsAboutYou: aboutYou } : {}),
       ...(asked ? { askedOfYou: asked } : {}),
       ...(patterns.length ? { patterns } : {}),
       ...(runningRecord ? { runningRecord } : {}),
     };
-  }
-
-  /** Owned targets with the number counted now (board/an-aim-is-counted-now.ts), one check-in at a time. */
-  private async theTargetsCountedNow<T extends { id: string; groundId: string; name: string; count?: number | null; ownerParticipantId?: string | null }>(targets: T[]): Promise<T[]> {
-    const byGround = new Map<string, T[]>();
-    for (const t of targets) byGround.set(t.groundId, [...(byGround.get(t.groundId) ?? []), t]);
-    const out: T[] = [];
-    for (const [groundId, aims] of byGround) {
-      const g = await Promise.resolve((this.prisma as any).ground?.findUnique?.({ where: { id: groundId }, select: { id: true, organizationId: true, kindOfWork: true, workStages: true } })).catch(() => null);
-      out.push(...(g ? await withTheirCountNow(this.prisma as any, g, aims).catch(() => aims) : aims));
-    }
-    return targets.map((t) => out.find((o) => o.id === t.id) ?? t);
   }
 
   /** RELEASE 7: the running record of your own commitments, proof and goal changes, across your check-ins. Null with Release 7 off. */

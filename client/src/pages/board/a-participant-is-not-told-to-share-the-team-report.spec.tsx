@@ -7,6 +7,8 @@ import { boardApi } from '@/api/board'
 import { groundsApi } from '@/api/grounds'
 
 const DEFAULT_GROUND = {
+  /* A team report exists, not shared yet: "Share it" is offered only for a report that exists (D-313A). */
+  report: { releasedAt: null, releasedSessions: [] },
   initiatorId: 'u-lead',
   leadFirstName: 'Rukia',
   participants: [
@@ -140,5 +142,17 @@ describe('the Reports section, as the lead and as a participant', () => {
     expect(screen.queryByRole('link', { name: 'Share it' })).not.toBeInTheDocument()
     /* Aisha has her own report on this session (c-aisha-1), so she can still open it. */
     expect(screen.getByRole('link', { name: 'Open' })).toBeInTheDocument()
+  })
+})
+
+/* D-313A: before any team report exists, the lead is not offered "Share it". */
+describe('before a team report exists', () => {
+  it('the lead is not offered "Share it"', async () => {
+    ;(groundsApi.get as any).mockResolvedValue({ ...DEFAULT_GROUND, report: null })
+    me = { id: 'u-lead', firstName: 'Wairimu', role: 'MEMBER' }
+    renderBoard(AS_THE_LEAD)
+    expect(await screen.findByText('Not shared')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Share it' })).toBeNull()
+    expect(screen.queryByText('Share it')).toBeNull()
   })
 })

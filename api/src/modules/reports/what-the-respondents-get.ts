@@ -10,8 +10,8 @@
  * usually never touched, and about the check-in rather than about this act of sharing. The
  * organiser pressed one button and whatever that setting said is what a hundred people received.
  *
- * So the choice moves to the moment it is made. `sharedAs` is written when the organiser sends, it
- * is their answer and not the product's, and nothing about the stored report changes: the same
+ * So the choice moves to the moment it is made. `sharedAs` is kept on each report's own share
+ * (how-each-report-was-shared.ts) when the organiser sends, it is their answer and not the product's, and nothing about the stored report changes: the same
  * report can be sent named this time and anonymised next time, because the names were never in it.
  *
  * TWO HALVES, AND ONLY ONE OF THEM IS THE SETTING.
@@ -57,6 +57,12 @@ export function namesTheyMayRead(
 
 /** A person or an organisation whose name must not survive into an anonymised copy. */
 export interface Identity { name?: string | null; organisation?: string | null }
+
+/** Everybody on a check-in, as the people and organisations a copy without names must not hold. */
+export const whoMustNotBeNamed = (participants: readonly any[] | null | undefined): Identity[] => (participants ?? []).map((p) => ({
+  name: [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || p.nameGiven || null,
+  organisation: p.organisationGiven ?? null,
+}));
 
 /**
  * Take the people and the organisations out of a piece of text by name.
@@ -108,7 +114,8 @@ export function withoutWhoSaidIt(text: string, identities: Identity[]): string {
   const decide = (mayDrop: boolean) => eachQuoteDecided(text, (q) => {
     const without = scrub(q.inner);
     if (without === q.inner) return { keep: q.inner };
-    if (isSuggestedWording(text, q)) return 'suggested';
+    /* Words suggested to the reader are nobody's, so they keep their marks with the name taken out. */
+    if (isSuggestedWording(text, q)) return { keep: without };
     return readsAsAPlainStatement(text, q, without) || !mayDrop ? 'unquote' : 'drop';
   });
   let decided = decide(true);

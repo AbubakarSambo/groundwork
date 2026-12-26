@@ -24,9 +24,9 @@ import { MARKETING_URL } from '@/lib/marketing'
  * Here it shares the origin the rest of the product already uses.
  */
 const WHAT_ABOUT = [
-  { key: 'coach', label: 'A coach in the room', lead: 'We would like a coach in the room.' },
-  { key: 'setup', label: 'Setting you up', lead: 'We would like help getting set up and training the team.' },
-  { key: 'integration', label: 'Integration support', lead: 'We would like help connecting Groundwork to our own tools.' },
+  { key: 'coach', label: 'Going through a report', lead: 'We would like help going through a report with our team.' },
+  { key: 'setup', label: 'Getting set up', lead: 'We would like help getting set up and training the team.' },
+  { key: 'integration', label: 'Connecting our own tools', lead: 'We would like help connecting Groundwork to our own tools.' },
   { key: 'other', label: 'Something else', lead: '' },
 ] as const
 
@@ -56,7 +56,7 @@ function BackOffThisPage() {
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none',
         padding: '4px 0', marginBottom: 14, cursor: 'pointer', fontFamily: 'inherit',
-        fontSize: 13, fontWeight: 700, color: 'var(--gw-navy)',
+        fontSize: 13, fontWeight: 600, color: 'var(--gw-navy)',
       }}
     >
       <span aria-hidden="true">&larr;</span> Back
@@ -95,10 +95,10 @@ export function TalkToUsPage() {
     },
   })
 
-  const label = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--gw-sub)', marginBottom: 5 } as const
+  const label = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--gw-sub)', marginBottom: 5 } as const
   const field = {
     /* The kit's field (app.css .input). */
-    width: '100%', padding: '12px 16px', fontSize: 16, border: '1px solid var(--rule2-crisp)', borderRadius: 10, background: 'var(--gw-card)', color: 'var(--gw-text)',
+    width: '100%', padding: '10px 14px', fontSize: 16, border: '1px solid var(--rule2-crisp)', borderRadius: 10, background: 'var(--gw-card)', color: 'var(--gw-text)',
     fontFamily: 'inherit', boxSizing: 'border-box' as const, marginBottom: 14,
   }
 
@@ -106,7 +106,7 @@ export function TalkToUsPage() {
     return (
       <section style={{ maxWidth: 520, margin: '0 auto', padding: '56px 20px 80px' }}>
         <BackOffThisPage />
-        <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--gw-navy)', margin: '0 0 10px' }}>We have your request</h1>
+        <h1 className="nl-price-h">We have your request</h1>
         <p style={{ fontSize: 14, color: 'var(--gw-sub)', lineHeight: '24px' }}>
           Somebody reads these and will come back to you within two working days. We have emailed you
           a copy so you know it arrived.
@@ -121,7 +121,7 @@ export function TalkToUsPage() {
   return (
     <section style={{ maxWidth: 520, margin: '0 auto', padding: '48px 20px 80px' }}>
       <BackOffThisPage />
-      <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--gw-navy)', margin: '0 0 8px' }}>Request a call</h1>
+      <h1 className="nl-price-h">Need more help?</h1>
       {/*
         THE REASSURANCE IS GONE. Her call.
 
@@ -130,7 +130,7 @@ export function TalkToUsPage() {
         there. The sentence that remains is the one a person actually wants: when somebody replies.
       */}
       <p style={{ fontSize: 14, color: 'var(--gw-sub)', lineHeight: '24px', marginBottom: 22 }}>
-        Tell us what you need and somebody will come back to you within two working days.
+        Tell us what you need. Someone will reply within two working days.
       </p>
 
       <form onSubmit={(e) => { e.preventDefault(); setSaid(''); if (longEnough) send.mutate() }}>

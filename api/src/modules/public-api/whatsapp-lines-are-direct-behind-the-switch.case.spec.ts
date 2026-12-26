@@ -60,11 +60,12 @@ describe('the words that switch, once', () => {
   }
   const words = ` ${THE_WORDS('Ask Drop Access (test)')}`;
 
+  /* Changed 12 December 2026 (R11-6): the words are said in somebody's first session only, so the session is passed. */
   it('the first time on the number, then never again; the note is not a message sent', async () => {
     const { svc, sends } = theService(true);
-    expect(await svc.theWordsOnce('Ask Drop Access (test)', 'org-drop', '+254700000001')).toBe(words);
-    expect(await svc.theWordsOnce('Ask Drop Access (test)', 'org-drop', '+254700000001')).toBe('');
-    expect(await svc.theWordsOnce('Ask Drop Access (test)', 'org-drop', '+254700000002')).toBe(words);
+    expect(await svc.theWordsOnce('Ask Drop Access (test)', 'org-drop', '+254700000001', { sessionNumber: 1 })).toBe(words);
+    expect(await svc.theWordsOnce('Ask Drop Access (test)', 'org-drop', '+254700000001', { sessionNumber: 1 })).toBe('');
+    expect(await svc.theWordsOnce('Ask Drop Access (test)', 'org-drop', '+254700000002', { sessionNumber: 1 })).toBe(words);
     expect(sends.every((s) => s.sentAt === null && s.kind === 'the-words-told')).toBe(true);
   });
 });

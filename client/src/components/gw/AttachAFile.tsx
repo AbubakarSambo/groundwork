@@ -26,7 +26,7 @@ export function AttachAFile({ groundId, contextEnabled, label, onDone }: {
   })
   if (reviewing) {
     return (
-      <AddADocument groundId={groundId} docId={reviewing.id} fileName={reviewing.name} contextEnabled={contextEnabled} placeName="References and resources"
+      <AddADocument groundId={groundId} docId={reviewing.id} fileName={reviewing.name} contextEnabled={contextEnabled} placeName="Files"
         onChooseAnother={() => { setReviewing(null); fileInput.current?.click() }} onClose={() => { setReviewing(null); onDone?.() }} />
     )
   }

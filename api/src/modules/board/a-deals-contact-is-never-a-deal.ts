@@ -60,11 +60,22 @@ export function thePersonsDetailsOnTheDeal(deal: ADealToFold, personDeal: ADealT
   return out;
 }
 
-/** The AI turn just before the person's turn that holds this line, from one check-in's turns in order. */
-export function theQuestionBefore(turns: { role: string; content: string | null }[], line: string): string | null {
+type ATurn = { role: string; content: string | null };
+/** Where in one check-in's turns, in order, the person's turn that holds this line is. */
+const theTurnOf = (turns: ATurn[], line: string): number => {
   const head = squash(line).slice(0, 40);
-  if (!head) return null;
-  const at = turns.findIndex((t) => t.role === 'PERSON' && squash(t.content).includes(head));
-  for (let i = at - 1; i >= 0; i--) if (turns[i].role === 'AI') return String(turns[i].content ?? '');
+  return head ? turns.findIndex((t) => t.role === 'PERSON' && squash(t.content).includes(head)) : -1;
+};
+
+/** The AI turn just before the person's turn that holds this line. */
+export function theQuestionBefore(turns: ATurn[], line: string): string | null {
+  for (let i = theTurnOf(turns, line) - 1; i >= 0; i--) if (turns[i].role === 'AI') return String(turns[i].content ?? '');
   return null;
+}
+
+/** The person's whole message this line was cut from, where it holds more than the line (the 21 December demo run, F). */
+export function theMessageALineIsIn(turns: ATurn[], line: string): string | null {
+  const at = theTurnOf(turns, line);
+  const whole = at >= 0 ? String(turns[at].content ?? '').trim() : '';
+  return whole && squash(whole) !== squash(line) ? whole : null;
 }

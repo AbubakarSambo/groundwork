@@ -172,13 +172,16 @@ export class ConversationContextService {
    * theirs. Never returns the reader's own note back to them, which reads as the product not
    * listening.
    */
-  private async whatOthersWorkedOut(groundId: string, participantId: string, said: string) {
+  private async whatOthersWorkedOut(groundId: string, participantId: string, said: string, aMemberHere: boolean) {
     /*
      * NOTHING HERE IS WORTH COSTING SOMEBODY THEIR CHECK-IN. This is the nice-to-have of the whole
      * context block - a colleague's note, offered - and a check-in that fails because a lookup for
      * one failed would be the feature doing more harm than it can possibly do good.
      */
     try {
+      /* A colleague's words go only to somebody who holds a member's role here: never a guest (decision 36) nor anybody waiting or held
+         (privacy row 5), and nobody when the role cannot be read (group C eighth review). */
+      if (!aMemberHere) return [];
       const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { organizationId: true } });
       if (!ground) return [];
       const offers = await this.prisma.whatWorked.findMany({
@@ -203,8 +206,10 @@ export class ConversationContextService {
     sessionNumber: number;
     latestMessage?: string;
     checkInId?: string;
+    /** Whether they hold a member's role in the check-in's organisation (aMemberHere), read once per turn by the prompt's composer. */
+    aMemberHere: boolean;
   }): Promise<{ block: string; tone: string }> {
-    const { groundId, participantId, sessionNumber, latestMessage, checkInId } = params;
+    const { groundId, participantId, sessionNumber, latestMessage, checkInId, aMemberHere } = params;
 
     const participant = await this.prisma.groundParticipant.findUnique({ where: { id: participantId } });
     const history = participant?.specificityHistory ?? [];
@@ -252,7 +257,7 @@ export class ConversationContextService {
        * that repeats somebody's method as its own recommendation has quietly decided whose approach
        * is good, which is the thing this whole module refuses to do.
        */
-      const helped = await this.whatOthersWorkedOut(groundId, participantId, latestMessage);
+      const helped = await this.whatOthersWorkedOut(groundId, participantId, latestMessage, aMemberHere);
       if (helped.length) {
         block += `# What somebody here wrote down for whoever hits this next. Offer it, do not preach it.\n`;
         for (const h of helped) {
@@ -329,7 +334,7 @@ export class ConversationContextService {
     for (const other of others) {
       if (other.checkIns.length === 0) continue; // degree 2 requires them to have checked in
       /* A colleague's lines reach this person's check-in only as this person may read them (who-may-read-a-line.ts). */
-      const records = (await this.prisma.recordEntry.findMany({ where: { participantId: other.id }, select: { text: true, aboutParticipantId: true, standing: true } })).filter((r: any) => mayReadTheLine(r, thePerson(participantId)));
+      const records = (await this.prisma.recordEntry.findMany({ where: { participantId: other.id }, select: { text: true, aboutParticipantId: true, standing: true, replacedAt: true } })).filter((r: any) => mayReadTheLine(r, thePerson(participantId)));
       if (!records.length) continue;
       const theirText = records.map((r) => r.text).join(' ');
       const theirLower = theirText.toLowerCase();

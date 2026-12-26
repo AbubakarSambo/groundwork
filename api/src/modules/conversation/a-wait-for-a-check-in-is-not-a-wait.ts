@@ -12,7 +12,8 @@
  * check-in, is never recorded. One that was recorded before is removed when anybody on the check-in checks in next. It is removed,
  * not cleared: a cleared wait is read as "no longer waiting", and nobody was ever waiting on their work.
  */
-import { DependencyStatus, PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 const THE_CHECK_IN = /^(?:(?:the|their|his|her|its|my|our|your|each|everyone'?s|everybody'?s|today'?s)\s+)*(?:(?:daily|weekly|own|team'?s?)\s+)*(?:check[\s-]?ins?|checkins?|updates?|answers?|submissions?|reports?)(?:\s+(?:for|on|in|to)\s+(?:the\s+)?(?:check[\s-]?in|sales team|team)[\w\s,]*)?$/i;
 const SAYS_CHECK_IN = /\bcheck[\s-]?ins?\b|\bcheckins?\b/i;
@@ -64,7 +65,7 @@ export async function removeTheWaitsForACheckIn(prisma: PrismaClient | any, grou
   });
   const names: string[][] = people.map((p: any) => [p.user?.firstName ?? p.nameGiven ?? '', p.user?.lastName ?? ''].filter(Boolean));
   const open = await prisma.groundDependency.findMany({
-    where: { groundId, status: { in: [DependencyStatus.WAITING, DependencyStatus.BLOCKING] } },
+    where: theOpenWaits({ groundId }),
     select: { id: true, what: true, onParticipantId: true, onLabel: true },
   });
   const ids = open.filter((d: any) => aWaitForTheirCheckIn(d, names)).map((d: any) => d.id);

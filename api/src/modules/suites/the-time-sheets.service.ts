@@ -18,7 +18,8 @@ import { anHoursRequest, whereItIsOnTheBoard, whereYourRequestIs, type WhereItSt
 import { firstNamesOf, readWorkflow, whoInWords, type AWorkflow } from './the-approval-steps';
 import { saidAsADay } from './who-is-away';
 import { readDuties } from './who-holds-each-duty';
-import { anyTimeRule, isAskedForHours, isBillable, lagosMonday, readTimeRules, stillNeedsHours, whereYouStand, theHoursRecordedSaid, aboveTheDaysLimit, isTheWeekLocked, type TimeRules } from './the-time-sheet-rules';
+import { theTimeRulesSaid, anyTimeRule, isAskedForHours, isBillable, lagosDay, lagosMonday, readTimeRules, stillNeedsHours, whereYouStand, theHoursRecordedSaid, aboveTheDaysLimit, isTheWeekLocked, WHO_SETS_TIME_RULES, theSameHoursAgain, theBillableHoursSaid, dayAsRead, type TimeRules } from './the-time-sheet-rules';
+import { hoursAsRead } from './hours-said-in-chat';
 import { draftTheWeek, readTheWeeksRecord, type AWeekDrafted } from './a-week-drafted-from-the-record';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 import { xlsxOf, XLSX_TYPE } from '../files/one-builder-per-format';
@@ -28,7 +29,7 @@ export const TIME_REFUSED = {
   notOn: thisSuiteIsOff('The time sheets suite'),
   onlyAdminsAndLeads: 'Only an admin or a lead can open this board.',
   notInIt: 'Only people in this organisation have time sheets here.',
-  locked: 'That week is locked. Ask whoever approves time sheets to reopen it.',
+  locked: `That week is locked. Ask ${WHO_SETS_TIME_RULES} to reopen it.`,
   notYours: 'Only the person who approves these hours can approve them.',
   nothingToApprove: 'There are no hours to approve for that week.',
   nothingToRead: 'There are no hours here for you to read for that week.',
@@ -50,7 +51,9 @@ export interface AWeek {
   clients: string[];
   people: {
     personId: string; name: string; minutes: Record<string, number>; total: number; approved: boolean; mayApprove: boolean;
+    /** Of the total, the minutes already approved (theApprovedEntries): hours added since wait on their own. 0 when none are. */ approvedMinutes: number;
     /** The days of this week that have hours, so a sentence can say which. */ days: Day[];
+    /** Each of those days, with its minutes on each client, as the entries are kept, so Ask reads the hours of a day (fix round 28, BF). */ byDay: { day: Day; minutes: Record<string, number> }[];
     /** Where these hours are, in a full sentence for this reader: "Wairimu has approved these hours, and they are now waiting for you." */
     where: string;
   }[];
@@ -75,6 +78,18 @@ export function weekStateOf(row: WeekRow | undefined, total: number): WeekState 
     return { step: row.step ?? 0, escalatedTo: row.escalatedTo ?? 0, approvedByIds: row.approvedByIds ?? [], approved };
   }
   return { step: 0, escalatedTo: 0, approvedByIds: approved && row?.approvedById ? [row.approvedById] : [], approved };
+}
+
+/**
+ * THE HOURS OF A WEEK THAT ARE APPROVED NOW (D-15-08, D-15-R1-02, 20-day run). Hours are only ever added, so the approved hours are the
+ * week's entries made up to the moment of approval, when they add up to the total the approver saw. The one reading for the billing file
+ * and for what is said to wait: Lydia was told all of Kofi's 9.1 hours waited while 7.1 of them were approved and in the file.
+ */
+export function theApprovedEntries<E extends { minutes: number; createdAt?: Date | null }>(row: { approvedMinutes?: number | null; approvedAt?: Date | null } | undefined, entries: E[]): E[] {
+  if (!row?.approvedMinutes || !row.approvedAt) return [];
+  const at = new Date(row.approvedAt).getTime();
+  const then = entries.filter((e) => !e.createdAt || new Date(e.createdAt).getTime() <= at);
+  return then.reduce((n, e) => n + e.minutes, 0) === row.approvedMinutes ? then : [];
 }
 
 export interface Agreement { client: string; work: string; hours: number; span: 'whole' | 'month'; usedMinutes: number }
@@ -134,15 +149,15 @@ export class TimeSheetsService {
     const from = new Date(thisWeek.getTime() - WEEKS_BACK * 7 * DAY);
     const entries = (await this.prisma.timeEntry.findMany({
       where: { organizationId: reader.organizationId, onDay: { gte: from } },
-      select: { userId: true, client: true, onDay: true, minutes: true },
-    })) as Entry[];
+      select: { userId: true, client: true, onDay: true, minutes: true, createdAt: true },
+    })) as (Entry & { createdAt?: Date | null })[];
     const people = await this.directory(reader.organizationId, entries.map((e) => e.userId));
     const teamOf = role === 'ADMIN' ? () => true : role === 'LEAD' ? await this.theLeadsTeam(reader, people) : () => false;
 
     const approvals = (await this.prisma.timeWeek.findMany({
       where: { organizationId: reader.organizationId, weekOf: { gte: from } },
-      select: { userId: true, weekOf: true, approvedMinutes: true, approvedById: true, seenMinutes: true, step: true, escalatedTo: true, approvedByIds: true },
-    })) as WeekRow[];
+      select: { userId: true, weekOf: true, approvedMinutes: true, approvedById: true, approvedAt: true, seenMinutes: true, step: true, escalatedTo: true, approvedByIds: true },
+    })) as (WeekRow & { approvedAt?: Date | null })[];
     const rowOf = new Map(approvals.map((a) => [`${dayOf(a.weekOf)}|${a.userId}`, a]));
     const totals = new Map<string, number>();
     for (const e of entries) {
@@ -167,7 +182,7 @@ export class TimeSheetsService {
     const mine = entries.filter((e) => e.userId !== reader.userId && inScope(e));
     const names = await this.names(mine.map((e) => e.userId));
 
-    const byWeek = new Map<Day, Entry[]>();
+    const byWeek = new Map<Day, (typeof mine)[number][]>();
     for (const e of mine) {
       const w = dayOf(mondayOf(e.onDay));
       byWeek.set(w, [...(byWeek.get(w) ?? []), e]);
@@ -187,9 +202,11 @@ export class TimeSheetsService {
         const k = `${w}|${userId}`;
         const at = nowOf.get(k);
         const mayApprove = approves.get(k) === true;
+        const approvedMinutes = at?.state.approved ? total : theApprovedEntries(rowOf.get(k), theirs).reduce((n, e) => n + e.minutes, 0);
         rows.push({
-          personId: userId, name, minutes, total,
+          personId: userId, name, minutes, total, approvedMinutes,
           days: [...new Set(theirs.map((e) => dayOf(e.onDay)))].sort(),
+          byDay: [...new Set(theirs.map((e) => dayOf(e.onDay)))].sort().map((day) => ({ day, minutes: Object.fromEntries(order.map((c) => [c, theirs.filter((e) => e.client === c && dayOf(e.onDay) === day).reduce((n, e) => n + e.minutes, 0)]).filter(([, m]) => Number(m) > 0)) as Record<string, number> })),
           approved: at?.state.approved === true,
           mayApprove,
           where: at ? whereItIsOnTheBoard(await this.whereItStands(at.state, at.now, mayApprove, reader.userId), true) : '',
@@ -306,7 +323,7 @@ export class TimeSheetsService {
    */
   private async passOnFrom(organizationId: string, personId: string, monday: Date, people: Map<string, { department: string | null; managerExternalId: string | null }>, answers: { workflow?: AWorkflow }, from: { step: number; escalatedTo: number }, approvedByIds: string[], total: number, record = true) {
     const moved = await passWhatTheyAlreadyApproved(this.prisma, theStepsFor('time', answers), {
-      organizationId, requesterUserId: personId,
+      organizationId, requesterUserId: personId, suite: 'time',
       managerExternalId: people.get(personId)?.managerExternalId ?? null, team: people.get(personId)?.department ?? null,
     }, from, approvedByIds);
     if (record) await this.recordPassed(organizationId, personId, monday, moved.passed, total);
@@ -383,7 +400,7 @@ export class TimeSheetsService {
       const state = weekStateOf(row, total);
       if (state.approved || !total) continue;
       const n = await whoComesNext(this.prisma, theStepsFor('time', answers), {
-        organizationId, requesterUserId: userId,
+        organizationId, requesterUserId: userId, suite: 'time',
         managerExternalId: people.get(userId)?.managerExternalId ?? null, team: people.get(userId)?.department ?? null,
       }, state);
       if (!n) continue;
@@ -443,12 +460,12 @@ export class TimeSheetsService {
     const from = new Date(mondayOf(today).getTime() - WEEKS_BACK * 7 * DAY);
     const entries = (await this.prisma.timeEntry.findMany({
       where: { organizationId: reader.organizationId, userId: reader.userId, onDay: { gte: from } },
-      select: { userId: true, client: true, onDay: true, minutes: true },
-    })) as Entry[];
+      select: { userId: true, client: true, onDay: true, minutes: true, createdAt: true },
+    })) as (Entry & { createdAt?: Date | null })[];
     const approvals = (await this.prisma.timeWeek.findMany({
       where: { organizationId: reader.organizationId, userId: reader.userId, weekOf: { gte: from } },
-      select: { userId: true, weekOf: true, approvedMinutes: true, approvedById: true, seenMinutes: true, step: true, escalatedTo: true, approvedByIds: true },
-    })) as WeekRow[];
+      select: { userId: true, weekOf: true, approvedMinutes: true, approvedById: true, approvedAt: true, seenMinutes: true, step: true, escalatedTo: true, approvedByIds: true },
+    })) as (WeekRow & { approvedAt?: Date | null })[];
     const people = await this.directory(reader.organizationId, [reader.userId]);
     const weeks: { weekOf: Day; minutes: Record<string, number>; total: number; approved: boolean; where: string }[] = [];
     for (const w of [...new Set(entries.map((e) => dayOf(mondayOf(e.onDay))))].sort().reverse()) {
@@ -456,10 +473,15 @@ export class TimeSheetsService {
       const minutes: Record<string, number> = {};
       for (const c of this.clientOrder(answers.clients, es)) minutes[c] = es.filter((e) => e.client === c).reduce((n, e) => n + e.minutes, 0);
       const total = es.reduce((n, e) => n + e.minutes, 0);
-      const state = weekStateOf([...approvals].reverse().find((a) => dayOf(new Date(a.weekOf)) === w), total);
+      const row = [...approvals].reverse().find((a) => dayOf(new Date(a.weekOf)) === w);
+      const state = weekStateOf(row, total);
       const now = state.approved ? null : await this.now(reader.organizationId, reader.userId, people, answers, state);
+      /* Hours added to a week after it was approved: the approved ones are said as approved, only the rest wait (D-15-R1-02). */
+      const approvedSoFar = state.approved ? 0 : theApprovedEntries(row, es).reduce((n, e) => n + e.minutes, 0);
       /* "Your hours for the week of Monday 28 September are approved by Wairimu and are now waiting for Omar in finance." */
-      const where = whereYourRequestIs(`Your hours for the week of ${saidAsADay(w)}`, await this.whereItStands(state, now, false, reader.userId), true);
+      const where = approvedSoFar
+        ? `${hoursAsRead(approvedSoFar / 60)} of your hours for the week of ${saidAsADay(w)} ${approvedSoFar === 60 ? 'is' : 'are'} approved. ${whereYourRequestIs(`The ${hoursAsRead((total - approvedSoFar) / 60)} you added after that`, await this.whereItStands(state, now, false, reader.userId), true)}`
+        : whereYourRequestIs(`Your hours for the week of ${saidAsADay(w)}`, await this.whereItStands(state, now, false, reader.userId), true);
       weeks.push({ weekOf: w, minutes, total, approved: state.approved, where });
     }
     /* Where they stand against the time sheet rules (build step 11), for this person only. Null with no rules. */
@@ -473,22 +495,78 @@ export class TimeSheetsService {
    * `mine`, Today and Ask Groundwork. It says the hours they gave and what is asked, never how much
    * they work (decision 10).
    */
-  async standing(reader: Reader, today = new Date(), knownRole?: string | null): Promise<{ said: string | null; stillNeeds: boolean; recorded: string }> {
+  async standing(reader: Reader, today = new Date(), knownRole?: string | null): Promise<{ said: string | null; stillNeeds: boolean; recorded: string; billable: string }> {
     await this.suiteAnswers(reader.organizationId);
     const monday = atMidnight(lagosMonday(today));
     const entries = await this.prisma.timeEntry.findMany({
       where: { organizationId: reader.organizationId, userId: reader.userId, onDay: { gte: monday, lt: new Date(monday.getTime() + 7 * DAY) } },
-      select: { minutes: true },
-    });
+      select: { minutes: true, client: true, billable: true },
+    }) as { minutes: number; client: string; billable?: boolean | null }[];
     const minutes = entries.reduce((n, e) => n + e.minutes, 0);
+    const rules = await this.theirTimeRules(reader);
+    /* How many are billable, by the rule billing reads, so Ask never says nothing about it has come to them (D-15-09, 20-day run). */
+    const billable = theBillableHoursSaid(minutes, entries.filter((e) => isBillable(rules, e.client ?? '', e.billable)).reduce((n, e) => n + e.minutes, 0));
     /* What they gave this week is said even where no rule asks for hours: "how many hours did I do this week" has an answer (release test of 22 November 2026, #51). */
     const recorded = theHoursRecordedSaid(minutes);
-    const rules = await this.theirTimeRules(reader);
-    if (!anyTimeRule(rules)) return { said: null, stillNeeds: false, recorded };
+    if (!anyTimeRule(rules)) return { said: null, stillNeeds: false, recorded, billable };
     const role = knownRole !== undefined ? knownRole : await this.roleOf(reader);
     const me = await theirRosterEntry(this.prisma, reader.organizationId, reader.userId, { department: true }).catch(() => null);
-    if (!isAskedForHours(rules, { userId: reader.userId, team: (me?.department as string | null) ?? null, role })) return { said: null, stillNeeds: false, recorded };
-    return { said: whereYouStand(rules, minutes, today), stillNeeds: stillNeedsHours(rules, minutes), recorded };
+    if (!isAskedForHours(rules, { userId: reader.userId, team: (me?.department as string | null) ?? null, role })) return { said: null, stillNeeds: false, recorded, billable };
+    return { said: whereYouStand(rules, minutes, today), stillNeeds: stillNeedsHours(rules, minutes), recorded, billable };
+  }
+
+  /**
+   * WHAT ASK READS ABOUT HOURS, for this reader only (D-15-02, D-15-09, D-15-R1-02): the time sheet rules they work under, said by the
+   * same function as the rules page (who reopens a locked week, what is billable, the day's limit; not who else keeps a time sheet), their
+   * own hours this week and how many are billable, and where each of their own weeks stands, approved hours said as approved. What waits
+   * for them to approve is read elsewhere (what-waits-for-you-to-decide.ts). Null when time sheets are off or not theirs.
+   *
+   * And the hours of each day they may read, their own and those on the board they read, as the entries are kept (fix round 28, BF:
+   * D-15-R28-02). Lydia asked for Nia's hours today by client and read "The record does not show Nia's hours for today alone": Ask held
+   * only each week's totals.
+   */
+  async whatAskReads(reader: Reader, today = new Date()): Promise<string | null> {
+    let weeks: Awaited<ReturnType<TimeSheetsService['mine']>>['weeks'];
+    try { weeks = (await this.mine(reader, today)).weeks; } catch { return null; }
+    const theirs = (await this.board(reader, today).catch(() => null))?.weeks ?? [];
+    const ownDays = await this.prisma.timeEntry.findMany({ where: { organizationId: reader.organizationId, userId: reader.userId, onDay: { gte: new Date(atMidnight(lagosMonday(today)).getTime() - 7 * DAY) } }, select: { onDay: true, client: true, minutes: true } }).catch(() => [] as { onDay: Date; client: string; minutes: number }[]);
+    const aDay = (who: string, day: Day, minutes: Record<string, number>) => {
+      const each = Object.entries(minutes).map(([c, m]) => `${hoursAsRead(m / 60)} on ${c}`);
+      return `${who} on ${saidAsADay(day)} were ${each.length > 1 ? `${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}` : each[0]}.`;
+    };
+    const own = [...new Set(ownDays.map((e) => dayOf(e.onDay)))].sort().map((day) => aDay('Your hours', day, ownDays.filter((e) => dayOf(e.onDay) === day).reduce((m, e) => ({ ...m, [e.client]: (m[e.client] ?? 0) + e.minutes }), {} as Record<string, number>)));
+    const rules = await this.theirTimeRules(reader);
+    const stand = await this.standing(reader, today);
+    const lines = [
+      ...theTimeRulesSaid(rules, null, () => null).slice(1),
+      ...(rules.weekLocksOn ? [await this.whoReopensALockedWeek(reader)] : []),
+      [stand.said ?? stand.recorded, stand.billable].filter(Boolean).join(' '),
+      ...weeks.slice(0, 4).map((w) => w.where),
+      ...own,
+      ...theirs.flatMap((w) => w.people.flatMap((p) => p.byDay.map((d) => aDay(`${p.name}'s hours`, d.day, d.minutes)))),
+    ];
+    return lines.filter((l) => l?.trim()).join('\n');
+  }
+
+  /**
+   * WHO CAN REOPEN A LOCKED WEEK, BY NAME, AND WHETHER THIS READER IS ONE (D-15-R4-02). Lydia, a lead and an approver, asked whether she could
+   * reopen Kofi's week and read the rule in general, "only if you are an admin or look after finance", with nobody named. The same people the
+   * reopening itself allows (an admin, or whoever holds the finance duty) are named here, from the memberships and the duties.
+   */
+  private async whoReopensALockedWeek(reader: Reader): Promise<string> {
+    const [admins, duties] = await Promise.all([
+      this.prisma.organizationMembership.findMany({ where: { organizationId: reader.organizationId, role: 'ADMIN' }, select: { userId: true, user: { select: { firstName: true, lastName: true } } } }).catch(() => []),
+      readDuties(this.prisma, reader.organizationId).catch(() => ({} as { finance?: string | null })),
+    ]);
+    const names = new Map<string, string>((admins as any[]).map((m) => [m.userId, [m.user?.firstName, m.user?.lastName].filter(Boolean).join(' ').trim()]));
+    if (duties.finance && !names.has(duties.finance)) {
+      const u: any = await this.prisma.user.findUnique({ where: { id: duties.finance }, select: { firstName: true, lastName: true } }).catch(() => null);
+      names.set(duties.finance, [u?.firstName, u?.lastName].filter(Boolean).join(' ').trim());
+    }
+    const others = [...names].filter(([id, n]) => id !== reader.userId && n).map(([, n]) => n);
+    if (names.has(reader.userId)) return 'You can reopen a locked week yourself.';
+    const either = others.length < 2 ? others.join('') : `${others.slice(0, -1).join(', ')} or ${others[others.length - 1]}`;
+    return others.length ? `You cannot reopen a locked week yourself. ${either} can reopen it for you.` : 'You cannot reopen a locked week yourself.';
   }
 
   /** The time sheet rules as they hold for this person: the hours a week are theirs (who-a-rule-is-for.ts, `theRuleFor`). */
@@ -547,22 +625,26 @@ export class TimeSheetsService {
 
     const entries = (await this.prisma.timeEntry.findMany({
       where: { organizationId: reader.organizationId, onDay: { gte: mondayOf(from), lt: new Date(to.getTime() + DAY) } },
-      select: { userId: true, client: true, onDay: true, minutes: true, billable: true },
-    })) as (Entry & { billable?: boolean | null })[];
+      select: { userId: true, client: true, onDay: true, minutes: true, billable: true, createdAt: true },
+    })) as (Entry & { billable?: boolean | null; createdAt?: Date | null })[];
     const weeksRows = (await this.prisma.timeWeek.findMany({
       where: { organizationId: reader.organizationId, weekOf: { gte: mondayOf(from) } },
     })) as (WeekRow & { approvedAt?: Date | null })[];
-    const totals = new Map<string, number>();
-    for (const e of entries) totals.set(`${dayOf(mondayOf(e.onDay))}|${e.userId}`, (totals.get(`${dayOf(mondayOf(e.onDay))}|${e.userId}`) ?? 0) + e.minutes);
+    /* The approved hours are the ones that were there when they were approved (theApprovedEntries); hours added later wait for their own approval. */
+    const weekKey = (e: { onDay: Date; userId: string }) => `${dayOf(mondayOf(e.onDay))}|${e.userId}`;
     const approvedRow = new Map<string, WeekRow & { approvedAt?: Date | null }>();
-    for (const [k, total] of totals) {
+    const approvedEntries = new Set<(typeof entries)[number]>();
+    for (const k of new Set(entries.map(weekKey))) {
       const [w, userId] = k.split('|');
       const row = [...weeksRows].reverse().find((r) => r.userId === userId && dayOf(new Date(r.weekOf)) === w);
-      if (weekStateOf(row, total).approved && row) approvedRow.set(k, row);
+      const then = theApprovedEntries(row, entries.filter((e) => weekKey(e) === k));
+      if (!row || !then.length) continue;
+      approvedRow.set(k, row);
+      then.forEach((e) => approvedEntries.add(e));
     }
     const inFile = entries
       .filter((e) => e.onDay.getTime() >= from.getTime() && e.onDay.getTime() <= to.getTime())
-      .filter((e) => approvedRow.has(`${dayOf(mondayOf(e.onDay))}|${e.userId}`))
+      .filter((e) => approvedEntries.has(e))
       .filter((e) => isBillable(rules, e.client, e.billable));
     const names = await this.names([...inFile.map((e) => e.userId), ...[...approvedRow.values()].flatMap((r) => [...(r.approvedByIds ?? []), r.approvedById ?? ''].filter(Boolean))]);
     /* One line for each person, client or project and day. */
@@ -598,7 +680,33 @@ export class TimeSheetsService {
    * For the engine's say-back (week 21): the clients and projects on the admin's list and the first
    * name of the person who would approve these hours (null when it is an admin). Reads no hours.
    */
-  async forChat(organizationId: string, userId: string): Promise<{ clients: string[]; approverFirstName: string | null; rules: TimeRules }> {
+/**
+   * THE SAME HOURS TWICE, ONE TAKEN BACK ON THE PERSON'S OWN WORD (D-15-06, 20-day run): Kofi said his two identical 3-hour Volta entries
+   * were one, and was asked for a timesheet or a message from Volta Cement. The record shows the duplicate, so no outside proof is asked:
+   * one of two or more entries with the same client, day and hours is taken back, when the week is not locked and not yet approved.
+   * Returns the sentence said to them, or null when there is no such duplicate.
+   */
+  async takeBackTheSameHoursAgain(reader: Reader, entry: { client: string; onDay: Day; hours: number }): Promise<string | null> {
+    const minutes = Math.round((entry.hours ?? 0) * 60);
+    const onDay = atMidnight(entry.onDay);
+    const same = (await this.prisma.timeEntry.findMany({
+      where: { organizationId: reader.organizationId, userId: reader.userId, onDay: { gte: onDay, lt: new Date(onDay.getTime() + DAY) }, minutes },
+      select: { id: true, client: true, createdAt: true },
+    }) as { id: string; client: string; createdAt: Date }[]).filter((e) => e.client.toLowerCase() === (entry.client ?? '').trim().toLowerCase());
+    if (same.length < 2) return null;
+    const rules = await readTimeRules(this.prisma, reader.organizationId).catch(() => ({} as TimeRules));
+    const monday = mondayOf(onDay);
+    if (isTheWeekLocked(rules, dayOf(monday), lagosDay(new Date()))) throw new BadRequestException(TIME_REFUSED.locked);
+    const row = await this.weekRow(reader.organizationId, reader.userId, monday);
+    const total = (await this.prisma.timeEntry.findMany({ where: { organizationId: reader.organizationId, userId: reader.userId, onDay: { gte: monday, lt: new Date(monday.getTime() + 7 * DAY) } }, select: { minutes: true } })).reduce((n: number, e: { minutes: number }) => n + e.minutes, 0);
+    if (weekStateOf(row, total).approved) return null;
+    const newest = [...same].filter((e) => !!e.id).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+    if (!newest) return null;
+    await this.prisma.timeEntry.deleteMany({ where: { id: newest.id, organizationId: reader.organizationId, userId: reader.userId } });
+    return `I have taken off the second ${hoursAsRead(minutes / 60)} on ${same[0].client} on ${dayAsRead(dayOf(onDay))}, so it is counted once.`;
+  }
+
+    async forChat(organizationId: string, userId: string): Promise<{ clients: string[]; approverFirstName: string | null; rules: TimeRules }> {
     const answers = await this.suiteAnswers(organizationId);
     const role = await this.roleOf({ userId, organizationId });
     if (!role || role === 'GUEST') throw new ForbiddenException(TIME_REFUSED.notInIt);
@@ -611,7 +719,7 @@ export class TimeSheetsService {
    * Hours somebody gave, as the engine will record them once the person has confirmed them
    * (docs/requests-to-engine.md, request 22). There is no route: "There is no grid to fill in."
    */
-  async record(organizationId: string, userId: string, entries: { client: string; onDay: Day; hours: number; billable?: boolean | null }[], said: { proposalId?: string | null } = {}) {
+  async record(organizationId: string, userId: string, entries: { client: string; onDay: Day; hours: number; billable?: boolean | null; replacesHours?: number | null }[], said: { proposalId?: string | null } = {}) {
     const answers = await this.suiteAnswers(organizationId);
     const role = await this.roleOf({ userId, organizationId });
     if (!role || role === 'GUEST') throw new ForbiddenException(TIME_REFUSED.notInIt);
@@ -621,15 +729,26 @@ export class TimeSheetsService {
       const minutes = Math.round((e.hours ?? 0) * 60);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(e.onDay ?? '') || !(minutes >= 15 && minutes <= 24 * 60)) throw new BadRequestException(TIME_REFUSED.badHours);
       /* Billable or not only when the person said so of this entry (build step 11); otherwise it follows the rules. */
-      return { organizationId, userId, client, onDay: atMidnight(e.onDay), minutes, ...(typeof e.billable === 'boolean' ? { billable: e.billable } : {}) };
+      return { organizationId, userId, client, onDay: atMidnight(e.onDay), minutes, ...(typeof e.billable === 'boolean' ? { billable: e.billable } : {}), replaces: e.replacesHours ? Math.round(e.replacesHours * 60) : null };
     });
     if (!rows.length) throw new BadRequestException(TIME_REFUSED.badHours);
     /* Release 9: a locked week takes no new hours; hours above the day's limit are kept and said as needing approval. */
     const rules = await readTimeRules(this.prisma, organizationId).catch(() => ({} as TimeRules));
-    const today = new Date().toISOString().slice(0, 10);
+    const today = lagosDay(new Date());
     if (rows.some((r) => isTheWeekLocked(rules, dayOf(mondayOf(r.onDay)), today))) throw new BadRequestException(TIME_REFUSED.locked);
-    const needsApproval = aboveTheDaysLimit(rules, (entries ?? []).map((e) => ({ client: e.client, onDay: e.onDay, hours: e.hours })));
-    await this.prisma.timeEntry.createMany({ data: rows });
+    /*
+     * A CORRECTION CHANGES THE ONE ENTRY IT CORRECTS AND KEEPS WHAT IT DOES NOT MENTION (fix round 25, I: D-15-R25-01). Nia's "two hours, not
+     * two and a half" was kept as a second entry, so her day read 4 hours 30 minutes. The entry it corrects, the newest of theirs with that
+     * client, day and time, takes the new time; with none, the hours are kept as given.
+     */
+    const kept: Omit<(typeof rows)[number], 'replaces'>[] = [];
+    for (const { replaces, ...r } of rows) {
+      const old = replaces ? await this.prisma.timeEntry.findFirst({ where: { organizationId, userId, client: r.client, onDay: r.onDay, minutes: replaces }, orderBy: { createdAt: 'desc' }, select: { id: true } }) : null;
+      if (old) await this.prisma.timeEntry.update({ where: { id: old.id }, data: { minutes: r.minutes, ...('billable' in r ? { billable: r.billable } : {}) } });
+      else kept.push(r);
+    }
+    const needsApproval = kept.length ? await this.whatNeedsSaying(organizationId, userId, kept, rules) : [];
+    if (kept.length) await this.prisma.timeEntry.createMany({ data: kept });
     /* One record of who did what (decision 85, build step 5): sent, for each week, after the say-back and the yes when there was one. */
     for (const w of new Set(rows.map((r) => dayOf(mondayOf(r.onDay))))) {
       const minutes = rows.filter((r) => dayOf(mondayOf(r.onDay)) === w).reduce((t, r) => t + r.minutes, 0);
@@ -644,6 +763,45 @@ export class TimeSheetsService {
       } catch { /* the hours stand */ }
     }
     return { recorded: rows.length, ...(needsApproval.length ? { needsApproval } : {}) };
+  }
+
+  /**
+   * What is said about hours before they are kept, and again once kept: the day's limit on the day's hours for each client or project,
+   * with the hours already kept that day (D-15-07, 20-day run: 14 hours, then 13 more, went through with no word), and the same hours for
+   * the same client on the same day again (D-15-06), so they can be taken back. One reading, for the say-back and for the write.
+   */
+  /**
+   * What the say-back adds before the yes (D-15-07): the same sentences the write says once they are kept, so the person hears the day's
+   * limit and the day's total before agreeing, not after. Reads, writes nothing. Empty with nothing to say or no time sheets for them.
+   */
+  /** The entry a correction changes: the newest of theirs with the time it replaces. Null with none. */
+  async theEntryItCorrects(organizationId: string, userId: string, hours: number): Promise<{ client: string; onDay: Day } | null> {
+    const e = await this.prisma.timeEntry.findFirst({ where: { organizationId, userId, minutes: Math.round(hours * 60) }, orderBy: { createdAt: 'desc' }, select: { client: true, onDay: true } });
+    return e ? { client: e.client, onDay: dayOf(e.onDay) } : null;
+  }
+
+  async saidBeforeTheYes(organizationId: string, userId: string, said: { onDay: Day; entries: { client: string; hours: number }[] }): Promise<string[]> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(said?.onDay ?? '') || !said.entries?.length) return [];
+    const rules = await readTimeRules(this.prisma, organizationId).catch(() => ({} as TimeRules));
+    const rows = said.entries.map((e) => ({ client: e.client, onDay: atMidnight(said.onDay), minutes: Math.round((e.hours ?? 0) * 60) }));
+    return this.whatNeedsSaying(organizationId, userId, rows, rules).catch(() => []);
+  }
+
+  private async whatNeedsSaying(organizationId: string, userId: string, rows: { client: string; onDay: Date; minutes: number }[], rules: TimeRules): Promise<string[]> {
+    const before = (await this.prisma.timeEntry.findMany({
+      where: { organizationId, userId, onDay: { gte: new Date(Math.min(...rows.map((r) => r.onDay.getTime()))), lte: new Date(Math.max(...rows.map((r) => r.onDay.getTime()))) } },
+      select: { client: true, onDay: true, minutes: true },
+    }).catch(() => [])) as { client: string; onDay: Date; minutes: number }[];
+    const dayTotals = new Map<string, { client: string; onDay: Day; minutes: number }>();
+    for (const e of [...before, ...rows]) {
+      const k = `${e.client}|${dayOf(e.onDay)}`;
+      dayTotals.set(k, { client: e.client, onDay: dayOf(e.onDay), minutes: (dayTotals.get(k)?.minutes ?? 0) + e.minutes });
+    }
+    return [
+      ...aboveTheDaysLimit(rules, [...dayTotals.values()].filter((d) => rows.some((r) => r.client === d.client && dayOf(r.onDay) === d.onDay)).map((d) => ({ client: d.client, onDay: d.onDay, hours: d.minutes / 60 }))),
+      ...rows.filter((r) => before.some((b) => b.client === r.client && dayOf(b.onDay) === dayOf(r.onDay) && b.minutes === r.minutes))
+        .map((r) => theSameHoursAgain(r.client, dayOf(r.onDay), r.minutes / 60)),
+    ];
   }
 
   /** Hours as every reader reads them: how many, on which clients, for which day or week. Never how much somebody works. */
@@ -740,7 +898,7 @@ export class TimeSheetsService {
   /** Who approves this person's week now, from the step it is on, by the one approval resolver (who-may-decide.ts). */
   private now(organizationId: string, personId: string, people: Map<string, { department: string | null; managerExternalId: string | null }>, answers: { workflow?: AWorkflow }, state: { step: number; escalatedTo: number }): Promise<DecidesNow> {
     return whoDecidesNow(this.prisma, theStepsFor('time', answers), {
-      organizationId, requesterUserId: personId,
+      organizationId, requesterUserId: personId, suite: 'time',
       managerExternalId: people.get(personId)?.managerExternalId ?? null, team: people.get(personId)?.department ?? null,
     }, state);
   }

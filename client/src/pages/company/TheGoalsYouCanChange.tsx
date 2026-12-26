@@ -97,9 +97,9 @@ function AGoalForm({ data, goal, onDone }: { data: TheGoalsYouMayChange; goal?: 
           {data.mayChooseOwner && (
             <>
               <FieldLabel htmlFor={`goal-measure-${key}`}>How it is measured</FieldLabel>
-              <TextField id={`goal-measure-${key}`} value={measure} onChange={e => setMeasure(e.target.value)} placeholder="For example, revenue from supermarkets" />
+              <TextField id={`goal-measure-${key}`} value={measure} onChange={e => setMeasure(e.target.value)} placeholder="For example, supermarkets that stock our products" />
               <FieldLabel htmlFor={`goal-target-${key}`}>The target</FieldLabel>
-              <TextField id={`goal-target-${key}`} value={target} onChange={e => setTarget(e.target.value)} placeholder="For example, 3 million shillings by March" />
+              <TextField id={`goal-target-${key}`} value={target} onChange={e => setTarget(e.target.value)} placeholder="For example, 40 supermarkets by March" />
               <FieldLabel htmlFor={`goal-owner-${key}`}>Who is responsible for it</FieldLabel>
               <Select id={`goal-owner-${key}`} value={ownerId} onChange={e => setOwnerId(e.target.value)}>
                 <option value="">Nobody yet</option>

@@ -56,11 +56,11 @@ const groundWithAManagingLead = {
 }
 
 describe('a lead who only manages', () => {
-  it('reads "You check in when you choose. Use Check in yourself any time.", not "0 of 4 sessions are done."', async () => {
+  it('reads "You run this check-in and answer nothing.", not "0 of 4 sessions are done."', async () => {
     ;(groundsApi.get as any).mockResolvedValue(groundWithAManagingLead)
     renderPage()
-    expect(await screen.findByText('You check in when you choose. Use Check in yourself any time.')).toBeTruthy()
-    expect(screen.queryByText(/^You have (not )?checked in for (it|.* sessions)/)).toBeNull()
+    expect(await screen.findByText('You run this check-in and answer nothing.')).toBeTruthy()
+    expect(screen.queryByText(/^You have (not )?checked in( for it)?( yet| once so far| \d+ times so far)?\./)).toBeNull()
   })
 
   it('a lead who does check in still reads her own count', async () => {
@@ -70,7 +70,7 @@ describe('a lead who only manages', () => {
       participants: [{ ...groundWithAManagingLead.participants[0], managingOnly: false }, groundWithAManagingLead.participants[1]],
     })
     renderPage()
-    expect(await screen.findByText(/^You have (not )?checked in for (it|.* sessions)/)).toBeTruthy()
-    expect(screen.queryByText('You check in when you choose. Use Check in yourself any time.')).toBeNull()
+    expect(await screen.findByText(/^You have (not )?checked in( for it)?( yet| once so far| \d+ times so far)?\./)).toBeTruthy()
+    expect(screen.queryByText('You run this check-in and answer nothing.')).toBeNull()
   })
 })

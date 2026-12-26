@@ -29,6 +29,9 @@ const THE_FRAME = [
   'groundStatus', 'endState', 'coverageVariant', 'startingState', 'myParticipantId', 'canEditFrame', 'readOnlyNote',
   'lastChangedAt', 'participants', 'aTeamReportComes', 'whoIsAway', 'waitingToBeLetIn', 'phaseSpine', 'whyYouOnlySeeYourself', 'poll',
   'withheldUntilYouCheckIn', 'saying', 'reason', 'howItIsGoing',
+  /* The one count, already cut to the reader's own row with no sentence about anybody else (theCountAsServed, onlyThese). Without it the
+     page read nobody as having answered, and Thabo, who had answered four weeks, read "Nobody has checked in yet." (20-day run, D-034). */
+  'theCount',
   /* Whether the organisation has Release 1's sales board on: the rep's page draws what the lead's draws, from the same switch. */
   'releaseOneSalesBoard',
 ] as const;
@@ -82,7 +85,8 @@ export function aParticipantsOwnBoard(board: Record<string, any>, reader: { meId
   if (Array.isArray(board.workRecords)) {
     out.workRecords = board.workRecords.map((sec: any) => {
       if (!Array.isArray(sec.rows)) return sec;
-      const rows = sec.rows.filter((r: any) => r?.ownerParticipantId === me);
+      /* And the check-in's dated goals in its deadline list, read from the goals this reader is already served (release-5-projects, D-19-R6-01). */
+      const rows = sec.rows.filter((r: any) => r?.ownerParticipantId === me || r?.from === 'goal');
       /* Their own lost deals only (Hafsah, 18 October: "A rep sees only their own lost deals"). */
       const lost = Array.isArray(sec.lost) ? sec.lost.filter((l: any) => l?.ownerParticipantId === me) : undefined;
       return { ...sec, rows, state: rows.length ? 'filled' : 'none-yet', onlyYours: ONLY_YOURS, ...(lost ? { lost } : {}) };
@@ -117,7 +121,8 @@ export function aParticipantsOwnBoard(board: Record<string, any>, reader: { meId
 
   if (reader.released) {
     for (const k of THE_TEAMS_PICTURE) if (k in board) out[k] = board[k];
-    out.teamPicture = { shared: true };
+    /* Shared or not, "your report is ready" is said only when it is (D-255A). */
+    out.teamPicture = { shared: true, yourOwnReport: reader.hasOwnReport ? YOUR_OWN_REPORT_IS_READY : null };
   } else {
     out.teamPicture = { shared: false, says: THE_TEAM_PICTURE_IS_NOT_SHARED_YET, yourOwnReport: reader.hasOwnReport ? YOUR_OWN_REPORT_IS_READY : null };
   }

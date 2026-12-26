@@ -6,7 +6,7 @@ import { theLeadsLetter, theWeekOf, theWeekInSentences } from './the-leads-weekl
  * Friday 20 November said "Tobi did not check in this week.", because the letter read only who had finished. Somebody whose open session
  * holds their words has started and not finished, by the one rule the check-in's page and the board read (whoSaid).
  */
-const person = (id: string, first: string, last: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${id}@msingi.test`, managingOnly: false, partyType: 'PARTICIPANT', nameGiven: null, lastNudgedAt: null, joinedAt: new Date('2026-11-02T06:00:00Z'), user: { firstName: first, lastName: last, awaitingOrgApproval: false }, ...extra });
+const person = (id: string, first: string, last: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${id}@msingi.test`, managingOnly: false, partyType: 'PARTICIPANT', nameGiven: null, lastNudgedAt: null, joinedAt: new Date('2026-11-02T06:00:00Z'), user: { firstName: first, lastName: last }, ...extra });
 const people = [
   person('baraka', 'Baraka', 'Mutua', { partyType: 'INITIATOR' }),
   person('kito', 'Kito', 'Dube'), person('lerato', 'Lerato', 'Nkosi'), person('imani', 'Imani', 'Hassan'), person('tobi', 'Tobi', 'Adeyemi'),

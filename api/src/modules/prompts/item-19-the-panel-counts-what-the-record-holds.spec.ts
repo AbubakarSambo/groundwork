@@ -42,7 +42,9 @@ describe('the System tab', () => {
 
     expect(served.checkIns.totalCompleted).toBe(5);
     expect(served.recentActivity).toEqual([
-      { type: 'checkin_completed', at: new Date('2026-10-01T09:00:00Z'), orgSlug: 'baridi', groundLabel: 'Sales team, Q3', detail: 'Session 2' },
+      /* Changed 14 December 2026 (20-day run, D-028): each event also carries the sentence the console shows. The seeded row has no
+         organisation name, so the slug stands in. */
+      { type: 'checkin_completed', at: new Date('2026-10-01T09:00:00Z'), orgSlug: 'baridi', groundLabel: 'Sales team, Q3', detail: 'Session 2', said: 'Somebody at baridi checked in on “Sales team, Q3”.' },
     ]);
     const feed = prisma.checkIn.findMany.mock.calls.find(([a]: any[]) => a?.take === 15)[0];
     expect(feed.where.completedAt).toEqual({ not: null });
@@ -171,7 +173,7 @@ describe('the organisation list\'s people', () => {
       user: {
         findMany: jest.fn(async ({ where }: any) => {
           /* Somebody not let in, deactivated or deleted is not a seat; the fake trusts the predicate it is given. */
-          expect(where).toEqual({ isActive: true, deletedAt: null, awaitingOrgApproval: false });
+          expect(where).toEqual({ isActive: true, deletedAt: null });
           return people;
         }),
       },

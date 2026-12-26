@@ -42,9 +42,10 @@ const MONDAY_MORNING = d('2026-10-19T08:30:00Z');
 
 const theRecordOf = (rows: Row[], now: Date) => thePersonsRecord({
   participantId: 'p', now, zone: ZONE, sales: true, daily: { workingDays: [1, 2, 3, 4, 5] },
+  beingRead: new Set<string>(),
   checkIns: rows.map((r) => ({ ...r, specificityLevel: r.answers ? 'specific' : null, _count: { turns: r.answers } })),
   theirTurns: rows.filter((r) => r.firstAnswer).map((r) => ({ content: 'An answer.', at: d(r.firstAnswer!), checkInId: r.id })),
-  lines: [], items: [], commitments: [], saidDone: {}, blockers: [], codes: [], ourTurns: [],
+  lines: [], items: [], commitments: [], blockers: [], codes: [], ourTurns: [],
 } as any);
 const theCheckInsPart = (rows: Row[], now: Date, first: string) =>
   theRecordInWords(theRecordOf(rows, now), [], { self: false, firstName: first }, 'Sales team, Q4').parts.find((p: any) => /check-ins$/.test(p.heading)) as any;
@@ -52,6 +53,7 @@ const theirOwnPage = (rows: Row[], now: Date, first: string) => {
   const page: any = myWorkFrom({
     reader: 'self', person: { participantId: 'p', name: `${first} Test`, firstName: first }, leadFirst: 'Grace', kindOfWork: 'sales org',
     items: [], commitments: [], waitsOnThem: [], raised: [], credits: [], ownLines: [], patterns: [], teamCoaching: [], helpWith: null, target: null,
+    beingRead: new Set<string>(),
     checkIns: rows.map((r) => ({ ...r, specificityLevel: r.answers ? 'specific' : null, firstAnsweredAt: r.firstAnswer ?? null })),
     now, timeZone: ZONE, daily: { workingDays: [1, 2, 3, 4, 5] },
   } as any, 'Sales team, Q4');

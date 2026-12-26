@@ -87,7 +87,7 @@ NUMBERS FOR EVERYBODY. A total for the group, or a limit every person carries.
 - "TOTAL 153,000,000" is one for everybody, to reach.
 - A column where every person has the same figure - a credit ceiling of 35%, a maximum discount - is one for everybody, not to exceed.
 
-DATES. Where the document says something is due, give it in the document's own words: "by December", "end of Q3", "3 October". Never work out a date that is not written.
+DATES. Where the document says something is due, give it in the document's own words: "by December", "end of Q3", "3 October". Where it bears the day it was written or sent, such as a letter's or an application's date, give that too, with what "dated". Never work out a date that is not written.
 
 WHAT IT IS. One full plain sentence, starting "It is" or "This is", saying what kind of document this is, for somebody choosing between files in a list. Never a label or a noun phrase on its own, such as "A Q4 sales target sheet" - write "It is a Q4 sales target sheet."
 

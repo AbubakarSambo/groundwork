@@ -5,7 +5,7 @@ import { ConversationService } from '../conversation/conversation.service';
 import { ConversationContextService } from '../conversation/context.service';
 import {
   aQuestionAsTheLeadReadsIt, asksItWordForWord, alreadyAsked, NONE_IS_ASKED_UNTIL_YOU_CONFIRM_IT, plainQuestionFrom,
-  theExactQuestion, THE_EXACT_QUESTION_TOOL, whatGroundworkWillAsk, whyTheDraftDoesNotHold, withTheQuestionAsConfirmed,
+  theExactQuestion, THE_EXACT_QUESTION_TOOL, whatTheAssistantWillAsk, whyTheDraftDoesNotHold, theLeadsQuestionsWhereMarked, aQuestionsMark,
   WRITTEN_BEFORE_YOU_CONFIRMED_EACH_ONE,
 } from './a-question-asked-word-for-word';
 import { whatWeTookFromThat, A_DUMP_SCHEMA } from './a-dump-is-many-things';
@@ -25,8 +25,8 @@ const THE_LEADS_NOTE = 'She struggles with the Kano branch manager and avoids hi
 
 describe('the sentence a lead reads, before anything is asked', () => {
   it('is one line per question, with the exact question in quotation marks', () => {
-    expect(whatGroundworkWillAsk('Ngozi', 'Which accounts actually have a buying process?'))
-      .toBe('Groundwork will ask Ngozi: "Which accounts actually have a buying process?"');
+    expect(whatTheAssistantWillAsk('Ngozi', 'Which accounts actually have a buying process?'))
+      .toBe('Your assistant will ask Ngozi "Which accounts actually have a buying process?"');
   });
 
   it('the list after a paste shows each exact question and says none is asked until it is confirmed', () => {
@@ -38,9 +38,9 @@ describe('the sentence a lead reads, before anything is asked', () => {
         { who: 'Tunde', participantId: 'p2', question: 'which accounts actually have a buying process?', exactQuestion: null },
       ],
     }, { asking: true })!;
-    expect(said).toContain('Questions you want asked, each one exactly as Groundwork will ask it.');
-    expect(said).toContain('- Groundwork will ask Ngozi: "Have you sent the Client B proposal?"');
-    expect(said).toContain('- Groundwork will ask Tunde: "Which accounts actually have a buying process?"');
+    expect(said).toContain('Questions you want asked, each one exactly as your assistant will ask it.');
+    expect(said).toContain('- Your assistant will ask Ngozi "Have you sent the Client B proposal?"');
+    expect(said).toContain('- Your assistant will ask Tunde "Which accounts actually have a buying process?"');
     expect(said).toContain(NONE_IS_ASKED_UNTIL_YOU_CONFIRM_IT);
     expect(said).not.toContain('asked in their own words');
   });
@@ -51,7 +51,7 @@ describe('the sentence a lead reads, before anything is asked', () => {
       notSettled: [], aboutPeople: [], commitments: [], betweenPeople: [], strategy: [], notes: [],
       questionsForPeople: [{ who: 'Ngozi', participantId: 'p1', question: 'x', exactQuestion: 'Have you sent the Client B proposal?' }],
     }, { asking: true })!;
-    expect(said).toContain('A question you want asked, exactly as Groundwork will ask it.\n- Groundwork will ask Ngozi: "Have you sent the Client B proposal?"\nThis question is not asked until you confirm it. You can confirm it, change it or leave it out.');
+    expect(said).toContain('A question you want asked, exactly as your assistant will ask it.\n- Your assistant will ask Ngozi "Have you sent the Client B proposal?"\nThis question is not asked until you confirm it. You can confirm it, change it or leave it out.');
   });
 });
 
@@ -142,7 +142,7 @@ function aGroundsServiceWith(lines: any[], opts: { drafted?: string; viewerRole?
     }),
   };
   const reports = new ReportsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-  const service = new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, anthropic, { get: () => reports } as any);
+  const service = new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, anthropic, { get: (what: any) => (what?.name === 'WhatsAppService' ? { isEnabled: async () => false } : reports) } as any);
   return { service, prisma, extractCalls, lines };
 }
 
@@ -181,8 +181,8 @@ describe('the lead confirms, changes or leaves out each question on its own', ()
     const { service } = aGroundsServiceWith([anOlderQuestion(), aWaitingQuestion()]);
     const cards = await service.questionsForPeople('g1', 'userLead');
     expect(cards.map((c) => c.says)).toEqual([
-      'Groundwork will ask Ngozi Balogun: "Which accounts actually have a buying process?"',
-      'Groundwork will ask Ngozi Balogun: "Have you sent the Client B proposal?"',
+      'Your assistant will ask Ngozi Balogun "Which accounts actually have a buying process?"',
+      'Your assistant will ask Ngozi Balogun "Have you sent the Client B proposal?"',
     ]);
     expect(cards.map((c) => c.status)).toEqual(['waiting', 'waiting']);
     expect(cards[0].writtenBeforeConfirming).toBe(true);
@@ -193,7 +193,7 @@ describe('the lead confirms, changes or leaves out each question on its own', ()
   it('confirm keeps the sentence as shown, and says so', async () => {
     const { service, lines } = aGroundsServiceWith([aWaitingQuestion()]);
     const out = await service.confirmQuestionForPerson('g1', 'userLead', 'q1');
-    expect(out.say).toBe('I have confirmed it. Groundwork will ask Ngozi Balogun "Have you sent the Client B proposal?" in their next check-in, word for word.');
+    expect(out.say).toBe('I have confirmed it. I will ask Ngozi Balogun "Have you sent the Client B proposal?" in their next check-in, word for word.');
     expect(lines[0].exactQuestion).toBe('Have you sent the Client B proposal?');
     expect(lines[0].questionConfirmedAt).toBeInstanceOf(Date);
   });
@@ -208,7 +208,7 @@ describe('the lead confirms, changes or leaves out each question on its own', ()
     const { service, lines } = aGroundsServiceWith([aWaitingQuestion()]);
     const out = await service.confirmQuestionForPerson('g1', 'userLead', 'q1', { exactQuestion: '  Did the Client B proposal go out this week?  ' });
     expect(lines[0].exactQuestion).toBe('Did the Client B proposal go out this week?');
-    expect(out.says).toBe('Groundwork will ask Ngozi Balogun: "Did the Client B proposal go out this week?"');
+    expect(out.says).toBe('Your assistant will ask Ngozi Balogun "Did the Client B proposal go out this week?"');
     await expect(service.confirmQuestionForPerson('g1', 'userLead', 'q1', { exactQuestion: '   ' })).rejects.toThrow('Write the question as you want it asked first.');
   });
 
@@ -234,7 +234,7 @@ describe('the check-in read, for each reader', () => {
   it('the lead gets the cards; a participant gets no list and no line of it, not even their own', async () => {
     const { service } = aGroundsServiceWith([aWaitingQuestion(), anOlderQuestion()]);
     const lead: any = await service.get('g1', 'org1', 'userLead');
-    expect(lead.questionsForPeople.map((c: any) => c.says)).toContain('Groundwork will ask Ngozi Balogun: "Have you sent the Client B proposal?"');
+    expect(lead.questionsForPeople.map((c: any) => c.says)).toContain('Your assistant will ask Ngozi Balogun "Have you sent the Client B proposal?"');
     const ngozi: any = await service.get('g1', 'org1', 'userN');
     expect(ngozi.questionsForPeople).toBeUndefined();
     const read = JSON.stringify(ngozi);
@@ -333,12 +333,39 @@ describe("in the person's own session", () => {
     ]);
   });
 
-  it('where the model asks it in its own words, the person reads the confirmed words', async () => {
-    const { service } = aSessionFor(lines(), 'Good to hear. Did you manage to send over the proposal for Client B yet? Tell me what happened.');
+  /*
+   * Changed for the 21 December demo run (F5.D4). A question that shared most of its words with a confirmed one was swapped for it, and words
+   * cannot tell asking the same thing from asking about the same subject: Ngozi's request for the records she already holds became her daily
+   * question. The model is handed the confirmed sentence word for word and asks it when it chooses; a question in its own words goes as written,
+   * and is not counted as the confirmed one, so the confirmed one stays to be asked.
+   */
+  it("where the model asks something else about the same subject, the person reads the model's question, and the confirmed one waits", async () => {
+    const daily = 'Did any bill on the watchlist move?';
+    const confirmedDaily = [{ ...lines()[0], exactQuestion: daily, text: 'whether a bill moved' }];
+    const said = 'Good to hear from you. To start, can you send over the papers you already have on the bills on the watchlist? A photo, a file, a voice note or a forwarded message all work.';
+    const { service } = aSessionFor(confirmedDaily, said);
+    const out = await service.sendMessage('ci1', 'user-n', 'Hello. I am here and ready to start.');
+    console.log(`WHAT NGOZI READS\n${out.reply}`);
+    expect(out.reply).toBe(said);
+    expect(out.reply).not.toContain(daily);
+  });
+
+  /* The guarantee the set-up page makes to the lead holds: the model says by the mark which confirmed question it is asking, and the person
+     reads the lead's exact words in its place (the 21 December demo run, F5.D4). */
+  it("where the model marks a confirmed question it asked in its own words, the person reads the lead's exact words", async () => {
+    const { service } = aSessionFor(lines(), `Good to hear. Did you manage to send over the proposal for Client B yet? ${aQuestionsMark(1)}`);
     const out = await service.sendMessage('ci1', 'user-n', 'The Client B work is moving.');
-    expect(out.reply).toContain(CONFIRMED);
-    expect(out.reply).not.toContain('Did you manage to send over');
-    expect(out.reply).toContain('Tell me what happened.');
+    console.log(`WHAT THE PERSON READS\n${out.reply}`);
+    expect(out.reply).toBe(`Good to hear. ${CONFIRMED}`);
+    expect(out.reply).not.toContain('[[');
+  });
+
+  it("Ngozi's daily question, reworded and marked, goes out in the words her lead confirmed", () => {
+    const daily = 'Did any bill on the watchlist move?';
+    expect(theLeadsQuestionsWhereMarked(`Thanks, Ngozi. Has anything happened on the bills you follow since yesterday? ${aQuestionsMark(1)}`, [daily])).toBe(`Thanks, Ngozi. ${daily}`);
+    /* A mark with no question before it puts the question there; a mark for no question is only taken out. */
+    expect(theLeadsQuestionsWhereMarked(`Thanks, Ngozi. ${aQuestionsMark(1)}`, [daily])).toBe(`Thanks, Ngozi. ${daily}`);
+    expect(theLeadsQuestionsWhereMarked(`Thanks. What moved? ${aQuestionsMark(4)}`, [daily])).toBe('Thanks. What moved?');
   });
 
   it('where the model asks it word for word, nothing is changed', async () => {
@@ -367,7 +394,7 @@ describe("in the person's own session", () => {
 describe('the pieces the session uses', () => {
   it('the block holds the exact sentences and never says to use its own words', () => {
     const b = theQuestionsTheLeadWants([CONFIRMED]);
-    expect(b).toContain(`- "${CONFIRMED}"`);
+    expect(b).toContain(`- "${CONFIRMED}" Its mark is [[QUESTION 1]].`);
     expect(b).toContain('Never say who wants it asked');
     expect(b).not.toContain('in your own words');
     expect(theQuestionsTheLeadWants([])).toBe('');
@@ -379,15 +406,18 @@ describe('the pieces the session uses', () => {
     expect(alreadyAsked(['What moved?', `So. ${CONFIRMED}`], CONFIRMED)).toBe(true);
   });
 
-  it('a reply with no question like it is left alone, because the model decides when', () => {
-    const r = withTheQuestionAsConfirmed('What moved this week?', CONFIRMED);
-    expect(r).toEqual({ text: 'What moved this week?', asked: false, putBack: false });
+  /* Changed for the 21 December demo run (F5.D4): a question that only shares words with a confirmed one is no longer swapped for it. Ngozi's
+     request for the records she holds shared "bill" and "watchlist" with her daily question and was replaced by it. */
+  it('a question in other words is the model\'s own, never counted as the confirmed one or swapped for it', () => {
+    expect(asksItWordForWord('What moved this week?', CONFIRMED)).toBe(false);
+    const daily = 'Did any bill on the watchlist move?';
+    expect(asksItWordForWord('To start, can you send over the papers you already have on the bills on the watchlist? A photo, a file, a voice note or a forwarded message all work.', daily)).toBe(false);
   });
 
   it('an older line is shown to the lead as written before, and is waiting', () => {
     const card = aQuestionAsTheLeadReadsIt({ id: 'q0', text: 'Amina - which accounts actually have a buying process', aboutParticipantId: 'p1', exactQuestion: null, questionConfirmedAt: new Date() }, 'Amina');
     expect(card.status).toBe('waiting');
-    expect(card.says).toBe('Groundwork will ask Amina: "Which accounts actually have a buying process?"');
+    expect(card.says).toBe('Your assistant will ask Amina "Which accounts actually have a buying process?"');
     expect(card.note).toBe(WRITTEN_BEFORE_YOU_CONFIRMED_EACH_ONE);
   });
 });
@@ -420,10 +450,10 @@ describe('the context chat, when a paste holds a question for somebody', () => {
       questionsForPeople: [{ who: 'Ngozi', participantId: 'pN', question: 'ask her whether she has sent the Client B proposal', exactQuestion: 'Have you sent the Client B proposal?' }],
     });
     const out: any = await service.contextChat('g1', 'userLead', [{ role: 'user', content: 'z'.repeat(500) }]);
-    expect(out.proposal.say).toContain('Groundwork will ask Ngozi: "Have you sent the Client B proposal?"');
+    expect(out.proposal.say).toContain('Your assistant will ask Ngozi "Have you sent the Client B proposal?"');
     expect(out.proposal.questionsForPeople).toEqual([{
       id: null, participantId: 'pN', who: 'Ngozi', exactQuestion: 'Have you sent the Client B proposal?',
-      says: 'Groundwork will ask Ngozi: "Have you sent the Client B proposal?"', status: 'not yet kept',
+      says: 'Your assistant will ask Ngozi "Have you sent the Client B proposal?"', status: 'not yet kept',
     }]);
     expect(writes.filter((w) => w.startsWith('groundContextItem'))).toEqual([]);
   });

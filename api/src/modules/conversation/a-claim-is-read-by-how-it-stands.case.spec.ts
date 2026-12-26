@@ -69,7 +69,7 @@ describe('A claim is read by how it stands, from the one source (round 51)', () 
   it('Wairimu, who runs it, still reads what Brian said, as said, and that it cannot be true as said', () => {
     const lines = theFactsIn(a, { kind: 'the lead', judgements: false }).map((f) => aFactAsALine(f, day));
     expect(lines).toEqual([
-      '- 2026-11-04, Brian Otieno said, work updates, their word, and it cannot be true as said: I sold 10,000 freezers today. (Freezers)',
+      '- 2026-11-04, Brian Otieno said, work updates and claims, their word, and it cannot be true as said: I sold 10,000 freezers today. (Freezers)',
       '- 2026-11-04, Brian Otieno said, claims, their word: I sold 30 units today.',
       '- 2026-11-04, Brian Otieno said, promises, their word, and it cannot be true as said: I will deliver the Carrefour freezers on 20 October. (by on 20 October)',
     ]);
@@ -86,6 +86,16 @@ describe('A claim is read by how it stands, from the one source (round 51)', () 
       ['PROGRESS', 'I sold 10,000 freezers today.'],
       ['PROGRESS', 'I sold 30 units today.'],
     ]);
+  });
+
+  /* The 20 December demo run, F5.E4: Tunde's line named two replies that were due, and the question the model wrote asked about a third thing. */
+  it('the opener\'s question is told to ask about each thing the line names, and nothing else', () => {
+    const line = 'Tunde, two things are open from last time. The reply on the Import Duty Exemption Certificate for the packaging machinery was due on Tuesday 5 January. The reply on the two containers of spare parts was due on Friday 8 January.';
+    const told = writeOnlyTheQuestion(line, 'Has the reply on the Import Duty Exemption Certificate for the packaging machinery come, and has the reply on the two containers of spare parts come?');
+    expect(told).toContain(`"${line}"`);
+    expect(told).toContain('where the line names more than one thing, about each of them');
+    expect(told).toContain('Ask about nothing the line does not name.');
+    expect(told).not.toMatch(/a better one/);
   });
 
   it('the opener\'s question is told to speak as "I", never "we"', () => {

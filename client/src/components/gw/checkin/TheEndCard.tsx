@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button } from '@/components/gw/ui/Button'
 import { ProofMark } from '@/components/gw/ui/ProofMark'
 import '@/components/gw/ui/gw-ui.css'
@@ -26,8 +27,6 @@ export function TheEndCard({
   engine,
   beingWritten,
   nextOpens,
-  othersCanSeeWhatYouSay,
-  whoCanReadWhatYouSay,
   finishing,
   whileFinishing,
   onFinish,
@@ -38,18 +37,6 @@ export function TheEndCard({
   beingWritten?: boolean
   /** "Your next check-in opens tomorrow at 4pm.", when it is known. */
   nextOpens: string | null
-  /**
-   * Whether more than one party answers this check-in (`ground.aTeamReportComes`) - whether there
-   * is a team at all to see a shared report with your words in it. Undefined while the ground has
-   * not loaded yet, in which case neither sentence is shown rather than guessing.
-   */
-  othersCanSeeWhatYouSay?: boolean
-  /**
-   * The first name of the person who runs this check-in, when that is not the reader (release check, 8 October 2026).
-   * Where nobody else answers, the reader is still not alone: the lead reads what they said, word for word. On the
-   * anchor, where the lead never answers, Juma was told "what you said today stays yours alone" while Amina read it.
-   */
-  whoCanReadWhatYouSay?: string | null
   finishing: boolean
   /** What to show while finishing. */
   whileFinishing?: React.ReactNode
@@ -57,6 +44,7 @@ export function TheEndCard({
   /** Back to the conversation, with the line they say is wrong, or with nothing when something is missing. */
   onChange: (line?: string) => void
 }) {
+  const [changing, setChanging] = useState(false)
   const record = (engine?.inYourRecord ?? []).filter(l => typeof l?.says === 'string' && l.says.trim())
   const next = (engine?.next ?? []).filter(l => typeof l === 'string' && l.trim())
 
@@ -70,11 +58,14 @@ export function TheEndCard({
       {record.length === 0 && (
         <p className="ds-text-body">
           {beingWritten
-            ? 'I am still writing down what you said. It takes a few seconds.'
+            ? 'I am still writing down what you said. It can take up to two minutes.'
             : <>
                 {engine
                   ? 'I did not find anything in your answers to write down yet.'
-                  : 'I could not load what I wrote down.'}
+                  /* D-318A: the answers are saved whatever happens to this summary, so it never says they were not written down. That they are in
+                     is the chat's own closing line (THE_ANSWERS_ARE_IN, the-close-says-what-comes-next.ts), so the card says only where the report
+                     goes and the two are never said twice (D-02-R5-01). */
+                  : 'Your report will be in My work once it is done.'}
                 {' '}If something is missing,{' '}<button type="button" className="ds-link" onClick={() => onChange()} disabled={finishing}>tell me</button>.
               </>}
         </p>
@@ -82,7 +73,8 @@ export function TheEndCard({
       {record.length > 0 && (
         <>
           {/* The approved rename of "1. What is now in your record" (sales-first.md). */}
-          <h2 className="ds-text-card">What goes in your record</h2>
+          <h2 className="ds-text-card">Here’s what I wrote down. Is it right?</h2>
+          <p className="ds-text-secondary">{changing ? 'Tap the one that is not right.' : 'This goes in your record.'}</p>
           <ul className="ds-rows">
             {record.map((l, i) => (
               <li key={i} className="ds-row ds-row-marked">
@@ -91,7 +83,7 @@ export function TheEndCard({
                   <p className="ds-text-body">{l.says}</p>
                   {l.how && <p className="ds-text-meta">{l.how}</p>}
                 </div>
-                <div className="ds-row-actions">
+                <div className="ds-row-actions" hidden={!changing}>
                   <button type="button" className="ds-btn ds-btn-link" onClick={() => onChange(l.says)} disabled={finishing}>{THATS_NOT_RIGHT}</button>
                 </div>
               </li>
@@ -112,14 +104,14 @@ export function TheEndCard({
         </>
       )}
 
-      {othersCanSeeWhatYouSay === false && whoCanReadWhatYouSay && (
-        <p className="ds-text-secondary">{whoCanReadWhatYouSay}</p>
-      )}
-
       {finishing && whileFinishing}
-      <Button kind="primary" wide onClick={onFinish} disabled={finishing}>
-        {finishing ? 'Saving…' : 'That’s right, finish'}
+      <div className="ds-actions">
+      <Button kind="primary" onClick={onFinish} disabled={finishing}>
+        {/* With no card at all there is nothing to say is right, so it is "Finish" (D-318A). */}
+        {finishing ? 'Saving…' : !engine && !beingWritten ? 'Finish' : 'Yes, that’s right'}
       </Button>
+      {record.length > 0 && <Button kind="quiet" onClick={() => setChanging(v => !v)} disabled={finishing}>{changing ? 'Keep it all' : 'Change it'}</Button>}
+      </div>
     </section>
   )
 }

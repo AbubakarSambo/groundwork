@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CheckInHeader } from '@/components/gw/ui/CheckInHeader'
-import { checkInHeaderTabs } from '@/pages/grounds/ground-tabs'
+import { checkInHeaderTabs, theButtonToTheirCheckIn } from '@/pages/grounds/ground-tabs'
 import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { phaseSpineSentence } from '@/lib/phase-spine-sentence'
 import { useAskStore } from '@/stores/ask'
@@ -16,7 +16,7 @@ import type { GroundCadence } from '@/api/grounds'
  * who only reads) has no Check-in or My work tab (read-only-view.txt).
  */
 export function TheReportHeader({
-  id, title, cadence, cadenceDays, workingDays, cadenceAnchorDay, plannedSessions, canRunThisCheckIn, isAParty, active,
+  id, ground, me, title, cadence, cadenceDays, workingDays, cadenceAnchorDay, plannedSessions, active,
 }: {
   id: string
   title: string
@@ -25,11 +25,13 @@ export function TheReportHeader({
   workingDays?: number[] | null
   cadenceAnchorDay?: number | null
   plannedSessions?: number | null
-  canRunThisCheckIn: boolean
-  isAParty: boolean
+  /** The check-in and who is reading, from which the one owner of the tabs reads which tabs they have (checkInHeaderTabs). */
+  ground: unknown
+  me: string | null | undefined
   active: string
 }) {
   const showAsk = useAskStore((s) => s.show)
+  const theirButton = theButtonToTheirCheckIn(ground, me)
   const rhythm = cadence ? theRhythmInFull({ cadence, cadenceDays, workingDays, cadenceAnchorDay }, { stop: false }) : null
   const subtitle = [rhythm ? `${rhythm}.` : null, phaseSpineSentence(null, plannedSessions ?? null)].filter(Boolean).join(' ') || undefined
   return (
@@ -39,12 +41,12 @@ export function TheReportHeader({
       subtitle={subtitle}
       action={(
         <div className="gwui-button-row">
-          {canRunThisCheckIn && <Link to={`/grounds/${id}`} className="gwui-plain-link">Your check-in</Link>}
+          {theirButton === 'Your check-in' && <Link to={`/grounds/${id}`} className="gwui-plain-link">{theirButton}</Link>}
           <button type="button" onClick={showAsk} className="gwui-plain-link">Ask</button>
         </div>
       )}
       active={active}
-      tabs={checkInHeaderTabs({ id, canRunThisCheckIn, isAParty })}
+      tabs={[...checkInHeaderTabs(id, ground, me), { key: 'report', label: 'Report', to: `/grounds/${id}?tab=report` }]}
     />
   )
 }

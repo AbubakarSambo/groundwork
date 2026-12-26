@@ -1,5 +1,6 @@
-import { COUNTS_AS_A_SOURCE } from '../documents/what-kind-of-thing-a-document-is';
+import { mayBeProof } from '../documents/what-kind-of-thing-a-document-is';
 import { theReferencesIn } from '../conversation/a-typed-reference-backs-its-line';
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * WHAT THE RECORD SAYS A TARGET IS AT, READ BY THE THING THAT CAN READ.
  *
@@ -36,6 +37,8 @@ export interface ATarget {
   count: number;
   /** Whose the target is; null is the team's. Used to decide where a total said once belongs. */
   ownerParticipantId?: string | null;
+  /** When the count was last set, by anybody (the row's updatedAt). A lead's word said after it is her newest number. */
+  setAt?: Date | string | null;
 }
 
 export interface SomethingSaid {
@@ -67,12 +70,14 @@ export interface ALineOnRecord {
    * Infinity where a document of their own backs it.
    */
   proven?: number | null;
+  /** When it was said (the line's createdAt, the time of the message it came from). */
+  at?: Date | string | null;
 }
 
 /** How much a stored record line proves: see `ALineOnRecord.proven`. */
 export function howMuchIsProven(row: { recallBased?: boolean | null; anchoredDocumentId?: string | null; anchoredOrigin?: string | null; anchoredPassage?: string | null }): number | null {
   if (row.recallBased !== false) return null;
-  if (row.anchoredOrigin != null && !COUNTS_AS_A_SOURCE.has(row.anchoredOrigin)) return null;
+  if (!mayBeProof(row.anchoredOrigin)) return null;
   if (row.anchoredDocumentId) return Infinity;
   const refs = theReferencesIn(row.anchoredPassage);
   return refs.length || null;
@@ -114,7 +119,7 @@ const SCALE: Record<string, number> = { k: 1_000, thousand: 1_000, m: 1_000_000,
 export function numbersIn(said: string): Set<number> {
   const out = new Set<number>();
   const text = (said ?? '').toLowerCase();
-  for (const m of text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k|m|bn|million|thousand|billion)?\b/g)) {
+  for (const m of text.matchAll(new RegExp(String.raw`(${A_NUMBER}(?:\.\d+)?)\s*(k|m|bn|million|thousand|billion)?\b`, 'g'))) {
     const n = Number(m[1].replace(/,/g, ''));
     if (!Number.isFinite(n)) continue;
     out.add(n);
@@ -243,7 +248,7 @@ const SAYS_IT_HAPPENED = /\b(?:have|has|had|reached|hit|got|are at|is at|we're a
  * signed, so the aim landed as the count. A word like that, right after a number, describes; it is taken
  * out before asking whether the line says something happened.
  */
-const A_NUMBER_WORD = String.raw`(?:\d[\d,]*|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)`;
+const A_NUMBER_WORD = String.raw`(?:${A_NUMBER}|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)`;
 const DESCRIBES_THE_THING = new RegExp(String.raw`\b(${A_NUMBER_WORD})\s+(?:signed|closed|made|done|reached)\s+(?=[a-z])`, 'gi');
 
 export function theLineIsTheAim(count: number, target: { target: number | null }, said: string, kind?: string | null): boolean {
@@ -259,12 +264,10 @@ export function theLineIsTheAim(count: number, target: { target: number | null }
 
 export function onlyWhatIsWorthOffering(read: AReadNumber[], targets: ATarget[], lines?: ALineOnRecord[]): AReadNumber[] {
   const byId = new Map(targets.map((t) => [t.id, t]));
-  const seen = new Set<string>();
-  return read.filter((r) => {
+  const valid = read.filter((r) => {
     const t = byId.get(r.objectiveId);
     if (!t) return false;
     if (!Number.isFinite(r.count) || !Number.isInteger(r.count) || r.count < 0) return false;
-    if (r.count === t.count) return false;
     if (!r.said?.trim()) return false;
     if (lines && !theLinesItRestsOn(r, lines)) return false;
     if (!theCountIsWhatTheLinesSay(r)) return false;
@@ -281,11 +284,17 @@ export function onlyWhatIsWorthOffering(read: AReadNumber[], targets: ATarget[],
       const owner = (t as any).ownerParticipantId as string | null | undefined;
       if (owner && line && line.who && line.who !== owner && !line.saidByTheLead) return false;
     }
-    /* One suggestion per target: two readings of the same number is a choice nobody asked for. */
-    if (seen.has(r.objectiveId)) return false;
-    seen.add(r.objectiveId);
     return true;
   });
+  /*
+   * ONE READING PER TARGET, AND IT IS THE LATEST SAID (fix plan 15, U1). Where the read gave a target more than one figure, the first
+   * was kept: D2U2's reefer downtime landed at Achieng's 6 hours of 14 January beside her 4 hours of 16 January. A target stands where
+   * the latest line about it says, so the reading from the line said last is the one, and it is offered only where it moves the count.
+   */
+  const when = (r: AReadNumber) => { const at = lines ? theLineWasSaid(r.said, lines)?.at : null; return at ? new Date(at).getTime() : -Infinity; };
+  const latest = new Map<string, AReadNumber>();
+  for (const r of valid) { const k = latest.get(r.objectiveId); if (!k || when(r) > when(k)) latest.set(r.objectiveId, r); }
+  return valid.filter((r) => latest.get(r.objectiveId) === r && r.count !== byId.get(r.objectiveId)!.count);
 }
 
 /**
@@ -318,23 +327,18 @@ export function oneNumberLandsOnce(read: AReadNumber[], targets: ATarget[]): ARe
 }
 
 /**
- * WHOSE READ LANDS AND WHOSE IS OFFERED. A number the LEAD said about a target nobody has yet
- * counted is the count: offering the lead their own sentence to accept is a prompt about nothing,
- * and while it sat unaccepted the board read "N180m: 0 now" under a manager who had said N102m
- * (adversarial run, 20 Sep 2026). A number somebody else said stays a suggestion, as before, and a
- * count somebody set by hand is never overwritten from here.
+ * WHOSE READ LANDS AND WHOSE IS OFFERED. A number the LEAD said is the count when nobody has counted
+ * the target yet, or when she said it after the count was last set: her newest word on her own number
+ * is the number, whoever or whatever set the one before (D-360W, D-02-R1-05: Achieng's "Hamid is at 34
+ * sealed, not 38" sat under a set-up count of 14, because the set-up count looked typed by hand). A
+ * number somebody else said stays a suggestion, and a count typed after the lead last spoke stands.
  */
 export function whatToDoWithTheRead(r: AReadNumber, target: ATarget, lines: ALineOnRecord[]): 'land' | 'offer' {
   const line = theLineWasSaid(r.said, lines);
   const neverCounted = target.count === 0 && (target as any).prevCount === 0;
-  /*
-   * AND A COUNT THE LEAD'S OWN WORDS PUT THERE IS THE LEAD'S TO CORRECT. "We are at N71m" landed in
-   * session 2; "that was a mistake, we are at N102m" in session 3 sat as an offer under a board still
-   * reading 71 (rerun, 20 Sep 2026). A landed read leaves suggestedSaid set with no suggestedCount;
-   * that is the mark that nobody typed this count by hand, so the lead's next number lands too.
-   */
-  const landedFromTheLead = (target as any).suggestedCount == null && !!(target as any).suggestedSaid && target.count > 0;
+  const time = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : NaN);
+  const saidSinceItWasSet = time(line?.at) > time(target.setAt);
   /* A count proof backs is the count, whoever said it: proof given counts (Hafsah, 12 October). */
   if (theNumberItProves(r, theLinesItRestsOn(r, lines)) !== null) return 'land';
-  return line?.saidByTheLead && (neverCounted || landedFromTheLead) ? 'land' : 'offer';
+  return line?.saidByTheLead && (neverCounted || saidSinceItWasSet) ? 'land' : 'offer';
 }

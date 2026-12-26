@@ -138,7 +138,7 @@ describe('and every reader is given all of it', () => {
     const svc: any = Object.create(ConversationService.prototype);
     const model = aModel();
     svc.anthropic = model;
-    await svc.whatTheDocumentsBack([doc()], ['Outlet 5719 owes us 96,000 shillings.']);
+    await svc.whatTheDocumentsBack([doc()], [{ text: 'Outlet 5719 owes us 96,000 shillings.' }]); // lines carry their day since R9-19
     expect(hasAllThree(model.seen[Object.keys(model.seen)[0]][0])).toBe(true);
   });
 

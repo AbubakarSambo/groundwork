@@ -165,12 +165,25 @@ describe('what came off the record', () => {
     expect(onlyWhatIsWorthOffering([{ objectiveId: 'emeka', count: 26_000_000, said: lead[0].text }], targets, lead)).toHaveLength(1);
   });
 
-  it("the lead corrects a count the lead's own words landed; a hand-typed count is only offered", () => {
-    const lines = [{ text: 'That was a mistake. We are at N102m now.', who: 'p-ngozi', saidByTheLead: true }];
+  /* Changed (D-360W, D-02-R1-05): whether the lead's word lands is read from when she said it against when the count was last set,
+     not from whether the last count came with a sentence. A set-up count has no sentence and blocked every later word of hers. */
+  it("the lead's newest word on a count lands, and a count set after she spoke stands", () => {
+    const lines = [{ text: 'That was a mistake. We are at N102m now.', who: 'p-ngozi', saidByTheLead: true, at: '2027-01-14T21:00:00Z' }];
     const read = { objectiveId: 'team', count: 102_000_000, said: lines[0].text };
-    const landed = { id: 'team', name: "team's target", target: 180_000_000, count: 71_000_000, prevCount: 0, suggestedCount: null, suggestedSaid: 'We are at N71m for the quarter.' } as any;
-    const typed = { id: 'team', name: "team's target", target: 180_000_000, count: 71_000_000, prevCount: 0, suggestedCount: null, suggestedSaid: null } as any;
-    expect(whatToDoWithTheRead(read, landed, lines)).toBe('land');
-    expect(whatToDoWithTheRead(read, typed, lines)).toBe('offer');
+    const before = { id: 'team', name: "team's target", target: 180_000_000, count: 71_000_000, prevCount: 0, setAt: '2027-01-14T09:00:00Z' } as any;
+    const typedAfter = { ...before, setAt: '2027-01-14T22:00:00Z' };
+    expect(whatToDoWithTheRead(read, before, lines)).toBe('land');
+    expect(whatToDoWithTheRead(read, typedAfter, lines)).toBe('offer');
+  });
+
+  it("Achieng's correction of Hamid's sealed count replaces the count given at set-up (D-02-R1-05)", () => {
+    const lines = [
+      { text: 'Hamid is up to 19 containers sealed now', who: 'p-achieng', saidByTheLead: true, at: '2027-01-14T06:49:57Z' },
+      { text: 'Hamid is at 34 sealed, not 38. I counted one truck twice.', who: 'p-achieng', saidByTheLead: true, at: '2027-01-14T21:01:51Z' },
+    ];
+    const containers = { id: 'c', name: 'Containers stuffed and sealed at Kitengela', target: 60, count: 14, prevCount: 0, setAt: '2027-01-14T04:59:57Z' } as any;
+    expect(whatToDoWithTheRead({ objectiveId: 'c', count: 34, said: lines[1].text }, containers, lines)).toBe('land');
+    /* Someone else's figure is still only offered. */
+    expect(whatToDoWithTheRead({ objectiveId: 'c', count: 34, said: lines[1].text }, containers, lines.map((l) => ({ ...l, saidByTheLead: false })))).toBe('offer');
   });
 });

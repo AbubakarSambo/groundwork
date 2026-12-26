@@ -34,9 +34,9 @@ function harness(leadFinishesWhileItIsWritten = false, nobodyAnswered = false) {
   const prisma: any = new Proxy({
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
-    ground: { findUnique: jest.fn(async () => ({ id: 'g1', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'DRIFT', label: 'Renewals', brief: 'The renewals.', peopleWorkTogether: true, participants: PARTICIPANTS })), update: jest.fn(async () => ({})) },
+    /* With its check-ins where they are asked for, as the database gives them to the round's one count (theRoundOn). */
+    ground: { findUnique: jest.fn(async (a: any) => ({ id: 'g1', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'DRIFT', label: 'Renewals', brief: 'The renewals.', peopleWorkTogether: true, participants: PARTICIPANTS, ...(a?.select?.checkIns ? { checkIns: ROWS.map((r) => ({ id: `${r.participantId}-${r.sessionNumber}`, ...r })) } : {}) })), update: jest.fn(async () => ({})) },
     user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'o1' })) },
-    /* Each person's own check-ins, as the relation reads them: the report counts the round through the one count (howManyHaveAnswered). */
     groundParticipant: { findMany: jest.fn(async (a: any) => (a?.select?.checkIns ? PARTICIPANTS.map((p) => ({ ...p, checkIns: ROWS.filter((r) => r.participantId === p.id && matches(r, a.select.checkIns.where)) })) : PARTICIPANTS)), findFirst: jest.fn(async () => null) },
     recordEntry: { findMany: jest.fn(async () => RECORD), count: jest.fn(async () => RECORD.length) },
     checkIn: {

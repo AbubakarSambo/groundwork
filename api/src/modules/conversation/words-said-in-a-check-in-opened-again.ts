@@ -86,28 +86,3 @@ export async function theirLastMessageAt(prisma: any, checkInId: string): Promis
   const said = await theirMessages(prisma, checkInId);
   return said.length ? new Date(Math.max(...said.map((t) => t.createdAt.getTime()))) : null;
 }
-
-/** How long a read of a check-in waits for the one before it, at most. A model call that never answers must not hold a close for ever. */
-export const THE_LONGEST_WAIT_MS = 5 * 60 * 1000;
-
-/** The check-ins being read now, by id. */
-const underway = new Map<string, Promise<unknown>>();
-
-/**
- * One at a time for a check-in opened again: the sweep's read and its close. Each waits for the one before it, so the second reads the lines
- * the first wrote and writes none again; but never longer than `longestWaitMs`, after which it goes ahead (and the writer's own check, that a
- * line already on the record is not written again, still holds). Only these two use it: a first close, a decline, setup's save and the owed
- * pass read as they always have, behind nothing.
- */
-export function oneAtATimeFor<T>(checkInId: string, work: () => Promise<T>, longestWaitMs: number = THE_LONGEST_WAIT_MS): Promise<T> {
-  const before = underway.get(checkInId);
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const waited = before
-    ? Promise.race([before.catch(() => undefined), new Promise<void>((ok) => { timer = setTimeout(ok, longestWaitMs); })]).finally(() => { if (timer) clearTimeout(timer); })
-    : Promise.resolve();
-  const mine = waited.then(work);
-  underway.set(checkInId, mine);
-  const done = () => { if (underway.get(checkInId) === mine) underway.delete(checkInId); };
-  mine.then(done, done);
-  return mine;
-}

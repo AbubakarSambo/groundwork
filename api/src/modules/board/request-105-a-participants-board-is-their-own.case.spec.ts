@@ -47,6 +47,8 @@ const A_PARTICIPANTS_FIELDS = new Set([
   'risks', 'workPlan', 'timeline', 'personHistory', 'blockerCheck', 'evidenceIndex', 'obligations', 'whoWaitedOnWhom', 'contradictions',
   'whoOwnsWhat', 'contribution', 'patterns', 'workRecords', 'objectives', 'yourShare', 'blockers', 'dependencies', 'stillUnanswered',
   'coverage', 'teamPicture', 'byArea', 'reportedAgainstCriteria',
+  /* The one count, cut to the reader's own row with no sentence (20-day run, D-034); the test below holds it to that. */
+  'theCount',
   /* Whether the organisation has Release 1's sales board on: an organisation's switch, about nobody (Hafsah's point 6, 17 October). */
   'releaseOneSalesBoard',
   /* Only once the team's picture is shared. */
@@ -95,12 +97,21 @@ describe('Femi, who checks in, where people see each other, before the team pict
     expect(b.theJudgement).toBeNull();
     expect(b.overTime).toBeNull();
   });
+
+  /* 20-day run, D-034: without the count Thabo, who had answered four weeks, read "Nobody has checked in yet." It is his own row only. */
+  it('is served the count of his own answers only, and no sentence about anybody else', async () => {
+    const b = await boardAs(RUN, ...FEMI);
+    expect(b.theCount).toBeTruthy();
+    expect(b.theCount.said).toBeNull();
+    const ids = new Set((Object.values(b.theCount.bySession) as any[]).flatMap((s) => [...s.onTheCheckIn, ...s.answered, ...s.notYet, ...s.notJoined, ...s.declined, ...s.notLetIn]));
+    expect([...ids]).toEqual([expect.stringMatching(/femi/i)]);
+  });
 });
 
 describe('once the team picture is shared', () => {
   it('Femi reads it too, and still only his own deal', async () => {
     const b = await boardAs({ ...RUN, report: { ...A_RELEASED_REPORT, theOpening: 'Everybody has checked in, and two people are waiting on something.' } }, ...FEMI);
-    expect(b.teamPicture).toEqual({ shared: true });
+    expect(b.teamPicture).toMatchObject({ shared: true });
     expect(b.howItIsGoing.latestSummary).toBe('Everybody has checked in, and two people are waiting on something.');
     expect(Array.isArray(b.quickRead)).toBe(true);
     expect(deals(b)).toEqual(['Mama Ngozi Kitchens']);
@@ -143,5 +154,16 @@ describe('on an evaluation check-in', () => {
     expect(b.teamPicture).toEqual(expect.objectContaining({ shared: false }));
     expect(deals(b)).toEqual(['Jos Grain Traders']);
     expect(allButThePeople(b)).not.toMatch(/Mama Ngozi|bank statements/);
+  });
+});
+
+describe('your own report is said to be ready only once it is (D-255A)', () => {
+  it('Femi, finished but with his report still being written, is not told it is ready, shared or not', async () => {
+    const stillBeingWritten = (SALES_RUN.checkIns ?? []).map((c: any) => (c.participantId === 'p-femi' ? { ...c, sessionReport: null } : c));
+    const before = await boardAs({ ...RUN, checkIns: stillBeingWritten }, ...FEMI);
+    expect(before.teamPicture).toMatchObject({ shared: false, yourOwnReport: null });
+    const shared = await boardAs({ ...RUN, checkIns: stillBeingWritten, report: A_RELEASED_REPORT }, ...FEMI);
+    expect(shared.teamPicture).toMatchObject({ shared: true, yourOwnReport: null });
+    expect(JSON.stringify(shared)).not.toMatch(/Your own report is ready now/);
   });
 });

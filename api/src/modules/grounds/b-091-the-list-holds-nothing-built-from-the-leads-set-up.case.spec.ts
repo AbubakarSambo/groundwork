@@ -20,7 +20,7 @@ const OPENER = 'Baraka asked me to hear how orders that wait for the next run ar
 function ground(over: any): any {
   const p = (id: string, userId: string, first: string, last: string, partyType = 'PARTICIPANT') => ({
     id, userId, email: `${first.toLowerCase()}@msingi.test`, partyType, createdAt: new Date('2026-09-01'), managingOnly: false,
-    user: { firstName: first, lastName: last, awaitingOrgApproval: false },
+    user: { firstName: first, lastName: last },
   });
   return {
     id: 'g1', organizationId: 'org1', initiatorId: LEAD, createdByUserId: LEAD, label: 'Help my team understand', status: 'ACTIVE',

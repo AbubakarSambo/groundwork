@@ -29,6 +29,8 @@ export interface PersonRow {
       sessions because nobody has let them in yet, not because they missed them. Read "{name} is
       waiting to be let in." instead of the usual attendance sentence. */
   notLetInYet?: boolean
+  /** In it, and not sent it yet: no invitation has gone (D-332A). */
+  notInvitedYet?: boolean
 }
 
 /** The words, in one place, so the phone and the grid can never call the same state two things. */
@@ -134,8 +136,13 @@ const SELF_VERB_FOR: Record<Cell, string> = {
  * both sessions so far."), rather than echoing the same number twice ("2 of 2") - a phrasing kept
  * only for the reader's own sentence; everyone else's count is left exactly as it was.
  */
-export function theSentenceFor(name: string, shape: ReturnType<typeof theShapeOfIt>, isReader = false): string | null {
+export function theSentenceFor(name: string, shape: ReturnType<typeof theShapeOfIt>, isReader = false, timesCheckedIn = 0): string | null {
   const subject = isReader ? 'You' : name
+  /* Their own check-ins that no session column holds, such as a lead's own extra ones, said as what they are (D-335W, D-365W, retest 10). */
+  if (shape.of === 0 && timesCheckedIn > 0) {
+    const times = timesCheckedIn === 1 ? 'once' : timesCheckedIn === 2 ? 'twice' : `${timesCheckedIn} times`
+    return isReader ? `You have checked in ${times} on your own.` : `${name} has checked in ${times} on their own.`
+  }
   if (shape.of === 0) return isReader ? 'You are not on any of these check-ins.' : `${name} is not on any of these check-ins.`
   if (!shape.usual) {
     if (shape.notOn === 0) return null
@@ -189,7 +196,9 @@ export function NineColumnsIsNotAPhoneScreen({ rows, sessions, openSessions, myP
          * attendance sentence (and the per-session list below it - every session would read the
          * same way, for the same reason) with the one true fact.
          */
-        const sentence = r.notLetInYet ? `${name} is waiting to be let in.` : theSentenceFor(name, shape, isReader)
+        const sentence = r.notLetInYet ? `${name} is waiting to be let in.`
+          : r.notInvitedYet ? `${name} has not been invited yet.`
+          : theSentenceFor(name, shape, isReader, (r as any).timesCheckedIn ?? 0)
         /* Re-review, 2 October: the heading above the reader's own sentence still said their own
            name - "Rukia Otieno" over "You have checked in for both sessions so far." - on the
            board she herself was reading, the same row BoardPage's 1440 view already heads "You"
@@ -198,7 +207,7 @@ export function NineColumnsIsNotAPhoneScreen({ rows, sessions, openSessions, myP
         return (
           <div key={r.participantId} style={{ display: 'grid', gap: 7 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 700, color: 'var(--gw-dark)', fontSize: 15 }}>{displayName}</span>
+              <span style={{ fontWeight: 600, color: 'var(--gw-dark)', fontSize: 15 }}>{displayName}</span>
               {r.role && r.role !== r.name && (
                 <TheLeadsNote role={r.role} style={{ fontSize: 13, color: 'var(--gw-sub)' }} />
               )}
@@ -211,7 +220,7 @@ export function NineColumnsIsNotAPhoneScreen({ rows, sessions, openSessions, myP
             )}
 
             {/* Every session the usual state does not cover, named rather than counted. */}
-            {!r.notLetInYet && shape.rest.length > 0 && (
+            {!r.notLetInYet && !r.notInvitedYet && shape.rest.length > 0 && (
               <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
                 {shape.rest.map((e) => (
                   <span key={String(e.s)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

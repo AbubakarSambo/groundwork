@@ -1,6 +1,6 @@
 import { boardAs, SALES_RUN, BISI, KWAME, type Setup } from './the-switchboards-sections-harness';
 import { theWaitSaid } from './a-wait-said-in-full';
-import { oneWaitSaidOnce } from './a-thing-is-not-somebody';
+import { theWaitsAsABoardReadsThem } from './a-thing-is-not-somebody';
 
 /**
  * Requests 127 and 134: a wait whose holder is the thing waited for, and one wait written two ways.
@@ -28,13 +28,18 @@ describe('theWaitSaid', () => {
   });
 });
 
+/*
+ * Changed 21 December (fix plan 15, U2): one wait written two ways is made one by its writer, which reads each new wait against the waits on
+ * record (theSameWaitOnRecord). The board's own merge by words is gone: on S3-12 it folded two different waits into one. The board reads
+ * each row as written.
+ */
 describe('one wait written two ways', () => {
-  it('is one wait', () => {
-    const rows = oneWaitSaidOnce([
+  it('is one row when its writer made it one, and the board never joins two rows by their words', () => {
+    const rows = theWaitsAsABoardReadsThem([
       wait('w1', 'p-kwame', 'the pipeline', 'a fix for the pipeline', '2026-09-02T18:00:00Z'),
       wait('w2', 'p-kwame', null, 'the pipeline fix', '2026-09-03T18:00:00Z'),
-    ] as any);
-    expect(new Set(rows.map((r: any) => r.what)).size).toBe(1);
+    ] as any, null);
+    expect(rows.map((r: any) => r.what)).toEqual(['a fix for the pipeline', 'the pipeline fix']);
   });
 });
 

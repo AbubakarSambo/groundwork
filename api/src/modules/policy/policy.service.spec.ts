@@ -49,6 +49,25 @@ describe('Release 9: setting up from documents, as Grace (an admin) and Kevin (a
     await expect(svc.addDocument(GRACE, { name: 'Leave policy', text: 'x' })).rejects.toThrow('That could not be found.');
   });
 
+  it('keeps the document and answers the page when the read is slow, then shows its rules once they land (D-06-07)', async () => {
+    const bed = aBed();
+    const was = PolicyService.THE_PAGE_WAITS_FOR_THE_READ_MS;
+    PolicyService.THE_PAGE_WAITS_FOR_THE_READ_MS = 10;
+    let land!: () => void;
+    const slow = new Promise<void>((done) => { land = done; });
+    const answer = (bed.svc as any).anthropic.extract;
+    (bed.svc as any).anthropic.extract = async (...a: any[]) => { await slow; return answer(...a); };
+    try {
+      const page: any = await bed.svc.addDocument(GRACE, { name: 'Leave policy', text: 'The leave policy.' });
+      expect(page.setup.stillReading).toEqual(['Leave policy']);
+      land();
+      await new Promise((r) => setTimeout(r, 5));
+      const after: any = await bed.svc.setup(GRACE);
+      expect(after.setup.stillReading).toEqual([]);
+      expect(bed.rules()).toHaveLength(2);
+    } finally { PolicyService.THE_PAGE_WAITS_FOR_THE_READ_MS = was; }
+  });
+
   it('lets only an admin add a document or approve, while anyone reads the board', async () => {
     const { svc } = aBed();
     await expect(svc.addDocument(KEVIN, { name: 'Leave policy', text: 'words' })).rejects.toThrow('Only an admin can set up from documents or approve a rule.');

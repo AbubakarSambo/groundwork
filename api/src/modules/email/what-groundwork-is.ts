@@ -18,7 +18,6 @@
  * everything else is about the work.
  */
 import { whatThisMailIs } from './nothing-goes-out-that-was-turned-off';
-import { whoSeesWhatYouSayIn } from './who-sees-what-you-say';
 
 /** The public page that says where answers are kept and who processes them (marketing/src/pages/privacy-and-ai.astro). */
 export const HOW_GROUNDWORK_HANDLES_YOUR_ANSWERS_URL = 'https://myground.work/privacy-and-ai';
@@ -31,6 +30,7 @@ export const HOW_GROUNDWORK_HANDLES_YOUR_ANSWERS_URL = 'https://myground.work/pr
  */
 export const NOT_ABOUT_ONE_CHECK_INS_ANSWERS: ReadonlySet<string> = new Set([
   'sendYourWeek', 'sendHeresWhatIsNew', 'sendTestCheckInMovesOn', 'sendLeadFirstCheckIn', 'sendTheReportFollowUp', 'sendWhoHasGoneQuiet', 'sendWaitingOnThePeople', 'sendTheLeadsWeeklyLetter', 'sendTheLeadsDailyNudge',
+  'sendTheNewYearMessage',
 ]);
 
 /**
@@ -67,25 +67,22 @@ export function shouldSayWhatGroundworkIs(sender: string | undefined): boolean {
 }
 
 /**
- * One short paragraph, in the same words the product uses on screen. The sentence about who sees what a person writes is the
- * invitation's own (whoSeesWhatYouSay): what people say in a check-in can be read by the people in it, or only by whoever runs it
- * where the people taking part do not see each other (a cohort, a review). It used to say "What you write is not shown to anybody
- * until the record is released to everybody at the same time, and the record does not quote you", which is not true (decision 4).
+ * One short paragraph, in the same words the product uses on screen. It used to carry the sentence about who sees what a person writes;
+ * Hafsah's standards of 2 November 2026 say "no privacy notes in messages or screens", so it says what Groundwork is and links the page
+ * that says how answers are handled (channels month, run 12, R12-11). Who may read what is unchanged.
  */
-export function whatGroundworkIs(whoSees: string): string {
+export function whatGroundworkIs(): string {
   return '<p style="font-size:13px;color:#4E4236;line-height:1.6;margin-top:20px;border-top:1px solid #EDE5D6;padding-top:12px;">' +
     'Groundwork is where the people involved in a piece of work each say how it is going in their own words, and get one shared record back. ' +
-    `${whoSees.replace(/&/g, '&amp;').replace(/</g, '&lt;')} ` +
     `<a href="${HOW_GROUNDWORK_HANDLES_YOUR_ANSWERS_URL}">How Groundwork handles your answers</a></p>`;
 }
 
-/** With the wording for a team check-in, for a mail that knows nothing about which check-in it is. */
-export const WHAT_GROUNDWORK_IS = whatGroundworkIs(whoSeesWhatYouSayIn(null));
+export const WHAT_GROUNDWORK_IS = whatGroundworkIs();
 
-export function withWhatGroundworkIs(html: string, sender: string | undefined, whoSees?: string): string {
+export function withWhatGroundworkIs(html: string, sender: string | undefined): string {
   if (!shouldSayWhatGroundworkIs(sender)) return html;
   /* Not twice. Three mails say it in their own words already, and a second copy underneath reads
      as a template that does not know what it has said. */
   if (/Groundwork is where the people involved/.test(html)) return html;
-  return html + (whoSees ? whatGroundworkIs(whoSees) : WHAT_GROUNDWORK_IS);
+  return html + WHAT_GROUNDWORK_IS;
 }

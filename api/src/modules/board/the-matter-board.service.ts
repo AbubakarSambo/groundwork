@@ -1,10 +1,13 @@
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { theLinesThisReaderMayRead, theReader } from '../conversation/who-may-read-a-line';
 import { theMarkOf, whoAddedEachBackingDocument, WHAT_A_MARK_READS } from '../reports/how-a-line-is-known';
 import { theWordForTheBill } from '../grounds/collect-whats-owed';
 import { BILL, F, theCollectionsTypeFor } from './the-collections-record';
 import { theBillsOnRecord, theBillsThisReaderMayRead } from './the-collections-board.service';
 import { aMatterCheckIn, plainWords } from './a-fee-note-due-on-an-event';
 import { buildTheMatterBoard, theWordsNameTheMatter, type AMatterOnRecord, type TheMatterBoard } from './the-matter-board';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 /**
  * THE MATTER BOARD, SERVED TO ONE READER (Release 2, pull request 3 of 3). Read only: opening the board writes nothing.
@@ -35,20 +38,22 @@ export async function theMatterBoardFor(
   if (!picked) return null;
   const ground = await Promise.resolve(prisma?.ground?.findUnique?.({
     where: { id: groundId },
-    select: { organizationId: true, initiatorId: true, label: true, participants: { select: { id: true, userId: true, nameGiven: true, user: { select: { firstName: true } } } } },
+    select: { organizationId: true, initiatorId: true, label: true, whoSeesTargets: true, participants: { select: { id: true, userId: true, nameGiven: true, user: { select: { firstName: true } } } } },
   })).catch(() => null) as any;
   if (!ground) return null;
   const zone = (await theOrganisationsZone(prisma, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
   const people = ((ground.participants ?? []) as any[]).map((p) => ({ id: p.id, firstName: String(p.user?.firstName ?? p.nameGiven ?? '').trim().split(/\s+/)[0] || '' }));
   const mayRead = (pid: string | null) => reader.runsIt || (!!reader.participantId && pid === reader.participantId);
+  /* Every line read here is one this reader may read (who-may-read-a-line.ts). */
+  const lineReader = theReader(reader.runsIt, reader.participantId);
 
-  /* The check-in's own record, only what this reader may read, at the read. */
+  /* The check-in's own record: whoever runs it reads every line, a person their own. */
   const said = ((await Promise.resolve(prisma?.recordEntry?.findMany?.({
-    where: { participant: { groundId }, disputedAt: null, ...(reader.runsIt ? {} : { participantId: reader.participantId ?? '__nobody__' }) },
+    where: { participant: { groundId }, disputedAt: null, ...theLinesThisReaderMayRead(lineReader, ground.whoSeesTargets), ...(reader.runsIt ? {} : { participantId: reader.participantId ?? '__nobody__' }) },
     select: { id: true, text: true, participantId: true, createdAt: true, type: true, ...WHAT_A_MARK_READS },
     orderBy: { createdAt: 'asc' },
   })).catch(() => [])) ?? []) as any[];
-  const mine = said.filter((l) => mayRead(l.participantId ?? null) && String(l.text ?? '').trim());
+  const mine = said.filter((l) => String(l.text ?? '').trim());
   const whoAdded = await whoAddedEachBackingDocument(prisma, mine).catch(() => new Map<string, string | null>());
   const lines = mine.map((l) => ({
     id: l.id, participantId: l.participantId ?? null, text: String(l.text).replace(/\[[^\]]*\]/g, '').trim(), at: l.createdAt,
@@ -59,15 +64,15 @@ export async function theMatterBoardFor(
     select: { id: true, name: true, dueAt: true, ownerParticipantId: true },
   })).catch(() => [])) ?? []) as any[]).filter((d) => mayRead(d.ownerParticipantId ?? null));
   const waits = (((await Promise.resolve(prisma?.groundDependency?.findMany?.({
-    where: { groundId, status: { not: 'CLEARED' } },
-    select: { id: true, fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, status: true, createdAt: true },
+    where: theOpenWaits({ groundId }),
+    select: { id: true, fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, status: true, createdAt: true, waitingSince: true },
   })).catch(() => [])) ?? []) as any[])
-    .filter((w) => w.status !== 'CLEARED' && mayRead(w.fromParticipantId ?? null))
-    .map((w) => ({ id: w.id, fromParticipantId: w.fromParticipantId ?? null, on: w.onLabel ?? (people.find((p) => p.id === w.onParticipantId)?.firstName ?? null), what: String(w.what ?? ''), since: w.createdAt ?? null }));
+    .filter((w) => mayRead(w.fromParticipantId ?? null))
+    .map((w) => ({ id: w.id, fromParticipantId: w.fromParticipantId ?? null, on: w.onLabel ?? (people.find((p) => p.id === w.onParticipantId)?.firstName ?? null), what: String(w.what ?? ''), since: whenAWaitBegan(w as any) }));
 
-  /* Every line and deadline of the check-in names a matter or not, for whoever reads it: read once, unwalled, only to know which matters are this check-in's. */
+  /* Every line this reader may read, and every deadline, names a matter or not: only to know which matters are this check-in's. */
   const everyWord = [
-    ...(((await Promise.resolve(prisma?.recordEntry?.findMany?.({ where: { participant: { groundId }, disputedAt: null }, select: { text: true } })).catch(() => [])) ?? []) as any[]).map((l) => String(l.text ?? '')),
+    ...(((await Promise.resolve(prisma?.recordEntry?.findMany?.({ where: { participant: { groundId }, disputedAt: null, ...theLinesThisReaderMayRead(lineReader, ground.whoSeesTargets) }, select: { text: true } })).catch(() => [])) ?? []) as any[]).map((l) => String(l.text ?? '')),
     ...(((await Promise.resolve(prisma?.workItem?.findMany?.({ where: { groundId, kind: 'deadline' }, select: { name: true } })).catch(() => [])) ?? []) as any[]).map((d) => String(d.name ?? '')),
   ];
 

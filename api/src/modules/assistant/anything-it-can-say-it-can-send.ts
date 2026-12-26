@@ -1,3 +1,4 @@
+import { askName } from './ask-name';
 /**
  * ANYTHING IT CAN SAY, IT CAN SEND.
  *
@@ -75,7 +76,7 @@ export function whatBecameOfIt(became: 'sent' | 'held' | 'suppressed', email: st
  * mail from one sender all called the same thing is an inbox somebody stops
  * opening.
  */
-export function theMail(latest: SomethingToSend, to: WhoItGoesTo): { subject: string; text: string } {
+export function theMail(latest: SomethingToSend, to: WhoItGoesTo, ask: string = askName(null)): { subject: string; text: string } {
   /* The subject is what it is about, in their words, or the first words of what was said when it answered a yes or a no. */
   return {
     subject: `Groundwork - ${shorten(latest.about ?? latest.body)}`,
@@ -86,7 +87,7 @@ export function theMail(latest: SomethingToSend, to: WhoItGoesTo): { subject: st
       latest.body,
       '',
       '---',
-      'You asked for this in the Groundwork assistant. Nobody else was sent it.',
+      `You asked for this in ${ask}. Nobody else was sent it.`,
     ].join('\n'),
   };
 }

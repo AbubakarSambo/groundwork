@@ -1,3 +1,4 @@
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 /**
  * A PROMISE CARRIED OVER, THREE CHECK-INS RUNNING (Hafsah's standing decision 5, as changed on 18 October: "Keep counting a
  * carried-over promise towards three in a row, but word it as what happened, for example 'Promised three check-ins running, still
@@ -37,7 +38,7 @@ export function thePromisesCarriedOver(
   const out: APromiseCarriedOver[] = [];
   const seen = new Set<string>();
   for (const w of waits) {
-    if (!w.onParticipantId || w.onParticipantId === w.fromParticipantId || String(w.status).toUpperCase() === 'CLEARED' || w.clearedAt) continue;
+    if (!w.onParticipantId || w.onParticipantId === w.fromParticipantId || !aWaitIsStillWaitedFor(w)) continue;
     const what = String(w.what ?? '').trim();
     if (!what) continue;
     const key = `${w.onParticipantId}|${wordsOf(what).filter((x) => x.length >= 4 && !STOP.has(x)).sort().join(' ')}`;

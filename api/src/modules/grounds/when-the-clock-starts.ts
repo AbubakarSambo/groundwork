@@ -61,8 +61,44 @@ export function theLastDayOf(g: HasAClock): Date | null {
 export function daysRemaining(g: HasAClock, now: Date): number | null {
   const end = deadlineOf(g);
   if (!end) return null;
-  return Math.max(0, Math.floor((end.getTime() - now.getTime()) / 86_400_000));
+  /* Counted from the later of today and the start: before it starts, what is left is the whole run, never more (D-192: "107 days left"
+     of a 105-day run). */
+  const start = clockStartsAt(g) ? new Date(clockStartsAt(g)).getTime() : NaN;
+  const from = Number.isNaN(start) ? now.getTime() : Math.max(now.getTime(), start);
+  return Math.max(0, Math.floor((end.getTime() - from) / 86_400_000));
+}
+
+/** How long the run is, in whole days from its start to its last day, read from the one end date (theLastDayOf), never a stored length. */
+export function theLengthOfTheRun(g: HasAClock): number | null {
+  const end = deadlineOf(g);
+  const start = clockStartsAt(g) ? new Date(clockStartsAt(g)).getTime() : NaN;
+  /* A row with no clock to measure from keeps the length it was set with. */
+  if (!end || Number.isNaN(start)) return g.runsUntilEnded ? null : g.timelineDays ?? null;
+  /* Counted the way days left are (daysRemaining, whole days, rounded down), so before it starts the two are the same number: rounding
+     made 13 January to 31 March 78 days on a check-in that started at midnight and 77 on one that started later (D-192). */
+  return Math.max(0, Math.floor((end.getTime() - start) / 86_400_000));
 }
 
 /** True before the clock has started at all - a check-in set up for a date still to come. */
 export const notStartedYet = (g: HasAClock, now: Date): boolean => clockStartsAt(g).getTime() > now.getTime();
+
+/**
+ * AN END BEFORE ITS START IS REFUSED, HERE AND NOWHERE ELSE (20-day run day 02, D-171). A monthly check-in starting on 1 February with its
+ * end on 20 January was accepted by the API and stored. Every way a check-in is made reads this one sentence: the API and the screens
+ * refuse with it, and Ask asks for a new end with it before anything is said back. Null when the dates can stand.
+ */
+export function anEndBeforeItsStart(startsAt: string | Date | null | undefined, endsAt: string | Date | null | undefined, cadence?: string | null): string | null {
+  if (!startsAt || !endsAt) return null;
+  const start = new Date(startsAt);
+  const end = new Date(endsAt);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const said = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  /* A check-in that comes round every week, two weeks or month and ends on the day it starts never comes round (D-206: a weekly one
+     starting and ending on 1 February was stored with seven days beside an end on its first day). A daily or one-time one can. */
+  if (day(end) === day(start) && ['WEEKLY', 'FORTNIGHTLY', 'MONTHLY'].includes(String(cadence ?? ''))) {
+    return `A check-in that comes round every ${cadence === 'WEEKLY' ? 'week' : cadence === 'FORTNIGHTLY' ? 'two weeks' : 'month'} cannot start and end on the same day. It starts on ${said(start)}. Give an end date after ${said(start)}.`;
+  }
+  if (day(end) >= day(start)) return null;
+  return `A check-in cannot end before it starts. It starts on ${said(start)}, and the end you gave is ${said(end)}. Give an end date on or after ${said(start)}.`;
+}

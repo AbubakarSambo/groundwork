@@ -139,7 +139,7 @@ describe('the sentences each reader is given, in the prototype\'s words', () => 
     expect(noLead.factsForThem).toMatch(/Groundwork suggests extra help to the person who runs this check-in\.$/);
   });
 
-  it.each([[0.5, 'half'], [0.6, 'six in ten'], [0.8, 'eight in ten'], [0.45, '45 in 100']])('a line of %s is said as "%s"', (f, says) => {
+  it.each([[0.5, 'half'], [0.6, 'six in ten'], [0.8, 'eight in ten'], [0.45, '45%']])('a line of %s is said as "%s"', (f, says) => {
     expect(aShareInWords(f as number)).toBe(says);
   });
 });

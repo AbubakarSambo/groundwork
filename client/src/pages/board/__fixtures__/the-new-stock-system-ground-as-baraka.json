@@ -103,8 +103,7 @@
    "createdAt": "2026-10-16T07:40:49.628Z",
    "user": {
     "firstName": "Baraka",
-    "lastName": "Mutua",
-    "awaitingOrgApproval": false
+    "lastName": "Mutua"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -240,8 +239,7 @@
    "createdAt": "2026-10-16T07:40:49.629Z",
    "user": {
     "firstName": "Kito",
-    "lastName": "Dube",
-    "awaitingOrgApproval": false
+    "lastName": "Dube"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -377,8 +375,7 @@
    "createdAt": "2026-10-16T07:40:49.630Z",
    "user": {
     "firstName": "Lerato",
-    "lastName": "Nkosi",
-    "awaitingOrgApproval": false
+    "lastName": "Nkosi"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -498,8 +495,7 @@
    "createdAt": "2026-10-16T07:40:49.631Z",
    "user": {
     "firstName": "Tobi",
-    "lastName": "Adeyemi",
-    "awaitingOrgApproval": false
+    "lastName": "Adeyemi"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -603,8 +599,7 @@
    "createdAt": "2026-10-16T07:40:49.631Z",
    "user": {
     "firstName": "Imani",
-    "lastName": "Hassan",
-    "awaitingOrgApproval": false
+    "lastName": "Hassan"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -1144,7 +1139,7 @@
  "alignment": null,
  "daysLeft": 53,
  "endsOn": "2027-01-14T07:40:49.627Z",
- "runsUntilItIsEnded": false,
+ "untilItIsEnded": null,
  "sessionClock": {
   "currentSession": 2,
   "plannedSessions": 12,

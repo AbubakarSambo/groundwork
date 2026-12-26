@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
-import { hasStalled } from './a-ground-that-has-ended';
+import { hasStalled, A_GROUND_IS_OVER } from './a-ground-that-has-ended';
 import { fullNameToCall } from '../engagement/a-name-to-call-them';
 
 /**
@@ -12,7 +12,9 @@ import { fullNameToCall } from '../engagement/a-name-to-call-them';
  * one button to the check-in, where giving it more time is one press and reopens it. Once a day per
  * person, enforced here, so one person pressing again does not flood the lead.
  *
- * Only a person taking part in that check-in, and only while it is out of time.
+ * Only a person taking part in that check-in, while it is out of time or still open: somebody who needs till Friday to answer asks on the
+ * check-in it is about, from Ask in their own words, and the lead reads those words (20-day run, day 02, D-172; decided for the client).
+ * A check-in that is over takes nothing more.
  */
 const A_DAY = 24 * 60 * 60 * 1000;
 
@@ -65,9 +67,9 @@ export class AskingForMoreTimeService {
     return rows.length;
   }
 
-  async ask(groundId: string, userId: string, now: Date = new Date()) {
+  async ask(groundId: string, userId: string, now: Date = new Date(), theirWords: string | null = null) {
     const { party, ground } = await this.mine(groundId, userId);
-    if (!hasStalled(ground.status)) throw new BadRequestException('This check-in is not out of time, so there is nothing to ask for.');
+    if ((A_GROUND_IS_OVER as string[]).includes(ground.status)) throw new BadRequestException(`"${ground.label}" is over, so there is no more time to ask for.`);
     if (party.moreTimeAskedAt && now.getTime() - party.moreTimeAskedAt.getTime() < A_DAY) {
       throw new BadRequestException('You have already asked today. You can ask again tomorrow.');
     }
@@ -76,9 +78,9 @@ export class AskingForMoreTimeService {
     const who = fullNameToCall({ user, nameGiven: party.nameGiven });
     if (ground.initiator?.email) {
       await this.email
-        .sendMoreTimeAsked(ground.initiator.email, ground.initiator.firstName ?? null, who, ground.label, ground.id)
+        .sendMoreTimeAsked(ground.initiator.email, ground.initiator.firstName ?? null, who, ground.label, ground.id, { outOfTime: hasStalled(ground.status), theirWords })
         .catch((err: any) => this.logger.warn(`More-time request to the lead of ${ground.id} did not send: ${err?.message}`));
     }
-    return { asked: true, askedAt: now.toISOString() };
+    return { asked: true, askedAt: now.toISOString(), checkInName: ground.label, leadFirstName: (ground.initiator?.firstName ?? '').trim() || null };
   }
 }

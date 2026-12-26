@@ -1,4 +1,5 @@
 import { AssistantService } from './assistant.service';
+import { aCheckInWithItsRounds } from './__fixtures__/a-check-in-with-its-rounds';
 import { WhatIsTrueService } from './what-is-true.service';
 import { route } from './the-router-is-deterministic';
 
@@ -58,9 +59,12 @@ function aBaridi() {
       /* CHANGED 1 December 2026 (Halden round 3, group 5): Ask's one road also reads check-ins by id, with the report each has released. */
       findMany: jest.fn(async ({ where }: any) => GROUNDS.map((g) => ({ ...g, report: { releasedAt: REPORTS[g.id].releasedAt, releasedSessions: [1] } })).filter((g) => (where.organizationId === undefined || g.organizationId === where.organizationId)
         && (where.overWhatsApp === undefined || g.overWhatsApp === where.overWhatsApp)
-        && (where.status === undefined || g.status === where.status)
+        /* CHANGED 19 December 2026 (D-09-R5-03): think it through reads the running check-ins, so a status may be asked as notIn. */
+        && (where.status === undefined || (where.status?.notIn ? !where.status.notIn.includes(g.status) : g.status === where.status))
         && (where.initiatorId === undefined || g.initiatorId === where.initiatorId)
         && groundIdAllowed(g.id, where))),
+      /* Each check-in's round 1, finished, as the one count of the round reads it. Which of them Ask may read on WhatsApp is Ask's to decide. */
+      findUnique: jest.fn(async ({ where }: any) => { const g = GROUNDS.find((x) => x.id === where.id); return g ? aCheckInWithItsRounds(g as any, [{ sessionNumber: 1, completedAt: new Date('2026-09-28') }]) : null; }),
     },
     checkIn: {
       findMany: jest.fn(async ({ where }: any) => (where.groundId && groundIdAllowed(where.groundId, where)
@@ -86,6 +90,8 @@ function aBaridi() {
       ].find((c) => groundIdAllowed(c.groundId, { id: where.participant.groundId })) ?? null),
     },
     contribution: { aggregate: jest.fn(async () => ({ _sum: { weight: 0 } })) },
+    todo: { findMany: jest.fn(async () => []) },
+    personObjective: { findMany: jest.fn(async () => []) },
     subject: { findMany: jest.fn(async () => []) },
     knowledgeCard: { findMany: jest.fn(async () => []) },
     assistantProposal: { findFirst: jest.fn(async () => null), create: jest.fn(async ({ data }: any) => ({ id: 'pr', ...data })) },
@@ -190,5 +196,17 @@ describe('a check-in kept in the app, asked about on WhatsApp', () => {
     expect(noneOf(onThePhone)).toEqual([]);
     expect(onThePhone).toContain('call the Kilimani shops on Friday');
     expect(await aBaridi().ask('app', 'pe-femi', 'what did I commit to')).toContain(PIP_PROMISE);
+  });
+
+  /* 25 December 2026: these reads did not ask the rule, so a promise made in the plan came back on WhatsApp. A correction is covered in
+     a-correction-is-checked-against-this-organisations-record-only.spec.ts. */
+  it.each([
+    ['moving a day', 'move visit Westgate every Tuesday to 30 October'],
+    ['ticking something off', 'tick off visit Westgate every Tuesday'],
+  ])('%s: nothing from the plan is given on WhatsApp, and the app still answers from it', async (_what, said) => {
+    /* What they typed themselves may be said back; the plan's name and its record may not. */
+    const fromThePlan = (reply: string) => /Performance plan, Femi|28 September|Shall I|"visit Westgate every Tuesday" (to|as)/.test(reply);
+    expect(fromThePlan(await aBaridi().ask('app', 'pe-femi', said))).toBe(true);
+    expect(fromThePlan(await aBaridi().ask('whatsapp', 'pe-femi', said))).toBe(false);
   });
 });

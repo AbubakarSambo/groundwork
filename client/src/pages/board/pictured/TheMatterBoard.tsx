@@ -1,6 +1,6 @@
 import { theMatterWithoutTheClient } from '@/lib/the-matter-without-the-client'
 import type { ReactNode } from 'react'
-import { Section, Panel, ProofMark, Table } from '@/components/gw/ui'
+import { Section, Panel, ProofMark, Table, Placed } from '@/components/gw/ui'
 import type { TheMatterBoard as TheBoard } from '@/lib/collect-whats-owed'
 import './pictured-board.css'
 import { WhatIsClosing, YourTeamToday } from './TheMorningOnTheBoard'
@@ -39,7 +39,7 @@ export function TheMatterBoard({ board: m, b = null, share = [], renderActions, 
         <p className="pb-q">{m.question}</p>
         <p className="pb-answer">{m.intro}</p>
         {m.matters.length ? (
-          <Table
+          <Placed as="Every matter"><Table
             caption="Where each matter stands, with one line for its fees"
             phone="stack"
             minWidth={640}
@@ -53,7 +53,7 @@ export function TheMatterBoard({ board: m, b = null, share = [], renderActions, 
               stands: x.stands,
               fees: <>{x.feeMark !== 'none' && <ProofMark mark={x.feeMark} />} {x.fees}</>,
             }))}
-          />
+          /></Placed>
         ) : <p className="pb-answer">{m.mattersEmpty}</p>}
         <p className="pb-note">{m.feesNote}</p>
       </section>

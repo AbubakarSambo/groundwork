@@ -1,31 +1,40 @@
-import { dedupeDependencies, theSameWaitInOtherWords } from './reads';
+import { theWaitsAsABoardReadsThem } from './a-thing-is-not-somebody';
 
 /**
- * THE DROP ACCESS SHORT RUN (gw_sweep_drop3), ITEM 9. The record's own waits (ground_dependencies): Mercy on Joseph for "the sample
- * units he promised" (12 October, waiting) and for "the samples for Tuskys Westgate" (14 October, blocking). Every board listed both,
- * and Grace's glance read "5 things are in the way. The one waiting longest is the sample units he promised".
+ * ONE WAIT PER HOLDER AND THING (Drop Access short run, item 9) IS THE WRITER'S (fix plan 15, U2).
+ *
+ * This held the board's merge of waits by their words (dedupeDependencies): Mercy on Joseph for "the sample units he promised" and "the
+ * samples for Tuskys Westgate" read as one. The same merge, on S3-12 (retest 15, D-12-R14-02), folded Mercy's cleared wait for Peter's
+ * re-inspection of Chemka 2 into her open wait for his inspection of Chemka 4, and the board read "A re-inspection of the new tap stand valve
+ * at Chemka 2. Blocking." while the wait table held it cleared. The writer now reads each new wait against the waits on record and keeps one
+ * row per thing (theSameWaitOnRecord), so the board reads each row as written: its words, its state and its day.
  */
-const MERCY = '73cc71dd-246f-4c23-93fc-3a7d1cc95188';
-const JOSEPH = 'f87055a6-e165-4384-ba01-d1cb2def3282';
-const GRACE = '4c83fe9b-6b9e-4530-a017-f6ea3d4990a3';
-const wait = (id: string, from: string, on: string | null, what: string, status: string, day: string, onLabel: string | null = null) =>
-  ({ id, fromParticipantId: from, onParticipantId: on, onLabel, what, status, createdAt: new Date(day) }) as any;
+const MERCY = 'b4fec6a8-379e-40a4-ab17-d178a561bcc3';
+const PETER = '957c0704-a867-46a8-9815-3aec0e4422ec';
+const LILIAN = '84309637-b532-434c-97d4-df8c062f326f';
+const wait = (id: string, from: string, on: string | null, what: string, status: string, day: string) =>
+  ({ id, fromParticipantId: from, onParticipantId: on, onLabel: null, what, status, createdAt: new Date(day) }) as any;
 
-describe('one wait per holder and thing', () => {
-  it('Mercy\'s two waits on Joseph for the samples are one wait, the fuller words, blocking as said last, raised twice', () => {
-    const out = dedupeDependencies([
-      wait('d1', MERCY, JOSEPH, 'the sample units he promised', 'WAITING', '2026-10-12T11:06:00Z'),
-      wait('d3', MERCY, JOSEPH, 'the samples for Tuskys Westgate', 'BLOCKING', '2026-10-14T11:00:00Z'),
-      wait('d7', JOSEPH, GRACE, 'an answer on the KES 4,500 price', 'BLOCKING', '2026-10-14T12:00:00Z'),
+describe('the board reads each wait as its writer keeps it', () => {
+  it('S3-12: the Chemka 2 re-inspection stays cleared and the Chemka 4 inspection stays its own, blocking', () => {
+    const rows = theWaitsAsABoardReadsThem([
+      wait('881cc1b7', MERCY, PETER, 'a re-inspection of the new tap stand valve at Chemka 2', 'CLEARED', '2027-01-17T00:18:11Z'),
+      wait('71cc9757', MERCY, PETER, 'the inspection of Chemka 4', 'BLOCKING', '2027-01-17T08:49:42Z'),
+    ], LILIAN);
+    expect(rows.map((r: any) => [r.id, r.what, r.status])).toEqual([
+      ['881cc1b7', 'a re-inspection of the new tap stand valve at Chemka 2', 'CLEARED'],
+      ['71cc9757', 'the inspection of Chemka 4', 'BLOCKING'],
     ]);
-    expect(out).toHaveLength(2);
-    expect(out[0].what).toBe('the samples for Tuskys Westgate');
-    expect(out[0].status).toBe('BLOCKING');
-    expect((out[0] as any).raisedAt).toHaveLength(2);
   });
 
-  it('two different things from the same colleague stay two, and a customer named only by a label is not joined this way', () => {
-    expect(theSameWaitInOtherWords(wait('a', MERCY, JOSEPH, 'the samples', 'WAITING', '2026-10-12'), wait('b', MERCY, JOSEPH, 'the price list', 'WAITING', '2026-10-13'))).toBe(false);
-    expect(theSameWaitInOtherWords(wait('a', MERCY, null, 'a reply', 'WAITING', '2026-10-12', 'Paul'), wait('b', MERCY, null, 'a reply on samples', 'WAITING', '2026-10-13', 'Paul'))).toBe(false);
+  it('S3-12: the signature on the transfer form and the change to 45,000 are two waits, each with its own words and day', () => {
+    const rows = theWaitsAsABoardReadsThem([
+      wait('0b7351bd', MERCY, LILIAN, "the sub-county finance officer's signature on the transfer form for the kiosk float", 'BLOCKING', '2027-01-16T13:24:15Z'),
+      wait('5ec6aea5', MERCY, LILIAN, 'the kiosk float transfer form to be changed from 40,000 shillings to 45,000 shillings', 'BLOCKING', '2027-01-17T14:01:18Z'),
+    ], LILIAN);
+    expect(rows.map((r: any) => [r.what, r.createdAt.toISOString().slice(0, 10)])).toEqual([
+      ["the sub-county finance officer's signature on the transfer form for the kiosk float", '2027-01-16'],
+      ['the kiosk float transfer form to be changed from 40,000 shillings to 45,000 shillings', '2027-01-17'],
+    ]);
   });
 });

@@ -26,6 +26,8 @@ interface TheDoor {
   channel: AChannelWithNoScreen;
   /** By email, the mail they replied to (the quoted part), read as what the question is about. */
   thread?: string | null;
+  /** By email, the check-in the mail they replied to was about, read in code from what was sent (D-342M). */
+  answers?: string | null;
   /** The organisation's check-ins kept in the app, read once per question. */
   kept?: Map<string, Promise<Set<string>>>;
 }
@@ -38,8 +40,27 @@ export function onWhatsApp<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** Run one Ask Groundwork question as asked by email, with the mail it replies to. */
-export function byEmail<T>(fn: () => Promise<T>, thread?: string | null): Promise<T> {
-  return door.run({ channel: 'email', thread: thread?.trim() || null }, fn);
+export function byEmail<T>(fn: () => Promise<T>, thread?: string | null, answers?: string | null): Promise<T> {
+  return door.run({ channel: 'email', thread: thread?.trim() || null, answers: answers ?? null }, fn);
+}
+
+/** By email, the check-in the mail they replied to was about, where it was about one. Null anywhere else. */
+export function theCheckInTheMailAnswers(): string | null {
+  return door.getStore()?.answers ?? null;
+}
+
+/**
+ * By email, whether the mail answers one check-in and a step waiting on another is not its answer (D-346M). A step waiting is about the check-in
+ * on its row, or, for a set-up draft, the check-ins it changes; a draft of new check-ins only is about none of the live ones (D-360M: "Add Kojo
+ * to D2W2 VAT returns", on that check-in's thread, was answered with the whole Engagement fees draft from the "New check-in" thread, and one
+ * "Yes, both." did two things). Such a step stays waiting on its own thread.
+ */
+export function theMailAnswersAnotherCheckIn(step: { kind?: string; payload?: any } | string | null | undefined): boolean {
+  const answers = theCheckInTheMailAnswers();
+  if (!answers || !step) return false;
+  if (typeof step === 'string') return step !== answers;
+  const own = step.payload?.groundId ? [String(step.payload.groundId)] : Array.isArray(step.payload?.changes) || Array.isArray(step.payload?.newOnes) ? (step.payload.changes ?? []).map((c: any) => String(c?.checkInId ?? '')) : null;
+  return !!own && !own.includes(answers);
 }
 
 /** Whether the question being answered came in on WhatsApp. */
@@ -55,6 +76,18 @@ export function theChannel(): 'web' | AChannelWithNoScreen {
 /** By email, the mail they replied to. Null anywhere else. */
 export function theMailTheyRepliedTo(): string | null {
   return door.getStore()?.thread ?? null;
+}
+
+/**
+ * WHAT WAITS FOR THEIR ANSWER, AS THE READER OF THEIR REPLY SEES IT (20-day run day 02, D-244M). By email, a reply answers the mail it replies
+ * to. Kwabena replied "Read it. Fine, start it." to the mail asking him to lead D2T Timesheets, and it was read as his yes to targets said back
+ * in another mail, so the check-in stayed waiting for him. The mail he replied to goes beside what waits, and the model reads which one his
+ * words answer. On WhatsApp and the web there is one conversation, so it is what waits alone.
+ */
+export function whatWaitsBesideTheMailTheyRepliedTo(waiting: string | null | undefined): string | null {
+  const thread = theMailTheyRepliedTo();
+  if (!waiting || !thread) return waiting ?? null;
+  return `${waiting}\n\n(This came by email. They are replying to this email, and their words answer what waits above only if this email is the one that said it: "${thread.replace(/\s+/g, ' ').trim().slice(0, 600)}")`;
 }
 
 type GroundReader = { ground: { findMany(args: any): Promise<{ id: string }[]> } };

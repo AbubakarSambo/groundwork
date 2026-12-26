@@ -22,7 +22,7 @@ const HELP_MERCY = 'Find the decision maker at each school before quoting.';
 const TEAM_COACHING = 'Book the next step before you leave each visit.';
 const KEVINS_PROMISE = 'I will visit two shops in Westlands tomorrow.';
 
-function theSalesCheckIn(over: { switchOn?: boolean; thin?: boolean; judgementsOff?: boolean; claims?: any[][] } = {}) {
+function theSalesCheckIn(over: { switchOn?: boolean; thin?: boolean; judgementsOff?: boolean; claims?: any[][]; notReadYet?: boolean } = {}) {
   const person = (id: string, userId: string, first: string, last: string) => ({
     id, userId, email: `${first.toLowerCase()}@dropaccess.test`, nameGiven: null, partyType: id === 'p-grace' ? 'INITIATOR' : 'PARTICIPANT',
     managingOnly: id === 'p-grace', createdAt: at('01'), user: { firstName: first, lastName: last },
@@ -39,7 +39,7 @@ function theSalesCheckIn(over: { switchOn?: boolean; thin?: boolean; judgementsO
       person('p-joseph', 'u-joseph', 'Joseph', 'Kariuki'),
     ],
   };
-  const done = (n: number, specific: boolean) => ({ id: `c-mercy-${n}`, participantId: 'p-mercy', sessionNumber: n, status: 'COMPLETED', availableFrom: at(String(n + 4).padStart(2, '0')), createdAt: at('01'), completedAt: at(String(n + 4).padStart(2, '0'), 10), specificityLevel: specific ? 'specific' : 'directional' });
+  const done = (n: number, specific: boolean) => ({ id: `c-mercy-${n}`, participantId: 'p-mercy', sessionNumber: n, status: 'COMPLETED', availableFrom: at(String(n + 4).padStart(2, '0')), createdAt: at('01'), completedAt: at(String(n + 4).padStart(2, '0'), 10), specificityLevel: over.notReadYet ? null : specific ? 'specific' : 'directional', /* Each finished check-in's own report is ready (D-255A). */ sessionReport: { summary: `Check-in ${n}, as Mercy read it.` } });
   const checkIns = over.thin
     ? [done(1, true)]
     : [...Array.from({ length: 10 }, (_, i) => done(i + 1, i !== 3)), { id: 'c-kevin-1', participantId: 'p-kevin', sessionNumber: 1, status: 'COMPLETED', availableFrom: at('05'), completedAt: at('05', 9), specificityLevel: 'vague' }];
@@ -82,9 +82,18 @@ function theSalesCheckIn(over: { switchOn?: boolean; thin?: boolean; judgementsO
     organization: { findUnique: async () => ({ release1bTabsOn: over.switchOn !== false, personJudgementsOn: !over.judgementsOff }) },
     ground: { findFirst: async () => ground },
     groundCommitment: { findMany: async ({ where }: any) => { reads.push(`commitments:${where.participantId}`); return commitments.filter((c) => c.participantId === where.participantId); } },
-    groundDependency: { findMany: async ({ where }: any) => { reads.push(`handoffs:${where.OR[0].fromParticipantId}`); const pid = where.OR[0].fromParticipantId; return deps.filter((d) => d.fromParticipantId === pid || d.onParticipantId === pid); } },
+    /* Changed 23 December 2026 (one-source plan, step 1): My work reads the check-in's waits from its account, all of them, and keeps the
+       ones this person is in; it no longer asks the database for that person's alone. */
+    groundDependency: { findMany: async ({ where }: any) => { reads.push(`handoffs:${where.groundId}`); return deps; } },
     workMention: { findMany: async ({ where }: any) => mentions.filter((m) => m.aboutParticipantId === where.aboutParticipantId) },
     checkIn: { findMany: async ({ where, select }: any) => {
+      /* Whether each finished check-in's own report is ready (D-255A), by id. */
+      if (where?.id?.in) return checkIns.filter((c: any) => where.id.in.includes(c.id));
+      /* What Groundwork is still reading, asked of the read's one owner (the-read-is-owed.ts): a finished check-in whose words its read does not
+         hold yet, as the database gives it, with their words in it (one-source audit, R5). */
+      if (where?.OR && where?.isSelfCorrection === false) return checkIns.filter((c: any) => c.participantId === where.participantId).map((c: any) => ({
+        ...c, turns: over.notReadYet ? [{ id: `t-${c.id}`, content: 'What I did this week.' }] : [], participant: { nameGiven: null, user: { firstName: 'Mercy' } },
+      }));
       /* The one reader of the assessments asks for their columns; a person's own lines are read only for the person. */
       if (select?.sessionReport) { reads.push(`own-words:${where.participantId.in.join(',')}`); return assessments.filter((r) => where.participantId.in.includes(r.participantId)); }
       reads.push(`check-ins:${where.participantId}`); return checkIns.filter((c) => c.participantId === where.participantId);
@@ -137,6 +146,63 @@ describe('My work, as each reader is served it', () => {
     expect(allText(page)).not.toContain('20 October');
   });
 
+  /* Fix round 25, cause G (D-03-R25-02): Moses read "Every open milestone you have has a next step and a day." above milestones that said
+     "Nothing booked". A due day with no step is not a step booked: the behaviour and the list under it read the same step. */
+  it('a deal with a due day and no next step reads as "Nothing booked" in her list and counts as having no next step with a day', async () => {
+    const c = theSalesCheckIn();
+    const rows = (await c.board.get('g-sales', 'u-mercy')).workRecords[0].rows as any[];
+    rows.find((r) => r.id === 'w-tuskys').due = '2026-10-25';
+    const page = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy' }, NOW)) as MyWorkServed;
+    expect(allText(page)).toContain('"name":"Tuskys Thika","stage":"Contacted","next":"Nothing booked"');
+    const by = Object.fromEntries(page.performing.behaviours.map((b) => [b.key, b]));
+    expect(by['planning-ahead'].happened).toBe('3 of your 5 open deals have no next step with a day.');
+  });
+
+  /* D-191: her D2R Loads weekly check-in 2 was optional, so the sessions count left it out and My work never listed its report. */
+  it('a finished optional check-in of hers is listed under Your reports, newest first', async () => {
+    const c = theSalesCheckIn();
+    const findMany = c.prisma.checkIn.findMany;
+    c.prisma.checkIn.findMany = async (q: any) => (q.where?.OR ? (q.where.participantId === 'p-mercy' ? [{ id: 'c-mercy-extra', completedAt: at('19', 8), sessionNumber: 11, isSetup: false }] : []) : findMany(q));
+    const page = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy' }, NOW)) as MyWorkServed;
+    /* Changed for D-335W: an extra check-in of hers is not a session, so it is not called "Check-in 11". */
+    expect(page.reports.items[0]).toEqual({ checkInId: 'c-mercy-extra', when: expect.any(String), line: 'Your report from a check-in you added.' });
+  });
+
+  /* D-247W: a limit reads as a limit, in the sentence every board says, never "0 of 2000". */
+  /* Changed for D-322W: with nothing reported against it, the 0 is not a count. Once she has reported a figure, it reads "0 so far". */
+  it('a limit on My work reads "At most 2,000. Nothing has been reported yet.", and "0 so far" once a figure is reported', async () => {
+    const c = theSalesCheckIn();
+    const limit = { id: 'o-fuel', name: 'Fuel spend a week', target: 2000, count: 0, direction: 'LIMIT', ownerParticipantId: 'p-mercy', isADecisionAboutAPerson: false };
+    c.prisma.groundObjective.findMany = async ({ where }: any) => (where.ownerParticipantId === 'p-mercy' ? [limit] : []);
+    const page = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy' }, NOW)) as MyWorkServed;
+    expect(page.numbers).toContainEqual({ value: 'The limit is 2,000. Nothing has been reported yet.', label: 'your limit' });
+    /* Changed in fix round 27 (AA, D-03-R27-01): what she reported of it is the account's line, the one the board says beside it, and My work says it too. */
+    const theAccount = require('../account/the-account');
+    const real = theAccount.theAccountOf;
+    const spy = jest.spyOn(theAccount, 'theAccountOf').mockImplementation(async (...a: any[]) => {
+      const x = await real(...a);
+      return { ...x, targets: [...x.targets, { id: 'o-fuel', reported: [{ participantId: 'p-mercy', lineId: 'l-fuel', text: 'Nothing went on fuel this week.', on: new Date('2026-10-12T08:00:00Z') }] }] };
+    });
+    const after = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy' }, NOW)) as MyWorkServed;
+    spy.mockRestore();
+    expect(after.numbers).toContainEqual({ value: '0 so far. The limit is 2,000.', label: 'your limit' });
+    expect(after.reported).toBe('You said on Monday 12 October, Nothing went on fuel this week. It is not counted until it is shown.');
+  });
+
+  /* D-191: Achieng only manages, and her one finished check-in is the set-up. The set-up chat says her report will be in My work; it is. */
+  it('a lead who only manages reads her own report from setting it up under Your reports, and nobody else is served it', async () => {
+    const c = theSalesCheckIn();
+    const ground = await c.prisma.ground.findFirst();
+    ground.participants[0].checkIns = [{ id: 'c-grace-setup' }];
+    const findMany = c.prisma.checkIn.findMany;
+    c.prisma.checkIn.findMany = async (q: any) => (q.where?.OR ? (q.where.participantId === 'p-grace' ? [{ id: 'c-grace-setup', completedAt: at('18'), sessionNumber: 1, isSetup: true }] : []) : findMany(q));
+    const hers = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-grace' }, NOW)) as MyWorkServed;
+    expect(hers.reports.heading).toBe('Your reports');
+    expect(hers.reports.items).toEqual([{ checkInId: 'c-grace-setup', when: expect.any(String), line: 'Your report from setting up this check-in.' }]);
+    const mercys = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy' }, NOW)) as MyWorkServed;
+    expect(allText(mercys)).not.toContain('c-grace-setup');
+  });
+
   it('Mercy reads her own page, in her own words for her, with the seven behaviours in the library’s order and words', async () => {
     const c = theSalesCheckIn();
     const page = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy' }, NOW)) as MyWorkServed;
@@ -183,7 +249,7 @@ describe('My work, as each reader is served it', () => {
       { text: 'The same problem is raised again and never fixed.', from: 'From your pattern' },
     ]);
     expect(page.coaching.keep).toEqual(['Doing what you say you’ll do.', 'Adding proof when you say something is done.', 'Helping your teammates.', 'Specific, on-time check-ins.']);
-    expect(page.checkIns).toMatchObject({ heading: 'Your check-ins', due: 10, done: 10, onTime: 10, specific: 9 });
+    expect(page.checkIns).toMatchObject({ heading: 'Your check-ins', due: 10, done: 10, onTime: 10, specific: 9, specificOf: 10 });
     expect(page.reports.heading).toBe('Your reports');
     expect(page.reports.items.slice(0, 2).map((r) => r.line)).toEqual(['You said “Greenfield signed the order today”.', 'You said “Ruiru Academy moved to Qualified”.']);
     expect(page.items.heading).toBe('Your deals');
@@ -266,7 +332,7 @@ describe('My work, as each reader is served it', () => {
     const page = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy' }, NOW)) as MyWorkServed;
     expect(page.performing.behaviours.every((b) => b.verdict === 'Not enough yet' && b.happened === 'Not enough check-ins show this yet.' && b.means === null)).toBe(true);
     expect(page.focus).toBeNull();
-    expect(page.focusEmpty).toBe('Nothing needs work yet.');
+    expect(page.open).not.toMatch(/Nothing needs work/);
     expect(page.coaching.keep).toEqual([]);
     expect(page.coaching.better).toEqual([{ text: TEAM_COACHING, from: 'Grace’s coaching for the team' }]);
   });
@@ -274,10 +340,10 @@ describe('My work, as each reader is served it', () => {
   it('every behaviour line is the library’s, word for word, whatever the scenario', () => {
     const base = { reader: 'self' as const, person: { participantId: 'p', name: 'David Mwangi', firstName: 'David' }, leadFirst: 'Aisha', items: [], commitments: [], waitsOnThem: [], raised: [], credits: [], checkIns: [], ownLines: [], patterns: [], teamCoaching: [], helpWith: null, target: null, now: NOW, timeZone: 'Africa/Nairobi' };
     for (const kindOfWork of ['sales team', 'engineering release', 'a law firm matter', null]) {
-      const page = myWorkFrom({ ...base, kindOfWork }, 'Any');
-      expect(page.performing.behaviours.map((b) => b.name)).toEqual(['Keeping promises', 'Planning ahead', 'Handling blockers', 'Working on the right things', 'Backing claims with proof', 'Helping your team', 'Check-in quality']);
+      const page = myWorkFrom({ ...base, kindOfWork } as any, 'Any');
+      expect(page.performing.behaviours.map((b) => b.name)).toEqual(['Keeping promises', 'Planning ahead', 'Getting unstuck', 'Working on the right things', 'Backing claims with proof', 'Helping your team', 'Check-in quality']);
     }
-    const eng = myWorkFrom({ ...base, kindOfWork: 'engineering release' }, 'Engineering release');
+    const eng = myWorkFrom({ ...base, kindOfWork: 'engineering release' } as any, 'Engineering release');
     expect(eng.items.heading).toBe('Your releases');
   });
 });
@@ -323,13 +389,13 @@ describe('My work, the lead on her own page', () => {
   const base = { reader: 'self' as const, person: { participantId: 'p-grace', name: 'Grace Achieng', firstName: 'Grace' }, leadFirst: 'Grace', kindOfWork: 'sales org', items: [], commitments: [], waitsOnThem: [], raised: [], credits: [], checkIns: [], ownLines: [], patterns: [], teamCoaching: ['Book the next step before you leave'], helpWith: null, target: null, now: NOW, timeZone: 'Africa/Nairobi' };
 
   it('Grace reads her own page as "you", with nobody named as also seeing it', () => {
-    const page = myWorkFrom({ ...base, readerRunsIt: true }, 'Sales team, Q4');
+    const page = myWorkFrom({ ...base, readerRunsIt: true } as any, 'Sales team, Q4');
     expect(page.topLine).toBe('What you need to do, what you’ve done, and how to get better.');
     expect(page.coaching.better[0].from).toBe('Your coaching for the team');
   });
 
   it('a team member’s own page still names who runs it', () => {
-    const page = myWorkFrom({ ...base, person: { participantId: 'p-mercy', name: 'Mercy Wanjiru', firstName: 'Mercy' } }, 'Sales team, Q4');
+    const page = myWorkFrom({ ...base, person: { participantId: 'p-mercy', name: 'Mercy Wanjiru', firstName: 'Mercy' } } as any, 'Sales team, Q4');
     expect(page.topLine).toBe('What you need to do, what you’ve done, and how to get better.');
     expect(page.coaching.better[0].from).toBe('Grace’s coaching for the team');
   });
@@ -340,13 +406,13 @@ describe('my work says what it is for, and no privacy note or library note', () 
   const base = { reader: 'self' as const, person: { participantId: 'p-kevin', name: 'Kevin Omondi', firstName: 'Kevin' }, leadFirst: 'Grace', kindOfWork: 'sales org', items: [], commitments: [], waitsOnThem: [], raised: [], credits: [], checkIns: [], ownLines: [], patterns: [], teamCoaching: [], helpWith: null, target: null, now: NOW, timeZone: 'Africa/Nairobi' };
 
   it('Kevin reads what the page is for', () => {
-    const page: any = myWorkFrom(base, 'Sales team, Q4');
+    const page: any = myWorkFrom(base as any, 'Sales team, Q4');
     expect(page.topLine).toBe('What you need to do, what you’ve done, and how to get better.');
     expect(page.performing.libraryNote).toBe('');
   });
 
   it('Grace on Kevin’s page reads the same, without "Kevin sees this page too."', () => {
-    const page: any = myWorkFrom({ ...base, reader: 'lead' }, 'Sales team, Q4');
+    const page: any = myWorkFrom({ ...base, reader: 'lead' } as any, 'Sales team, Q4');
     expect(page.topLine).toBe('What Kevin needs to do, what Kevin has done, and how Kevin can get better.');
   });
 });
@@ -362,5 +428,23 @@ describe('My work while the board waits for their check-in', () => {
     const page = (await readMyWork(c.prisma, withheld, { groundId: 'g-sales', userId: 'u-kevin' }, NOW)) as MyWorkServed;
     expect(page.items.emptySays).toBe('Your deals show here again once you have checked in for this check-in.');
     expect(JSON.stringify(page)).not.toMatch(/no deals on the board/);
+  });
+});
+
+/* D-302A: a finished check-in whose read is not in yet is not counted as general. Specific is out of the check-ins that have been read. */
+describe('My work, before a finished check-in has been read', () => {
+  it('Mercy\'s thin page counts nothing specific, out of nothing read', async () => {
+    const c = theSalesCheckIn({ thin: true, notReadYet: true });
+    const page = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy', personId: null }, NOW)) as MyWorkServed;
+    expect(page.checkIns).toMatchObject({ done: 1, specific: 0, specificOf: 0 });
+  });
+
+  it('Mercy reads that Groundwork is still reading them, from the read\'s one owner, never that they did not name anything', async () => {
+    const c = theSalesCheckIn({ notReadYet: true });
+    const page = (await readMyWork(c.prisma, c.board, { groundId: 'g-sales', userId: 'u-mercy', personId: null }, NOW)) as MyWorkServed;
+    const quality = page.performing.behaviours.find((b) => b.key === 'check-in-quality')!;
+    console.log(`MERCY READS: ${quality.happened}`);
+    expect(quality.happened).toMatch(/Groundwork is still reading them\.$/);
+    expect(quality.happened).not.toMatch(/did not name|named the item/);
   });
 });

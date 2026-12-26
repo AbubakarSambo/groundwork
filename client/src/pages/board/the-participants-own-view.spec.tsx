@@ -155,7 +155,7 @@ describe('the participant’s own view, first (board-as-participant.txt)', () =>
 
   it('says the picture is shared once the server itself says `teamPicture.shared`, not from a round count, and links to it', async () => {
     me = { id: 'u-miriam', firstName: 'Miriam', role: 'MEMBER' }
-    renderBoard(board({ teamPicture: { shared: true } }))
+    renderBoard(board({ teamPicture: { shared: true, yourOwnReport: 'Your own report is ready now.' } }))
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     /*
      * BOARD REVIEW, SALES PIECE C, ITEM 6: "IT IS READY"/"IT IS BELOW" REPLACED. "Today's team
@@ -191,7 +191,7 @@ describe('the participant’s own view, first (board-as-participant.txt)', () =>
 
   it('on a later day, reads the day the reports are for: never "Today’s team picture" of Wednesday’s (quality pass, 18 October, R-1)', async () => {
     me = { id: 'u-miriam', firstName: 'Miriam', role: 'MEMBER' }
-    renderBoard(board({ teamPicture: { shared: true, forDay: 'Wednesday 14 October', yourReportFor: '14 October' } }))
+    renderBoard(board({ teamPicture: { shared: true, yourOwnReport: 'Your own report is ready now.', forDay: 'Wednesday 14 October', yourReportFor: '14 October' } }))
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     expect(screen.getByText('The team’s report for Wednesday 14 October is shared.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open it.' })).toHaveAttribute('href', '/grounds/g1/report')
@@ -217,7 +217,7 @@ describe('the participant’s own view, first (board-as-participant.txt)', () =>
     }))
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     expect(screen.getByText('Your deals, day by day')).toBeTruthy()
-    expect(screen.getByText('You have no deals on record yet.')).toBeTruthy()
+    expect(screen.getByText('You have no deals yet.')).toBeTruthy()
   })
 
   it('Wairimu, who runs the check-in, reads her board exactly as before - no personal view, no fold', async () => {
@@ -234,5 +234,14 @@ describe('the participant’s own view, first (board-as-participant.txt)', () =>
     expect(screen.getAllByText('Greenhill Mart').length).toBeGreaterThan(0)
     // A forecast from another system is still on the lead's board.
     expect(screen.getByText('This quarter')).toBeTruthy()
+  })
+
+  it('with the team picture shared but her own report still being written, Miriam is not told it is ready (D-255A)', async () => {
+    me = { id: 'u-miriam', firstName: 'Miriam', role: 'MEMBER' }
+    renderBoard(board({ teamPicture: { shared: true, yourOwnReport: null } }))
+    await screen.findByRole('heading', { name: 'Sales team, Q3' })
+    expect(screen.getByText('Today’s team picture is shared.')).toBeTruthy()
+    expect(screen.queryByText('Your own report is ready now.')).toBeNull()
+    expect(screen.queryByText('Read your own report')).toBeNull()
   })
 })

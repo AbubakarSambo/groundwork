@@ -1,3 +1,4 @@
+import { theNumbersIn } from '../../common/a-number-as-written';
 /**
  * DECISION 56, ITEM 2, SECOND LAYER. `describeObjective` in prompt-library.ts already gives the
  * model only the area of an untold goal - no number, no date, no target - and tells it never to say
@@ -19,7 +20,7 @@ export interface AnUntoldGoal {
 
 /** Every run of digits in a string, three or more so a session count ("session 2") is not a false hit. */
 function numbersIn(text: string): string[] {
-  return [...(text ?? '').matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => m[0].replace(/,/g, ''));
+  return theNumbersIn(text);
 }
 
 const SAYS_A_GOAL_EXISTS =

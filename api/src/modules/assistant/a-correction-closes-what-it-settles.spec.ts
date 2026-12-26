@@ -22,7 +22,7 @@ const RECORD: WhatTheRecordHolds = {
   ],
   lines: [{ id: 'e-late', text: 'The MITI reply is late.', checkIn: 'Federal desk', on: 'Friday 4 September', proof: false }],
   numbers: [],
-  waits: [{ id: 'w-son', says: 'Somebody is waiting on you for the SON documents (in Federal desk)', since: 'Friday 4 September' }],
+  waits: [{ id: 'w-son', onYou: true, what: 'the SON documents', checkIn: 'Federal desk', since: 'Friday 4 September', endedOn: null }],
   items: [{ id: 'wi-miti', name: 'MITI invitation', stage: 'Waiting on someone else', stages: ['Logged', 'In progress', 'Waiting on someone else', 'Done'], checkIn: 'Federal desk' }],
   facts: [
     { id: 'c1#d1', says: 'Zainab and Chinedu differ on whether the MITI reply was sent.', who: 'You', on: 'Thursday 10 September' },
@@ -33,39 +33,53 @@ const RECORD: WhatTheRecordHolds = {
 
 const EVERYTHING = {
   verdict: 'backed',
-  reply: 'You are right. The record shows you sent the MITI RSVP on 8 September and the SON documents to Tunde on 9 September, so I have marked both done.',
+  found: 'You are right. The record shows you sent the MITI RSVP on 8 September and the SON documents to Tunde on 9 September, so I have marked both done.',
   promises: [{ id: 'c-miti', is: 'DONE' }, { id: 'c-son', is: 'DONE' }, { id: 'c-somebody-elses', is: 'DONE' }],
   linesOff: ['e-late', 'e-not-hers'],
   waitsOver: ['w-son', 'w-not-hers'],
   items: [{ id: 'wi-miti', stage: 'Done' }, { id: 'wi-miti', stage: 'Done' }, { id: 'wi-not-hers', stage: 'Done' }, { id: 'wi-miti', stage: 'Paid' }],
+  /* Changed 22 December 2026 (fix plan 23, CC1: D-03-R23-02): each line names the kind its new words are, never the kind of the line it replaces. */
   lines: [
-    { id: 'c1#d1', nowSays: 'Zainab sent the MITI RSVP on 8 September.' },
-    { id: 'c1#d2', nowSays: 'The SON documents reached Tunde on 9 September.' },
+    { id: 'c1#d1', nowSays: 'Zainab sent the MITI RSVP on 8 September.', kind: 'PROGRESS' },
+    { id: 'c1#d2', nowSays: 'The SON documents reached Tunde on 9 September.', kind: 'PROGRESS' },
   ],
 };
 
 describe('what the check names, made safe', () => {
-  it('names every promise, line, wait, item and disagreement it settles, and only those it was handed', () => {
+  it('names every promise, line, item and disagreement it settles, and only those it was handed', () => {
     const checked = theVerdictMadeSafe(EVERYTHING, RECORD)!;
     expect(checked.promises).toEqual([{ id: 'c-miti', nowIs: 'DONE' }, { id: 'c-son', nowIs: 'DONE' }]);
     expect(checked.linesOff).toEqual(['e-late']);
-    expect(checked.waitsOver).toEqual(['w-son']);
+    /* Changed 21 December (fix plan 15, U2): a wait is not ended by the check naming it; the correction is read as a line by the one reading of waits. */
+    expect((checked as any).waitsOver).toBeUndefined();
     /* Only at one of the item's own stages, once. */
     expect(checked.items).toEqual([{ id: 'wi-miti', stage: 'Done' }]);
     expect(checked.lines).toEqual(EVERYTHING.lines);
   });
 
   it('nothing is settled unless the correction holds; a line is still kept as unproven', () => {
-    const asked = theVerdictMadeSafe({ ...EVERYTHING, verdict: 'needs_proof', reply: 'Could you add the screenshot of the reply?' }, RECORD)!;
-    expect([asked.promises, asked.linesOff, asked.waitsOver, asked.items]).toEqual([[], [], [], []]);
+    const asked = theVerdictMadeSafe({ ...EVERYTHING, verdict: 'needs_proof', found: 'Could you add the screenshot of the reply?' }, RECORD)!;
+    expect([asked.promises, asked.linesOff, asked.items]).toEqual([[], [], []]);
     expect(asked.lines).toHaveLength(2);
   });
 
   it('the check is asked for everything it settles, never only the first, and is shown each item with its stages in plain words', () => {
     expect(CORRECTION_PROMPT).toContain('name everything the correction settles');
     expect(CORRECTION_PROMPT).toContain('never only the first');
-    expect(Object.keys(CORRECTION_SCHEMA.input_schema.properties)).toEqual(expect.arrayContaining(['promises', 'linesOff', 'waitsOver', 'items', 'lines']));
-    expect(theCorrectionAsked('That is not right.', RECORD)).toContain('- wi-miti: MITI invitation, in Federal desk, now at Waiting on someone else. Its stages are Logged, In progress, Waiting on someone else, Done.');
+    expect(Object.keys(CORRECTION_SCHEMA.input_schema.properties)).toEqual(expect.arrayContaining(['promises', 'linesOff', 'items', 'lines']));
+    expect(Object.keys(CORRECTION_SCHEMA.input_schema.properties)).not.toContain('waitsOver');
+    /* Changed in retest 22 (D-08-R22-01): an item is named in quotation marks, with its kind and keeper where known, so "Thursday" reads as a name. */
+    expect(theCorrectionAsked('That is not right.', RECORD)).toContain('- wi-miti: "MITI invitation", in Federal desk, now at Waiting on someone else. Its stages are Logged, In progress, Waiting on someone else, Done.');
+  });
+
+  it('a correction changes only what it is about: a plan that rested on what was corrected stays (fix round 30, DB: D-02-R30-05)', () => {
+    /* Wairimu corrected "he never came"; her plan "If he doesn't show by 2 Hamid calls Powerline's on-call man, Achieng already okayed that" was taken off too. */
+    const asked = theCorrectionAsked('He did come, the electrician was here at 1.', RECORD);
+    expect(asked).toContain('A correction changes only what their words are about.');
+    expect(asked).toContain('Every other line stays as it is, even one that rested on what they corrected');
+    expect(asked).not.toContain('with every line of theirs that only rests on what they took back');
+    expect(CORRECTION_PROMPT).toContain('each line of theirs they take back or say is not true (its id, and no other line)');
+    expect((CORRECTION_SCHEMA.input_schema.properties as any).linesOff.description).toContain('Never a line that only rested on what they corrected.');
   });
 });
 
@@ -94,7 +108,8 @@ describe('Zainab, in Ask: everything the correction settles is written', () => {
         update: jest.fn(async (a: any) => { writes.push(['item', a.where.id, a.data.stage, a.data.fields?._stages?.at(-1)?.stage]); return a; }),
       },
       personObjective: { findMany: jest.fn(async () => []), update: jest.fn() },
-      recordEntry: { findMany: jest.fn(async () => [{ id: 'e-late', text: 'The MITI reply is late.', createdAt: new Date('2026-09-04T08:00:00Z'), anchoredDocumentId: null, participant: { groundId: 'g-fed' } }]), update: jest.fn(async (a: any) => { writes.push(['line off', a.where.id]); return a; }), updateMany: jest.fn(async () => ({ count: 0 })) },
+      recordEntry: { findMany: jest.fn(async () => [{ id: 'e-late', text: 'The MITI reply is late.', createdAt: new Date('2026-09-04T08:00:00Z'), anchoredDocumentId: null, participant: { groundId: 'g-fed' } }]), /* Changed in fix round 27 (AD): a line comes off only while it still stands, so the write is an updateMany that says how many it took off. */
+        update: jest.fn(async (a: any) => a), updateMany: jest.fn(async (a: any) => { if (!a.where?.id || !a.data?.disputedAt) return { count: 0 }; writes.push(['line off', a.where.id]); return { count: 1 }; }) },
       groundObjective: { findMany: jest.fn(async () => []) },
       conversationTurn: { findMany: jest.fn(async () => []) },
       checkIn: { findMany: jest.fn(async () => []) },
@@ -123,25 +138,29 @@ describe('Zainab, in Ask: everything the correction settles is written', () => {
     return { ask, writes, asked: () => asked };
   }
 
-  it('both promises are marked done, the wait is over, the false line comes off and the MITI invitation is done, and Zainab reads what changed', async () => {
+  it('both promises are marked done, the false line comes off and the MITI invitation is done, and Zainab reads what changed', async () => {
     const { ask, writes, asked } = anAsk(EVERYTHING);
     const said = await ask("That's not right. I sent the MITI RSVP on 8 September, and the SON documents went to Tunde on the 9th.");
-    expect(said).toBe(EVERYTHING.reply);
-    expect(asked()).toContain('- wi-miti: MITI invitation, in Federal desk, now at Waiting on someone else.');
+    /* Changed 22 December (BB4, D-02-R22-01): she reads the reply written after the writes, from what each wrote (here as the product says it
+       when the model is not reached), never the check's own words, which were written before anything was. */
+    expect(said).toBe('Your promise "Reply to the MITI invitation" in Federal desk is now marked done. Your promise "Send the SON documents to Tunde" in Federal desk is now marked done. Your line "The MITI reply is late." in Federal desk is off the record. "MITI invitation" in Federal desk is now at Done. Some of what you said is about something I cannot find on your record, so I have not changed it.');
+    expect(asked()).toContain('- wi-miti: the office item "MITI invitation", in Federal desk, now at Waiting on someone else.');
     expect(writes).toEqual(expect.arrayContaining([
       ['promise', 'c-miti', 'DONE'],
       ['promise', 'c-son', 'DONE'],
       ['line off', 'e-late'],
-      ['wait', 'w-son', 'CLEARED'],
       ['item', 'wi-miti', 'Done', 'Done'],
     ]));
+    /* Changed 21 December (fix plan 15, U2): the check no longer ends a wait itself. A backed correction is handed to the one wait reading as
+       a witness (closeTheWaitsACorrectionEnds), which ends a wait only where the line shows it done, as every other line does. */
+    expect(writes.filter((w) => w[0] === 'wait')).toEqual([]);
     /* Nothing it was not handed. */
     expect(JSON.stringify(writes)).not.toMatch(/somebody-elses|not-hers/);
   });
 
   it('a correction that does not hold changes nothing anybody reads', async () => {
-    const { ask, writes } = anAsk({ ...EVERYTHING, verdict: 'needs_proof', reply: 'Nothing on your record shows the RSVP yet. Could you add the screenshot of the desk officer’s reply?' });
-    expect(await ask("That's not right. I sent the MITI RSVP on 8 September.")).toBe('Nothing on your record shows the RSVP yet. Could you add the screenshot of the desk officer’s reply?');
+    const { ask, writes } = anAsk({ ...EVERYTHING, verdict: 'needs_proof', found: 'Nothing on your record shows the RSVP yet. Could you add the screenshot of the desk officer’s reply?' });
+    expect(await ask("That's not right. I sent the MITI RSVP on 8 September.")).toBe('Nothing on your record shows it yet, so I have not changed anything. Once you add what shows it, I can put it right.');
     expect(writes).toEqual([]);
   });
 });

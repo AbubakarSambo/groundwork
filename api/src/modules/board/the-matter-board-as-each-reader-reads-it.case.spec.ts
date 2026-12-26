@@ -45,13 +45,13 @@ describe('Wanjiru, the partner, reads every matter the check-in names, with one 
         'There is one fee note on this matter, for KES 180,000. FN-007 was promised for 10 October, and the date passed.',
       ],
     ]);
-    expect(b.feesNote).toBe('Each matter’s fees are read from the fee notes check-in.');
+    expect(b.feesNote).toBe('The fees come from the fee notes check-in.');
   });
 
   it('what she needs to decide, and what changed this week and what it changed, each line marked by how it is known', async () => {
     const b = await matterBoard(LIT_WANJIRU);
     expect(b.decide).toEqual({ heading: 'What you need to decide', rows: [], empty: 'Nothing is waiting for a decision yet.' });
-    expect(b.changed.heading).toBe('What changed this week, and what it changed');
+    expect(b.changed.heading).toBe('What changed this week');
     const brian = b.changed.rows.find((r: any) => r.id === 'e-lit-brian-2');
     expect(brian).toEqual({ id: 'e-lit-brian-2', who: 'Brian', matter: 'Kasarani Foods v. Tumaini Traders', said: '“In Kasarani Foods v. Tumaini Traders, the reply was filed on 20 October.”', mark: 'said', markSays: 'Said in a check-in, with no document yet', itChanged: 'It made fee note FN-005 due on 20 October.' });
     expect(b.changed.rows.find((r: any) => r.id === 'e-lit-david-3').itChanged).toBe('It made the fee note for Kasarani Foods that is not raised yet due on 21 October.');
@@ -79,7 +79,7 @@ describe('an associate reads only the matters they spoke of, their own lines, an
     expect(b.decide).toBeNull();
     expect(b.changed.rows.map((r: any) => [r.who, r.id])).toEqual([['You', 'e-lit-brian-2'], ['You', 'e-lit-brian-1']]);
     for (const theirs of ['Jamii', 'David', 'Aisha', 'mention date', 'hearing date is set', 'FN-007']) expect(words(b)).not.toContain(theirs);
-    expect(b.feesNote).toBe('Each matter’s fees are read from the fee notes check-in, and you read only the fee notes you follow up.');
+    expect(b.feesNote).toBe('The fees come from the fee notes check-in, and you read only the fee notes you follow up.');
   });
 
   it('Aisha: Jamii Clinics, her one fee note, her own deadline and wait; nothing of Kasarani Foods', async () => {

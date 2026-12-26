@@ -65,7 +65,7 @@ describe('Grace, an admin, sets up spending approvals by talking', () => {
   it('on her yes, it is written through the Suites service, and she reads back exactly what she agreed to', async () => {
     const o = anOrganisationToSetUp();
     await o.talk('u-grace', GRACES_ANSWERS);
-    expect(await o.says('u-grace', 'yes')).toBe(`I have set it up, and spending requests are switched on. ${THE_RULES_SAID} You can change any of it by telling me, or on the Suites page.`);
+    expect(await o.says('u-grace', 'yes')).toBe(`I have set it up, and spending requests are switched on.\n\n${THE_RULES.join('\n')}\n\nYou can change any of it by telling me, or on the Suites page.`);
     const grace = o.as('u-grace');
     const page: any = await o.suites.forReader(grace);
     /* Who approves is written once, as the steps by amount (Hafsah's plan of 2 November, step 0): for any amount the manager and then
@@ -128,7 +128,8 @@ describe('Grace, an admin, sets up spending approvals by talking', () => {
     const o = anOrganisationToSetUp();
     await o.talk('u-grace', GRACES_ANSWERS);
     const limit = await o.says('u-grace', 'make the limit 50,000');
-    expect(limit).toBe(`I have changed that. ${SAID_BACK.replace(/20,000/g, '50,000')}`);
+    /* Changed 15 December 2026 (round 4, group F, D-091): "I have changed that." now says the lines that changed, read from the say-back kept for the yes, before the whole of it. */
+    expect(limit).toBe(`I have changed that. A request to spend of up to KES 50,000 goes to the person’s manager first. A request to spend of more than KES 50,000 goes to the head of the person’s team first.\n\n${SAID_BACK.replace(/20,000/g, '50,000')}`);
     const above = await o.says('u-grace', 'anything above that is approved by finance');
     expect(above).toContain('A request to spend of more than KES 50,000 goes to Omar, who looks after finance.');
     expect(above).not.toContain('heads');

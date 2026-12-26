@@ -36,15 +36,15 @@ function openStart() {
 describe('the set-up chat: the writing indicator', () => {
   beforeEach(() => { localStorage.clear(); onboardStream.mockClear() })
 
-  it('shows "Groundwork is writing…" from the moment the first message is sent until the reply is drawn', async () => {
+  it('shows "Your assistant is writing…" from the moment the first message is sent until the reply is drawn', async () => {
     openStart()
     const field = await screen.findByLabelText('What do you need updates on, or want to track?')
     fireEvent.change(field, { target: { value: 'A new hire starting Monday' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(await screen.findByText('Groundwork is writing…')).toBeTruthy()
+    expect(await screen.findByText('Your assistant is writing…')).toBeTruthy()
     resolveStream('Who is starting, and what should they be doing by the end of week one?')
     expect(await screen.findByText('Who is starting, and what should they be doing by the end of week one?')).toBeTruthy()
-    expect(screen.queryByText('Groundwork is writing…')).toBeNull()
+    expect(screen.queryByText('Your assistant is writing…')).toBeNull()
   })
 })

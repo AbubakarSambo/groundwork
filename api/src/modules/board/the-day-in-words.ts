@@ -1,12 +1,9 @@
 import { theDayZone } from '../../common/the-organisations-own-day';
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+import { aDayInItsZone } from './a-day-said-in-full';
 
-/** "30 September", in the organisation's own day (common/the-organisations-own-day), with the year only where it is not the year of `now`. */
-export function theDayInWords(d: Date, now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: theDayZone(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(d).split('-').map(Number);
-  const [y, m, day] = parts;
-  const thisYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: theDayZone(), year: 'numeric' }).format(now));
-  return `${day} ${MONTHS[m - 1]}${y === thisYear ? '' : ` ${y}`}`;
+/** "30 September", in the organisation's own day (common/the-organisations-own-day), with the year only where it is not the year of `now`. The one writer is aDayInItsZone. */
+export function theDayInWords(d: Date, now?: Date): string {
+  return aDayInItsZone(d, theDayZone(), false, now);
 }
 
 /** The day a date-only column holds, "2026-10-30", read as that day wherever the reader is. */

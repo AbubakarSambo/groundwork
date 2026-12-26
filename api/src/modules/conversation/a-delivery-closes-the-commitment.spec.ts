@@ -83,7 +83,9 @@ describe("Imani's delivery on Friday closes her promise of Monday, in the same s
   it('the read itself is given every open promise, and told a delivery is what happened to one', () => {
     const src = readFileSync(join(__dirname, 'assess-the-conversation.ts'), 'utf8');
     const query = src.slice(src.indexOf('const openPromises = '), src.indexOf('const openPromises = ') + 400);
-    expect(query).toContain("status: 'UNKNOWN' }");
+    /* Every open promise of theirs, in any of their check-ins (fix plan 14, T2), read through the one owner, which asks only for open ones. */
+    expect(query).toContain('theirOpenPromisesAcrossTheOrganisation');
+    expect(readFileSync(join(__dirname, '../board/where-each-thing-stands-now.ts'), 'utf8')).toContain("status: 'UNKNOWN' as const, participant: { userId: them.userId }");
     expect(query).not.toContain('createdAt: { lt');
     const material = theMaterialAsText({
       who: 'Imani', isTheLead: false, checkIn: 'The new stock system, four depots', givenRole: null, priorities: [],
@@ -158,13 +160,21 @@ describe('what Baraka, who runs the check-in, reads after the delivery', () => {
 
   it('the report says a document on record shows it was done, never that it is open', () => {
     const said = aCommitmentSaid({ who: 'Imani', what: 'send the Kisumu count to Baraka', when: 'by Friday', statedInSession: 4, restatedIn: [], status: 'DONE', settledBy: 'PROVEN', theySaidIt: true, saidWordForWord: false }, 4);
-    expect(said).toBe('In check-in 4, Imani committed to send the Kisumu count to Baraka. The time Imani gave for it was by Friday. A document on record shows it was done.');
+    expect(said).toBe('In check-in 4, Imani committed to send the Kisumu count to Baraka. Imani said it would be done by Friday. A document on record shows it was done.');
     expect(said).not.toMatch(/open|nobody has said/i);
   });
 
-  it('before the file was read, on her word alone, the report says she said later that it was done', () => {
+  it('before the file was read, on her words, the report quotes what settled it', () => {
+    const said = aCommitmentSaid({ who: 'Imani', what: 'send the Kisumu count to Baraka', when: 'by Friday', statedInSession: 4, restatedIn: [], status: 'DONE', settledBy: 'SAID', settledWords: 'Kisumu count sent, 486 of 486', theySaidIt: true, saidWordForWord: false }, 4);
+    /* CHANGED (fix round 28, BA): the one sentence says it was done, then whose words; the words' day is the settling line's. */
+    expect(said).toContain('It was done, as Imani said, "Kisumu count sent, 486 of 486."');
+  });
+
+  /* Retest 26, D-02-R26-01: settled with no words of hers on record, she is not named as having said it. */
+  it('settled with no words on record, the report names nobody as having said it', () => {
     const said = aCommitmentSaid({ who: 'Imani', what: 'send the Kisumu count to Baraka', when: 'by Friday', statedInSession: 4, restatedIn: [], status: 'DONE', settledBy: 'SAID', theySaidIt: true, saidWordForWord: false }, 4);
-    expect(said).toContain('Imani said later that it was done.');
+    expect(said).toContain('It is marked done, and the record does not say who marked it.');
+    expect(said).not.toContain('Imani said later');
   });
 });
 

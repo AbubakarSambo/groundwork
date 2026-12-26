@@ -10,7 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useTheDesignPass } from '@/lib/the-design-pass'
 import { FlatWithThePass } from '@/components/gw/ui/FlatWithThePass'
 import {
-  Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, Held
+  Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, Held, Placed
 } from '@/components/gw/ui'
 import { whatTellsItApart } from '@/lib/tell-apart-the-same-name'
 import { WhereYouStandFromSuggestions } from '@/components/gw/Suggestions'
@@ -69,11 +69,10 @@ import { YourRequests } from './YourRequests'
 /** "What's yours..." varies with how many check-ins this reader has, and whether they run one
  *  (you-board-daniel.txt/kwame.txt vs you-board-miriam.txt/wairimu.txt). One check-in or none reads
  *  as the shorter, plainer sentence; more than one names the scope, as the prototype does. */
-export function theYouSubtitle(checkIns: YourCheckIn[]): string {
-  /* What the page holds, and no privacy note (the standards forbid them on screens; Halden rerun, N13). Only you may read it: that is the backend's rule. */
-  if (checkIns.length <= 1) return 'What’s yours, across your check-ins.'
-  const scope = checkIns.some(c => c.youRunIt) ? `all ${checkIns.length} check-ins` : 'every check-in you’re in'
-  return `What’s yours across ${scope}: what you said you’d do, your own reports, and what keeps coming up about your part.`
+export function theYouSubtitle(_checkIns?: YourCheckIn[]): string {
+  /* One short line, the same for everybody: what the page holds, and no privacy note (the standards forbid them on screens; Halden
+     rerun, N13). The long sentence that counted check-ins was cut in the screenshot audit of 17 December (group C). */
+  return 'Your goals, what you said you would do, your check-ins and your own reports.'
 }
 
 /* The reads your leave and your requests make for themselves, in the middle of the page (cause F). */
@@ -101,12 +100,12 @@ export function YouPage() {
   const designPass = useTheDesignPass()
   if (designPass && !isError) {
     return (
-      <Page title="You" lede={data ? theYouSubtitle(data.checkIns ?? []) : 'What’s yours, across your check-ins.'}>
+      <Page title="You" lede={theYouSubtitle()}>
         <Held waiting={waiting} alsoFor={YOUR_REQUESTS} what="Getting your page" count={5}>
           {data && (
             <TheYouBoard
               b={data}
-              yourData={<YourData />}
+              yourData={<Placed as="Your data"><YourData /></Placed>}
               more={(
                 <>
                   <YourLeave />
@@ -125,7 +124,7 @@ export function YouPage() {
     <Page>
       {/* The design pass: the page's cards become hairline sections (dp-flat, the-design-pass.css). Nothing on it changes. */}
       <FlatWithThePass>
-      <PageTitle title="You" subtitle={data ? theYouSubtitle(data.checkIns ?? []) : 'What’s yours, across your check-ins.'} />
+      <PageTitle title="You" subtitle={theYouSubtitle()} />
       <Held waiting={waiting} alsoFor={YOUR_REQUESTS} what="Getting your page" count={5}>
 
       {isError && (

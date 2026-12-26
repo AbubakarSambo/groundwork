@@ -1,4 +1,5 @@
 import { YourPeopleAndSetup } from './YourPeopleAndSetup'
+import { theCheckInPagesTabs } from '@/pages/grounds/ground-tabs'
 import { howItEnded, hasStalled } from '@/lib/a-ground-that-has-ended'
 import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { OutOfTime } from './OutOfTime'
@@ -13,7 +14,7 @@ import { useAuthStore } from '@/stores/auth'
 import { reportsApi } from '@/api/reports'
 import { CheckInHeader } from '@/components/gw/ui/CheckInHeader'
 import { Page } from '@/components/gw/ui/Page'
-import { Note, Empty, Button, Stack, Callout, Skeleton } from '@/components/gw/ui'
+import { Empty, Button, Stack, Callout, Skeleton } from '@/components/gw/ui'
 import { cadenceLabel } from '@/lib/cadence'
 import { peopleLabels, atTheStart } from '@/lib/utils'
 import { whoRunsThis } from '@/lib/what-the-end-of-a-check-in-can-say'
@@ -28,9 +29,8 @@ import { SharedReportForAParty } from '@/components/gw/SharedReportForAParty'
 import { ContextPage } from '@/components/gw/ContextPage'
 import { ReferencesAndResourcesPage } from './ReferencesAndResources'
 import { MyWorkPage } from './MyWorkPage'
-import { REFERENCES_AND_RESOURCES } from '@/lib/the-references-tab'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
-import { GETTING_YOUR_FIRST_QUESTION_READY } from '@/lib/opening-is-slow'
+import { GettingYourFirstQuestion } from '@/components/gw/ui/GettingYourFirstQuestion'
 
 
 
@@ -75,9 +75,10 @@ export function GroundParticipantPage() {
    * URL is kept in step so a tab can be linked to and come back to.
    */
   const [searchParams, setSearchParams] = useSearchParams()
-  const [tab, setTab] = useState<Tab>(() => FROM_TAB_KEY[searchParams.get('tab') ?? ''] ?? 'checkin')
+  /* The tab is the address's, never a copy of it: the closing line's "My work" link changed the address and left the Check-in tab on
+     screen while a copy kept the old tab (D-304A). */
+  const tab: Tab = FROM_TAB_KEY[searchParams.get('tab') ?? ''] ?? 'checkin'
   const goTab = (t: Tab) => {
-    setTab(t)
     const key = TO_TAB_KEY[t]
     const next = new URLSearchParams(searchParams)
     if (key) next.set('tab', key); else next.delete('tab')
@@ -223,10 +224,8 @@ export function GroundParticipantPage() {
      * now" instead of being carried back into the conversation they had left. A session that is
      * IN_PROGRESS is open by definition; only a session that has not started is gated by its date.
      */
-    if (next.status === 'IN_PROGRESS') return next
-    const from = next.availableFrom ?? null
-    if (from && new Date(from).getTime() > Date.now()) return null
-    return next
+    /* Whether it opens later is the server's, by its own clock (20-day run, D-066). */
+    return next.opensLater ? null : next
   })()
   useEffect(() => {
     if (autoOpenFired.current) return
@@ -452,7 +451,8 @@ export function GroundParticipantPage() {
      OPEN, WHATEVER ITS `availableFrom` SAYS. Without this, "No check-in open right now" and a
      later "opens on such-and-such date" were both shown for a session the person had already
      started answering. */
-  const opensLater = !!openAvailableFrom && new Date(openAvailableFrom).getTime() > Date.now() && !sessionOpening && (openCheckIn as any)?.status !== 'IN_PROGRESS'
+  /* The server's, by its own clock (20-day run, D-066). */
+  const opensLater = !!(openCheckIn as any)?.opensLater && !sessionOpening
   const dueNow = !!openCheckIn && !opensLater
   /*
    * A CHECK-IN THAT IS DUE IS THE CARD ALONE (audit of the check-in pages, 15 November 2026, row 2; check-in-start.txt). Someone
@@ -514,7 +514,7 @@ export function GroundParticipantPage() {
    */
   const g: any = ground
   const subtitleLine = [
-    g.cadence ? (theRhythmInFull(g, { untilEnded: !!g.runsUntilEnded }) ?? `${cadenceLabel(g.cadence, g.cadenceDays)}.`) : null,
+    g.cadence ? (theRhythmInFull(g, { untilEnded: g.untilItIsEnded }) ?? `${cadenceLabel(g.cadence, g.cadenceDays)}.`) : null,
     g.guestIn ? `A guest check-in at ${g.guestIn}.` : null,
     howItEnded(g)
       ? (hasStalled(g.status) ? 'This check-in ran past the time it was given, so nobody can add to it for now.' : howItEnded(g))
@@ -530,7 +530,7 @@ export function GroundParticipantPage() {
   ].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className="gwui-page-shell">
+    <div className={tab === 'checkin' ? 'gwui-page-shell nl nl-check-in' : 'gwui-page-shell'}>
 
       {/*
         U.10 PICTURE-CHECK ROUND 7, ITEM 2 (CHECK-IN REBUILD): THE SAME HEADER PLACEMENT AS THE
@@ -652,14 +652,8 @@ export function GroundParticipantPage() {
             </div>
           )}
           active={outerTabOf(tab)}
-          tabs={[
-            /* No Board tab for a check-in the server says has no board (Hafsah, 15 November 2026): nobody is sent to a page that only points elsewhere. */
-            ...((ground as any).boardRenders === false ? [] : [{ key: 'board', label: 'Board', to: `/grounds/${id}/board` }]),
-            { key: 'checkin', label: 'Check-in' },
-            { key: 'context', label: REFERENCES_AND_RESOURCES },
-            { key: 'mywork', label: 'My work' },
-            { key: 'people', label: 'People and setup' },
-          ]}
+          /* From the one owner of which tabs a person has, the same list the board and the report pages draw (ground-tabs.ts). */
+          tabs={theCheckInPagesTabs(id!, ground, user?.id)}
           onSelectTab={(k) => {
             if (k === 'checkin') goTab('checkin')
             else if (k === 'context') goTab('docs')
@@ -734,20 +728,16 @@ export function GroundParticipantPage() {
         }
         if (dueNow) {
           return (
-            <div className="gwui-ci-tab-body">
+            <div className={`gwui-ci-tab-body nl-wait${sessionOpenFailed ? ' nl-failed' : ''}`}>
               <p className="gwui-fine">
                 <Link to={boardPath} className="gwui-plain-link">← {ground.label}</Link>
               </p>
-              {sessionOpenFailed ? (
-                <Note>
-                  {sessionOpenError}{' '}
-                  <Button kind="quiet" size="small" onClick={() => { retrySessionOpen(); attemptCheckinTabOpen(myOpenForAutoOpen!) }}>
-                    Try again
-                  </Button>
-                </Note>
-              ) : (
-                <Note>{GETTING_YOUR_FIRST_QUESTION_READY}</Note>
-              )}
+              <GettingYourFirstQuestion
+                title={ground.label}
+                failed={sessionOpenFailed}
+                error={sessionOpenError}
+                onRetry={() => { retrySessionOpen(); attemptCheckinTabOpen(myOpenForAutoOpen!) }}
+              />
             </div>
           )
         }
@@ -824,7 +814,7 @@ export function GroundParticipantPage() {
             leadFirstName={(ground as any)?.leadFirstName}
             otherParties={(ground.participants ?? [])
               .filter((p: any) => p.userId !== user?.id)
-              .map((p: any) => ({ id: p.id, name: atTheStart(participantLabel(p)), email: p.email }))}
+              .map((p: any) => ({ id: p.id, name: atTheStart(participantLabel(p)), email: p.email, answers: p.partyType !== 'INITIATOR' && !p.managingOnly }))}
             postReportGuide={(report as any)?.postReportGuide}
             aTeamReportComes={!!(ground as any)?.aTeamReportComes}
             /* A party's "the team's, Read" opens the fuller shared-report reading experience below,

@@ -49,3 +49,36 @@ describe("Baraka's morning, too long for one WhatsApp message", () => {
     expect(oneLine('a very long label '.repeat(10), 30)).toMatch(/…$/);
   });
 });
+
+/**
+ * A PARAGRAPH GOES OR STAYS WITH ITS HEADING (the 21 December demo run, F2). Fatima's close message for a check-in, outside the 24 hours,
+ * ended "Here is what is at risk, the most urgent first. Not you? Reply STOP.": the heading fitted, the risk it heads did not, and the
+ * board's link was lost. Read as Fatima reads it: every paragraph she gets is whole, a heading never stands alone, and the link is there.
+ */
+describe('a check-in closed, too long for one WhatsApp message', () => {
+  const FOUND = `Here is what the report found. ${'Ngozi said she follows the bills for the office, with no document on record to back that statement. '.repeat(6).trim()}`;
+  const RISK_1 = 'Here is what is at risk, the most urgent first. The sugar bill needs the office to confirm who will attend and send any written memo by Friday 8 January. Nothing has been filed yet to show who will attend. The latest useful day to act is Friday 8 January. Fatima is the one to act on it.';
+  const RISK_2 = 'The customs bill needs written comments by Tuesday 19 January. Nothing has been filed yet. Fatima is the one to act on it.';
+  const BOARD = "You can read all of it on the check-in's board at http://localhost:5380/grounds/cf283746";
+  const text = ['Everyone has checked in for check-in 2 of National Assembly.', '1 person took part.', FOUND, RISK_1, RISK_2, BOARD].join('\n');
+  const sent = fill(TEMPLATES['first-contact'].body, ['Halden', text]);
+
+  it('fits the limit', () => {
+    expect(text.length).toBeGreaterThan(A_TEMPLATE_BODY_LIMIT);
+    expect(sent.length).toBeLessThanOrEqual(A_TEMPLATE_BODY_LIMIT);
+  });
+
+  it('never ends on a heading with nothing after it', () => {
+    expect(sent).not.toMatch(/most urgent first\.\s*Not you\?/);
+    expect(sent.includes('the most urgent first.')).toBe(sent.includes('The sugar bill needs the office'));
+  });
+
+  it('keeps each paragraph it says whole, in order, and the link to the rest', () => {
+    for (const p of [FOUND, RISK_2, BOARD]) expect(sent).toContain(p);
+    expect(sent.indexOf(FOUND)).toBeLessThan(sent.indexOf(BOARD));
+  });
+
+  it('words in one paragraph still keep the whole sentences that fit', () => {
+    expect(oneLine('One. Two. Three.', 10)).toBe('One. Two.');
+  });
+});

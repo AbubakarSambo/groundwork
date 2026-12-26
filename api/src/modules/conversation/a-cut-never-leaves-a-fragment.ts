@@ -16,7 +16,7 @@
  *   than a turn that stops mid-sentence.
  *   A cut for something untrue (a promise or a number nobody gave) cannot be undone, because the
  *   text before it is the invention. On the closing turn the plain close is sent; otherwise the
- *   cut stands, as it always has.
+ *   turn is asked for once more (R9-24); it used to send what was left.
  * And on the closing turn, if even the text before the cut is a fragment, the plain close is sent.
  */
 
@@ -43,9 +43,22 @@ export function isAFragment(text: string): boolean {
   return words < 5 && !t.includes('?');
 }
 
-/** True where a guard's cut turned a reply into a fragment. Each cut is used only when this is false. */
+/* What is left points back at something: "move that forward since then", "is it back?". */
+const POINTS_BACK = /\b(?:that|it|those|them|since then)\b/i;
+const firstSentenceOf = (text: string) => ((text ?? '').trim().split(/(?<=[.!?])\s+/)[0] ?? '').trim();
+
+/**
+ * True where a guard's cut turned a reply into a fragment. Each cut is used only when this is false.
+ *
+ * A QUESTION WHOSE SUBJECT WAS CUT AWAY IS A FRAGMENT TOO (R9-24, run 9). The date check cut "On 22 January the courier invoice was still with
+ * another person." and Zawadi read "What have you done to move that forward since then?". Where the cut took what came before the first
+ * sentence left, and that sentence points back at something, what it pointed at is gone.
+ */
 export function aCutThatLeavesAFragment(before: string, after: string): boolean {
-  return (after ?? '') !== (before ?? '') && isAFragment(after);
+  if ((after ?? '') === (before ?? '')) return false;
+  if (isAFragment(after)) return true;
+  const first = firstSentenceOf(after);
+  return first !== firstSentenceOf(before) && POINTS_BACK.test(first);
 }
 
 /**
@@ -56,5 +69,7 @@ export function afterTheCut(before: string, after: string, opts: { closing: bool
   if (!aCutThatLeavesAFragment(before, after)) return after;
   if (opts.mayRestore && !isAFragment(before)) return before;
   if (opts.closing) return A_CLOSE_THAT_CLAIMS_NOTHING;
-  return opts.mayRestore ? before : (after.trim() ? after : before);
+  /* An untrue cut that leaves a fragment sends nothing: the turn is asked for once more, with the reason, where it is decided
+     (conversation.service.ts, "A TURN THAT NEITHER ASKS NOR CLOSES IS NEVER SENT"). It used to send the fragment, or put the untrue text back. */
+  return opts.mayRestore ? before : '';
 }

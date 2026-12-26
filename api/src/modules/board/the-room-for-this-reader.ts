@@ -37,13 +37,15 @@ export function theRoomForThisReader<T extends TheRoomServed | null | undefined>
   if (!stored) return stored;
   const { participants: people, me } = c;
   const leadRow = people.find((p) => !!c.initiatorId && p.userId === c.initiatorId) ?? null;
-  const roomLabels = labelsForParties((c.everyone ?? people) as any);
+  /* Letters and names over everybody ever on it, as the report was written (everybodyTheLettersBelongTo). */
+  const everybody = (c.everyone ?? people) as any[];
+  const roomLabels = labelsForParties(everybody as any);
   /* Stored with labels (decision 110, P9): the names go in here, at the read, and every wall below works on them as it always did. */
   const room = theRoomWithNames(stored, new Map(people.flatMap((p) => { const n = fullNameOf(p); return p.id && n ? [[theRoomsLabelFor(p.id), n] as [string, string]] : []; }))) as T;
   const readerLabel = me?.id ? roomLabels.get(me.id) ?? null : null;
   const visibleNames = namesVisibleTo(
     readsWithNamesOf({ viewerIsLead: c.viewerRunsIt, viewerParticipantId: me?.id ?? null, parties: people as any[] }),
-    people as any[],
+    everybody,
   );
   /*
    * WHERE PEOPLE DO NOT SEE EACH OTHER, ONE PERSON'S CIRCUMSTANCES NEVER REACH ANOTHER (decision 75, item 14), as the

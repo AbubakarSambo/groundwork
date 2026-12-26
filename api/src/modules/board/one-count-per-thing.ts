@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * ONE THING, ONE COUNT (review of 1 October 2026).
  *
@@ -38,7 +39,7 @@ function whatIsCounted(name: string): Set<string> {
       .toLowerCase()
       .replace(/[“”"'.,!?:;()]/g, ' ')
       .split(/\s+/)
-      .filter((w) => w && !CARRIES_THE_SENTENCE.has(w) && !/^[n₦$£€]?\d[\d,.]*(?:m|k|bn|million|thousand)?$/.test(w)),
+      .filter((w) => w && !CARRIES_THE_SENTENCE.has(w) && !new RegExp(String.raw`^[n₦$£€]?${A_NUMBER}(?:\.\d+)?(?:m|k|bn|million|thousand)?$`).test(w)),
   );
 }
 

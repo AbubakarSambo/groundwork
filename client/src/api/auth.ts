@@ -56,7 +56,11 @@ export interface WhereCanIJoin {
 
 /** What the person waiting to be let in reads about their own request (U.3). */
 export type MyWaiting =
-  | { waiting: false }
+  | {
+      waiting: false
+      /** Why their check-ins are not listed yet, when an admin is still to let them in after a check-in added them (D-12-R16-07). */
+      listedOnceLetIn?: string
+    }
   | {
       waiting: true
       organisationName: string

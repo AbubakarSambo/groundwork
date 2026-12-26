@@ -57,7 +57,7 @@ export function TheAnchorBoardSections({ sections, onContinue }: {
       {theFourLenses && theFourLenses.lenses.length > 0 && (
         <div className="gwui-stack-18">
           <div>
-            <div className="t-h2" style={{ fontSize: 22, fontWeight: 700 }}>{theFourLenses.heading}</div>
+            <div className="t-h2" style={{ fontSize: 22, fontWeight: 600 }}>{theFourLenses.heading}</div>
             <p className="gwui-panel-text" style={{ margin: '2px 0 0', color: 'var(--gw-sub)' }}>{theFourLenses.question}</p>
           </div>
           <Panel>
@@ -149,7 +149,7 @@ export function TheAnchorBoardSections({ sections, onContinue }: {
       {theEndOfTheMonth && (
         <div className="gwui-stack-18">
           <div>
-            <div className="t-h2" style={{ fontSize: 22, fontWeight: 700 }}>{theEndOfTheMonth.heading}</div>
+            <div className="t-h2" style={{ fontSize: 22, fontWeight: 600 }}>{theEndOfTheMonth.heading}</div>
             <p className="gwui-panel-text" style={{ margin: '6px 0 0', fontStyle: 'italic' }}>&ldquo;{theEndOfTheMonth.yourOwnWords}&rdquo;</p>
           </div>
 
@@ -178,7 +178,7 @@ export function TheAnchorBoardSections({ sections, onContinue }: {
               <p className="gwui-panel-text">{theEndOfTheMonth.revealSaid.intro}</p>
               {theEndOfTheMonth.revealSaid.lines.map((line, i) => <Note key={i} tone="muted">{line}</Note>)}
             </Stack>
-            <p className="gwui-panel-text" style={{ marginTop: 12, fontWeight: 700 }}>{theEndOfTheMonth.revealSaid.closing}</p>
+            <p className="gwui-panel-text" style={{ marginTop: 12, fontWeight: 600 }}>{theEndOfTheMonth.revealSaid.closing}</p>
           </Panel>
 
           {theEndOfTheMonth.continueOptions.length > 0 && onContinue && (

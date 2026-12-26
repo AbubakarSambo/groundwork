@@ -1,4 +1,5 @@
 import * as RUN from '../board/__fixtures__/drop-access-short-run.json';
+import { aLineAsWrittenToday } from '../board/the-persons-record-bed';
 
 /**
  * DROP ACCESS, THE SHORT RUN (12 to 14 October, gw_sweep_drop3), AS A DATABASE THE REPORTS CAN READ (Hafsah's quality pass of
@@ -18,13 +19,15 @@ export const pidOf = (first: string): string => R.participants.find((p: any) => 
 export const uidOf = (first: string): string => R.participants.find((p: any) => p.user.firstName === first).userId;
 
 /** A row matches a `where` on the keys it holds: a value, `{ in: [...] }`, `{ not: x }`, `{ gte, lte }`. Keys the row does not hold are not read. */
-function matches(row: any, where: any): boolean {
+/* Inside NOT, as Prisma reads it: a list is none of them, a field the row does not hold is null, and every condition on a field holds. */
+function matches(row: any, where: any, strict = false): boolean {
   if (!where) return true;
   return Object.entries(where).every(([k, w]: [string, any]) => {
-    if (k === 'AND') return (w as any[]).every((x) => matches(row, x));
-    if (k === 'OR') return (w as any[]).some((x) => matches(row, x));
-    if (k === 'NOT') return !matches(row, w);
-    if (!(k in row)) return true;
+    if (k === 'AND') return (w as any[]).every((x) => matches(row, x, strict));
+    if (k === 'OR') return (w as any[]).some((x) => matches(row, x, strict));
+    if (k === 'NOT') return !(Array.isArray(w) ? w : [w]).some((x) => matches(row, x, true));
+    if (!(k in row) && !strict) return true;
+    if (strict && w && typeof w === 'object' && !(w instanceof Date) && Object.keys(w).length > 1) return Object.entries(w).every(([op, x]) => matches(row, { [k]: { [op]: x } }, true));
     const v = row[k];
     if (w === null) return v === null || v === undefined;
     if (w instanceof Date) return v instanceof Date && v.getTime() === w.getTime();
@@ -32,6 +35,8 @@ function matches(row: any, where: any): boolean {
     if ('in' in w) return (w.in as any[]).includes(v);
     if ('notIn' in w) return !(w.notIn as any[]).includes(v);
     if ('not' in w) return w.not === null ? v !== null && v !== undefined : v !== w.not;
+    /* As Prisma reads it, and as the other beds do: a line that stands proved is not one that "cannot be true". */
+    if ('equals' in w) return v === w.equals;
     if ('gte' in w || 'lte' in w || 'gt' in w || 'lt' in w) {
       const n = v instanceof Date ? v.getTime() : v;
       const x = (y: any) => (y instanceof Date ? y.getTime() : y);
@@ -49,12 +54,12 @@ const table = (rows: any[]) => ({
 
 export const SHORT_PARTICIPANTS = R.participants.map((p: any, i: number) => ({ ...p, groundId: G, managingOnly: false, nameGiven: null, createdAt: new Date(Date.UTC(2026, 9, 12, 7, i)), email: null, organisationGiven: null, roleAsDescribed: null, user: { ...p.user, email: null } }));
 const CHECK_INS = R.checkIns.map((c: any) => ({ ...c, groundId: G, isSetup: !!c.isSetup, completedAt: at(c.completedAt), availableFrom: at(c.availableFrom), createdAt: at(c.createdAt) }));
-const LINES = R.lines.map((l: any) => ({ ...l, createdAt: at(l.createdAt), confirmedAt: at(l.confirmedAt), disputedAt: null }));
+const LINES = R.lines.map((l: any) => ({ ...aLineAsWrittenToday(l), createdAt: at(l.createdAt), confirmedAt: at(l.confirmedAt), disputedAt: null }));
 const ITEMS = R.items.map((i: any) => ({ ...i, groundId: G, createdAt: at(i.createdAt), updatedAt: at(i.updatedAt), dueAt: at(i.dueAt) }));
 const WAITS = R.dependencies.map((d: any) => ({ ...d, createdAt: at(d.createdAt), updatedAt: at(d.updatedAt), clearedAt: at(d.clearedAt), escalatedAt: at(d.escalatedAt), dueOn: at(d.dueOn) }));
 /* With the people each wait is from and on, as a read that joins them gets them. */
 const withPeople = (w: any) => {
-  const p = (id: string | null) => (id ? (() => { const x = R.participants.find((y: any) => y.id === id); return x ? { ...x, managingOnly: false, leftAt: null, nameGiven: null, user: { ...x.user, awaitingOrgApproval: false } } : null; })() : null);
+  const p = (id: string | null) => (id ? (() => { const x = R.participants.find((y: any) => y.id === id); return x ? { ...x, managingOnly: false, leftAt: null, nameGiven: null, user: { ...x.user } } : null; })() : null);
   return { ...w, fromParticipant: p(w.fromParticipantId), onParticipant: p(w.onParticipantId) };
 };
 const DOCS = R.documents.map(dated);
@@ -72,7 +77,13 @@ export function theShortRunsDatabase(opts: { switchOn?: boolean } = {}) {
   let week: any = null;
   return {
     organization: { findUnique: jest.fn(async ({ select }: any = {}) => (select?.release1SalesBoardOn ? { release1SalesBoardOn: switchOn } : { timeZone: 'Africa/Nairobi', release1SalesBoardOn: switchOn })) },
-    ground: { findUnique: jest.fn(async () => structuredClone(ground)), findFirst: jest.fn(async () => structuredClone(ground)) },
+    /* With its check-ins, each with its first turn of theirs, where they are asked for, as the database gives them (the round's one count reads them so). */
+    ground: {
+      findUnique: jest.fn(async (args: any = {}) => structuredClone(args?.select?.checkIns
+        ? { ...ground, checkIns: CHECK_INS.map((c: any) => ({ ...c, turns: TURNS.filter((t: any) => t.checkInId === c.id && t.role === 'PERSON').slice(0, 1).map((t: any) => ({ id: t.id, createdAt: t.createdAt })) })) }
+        : ground)),
+      findFirst: jest.fn(async () => structuredClone(ground)),
+    },
     groundParticipant: table(SHORT_PARTICIPANTS),
     checkIn: table(CHECK_INS),
     workItem: table(ITEMS),

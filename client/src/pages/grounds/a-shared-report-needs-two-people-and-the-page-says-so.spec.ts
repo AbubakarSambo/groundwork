@@ -42,7 +42,8 @@ describe('a check-in with one person on it', () => {
      * left anywhere in this tab.
      */
     /* The list of people is People and setup's now (page audit, 24 November 2026, row 8), so the link opens it. */
-    expect(report).toMatch(/className="gwui-plain-link" onClick=\{\(\) => setTab\('settings'\)\}/)
+    /* The tab is read from the address now, so the link goes through goTab, which sets it there (D-304A). */
+    expect(report).toMatch(/className="gwui-plain-link" onClick=\{\(\) => goTab\('settings'\)\}/)
     expect(report).not.toMatch(/<TextAction/)
   })
 

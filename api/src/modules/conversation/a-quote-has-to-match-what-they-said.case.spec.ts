@@ -84,7 +84,8 @@ describe('the reply goes through it too', () => {
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
   it('on the turn path', () => {
-    expect(src).toContain('const honestlyQuoted = withoutQuotesTheyDidNotSay(reply, personWords)');
+    /* Changed for R9-19: the list is what is already said (her words and the record's), not only this session's turns. */
+    expect(src).toContain('const honestlyQuoted = withoutQuotesTheyDidNotSay(reply, quotable)');
     expect(src).toContain('a quotation nobody said lost its marks');
   });
 

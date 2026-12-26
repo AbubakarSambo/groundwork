@@ -1,3 +1,4 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { wasAQuietClose } from '../grounds/an-answer-includes-a-refusal';
 
 /**
@@ -173,7 +174,7 @@ export async function readTheRows(prisma: any): Promise<TheRows> {
     prisma.groundParticipant.findMany({ select: { id: true, groundId: true, userId: true, email: true } }),
     prisma.person.findMany({ select: { id: true, organizationId: true, email: true, linkedUserId: true, createdAt: true } }),
     prisma.checkIn.findMany({ select: { id: true, groundId: true, participantId: true, sessionNumber: true, status: true, closedReason: true,
-      isSetup: true, startedAt: true, completedAt: true, createdAt: true, _count: { select: { turns: { where: { role: 'PERSON' } } } } } }),
+      ...THE_FIELDS_A_SESSION_IS_TOLD_BY, startedAt: true, completedAt: true, createdAt: true, _count: { select: { turns: { where: { role: 'PERSON' } } } } } }),
     prisma.billingEvent.findMany({ where: { status: 'PAID' }, select: { organizationId: true, amountCents: true, currency: true } }),
   ]);
   return {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { SlowStep, CLOSING_STEPS } from './SlowStep'
+import { SlowStep, CLOSING_STEPS, SETTING_UP_STEPS } from './SlowStep'
 
 /**
  * THE WAIT HAS TO SAY WHAT IT IS DOING. W8-16.
@@ -55,7 +55,13 @@ describe('both places that close a session use it', () => {
     expect(read('../../pages/chat/ChatPage.tsx')).toContain('<SlowStep steps={CLOSING_STEPS} />')
   })
 
-  it('and the entry flow, which is where it started', () => {
-    expect(read('../../pages/enter/EntryChatPage.tsx')).toContain('<SlowStep steps={CLOSING_STEPS} />')
+  /* Updated 14 December 2026 (20-day run, D-012): the entry flow is setting up a check-in, not closing one, so it says that. */
+  it('and the entry flow, in the words of setting up a check-in', () => {
+    const page = read('../../pages/enter/EntryChatPage.tsx')
+    expect(page).toContain('<SlowStep steps={SETTING_UP_STEPS} />')
+    expect(page).not.toContain('CLOSING_STEPS')
+    expect(SETTING_UP_STEPS).toEqual(['Reading what you said', 'Setting up your check-in'])
+    expect(page).not.toMatch(/keep access to this report/)
+    expect(page).toContain('Save your email below to keep this check-in.')
   })
 })

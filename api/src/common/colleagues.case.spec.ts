@@ -11,9 +11,9 @@ import { colleaguesOf, theAddressOfAColleague, theColleaguePickedById, onlyNameR
  */
 type Person = {
   id: string; firstName: string; lastName: string; email: string; phoneNumber?: string;
-  isActive?: boolean; isEmailVerified?: boolean; deletedAt?: Date | null; awaitingOrgApproval?: boolean;
+  isActive?: boolean; isEmailVerified?: boolean; deletedAt?: Date | null;
 };
-type Membership = { userId: string; organizationId: string; role: string; team: string | null; level?: string | null; reportsToUserId?: string | null };
+type Membership = { userId: string; organizationId: string; role: string; team: string | null; level?: string | null; reportsToUserId?: string | null; heldForASeat?: boolean };
 type Row = { groundId: string; organizationId: string; userId: string | null; email?: string };
 
 const people: Person[] = [
@@ -22,7 +22,7 @@ const people: Person[] = [
   { id: 'miriam', firstName: 'Miriam', lastName: 'Wanjiku', email: 'miriam@baridi.co.ke' },
   { id: 'njeri', firstName: 'Njeri', lastName: 'Wambui', email: 'njeri@baridi.co.ke' },
   { id: 'peter', firstName: 'Peter', lastName: 'Ouma', email: 'peter@ouma-agencies.co.ke' },
-  { id: 'tom', firstName: 'Tom', lastName: 'Odhiambo', email: 'tom@example.com', awaitingOrgApproval: true },
+  { id: 'tom', firstName: 'Tom', lastName: 'Odhiambo', email: 'tom@example.com' },
 ];
 const memberships: Membership[] = [
   { userId: 'grace', organizationId: 'baridi', role: 'ADMIN', team: 'Operations', level: 'Head of operations' },
@@ -31,7 +31,8 @@ const memberships: Membership[] = [
   { userId: 'njeri', organizationId: 'baridi', role: 'MEMBER', team: 'Operations', level: 'Operations officer' },
   { userId: 'peter', organizationId: 'baridi', role: 'GUEST', team: null },
   { userId: 'peter', organizationId: 'ouma', role: 'ADMIN', team: null },
-  { userId: 'tom', organizationId: 'baridi', role: 'MEMBER', team: null },
+  /* Updated 15 December 2026 (group C third review): Tom waits by the one fact of waiting, his place here held, not by a flag on his sign-in. */
+  { userId: 'tom', organizationId: 'baridi', role: 'MEMBER', team: null, heldForASeat: true },
 ];
 const rows: Row[] = [
   /* Sales team, Q3: Wairimu runs it, Miriam and Peter check in. */
@@ -52,7 +53,6 @@ const userOk = (p: Person, w: any) =>
     (w.deletedAt === undefined || (p.deletedAt ?? null) === w.deletedAt)
     && (w.isActive === undefined || (p.isActive ?? true) === w.isActive)
     && (w.isEmailVerified === undefined || (p.isEmailVerified ?? true) === w.isEmailVerified)
-    && (w.awaitingOrgApproval === undefined || (p.awaitingOrgApproval ?? false) === w.awaitingOrgApproval)
   ));
 const idOk = (id: string, w: any) =>
   w === undefined || (typeof w === 'string' ? id === w : (!w.in || w.in.includes(id)) && (w.not === undefined || id !== w.not));
@@ -63,6 +63,7 @@ const db: any = {
     findMany: async ({ where, select }: any) => memberships
       .filter((m) => m.organizationId === where.organizationId && idOk(m.userId, where.userId))
       .filter((m) => !where.role || m.role !== where.role.not)
+      .filter((m) => where.heldForASeat === undefined || (m.heldForASeat ?? false) === where.heldForASeat)
       .filter((m) => userOk(people.find((p) => p.id === m.userId)!, where.user))
       /* Returns the WHOLE row and the whole user, whatever was selected, so the test proves the code drops the rest. */
       .map((m) => ({ ...m, user: { ...people.find((p) => p.id === m.userId)! }, _selected: select })),

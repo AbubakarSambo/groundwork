@@ -1,14 +1,16 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { isAWorkingDay } from '../grounds/which-days-this-team-works';
 import { leaveOfThePeopleOn, awayUntilOn, theirApprovedLeave } from '../suites/who-is-away';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
-import { NOT_TURNED_ON_QUIETLY, NOT_TODAY, OUTSIDE_THE_WINDOW, THEY_SAID_NOT_NOW, THEY_SAID_STOP } from '../whatsapp/a-message-outside-the-window';
+import { NOT_TODAY, OUTSIDE_THE_WINDOW, THEY_SAID_NOT_NOW, THEY_SAID_STOP } from '../whatsapp/a-message-outside-the-window';
 import { FIRST_CONTACT_NOT_APPROVED } from '../whatsapp/the-first-message-to-a-number';
 import { THEIR_KEYS_CANNOT_BE_OPENED } from '../whatsapp/an-organisations-own-keys';
 import { BY_EMAIL_NOTICE, BY_EMAIL_ROUTINE, THE_OPENING_EMAILS } from '../whatsapp/by-email-instead';
 import { ROUTINE_EMAILS, aRoutineWhatsApp } from './one-routine-message-a-day';
 import { SKIPPED } from './never-the-same-words-twice';
+import { MAIL_TD, MAIL_TH } from '../email/the-kits-look-in-an-email';
 /* The lead's own nudge on WhatsApp (the-leads-own-nudge.ts, NUDGE_KIND), named here so this read-only alert does not load the sender. */
 const NUDGE_KIND = 'lead-nudge';
 
@@ -75,7 +77,6 @@ export function whatWhatsAppSaid(error: string | null | undefined, kind?: string
   if (e === OUTSIDE_THE_WINDOW) return 'because it was outside the 24-hour window and there is no approved template for this message';
   if (e === FIRST_CONTACT_NOT_APPROVED) return 'because it was the first message to this number and the first-contact template is not approved yet';
   if (e === THEY_SAID_STOP) return 'because the person had said STOP on WhatsApp';
-  if (e === NOT_TURNED_ON_QUIETLY) return 'because the organisation has not turned WhatsApp on';
   if (e === NOT_TODAY) return 'because Groundwork had already written to them as often as it may that day';
   if (e === THEY_SAID_NOT_NOW) return 'because the person had replied "Not now" that day';
   if (e === THEIR_KEYS_CANNOT_BE_OPENED) return "because the organisation's own WhatsApp key cannot be opened on this server";
@@ -153,7 +154,7 @@ export async function whatWentWrongYesterday(prisma: any, now: Date = new Date()
   const orgIds = orgs.map((o) => o.id);
 
   const ciSelect = {
-    id: true, groundId: true, sessionNumber: true, status: true, availableFrom: true, createdAt: true, isSetup: true,
+    id: true, groundId: true, sessionNumber: true, status: true, availableFrom: true, createdAt: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY,
     participant: { select: { id: true, email: true, nameGiven: true, userId: true, managingOnly: true, awaitingSeat: true, erasedFrom: true, leftAt: true, user: { select: { firstName: true, lastName: true, phoneNumber: true } } } },
     ground: { select: { id: true, label: true, organizationId: true, status: true } },
   };
@@ -414,12 +415,10 @@ export function theAlertEmail(found: WhatWentWrong): { subject: string; text: st
     if (o.rates.length) {
       const heading = `How each person at ${o.name} answered in the last 7 days`;
       text.push(heading, ...o.rates.map((r) => `- ${theirWeek(r)}`), '');
-      const th = 'text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid #EDE5D6;font-size:13px';
-      const td = 'padding:4px 10px 4px 0;border-bottom:1px solid #F7F1E5;font-size:13px';
       html.push(
         `<h3 style="font-size:14px;margin:16px 0 6px">${esc(heading)}</h3>`
-        + `<table style="border-collapse:collapse"><thead><tr><th style="${th}">Person</th><th style="${th}">Opened</th><th style="${th}">Answered</th><th style="${th}">Not answered</th><th style="${th}">Answered (percent)</th></tr></thead><tbody>`
-        + o.rates.map((r) => `<tr><td style="${td}">${esc(r.name)}</td><td style="${td}">${r.opened}</td><td style="${td}">${r.answered}</td><td style="${td}">${r.notAnswered}</td><td style="${td}">${r.percent}</td></tr>`).join('')
+        + `<table style="border-collapse:collapse"><thead><tr><th style="${MAIL_TH}">Person</th><th style="${MAIL_TH}">Opened</th><th style="${MAIL_TH}">Answered</th><th style="${MAIL_TH}">Not answered</th><th style="${MAIL_TH}">Answered (percent)</th></tr></thead><tbody>`
+        + o.rates.map((r) => `<tr><td style="${MAIL_TD}">${esc(r.name)}</td><td style="${MAIL_TD}">${r.opened}</td><td style="${MAIL_TD}">${r.answered}</td><td style="${MAIL_TD}">${r.notAnswered}</td><td style="${MAIL_TD}">${r.percent}</td></tr>`).join('')
         + '</tbody></table>',
       );
     }

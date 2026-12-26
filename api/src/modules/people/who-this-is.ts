@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import { A_GROUND_IS_OVER, A_GROUND_THE_JOBS_LEAVE_ALONE } from '../grounds/a-ground-that-has-ended';
 import { aLocalForm, callingCodeOf, formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { theCountryCodeOf } from '../whatsapp/the-organisations-country';
@@ -56,6 +57,26 @@ export async function whoThisIs(prisma: any, organizationId: string, by: ByWhat)
   };
 }
 
+/**
+ * WHICH ORGANISATIONS KNOW THIS ADDRESS, the email twin of WhatsApp's `whichOrganisations` (channels month, run 6, R6-26). Mail written to
+ * Groundwork itself went to whichever organisation the address's one sign-in belonged to, so Zawadi's Tumaini news reached Kijani. Each
+ * organisation that has the address on its roster, its sign-ins or a check-in is asked through `whoThisIs`, the one reading of who somebody is.
+ */
+export async function theOrganisationsThatKnowThisAddress(prisma: any, address: string): Promise<{ id: string; name: string; slug: string }[]> {
+  const same = { equals: address.trim(), mode: 'insensitive' as const };
+  const rows = async (q: Promise<any[]> | undefined) => ((await Promise.resolve(q).catch(() => [])) ?? []) as any[];
+  const ids = new Set<string>([
+    ...(await rows(prisma.person?.findMany?.({ where: { email: same, active: true }, select: { organizationId: true } }))).map((r) => r.organizationId),
+    ...(await rows(prisma.user?.findMany?.({ where: { email: same, deletedAt: null }, select: { organizationId: true } }))).map((r) => r.organizationId),
+    ...(await rows(prisma.groundParticipant?.findMany?.({ where: { email: same, leftAt: null }, select: { ground: { select: { organizationId: true } } } }))).map((r) => r.ground?.organizationId),
+  ].filter(Boolean));
+  const here: string[] = [];
+  for (const id of ids) if (isSomebodyHere(await whoThisIs(prisma, id, { email: address }))) here.push(id);
+  if (!here.length) return [];
+  const orgs = await rows(prisma.organization?.findMany?.({ where: { id: { in: here } }, select: { id: true, name: true, slug: true } }));
+  return orgs.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
 type Found = { person: any | null; user: any | null };
 
 /** A sign-in that was turned off is nobody's: a removed person's number is on the roster still (run 7). */
@@ -104,7 +125,10 @@ async function byTheirAddress(prisma: any, organizationId: string, address: stri
   if (person?.linkedUserId) return { person, user: await aLiveSignIn(prisma, { id: person.linkedUserId }) };
   const accounts: any[] = (await Promise.resolve(prisma.user?.findMany?.({ where: { organizationId, email: same, deletedAt: null }, select: { id: true, email: true, firstName: true, lastName: true, isEmailVerified: true } })).catch(() => [])) ?? [];
   const onACheckIn = async () => !!(await Promise.resolve(prisma.groundParticipant?.findFirst?.({ where: { email: same, leftAt: null, ground: { organizationId } }, select: { id: true } })).catch(() => null));
-  const user = accounts.length === 1 && (accounts[0].isEmailVerified || person || (await onACheckIn())) ? accounts[0] : null;
+  /* Somebody who started this organisation by writing from this address is its word for whose it is too (channels month, run 12, R12-8:
+     Neha, before she opened her link, was a stranger to the organisation she had just started, and her own emails were passed to her). */
+  const startedItFromHere = async () => !!(await Promise.resolve(prisma.firstConversation?.findFirst?.({ where: { channel: 'email', address: address.trim().toLowerCase(), startedOrganizationId: organizationId }, select: { id: true } })).catch(() => null));
+  const user = accounts.length === 1 && (accounts[0].isEmailVerified || person || (await onACheckIn()) || (await startedItFromHere())) ? accounts[0] : null;
   if (person || !user) return { person, user };
   const entry = await prisma.person.findFirst({ where: { organizationId, linkedUserId: user.id }, select: { id: true, externalId: true, email: true, phone: true, givenName: true, displayName: true } });
   return { person: entry ?? null, user };
@@ -117,9 +141,20 @@ async function theCheckInsTheyAreOn(prisma: any, organizationId: string, userId:
   const rows: any[] = (await Promise.resolve(prisma.groundParticipant?.findMany?.({
     where: { OR: or, leftAt: null, ground: { organizationId, status: { notIn: A_GROUND_THE_JOBS_LEAVE_ALONE } } },
     orderBy: { createdAt: 'asc' },
-    select: { id: true, groundId: true, userId: true, inviteToken: true, ground: { select: { label: true, initiatorId: true } } },
+    select: { id: true, groundId: true, userId: true, inviteToken: true, invitedAt: true, acceptedAt: true, awaitingSeat: true, partyType: true, ground: { select: { label: true, initiatorId: true, status: true } } },
   })).catch(() => [])) ?? [];
-  return rows.map((r) => ({ participantId: r.id, groundId: r.groundId, label: r.ground?.label ?? 'a check-in', leadId: r.ground?.initiatorId ?? '', userId: r.userId ?? null, invited: !r.userId && !!r.inviteToken }));
+  return rows.map((r) => ({ participantId: r.id, groundId: r.groundId, label: r.ground?.label ?? 'a check-in', leadId: r.ground?.initiatorId ?? '', userId: r.userId ?? null, invited: anInvitationWaiting(r) }));
+}
+
+/**
+ * AN INVITATION WAITING, READ FROM THE ROW ITSELF (20-day run, sweep 1, fix B2). Somebody is waiting to come in when an invitation went to them
+ * (`invitedAt`), they have not accepted it (`acceptedAt`), they are not held for a seat, and the check-in is not still waiting for an admin's
+ * approval. Whether a sign-in was made for them at setup says nothing about it: Lena had one, never accepted, and her reply to her invitation was
+ * read as mail from somebody in no check-in (D-03-02). A row before its approval was never invited, so it is not "waiting" (D-06-12).
+ */
+export function anInvitationWaiting(r: { invitedAt?: Date | string | null; acceptedAt?: Date | string | null; awaitingSeat?: boolean | null; partyType?: string | null; ground?: { status?: string | null } | null }): boolean {
+  if (r.partyType === 'INITIATOR') return false;
+  return !!r.invitedAt && !r.acceptedAt && !r.awaitingSeat && r.ground?.status !== 'AWAITING_APPROVAL';
 }
 
 /**
@@ -128,7 +163,15 @@ async function theCheckInsTheyAreOn(prisma: any, organizationId: string, userId:
  * and was told nothing was open because he had not opened the email; Fatuma wrote five emails and her check-in never opened. The company's own
  * record is its word for who they are, so writing accepts each invitation waiting, oldest first, as opening the email would.
  *
- * `accept` is the invitation's own accept (participants.service.ts). Returns their sign-in, or null when nothing was waiting.
+ * REPLYING IS ACCEPTING, FOR EVERY INVITATION THAT WENT (20-day run, sweep 1, fix B2). The invitation says "answer right here", so a reply is the
+ * acceptance. Only an invitation that went counts (anInvitationWaiting): Johan's and Lerato's oldest rows were check-ins still waiting for an
+ * admin, whose accept refused, and that one refusal stopped their real S07 invitation being accepted, so every message met "the invitation has
+ * not been accepted yet" (D-06-12). Each invitation is accepted on its own, so one that cannot be never stops the rest. A row with a sign-in made
+ * at setup is stamped accepted (what pressing Join does for it, without mailing a sign-in link); a row with none is accepted through the
+ * invitation's own accept, which makes the sign-in, with a token made for it where the row has none (Ivan, invited and never sent a link,
+ * D-03-06).
+ *
+ * `accept` is the invitation's own accept (participants.service.ts). Returns their sign-in, or null when they have none and none could be made.
  */
 export async function acceptTheInvitationsWaiting(
   prisma: any,
@@ -142,24 +185,35 @@ export async function acceptTheInvitationsWaiting(
   const signIn = !person?.email && !who.email && who.userId ? await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } }).catch(() => null) : null;
   const email = person?.email ?? who.email ?? signIn?.email ?? null;
   if (!email) return null;
-  const waiting = await prisma.groundParticipant.findMany({
-    where: { email: { equals: email, mode: 'insensitive' }, userId: null, inviteToken: { not: null }, ground: { organizationId, status: { notIn: [...A_GROUND_IS_OVER] } } },
+  const rows: any[] = (await prisma.groundParticipant.findMany({
+    where: { email: { equals: email, mode: 'insensitive' }, acceptedAt: null, leftAt: null, invitedAt: { not: null }, ground: { organizationId, status: { notIn: [...A_GROUND_IS_OVER] } } },
     orderBy: { createdAt: 'asc' },
-    select: { inviteToken: true, nameGiven: true },
-  });
-  const first = waiting.find((w: any) => !!w.inviteToken);
-  if (!first?.inviteToken) return null;
-  /* The fourteen days are the emailed link's, not the person's: Garba wrote three weeks after he was invited, and his IDEC request was refused (27 November 2026). */
-  await prisma.groundParticipant.updateMany({ where: { inviteToken: { in: waiting.map((w: any) => w.inviteToken) }, userId: null }, data: { inviteTokenExpiresAt: null } });
-  await accept(first.inviteToken);
-  for (const more of waiting.filter((w: any) => w !== first && !!w.inviteToken)) {
-    await accept(more.inviteToken).catch((err: any) => log?.(`Could not accept another invitation waiting: ${err?.message ?? err}`));
+    select: { id: true, userId: true, inviteToken: true, nameGiven: true, invitedAt: true, acceptedAt: true, awaitingSeat: true, partyType: true, ground: { select: { status: true } } },
+  })) ?? [];
+  const waiting = rows.filter(anInvitationWaiting);
+  if (!waiting.length) return null;
+  let joined = 0;
+  for (const w of waiting) {
+    try {
+      if (w.userId) {
+        await prisma.groundParticipant.updateMany({ where: { id: w.id, acceptedAt: null }, data: { acceptedAt: new Date() } });
+      } else {
+        const token = w.inviteToken ?? crypto.randomBytes(32).toString('hex');
+        /* The fourteen days are the emailed link's, not the person's: Garba wrote three weeks after he was invited, and his IDEC request was refused (27 November 2026). */
+        await prisma.groundParticipant.updateMany({ where: { id: w.id, userId: null }, data: { inviteToken: token, inviteTokenExpiresAt: null } });
+        await accept(token);
+      }
+      joined++;
+    } catch (err: any) {
+      log?.(`Could not accept an invitation waiting: ${err?.message ?? err}`);
+    }
   }
+  if (!joined) return null;
   const user = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' }, deletedAt: null }, select: { id: true } });
   if (!user) return null;
   if (person) await prisma.person.updateMany({ where: { id: person.id, linkedUserId: null }, data: { linkedUserId: user.id } }).catch(() => undefined);
   /* THEIR NAME COMES WITH THEM (polish round 1, 26 October 2026): the name the organisation gave them goes on a sign-in that has none. */
-  const theName = String(person?.displayName ?? '').trim() || [person?.givenName, person?.familyName].filter(Boolean).join(' ').trim() || String(first.nameGiven ?? '').trim();
+  const theName = String(person?.displayName ?? '').trim() || [person?.givenName, person?.familyName].filter(Boolean).join(' ').trim() || String(waiting[0].nameGiven ?? '').trim();
   const firstName = String(person?.givenName ?? '').trim() || theName.split(/\s+/)[0] || '';
   const last = String(person?.familyName ?? '').trim() || theName.split(/\s+/).slice(1).join(' ') || '';
   if (firstName) await prisma.user.updateMany({ where: { id: user.id, firstName: '' }, data: { firstName, ...(last ? { lastName: last } : {}) } }).catch(() => undefined);

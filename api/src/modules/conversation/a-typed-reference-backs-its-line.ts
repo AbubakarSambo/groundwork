@@ -10,7 +10,7 @@
  * written down evidence: it can be checked against the till. So a line of their record backs onto it
  * when the line carries the reference itself, or when the line was read from the very answer the
  * reference was typed in. The line is stored as not recalled, with origin "typed" (a source, see
- * COUNTS_AS_A_SOURCE) and the references as the passage that backs it, so it reads as proven
+ * mayBeProof) and the references as the passage that backs it, so it reads as proven
  * wherever how-a-line-is-known is read. A reference typed in an answer no line came from backs
  * nothing: it stays in the transcript, word for word, and no line is said to be backed by it.
  */
@@ -140,45 +140,39 @@ export const isALocationPin = (d: ADocumentSent) => PIN_NAME.test(d.fileName ?? 
 /** "a location pin shared at 10:42 on Tuesday 13 October": what reads beside the line it backs. */
 export const aLocationPinBacking = (d: ADocumentSent) => `a location pin shared at ${(d.fileName ?? '').replace(PIN_NAME, '').trim()}`;
 
-const LITTLE = new Set(['that', 'this', 'with', 'were', 'have', 'been', 'your', 'their', 'they', 'from', 'what', 'week', 'about', 'there', 'which', 'when', 'will', 'into', 'would', 'show', 'proof', 'photo', 'send', 'share', 'could', 'does', 'did', 'for', 'the', 'and', 'you']);
-const stem = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/ies$/, 'y').replace(/(?:es|s)$/, '');
-const words = (t: string) => new Set(String(t ?? '').split(/[\s/,.;:!?()“”"']+/).map(stem).filter((w) => w.length > 3 && !LITTLE.has(w)));
-
-export interface ATurnInTheSession { role: string; content: string; createdAt: Date | string }
-
 /**
- * THE LINE A DOCUMENT, PHOTO OR PIN WAS SENT FOR (Hafsah, 12 October). The line the place on a pin names,
- * where it has a name or address; otherwise the line the question it answered was about: the last thing
- * the session asked before it was sent, matched to the line that shares the most of its words (two at
- * least). Null where neither finds one: it is kept, and backs nothing.
+ * A FILE PROVES ONLY THE LINE IT WAS SENT FOR, AS THE READING SAYS (20-day run, retest 13, fix plan 13, Q2; D-12-R13-02).
+ *
+ * WHAT HAPPENED. Each time Mercy's S3-12 check-in was read again, every file she had sent in it was matched again to the open line sharing
+ * the most words with the last question asked before it, and a line already backed was no longer open, so the training register moved on
+ * to the next line each time: to "One thing I need from you: can you get the sub-county finance officer to sign the transfer form", and
+ * to the clerk's word that the officer is back on Tuesday. The request then stood proved, and the board showed the register as proof of
+ * the form.
+ *
+ * NOW. The reading of the conversation already says which claim a file proves: a claim stands proved only where the message it came from
+ * holds the file (withProofOnlyWhereTheRecordHoldsIt), and a file is with the message whose words are the note kept with it. So each file
+ * sent with a message backs the claims the reading proved from that message, and nothing else. A request, a wait or a plan is never a claim
+ * a file proves. The same reading gives the same answer however often the check-in is read, so a re-read keeps each anchor where it was.
  */
-export function theLineADocumentWasSentFor<T extends ARowToBack>(
-  rows: T[],
-  doc: ADocumentSent & { createdAt: Date | string },
-  turns: ATurnInTheSession[],
-): { row: T; passage: string } | null {
-  const open = rows.filter((r) => r.recallBased !== false && !r.anchoredDocumentId);
-  if (!open.length) return null;
-  const passage = isALocationPin(doc) ? aLocationPinBacking(doc) : `${doc.origin === 'photo' ? 'the photo' : 'the document'} "${doc.fileName}"`;
-  const best = (about: Set<string>): T | null => {
-    let top: { r: T; n: number } | null = null;
-    for (const r of open) {
-      const n = [...words(r.text)].filter((w) => about.has(w)).length;
-      if (n >= 2 && (!top || n > top.n)) top = { r, n };
+export interface AFileWithItsNote { id: string; fileName: string; origin?: string | null; uploaderNote?: string | null }
+
+export function theLinesTheFilesWereSentFor<F extends AFileWithItsNote>(
+  reading: { messages?: { n: number; turnId: string | null }[] | null; claims?: { words?: string | null; proof?: string | null; from?: number[] | null; history?: { backed?: boolean; nowSays?: string }[] | null }[] | null },
+  turns: { id: string; content: string | null }[],
+  files: F[],
+): { words: string; file: F; passage: string }[] {
+  const same = (t: unknown) => String(t ?? '').replace(/\s+/g, ' ').trim();
+  const out: { words: string; file: F; passage: string }[] = [];
+  for (const file of files) {
+    const note = same(file.uploaderNote);
+    const turn = note ? turns.find((t) => same(t.content) === note) : undefined;
+    const ns = new Set((reading.messages ?? []).filter((m) => turn && m.turnId === turn.id).map((m) => m.n));
+    if (!ns.size) continue;
+    for (const c of reading.claims ?? []) {
+      if (c.proof !== 'proved' || !(c.from ?? []).some((n) => ns.has(Number(n)))) continue;
+      const words = same([...(c.history ?? [])].filter((h) => h.backed).pop()?.nowSays ?? c.words);
+      if (words) out.push({ words, file, passage: `${file.origin === 'photo' ? 'the photo' : 'the document'} "${file.fileName}"` });
     }
-    return top?.r ?? null;
-  };
-  if (isALocationPin(doc)) {
-    const place = /The pin is named ([^.]+)\.|The address on the pin is ([^.]+)\./.exec(doc.content ?? '');
-    const named = place ? words(place[1] ?? place[2] ?? '') : new Set<string>();
-    const byPlace = named.size ? open.find((r) => [...words(r.text)].some((w) => named.has(w))) : undefined;
-    if (byPlace) return { row: byPlace, passage };
   }
-  const sentAt = new Date(doc.createdAt).getTime();
-  const asked = [...turns]
-    .filter((t) => t.role === 'AI' && new Date(t.createdAt).getTime() <= sentAt)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
-  if (!asked) return null;
-  const row = best(words(asked.content));
-  return row ? { row, passage } : null;
+  return out;
 }

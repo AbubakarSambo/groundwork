@@ -46,7 +46,7 @@ function world(b: any = board(), own: any[] = ownWaits, commitments: any[] = com
       { id: 'p2', userId: 'u-v', groundId: 'g2', ground: { label: 'Kenya launch', runsUntilEnded: false, endsAt: new Date('2099-01-01'), createdAt: new Date('2026-10-02') }, checkIns: [] },
       { id: 'p3', userId: 'u-v', groundId: 'g3', ground: { label: 'Dead pilot', runsUntilEnded: false, endsAt: new Date('2026-09-01'), createdAt: new Date('2026-06-01') }, checkIns: [] },
     ] },
-    user: { findUnique: async () => ({ email: 'vera@x.test', firstName: 'Vera', role: 'MEMBER', organizationId: 'o1', isActive: true, deletedAt: null, awaitingOrgApproval: false }) },
+    user: { findUnique: async () => ({ email: 'vera@x.test', firstName: 'Vera', role: 'MEMBER', organizationId: 'o1', isActive: true, deletedAt: null }) },
     groundDependency: { findMany: async () => own },
     groundCommitment: { findMany: jest.fn(async () => commitments) },
   };
@@ -69,8 +69,9 @@ describe('what Vera reads', () => {
         /* Changed 19 October (messages test, finding 14): each open thing is said on its own with the check-in it was said in, the latest
            first, where it was a list of loose quotes. Her board here carries no day for them, so none is said. */
         'Two things you said you would do are still open.',
-        'In "Kenya launch", you said "Call the bank".',
-        'In "Sales team, Q4", you said "Send the deck to Kofi".',
+        /* Changed 26 December (D-02-R26-04): a promise's text is the promise as an action, not her words, so it is said plainly, never as "you said "..."". */
+        'In "Kenya launch", you said you would do this. Call the bank.',
+        'In "Sales team, Q4", you said you would do this. Send the deck to Kofi.',
         'You are waiting for "the budget to be approved" from Lucy.',
         'James is waiting for "The pricing sheet" from you in "Kenya launch".',
         'Somebody is waiting for "The venue contract" from you in "Sales team, Q4".',
@@ -173,9 +174,11 @@ describe('what Fatuma reads when Kevin says he is waiting on her', () => {
     const prisma: any = {
       platformSetting: { findUnique: async ({ where }: any) => (where.key === ENGAGEMENT_MOMENT_KEY ? { value: { at: '2026-10-01T00:00:00Z' } } : null) },
       groundParticipant: { findMany: async () => [{ id: 'pf', userId: 'u-f', groundId: 'g1', ground: { label: 'Duka pilot', runsUntilEnded: true }, checkIns: [] }] },
-      user: { findUnique: async () => ({ email: 'fatuma@x.test', firstName: 'Fatuma', role: 'MEMBER', organizationId: 'o1', isActive: true, deletedAt: null, awaitingOrgApproval: false }) },
+      user: { findUnique: async () => ({ email: 'fatuma@x.test', firstName: 'Fatuma', role: 'MEMBER', organizationId: 'o1', isActive: true, deletedAt: null }) },
       groundDependency: { findMany: async ({ where }: any) => (where.onParticipantId ? onHer : []) },
-      groundCommitment: { findMany: async ({ where }: any) => (where.status ? [] : herPromises) },
+      /* Her promises, for whether a wait on her is confirmed; her settled ones this week, none. Both reads now name the states a promise
+         stands in (where-each-thing-stands-now.ts, one-source audit R3), so they are told apart by the check-ins asked for. */
+      groundCommitment: { findMany: async ({ where }: any) => (where.groundId ? [] : herPromises) },
     };
     const b = { saidYoudDo: [], keptLately: null, askedOfYou: { items: [
       { who: 'Kevin Odhiambo', what: 'the final prices', checkIn: 'Duka pilot' },

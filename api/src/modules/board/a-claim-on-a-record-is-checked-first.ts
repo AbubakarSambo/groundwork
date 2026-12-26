@@ -60,12 +60,6 @@ export function afterTheLeadsAnswer(fields: unknown, yes: boolean): Record<strin
   return out;
 }
 
-/** What the record holds that is not the record's own details, kept when the lead edits its details. */
-export function whatIsNotADetail(fields: unknown): Record<string, unknown> {
-  const f = asObject(fields);
-  return Object.fromEntries(Object.entries(f).filter(([k]) => k === CLAIM || k === NOT_THEIRS));
-}
-
 /**
  * The question as the lead reads it on her board. `who` is the person's name, or null where the lead
  * herself said it, so she reads "You said ... is yours." The record is named with its kind: "the

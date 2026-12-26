@@ -1,9 +1,12 @@
+import { theTargetsNow, thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 import type { PrismaService } from '../prisma/prisma.service';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
+import { targetsFor } from '../board/whose-number-is-whose-business';
 import { inOurVoice } from '../reports/what-the-record-shows-over-time';
 import { theFirstNameFrom } from '../reports/a-title-is-not-a-first-name';
 import { isThisTheUntoldGoal, type AnUntoldGoalRow } from '../board/an-untold-goal-is-not-a-board-objective';
 import { theVaguePromiseIn, whatItWasSaid } from '../conversation/a-vague-promise-says-what-it-is';
+import { whenAWaitEnded, THE_WAITS_ITEM } from '../account/a-wait-is-open';
 
 /**
  * THE REVIEW AS THE RECORD INTERPRETED (decision 85, item 4; build step 12 of
@@ -102,14 +105,14 @@ export async function theRecordForAReview(
   const [checkIns, goals, commitments, waits] = pids.length
     ? await Promise.all([
       db.checkIn?.findMany?.({ where: { participantId: { in: pids }, status: 'COMPLETED', completedAt: { gte: from, lte: until } }, select: { participantId: true, completedAt: true } }).catch(() => []),
-      db.groundObjective?.findMany?.({ where: { ownerParticipantId: { in: pids }, isADecisionAboutAPerson: false }, select: { id: true, ownerParticipantId: true, name: true, target: true, count: true, dueOn: true, updatedAt: true, createdAt: true } }).catch(() => []),
-      db.groundCommitment?.findMany?.({
-        where: { participantId: { in: pids }, explicit: true, source: { not: 'PASTE' }, createdAt: { gte: from, lte: until } },
+      theTargetsNow(db, { ownerParticipantId: { in: pids } }, { select: { id: true, ownerParticipantId: true, name: true, target: true, count: true, dueOn: true, updatedAt: true, createdAt: true, isADecisionAboutAPerson: true } }),
+      /* A review says what was dropped later, so a dropped promise is asked for by name (where-each-thing-stands-now.ts). */
+      thePromisesNow(db, { participantId: { in: pids }, explicit: true, source: { not: 'PASTE' }, createdAt: { gte: from, lte: until }, status: { in: EVERY_STATE_A_PROMISE_IS_IN } }, {
         select: { id: true, participantId: true, text: true, whatItIs: true, saidWordForWord: true, status: true, saidAgainIn: true, settledAt: true, createdAt: true },
-      }).catch(() => []),
+      }),
       db.groundDependency?.findMany?.({
         where: { fromParticipantId: { in: pids }, createdAt: { gte: from, lte: until } },
-        select: { id: true, fromParticipantId: true, what: true, onLabel: true, createdAt: true, clearedAt: true, onParticipant: { select: { userId: true, user: { select: { firstName: true, lastName: true } } } } },
+        select: { id: true, fromParticipantId: true, what: true, onLabel: true, createdAt: true, clearedAt: true, status: true, updatedAt: true, ...THE_WAITS_ITEM, onParticipant: { select: { userId: true, user: { select: { firstName: true, lastName: true } } } } },
       }).catch(() => []),
     ])
     : [[], [], [], []];
@@ -137,7 +140,8 @@ export async function theRecordForAReview(
   }
 
   /* THE GOALS THEY OWN in a check-in, as they stood the day the review started. A goal that is a decision about a person is the lead's alone (decision 46). */
-  for (const o of (goals ?? []) as any[]) {
+  /* Kept for every reader of the review, so only what the board's one rule lets anybody but the lead read (targetsFor). */
+  for (const o of targetsFor(((goals ?? []) as any[]), null, 'everybody').shown as any[]) {
     const g = groundOf.get(o.ownerParticipantId);
     if (!g || !String(o.name ?? '').trim()) continue;
     if (new Date(o.createdAt ?? 0).getTime() > until.getTime()) continue;
@@ -207,7 +211,7 @@ export async function theRecordForAReview(
     lines.push({
       key: `blocker:${w.id}`, kind: 'blocker', groundId: g.id, label: g.label, what: String(w.what).trim().replace(/[.!?]+$/, '').slice(0, 300),
       onUserId: w.onParticipant?.userId ?? null, onFirst: theFirstNameFrom(w.onParticipant?.user?.firstName, w.onParticipant?.user?.lastName), onLabel: (w.onLabel ?? '').trim() || null,
-      saidOn: day(w.createdAt), clearedOn: inPeriod(w.clearedAt) ? day(w.clearedAt) : null,
+      saidOn: day(w.createdAt), clearedOn: inPeriod(whenAWaitEnded(w)?.on) ? day(whenAWaitEnded(w)!.on!) : null,
     });
   }
   return lines;

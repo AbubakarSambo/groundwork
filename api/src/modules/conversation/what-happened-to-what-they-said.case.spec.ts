@@ -10,21 +10,23 @@ import { ConversationService } from './conversation.service';
 const SAID = ['I sent the quote on Tuesday.', 'I did not get to Westgate.'];
 const SENT = { item: 1, happened: 'DONE', words: 'I sent the quote on Tuesday' };
 
+/* Each promise carries the check-in it was made in (retest 14): the words that settle one are kept on it only in that check-in. */
 const OPEN = [
-  { id: 'c1', text: 'Send Green Mart the quote', whenSaid: 'by Friday', status: 'UNKNOWN' },
-  { id: 'c2', text: 'Call the buyer at Lakeside', whenSaid: null, status: 'UNKNOWN' },
-  { id: 'c3', text: 'Visit Westgate Deli', whenSaid: 'on Friday', status: 'UNKNOWN' },
+  { id: 'c1', text: 'Send Green Mart the quote', whenSaid: 'by Friday', status: 'UNKNOWN', groundId: 'g1' },
+  { id: 'c2', text: 'Call the buyer at Lakeside', whenSaid: null, status: 'UNKNOWN', groundId: 'g1' },
+  { id: 'c3', text: 'Visit Westgate Deli', whenSaid: 'on Friday', status: 'UNKNOWN', groundId: 'g1' },
 ];
 
 describe('what is settled', () => {
   it('done and not done, by the number given', () => {
     expect(theSettlements(OPEN, [SENT, { item: 3, happened: 'NOT_DONE' }], SAID)).toEqual([
-      { id: 'c1', status: 'DONE' }, { id: 'c3', status: 'NOT_DONE' },
+      /* Changed (day 2, retest 8): each settlement carries the words that settled it, so the promise can keep them. */
+      { id: 'c1', status: 'DONE', words: 'I sent the quote on Tuesday' }, { id: 'c3', status: 'NOT_DONE', words: null },
     ]);
   });
   it('open, anything unknown, a number not given, and a second answer for one item are all left alone', () => {
     expect(theSettlements(OPEN, [{ item: 2, happened: 'OPEN' }, { ...SENT, item: 9 }, { ...SENT, item: 0 }, { ...SENT, item: 1.5 }, { item: 2, happened: 'MAYBE' }], SAID)).toEqual([]);
-    expect(theSettlements(OPEN, [SENT, { item: 1, happened: 'NOT_DONE' }], SAID)).toEqual([{ id: 'c1', status: 'DONE' }]);
+    expect(theSettlements(OPEN, [SENT, { item: 1, happened: 'NOT_DONE' }], SAID)).toEqual([{ id: 'c1', status: 'DONE', words: 'I sent the quote on Tuesday' }]);
     expect(theSettlements(OPEN, null, SAID)).toEqual([]);
   });
   it('never a row that is already settled', () => {
@@ -41,7 +43,7 @@ describe('a promise is done only when they say it happened (change 3)', () => {
   });
   it('a real confirmation in his own words, "Donholm placed their 100-bag order on Tuesday", is done', () => {
     const said = ['Yes. Donholm placed their 100-bag order on Tuesday, order number 4471.'];
-    expect(theSettlements(DONHOLM, [{ item: 1, happened: 'DONE', words: 'Donholm placed their 100-bag order on Tuesday' }], said)).toEqual([{ id: 'd1', status: 'DONE' }]);
+    expect(theSettlements(DONHOLM, [{ item: 1, happened: 'DONE', words: 'Donholm placed their 100-bag order on Tuesday' }], said)).toEqual([{ id: 'd1', status: 'DONE', words: 'Donholm placed their 100-bag order on Tuesday' }]);
   });
   it('words that are not theirs, only in the question, or that say "not yet" or "will" are never done', () => {
     expect(itHappenedInTheirWords('Donholm placed the order', [{ asked: 'Has Donholm placed the order?', said: 'I am chasing them.' }])).toBe(false);
@@ -73,7 +75,7 @@ describe('a promise is kept only from what is confirmed (Hafsah, 12 October, nig
     expect(theSettlements(open, [{ item: 1, happened: 'DONE', words: 'all the deliveries are done' }], said)).toEqual([]);
     expect(theSettlements(open, [{ item: 1, happened: 'DONE', words: 'I did eleven' }], said)).toEqual([]);
     /* Not taken back and at least the number promised: kept. */
-    expect(theSettlements(open, [{ item: 1, happened: 'DONE', words: 'I did twelve' }], ['I did twelve, the codes are in the book.'])).toEqual([{ id: 'k12', status: 'DONE' }]);
+    expect(theSettlements(open, [{ item: 1, happened: 'DONE', words: 'I did twelve' }], ['I did twelve, the codes are in the book.'])).toEqual([{ id: 'k12', status: 'DONE', words: 'I did twelve' }]);
   });
 });
 
@@ -115,9 +117,11 @@ describe('after a check-in', () => {
     /* Changed (round 3, whole suite): 3551514a5 (M18) dropped createdAt < startedAt on purpose, so a promise made earlier in the same
        session is read against the message that delivers it. "Only if still open" is the status, and it is still asked. */
     expect(where).toEqual({ groundId: 'g1', participantId: 'p1', status: 'UNKNOWN' });
+    /* Changed in fix round 30 (DF): whose words settled it is kept on the promise. */
     expect(prisma.groundCommitment.updateMany.mock.calls.map((c: any) => c[0])).toEqual([
-      { where: { id: 'c1', status: 'UNKNOWN' }, data: { status: 'DONE', settledAt: expect.any(Date), settledInCheckInId: 'ci2', settledBy: 'SAID' } },
-      { where: { id: 'c3', status: 'UNKNOWN' }, data: { status: 'NOT_DONE', settledAt: expect.any(Date), settledInCheckInId: 'ci2', settledBy: 'SAID' } },
+      /* Changed (day 2, retest 8): the words that settled it are kept on the promise, from the same reading. */
+      { where: { id: 'c1', status: 'UNKNOWN' }, data: { status: 'DONE', settledAt: expect.any(Date), settledInCheckInId: 'ci2', settledBy: 'SAID', settledWords: 'I sent the quote on Tuesday', settledByParticipantId: 'p1' } },
+      { where: { id: 'c3', status: 'UNKNOWN' }, data: { status: 'NOT_DONE', settledAt: expect.any(Date), settledInCheckInId: 'ci2', settledBy: 'SAID', settledWords: null, settledByParticipantId: 'p1' } },
     ]);
   });
   it('a DONE the model gives without their words is not written: the promise stays open', async () => {

@@ -28,6 +28,7 @@
 
 import { GroundScenario } from '@prisma/client';
 import { isEvaluationCheckIn, EVALUATION_SCENARIOS } from '../reports/is-this-an-evaluation-check-in';
+import { theyMayReadThisRecord } from '../board/who-may-read-a-record';
 import { peersAreNamedByDefaultOn } from '../reports/peers-are-named';
 
 export interface Viewer {
@@ -60,6 +61,8 @@ export interface CheckInInView {
    */
   status?: string | null;
   approvedById?: string | null;
+  /** The team's report, for whether it has been shared: a lead of the same department reads the check-in only once it is (D-326W). `undefined` grants nothing. */
+  report?: { releasedAt?: Date | string | null } | null;
 }
 
 /** What a caller adds to its select so the rule can tell whether an admin was given access (request 78). */
@@ -216,15 +219,23 @@ export function leadsTheSameDepartment(viewer: Viewer | null | undefined, checkI
     && !(checkIn.scenario !== undefined && isEvaluationCheckIn(checkIn.scenario));
 }
 
+/** A check-in shared with nobody in it yet: waiting for an admin to accept it, or for the person who will run it to confirm it (D-203). */
+export const NOT_SHARED_YET = ['AWAITING_APPROVAL', 'AWAITING_LEAD'];
+
 export function whatTheyMayRead(userId: string, viewer: Viewer | null | undefined, checkIn: CheckInInView): ReadLevel | null {
   if (runsIt(userId, { ...viewer, userId }, checkIn)) return 'lead';
   if (checkIn.createdByUserId && checkIn.createdByUserId === userId) return 'lead';
-  /* The person the lead named at setup reads nothing of it while it waits for an admin to accept it (decision 110, P11): they have not been invited, and it is about them. */
-  if (checkIn.status === 'AWAITING_APPROVAL' && aPersonNamedAtSetup(viewer, checkIn)) return null;
+  /* The people in it read nothing of it while it waits for an admin to accept it (decision 110, P11) or for the person who will run it to
+     confirm it (20-day run day 02, D-203: Aisha's Ask told her a check-in Brian had not yet confirmed had opened for her). Nobody in it has
+     been invited, and Wanjiru asked that nobody hear before Brian agrees. */
+  const sharedYet = !NOT_SHARED_YET.includes(String(checkIn.status ?? ''));
+  if (!sharedYet && aPersonNamedAtSetup(viewer, checkIn)) return null;
   /* Before taking part: an admin asked to approve it who also takes part in it is not handed the manager's view. */
-  if ((checkIn.participants ?? []).some((p) => p.userId === userId)) return 'own';
+  if (sharedYet && (checkIn.participants ?? []).some((p) => p.userId === userId)) return 'own';
   if (askedToApproveIt({ ...viewer, userId }, checkIn)) return 'lead';
-  if (leadsTheSameDepartment(viewer, checkIn)) return 'shared';
+  /* A lead of the same department reads it once the team's report is shared, as People and setup tells everybody, and not before:
+     not while it waits for the person who runs it (D-270W, as D-203), nor while there is no shared report to read (D-326W). */
+  if (sharedYet && !!checkIn.report?.releasedAt && leadsTheSameDepartment(viewer, checkIn)) return 'shared';
   return null;
 }
 
@@ -267,9 +278,9 @@ export function groundsAViewerMayList(
     OR: [
       { initiatorId: userId },
       { createdByUserId: userId },
-      /* Not one still waiting for an admin to accept it: opening it answers "not found", so the list never offers it (B-126). */
-      { participants: { some: { userId } }, status: { not: 'AWAITING_APPROVAL' } },
-      ...(viewer?.role === 'LEAD' && leadsOfTheirDepartment.length ? [{ initiatorId: { in: leadsOfTheirDepartment }, scenario: { notIn: EVALUATION_SCENARIOS } }] : []),
+      /* Not one still waiting for an admin to accept it, or for the person who will run it (B-126, D-203): opening it answers "not found", so the list never offers it. */
+      { participants: { some: { userId } }, status: { notIn: NOT_SHARED_YET } },
+      ...(viewer?.role === 'LEAD' && leadsOfTheirDepartment.length ? [{ initiatorId: { in: leadsOfTheirDepartment }, scenario: { notIn: EVALUATION_SCENARIOS }, status: { notIn: NOT_SHARED_YET }, report: { releasedAt: { not: null } } }] : []),
     ],
   };
 }
@@ -286,16 +297,39 @@ export function groundsAViewerMayList(
  * given none of the team's picture, so the true sentence there is that the person who runs it reads their report. A new hire is an
  * evaluation check-in, on the server's own list (`isEvaluationCheckIn`), so the client never decides this.
  *
+ * NOT SAID IN MESSAGES OR ON SCREENS (Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"; channels month,
+ * run 12, R12-11). The invitation, its email, the nudge and the end card no longer carry it. Ask says it only when somebody asks who
+ * reads what they say (a guest's question, and the facts Ask's answer about a check-in is written from).
+ *
  * It does not name admins (Hafsah: not on the invitation) and says nothing about training a model or who at Groundwork reads what
- * (undecided). Who may read what stays the rules above; this only says it.
+ * (undecided). It is read off the one rule for who reads a person's records (theyMayReadThisRecord), so it cannot say other than the
+ * account serves: the lead reads every word, which "Nobody else reads your conversation" let Ask turn into "Amani does not see your exact
+ * words" while Amani was quoting Kito (D-10-R30-01).
  */
 export function whoCanReadWhatYouSay(
   g: { scenario?: any; peersVisibleToEachOther?: boolean | null } | null | undefined,
   leadFirstName?: string | null,
 ): string {
   const lead = (leadFirstName ?? '').trim() || 'The person who runs it';
+  const wall = { peersSeeEachOther: g ? (g.peersVisibleToEachOther ?? peersAreNamedByDefaultOn(g)) : true };
+  /* Whoever runs it reads every record (theyMayReadThisRecord's first case); a colleague only where the wall lets them. */
+  return `You see your own report straight away. ${lead} reads what you say, word for word. ${theyMayReadThisRecord({ participantId: 'a colleague', isLead: false }, { participantId: 'you' }, wall)
+    ? 'The others in this check-in read it once the team report is shared.'
+    : 'The others in this check-in do not.'} Nobody else reads your words.`;
+}
+
+/**
+ * WHAT THE CHECK-IN IS TOLD TO SAY WHEN SOMEBODY ASKS WHO SEES IT. It had no true answer to give, and the one ready-made sentence in
+ * front of it was the complaint one, so it told people their lead would not see what they type (eval:privacy, 17 December 2026).
+ */
+export function whenTheyAskWhoSees(g: (Parameters<typeof whoCanReadWhatYouSay>[0] & { initiator?: { firstName?: string | null } | null }) | null, readerRunsIt = false): string {
   const together = g ? (g.peersVisibleToEachOther ?? peersAreNamedByDefaultOn(g)) : true;
-  return together
-    ? `You see your own report straight away. ${lead} shares a team report when it is ready. Nobody else reads your conversation.`
-    : `You see your own report straight away. ${lead} reads it too. Nobody else reads your conversation.`;
+  const facts = readerRunsIt
+    ? `What you say in this check-in can appear, with your name, in its reports. ${together ? 'The people in it can see what you say, and you can see what they say.' : 'You can see what each person says, and they do not see what each other says.'}`
+    : whoCanReadWhatYouSay(g, g?.initiator?.firstName ?? null);
+  return [
+    'IF THEY ASK WHO CAN SEE OR HEAR WHAT THEY SAY HERE, in any words or language (is this private, is it between us, is it anonymous, will my boss see it).',
+    `Answer first, with these facts and nothing more reassuring than them. The facts are written here in English: when their latest message is in another language, translate every one of them and reply wholly in theirs. The facts: "It is not anonymous. ${facts}"`,
+    'Never say or suggest that it stays between the two of you, that it is private or anonymous, or that somebody will not see it. Asking this is not a complaint about anybody.',
+  ].join('\n');
 }

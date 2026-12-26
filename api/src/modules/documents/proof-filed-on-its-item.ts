@@ -1,10 +1,11 @@
 import { readsAsAPayment, readsAsASignedOrder } from '../board/a-deals-four-criteria';
+import { mayBeProof } from './what-kind-of-thing-a-document-is';
 import { KINDS_THAT_ARE_NOT_WORK } from '../board/the-kind-of-work';
 import { weCouldNotReadIt } from './a-document-we-could-not-read-is-not-a-source';
 import { whatADocumentSays } from './what-a-document-says';
-import { BILL, LOAN_OWED, F, OFFICE_ITEM, aBillIsNamed, theStagesKept } from '../board/the-collections-record';
-import { STAGE_DONE, THE_STEPS_A_DOCUMENT_SHOWS } from '../board/an-offices-open-items';
-import { withTheStageKept } from '../board/a-deals-stages-are-kept';
+import { BILL, LOAN_OWED, F, OFFICE_ITEM, aBillIsNamed } from '../board/the-collections-record';
+import { THE_STEPS_A_DOCUMENT_SHOWS } from '../board/an-offices-open-items';
+import { withTheStageKept, whereItStands } from '../board/a-deals-stages-are-kept';
 
 /**
  * PROOF ADDED IN A CHECK-IN IS FILED ON ITS ITEM (Release 1B, pull request 2 of 3; Hafsah, 18 October 2026: "Proof added in a
@@ -159,7 +160,7 @@ export function whatItShows(content: string | null | undefined): string | null {
   return first.length < t.length && !/[.!?]$/.test(first) ? `${first}...` : first;
 }
 
-type ADocumentsWords = { fileName?: string | null; uploaderNote?: string | null; content?: string | null; synthesis?: string | null };
+type ADocumentsWords = { fileName?: string | null; uploaderNote?: string | null; content?: string | null; synthesis?: string | null; origin?: string | null };
 
 /** A document's words: its name, the note it was added with, and its text where it could be read. */
 function theWordsOf(doc: ADocumentsWords): string {
@@ -167,26 +168,22 @@ function theWordsOf(doc: ADocumentsWords): string {
 }
 
 /** What a document counts as on its item's board. On an office's item, the step it shows; anywhere else the board's own fixed rules for an order, a payment or a quote (rule 4: money stays a fixed rule). */
-function whatItIsFiledAs(read: WhatTheDocumentIs, doc: ADocumentsWords): { workItemId: string | null; itemName: string | null; countsAs: string | null; countsAsProof: boolean } {
-  const countsAs = read.item?.kind === OFFICE_ITEM ? read.step : whatItCountsAs(theWordsOf(doc));
-  return { workItemId: read.item?.id ?? null, itemName: read.item?.name ?? null, countsAs, countsAsProof: !!countsAs };
+function whatItIsFiledAs(read: WhatTheDocumentIs, doc: ADocumentsWords): { workItemId: string | null; itemName: string | null; countsAs: string | null } {
+  const countsAs = !mayBeProof(doc.origin) ? null : read.item?.kind === OFFICE_ITEM ? read.step : whatItCountsAs(theWordsOf(doc));
+  /* Whether it is proof is never kept here: it is read from the record by the one owner of proof (the-proof-on-each-item.ts; D-12-R12-01). */
+  return { workItemId: read.item?.id ?? null, itemName: read.item?.name ?? null, countsAs };
 }
 
 type AnItemWithItsStage = AnItem & { stage?: string | null; createdAt?: Date | string | null };
 
 /**
  * THE STEP A DOCUMENT SHOWS MOVES ITS ITEM (fix-plan-round-2, change D). A certificate received puts its item at Done, a query letter at
- * Waiting on someone else, kept with its day like any stage (by "document"). The document is the newest word on its item when it comes in;
- * read again later (filed on nothing first), it moves the item only where nothing on record moved it since, except Done, which the
- * document shows whatever was said after it. Words alone never undo a Done a document shows (board.listener.ts).
+ * Waiting on someone else, kept with its day like any stage (by "document"), where it stands in the order things happened (whereItStands).
  */
-async function theItemMovesToTheStepItShows(prisma: any, item: AnItemWithItsStage | null, step: string | null, at: Date, readAgain = false): Promise<void> {
-  if (!item || !step || item.stage === step) return;
-  const kept = theStagesKept(item.fields);
-  const last = kept[kept.length - 1];
-  if (readAgain && step !== STAGE_DONE && last && new Date(last.on).getTime() > at.getTime()) return;
+async function theItemMovesToTheStepItShows(prisma: any, item: AnItemWithItsStage | null, step: string | null, at: Date): Promise<void> {
+  if (!item || !step) return;
   const fields = withTheStageKept(item.fields, step, at, 'document', { stage: item.stage ?? null, since: null });
-  await Promise.resolve(prisma.workItem?.update?.({ where: { id: item.id }, data: { stage: step, fields } })).catch(() => undefined);
+  await Promise.resolve(prisma.workItem?.update?.({ where: { id: item.id }, data: { stage: whereItStands(fields) ?? step, fields } })).catch(() => undefined);
 }
 
 const ITEM_SELECT = { id: true, kind: true, name: true, stage: true, ownerParticipantId: true, fields: true, createdAt: true };
@@ -205,7 +202,7 @@ export async function keepTheProofOfACheckIn(prisma: any, reader: TheReader | nu
   return fileTheProofOnItsItem(prisma, reader, doc, new Date(), false);
 }
 
-type ADocumentToFile = { id: string; groundId: string; participantId: string | null; fileName: string; mimeType: string; uploaderNote?: string | null; content: string; synthesis?: string | null };
+type ADocumentToFile = { id: string; groundId: string; participantId: string | null; fileName: string; mimeType: string; uploaderNote?: string | null; content: string; synthesis?: string | null; origin?: string | null };
 
 /** Reads a document against the check-in's items, or against none (`againstTheItems` false), and files it on the one it is about: on the row kept for it when it came in, or a new one. */
 export async function fileTheProofOnItsItem(
@@ -238,13 +235,12 @@ export async function fileTheProofOnItsItem(
     /* What a person reads it as is the model's; where it gives nothing, a photo or a document, and the reading's own summary. */
     readAs: read.readAs ?? (/^image\//i.test(String(doc.mimeType ?? '')) ? 'A photo' : 'A document'),
     countsAs: filed.countsAs,
-    countsAsProof: filed.countsAsProof,
     shows: read.shows ?? whatItShows(doc.synthesis),
   };
   const select = { id: true, itemName: true };
   const made = kept?.id ? await prisma.itemEvidence.update({ where: { id: kept.id }, data, select }) : await prisma.itemEvidence.create({ data, select });
   /* Words said after it in the same check-in may have moved the item since, and they stand, except a Done the document shows. */
-  await theItemMovesToTheStepItShows(prisma, read.item as AnItemWithItsStage | null, filed.countsAs && read.item?.kind === OFFICE_ITEM ? filed.countsAs : null, now, true);
+  await theItemMovesToTheStepItShows(prisma, read.item as AnItemWithItsStage | null, filed.countsAs && read.item?.kind === OFFICE_ITEM ? filed.countsAs : null, now);
   return made;
 }
 
@@ -274,7 +270,7 @@ export async function fileProofThatWasFiledOnNothing(
   const sentInIt = (o: any) => !!sentIn && o.participantId === sentIn.participantId && !!o.createdAt && new Date(o.createdAt).getTime() >= sentIn.since.getTime();
   let filed = 0;
   for (const o of waiting.filter(sentInIt)) {
-    const doc: any = await Promise.resolve(prisma.groundDocument?.findUnique?.({ where: { id: o.documentId }, select: { fileName: true, mimeType: true, uploaderNote: true, content: true, synthesis: true } as any })).catch(() => null);
+    const doc: any = await Promise.resolve(prisma.groundDocument?.findUnique?.({ where: { id: o.documentId }, select: { fileName: true, mimeType: true, uploaderNote: true, content: true, synthesis: true, origin: true } as any })).catch(() => null);
     if (!doc) continue;
     const made: any = await fileTheProofOnItsItem(prisma, reader, { ...doc, id: o.documentId, groundId, participantId: o.participantId ?? null }, new Date(o.createdAt)).catch(() => null);
     if (made?.itemName) filed++;
@@ -286,14 +282,14 @@ export async function fileProofThatWasFiledOnNothing(
     : !filedAt || !i.createdAt || new Date(i.createdAt).getTime() >= new Date(filedAt).getTime());
   for (const o of waiting.filter((x) => !sentInIt(x))) {
     const offered = theItemsItMayBeAbout(items).filter((i) => isNew(i, o.createdAt));
-    const doc: any = await Promise.resolve(prisma.groundDocument?.findUnique?.({ where: { id: o.documentId }, select: { fileName: true, uploaderNote: true, content: true, synthesis: true } as any })).catch(() => null);
+    const doc: any = await Promise.resolve(prisma.groundDocument?.findUnique?.({ where: { id: o.documentId }, select: { fileName: true, uploaderNote: true, content: true, synthesis: true, origin: true } as any })).catch(() => null);
     if (!doc) continue;
     if (!offered.length && !theExactItem(doc, items, o.participantId ?? null)) continue;
     const read = await whatTheDocumentIs(reader, doc, items, o.participantId ?? null, null, offered);
     if (!read.item) continue;
     const filedAs = whatItIsFiledAs(read, doc);
     await prisma.itemEvidence.update({ where: { id: o.id }, data: filedAs }).catch(() => undefined);
-    await theItemMovesToTheStepItShows(prisma, read.item as AnItemWithItsStage, read.item.kind === OFFICE_ITEM ? filedAs.countsAs : null, o.createdAt ? new Date(o.createdAt) : new Date(), true);
+    await theItemMovesToTheStepItShows(prisma, read.item as AnItemWithItsStage, read.item.kind === OFFICE_ITEM ? filedAs.countsAs : null, o.createdAt ? new Date(o.createdAt) : new Date());
     filed++;
   }
   return filed;

@@ -79,7 +79,8 @@ describe('the public pricing page and the in-app one', () => {
      * pages must state the same free-tier claim. Worth noting the unit did NOT change - the meter
      * counts containers, and a container is what a check-in now means, so ten is still ten.
      */
-    expect(html).toMatch(/1 month free, WhatsApp included, no card required/)
+    /* Hafsah, 10 December 2026: every team gets the free month, whatever its size, and WhatsApp is part of every plan. */
+    expect(html).toMatch(/first month free, WhatsApp included, no card required/)
     expect(html).toMatch(/[Uu]nlimited sessions/)
     expect(html).not.toMatch(/3 months/)
   })

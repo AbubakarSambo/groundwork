@@ -8,8 +8,9 @@ import { quotedThenEnding } from './a-quote-takes-no-second-mark';
  *
  * DETECTION IS RULES, NOT A MODEL, and that is the same decision as the router. A model deciding
  * that somebody committed to something would be a model deciding to write - and every message
- * reaching it may carry text from a customer's own systems. What the rules find is only ever a
- * PROPOSAL; a person's plain yes is what writes it.
+ * reaching it may carry text from a customer's own systems. What the rules find is the person's own
+ * sentence, so it is written as they said it, with no yes asked for (channels month, run 9, R9-17:
+ * a promise offered back for a yes and never answered left the record saying nothing).
  *
  * It will miss things. That is the correct direction to be wrong in: a missed commitment is a
  * commitment somebody can still state, and a wrongly-invented one is a record about them that they
@@ -76,16 +77,18 @@ export function catchCommitment(message: string): Caught | null {
  * a write about something the person has forgotten being asked - which is worse than having no
  * confirmation at all, because they will believe they agreed to it.
  */
-export type Resolution = 'accept' | 'decline' | 'drop';
+/* 'not read': the model could not be reached, so nobody knows what the answer was; what waits stays waiting (D-363M). */
+export type Resolution = 'accept' | 'decline' | 'drop' | 'not read';
 
 /* A polite yes is a yes: "Yes please." by email left a check-in unopened (evaluation, 23 November). */
 const YES = /^(?:y|ye|yes|yep|yeah|yup|ok|okay|sure|please do|go ahead|do it|correct|that'?s right)\b(?:,?\s+(?:please|thanks|thank you))?\s*[.!]?$/i;
-const NO = /^(?:n|no|nope|nah|don'?t|do not|no thanks|leave it|cancel|not that)\b[.!]?$/i;
+/** A plain no, the one list every say-back reads (a-yes-that-moves-money.ts reads it too). */
+export const NO_WORDS = /^(?:n|no|nope|nah|don'?t|do not|no thanks|leave it|cancel|not that)\b[.!]?$/i;
 
 export function resolveConfirmation(message: string): Resolution {
   const t = (message ?? '').trim();
   if (YES.test(t)) return 'accept';
-  if (NO.test(t)) return 'decline';
+  if (NO_WORDS.test(t)) return 'decline';
   return 'drop';
 }
 

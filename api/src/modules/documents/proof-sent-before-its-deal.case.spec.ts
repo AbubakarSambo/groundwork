@@ -110,9 +110,12 @@ describe("a document sent in a check-in is filed once that check-in's records ar
         anthropic: null,
         history: async () => null,
       }, 'g', new Date('2026-11-13T03:00:00Z')))!;
-      const line = reading.content.split('\n').find((l) => l.startsWith('[w-cold]'))!;
-      expect(line).toContain('Filed on it: A temperature log.');
-      expect(line).not.toContain('Nothing is filed on it');
+      /* What the file shows is beside its name (the risk writer, since the merge of the recording branch). Changed 25 December: since 24 December
+         the writer reads the check-in's account, as JSON, so the photo is read in the cold room's own files. */
+      const items: any[] = JSON.parse(reading.content.split('\n').find((l) => l.startsWith('{"items":'))!).items;
+      const filesOf = (id: string) => items.find((i) => i.id === id).files.map((f: any) => [f.name, f.shows]);
+      expect(filesOf('w-cold')).toEqual([['the temperature log', 'It shows the Nakuru cold room above 2 to 6 C from 7 to 10 November.']]);
+      expect(filesOf('w-nakuru')).toEqual([]);
     });
   }
 

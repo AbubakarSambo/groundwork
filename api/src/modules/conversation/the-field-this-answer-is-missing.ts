@@ -132,7 +132,7 @@ const WHAT_THE_SHAPE_WANTS: Record<AField['shape'], string> = {
   ACTOR: 'Press for the kind of person or organisation, and a named one where they have it.',
   COUNT: 'Press for how many. A number, not "several".',
   DATE: 'Press for by when. A month is enough; "soon" is not.',
-  MONEY: 'Press for the amount and the currency.',
+  MONEY: 'Press for the amount. Never ask what currency it is in; they answer in the money they use, and the target already says it.',
   CHOICE: 'Their situation is one of a few. Ask plainly and let them say which - do not read the options out like a form.',
 };
 

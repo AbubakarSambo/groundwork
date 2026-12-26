@@ -29,7 +29,7 @@ describe('the report-ready mail', () => {
     expect(tell).toMatch(/await this\.theReportReadySubject\(ground, p\)/);
     /* And release() sends through it, not on its own. */
     const release = reports.slice(reports.indexOf('async release('), reports.indexOf('async tellThemTheReportIsReady('));
-    expect(release).toContain('await this.tellThemTheReportIsReady(groundId, roundNow, undefined, sharedBecauseLeadLeft?.sentence)');
+    expect(release).toContain('await this.tellThemTheReportIsReady(groundId, session, undefined, o.becauseTheLeadLeft?.sentence)');
     expect(release).not.toContain('sendReportReady(');
   });
   it('and the invite page honours next only for a report path', () => {

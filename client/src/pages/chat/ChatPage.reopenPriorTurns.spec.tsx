@@ -55,7 +55,7 @@ describe('#3 REOPEN: a correction session renders the prior session read-only', 
     // the prior account renders...
     await screen.findByText(/Finance self-serving month-end numbers by Q3/i, {}, { timeout: 4000 })
     // ...labelled plainly (15 November, audit row 10)...
-    expect(screen.getByText('What you said before.')).toBeTruthy()
+    expect(screen.getByText('What you said before')).toBeTruthy()
     // ...with no explainer: nothing says it cannot be changed, because the conversation is where it is corrected.
     expect(screen.queryByText(/not change it|not a replacement|stays on record/i)).toBeNull()
   })

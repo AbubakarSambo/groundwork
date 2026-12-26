@@ -25,10 +25,5 @@ export function theLeadsNoteParts(role: string | null | undefined): { heading: s
 export function theLeadsNote(role: string | null | undefined): string | null {
   const parts = theLeadsNoteParts(role)
   if (!parts) return null
-  return parts.note ? `${parts.heading}. ${parts.note}` : `${parts.heading}.`
-}
-
-/** Whether an invitation is still waiting for its start day, so no "Resend invite" is offered for it. */
-export function waitsForItsStart(p: { invitedAt?: string | null; startsAt?: string | null; awaitingSeat?: boolean }, now = new Date()): boolean {
-  return !p.invitedAt && !p.awaitingSeat && !!p.startsAt && new Date(p.startsAt).getTime() > now.getTime()
+  return parts.note ? `${parts.heading} says “${parts.note}”` : `${parts.heading}.`
 }

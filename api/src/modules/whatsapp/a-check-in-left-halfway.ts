@@ -1,4 +1,5 @@
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { theStartOfTheDayIn } from '../grounds/the-check-ins-own-schedule';
 import { localHour } from '../email/nothing-lands-at-3am';
 import { keptOffThePhone } from './a-check-in-kept-off-the-phone';
 import { RELEASE_MOMENT_KEY, theMomentIn } from '../grounds/the-release-moment';
@@ -69,7 +70,21 @@ export function closesInHalfAnHourSaying(label: string, simplerWords?: boolean |
   return `Your check-in for "${label}" closes in 30 minutes if nothing else is said. Add anything you still want on the record now.`;
 }
 
-/* The clock closes a check-in for one reason only: twelve hours of quiet. Its age never closes it (R5-11). */
+/**
+ * WHEN A QUIET SESSION CLOSES (the 19 December demo recording, issue 3): twelve hours after the last real word, and never before the day that word
+ * was said in is over where the organisation is, so nobody's check-in closes while they are still expected to answer that day. The close
+ * and its warning half an hour before both read this one moment.
+ */
+export const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+export const THE_WARNING_COMES_BEFORE_MS = 30 * 60 * 1000;
+export function whenAQuietSessionCloses(lastWordAt: Date, zone: string | null | undefined): Date {
+  const z = zone || THE_PRODUCTS_OWN_ZONE;
+  const day = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }).format(lastWordAt)}T00:00:00Z`).getTime();
+  const theDayIsOver = theStartOfTheDayIn(z, day + 86_400_000);
+  return new Date(Math.max(lastWordAt.getTime() + TWELVE_HOURS_MS, theDayIsOver.getTime()));
+}
+
+/* The clock closes a check-in for one reason only: twelve hours of quiet, once the day is over. Its age never closes it (R5-11). */
 export function closedByTheClockSaying(label: string, simplerWords?: boolean | null): string {
   if (simplerWords) return `Your check-in for "${label}" has closed, because nothing was said for twelve hours. Everything you said is saved.`;
   return `Your check-in for "${label}" has closed, because nothing was said for twelve hours. Everything you said is kept on the record.`;
@@ -144,7 +159,8 @@ export async function warnTheirPhone(prisma: any, whatsapp: Sender, checkInId: s
 /**
  * Closed by the clock: say so, with the true reason (twelve hours of quiet), before the report follows. Said once: if a message about this
  * close was ever recorded (sent or not), nothing more goes, so a close that fails and is tried again does not
- * message the person twice. There is no leave check here: it answers a session they had open.
+ * message the person twice. There is no leave check here: it answers a session they had open. Held for the night, it is not sent in the morning,
+ * where the next check-in's first question already says where they are (ABOUT_THE_NEXT_HOUR, whatsapp.service.ts).
  */
 export async function tellThemTheClockClosedIt(prisma: any, whatsapp: Sender, checkInId: string): Promise<boolean> {
   const already = await prisma.whatsAppSend?.findFirst?.({ where: { checkInId, kind: { startsWith: CLOSED_BY_THE_CLOCK } }, select: { id: true } })?.catch?.(() => null);

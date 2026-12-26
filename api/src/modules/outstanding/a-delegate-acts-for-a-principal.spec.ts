@@ -42,10 +42,10 @@ describe('naming somebody to act for you is done by talking, said back first, an
   it('the whole conversation, as Ebele reads it', async () => {
     const o = anOrganisationForAnExecutive(NOW);
     const back = await o.says('u-ebele', 'My EA is Amina Yusuf, Amina can do things for me.');
-    expect(back).toBe('I will let Amina Yusuf act for you. Amina Yusuf will be able to read what is outstanding and what needs your decision, and nothing that you could not read yourself. Everything Amina Yusuf does will be written down as "Amina Yusuf for Ebele". You never have to sign in, and you can end this by telling me. Shall I do that?');
+    expect(back).toBe('I will let Amina Yusuf act for you. Amina Yusuf will be able to read what is outstanding and what needs your decision, and nothing that you could not read yourself. Amina Yusuf can prepare and change things for you, but cannot approve anything for you, because only your own word approves. Amina Yusuf receives the final version of your year-end report only if you name Amina Yusuf to receive it. Everything Amina Yusuf does will be written down as "Amina Yusuf for Ebele". You never have to sign in, and you can end this by telling me. Shall I do that?');
     expect(o.tables.delegate.rows).toHaveLength(0);
 
-    expect(await o.says('u-ebele', 'yes')).toBe('Done. Amina Yusuf can now act for you. To end it, tell me that Amina Yusuf can no longer act for you.');
+    expect(await o.says('u-ebele', 'yes')).toBe('Done. Amina Yusuf can now act for you. Amina Yusuf can prepare and change things for you, but cannot approve anything for you, because only your own word approves. Amina Yusuf receives the final version of your year-end report only if you name Amina Yusuf to receive it. To end it, tell me that Amina Yusuf can no longer act for you.');
     expect(o.tables.delegate.rows).toHaveLength(1);
     expect(o.tables.delegate.rows[0]).toMatchObject({ principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', createdVia: 'chat', revokedAt: null });
     /* Changed 22 November 2026 (release test of 21 November, Ask #71): asking Ask, or letting somebody act for you, never makes the two standing jobs. Only an admin adding a senior person does (executive-onboarding/onboard-an-executive.ts), so a lead who names an assistant is never sent a year-end report. */
@@ -110,7 +110,7 @@ describe('what a delegate reads is what the principal could read, and never more
       /* Whose matters these are is said, so Amina is never answered as if they were hers. */
       expect(register).toContain('Ebele');
       expect(register).not.toMatch(/\bYou have it\b/);
-      expect(register).toContain('Get the ministry’s reply on the budget. Amina Yusuf has it, and it is waiting on the ministry.');
+      expect(register).toContain('Get the ministry’s reply on the budget. Amina Yusuf has it, and it has been waiting on the ministry since Monday 2 November.');
       expect(register).toContain('Circulate the committee minutes.');
       expect(register).toContain('Chase the audit letter.');
       expect(said).toContain(register.split('\n').find((l) => l.trim())!.trim());

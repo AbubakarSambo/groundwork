@@ -12,7 +12,7 @@ describe('"back" in a check-in that was begun', () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ask:ci-1' } });
     h.conversation.getTranscript = jest.fn(async () => ({ turns: [{ role: 'PERSON', content: 'The update went on Friday.' }, { role: 'AI', content: 'Has that decision come through?' }] }));
     await h.service.handle('org-1', h.message('back'), 'ours');
-    expect(h.said).toEqual(['You are back in your check-in. Sales team, Q4, session 2. Carry on where you left off.\n\nHas that decision come through?']);
+    expect(h.said).toEqual(['You are back in session 2 of your check-in for "Sales team, Q4". Carry on where you left off.\n\nHas that decision come through?']);
     expect(h.conversation.getTranscript).toHaveBeenCalledWith('ci-1', 'u-1');
   });
 
@@ -20,10 +20,10 @@ describe('"back" in a check-in that was begun', () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ask:ci-1' } });
     h.conversation.getTranscript = jest.fn(async () => ({ turns: [{ role: 'AI', content: 'Has that decision come through?' }, { role: 'PERSON', content: 'Yes.' }] }));
     await h.service.handle('org-1', h.message('back'), 'ours');
-    expect(h.said).toEqual(['You are back in your check-in. Sales team, Q4, session 2. Carry on where you left off.']);
+    expect(h.said).toEqual(['You are back in session 2 of your check-in for "Sales team, Q4". Carry on where you left off.']);
     const g = anInboundHarness({ open: [SALES], thread: { checkInId: 'ask:ci-1' } });
     g.conversation.getTranscript = jest.fn(async () => { throw new Error('no'); });
     await g.service.handle('org-1', g.message('back'), 'ours');
-    expect(g.said).toEqual(['You are back in your check-in. Sales team, Q4, session 2. Carry on where you left off.']);
+    expect(g.said).toEqual(['You are back in session 2 of your check-in for "Sales team, Q4". Carry on where you left off.']);
   });
 });

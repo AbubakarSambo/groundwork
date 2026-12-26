@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -38,6 +40,22 @@ describe('Ebele, who runs the office check-in, reads every item', () => {
     expect(row('HB. 1423 levy bill').textContent).toContain('Groundwork')
     expect(row('HB. 1423 levy bill').textContent).toContain('Second reading')
     expect(document.body.innerHTML).toContain('25% done with proof')
+    /* Recording 15, F2.3: the bar's outline has its key, a field nobody gave is left empty, and a detail is a label over its value. */
+    expect(screen.getByText('The outline is what people told us. The solid part has proof.')).toBeTruthy()
+    expect(row('October cash-book gap').textContent).not.toMatch(/Not said(?! yet)/)
+    expect(text()).not.toContain('Logged')
+    const how = within(row('HB. 1423 levy bill')).getByText('How')
+    /* CHANGED (recording 18, F2.3): the detail has its own class, so it no longer takes the sales panel's 16px gap; the label sits tight
+       over its value, with more space before the next pair, and the value is in ordinary weight. */
+    expect(how.className).toBe('pb-item-detail-label')
+    expect(how.parentElement!.textContent).toBe('HowA memorandum')
+    expect(how.parentElement!.closest('b')).toBeNull()
+    const css = readFileSync(resolve(__dirname, 'pictured-board.css'), 'utf8')
+    const rule = /\.pb-item-detail \{([^}]*)\}/.exec(css)![1]
+    expect(rule).not.toContain('gap:') /* the label sits straight on its value, */
+    expect(rule).toContain('margin-top: var(--ds-space-8)') /* with clear space before the next pair */
+    expect(rule).toContain('font-weight: 400')
+    expect(text()).toContain('This happened to one item. It is not done yet.')
     expect(text()).not.toMatch(/\bKES\b|\bpaid\b|client|invoice/i)
   })
 })

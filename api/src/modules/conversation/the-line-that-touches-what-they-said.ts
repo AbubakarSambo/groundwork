@@ -112,34 +112,16 @@ export function theLineWorthPuttingToThem(
 }
 
 /**
- * THE FACT IS PUT BY THE PRODUCT; THE QUESTION IS THE SESSION'S.
+ * THE LINE IS HANDED OVER; WHETHER IT DISAGREES IS THE SESSION'S TO JUDGE (the 19 December demo run, issue 4).
  *
- * Everything before this - the attribution, the instructions, the computed overlap, an exception
- * written into both of the rules that were suppressing it, the block moved to the end of the
- * prompt - got the session as far as "Which is right? A plan can be out of date" and, at its best,
- * "There's a document called handover-plan". It named the file. It would not say the date.
- *
- * The cause is real and is not the model being lazy: two absolutes in its own prompt forbid stating
- * a date the person did not give, both of them right, and the citation worth making is almost
- * always a date. More prose loses to an absolute; that route is measured and finished.
- *
- * So the sentence stops being something the model is asked to produce. The quotation is written
- * here, from the document, and put to the person BEFORE the model's turn - deterministic, always
- * exactly what the file says, and impossible to decline. The session is then told the difference
- * has already been shown and asked only to do the thing it is good at: put the question.
- *
- * That is the same split the rest of this product runs on - code owns what is true, the model owns
- * what to ask about it - and it is why this is the last version of this fix rather than the fourth
- * attempt at wording.
+ * The quotation used to be written here and put in front of the model's reply, "That does not match what you have just told me", whenever
+ * a line shared a subject word and carried another date. Tunde said the Apapa demurrage approval came through, and was told the Ministry of
+ * Finance letter, "application dated 14 October", did not match: the two were about different things, and nothing disagreed. Sharing a word
+ * is not disagreeing, and only reading both can tell. So the line, its file and who shared it go to the session as something to read against
+ * what they said, and the session says it, quoting it word for word with its date, only where the two truly give different values for the
+ * same thing. Quoting the document is not stating a date they did not give; the directive says so, so the timeframe rule does not stop it.
  */
-export interface PutThisToThem {
-  /** Written by us, from the document, and shown to the person as the product's own line. */
-  citation: string;
-  /** What the session is told, now that the fact is already on the screen. */
-  directive: string;
-}
-
-export function whatToPutToThem(said: string, docs: SharedDocumentLine[]): PutThisToThem | null {
+export function whatToPutToThem(said: string, docs: SharedDocumentLine[]): string | null {
   const hit = theLineWorthPuttingToThem(said, docs);
   if (!hit) return null;
 
@@ -147,38 +129,10 @@ export function whatToPutToThem(said: string, docs: SharedDocumentLine[]): PutTh
     ? hit.who ? `${hit.who}, who runs this check-in` : 'the person who runs this check-in'
     : hit.who || 'somebody else in this check-in';
 
-  return {
-    /*
-     * Attributed, quoted exactly, and explicitly NOT a correction - a document can be out of date
-     * and the person is usually the one who knows. It says what the file says and stops.
-     */
-    citation:
-      `"${hit.fileName}", shared with everyone here by ${source}, says: "${hit.line}" `
-      + 'That does not match what you have just told me, and the document may well be the part that '
-      + 'is wrong.',
-    directive:
-      `THE DIFFERENCE HAS ALREADY BEEN PUT TO THEM THIS TURN. The line above your reply reads:\n\n`
-      + `  "${hit.line}" - from "${hit.fileName}", shared by ${source}\n\n`
-      + 'They have read it. Do NOT quote the document again, do not restate the date, and do not '
-      + 'open by summarising what they just said. Ask which is right, in one short question, and '
-      + 'take whatever they answer as the record. A document can be out of date and they are '
-      + 'usually the one who knows.',
-  };
-}
-
-/**
- * Whether a reply already carries the document's own words, for the paths that check afterwards
- * rather than putting the line first. A quotation the person has already read must not be printed
- * at them twice.
- */
-export function theReplyAlreadyQuotesIt(reply: string, line: string): boolean {
-  const shape = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const said = shape(reply);
-  const wanted = shape(line);
-  if (!wanted) return true;
-  /* The distinctive middle of the line rather than all of it: a reply that quotes most of a
-     sentence has quoted it. */
-  const words = wanted.split(' ');
-  const middle = words.slice(0, Math.max(4, Math.ceil(words.length * 0.6))).join(' ');
-  return said.includes(middle);
+  return `A LINE OF A SHARED DOCUMENT THAT MAY BEAR ON WHAT THEY JUST SAID:\n\n`
+    + `  "${hit.line}" - from "${hit.fileName}", shared with everyone here by ${source}\n\n`
+    + 'Read it against what they said. Only if both are about the same thing and give it different values (two dates, two amounts, two '
+    + 'stages), put the line to them word for word, its date included, with the file and who shared it, and ask which is right: a document '
+    + 'can be out of date and they are usually the one who knows. Quoting the document is not stating a date they did not give. If the line '
+    + 'is about something else, or agrees with them, say nothing about it.';
 }

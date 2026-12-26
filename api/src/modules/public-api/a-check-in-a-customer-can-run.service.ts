@@ -460,6 +460,7 @@ export class ACheckInACustomerCanRunService {
       select: { groundId: true },
     });
     if (!checkIn) throw new NotFoundException('We cannot see that check-in.');
-    return this.documents.upload(checkIn.groundId, userId, file, consentConfirmed, uploaderNote);
+    /* Added to the check-in it names, so it is answered there as on the web: the note kept as what they said, the file's own reply written once. */
+    return this.documents.upload(checkIn.groundId, userId, file, consentConfirmed, uploaderNote, { checkInId });
   }
 }

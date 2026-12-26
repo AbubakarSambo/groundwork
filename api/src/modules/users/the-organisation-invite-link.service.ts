@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { theirPlaceHereOnceAdded } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 import { PrismaService } from '../prisma/prisma.service';
 import { BillingService } from '../billing/billing.service';
 import { AuthService } from '../auth/auth.service';
@@ -111,43 +112,32 @@ export class TheOrganisationInviteLinkService {
       ? await this.prisma.organization.findUnique({ where: { inviteLinkCode: code }, select: { id: true, name: true, email: true, joinDomain: true, guestsMayJoin: true, inviteLinkRole: true } })
       : null;
     if (!org) throw new ForbiddenException('That invite link is not open any more. Ask whoever sent it for the new one.');
-    const already = await this.prisma.organizationMembership.findUnique({
-      where: { userId_organizationId: { userId, organizationId: org.id } }, select: { id: true },
-    });
-    if (already) return this.auth.switchOrganization(userId, org.id, via);
-
-    const alreadyWaiting = await this.prisma.membershipRequest.findUnique({
-      where: { organizationId_userId: { organizationId: org.id, userId } }, select: { status: true },
-    });
-    if (alreadyWaiting?.status === 'PENDING') {
-      return { queuedForApproval: true as const, organisationName: org.name };
-    }
-
     /*
-     * SOMEONE FROM OUTSIDE THE DOMAIN WAITS FOR AN ADMIN (item 11): see the class comment.
+     * SOMEONE FROM OUTSIDE THE DOMAIN WAITS FOR AN ADMIN (item 11): see the class comment. Inside it, the link is the admin's yes.
      *
      * THE SAME DOMAIN "WHO CAN JOIN" MEANS (30 September, item 3): `effectiveJoinDomain`, not a
      * fresh read of `org.email`'s own domain - so an admin who has named or changed the domain on
      * the People page changes what the invite link checks too, not only the domain-join switch.
+     *
+     * Placed by the one owner of a person's place (third review, item 3), as the role the link gives, counted under the organisation's
+     * lock. With no seat for them nothing is written and they are told. Somebody already in is switched in; somebody waiting still waits;
+     * somebody an admin said no to who comes back asks again, so an admin is asked again (third review, items 5 and 7).
      */
     const joiner = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
     const orgDomain = effectiveJoinDomain(org);
-    const orgHasARealDomain = !!orgDomain;
-    const matchesTheDomain = !orgHasARealDomain || orgDomain === theDomainOf(joiner?.email);
-    if (!matchesTheDomain) {
-      await this.prisma.membershipRequest.upsert({
-        where: { organizationId_userId: { organizationId: org.id, userId } },
-        create: { organizationId: org.id, userId, email: (joiner?.email ?? '').toLowerCase(), viaInvitation: false },
-        update: {},
+    const matchesTheDomain = !orgDomain || orgDomain === theDomainOf(joiner?.email);
+    const seatsIncluded = matchesTheDomain ? await this.billing.theSeatsThePlanIncludes(org.id) : undefined;
+    const placed = await this.prisma.$transaction(async (tx) => {
+      const p = await theirPlaceHereOnceAdded(tx as any, org.id, joiner?.email ?? '', {
+        byAnAdmin: matchesTheDomain, addedBy: null, groundId: null, seatsIncluded, role: theRoleTheLinkGives(org) as string, joinedHow: 'link',
       });
-      return { queuedForApproval: true as const, organisationName: org.name };
-    }
-
-    const room = await this.billing.canInviteMember(org.id);
-    if (!room.allowed) {
-      throw new BadRequestException(`${org.name} has no room for another person on its plan right now. Ask an admin there to make room, or to invite you when there is.`);
-    }
-    await this.prisma.organizationMembership.create({ data: { userId, organizationId: org.id, role: theRoleTheLinkGives(org) as any, joinedHow: 'link' } });
+      if (p === 'held for a seat') {
+        throw new BadRequestException(`${org.name} has no room for another person on its plan right now. Ask an admin there to make room, or to invite you when there is.`);
+      }
+      return p;
+    });
+    /* The admins are told by the one owner, as for every other way in (participants/somebody-is-waiting-at-the-door.ts). */
+    if (placed === 'waiting for a yes') return { queuedForApproval: true as const, organisationName: org.name };
     return this.auth.switchOrganization(userId, org.id, via);
   }
 }

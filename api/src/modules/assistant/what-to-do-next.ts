@@ -107,7 +107,7 @@ export function theOneToDoFirst(input: {
 
   const left = total - 1;
   const rest = left > 0 ? ` After that, ${left === 1 ? 'one more thing is' : `${left} more things are`} open. Ask me what is on your list, or where you are needed, to see them.` : '';
-  return rules('what_next', text(`${first} ${why}${rest}\n\n${source.says}`), source);
+  return rules('what_next', text(`${first} ${why}${rest}`), source);
 }
 
 /** What the wording of this answer must keep: the thing named first, exactly as the record has it. */

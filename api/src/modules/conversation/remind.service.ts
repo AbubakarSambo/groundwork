@@ -18,6 +18,7 @@ import { nobodyElseIsIn, theLeadsFirstWords } from '../engagement/the-leads-own-
 import { theNudgeLineFor } from '../engagement/a-follow-up-from-their-own-record';
 import { theSameWordsAgain, rememberTheWords, writeDownTheSkip } from '../engagement/never-the-same-words-twice';
 import { WorkspaceNotifierService } from '../workspace/workspace-notifier.service';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import {
   whatToDoToday,
   theOneEmailForTheLead,
@@ -63,7 +64,7 @@ export class RemindService {
 
     const ground = await this.prisma.ground.findUnique({
       where: { id: checkIn.groundId },
-      select: { id: true, label: true, startedFrom: true, scenario: true },
+      select: { id: true, label: true, startedFrom: true, scenario: true, organizationId: true },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
@@ -115,7 +116,7 @@ export class RemindService {
         /* For the invitation path: the token is the same one their first mail carried. */
         inviteToken: true,
         invitedAt: true,
-        user: { select: { firstName: true, emailNotifications: true, isActive: true, deletedAt: true, awaitingOrgApproval: true } },
+        user: { select: { firstName: true, emailNotifications: true, isActive: true, deletedAt: true } },
         checkIns: {
           where: { sessionNumber: checkIn.sessionNumber, isSetup: false },
           select: { id: true, status: true, createdAt: true },
@@ -130,9 +131,12 @@ export class RemindService {
      */
     const requesterRow = await this.prisma.groundParticipant.findFirst({
       where: { groundId: ground.id, userId: requestingUserId },
-      select: { id: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true, awaitingOrgApproval: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber, isSetup: false }, select: { status: true, createdAt: true } } },
+      select: { id: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber, isSetup: false }, select: { status: true, createdAt: true } } },
     });
-    const theWholeRound = [...allParticipants, ...(requesterRow ? [requesterRow as any] : [])];
+    /* Who is not let in yet, marked by the one reader at the door (group C third review): never chased by a lead's press (decision 77),
+       and never counted as somebody the round still waits on. */
+    const theWholeRound = await withWhoIsNotLetInMarked(this.prisma, [...allParticipants, ...(requesterRow ? [requesterRow as any] : [])] as any[], ground.organizationId);
+    const notLetInHere = new Set(theWholeRound.filter(isNotLetInYet).map((p: any) => p.id));
 
     /*
      * NOT SIMPLY "NOT COMPLETED". See who-is-worth-nudging.ts — that test also said yes to
@@ -140,7 +144,7 @@ export class RemindService {
      * anybody with no check-in for this session, whose reminder link was then built out of an
      * empty string and pointed at nothing.
      */
-    const considered = allParticipants.map((p) => ({
+    const considered = allParticipants.filter((p) => !notLetInHere.has(p.id)).map((p) => ({
       ...p,
       session: p.checkIns[0] ? { id: p.checkIns[0].id, status: p.checkIns[0].status as any, createdAt: (p.checkIns[0] as any).createdAt ?? null } : null,
       managingOnly: p.managingOnly,
@@ -398,10 +402,11 @@ export class RemindService {
       }
 
       /* "Yours is the last one we are waiting for" only when it is true of this person (the-last-one-we-are-waiting-for.ts). */
-      const theRound = await this.prisma.groundParticipant.findMany({
+      /* Marked by the one reader at the door, so nobody not let in yet is waited on or counted (group C third review). */
+      const theRound = await withWhoIsNotLetInMarked(this.prisma, await this.prisma.groundParticipant.findMany({
         where: { groundId: checkIn.groundId },
-        select: { id: true, userId: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true, awaitingOrgApproval: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber, isSetup: false }, select: { status: true, createdAt: true } } },
-      });
+        select: { id: true, userId: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber, isSetup: false }, select: { status: true, createdAt: true } } },
+      }) as any[]);
       const otherPartyCompleted = everyoneElseHasAnswered(participant.id, theRound as any);
 
       /* SOMEBODY WHO HAS NOT OPENED THEIR INVITATION GETS ITS LINK AGAIN (Rhea, 25 November 2026: two people "Not joined yet" a week on). The check-in's own

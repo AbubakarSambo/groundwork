@@ -1,4 +1,4 @@
-import { GroundScenario, GroundMoment, ObjectiveKind } from '@prisma/client';
+import { GroundScenario, GroundMoment, ObjectiveKind, Cadence } from '@prisma/client';
 
 /**
  * The contract, readable before you fail it.
@@ -33,6 +33,8 @@ export interface IntegrationStep {
   why: string;
   /** The thing that is not obvious and that costs an afternoon. */
   watchOutFor?: string;
+  /** The fields the call reads, each said once. */
+  fields?: Record<string, string>;
 }
 
 export const THE_SEQUENCE: IntegrationStep[] = [
@@ -45,10 +47,10 @@ export const THE_SEQUENCE: IntegrationStep[] = [
   },
   {
     n: 2,
-    call: 'Each person signs in to Groundwork once',
-    why: 'A check-in is opened AS somebody, and that needs an account rather than a directory entry.',
+    call: 'POST /api/v1/auth/member-signin  { email }',
+    why: 'A check-in is opened as somebody, and that needs a person who has signed in, not only a directory entry. Send each person\'s email address here, with no key, and Groundwork emails them a sign-in link. They are signed in once they open it.',
     watchOutFor:
-      'This is a human step in the middle of an automated sequence. Nothing before it will tell you it is coming, and step 4 refuses until it has happened.',
+      'This is a human step in the middle of an automated sequence: step 4 refuses until the person has opened their link. Somebody from another organisation who asked to join waits for an admin here to let them in, and step 4 says so.',
   },
   {
     n: 3,
@@ -60,7 +62,20 @@ export const THE_SEQUENCE: IntegrationStep[] = [
     call: 'POST /grounds',
     why: 'Open a check-in. Same engine and same report as one opened in the product.',
     watchOutFor:
-      'scenario and moment are both required, and both are closed sets - see `vocabulary` below. `startsAt` (ISO date) holds the first session until that day; `timelineDays` is any number of days, 21 for three weeks; `brief` is what everybody works from.',
+      'scenario, moment and cadence are closed sets - see `vocabulary` below. Somebody has to be named as opening it: a key belongs to your organisation, but a check-in has a real person as its initiator.',
+    fields: {
+      actingPersonExternalId: 'Required. Your id for the person opening the check-in. They lead it unless you send leadPersonExternalId.',
+      leadPersonExternalId: 'Your id for the person who leads it, when that is not the person opening it.',
+      label: 'Required. The name people see.',
+      scenario: 'Required. One of vocabulary.scenario.',
+      moment: 'Required. One of vocabulary.moment.',
+      participants: 'The people asked, as [{ personExternalId, roleAsDescribed }], by your ids. Each gets an invitation link back.',
+      cadence: 'How often people are asked. One of vocabulary.cadence.',
+      timelineDays: 'Any number of days, 21 for three weeks. Or send runsUntilEnded: true for a check-in that runs until its lead ends it.',
+      startsAt: 'ISO date. The first session waits until that day.',
+      endsAt: 'ISO date. No session is scheduled after it.',
+      brief: 'What everybody works from.',
+    },
   },
   {
     n: 5,
@@ -68,6 +83,15 @@ export const THE_SEQUENCE: IntegrationStep[] = [
     why: 'Put the objectives on the check-in. This is where evidence attaches.',
     watchOutFor:
       'The field is `text`, not `described`. `kind` is required and the seven values are not interchangeable.',
+    fields: {
+      objectives: 'Required. A list. One bad item refuses the whole batch, and nothing from it is written.',
+      'objectives[].externalId': 'Required. Your id for it.',
+      'objectives[].personExternalId': 'Required. Your id for the person it belongs to.',
+      'objectives[].kind': 'Required. One of vocabulary.objectiveKind.',
+      'objectives[].text': 'Required. What it is, in words.',
+      'objectives[].owedToPersonExternalId': 'Required for a COMMITMENT. Your id for the person waiting on it.',
+      'objectives[].dueSaid': 'When it is due, as somebody would say it, for example 29 January or next Friday.',
+    },
   },
   {
     n: 6,
@@ -75,6 +99,78 @@ export const THE_SEQUENCE: IntegrationStep[] = [
     why: 'Push your current numbers against those objectives.',
     watchOutFor:
       'Evidence attaches to an objective ON A CHECK-IN, not to a subject. Push it against a subject id and you get a 200 with `"matched": false` on every row and nothing written. The response carries `matched`, `unmatched` and a `says` line for exactly this: check `matched`, not the status code.',
+  },
+];
+
+/**
+ * THE CALLS AFTER THE SIX (D-102). Agreeing an objective, the findings, the sense-check and reading the report were in the reference and
+ * nowhere in this guide, so a developer met each of them first as a refusal.
+ */
+export const AND_AFTER_THAT: IntegrationStep[] = [
+  {
+    n: 7,
+    call: 'POST /objective-drafts',
+    why: 'Start agreeing an objective with other people. It is not an objective until it is seeded.',
+    fields: {
+      initiatorExternalId: 'Required. Your id for the person starting it.',
+      workingTitle: 'Required. What it is called for now.',
+      parentSubjectExternalId: 'The subject it sits under, when there is one.',
+    },
+  },
+  {
+    n: 8,
+    call: 'POST /objective-drafts/:id/answers',
+    why: 'Answer what the draft asks for next, in order: the measure, the target, why that number matters, and how it will move. GET /objective-drafts/:id says what it is asking for in askNext.',
+    fields: {
+      personExternalId: 'Required. Your id for the person answering.',
+      piece: 'Required. One of measure, target, justification, approach.',
+      body: 'Required. The answer, in their words.',
+    },
+  },
+  {
+    n: 9,
+    call: 'POST /objective-drafts/:id/contributions',
+    why: 'Somebody else says what they think the measure, target, title or date should be. Where two people give different answers, the draft holds the disagreement and cannot be seeded until they settle it.',
+    watchOutFor: 'Invite them first with POST /objective-drafts/:id/participants { byExternalId, personExternalId }. A disagreement is settled with POST /objective-drafts/:id/contentions/:contentionId/resolve { resolution }, which says what was agreed.',
+    fields: {
+      personExternalId: 'Required. Your id for the person.',
+      field: 'Required. One of measure, target, title, dueDate.',
+      body: 'Required. What they think it should be.',
+    },
+  },
+  {
+    n: 10,
+    call: 'POST /objective-drafts/:id/seed',
+    why: 'Make the agreed draft into an objective. It is refused while anybody still disagrees, and while nobody has said why the number matters or how it moves.',
+    watchOutFor: 'GET /objective-drafts/:id says ready, and when it is not ready, because says why.',
+    fields: {
+      externalId: 'Required. Your id for the objective it becomes.',
+      sourceSystem: 'Required. The name of your system.',
+    },
+  },
+  {
+    n: 11,
+    call: 'POST /findings/run',
+    why: 'Look at the record again now. A finding this run no longer sees is retired, so what GET /findings returns afterwards is the current set.',
+  },
+  {
+    n: 12,
+    call: 'GET /findings',
+    why: 'What the record shows that somebody should look at, with the evidence for each. GET /findings/structured groups them by what they need from a person.',
+  },
+  {
+    n: 13,
+    call: 'GET /grounds/:groundId/sense-check',
+    why: 'Questions to ask about the objectives on a check-in before anyone spends a quarter on them. For example, a target with no number, a commitment nobody is waiting on, or a standard nobody has shown the person it is about.',
+  },
+  {
+    n: 14,
+    call: 'GET /grounds/:groundId/report',
+    why: 'The report for a finished round, read as one person who may read it.',
+    watchOutFor: 'The report is written once everybody has answered. Until then this says how many have not finished.',
+    fields: {
+      as: 'Required, in the query. Your id for the person reading it. They read what they would read in Groundwork, and nothing more.',
+    },
   },
 ];
 
@@ -88,6 +184,7 @@ export const THE_SEQUENCE: IntegrationStep[] = [
  * it uses, every one of them acting as the signed-in person and never as anybody else.
  */
 export const THE_PANEL = {
+  whoCalls: 'Every route here is called as one signed-in person, with the panel session POST /embed/session returns, never with a key. A key token is refused on them.',
   embed: '<script src="{api}/embed.js" data-token="{identity token}"></script>; data-mode="anchor" data-anchor="#el" pins it inside your own element',
   session: 'POST /embed/session (the loader does this); GET /embed/opening returns the first line, what is due, and what the person can do next',
   routes: [
@@ -121,6 +218,7 @@ export const VOCABULARY = {
   scenario: Object.values(GroundScenario).filter((s) => s !== GroundScenario.HELP_TEAM_UNDERSTAND),
   moment: Object.values(GroundMoment),
   objectiveKind: Object.values(ObjectiveKind),
+  cadence: Object.values(Cadence),
 } as const;
 
 /**

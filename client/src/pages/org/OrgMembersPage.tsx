@@ -14,8 +14,11 @@ import { EveryoneHere } from './EveryoneHere'
 import { InvitePeople } from './InvitePeople'
 import { WhoCanOpenACheckIn } from './WhoCanOpenACheckIn'
 import { TheTeamsHere } from './ATeamPicker'
+import { SomebodyWhoDoesNotSignIn } from './SomebodyWhoDoesNotSignIn'
 import { Page, PageTitle, EdgeList, EdgeRow, Button, Section, Panel, Stack, Folded, Held } from '@/components/gw/ui'
 import { useTheDesignPass } from '@/lib/the-design-pass'
+import { companyApi } from '@/api/company'
+import { TheDirectory } from '@/pages/company/CompanyPage'
 
 /**
  * THE PEOPLE PAGE (U.4, A4 people.txt), as an admin reads it, in the prototype's order:
@@ -101,6 +104,7 @@ export function OrgMembersPage() {
   const { user } = useAuthStore()
   const qc = useQueryClient()
   const isAdmin = user?.role === 'ADMIN'
+  const desk = useQuery({ queryKey: ['company'], queryFn: companyApi.get, enabled: !!user && !isAdmin, staleTime: 30_000, retry: false })
   const designPass = useTheDesignPass()
   const orgName = user?.organization?.name ?? user?.organizationName ?? 'your organisation'
 
@@ -160,6 +164,9 @@ export function OrgMembersPage() {
           <Button kind="primary" onClick={() => setInviting(true)}>Invite a colleague</Button>
         </div>
         {inviting && <div id="invite-people"><InvitePeople /></div>}
+        {/* Everyone who works here with their phone numbers, as the Desk says they are here (D-366W: Achieng's People was empty): the
+            same directory the server serves her on the Desk, nothing more. */}
+        <TheDirectory people={(desk.data as any)?.desk?.directory ?? []} />
       </Page>
     )
   }
@@ -259,12 +266,13 @@ export function OrgMembersPage() {
 
       <EveryoneHere orgName={orgName} ownerId={ownerId} />
 
+      <SomebodyWhoDoesNotSignIn />
+
       <TheTeamsHere />
 
       {designPass && (
         <>
           {/* "More about how people join" was the fold these two sat in: now their heading, with both shown. */}
-          <h2 className="t-h2">More about how people join</h2>
           <WhoCanJoin orgName={orgName} />
           <WhoCanOpenACheckIn orgName={orgName} />
           <Section heading="Help your team get started">

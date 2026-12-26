@@ -66,7 +66,7 @@ describe('a chase the cap refused', () => {
     const updates: any[] = [];
     const prisma: any = {
       checkIn: { findMany: jest.fn(async (a: any) => (a.where?.status === 'NOT_STARTED' && a.select?.leadToldAt ? [row] : [])) },
-      groundParticipant: { findMany: jest.fn(async () => [{ id: 'p-o', userId: 'u-o', managingOnly: false, user: { isActive: true, deletedAt: null, awaitingOrgApproval: false }, checkIns: [] }]), update: jest.fn(async (a: any) => { updates.push(a); return {}; }), findUnique: jest.fn(async () => null) },
+      groundParticipant: { findMany: jest.fn(async () => [{ id: 'p-o', userId: 'u-o', managingOnly: false, user: { isActive: true, deletedAt: null }, checkIns: [] }]), update: jest.fn(async (a: any) => { updates.push(a); return {}; }), findUnique: jest.fn(async () => null) },
       leaveRequest: { findMany: jest.fn(async () => []) },
     };
     const email: any = { sendNudge: jest.fn(async () => outcome), sendWhoHasNotStarted: jest.fn(), sendAbsenceReminder: jest.fn(), buildCheckInUrl: (id: string) => `https://app.test/checkin/${id}` };

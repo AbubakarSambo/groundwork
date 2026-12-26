@@ -36,14 +36,26 @@ export interface AnOpenDocument {
   suggests?: string[];
   /** What the person said as they attached it, in their own words. */
   uploaderNote?: string | null;
+  /** The day it came in, said as the day it came, never as part of its name. */
+  cameOn?: string | null;
+  /** Whoever sent it took back what they said with it (theDocumentsTakenBack, the one owner): it shows nothing (retest 22, D-12-R20-01). */
+  takenBack?: boolean;
 }
+
+/** What every writer is told of a document taken back (theDocumentsTakenBack, the one owner): the report, the facts about each person and the risks. */
+export const A_DOCUMENT_TAKEN_BACK = 'Whoever sent it has taken back what they said with it, so it shows nothing and backs nothing: never read it as showing anything happened.';
 
 export function documentsSection(docs: readonly AnOpenDocument[]): string {
   if (!docs.length) return '';
   const lines = docs.map((d) => {
     const read = d.suggests?.length ? ` What was read from it: ${d.suggests.join('; ')}.` : ' Nothing was read from it.';
     const said = d.uploaderNote?.trim() ? ` They said as they attached it: "${d.uploaderNote.trim()}".` : '';
-    return `- "${d.fileName}", attached by ${d.attachedBy}.${read}${said}`;
+    /* The day it came is said as the day it came. Inside its name ("the letter ..., 16 January") it was read as the letter's own date, and
+       the report called a letter dated 13 January "dated 16 January" (20-day run, retest 7, D-12-R7-02). A date the letter carries is
+       in what was read from it. */
+    /* The same sentence the risk writer reads of a document taken back, so the report and What needs you say one thing of it. */
+    const withdrawn = d.takenBack ? ` ${A_DOCUMENT_TAKEN_BACK}` : '';
+    return `- "${d.fileName}", attached by ${d.attachedBy}${d.cameOn ? `, which came in on ${d.cameOn}` : ''}.${withdrawn}${read}${said}`;
   });
   return (
     'DOCUMENTS EVERYBODY ON THIS CHECK-IN CAN SEE (evidence the parties supplied. You may refer to ' +

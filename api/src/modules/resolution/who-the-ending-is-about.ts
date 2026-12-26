@@ -18,7 +18,8 @@ export function whoTheEndingIsAbout(
   names: Map<string, string>,
   readerParticipantId?: string | null,
 ): TheEndingIsAbout | null {
-  const others = parties.filter((p) => p.partyType !== PartyType.INITIATOR);
+  /* Given everybody ever on it, so the letter is the report's (everybodyTheLettersBelongTo); whoever has left is not who it is about. */
+  const others = parties.filter((p) => p.partyType !== PartyType.INITIATOR && !p.leftAt);
   if (others.length !== 1) return null;
   const theOne = others[0];
   if (readerParticipantId && theOne.id === readerParticipantId) return { isTheReader: true };

@@ -29,7 +29,7 @@ const ROSTER = strip(readFileSync(join(__dirname, '..', '..', 'components', 'gw'
 describe('a person the organisation has not let in yet', () => {
   it('says so on their row, instead of reading as an unopened invitation', () => {
     expect(ROSTER).toContain('is from outside your organisation, so an admin has to let them in before they can check in.')
-    expect(ROSTER).toContain('p.user?.awaitingOrgApproval')
+    expect(ROSTER).toContain('p.notLetInYet')
   })
 
   it('and an admin is sent where the approval is', () => {
@@ -37,7 +37,7 @@ describe('a person the organisation has not let in yet', () => {
   })
 
   it('is checked only after they have an account, so it cannot mask a real unopened invite', () => {
-    expect(ROSTER).toContain("if (p.userId && p.user?.awaitingOrgApproval) return 'admin'")
+    expect(ROSTER).toContain("if (p.userId && p.notLetInYet) return 'admin'")
   })
 })
 

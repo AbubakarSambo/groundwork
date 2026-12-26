@@ -1,3 +1,4 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { askGroundwork, textOf } from './request-92-harness';
 import { ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
 import { SALES_RUN, SALES_PEOPLE, answered, type Setup } from '../board/the-switchboards-sections-harness';
@@ -44,7 +45,7 @@ function gemini() {
     given,
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
     extract: jest.fn(async (prompt: string, history: any[], tool?: any) => {
-      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
+      if (isTheCheck(tool)) return NOTHING_FOUND;
       const content = String(history?.[0]?.content ?? '');
       if (/You read one message/.test(prompt)) {
         if (!/team goal/i.test(content)) return { kind: 'other' };
@@ -121,7 +122,8 @@ function asksHowTheTeamIs(userId: string, role: 'MEMBER' | 'ADMIN') {
   const given: string[] = [];
   const engine = {
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
-    extract: jest.fn(async (prompt: string, history: any[]) => {
+    extract: jest.fn(async (prompt: string, history: any[], tool?: any) => {
+      if (isTheCheck(tool)) return NOTHING_FOUND;
       if (/You read one message/.test(prompt)) return { kind: 'question' };
       if (prompt === ANSWER_FROM_THE_DOCUMENTS_PROMPT) { given.push(String(history[0].content)); return { found: true, lead: 'Nobody has answered this round yet.' }; }
       return null;

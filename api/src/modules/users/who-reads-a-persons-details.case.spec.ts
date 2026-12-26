@@ -48,7 +48,7 @@ function aService(stored: { cv?: any; contact?: any } = {}) {
         return ROLES[id] ? { role: ROLES[id] } : null;
       }),
     },
-    user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false })) },
+    user: { findUnique: jest.fn(async () => ({})) },
     personCv: { findUnique: jest.fn(async () => cv), upsert: jest.fn(async () => ({})) },
     emergencyContact: { findUnique: jest.fn(async () => contact), upsert: jest.fn(async () => ({})), deleteMany: jest.fn(async () => ({})) },
   };

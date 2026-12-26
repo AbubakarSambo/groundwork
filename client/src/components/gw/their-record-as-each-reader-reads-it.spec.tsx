@@ -100,16 +100,18 @@ describe('on My work', () => {
     }
   })
 
-  it('Njeri reads the blocker she raised, and what she had tried, under What you achieved', async () => {
+  /* Blockers come first, in their own section above To do, no longer at the bottom of What you achieved (screenshot audit, group D). */
+  it('Njeri reads the blocker she raised, and what she had tried, in its own section above To do', async () => {
     myWork(S.myWork['Njeri as Njeri'])
-    const r = await achieved()
-    expect(r.getByText('Blockers')).toBeTruthy()
+    const blockers = await screen.findByRole('heading', { name: 'Blockers' })
+    const toDo = screen.getByRole('heading', { name: 'To do' })
+    expect(blockers.compareDocumentPosition(toDo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('with the direct morning off, nothing of it is drawn', async () => {
     const { record, ...off } = S.myWork['Aisha as Aisha']
     myWork(off)
-    expect(await screen.findByText('Aisha’s work')).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
     expect(document.body.textContent).not.toContain('something was sold, paid or signed')
     expect(document.body.textContent).not.toContain('Groundwork told you')
   })

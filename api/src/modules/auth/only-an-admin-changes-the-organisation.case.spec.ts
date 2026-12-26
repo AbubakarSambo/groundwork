@@ -77,7 +77,8 @@ describe('PATCH /users/organization is for admins only', () => {
     await controller.renameOrganization('o1', { name: 'Nyali Foods', billingEmail: 'finance@nyali.test', companyStage: 'EARLY_REVENUE' } as any);
     expect(prisma.organization.update).toHaveBeenCalledWith({
       where: { id: 'o1' },
-      data: { name: 'Nyali Foods', email: 'finance@nyali.test', companyStage: 'EARLY_REVENUE' },
+      /* Updated 14 December 2026 (D-008): a name an admin gives is no longer one Groundwork made up, so the write says so. */
+      data: { name: 'Nyali Foods', nameMadeUp: false, email: 'finance@nyali.test', companyStage: 'EARLY_REVENUE' },
       select: { id: true, name: true },
     });
   });

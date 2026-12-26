@@ -100,7 +100,7 @@ export async function theNewsThesePromisesWaitOn(
   const billFacts = (Array.isArray(bills) ? bills : []).map((b) => ({ number: b.fields?.Number ?? null, client: b.fields?.Client ?? null, matter: b.fields?.Matter ?? null }));
   const lines: any[] = ((await Promise.resolve(prisma.recordEntry?.findMany?.({
     where: { disputedAt: null, type: 'PROGRESS', participant: { groundId: { in: ids } } },
-    select: { participantId: true, text: true, createdAt: true, aboutParticipantId: true, standing: true, participant: { select: { groundId: true, userId: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+    select: { participantId: true, text: true, createdAt: true, aboutParticipantId: true, standing: true, replacedAt: true, participant: { select: { groundId: true, userId: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
   })).catch(() => [])) ?? []) as any[];
   for (const { p, text } of which) {
     const news = theNewsAPromiseWaitsOn(text, billFacts);

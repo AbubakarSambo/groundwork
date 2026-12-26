@@ -20,10 +20,12 @@ function make() {
 }
 
 describe('naming the organisation', () => {
-  it('the Settings rename still changes only the name', async () => {
+  /* Changed 14 December 2026 (20-day run, D-023): a name a person gives is recorded as given, not made up (nameMadeUp: false, fc941b61f,
+     D-008 and D-015), so nothing later offers to rename it or treats it as a placeholder. The rename still touches nothing else. */
+  it('the Settings rename changes the name and records that a person gave it', async () => {
     const { service, updates } = make();
     await service.renameOrganization('o1', ' Nyali Foods ');
-    expect(updates[0]).toEqual({ where: { id: 'o1' }, data: { name: 'Nyali Foods' }, select: { id: true, name: true } });
+    expect(updates[0]).toEqual({ where: { id: 'o1' }, data: { name: 'Nyali Foods', nameMadeUp: false }, select: { id: true, name: true } });
   });
 
   it('keeps the billing email they gave', async () => {

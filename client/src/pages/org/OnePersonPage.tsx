@@ -268,7 +268,7 @@ export function OnePersonPage() {
         <FieldRows flush>
           <FieldRow label="Now" value={status === 'Checking in' ? <Tag tone="proven">Checking in</Tag> : status} />
           {/* A guest with an account takes a seat too (U.4 re-review); one held for a seat does not yet. */}
-          {!m.awaitingOrgApproval && <FieldRow label="Seat" value={m.heldForASeat ? 'No seat on your plan' : 'Holds a seat'} />}
+          {!m.waitingToBeLetIn && <FieldRow label="Seat" value={m.heldForASeat ? 'No seat on your plan' : 'Holds a seat'} />}
           {/* Their phone number is always here to add or change, whether WhatsApp is on or off (Hafsah, 30 October 2026). Only what
               is said about WhatsApp, the line below, waits until it is on (her rule of 26 September). */}
           <EditableField

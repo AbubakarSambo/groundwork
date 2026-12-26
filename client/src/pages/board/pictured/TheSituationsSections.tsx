@@ -1,6 +1,7 @@
+import { aFirstName } from '@/lib/a-first-name'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { whoHasAnsweredOnTheBoard } from '@/lib/the-one-count'
-import { Section, Panel, EdgeList, EdgeRow, Tag, ShowAll, Empty, useTheDesignSystem } from '@/components/gw/ui'
+import { Section, Panel, EdgeList, EdgeRow, Tag, ShowAll, useTheDesignSystem } from '@/components/gw/ui'
 
 /**
  * RELEASE 8: THE SECTIONS A SITUATION'S BOARD DRAWS THAT NO KIT PICTURE DRAWS ON ITS OWN (api/src/modules/board/release-8-situations.ts).
@@ -38,16 +39,16 @@ const dayAndMonth = (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso : whenItWas(d, 'dayAndMonthLong', 'UTC')
 }
 
-/** The one line above a situation's board: empty while nothing is clear, and what is still to come once something is. */
+/**
+ * The one line above a situation's board: what is still to come once something is there. An empty board is said once, by the board's
+ * own "Nothing is on this board yet" (20-day run, D-077).
+ */
 export function TheSituationsNote({ b }: { b: Any }) {
-  const s = b?.situation
-  /* On a rebuilt page (journey 3): an empty board says so in one line, with no box; "… appear here once a check-in gives them something
-     to show" explains the screen (design guide, rule 6), so it is not drawn. */
+  const says = b?.situation?.stillToCome ?? null
+  /* On a rebuilt page (journey 3): "… appear here once a check-in gives them something to show" explains the screen (design guide, rule 6), so it is not drawn. */
   const ds = useTheDesignSystem()
-  if (ds) return s?.empty ? <Empty>{s.empty}</Empty> : null
-  const says = s?.empty ?? s?.stillToCome ?? null
-  if (!says) return null
-  return s.empty ? <Panel><p className="gwui-panel-text">{says}</p></Panel> : <p className="t-small">{says}</p>
+  if (ds || !says) return null
+  return <p className="t-small">{says}</p>
 }
 
 export function WhatEachSidePromised({ b }: { b: Any }) {
@@ -128,7 +129,7 @@ export function TheSituationsWorkPlan({ b }: { b: Any }) {
  * The situation boards' "What each person said" and "What is known, what is believed, and what nobody knows yet" (release-8-situations
  * accounts and picture), in one place, so the sales board's first screen draws the same sections (F5 part 3).
  */
-const firstNameOf = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+const firstNameOf = (n: string | null | undefined) => aFirstName(n) || ''
 const wordsOf = (text: string) => String(text ?? '').replace(/^[^"“]*?said,\s*/i, '').replace(/^["“]|["”]$/g, '').trim()
 
 export function whoAnsweredThisRound(b: Any): { answered: Set<string>; open: number | null } {

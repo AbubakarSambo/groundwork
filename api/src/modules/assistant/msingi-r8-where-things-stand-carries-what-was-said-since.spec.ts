@@ -47,24 +47,26 @@ const prisma: any = {
 };
 
 describe('where things stand carries what was said of the work since (R8-10)', () => {
-  it('Baraka: each depot\'s stage, then the newest lines, newest first, with the day and who said it', async () => {
+  it('Baraka: each depot\'s stage where things stand, and the newest lines in the record, with the day and who said it', async () => {
     const [doc] = await theRecordTheyMayRead(prisma, { organizationId: 'o', userId: 'u-baraka' }, NOW);
     const standing = doc.standing!;
     console.log(`WHERE THINGS STAND, AS ASK READS IT FOR BARAKA\n${standing}`);
-    expect(standing).toContain("- Kisumu, Lerato Nkosi's, at Live. No proof on file.");
-    const since = standing.slice(standing.indexOf('WHAT WAS SAID MOST RECENTLY'));
-    expect(since).toContain('Where a line here says more about an item, say what the line says, with its day and who said it.');
-    expect(since).toContain(`Tuesday 24 November, Tobi Adeyemi said, work updates, their word: ${SCANNERS}`);
-    expect(since).toContain(`Tuesday 24 November, Lerato Nkosi said, work updates, their word: ${RECOUNT}`);
-    expect(since).toContain(`Wednesday 18 November, Imani Hassan said, work updates, their word: ${PARTIAL}`);
-    expect(since.indexOf(SCANNERS)).toBeLessThan(since.indexOf(PARTIAL));
-    /* Older than two weeks: in the record, not repeated with where things stand. */
-    expect(since).not.toContain(OLD);
+    /* As the account's item, one JSON line each, with whose word it stands on and what is filed said inside where it stands (recording 13, F3.7). */
+    const item = (name: string) => standing.split('\n').filter((l) => l.startsWith('{"id"')).map((l) => JSON.parse(l)).find((i) => i.name === name);
+    expect(item('Kisumu')).toMatchObject({ kind: 'depot', owner: '[p-lerato] Lerato Nkosi', stands: 'live, as Lerato Nkosi last said, with nothing filed that shows it yet', due: 'has no due day', files: [] });
+    expect(item('Mombasa')).toMatchObject({ kind: 'depot', owner: '[p-tobi] Tobi Adeyemi', stands: 'under way, as Tobi Adeyemi said, with nothing filed that shows it yet', due: 'has no due day', files: [] });
+    /* What was said since is read with the record, each person's newest lines with their day and who said it (one-source plan: the
+       "what was said most recently" block is gone; each person's own record carries it). */
+    expect(doc.content).toContain(`Tuesday 24 November, Tobi Adeyemi said, work updates, their word: ${SCANNERS}`);
+    expect(doc.content).toContain(`Tuesday 24 November, Lerato Nkosi said, work updates, their word: ${RECOUNT}`);
+    expect(doc.content).toContain(`Wednesday 18 November, Imani Hassan said, work updates, their word: ${PARTIAL}`);
   });
 
-  it('Lerato reads only her own lines with where things stand, never Imani\'s or Tobi\'s', async () => {
+  it('Lerato reads only her own lines, never Imani\'s or Tobi\'s', async () => {
     const [doc] = await theRecordTheyMayRead(prisma, { organizationId: 'o', userId: 'u-lerato' }, NOW);
-    expect(doc.standing).toContain(`you said, work updates, their word: ${RECOUNT}`);
+    expect(doc.content).toContain(`you said, work updates, their word: ${RECOUNT}`);
+    expect(doc.content).not.toContain(PARTIAL);
+    expect(doc.content).not.toContain(SCANNERS);
     expect(doc.standing).not.toContain(PARTIAL);
     expect(doc.standing).not.toContain(SCANNERS);
   });

@@ -9,30 +9,25 @@ import { whatItIsHoldingUp } from './the-blockers';
  *   "Once it is cleared, Joseph Kariuki will for that deal to move forward." (a "will" with no verb after it).
  * Now: "Once it is cleared, he wants five units." and "Once it is cleared, that deal can move forward."
  */
+/*
+ * Changed (fix plan 15, U7, D-02-R15-05): the board put "Once it is cleared," in front of a stored line and lowered its first letter,
+ * which made "Once it is cleared, Otieno Barasa will if socket 22 trips at night, ...". The writer now gives one whole sentence, and it is
+ * said as it is; a piece is not said. This used to pin the joined sentences.
+ */
 describe('Drop Access: a blocker line reads as a sentence', () => {
-  it('a pronoun that starts what they said is lower case in the middle of the sentence', () => {
-    expect(whatItIsHoldingUp('He wants five units.', null, 'Joseph Kariuki')).toBe('Once it is cleared, he wants five units.');
-    expect(whatItIsHoldingUp('She will sign the order', null, 'You')).toBe('Once it is cleared, she will sign the order.');
-    expect(whatItIsHoldingUp('They can pay on delivery', null, 'Mercy Wairimu')).toBe('Once it is cleared, they can pay on delivery.');
-  });
-
-  it('"for that deal to move forward" says the deal can move forward, never "will for"', () => {
-    expect(whatItIsHoldingUp('for that deal to move forward', null, 'Joseph Kariuki')).toBe('Once it is cleared, that deal can move forward.');
-    expect(whatItIsHoldingUp('for the delivery to go out', null, 'You')).toBe('Once it is cleared, the delivery can go out.');
-  });
-
-  it('the lines that were right stay as they were', () => {
-    expect(whatItIsHoldingUp('lead the client meetings', null, 'You')).toBe('Once it is cleared, you will lead the client meetings.');
-    expect(whatItIsHoldingUp('the delivery can go out', null, 'You')).toBe('Once it is cleared, the delivery can go out.');
+  it('a whole sentence is said as the writer gave it, and a piece is not said', () => {
+    expect(whatItIsHoldingUp('He wants five units.')).toBe('He wants five units.');
+    expect(whatItIsHoldingUp('for that deal to move forward')).toBeNull();
+    expect(whatItIsHoldingUp('if socket 22 trips at night, Otieno can call the electrician directly')).toBeNull();
   });
 
   const SETUP = { dependencies: [handoff('d1', 'p-rukia', 'an answer on the price', { onParticipantId: 'p-amina', then: 'He wants five units.' })] };
   const holdingUp = (b: any) => ((b.blockers ?? []) as any[]).map((x) => x.holdingUp).filter(Boolean);
 
-  it.each([['Amina, who runs it', AMINA], ['Rukia, who is waiting', RUKIA], ['Juma, an admin who only reads', JUMA]])('%s reads the line on the board with a lower-case pronoun', async (_who, [user, role]) => {
+  it.each([['Amina, who runs it', AMINA], ['Rukia, who is waiting', RUKIA], ['Juma, an admin who only reads', JUMA]])('%s reads the whole sentence on the board', async (_who, [user, role]) => {
     const b = await boardAs(SETUP, user, role);
     const lines = holdingUp(b);
-    expect(lines).toContain('Once it is cleared, he wants five units.');
-    expect(JSON.stringify(b)).not.toMatch(/cleared, He wants/);
+    expect(lines).toEqual(['He wants five units.']);
+    expect(JSON.stringify(b)).not.toMatch(/Once it is cleared/);
   });
 });

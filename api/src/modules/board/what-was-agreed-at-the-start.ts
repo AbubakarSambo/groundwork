@@ -133,6 +133,8 @@ export function whatWasAgreedAtTheStart(a: {
   goals: AnAgreedGoal[];
   commitments: ACommitment[];
   sessions: ASession[];
+  /** The team's session (theSessionAndItsCount), which the work plan counts a promise's age to. */
+  theSession: number;
   people: { id: string; managingOnly: boolean }[];
   startsAt?: Date | string | null;
   createdAt?: Date | string | null;
@@ -164,7 +166,7 @@ export function whatWasAgreedAtTheStart(a: {
 
   /* What each person committed to in the first session: said on day 1, in the sentence the work plan writes for it. */
   const first = a.commitments.filter((c) => c.statedInSession === 1 && c.participantId && subjects.has(c.participantId));
-  for (const row of theWorkPlan(first, a.sessions, r)) {
+  for (const row of theWorkPlan(first, a.theSession, r)) {
     rows.push({ when: 'Day 1', whose: row.who ?? 'Somebody', says: row.says, what: null, kind: 'commitment' });
   }
 

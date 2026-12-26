@@ -1,4 +1,5 @@
 import { AssistantService } from './assistant.service';
+import { aCheckInWithItsRounds } from './__fixtures__/a-check-in-with-its-rounds';
 import { route } from './the-router-is-deterministic';
 import { lines, recall, saidOf } from './what-the-last-round-produced';
 import { targetsHiddenFrom, withoutHiddenTargetsIn } from '../board/a-hidden-target-stays-hidden';
@@ -37,6 +38,8 @@ function svc(opts: { rounds?: ARound[]; userId?: string; role?: string } = {}) {
     organization: { findUnique: jest.fn(async () => ({ name: 'Northwind', personJudgementsOn: true })) },
     ground: {
       findFirst: jest.fn(async () => null),
+      /* Each check-in has a round 1 somebody finished, as the one count of the round reads it. */
+      findUnique: jest.fn(async ({ where }: any) => { const r = rounds.find((x) => x.id === where.id); return r ? aCheckInWithItsRounds({ ...r, organizationId: 'org-a' } as any, [{ sessionNumber: 1, completedAt: new Date() }]) : null; }),
       findMany: jest.fn(async ({ where }: any) => {
         if (where?.id?.in) return rounds.filter((r) => where.id.in.includes(r.id)).map((r) => ({ id: r.id, report: { releasedAt: r.releasedAt, releasedSessions: null } }));
         if (where?.OR || where?.NOT || where?.initiatorId || where?.overWhatsApp === false) return [];

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { timeSheetsApi, type TimeAgreement, type TimeWeek } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
+import { useAskName } from '@/lib/ask-name'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { Page, PageTitle, Section, Panel, Button, Tag, Note, Empty, Skeleton } from '@/components/gw/ui'
 import { maySeeSuites, SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
@@ -35,6 +36,7 @@ const weekOf = (day: string) => `Week of ${whenItWas(new Date(`${day}T00:00:00.0
 
 export function TimeSheetsPage() {
   const user = useAuthStore(s => s.user)
+  const askName = useAskName()
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['suite-time'],
     queryFn: timeSheetsApi.get,
@@ -58,7 +60,7 @@ export function TimeSheetsPage() {
          */
         crumbs={[{ label: 'Suites', to: maySeeSuites(user?.role) ? '/settings/suites' : undefined }, { label: 'Time sheets' }]}
         title="Time sheets"
-        subtitle="Hours spent on each client or project, ready for billing. People tell Groundwork their hours in their check-in or in chat. There is no grid to fill in."
+        subtitle={`Hours spent on each client or project, ready for billing. People tell ${askName} their hours in their check-in or in chat. There is no grid to fill in.`}
       />
 
       <Panel>

@@ -28,7 +28,7 @@ export function UpdatesToTheRecord({ updates, nameFor }: {
   if (!updates || updates.length === 0) return null
   return (
     <div className="gwui-rule gwui-pt-12 gwui-pb-12 gwui-pl-14 gwui-pr-14 gwui-mt-14" style={{ background: 'var(--gw-paper-2)', borderRadius: 8 }}>
-      <div className="gwui-fs-13 gwui-ink-muted gwui-mb-8" style={{ letterSpacing: '.1em', textTransform: 'uppercase', fontWeight: 700 }}>Updates</div>
+      <div className="gwui-fs-13 gwui-ink-muted gwui-mb-8" style={{ letterSpacing: '.1em', textTransform: 'uppercase', fontWeight: 600 }}>Updates</div>
       {updates.map((u, i) => (
         <div key={i} className="gwui-gap-8 gwui-pt-4 gwui-pb-4" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div className="gwui-fs-13 gwui-ink-text">
@@ -36,7 +36,7 @@ export function UpdatesToTheRecord({ updates, nameFor }: {
             {u.completedAt ? ` on ${whenItWas(u.completedAt, 'full')}` : ''}.
           </div>
           {u.isPostSignOff && (
-            <span className="gwui-fs-13 gwui-ink-amber gwui-pt-2 gwui-pb-2 gwui-pl-8 gwui-pr-8" style={{ fontWeight: 700, background: 'var(--gw-amber-bg)', borderRadius: 6, flexShrink: 0 }}>
+            <span className="gwui-fs-13 gwui-ink-amber gwui-pt-2 gwui-pb-2 gwui-pl-8 gwui-pr-8" style={{ fontWeight: 600, background: 'var(--gw-amber-bg)', borderRadius: 6, flexShrink: 0 }}>
               Updated after sign-off
             </span>
           )}

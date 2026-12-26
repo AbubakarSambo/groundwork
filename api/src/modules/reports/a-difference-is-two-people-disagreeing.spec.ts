@@ -1,11 +1,9 @@
-import { whatIsADifferenceAndWhatIsStillOpen, hasTwoPeopleOnIt } from './a-difference-is-two-people-disagreeing';
-import { whatTheReportKeepsStillOpen } from './what-today-reads-from-the-record';
+import { theDifferencesThatStand, hasTwoPeopleOnIt } from './a-difference-is-two-people-disagreeing';
 import { labelsForParties } from './party-labels';
 import { COMES_FROM, whereItComesFrom } from './the-weekly-report';
 import { REPORT_SCHEMA } from './reports.service';
 import { NEW_STARTING_REPORT_SCHEMA, RECOGNITION_REPORT_SCHEMA, DRIFT_REPORT_SCHEMA } from '../conversation/prompt-library';
 import { BoardService } from '../board/board.service';
-import { whatToDoAboutADecision } from '../board/what-needs-you-and-what-to-do';
 import { withWhatTheBoardsSay } from '../engagement/the-summary-reads-the-board';
 import { theTemplateParagraph, withPlacesWhereTheyTellApart, type WhatIsOutstanding } from '../engagement/the-leads-daily-nudge';
 
@@ -19,6 +17,9 @@ import { theTemplateParagraph, withPlacesWhereTheyTellApart, type WhatIsOutstand
  *
  * Each case starts from what the synthesis hands back, goes through the report's one owner of `divergences`, and is then read as
  * Baraka reads it on his board, on Today and in his morning summary.
+ *
+ * Changed 24 December 2026 (the 21 December demo run, E): a "difference" with one person on it used to be kept in the report's own
+ * still-open list. That list is gone; what is still open is the account's, so such a "difference" is left out and said nowhere.
  */
 const PEOPLE = [
   { id: 'p-baraka', userId: 'u-baraka', partyType: 'INITIATOR', user: { firstName: 'Baraka', lastName: 'Mutua' } },
@@ -49,7 +50,7 @@ const KISUMU = {
   atStake: '',
 };
 
-const theReport = () => whatIsADifferenceAndWhatIsStillOpen([THE_TARGET_AS_A_DIFFERENCE, KISUMU], []);
+const theReport = () => theDifferencesThatStand([THE_TARGET_AS_A_DIFFERENCE, KISUMU]);
 
 /* The board's one builder of what the lead has to decide, as Baraka (who may read every name) and as a reader who may not read Imani's. */
 const names: Record<string, string> = { [BARAKA]: 'You', [LERATO]: 'Lerato Nkosi', [IMANI]: 'Imani Hassan' };
@@ -57,7 +58,7 @@ const theBoard = (nameForLabel: (l: string) => string | undefined, leadId = 'p-b
   const r = theReport();
   return (BoardService.prototype as any).deriveDecisions.call(
     {}, r.divergences, [], (id: string) => (id === 'p-baraka' ? 'Baraka Mutua' : null), [], nameForLabel,
-    { meId, leadId, mayRead: () => true }, r.stillOpen,
+    { meId, leadId, mayRead: () => true },
   ) as { question: string; why: string; owner: string; source: string }[];
 };
 
@@ -66,7 +67,6 @@ describe('a difference is two people disagreeing', () => {
     const r = theReport();
     expect(r.divergences).toEqual([KISUMU]);
     expect(r.moved).toEqual(['No individual depot target has been assigned']);
-    expect(r.stillOpen).toEqual([{ says: 'No individual depot target has been assigned.', settledBy: 'Say who takes the depot target on.' }]);
   });
 
   it('one person on both sides is one person, not two (the Greenfield correction)', () => {
@@ -74,18 +74,10 @@ describe('a difference is two people disagreeing', () => {
     expect(hasTwoPeopleOnIt(KISUMU)).toBe(true);
   });
 
-  it('what the model already said is still open is kept, once, in its own sentence', () => {
-    const r = whatIsADifferenceAndWhatIsStillOpen([], [
-      { says: 'Nobody has taken on the target of four depots onto Ledgerline yet', settledBy: 'Say who takes it on.' },
-      { says: 'Nobody has taken on the target of four depots onto Ledgerline yet.' },
-    ]);
-    expect(r.stillOpen).toEqual([{ says: 'Nobody has taken on the target of four depots onto Ledgerline yet.', settledBy: 'Say who takes it on.' }]);
-    expect(r.divergences).toEqual([]);
-  });
-
-  it('every report schema gives the model a place for what is open without a disagreement', () => {
+  it('no report schema asks the model for a still-open list of its own: what is still open is the account\'s', () => {
     for (const schema of [REPORT_SCHEMA, NEW_STARTING_REPORT_SCHEMA, RECOGNITION_REPORT_SCHEMA, DRIFT_REPORT_SCHEMA] as any[]) {
-      expect(schema.input_schema.properties.stillOpen.items.properties.says.type).toBe('string');
+      expect(schema.input_schema.properties.stillOpen).toBeUndefined();
+      expect(schema.input_schema.properties.divergences.description).not.toMatch(/stillOpen/);
       expect(schema.input_schema.properties.divergences.description).toContain('A difference is only two people whose own words about the same thing cannot both be true');
     }
   });
@@ -94,12 +86,8 @@ describe('a difference is two people disagreeing', () => {
 describe("Baraka's board", () => {
   const board = theBoard((l) => names[l]);
 
-  it('says the unassigned target as what it is, never as people saying different things', () => {
-    const target = board.find((d) => d.source === 'still open')!;
-    expect(target.question).toBe('No individual depot target has been assigned.');
-    expect(target.why).toBe('Say who takes the depot target on.');
-    expect(target.owner).toBe('You');
-    expect(whatToDoAboutADecision(target, 'g', 'p-baraka', () => null).says).toBe('Say in your check-in who takes this on, or what you decided about it.');
+  it('never says the unassigned target as people saying different things', () => {
+    expect(board.map((d) => d.source)).toEqual(['divergence']);
     expect(board.map((d) => `${d.question} ${d.why}`).join(' ')).not.toMatch(/said different things about no individual depot target|depot target[^.]*differently/i);
   });
 
@@ -124,8 +112,7 @@ describe("Baraka's morning summary on WhatsApp and by email", () => {
   const all = withWhatTheBoardsSay(empty, [{ label: 'Stock check-in', groundId: 'g-stock', board: { decisions: theBoard((l) => names[l]) } }]);
   const paragraph = theTemplateParagraph('Baraka', withPlacesWhereTheyTellApart(all), 'http://localhost:5220/grounds/g-stock/board').params[1];
 
-  it('says the target as what it is', () => {
-    expect(paragraph).toContain('No individual depot target has been assigned.');
+  it('never says the target as a difference', () => {
     expect(paragraph).not.toMatch(/People(?: in this check-in)? said different things about no individual depot target/i);
   });
 
@@ -134,26 +121,9 @@ describe("Baraka's morning summary on WhatsApp and by email", () => {
   });
 });
 
-describe("Baraka's Today", () => {
-  it('says what is still open as what it is, with what would close it first', async () => {
-    const prisma = { report: { findUnique: jest.fn(async () => ({ stillOpen: theReport().stillOpen })) } };
-    const out = await whatTheReportKeepsStillOpen(prisma, 'g', PEOPLE, PEOPLE[0]);
-    expect(out).toEqual([{ id: 'still-open-1', decide: 'Say who takes the depot target on.', why: 'No individual depot target has been assigned.' }]);
-  });
-
-  it('without what would close it, the sentence itself, and why it is here', async () => {
-    const prisma = { report: { findUnique: jest.fn(async () => ({ stillOpen: [{ says: 'Nobody has taken on the target of four depots onto Ledgerline yet.' }] })) } };
-    const out = await whatTheReportKeepsStillOpen(prisma, 'g', PEOPLE, PEOPLE[0]);
-    expect(out).toEqual([{ id: 'still-open-1', decide: 'Nobody has taken on the target of four depots onto Ledgerline yet.', why: 'Nobody has disagreed about this. It is still open.' }]);
-  });
-
-  it('and the weekly report says where it comes from without calling it a disagreement', () => {
+describe("Baraka's weekly report", () => {
+  it('says where a difference comes from, and an item kept in an older week still says it was no disagreement', () => {
     expect(COMES_FROM[whereItComesFrom('still-open-1')]).toBe('This is still open, and nobody has disagreed about it.');
     expect(COMES_FROM[whereItComesFrom('difference-1')]).toBe('This comes from a disagreement in the team.');
-  });
-
-  it('a report written before still-open existed reads nothing new', async () => {
-    const prisma = { report: { findUnique: jest.fn(async () => ({ stillOpen: null })) } };
-    expect(await whatTheReportKeepsStillOpen(prisma, 'g', PEOPLE, PEOPLE[0])).toEqual([]);
   });
 });

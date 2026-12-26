@@ -1,3 +1,6 @@
+import { thePatternsKeptOn } from './the-patterns-in-an-offices-items';
+import { theFillerFor } from '../account/the-facts-said';
+import { theTargetsNow } from './where-each-thing-stands-now';
 import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
 import { theRelease3InvoicesIsOn, thePeopleWhoMayRaise, whoRaisesInvoices, theOrganisationsBills, theRaisingPattern, theInvoicesToRaise, whatIsLateToRaise } from './raising-invoices-on-time';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
@@ -7,8 +10,11 @@ import { aClaimIn } from './the-persons-record';
 import { BILL, LOAN_OWED, FOLLOWS_UP_ID, F, OFFICE_ITEM, OFFICE_ITEMS, aBillIsNamed, theCollectionsBoardTypeFor } from './the-collections-record';
 import { buildTheOfficeItemsBoard, type AnOfficeItemOnTheBoard } from './an-offices-open-items';
 import { theRisksAsThisReaderReadsThem, type ARiskForAReader } from './the-risk-writer';
+import { theProofOnEachItem } from './the-proof-on-each-item';
 import { theDifferencesThisReaderMaySee } from '../alignment/the-reconciliation-runs';
 import { DUE_ON_AN_EVENT, MAY_BE_DUE, whatALineDoesToABill, type ALineKept } from './a-fee-note-due-on-an-event';
+import { aFilesName } from '../documents/a-documents-name';
+import { theSetUpIsStillBeingRead } from '../conversation/the-read-is-owed';
 
 /**
  * THE COLLECTIONS BOARD, SERVED TO ONE READER (Release 2, pull request 2 of 3). Read only: opening a board writes nothing.
@@ -33,8 +39,8 @@ export async function theBillsOnRecord(prisma: any, groundId: string): Promise<A
   })).catch(() => [])) ?? []) as any[];
   if (!items.length) return [];
   const evidence = ((await Promise.resolve(prisma?.itemEvidence?.findMany?.({
-    where: { groundId, workItemId: { in: items.map((i) => i.id) }, countsAsProof: true },
-    select: { workItemId: true, readAs: true, countsAs: true, shows: true, createdAt: true, participantId: true },
+    where: { groundId, workItemId: { in: items.map((i) => i.id) }, countsAs: 'A payment' },
+    select: { workItemId: true, readAs: true, countsAs: true, shows: true, createdAt: true, participantId: true, document: { select: { fileName: true, holds: true } } },
   })).catch(() => [])) ?? []) as any[];
   const lines = ((await Promise.resolve(prisma?.recordEntry?.findMany?.({
     where: { participant: { groundId }, disputedAt: null },
@@ -56,7 +62,7 @@ export async function theBillsOnRecord(prisma: any, groundId: string): Promise<A
       .sort((a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime())[0]?.participantId ?? null) : null,
     createdAt: i.createdAt,
     /* Paid means proof: a payment document filed on this bill (proof-filed-on-its-item), never the words "I have the slip". */
-    proof: evidence.filter((e) => e.workItemId === i.id && e.countsAs === 'A payment').map((e) => ({ readAs: e.readAs, shows: e.shows ?? null, on: e.createdAt, addedBy: e.participantId ?? null })),
+    proof: evidence.filter((e) => e.workItemId === i.id && e.countsAs === 'A payment').map((e) => ({ readAs: e.readAs, name: aFilesName(e), shows: e.shows ?? null, on: e.createdAt, addedBy: e.participantId ?? null })),
     saidIn: [...new Set(lines.filter((l) => l.checkInId && (i.kind === LOAN_OWED ? l.participantId === i.ownerParticipantId : aBillIsNamed(String(l.text ?? ''), i))).map((l) => String(l.checkInId)))],
   }));
 }
@@ -79,7 +85,7 @@ async function thePaymentsSaidElsewhere(prisma: any, groundId: string, items: an
   if (!otherIds.length) return out;
   const lines = (((await Promise.resolve(prisma?.recordEntry?.findMany?.({
     where: { participant: { groundId: { in: otherIds } }, disputedAt: null, type: 'PROGRESS' },
-    select: { id: true, text: true, participantId: true, createdAt: true, aboutParticipantId: true, standing: true, participant: { select: { groundId: true } } },
+    select: { id: true, text: true, participantId: true, createdAt: true, aboutParticipantId: true, standing: true, replacedAt: true, participant: { select: { groundId: true } } },
   })).catch(() => [])) ?? []) as any[]).filter((l) => mayReadTheLine(l, EVERYBODY));
   const firstWord = (c: string) => String(c ?? '').trim().split(/\s+/)[0]?.toLowerCase() ?? '';
   const clientOf = (b: any) => String(b.fields?.[F.client] ?? '').trim();
@@ -157,10 +163,8 @@ export async function theOfficeItemsOnRecord(prisma: any, groundId: string, zone
     orderBy: { createdAt: 'asc' },
   })).catch(() => [])) ?? []) as any[];
   if (!items.length) return [];
-  const evidence = ((await Promise.resolve(prisma?.itemEvidence?.findMany?.({
-    where: { groundId, workItemId: { in: items.map((i) => i.id) }, countsAsProof: true },
-    select: { workItemId: true, readAs: true, countsAs: true, shows: true, createdAt: true, participantId: true },
-  })).catch(() => [])) ?? []) as any[];
+  /* What proves each item, from the one owner of proof (the-proof-on-each-item.ts): the proved lines, and what is filed by the fixed rules. */
+  const proofOn = await theProofOnEachItem(prisma, groundId, items);
   const lines = ((await Promise.resolve(prisma?.recordEntry?.findMany?.({
     where: { participant: { groundId }, disputedAt: null },
     select: { id: true, text: true, checkInId: true, createdAt: true },
@@ -175,12 +179,43 @@ export async function theOfficeItemsOnRecord(prisma: any, groundId: string, zone
       id: i.id, kind: i.kind, name: i.name, stage: i.stage ?? null, ownerParticipantId: i.ownerParticipantId ?? null, dueAt: i.dueAt ?? null,
       fields: (i.fields && typeof i.fields === 'object' ? i.fields : {}) as Record<string, unknown>,
       createdAt: i.createdAt,
-      proof: evidence.filter((e) => e.workItemId === i.id).map((e) => ({ readAs: String(e.readAs ?? 'A document'), shows: e.shows ?? null, on: e.createdAt, addedBy: e.participantId ?? null, countsAs: e.countsAs ?? null })),
+      proof: proofOn.get(String(i.id)) ?? [],
       saidIn: [...new Set(naming.map((l) => l.checkInId).filter(Boolean).map(String))],
       lastSaidOn: last ? dayOf(last) : null,
     };
   });
 }
+
+/**
+ * THE CHECK-IN'S OWN GOALS ARE ITEMS ON IT (20-day run, D-11-01). Thandiwe's D2T VAT monthly board said "No item is on record yet" and
+ * "Nothing needs you" while Ask named Riaan Botha's two goals, due on 27 and 29 January, from ground_objectives. The open-items board read
+ * work items only. Each goal the lead set is an item with its owner and its day, read from the one store every other page reads; only
+ * whoever runs the check-in reads them here, as they read every goal on it. A goal an item already names is not listed twice.
+ *
+ * A TARGET WITH A FIGURE IS A TARGET, NOT AN ITEM (D-06-R3-02). Sipho's "Days a payment is held" (at most 5) and "Held payments total" (at
+ * most 2,000,000 rand) were drawn as items, "Nobody, Not said yet", with no figure. A goal with a figure is drawn with its figure among the
+ * targets, as on every board; only a goal that is a thing to get done (no figure) is an item.
+ */
+export async function theCheckInsGoalsAsItems(prisma: any, groundId: string): Promise<AnOfficeItemOnTheBoard[]> {
+  const goals: any[] = await theTargetsNow(prisma, { groundId, isADecisionAboutAPerson: false }, {
+    select: { id: true, name: true, target: true, ownerParticipantId: true, dueOn: true, createdAt: true },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+  });
+  return goals.filter((g) => String(g.name ?? '').trim() && typeof g.target !== 'number').map((g) => ({
+    id: `goal-${g.id}`, kind: OFFICE_ITEM, name: String(g.name).trim().replace(/\.$/, ''),
+    stage: null,
+    ownerParticipantId: g.ownerParticipantId ?? null, dueAt: g.dueOn ?? null, fields: {}, createdAt: g.createdAt ?? new Date(0),
+    proof: [], saidIn: [], lastSaidOn: null,
+  })) as AnOfficeItemOnTheBoard[];
+}
+
+const theCheckInTracksAFigure = async (prisma: any, groundId: string): Promise<boolean> =>
+  (await theTargetsNow(prisma, { groundId, isADecisionAboutAPerson: false, target: { not: null } }, { select: { id: true }, take: 1 })).length > 0;
+
+const theGoalsNoItemNames = (goals: AnOfficeItemOnTheBoard[], items: AnOfficeItemOnTheBoard[]) => {
+  const squash = (x: unknown) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return goals.filter((g) => !items.some((i) => squash(i.name) === squash(g.name)));
+};
 
 /** The collections board for this reader, or null where this is not a collections check-in with Release 2 on. */
 export async function theCollectionsBoardFor(prisma: any, groundId: string, reader: ACollectionsReader, now: Date = new Date()): Promise<TheCollectionsBoard | null> {
@@ -203,7 +238,23 @@ export async function theCollectionsBoardFor(prisma: any, groundId: string, read
     const differences = await theDifferencesThisReaderMaySee(prisma, groundId, reader);
     /* The risks, from the risk writer's one store, under the same wall: whoever runs it reads all, a person only those on their own items. */
     const risks = new Map((await theRisksAsThisReaderReadsThem(prisma, groundId, reader, now).catch(() => [] as ARiskForAReader[])).map((r) => [r.itemId, { text: r.text, actBy: r.risk.actBy }]));
-    return buildTheOfficeItemsBoard({ rows: theBillsThisReaderMayRead(await theOfficeItemsOnRecord(prisma, groundId, zone), reader), differences, risks, people, now, zone, reader });
+    const items = await theOfficeItemsOnRecord(prisma, groundId, zone);
+    const goals = reader.runsIt ? theGoalsNoItemNames(await theCheckInsGoalsAsItems(prisma, groundId), items) : [];
+    const rows = [...theBillsThisReaderMayRead(items, reader), ...goals];
+    /*
+     * NO ITEM, AND TARGETS WITH FIGURES: THE TARGETS ARE THE BOARD (D-06-R3-02, D-06-R4-01). Sipho's check-in tracks two targets, days a
+     * payment is held and the held total, and no item; it opened on an empty open-items board and the targets were a tap away. With no item
+     * to show, this board is not served, so the board that draws the targets is the one that opens.
+     */
+    if (!rows.length && !differences.length && await theCheckInTracksAFigure(prisma, groundId)) return null;
+    const filler = rows.some((r) => thePatternsKeptOn(r.fields, 'as kept').length) ? await theFillerFor(prisma, groundId, now) : null; /* each pattern's facts, as this reader's cut holds them */
+    /* Nothing on it yet while the things given at set-up are still being read in: the board says that, not that there are none (F4.F1.3).
+       Only where set-up gave things to list, which its key facts are on the record: Federal requests was set up with questions only, and the
+       board said its items were being put on (recording 19, F1.2). */
+    const stillReadingTheSetUp = !rows.length && reader.runsIt
+      && !!(await Promise.resolve(prisma.groundContextItem?.count?.({ where: { groundId, kind: 'KEY_FACT', source: 'LEAD' } })).catch(() => 0))
+      && await theSetUpIsStillBeingRead(prisma, groundId, ground.initiatorId ?? null);
+    return buildTheOfficeItemsBoard({ rows, differences, risks, people, now, zone, reader, stillReadingTheSetUp, said: (s) => filler?.(reader, s) ?? (typeof s === 'string' ? s : '') });
   }
   const it = { type: board.type, billWord: board.billWord };
   const readerUserId = ((ground.participants ?? []) as any[]).find((p) => p.id === reader.participantId)?.userId ?? null;

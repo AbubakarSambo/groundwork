@@ -22,7 +22,7 @@ export const UNVERIFIED = 'I could not find this in any of the documents, so tre
 
 const sentence = (s: string) => { const t = String(s ?? '').trim(); return !t ? '' : /[.!?]["”)]?$/.test(t) ? t : `${t}.`; };
 /**
- * A document by its name; a check-in or the Desk as a sentence says it ("the report on \"Warehouse daily\""). A name a machine made
+ * A document by its name; a check-in or the Desk as a sentence says it ("the check-in \"Warehouse daily\""). A name a machine made
  * ("image-wamid...") is never printed (R82, the evidence index): the document is named by what its reading says it is.
  */
 export const nameOf = (s: Pick<ASource, 'kind' | 'name' | 'label'> & { reading?: ASource['reading'] }): string => {
@@ -87,9 +87,30 @@ export function whereTheFilesWentSaid(formats: AFormat[], went: WhereTheFilesWen
 /** The one line sent with the file on WhatsApp, saying what it is. */
 export const theFileOnWhatsApp = (w: TheWrittenReport, f: AFormat) => `Your report "${w.title}", as ${f === 'xlsx' ? 'an Excel file' : f === 'pdf' ? 'a PDF' : `a ${NAME_OF[f]} file`}.`;
 
-/** On WhatsApp, after the files: what was made, and where it went. Never says a file went when it did not. */
+/**
+ * THE OFFER OF CHECK-INS FOR THE GAPS, said wherever the report is said, because a yes is read against it on every channel (offerTheCheckIns).
+ * On WhatsApp the gaps are not listed above it, so it says how many there are and points to the people the report names (20-day run, D-092:
+ * the offer waited for her answer on WhatsApp, where it was never said). Empty when the report names nothing to close before the final version.
+ */
+export function theOfferOfCheckIns(w: TheWrittenReport, gapsListedAbove: boolean): string {
+  const before = beforeTheFinal(w).length;
+  if (!before) return '';
+  const [gaps, them] = gapsListedAbove ? ['', 'these gaps'] : before === 1 ? ['The report lists one gap your team should close before the final version. ', 'it'] : [`The report lists ${before} gaps your team should close before the final version. `, 'them'];
+  return `${gaps}If you want, I can set up check-ins to ask the people who can close ${them} for the updates. Tell me who should be asked, or say yes and I will start with the people named ${gapsListedAbove ? 'above' : 'in the report'}.`;
+}
+
+/** On WhatsApp, after the files: what was made, where it went, and the offer of check-ins for its gaps. Never says a file went when it did not. */
 export function theReportOnWhatsApp(w: TheWrittenReport, formats: AFormat[], went: WhereTheFilesWent): string {
-  return [`Your report "${w.title}" is ready, as ${theFilesSaid(formats)}.`, whereTheFilesWentSaid(formats, went, 'whatsapp'), 'I have kept this report, so you can ask me for it again at any time.'].join(' ');
+  return [[`Your report "${w.title}" is ready, as ${theFilesSaid(formats)}.`, whereTheFilesWentSaid(formats, went, 'whatsapp'), 'I have kept this report, so you can ask me for it again at any time.'].join(' '), theOfferOfCheckIns(w, false)].filter(Boolean).join('\n\n');
+}
+
+/**
+ * WHEN A DECISION IS NEEDED, SAID ONCE (20-day run, D-062). The model was asked for "when" and, with no date in the record, wrote
+ * "no date recorded", which was put after "This is needed" and read "This is needed no date recorded." The model now leaves it out when
+ * there is no date, and this one function says it in a full sentence, for the chat and for every file's table alike.
+ */
+export function whenItIsNeeded(d: { when: string }): string {
+  return d.when ? sentence(`This is needed ${asWritten(d.when)}`) : 'No date for this is on record.';
 }
 
 export function theReportInTheChat(w: TheWrittenReport, a: { on: Date; documents: number; channel: TheChannel; formats?: AFormat[]; went: WhereTheFilesWent }): string {
@@ -98,19 +119,22 @@ export function theReportInTheChat(w: TheWrittenReport, a: { on: Date; documents
   const day = a.on.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   /* Written from the documents she gave, or from the record alone (her check-ins and the Desk): said as it was. */
   const from = a.documents ? `${a.documents === 1 ? 'the one document' : a.documents === 2 ? 'both documents' : `all ${a.documents} documents`} you gave me` : aFew(w.sources.map(nameOf), 'other sources') || 'the record';
-  parts.push(`Here is your report, "${w.title}", written on ${day} from ${from}.`);
-  if (w.summary.length) parts.push(`${w.summary.map(aLineSaid).join(' ')} ${formats.length === 1 ? 'The file names' : 'The files name'} the sources behind every line.`);
+  parts.push([`Here is your report, "${w.title}", written on ${day} from ${from}.`, w.recordStarts].filter(Boolean).join(' '));
+  const theFilesName = `${formats.length === 1 ? 'The file names' : 'The files name'} the sources behind every line.`;
+  if (w.summary.length) parts.push(w.summaryAsBullets ? `${w.summary.map((l) => `- ${aLineSaid(l)}`).join('\n')}\n\n${theFilesName}` : `${w.summary.map(aLineSaid).join(' ')} ${theFilesName}`);
   if (w.knowFirst.length) parts.push(`What you should know first.\n${w.knowFirst.map((l, i) => `${i + 1}. ${withItsSources(l.text, l.sources)}`).join('\n')}`);
-  if (w.decisions.length) parts.push(`What needs a decision.\n${w.decisions.map((d, i) => `${i + 1}. ${sentence(d.text)}${d.when ? ` ${sentence(`This is needed ${lowerFirst(d.when)}`)}` : ''}${d.sources.length ? '' : ` ${UNVERIFIED}`}`).join('\n')}`);
+  if (w.decisions.length) parts.push(`What needs a decision.\n${w.decisions.map((d, i) => `${i + 1}. ${sentence(d.text)} ${whenItIsNeeded(d)}${d.sources.length ? '' : ` ${UNVERIFIED}`}`).join('\n')}`);
   const before = beforeTheFinal(w);
-  if (before.length) parts.push(`What your team should close before the final report.\n${before.map((g, i) => `${i + 1}. ${sentence(g.gap)} ${g.who ? sentence(`${g.who} can supply ${lowerFirst(g.recordsNeeded)}`) : sentence(`It needs ${lowerFirst(g.recordsNeeded)}`)}`).join('\n')}`);
+  if (before.length) parts.push(`What your team should close before the final report.\n${before.map((g, i) => `${i + 1}. ${sentence(g.gap)} ${g.who ? sentence(`${g.who} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)}`).join('\n')}`);
   parts.push(`${whatTheFilesHold(w, formats)} ${whereTheFilesWentSaid(formats, a.went, a.channel)}`);
-  if (before.length) parts.push('If you want, I can set up check-ins to ask the people who can close these gaps for the updates. Tell me who should be asked, or say yes and I will start with the people named above.');
+  if (before.length) parts.push(theOfferOfCheckIns(w, true));
   parts.push('I have kept this report, so you can ask me for it again at any time.');
   return parts.join('\n\n');
 }
 
-const lowerFirst = (s: string) => { const t = String(s ?? '').trim(); return t && /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; };
+/* The records continue "Ngozi Eze can supply ...", and the model writes them to follow it (RECORDS_NEEDED in writing-the-report.ts): a first
+   word put in lower case here turned "October" into "october" (the 21 December demo run, F2.8). */
+const asWritten = (s: string) => String(s ?? '').trim();
 
 /* ------------------------------------------------------------------ the Word file */
 
@@ -118,13 +142,15 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
   const out: Block[] = [];
   const day = on.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   out.push({ t: 'h1', text: w.title });
-  out.push({ t: 'small', text: `Written by Groundwork on ${day} from ${w.sources.length === 1 ? 'one document' : `${w.sources.length} documents`}. Every part names the documents it rests on.` });
-  const lines = (heading: string, xs: ALine[], numbered = false) => {
+  /* When and from what, never by whom: the assistant is Ask and the organisation's name, never "Groundwork", and the file says what it rests
+     on, not who wrote it (the 21 December demo run, F5.E7; the slides below the same). */
+  out.push({ t: 'small', text: [`Written on ${day} from ${w.sources.length === 1 ? 'one document' : `${w.sources.length} documents`}. Every part names the documents it rests on.`, w.recordStarts].filter(Boolean).join(' ') });
+  const lines = (heading: string, xs: ALine[], numbered = false, bulleted = false) => {
     if (!xs.length) return;
     out.push({ t: 'h2', text: heading });
-    xs.forEach((l, i) => { out.push({ t: 'p', text: numbered ? `${i + 1}. ${sentence(l.text)}` : sentence(l.text) }); out.push({ t: 'small', text: fromWords(l.sources) }); });
+    xs.forEach((l, i) => { out.push({ t: bulleted ? 'li' : 'p', text: numbered ? `${i + 1}. ${sentence(l.text)}` : sentence(l.text) }); out.push({ t: 'small', text: fromWords(l.sources) }); });
   };
-  lines('Summary', w.summary);
+  lines('Summary', w.summary, false, w.summaryAsBullets === true);
   lines('What to know first', w.knowFirst, true);
   lines('Patterns across the year', w.patterns, true);
   for (const s of w.sections) {
@@ -140,7 +166,7 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
   }
   if (w.decisions.length) {
     out.push({ t: 'h2', text: 'Decisions for leadership' });
-    out.push({ t: 'table', text: '', columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), d.when]) });
+    out.push({ t: 'table', text: '', columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), whenItIsNeeded(d)]) });
   }
   if (w.gaps.length) {
     out.push({ t: 'h2', text: 'What the documents could not support' });
@@ -164,7 +190,7 @@ const ROWS_ON_A_SLIDE = 8;
 /** The report as slides: the title, the summary, what to know first, the patterns, each section, the decisions, the gaps, the actions and the documents. */
 export function theReportAsSlides(w: TheWrittenReport, on: Date): ASlide[] {
   const day = on.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const out: ASlide[] = [{ title: w.title, lines: [`Written by Groundwork on ${day} from ${w.sources.length === 1 ? 'one source' : `${w.sources.length} sources`}.`, 'A line with nothing behind it is marked unverified.'] }];
+  const out: ASlide[] = [{ title: w.title, lines: [`Written on ${day} from ${w.sources.length === 1 ? 'one source' : `${w.sources.length} sources`}.`, ...(w.recordStarts ? [w.recordStarts] : []), 'A line with nothing behind it is marked unverified.'] }];
   /* The short form the writer's schema holds for a slide (writing-the-report.ts, at most 90 characters), else the line itself. */
   const said = (l: ALine) => { const t = sentence(l.slide || l.text); return l.sources.length ? t : `${t} (unverified)`; };
   const over = (title: string, lines: string[]) => {
@@ -186,8 +212,8 @@ export function theReportAsSlides(w: TheWrittenReport, on: Date): ASlide[] {
   }
   /* A decision and its day, and a gap and who can close it, are each two things: a table of two columns, never one long line (R82). */
   const n = (k: number, one: string, many: string) => (k === 1 ? one : many.replace('#', String(k)));
-  if (w.decisions.length) table('What needs a decision', { columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), d.when]) }, [n(w.decisions.length, 'One thing needs a decision, with when it is needed.', '# things need a decision, with when each is needed.')]);
-  if (w.gaps.length) table('What the sources could not support', { columns: ['What is missing', 'Who can supply what is needed'], rows: w.gaps.map((g) => [sentence(g.gap), g.who ? sentence(`${g.who} can supply ${lowerFirst(g.recordsNeeded)}`) : sentence(`It needs ${lowerFirst(g.recordsNeeded)}`)]) }, [n(w.gaps.length, 'One thing could not be supported from the sources.', '# things could not be supported from the sources.')]);
+  if (w.decisions.length) table('What needs a decision', { columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), whenItIsNeeded(d)]) }, [n(w.decisions.length, 'One thing needs a decision, with when it is needed.', '# things need a decision, with when each is needed.')]);
+  if (w.gaps.length) table('What the sources could not support', { columns: ['What is missing', 'Who can supply what is needed'], rows: w.gaps.map((g) => [sentence(g.gap), g.who ? sentence(`${g.who} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)]) }, [n(w.gaps.length, 'One thing could not be supported from the sources.', '# things could not be supported from the sources.')]);
   if (w.register.length) table('Outstanding actions', { columns: ['Action', 'Owner', 'Due', 'Priority'], rows: w.register.map((r) => [r.action, r.owner, r.due, r.priority]) }, [n(w.register.length, 'One action is outstanding, with its owner and when it is due.', '# actions are outstanding, each with its owner and when it is due.')]);
   over('The sources this report rests on', w.sources.map(nameOf));
   return out;
@@ -232,14 +258,34 @@ export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
   });
 }
 
-const fileSafe = (s: string) => String(s ?? 'Report').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Report';
+/**
+ * THE ONE OWNER OF A REPORT FILE'S NAME (month run 13, R13-17). The title was cut at 80 characters, so Amani's files were named
+ * "Tumaini Water Services January 2027 Operations Report (1 to 31 January 2027) and.docx". The name is the title without its period in
+ * brackets (the report says the period inside), and when it is still long it ends at the last whole word that fits, never on a joining word.
+ */
+const LONGEST_NAME = 70;
+export function aReportFileName(title: string): string {
+  const words = String(title ?? '').replace(/\([^)]*(?:\)|$)/g, ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const kept: string[] = [];
+  for (const w of words) {
+    if ([...kept, w].join(' ').length > LONGEST_NAME) break;
+    kept.push(w);
+  }
+  while (kept.length > 1 && /^(?:and|or|of|for|to|in|on|at|by|the|a|an|with|&|-|–)$/i.test(kept[kept.length - 1])) kept.pop();
+  return kept.join(' ').replace(/[\s,.;-]+$/, '') || 'Report';
+}
 
 /** What a report is made as when they named no kind of file: the Word file to read, and the Excel file to work from. */
 export const THE_USUAL_FILES: AFormat[] = ['docx', 'xlsx'];
+/**
+ * AND ON A PHONE, A PDF (the 19 December demo recording, 18 December 2026). A report asked for on WhatsApp is read on the phone it was asked on, which opens a
+ * PDF as it is and a Word or Excel file only with another app. Asked for anywhere else, the usual files.
+ */
+export const theUsualFilesFor = (goesTo: string | null | undefined): AFormat[] => (goesTo === 'whatsapp' ? ['pdf'] : THE_USUAL_FILES);
 
 /** The report as each kind of file they asked for, each made by the one builder for its kind. */
 export async function theReportFiles(w: TheWrittenReport, on: Date, formats: AFormat[] = THE_USUAL_FILES): Promise<AnAttachment[]> {
-  const name = fileSafe(w.title);
+  const name = aReportFileName(w.title);
   const asked = formats.length ? formats : THE_USUAL_FILES;
   const make: Record<AFormat, () => Promise<Buffer> | Buffer> = {
     docx: () => docxOf(theReportAsBlocks(w, on), w.title),

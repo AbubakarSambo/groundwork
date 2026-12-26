@@ -11,11 +11,11 @@
  * sentence after the yes, so it cannot change a date or a name on the way to the person. With a
  * proposal attached, the only thing the person reads is the question.
  *
- * A DATE SAID IN WORDS IS READ BY `whenTheyMeant`, the reader the product uses for dates said in a
- * check-in. It returns nothing for "soon" or "next sprint", and then this asks for the day.
+ * A DATE SAID IN WORDS IS READ BY `theDayTheyMeant`, the product's one reader of a day said in words.
+ * It returns nothing for "soon" or "next sprint", and then this asks for the day.
  */
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
-import { whenTheyMeant } from '../conversation/when-words-mean-a-date';
+import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { readToDo } from './a-to-do-is-yours';
 
 /** A day at midnight UTC, written as a person says it: "Tuesday 7 October". */
@@ -38,7 +38,7 @@ export type ADate = { date: Date } | { ask: string };
  */
 export function readTheDay(said: string, now: Date): ADate {
   const words = said.trim().replace(/[.!?]+$/, '');
-  const date = whenTheyMeant(words, now);
+  const date = theDayTheyMeant(words, now);
   if (!date) {
     return { ask: `I could not read a date from "${words}". Which day do you mean? For example, Tuesday 7 October.` };
   }

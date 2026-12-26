@@ -146,7 +146,7 @@ export function WhatToProbeThemOn({ reads, weigh, weighNote, restedOn, startedAt
         {direct ? (!readerRunsIt && <Note>What your lead said they were looking for, and what has been said about it so far.</Note>) : (
         <Note>
           {readerRunsIt
-            ? 'Built from the record, not from a read on anybody. Each person has already been asked to move the same things, so none of this will be news to them.'
+            ? 'Built from the record, not from a read on anybody.'
             : 'Built from the record, not from a read on you. It is what your lead said they were looking for, and what has been said about it so far.'}
         </Note>
         )}

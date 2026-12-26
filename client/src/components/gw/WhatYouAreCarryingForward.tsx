@@ -102,7 +102,7 @@ export function WhatYouAreCarryingForward({
     {showShareConfirm && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(10,22,40,0.55)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}>
           <div style={{ background: 'white', borderRadius: 12, padding: 24, maxWidth: 380, width: '100%' }}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--gw-dark)', marginBottom: 8 }}>Share your private report?</div>
+            <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--gw-dark)', marginBottom: 8 }}>Share your private report?</div>
             <div style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '21px', marginBottom: 6 }}>
               Your private report will become visible to everyone else in this check-in:
             </div>

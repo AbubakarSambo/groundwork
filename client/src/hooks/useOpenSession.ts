@@ -19,6 +19,10 @@ import { whereAConversationLives } from '@/pages/grounds/ground-tabs'
  * needs the other's page to open a session. Nothing about the flow itself changed: same endpoint,
  * same paywall tiers, same access-code redemption.
  */
+/** Longer than a real slow first open (90 to 130 seconds), so only a lost answer reaches it. */
+export const OPEN_TIME_LIMIT_MS = 150_000
+export const THE_FIRST_QUESTION_DID_NOT_ARRIVE = 'Your first question did not come through.'
+
 export function useOpenSession(groundId: string | undefined) {
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -98,12 +102,18 @@ export function useOpenSession(groundId: string | undefined) {
   const runProbe = async (checkIn: any) => {
     setProbeStatus('pending')
     setProbeErrorMessage(null)
+    /*
+     * A TIME LIMIT, SO A LOST ANSWER ENDS IN "TRY AGAIN" RATHER THAN A WAIT FOR EVER (screenshot audit,
+     * group A). A real first open takes 90 to 130 seconds; past OPEN_TIME_LIMIT_MS the answer is treated
+     * as lost, exactly like a failed open. Trying again is safe: the server hands a second open for the
+     * same check-in and person the first one's answer while it is still running (ConversationService.open).
+     */
+    let limit: ReturnType<typeof setTimeout> | undefined
     try {
-      const res = await apiClient.post(
-        `/check-ins/${checkIn.id}/open`,
-        {},
-        { validateStatus: () => true },
-      )
+      const res = await Promise.race([
+        apiClient.post(`/check-ins/${checkIn.id}/open`, {}, { validateStatus: () => true }),
+        new Promise<never>((_, reject) => { limit = setTimeout(() => reject(new Error(THE_FIRST_QUESTION_DID_NOT_ARRIVE)), OPEN_TIME_LIMIT_MS) }),
+      ])
       if (!mountedRef.current) return
       if (res.status === 403) {
         setProbeStatus('idle')
@@ -133,6 +143,8 @@ export function useOpenSession(groundId: string | undefined) {
       if (!mountedRef.current) return
       setProbeStatus('error')
       setProbeErrorMessage(e?.response?.data?.message ?? e?.message ?? 'Could not start your check-in. Try again.')
+    } finally {
+      clearTimeout(limit)
     }
   }
 

@@ -50,7 +50,10 @@ describe('rule 12: a page sets no spacing, size or colour of its own', () => {
     /* The one width a media query has to write out is the token's own. */
     const phone = tokens.match(/--ds-phone:\s*(\d+px)/)?.[1]
     expect(phone).toBe('860px')
-    for (const m of blocks.matchAll(/@media[^{]*\{/g)) expect(m[0]).toContain(`max-width: ${phone}`)
+    /* Changed for D-19-R1-01: the phone rules ask the page's own width (@container), so the line checked is that one. */
+    const queries = [...blocks.matchAll(/@(?:media|container)[^{]*\{/g)]
+    expect(queries.length).toBeGreaterThan(0)
+    for (const m of queries) expect(m[0]).toContain(`max-width: ${phone}`)
     /* Every variable it reads is defined in the tokens. */
     const defined = new Set([...tokens.matchAll(/(--ds-[\w-]+)\s*:/g)].map((m) => m[1]))
     const read = [...blocks.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1])

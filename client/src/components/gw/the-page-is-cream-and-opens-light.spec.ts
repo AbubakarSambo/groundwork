@@ -172,9 +172,10 @@ describe('every page is painted with the page colour, not the card fill', () => 
        4 November: nine pages still paint it inline (HomePage, EntryChat, AnswerFirstPage, GoogleCallbackPage, AdminDashboardPage,
        AdminPage, PromptVersioningPage, BillingCallbackPage, PricingPage); this floor said "more than nine" and has failed
        since before batch 1. The search is still proved to find real pages, by name, below.
-       23 November: AnswerFirstPage moved onto the design system's conversation blocks (journey 2), so the floor drops by one, to 8. */
-    expect(onThePage.length).toBeGreaterThanOrEqual(8)
-    expect(onThePage.some((f) => f.endsWith('PricingPage.tsx'))).toBe(true)
+       23 November: AnswerFirstPage moved onto the design system's conversation blocks (journey 2), so the floor drops by one, to 8.
+       24 December: the new PricingPage takes its page colour from the new look's stylesheet, so 7, and HomePage is the one named. */
+    expect(onThePage.length).toBeGreaterThanOrEqual(7)
+    expect(onThePage.some((f) => f.endsWith('HomePage.tsx'))).toBe(true)
   })
 })
 
@@ -196,10 +197,11 @@ describe('the darker cream #FAF5EA is nowhere in the product', () => {
     expect(offenders).toEqual([])
   })
 
-  it('the Enterprise panel on /pricing is the prototype\'s chat cream, --gw-bg', () => {
+  it('the Enterprise panel on /pricing is one of the page\'s own price cards, with no colour of its own', () => {
     const pricing = strip(readFileSync(join(SRC, 'pages/billing/PricingPage.tsx'), 'utf8'))
     expect(pricing).toMatch(/Enterprise/)
-    expect(pricing).toMatch(/background: 'var\(--gw-bg\)', border: '1px solid var\(--rule2-crisp\)'/)
+    expect(pricing).toMatch(/<div className="nl-price-top"><h3>Enterprise<\/h3><\/div>/)
+    expect(pricing).not.toMatch(/background: ['"]#/)
   })
 
   it('no colour setting in index.css is #FAF5EA (a second name for it slipped past once, --gw-slate)', () => {

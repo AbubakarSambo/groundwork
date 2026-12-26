@@ -13,6 +13,8 @@
  *   - a word of one or two letters that starts with a capital ("Mr. Bello", "Dr. Ade", "HB. Ndukwe").
  * A number's own point ("0.8", "1.5", "₦41,265.64", "v2.3.1") has no space after it, so it is never a break.
  *
+ * A stop inside a quotation that closes later never ends a sentence: "He wrote "All good. Fine." on Monday." is one.
+ *
  * Where a text keeps its lines (`theSentenceSpansOf`, `theSentencesAndTheSpacesOf`), a line break ends a sentence too. `theSentencesOf`
  * reads the text as one line, as it always has.
  *
@@ -23,6 +25,16 @@ export interface HowToSplit { anyStart?: boolean }
 
 const AFTER_THE_STOP = /[.!?]["'”’)\]]?$/;
 const A_SENTENCE_STARTS = /^[A-Z“"‘(0-9₦$£€]/;
+
+/*
+ * NEVER INSIDE A QUOTATION (channels month, run 14, R14-9). Amani read 'Joseph first wrote "All good on our side. Progress is fine.' with
+ * no closing mark: the quotation was split at its own full stop, and the answer kept two of its "sentences". A stop inside somebody's
+ * quoted words does not end the sentence around them, as long as the quotation closes later; a stray mark that never closes is ignored.
+ */
+const DOUBLE_QUOTES = /["“”]/g;
+export function insideAQuotation(before: string, after: string): boolean {
+  return (before.match(DOUBLE_QUOTES)?.length ?? 0) % 2 === 1 && /["”]/.test(after);
+}
 
 function anAbbreviationEndsHere(before: string, after: string): boolean {
   const word = /([A-Za-z]+)\.$/.exec(before)?.[1];
@@ -50,7 +62,7 @@ export function theSentenceSpansOf(text: string, how: HowToSplit = {}): ASentenc
     const after = t.slice(at + m[0].length);
     const before = t.slice(start, at);
     const aLineEnds = m[0].includes('\n');
-    const aSentenceEnds = AFTER_THE_STOP.test(before) && (how.anyStart ? after.length > 0 : A_SENTENCE_STARTS.test(after)) && !anAbbreviationEndsHere(before, after);
+    const aSentenceEnds = AFTER_THE_STOP.test(before) && (how.anyStart ? after.length > 0 : A_SENTENCE_STARTS.test(after)) && !anAbbreviationEndsHere(before, after) && !insideAQuotation(before, after);
     if (!aLineEnds && !aSentenceEnds) continue;
     push(at);
     start = at + m[0].length;

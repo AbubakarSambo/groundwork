@@ -74,7 +74,9 @@ export class ARequestToldOnWhatsApp {
          */
         if (itIsQuietNow(theQuietHoursNow(), to.timezone ?? (await theOrganisationsZone(this.prisma as any, organizationId).catch(() => null)))) continue;
         const said = aRequestIsWaiting(to.firstName, request.firstName, request.what);
-        const sent = to.phone ? await this.whatsapp.sendFor(organizationId, to.phone, said.text, { kind: said.kind, params: said.params }) : null;
+        /* What the approver must read before a yes goes in the message itself; outside the 24 hours the template's own words go (D-13-R4-01). */
+        const text = request.beforeTheYes ? said.text.replace(' Reply here', ` ${request.beforeTheYes} Reply here`) : said.text;
+        const sent = to.phone ? await this.whatsapp.sendFor(organizationId, to.phone, text, { kind: said.kind, params: said.params }) : null;
         /* One record of who did what (decision 85, build step 5): told, only when it went. */
         if (sent?.sent) await recordIt(this.prisma, { organizationId, suite: SUITE_OF_A_REQUEST[request.kind], ref: request.ref, kind: 'told', toUserId: userId, basis: { message: said.kind } });
         /*
@@ -83,9 +85,34 @@ export class ARequestToldOnWhatsApp {
          * the approver is emailed now, and it is recorded as told, so the morning summary does not say it again. A STOP or "Not now" is
          * the person's own word and is not overridden.
          */
-        else if (!to.phone || whatsAppCouldNotTakeIt(sent?.error ?? null)) await this.emailOneRequest(organizationId, userId, to.firstName, said.text, request);
+        else if (!to.phone || whatsAppCouldNotTakeIt(sent?.error ?? null)) await this.emailOneRequest(organizationId, userId, to.firstName, text, request);
       } catch (err: any) {
         this.logger.warn(`Could not tell an approver about a ${request.kind} request: ${err?.message}`);
+      }
+    }
+  }
+
+  /**
+   * THE PERSON TOOK THEIR REQUEST BACK (D-14-R2-03). Whoever was deciding it is told, so nobody approves a request that is gone: "Hi Esther,
+   * Gloria has withdrawn her request to spend UGX 800,000 for printing. There is nothing for you to decide on it now." On WhatsApp where it
+   * can go, otherwise by email straight away, as a waiting request is.
+   */
+  async withdrawn(organizationId: string, approverUserIds: string[], request: AWaitingRequest): Promise<void> {
+    for (const userId of approverUserIds) {
+      try {
+        const to = await this.reach(organizationId, userId);
+        const text = `Hi ${to.firstName?.trim() || 'there'}, ${request.firstName || 'The person who asked'} has withdrawn ${request.thing.replace(/^[^ ]+['’]s /, 'the ')}. There is nothing for you to decide on it now.`;
+        const sent = this.whatsapp && to.phone ? await this.whatsapp.sendFor(organizationId, to.phone, text, {}).catch(() => null) : null;
+        if (sent?.sent) await recordIt(this.prisma, { organizationId, suite: SUITE_OF_A_REQUEST[request.kind], ref: request.ref, kind: 'told', toUserId: userId, basis: { message: 'request-withdrawn' } });
+        else if (this.mailer) {
+          const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, deletedAt: true } }).catch(() => null);
+          if (!user?.email || user.deletedAt) continue;
+          const base = (this.config?.get<string>('resend.frontendUrl') || '').replace(/\/$/, '');
+          await this.mailer.sendApprovalsSummary(user.email, `${request.firstName || 'Somebody'} withdrew a request`, to.firstName ? `Hi ${to.firstName},` : 'Hello,', text.replace(/^Hi [^,]+, /, ''), `${base}/today`);
+          await recordIt(this.prisma, { organizationId, suite: SUITE_OF_A_REQUEST[request.kind], ref: request.ref, kind: 'told', toUserId: userId, basis: { message: 'request-withdrawn:email' } });
+        }
+      } catch (err: any) {
+        this.logger.warn(`Could not tell an approver a ${request.kind} request was withdrawn: ${err?.message}`);
       }
     }
   }

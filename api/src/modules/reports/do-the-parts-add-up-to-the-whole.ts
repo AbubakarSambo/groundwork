@@ -1,4 +1,5 @@
 import { someOfThemHave } from './some-of-them-has-or-have';
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * "ALL OF US ARE LISTING GOALS TOO LOW TO MEET THE OBJECTIVE."
  *
@@ -117,11 +118,21 @@ export function theObjectiveSaid(target: number, name: string): string {
   const n = target.toLocaleString('en-US');
   const said = String(name ?? '').trim().replace(/\s+/g, ' ');
   const holdsIt = new RegExp(`(?<![\\d.,])${String(target)}(?![\\d])|(?<![\\d.,])${n.replace(/[,.]/g, '\\$&')}(?![\\d])`).test(said);
-  return holdsIt ? `the objective, in the lead's own words, is "${said.replace(/[.!?]+$/, '')}"` : `the objective is ${n} ${said.replace(/^\d[\d,]*\s*/, '')}`;
+  return holdsIt ? `the objective, in the lead's own words, is "${said.replace(/[.!?]+$/, '')}"` : `the objective is ${n} ${said.replace(new RegExp(String.raw`^${A_NUMBER}\s*`), '')}`;
 }
 
+/*
+ * ONLY AN AIM IS MADE OF PARTS (20-day run, D-06-R25-01). S3-06 had two limits, "Days a payment is held" at 5 and "Held payments total"
+ * at 2 million rand, and nothing to reach. The limit was handed over as "the objective is 5 Days a payment is held, and nobody in this
+ * check-in has a number of their own against it ... agreeing who carries how much is the thing to do next", and the report asked
+ * "Who will carry each part of the 5 Days a payment is held objective". A limit, a share to keep, a date or a count to keep at zero is
+ * kept by everybody, never split between them, so only an aim (or a number whose kind nobody has said) is summed, and only an aim is the
+ * number the lead is asked to split (who-carries-which-part, what-this-session-is-missing).
+ */
+export const aNumberMadeOfParts = (t: { direction?: string | null }): boolean => !t.direction || t.direction === 'AIM';
+
 export function howTheNumbersSit(targets: ATarget[], peopleInTheCheckIn: number): HowTheNumbersSit {
-  const withNumbers = (targets ?? []).filter((t) => typeof t.target === 'number' && t.target! > 0);
+  const withNumbers = (targets ?? []).filter((t) => typeof t.target === 'number' && t.target! > 0 && aNumberMadeOfParts(t));
   const parts = withNumbers.filter((t) => !!t.ownerParticipantId);
   const whole = withNumbers.filter((t) => !t.ownerParticipantId);
   const theWhole_ = theWholeAmong(whole, parts);

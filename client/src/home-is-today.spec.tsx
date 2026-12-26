@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 /**
@@ -55,6 +55,24 @@ describe('where a signed-in person lands', () => {
     justSignedIn()
     at('/grounds')
     expect(await screen.findByText('Today')).toBeTruthy()
+  })
+
+  /* D-12-R16-07 (retest 16): Grace's sign-in went straight to Today, and her first press on Check-ins went back to Today, with no reason. */
+  it('signed in straight to Today, a press on Check-ins opens the check-ins list', async () => {
+    justSignedIn()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/today']}>
+          <Routes>
+            <Route path="/grounds" element={<HomeOrChooseAnOrganisation />} />
+            <Route path="/today" element={<Link to="/grounds">Check-ins</Link>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByText('Check-ins'))
+    expect(await screen.findByText('The check-ins list')).toBeTruthy()
   })
 
   it('the check-ins list, opened on purpose, is the check-ins list', async () => {

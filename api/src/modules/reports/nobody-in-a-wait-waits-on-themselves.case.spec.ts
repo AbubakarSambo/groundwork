@@ -15,8 +15,13 @@ const waits = [
 
 describe('a wait, as every reader of the team report reads it', () => {
   it('never says the people waiting are waiting on one of themselves', () => {
-    const line = draftThePicture({ ...base, blockers: waits } as any).find((d) => d.key.startsWith('block-'))!.text;
-    expect(line).toBe('Sales lead and Sales rep D are waiting for 4 things, starting with updates from the reps on their deals, with no escalation on record.');
+    /* Changed 21 December (fix plan 16, V2: D-02-R16-05): one sentence for each person waited on, read from each wait's row, so the lead's
+       waits with nobody named and Sales rep D's waits on the lead are two sentences, each true, never one with both people waiting. */
+    const lines = draftThePicture({ ...base, blockers: waits } as any).filter((d) => d.key.startsWith('block-')).map((d) => d.text);
+    expect(lines).toEqual([
+      'Sales lead is waiting for updates from the reps on their deals and what was sold with proof, with no escalation on record.',
+      'Sales rep D is waiting on Sales lead for a decision on the discount and the price list, with no escalation on record.',
+    ]);
   });
 
   it('still says who they are waiting on where that person is not one of them', () => {

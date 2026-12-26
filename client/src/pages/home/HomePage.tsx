@@ -75,7 +75,7 @@ export function HomePage() {
             <rect x="2" y="6" width="18" height="3" rx="1.5" fill="white" opacity="0.72" />
             <rect x="0" y="12" width="22" height="3" rx="1.5" fill="white" />
           </svg>
-          <span style={{ fontSize: 15, fontWeight: 700, color: 'white', letterSpacing: '-.02em' }}>Groundwork</span>
+          <span style={{ fontSize: 15, fontWeight: 600, color: 'white', letterSpacing: '-.02em' }}>Groundwork</span>
         </div>
         <button
           onClick={() => navigate('/auth')}
@@ -87,10 +87,10 @@ export function HomePage() {
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
         <div style={{ width: '100%', maxWidth: 480 }}>
-          <div style={{ marginBottom: 8, fontSize: 11, fontWeight: 700, color: 'var(--gw-muted)', textTransform: 'uppercase', letterSpacing: '.06em' }}>
+          <div style={{ marginBottom: 8, fontSize: 11, fontWeight: 600, color: 'var(--gw-muted)', textTransform: 'uppercase', letterSpacing: '.06em' }}>
             Contribution intelligence
           </div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: 'var(--gw-text)', lineHeight: '31px', marginBottom: 8, letterSpacing: '-.02em' }}>
+          <h1 style={{ fontSize: 26, fontWeight: 600, color: 'var(--gw-text)', lineHeight: '31px', marginBottom: 8, letterSpacing: '-.02em' }}>
             What are you working on?
           </h1>
           <p style={{ fontSize: 14, color: 'var(--gw-sub)', lineHeight: '23px', marginBottom: 24 }}>

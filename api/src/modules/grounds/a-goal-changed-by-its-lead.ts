@@ -18,9 +18,10 @@ export interface AGoalChangeSaid {
   whose?: unknown;
   because?: unknown;
   stopsTheWork?: unknown;
+  dueOn?: unknown;
 }
 
-export interface AGoalOnRecord { id: string; name: string; target: number | null; ownerParticipantId: string | null }
+export interface AGoalOnRecord { id: string; name: string; target: number | null; ownerParticipantId: string | null; dueOn?: Date | string | null }
 
 /** One kept change, as the log holds it. A corrected number (from, to) has no names; a changed goal has both. */
 export interface AGoalChange {
@@ -42,19 +43,48 @@ export function theChangeToMake(
   onRecord: readonly AGoalOnRecord[],
   people: readonly { id: string; firstName: string | null }[],
   isHerNumber: (n: number) => boolean,
-): { keep: AGoalOnRecord; drop: AGoalOnRecord[]; name: string; target: number | null; ownerParticipantId: string | null; because: string | null; stopsTheWork: boolean } | null {
+): { keep: AGoalOnRecord; drop: AGoalOnRecord[]; name: string; target: number | null; ownerParticipantId: string | null; because: string | null; stopsTheWork: boolean; dueOn: string | null; onlyTheReason: boolean } | null {
   const ids = Array.isArray(said.replaces) ? said.replaces.map((x) => String(x)) : [];
   const replaced = onRecord.filter((o) => ids.includes(o.id));
   const name = String(said.aim ?? '').trim().replace(/\s+/g, ' ').slice(0, 160);
   if (!replaced.length || !name) return null;
   const n = typeof said.target === 'number' && Number.isFinite(said.target) && said.target > 0 ? Math.round(said.target) : null;
-  const target = n != null && isHerNumber(n) ? n : null;
-  const whose = String(said.whose ?? '').trim().split(/\s+/)[0]?.toLowerCase() ?? '';
-  const owner = whose && whose !== 'the' ? people.find((p) => (p.firstName ?? '').trim().toLowerCase() === whose)?.id ?? null : null;
+  /*
+   * A CHANGE CHANGES ONLY WHAT IT NAMES; THE REST IS CARRIED WHOLE (D-367M, retest 10). "The 30 collected credit notes are due 26 February, not
+   * 19 February. Nothing else changes." moved the date, and Kojo's 12 and Yaw's 18 were stored as no number, because only numbers in her own
+   * words were kept. A number already on record for the goal it changes is hers too, set by her before; one nobody said is still never kept.
+   */
+  const target = n != null && (isHerNumber(n) || replaced.some((o) => o.target === n)) ? n : null;
+  /* A goal said to be somebody's is theirs, never the team's: "Aisha 5, Faith 4" was kept as one team row with no owner (D-251M). */
+  const whose = String(said.whose ?? '').trim();
+  const team = !whose || /^the team$/i.test(whose);
+  const owner = team ? null : whoIsNamed(people, whose)?.id ?? null;
+  if (!team && !owner) return null;
   const because = String(said.because ?? '').trim().replace(/\s+/g, ' ').slice(0, 300) || null;
+  /* The day it is due, where she gave one, is kept on the row, not only in the words: "140 by 31 January" kept no due date (D-286M). */
+  const day = typeof said.dueOn === 'string' ? said.dueOn.trim() : '';
+  const dueOn = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : null;
   const [keep, ...drop] = replaced;
-  if (drop.length === 0 && keep.name === name && keep.target === target && keep.ownerParticipantId === owner) return null;
-  return { keep, drop, name, target, ownerParticipantId: owner, because, stopsTheWork: said.stopsTheWork === true };
+  /*
+   * THE SAME GOAL WITH A REASON IS THE REASON, NOT A CHANGE (20-day run, day 02, D-347M). "That is not a new target. It is the reason Yaw has
+   * the bigger share. Keep it with Yaw's target" was said back as Yaw's goal taking the place of itself, and the board then said the goal had
+   * changed. Where nothing about the goal is different, what she gave is what it rests on: kept with it, and nothing else changes.
+   */
+  const words = (x: string) => x.trim().replace(/[.!?\s]+$/, '').toLowerCase();
+  const dayOf = (d: unknown) => (d ? new Date(d as any).toISOString().slice(0, 10) : null);
+  const theSame = drop.length === 0 && words(keep.name) === words(name) && (target === null || keep.target === target) && keep.ownerParticipantId === owner && (!dueOn || dayOf(keep.dueOn) === dueOn);
+  if (theSame && !because) return null;
+  return { keep, drop, name, target, ownerParticipantId: owner, because, stopsTheWork: said.stopsTheWork === true, dueOn, onlyTheReason: theSame };
+}
+
+/** The one person a name means: the name on the record, or its first word ("Nana" for Nana Ama) where only one person has it. Null where it names nobody, or more than one. */
+export function whoIsNamed<P extends { firstName: string | null }>(people: readonly P[], said: string): P | null {
+  const first = (x: string) => x.trim().split(/\s+/)[0].toLowerCase();
+  const name = said.trim().toLowerCase();
+  if (!name) return null;
+  const exactly = people.filter((p) => (p.firstName ?? '').trim().toLowerCase() === name);
+  const byFirst = people.filter((p) => p.firstName && first(p.firstName) === first(name));
+  return exactly.length === 1 ? exactly[0] : byFirst.length === 1 ? byFirst[0] : null;
 }
 
 /** A goal as it was, said so a reader knows whose it was: Amani's "Sell 10 freezers a week", or the team's. */
@@ -91,13 +121,25 @@ const lowerFirst = (s: string, names: readonly string[]) => {
  * are out of stock. Before that, the goal was that Amani sells 10 freezers a week." `names` are the first names on the check-in, so
  * a name keeps its capital inside the sentence.
  */
-/* `whatItWas` only for whoever runs the check-in: the old goals may be other people's numbers, which a team member does not read. */
+/*
+ * `whatItWas` only for whoever runs the check-in: the old goals may be other people's numbers, which a team member does not read. Nor does a
+ * team member read a reason that is about a person in the check-in: it is the lead's view of that person (a participant never reads the lead's
+ * judgement), and on D2R build Mondays "because Faith is still finishing the login fix" told Aisha why Faith's share was the smaller (D-383M).
+ * Every reader of the log (the board, the check-in, Ask) reads it through here, so the rule is kept once.
+ */
 export function theChangeAsASentence(c: AGoalChange, names: readonly string[] = [], whatItWas = true): string {
   const low = (x: string) => lowerFirst(x, names);
-  const why = c.because ? `, because ${low(c.because.replace(/[.!?\s]+$/, ''))}` : '';
+  const reason = c.because && (whatItWas || !aboutSomebodyIn(c.because, names)) ? c.because : null;
+  const why = reason ? `, because ${low(reason.replace(/[.!?\s]+$/, ''))}` : '';
   const before = (c.fromNames ?? []).map((n) => n.replace(/[.!?\s]+$/, '')).filter(Boolean);
   const was = before.length === 1 ? ` Before that, the goal was ${before[0]}.` : before.length > 1 ? ` Before that, the goals were ${before.slice(0, -1).join(', ')} and ${before[before.length - 1]}.` : '';
   return ended(`On ${theDay(c.at)} the goal changed${why}`) + (whatItWas ? was : '');
+}
+
+/** Whether these words name somebody on the check-in, by the names on the record. */
+function aboutSomebodyIn(words: string, names: readonly string[]): boolean {
+  const said = words.toLowerCase().split(/[^\p{L}'’-]+/u).map((w) => w.replace(/['’]s$/, ''));
+  return names.some((n) => n.split(/\s+/).some((part) => part.length > 1 && said.includes(part.toLowerCase())));
 }
 
 /** One change, kept once in the check-in's log beside the ones before it, so its history stays (the one writer of `targetChanges`). */
@@ -122,15 +164,23 @@ export async function putTheChangeOnTheGoal(
   by: { participantId: string; said: string | null; sessionNumber: number | null },
   people: readonly { id: string; firstName: string | null }[],
 ): Promise<{ objectiveId: string }> {
+  /* Only a reason: kept with the goal as what it rests on (assumes, which the board reads), and nothing else is written or logged as a change. */
+  if (change.onlyTheReason && change.because) {
+    const row: any = await prisma.groundObjective.findUnique({ where: { id: change.keep.id }, select: { assumes: true } }).catch(() => null);
+    const before: string[] = Array.isArray(row?.assumes) ? row.assumes : [];
+    const reason = change.because;
+    const kept = await prisma.groundObjective.update({ where: { id: change.keep.id }, data: { assumes: before.includes(reason) ? before : [...before, reason] } });
+    return { objectiveId: kept?.id ?? change.keep.id };
+  }
   /* The row it wrote is handed back, so whoever says it changed says so from the write (assistant/what-was-done.ts). */
   const kept = await prisma.groundObjective.update({
     where: { id: change.keep.id },
-    data: { name: change.name, target: change.target, ownerParticipantId: change.ownerParticipantId, count: 0, prevCount: 0, suggestedCount: null, suggestedSaid: null, suggestedAtSession: null, addedAtSession: by.sessionNumber, setByParticipantId: by.participantId },
+    data: { name: change.name, target: change.target, ownerParticipantId: change.ownerParticipantId, ...(change.dueOn ? { dueOn: new Date(`${change.dueOn}T00:00:00Z`) } : {}), count: 0, prevCount: 0, suggestedCount: null, suggestedSaid: null, suggestedAtSession: null, addedAtSession: by.sessionNumber, setByParticipantId: by.participantId },
   });
   if (change.drop.length) await prisma.groundObjective.deleteMany({ where: { id: { in: change.drop.map((d) => d.id) }, groundId } });
   await keepAGoalChange(prisma, groundId, {
     objectiveId: change.keep.id, from: change.keep.target, to: change.target, byParticipantId: by.participantId, said: by.said,
-    fromNames: [change.keep, ...change.drop].map((o) => theGoalAsItWas(o, people)), toName: change.name, because: change.because, stopsTheWork: change.stopsTheWork,
+    fromNames: [change.keep, ...change.drop].map((o) => theGoalAsItWas(o, people)), toName: String(kept?.name ?? change.name), because: change.because, stopsTheWork: change.stopsTheWork,
   });
   return { objectiveId: kept?.id ?? change.keep.id };
 }

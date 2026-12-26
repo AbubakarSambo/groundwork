@@ -3,6 +3,7 @@ import { ReportsService } from './reports.service';
 import { THE_PICTURE_SCHEMA } from './the-picture-in-plain-sentences';
 import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
 import { quotationsIn } from './a-quote-is-what-they-said';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * THE PROOF HAFSAH ASKED FOR: FOR EVERY QUOTE IN A SERVED REPORT, THE TEXT MATCHES THE ORIGINAL
@@ -114,7 +115,7 @@ function harness() {
   });
 
   /* A stand-in for each model, writing what the models write once they read labels. */
-  const anthropic: any = {
+  const anthropic: any = aModelWhoseCheckFindsNothing({
     respond: jest.fn(async (_s: string, h: any[]) => String(h?.[0]?.content ?? '')),
     extract: jest.fn(async (_system: string, history: any[], schema: any) => {
       /* The check before the report is kept sends every failing line in one call: the unquoted
@@ -169,17 +170,18 @@ function harness() {
         agreements: [],
         divergences: [{
           topic: `What ${ZAINABS_LABEL} has been working on since March.`,
+          /* Each side is the lines it cites, with what they say (each-side-is-the-lines-it-cites). Zainab's side is a misquote: she never
+             said "mostly". */
           positions: [
-            { participantLabel: 'the initiator', view: `The initiator expected progress on the "three key targets for January".` },
-            /* A misquote: Zainab never said "mostly". */
-            { participantLabel: ZAINABS_LABEL, view: `${ZAINABS_LABEL} says "I have mostly been doing sales support at the initiator's request".` },
+            { lines: ['r2'], says: 'they expected progress on the "three key targets for January"' },
+            { lines: ['r1', 'r3'], says: '"I have mostly been doing sales support at the initiator\'s request"' },
           ],
           evidence: [`"I've been almost entirely focused on inbound sales support as requested by the initiator"`],
         }],
         centralQuestion: 'What should come first now?',
       };
     }),
-  };
+  });
 
   const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
   return { service, upserts, corpora };
@@ -226,9 +228,9 @@ describe('the quote a person reads is what they said', () => {
     expect(stored.findings.find((f: any) => f.participantId === 'pid-2').text).toContain(
       `"Since March 11th, I've been almost entirely focused on inbound sales support as requested by Nadia"`,
     );
-    /* "Participant A says I have mostly been doing sales support at the initiator's request" would be
-       served to Nadia as Zainab saying "your". The sentence goes, and it was the whole of that side of
-       the difference, so the side goes rather than being stored blank. */
+    /* "Participant A said ... that I have mostly been doing sales support at the initiator's request" would be served to Nadia as Zainab
+       saying "your". The sentence goes, and it was the whole of that side of the difference, so the side goes rather than being stored
+       blank. Changed 26 December (fix round 29, CB): each side is now the lines it cites, so its person and day come from them. */
     expect(stored.divergences[0].positions.map((p: any) => p.participantLabel)).toEqual(['the initiator']);
   });
 

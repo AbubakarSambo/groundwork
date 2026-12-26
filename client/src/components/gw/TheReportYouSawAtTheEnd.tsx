@@ -190,7 +190,7 @@ export function TheReportYouSawAtTheEnd({
         <div className="gw-head"><div style={{ background: 'var(--gw-dark)', borderRadius: 10, padding: 'var(--er-box-lg)' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 'var(--er-gap-sm)' }}>
             {/* U.9 RE-REVIEW, ITEM A: a plain heading, not a shout. */}
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-green-b)' }}>What you told me</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-green-b)' }}>What you told me</div>
             {correctedNote && (
               <div style={{ fontSize: 'var(--er-label)', color: 'rgba(255,255,255,.55)', fontStyle: 'normal' }}>Updated after your correction</div>
             )}
@@ -212,10 +212,10 @@ export function TheReportYouSawAtTheEnd({
             {report.areasRequiringAlignment.map((a, i) => (
               <div key={i} style={{ border: '1px solid var(--gw-border)', borderRadius: 10, padding: 'var(--er-box)', marginBottom: 'var(--er-gap-sm)' }}>
                 {/* A title the server judged unusable as a heading is absent; the card stands without it. */}
-                {a.title && <div style={{ fontSize: 'var(--er-lead)', fontWeight: 700, marginBottom: 7 }}>{a.title}</div>}
+                {a.title && <div style={{ fontSize: 'var(--er-lead)', fontWeight: 600, marginBottom: 7 }}>{a.title}</div>}
                 <p style={{ fontSize: 'var(--er-body)', lineHeight: 1.5, margin: '0 0 5px' }}>{[a.observation, a.whyItMatters].filter(Boolean).join(' ')}</p>
                 {renderCorrect?.(a.title)}
-                <div style={{ background: 'var(--gw-green-bg)', borderRadius: 7, padding: 'var(--er-box-sm)', fontSize: 'var(--er-body)', color: 'var(--gw-green-t)', lineHeight: 1.5 }}><span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gw-green-t)', opacity: .75, display: 'block', marginBottom: 2 }}>What to do next</span>{a.recommendedMove}</div>
+                <div style={{ background: 'var(--gw-green-bg)', borderRadius: 7, padding: 'var(--er-box-sm)', fontSize: 'var(--er-body)', color: 'var(--gw-green-t)', lineHeight: 1.5 }}><span style={{ fontSize: 11, fontWeight: 600, color: 'var(--gw-green-t)', opacity: .75, display: 'block', marginBottom: 2 }}>What to do next</span>{a.recommendedMove}</div>
               </div>
             ))}
           </Block>
@@ -234,7 +234,7 @@ export function TheReportYouSawAtTheEnd({
           <Block n={next()} label="Clear from what you said">
             {report.alignmentReached.map((a, i) => (
               <div key={i} style={{ border: '1px solid var(--gw-border)', borderRadius: 10, padding: 'var(--er-box)', marginBottom: 'var(--er-gap-sm)' }}>
-                {a.title && <div style={{ fontSize: 'var(--er-lead)', fontWeight: 700, marginBottom: 4 }}>{a.title}</div>}
+                {a.title && <div style={{ fontSize: 'var(--er-lead)', fontWeight: 600, marginBottom: 4 }}>{a.title}</div>}
                 <div style={{ fontSize: 'var(--er-body)', color: 'var(--gw-sub)', lineHeight: 1.5 }}>{a.note}</div>
               </div>
             ))}

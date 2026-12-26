@@ -1,10 +1,13 @@
 import { howALineIsKnown, type HowALineIsKnown } from './how-a-line-is-known';
-import { theDifferencesReadAgreesWithTheQuestion } from '../board/the-quick-read-agrees-with-the-report';
 import { theHeaderSays } from '../board/one-count-for-the-sessions';
 import { WHAT_EACH_MARK_SAYS, type AMarkOnALine, type TheMarksOfAReport } from './the-mark-on-every-line';
 import { WHERE_IT_WAS_READ_FROM } from '../conversation/how-checkable-a-session-was';
-import { COUNTS_AS_A_SOURCE } from '../documents/what-kind-of-thing-a-document-is';
+import { aLineIsProved } from '../board/the-proof-on-each-item';
+import { mayBeProof } from '../documents/what-kind-of-thing-a-document-is';
 import { RecordEntryType } from '@prisma/client';
+
+/* Not from memory: said from a source that is not notes we generated. A different question from proof, which is the one owner's. */
+const notFromMemory = (e: { recallBased: boolean; backedBy?: string | null }) => !e.recallBased && mayBeProof(e.backedBy);
 import { howMuchThereIsToGoOn, type Confidence } from './how-much-there-is-to-go-on';
 import { atAGlanceTiles, type AGlanceRead } from './what-this-session-holds';
 import { howSolid, MARK } from './a-figure-nobody-can-check-says-so';
@@ -42,7 +45,6 @@ import { splitAtFieldNames, withoutRepeatedSentences, readableWithoutFieldNames 
 
 /** One thing somebody said, as it reaches a section. */
 /** Null origin (a document from before origins existed) counts as a source; generated notes do not. */
-const countsAsASource = (origin: string | null | undefined) => origin == null || COUNTS_AS_A_SOURCE.has(origin);
 
 export interface SaidThing {
   text: string;
@@ -105,6 +107,8 @@ export interface SessionReportShape {
   position?: string;
   /** 'forming' while the round is open, 'final' once it closed and was snapshotted. */
   state: 'forming' | 'final';
+  /** Whether this session's report has been shared with the team (isThisSessionReleased), the fact the board's "Shared" and "Not shared" read. */
+  shared?: boolean;
   whereThingsStand: {
     agreed: number;
     stillOpen: number;
@@ -194,6 +198,8 @@ export interface SessionReportInputs {
   whoEndsIt?: string | null;
   /** Whether the round closed and was snapshotted. */
   closed: boolean;
+  /** Whether this session's report has been shared with the team (isThisSessionReleased). */
+  shared?: boolean;
   /**
    * Whether other people's words are not yet open to this reader: the team's report has not been shared with them. Read from the release, which is what the wall
    * is. Where it is not given, it is read from `closed` as it always was, which was wrong once a round had closed and still not been shared (user journeys, F-12).
@@ -208,10 +214,14 @@ export interface SessionReportInputs {
    */
   agreements: unknown[];
   divergences: unknown[];
+  /** What is still open, from the account cut for this reader (whatIsStillOpenSaid, account/the-facts-said.ts), each a whole sentence. */
+  stillOpenSaid?: string[];
   /** The marks the build stored for the report these came from (engagement.marksOnItsLines). Absent on a report stored before, and on a closed round. */
   marksOnItsLines?: TheMarksOfAReport | null;
   /** This session's entries, already typed at extraction. */
-  entries: { type: RecordEntryType; text: string; who: string | null; recallBased: boolean; threadKey: string | null; /** the origin of the document that backs it, when one does */ backedBy?: string | null; /** when the colleague who received it confirmed it */ confirmedAt?: Date | null; /** false when the backing document is somebody else's */ documentIsTheirOwn?: boolean }[];
+  /** The lines said in this session's check-ins and the things proved among them, from the one count (the-lines-said.ts; fix plan 16, V2). */
+  proof?: { said: number; proved: number } | null;
+  entries: { type: RecordEntryType; text: string; who: string | null; recallBased: boolean; threadKey: string | null; /** the origin of the document that backs it, when one does */ backedBy?: string | null; /** when the colleague who received it confirmed it */ confirmedAt?: Date | null; /** how the assessment that wrote it reads it: 'proved' where they showed or pointed to a document for it */ standing?: string | null; /** false when the backing document is somebody else's */ documentIsTheirOwn?: boolean }[];
   /** The previous session's entries, for what has changed and what was not spoken to again. */
   previousEntries: { type: RecordEntryType; text: string; who: string | null; threadKey: string | null }[];
   /** What was said at the beginning: the baseline's success statement and the starting point. */
@@ -222,9 +232,8 @@ export interface SessionReportInputs {
   /** Documents and other non-recalled evidence this record rests on. */
   evidence: { text: string; who: string | null }[];
   specificityLevel: string | null;
-  /** The whole session's line count and documented count, for the confidence read. See howMuchThereIsToGoOn. */
-  saidInAll?: number;
-  documentedInAll?: number;
+  /** The whole session's lines said and things proved, whoever reads, for the confidence read (P3-010). Left out, the reader's own proof. */
+  proofInAll?: { said: number; proved: number } | null;
   centralQuestion: string | null;
   /** How many named targets moved this session, for the movement read. Null when none are set. */
   movedOnTargets: number | null;
@@ -248,6 +257,10 @@ export interface SessionReportInputs {
   filesSentThisSession?: number;
   /** Waits raised before this session and still open (see whatThisSessionHolds). */
   waitsFromEarlier?: number;
+  /** How many people are waiting on somebody, one each (whatThisSessionHolds.peopleWaiting). */
+  peopleWaiting?: number;
+  /** How many figures people gave this check-in that this reader may read (what-this-session-holds.ts). */
+  figuresGiven?: number;
   /** Everybody this session counts, so a person who answered nothing specific still gets a line. */
   answeredThisSession: { who: string; isYou: boolean }[];
   /** How many people the session counts in all, answered or not, for the confidence read. */
@@ -474,7 +487,7 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
     },
     {
       title: 'Risks and concerns',
-      about: 'what people said they are worried about, and where two accounts pull against each other',
+      about: 'what people said they are worried about, and where two people say different things',
       items: ofTypes(input.entries, [RecordEntryType.WORRY, RecordEntryType.TENSION]),
       saying: 'Nobody named a risk or a concern this check-in.',
       /*
@@ -572,20 +585,16 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
    * Solid. The label says what is being read and the value says where it stands, which is the
    * order somebody reads them in.
    */
-  /* A line backed by notes somebody wrote with a model is not backed by an independent source: it
-     shows as backed, and it does not raise the documented share. */
-  const documented = input.entries.filter((e) => !e.recallBased && countsAsASource(e.backedBy)).length;
-  const backedPct = input.entries.length ? Math.round((documented / input.entries.length) * 100) : null;
   /*
    * EACH THING SAID ONCE (page audit, 24 November, row 6, approved by Hafsah). The difference is named where things stand, with
    * both sides and what would settle it, so its tile counts it and does not name it again.
    */
-  const atAGlance: AGlanceRead[] = theDifferencesReadAgreesWithTheQuestion(atAGlanceTiles({
+  const atAGlance: AGlanceRead[] = atAGlanceTiles({
     agreed, stillOpen, movedOnTargets: input.movedOnTargets, blocked: input.blocked, waiting: input.waiting ?? 0,
     targetsSet: input.targetsSet ?? 0,
     targetsWithANumber: input.targetsWithANumber ?? input.targetsSet ?? 0,
     targetsMoved: input.targetsMoved,
-    backedPct, numberWasSaid: aNumberWasSaid(input),
+    proof: input.proof ?? null, numberWasSaid: aNumberWasSaid(input), figuresGiven: input.figuresGiven ?? 0,
     filesSent: input.filesSentThisSession ?? 0,
     /* So the Differences tile stops saying somebody has not answered when everybody has. */
     stillToAnswer: Math.max(0, (input.peopleInAll ?? input.answeredThisSession.length) - input.answeredThisSession.length),
@@ -594,9 +603,9 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
     theBlocker: input.theFirstBlocker ?? null,
     worries: input.worries ?? 0,
     theWorry: input.theFirstWorry ?? null,
-    waitsFromEarlier: input.waitsFromEarlier ?? 0,
+    waitsFromEarlier: input.waitsFromEarlier ?? 0, peopleWaiting: input.peopleWaiting,
     readsStillToCome: input.readsStillToCome ?? 0,
-  }), input.centralQuestion);
+  });
 
   /**
    * WHAT EACH PERSON SAID THEY DID, under their own name.
@@ -675,8 +684,7 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
   const confidence = howMuchThereIsToGoOn({
     answered: input.answeredThisSession.length,
     ofPeople: input.peopleInAll ?? input.answeredThisSession.length,
-    documented: input.documentedInAll ?? input.entries.filter((e) => !e.recallBased && countsAsASource(e.backedBy)).length,
-    saidInAll: input.saidInAll ?? input.entries.length,
+    proof: input.proofInAll ?? input.proof ?? { said: input.entries.length, proved: input.entries.filter(notFromMemory).length },
     agreed,
     stillOpen,
     commitments: commitmentsNow.length,
@@ -685,15 +693,17 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
   });
 
   /*
-   * WHAT IS STILL OPEN IS NEVER "NOTHING" WHILE THE RECORD HOLDS A BLOCKER, A WAIT OR A WORRY (B-165). The page says "Nothing is open. Everything anybody
-   * raised has been settled." when it is handed something settled and nothing open. Where the report lists no difference, the Blockers read says what the
-   * record holds, in the one sentence the quick read uses, and it goes on the list too. Counts of differences are left as they were.
+   * WHAT IS STILL OPEN IS THE ONE STILL-OPEN LIST (fix plan 17, W5: D-03-R17-03): the differences, then what the account holds open
+   * (whatIsStillOpenSaid). It said "Nothing is open. Everything anybody raised has been settled." beside the board's "The 6
+   * signed job cards ... have not been sent yet" (R8-03). Where neither holds anything and the record holds a blocker, a wait or a worry
+   * (B-165), the Blockers read says what the record holds, in the one sentence the quick read uses. Counts of differences are left as they were.
    */
   const theBlockersRead = atAGlance.find((t) => t.label === 'Blockers');
   const theRecordHoldsSomethingOpen = !!(input.blocked || input.waiting || input.worries || input.waitsFromEarlier);
-  const theOpenListWithWhatTheRecordHolds = openNow.length === 0 && settled.length > 0 && theRecordHoldsSomethingOpen && theBlockersRead?.sub
+  const theStillOpenList = [...openNow, ...(input.stillOpenSaid ?? []).filter((q) => q && !openNow.includes(q))];
+  const theOpenListWithWhatTheRecordHolds = theStillOpenList.length === 0 && settled.length > 0 && theRecordHoldsSomethingOpen && theBlockersRead?.sub
     ? [theBlockersRead.sub]
-    : openNow;
+    : theStillOpenList;
 
   return {
     sessionNumber: input.sessionNumber,
@@ -704,6 +714,8 @@ export function theSessionReport(input: SessionReportInputs): SessionReportShape
       ? `${theHeaderSays(input.sessionNumber, null, false)} It runs until ${input.whoEndsIt ? input.whoEndsIt : 'you'} end${input.whoEndsIt ? 's' : ''} it.`
       : theHeaderSays(input.sessionNumber, input.plannedSessions ?? null, false),
     state: input.closed ? 'final' : 'forming',
+    /* The report says it was shared only where the board says "Shared" (fix plan 17, W5: D-03-R17-02): it said so whenever the round had closed. */
+    shared: input.shared === true,
     confidence,
     whereThingsStand: { agreed, stillOpen, saying: standing, settled, ...(settledMarks ? { settledMarks } : {}), open: theOpenListWithWhatTheRecordHolds, differences: openNow, ...(openMarks ? { openMarks } : {}), openWithReasons },
     atAGlance,

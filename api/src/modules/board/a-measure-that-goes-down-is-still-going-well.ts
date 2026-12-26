@@ -93,11 +93,18 @@ const read = (n: number) => aNumberPeopleCanRead(n);
  */
 const UNDER_A_NUMBER = String.raw`(?:under|below|less\s+than)\s+(?:about\s+|around\s+)?(?:[^\s\d]{0,4}\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a\s+hundred|a\s+thousand|a\s+million|half)\b)`;
 const SAYS_IT_IS_A_LIMIT = new RegExp(String.raw`\b(?:(?:budgets?|limits?|ceilings?|caps?|capped|no more than|at most|maximum|within)\b|${UNDER_A_NUMBER})`, 'i');
+/*
+ * "WITHIN" A TIME IS HOW THE THING IS COUNTED, NOT A CEILING ON ITS NUMBER (20-day run, retest 1, D-02-R1-06). "Customs entries lodged within 24
+ * hours", 95 percent, read "At most 95 percent. 81 percent so far." on Achieng's board: the 24 hours is what makes an entry count, and the 95 is
+ * a share to reach. A time window says the target is a limit only where its number is the target ("Reply within 4 hours", 4).
+ */
+const WITHIN_A_TIME = /\b(?:within|under|below|less\s+than)\s+(?:about\s+|around\s+)?(\d+(?:\.\d+)?)\s+(?:working\s+|business\s+|calendar\s+)?(?:minutes?|hours?|days?|weeks?|months?)\b/gi;
 const SAYS_IT_IS_AN_AIM = /\b(?:aims?|aiming|targets?|goals?)\b/i;
 
 /** What the words of a target's name suggest, the guess the board falls back on when nobody has said. */
-export function theWordsSayItIsALimit(name: string | null | undefined): boolean {
-  return SAYS_IT_IS_A_LIMIT.test(name ?? '');
+export function theWordsSayItIsALimit(name: string | null | undefined, target?: number | null): boolean {
+  const withoutItsWindow = String(name ?? '').replace(WITHIN_A_TIME, (whole, n) => (typeof target === 'number' && Number(n) === target ? whole : ' '));
+  return SAYS_IT_IS_A_LIMIT.test(withoutItsWindow);
 }
 
 /**
@@ -167,8 +174,14 @@ export function theJourneySoFar(a: {
     };
   }
 
+  /* No first snapshot and a stored 0: nothing has been reported, so neither a limit kept nor an aim missed is said (D-322W: "It is 0 now,
+     within the limit of 36." for Malaba dwell, about 50 hours by her own starting point). The same rule as the board's headline (R-12). */
+  if (start == null && now === 0) {
+    return { direction, start, now, target, covered: null, say: 'Nothing has been reported against this yet, so how it stands cannot be said.' };
+  }
+
   /* A limit: over it, or within it. Lower is the good way, and there is no distance to fill. */
-  if (said === 'LIMIT' || (said == null && SAYS_IT_IS_A_LIMIT.test(name))) {
+  if (said === 'LIMIT' || (said == null && theWordsSayItIsALimit(name, target))) {
     return {
       direction: 'down', start, now, target, covered: null,
       say: now > target

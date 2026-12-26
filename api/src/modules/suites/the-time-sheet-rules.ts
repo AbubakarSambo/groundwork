@@ -1,5 +1,7 @@
 import type { PrismaService } from '../prisma/prisma.service';
 import { hoursAsRead } from './hours-said-in-chat';
+import { theDayZone } from '../../common/the-organisations-own-day';
+import { theDayIn } from '../grounds/when-a-handoff-is-due';
 
 /**
  * THE TIME SHEET RULES AN ADMIN SETS (decision 85, item 3; build step 11 of
@@ -45,7 +47,7 @@ export interface TimeRules {
   billable?: { clients?: Record<string, boolean>; otherwise?: boolean };
   /** Release 9 (a policy approved on the policy board): the most hours a day on one project without approval. Unset: no limit. */
   mostHoursADay?: number;
-  /** Release 9: the weekday a week locks on; after it the week is changed only by whoever approves time sheets. Unset: never locks. */
+  /** Release 9: the weekday a week locks on; after it the week takes no new hours until an admin or whoever looks after finance reopens it. Unset: never locks. */
   weekLocksOn?: Weekday;
   /** Release 9: weeks reopened after they locked, by their Monday ("2026-10-19"). */
   reopened?: string[];
@@ -54,8 +56,17 @@ export interface TimeRules {
 export const MAX_HOURS_A_WEEK = 80;
 const MAX_SUBMITTERS = 200;
 
+/**
+ * WHO MAY SET THE TIME SHEET RULES AND REOPEN A LOCKED WEEK: one owner, read by the check that enforces it
+ * (SuitesService.maySetUp(reader, 'time'), an admin or the finance duty) and by every sentence that says it
+ * (D-15-02, 20-day run: the rules said the approver could reopen a week, the approver was refused, and the
+ * person was told to ask the approver).
+ */
+export const WHO_SETS_TIME_RULES = 'an admin or whoever looks after finance';
+const Who = `${WHO_SETS_TIME_RULES.charAt(0).toUpperCase()}${WHO_SETS_TIME_RULES.slice(1)}`;
+
 export const TIME_RULES_REFUSED = {
-  onlyAnAdmin: 'Only an admin or whoever looks after finance can set the time sheet rules.',
+  onlyAnAdmin: `Only ${WHO_SETS_TIME_RULES} can set the time sheet rules or reopen a week that has locked.`,
   badEvery: 'Say whether hours are sent each week or each month.',
   badHours: `Give the hours asked of each person a week as a number from 1 to ${MAX_HOURS_A_WEEK}.`,
   badCutOff: 'Give the cut-off as a day and a time such as 17:00. For hours sent each week the day is a weekday, such as Friday. For hours sent each month it is a day of the month from 1 to 28, or the last day.',
@@ -239,10 +250,9 @@ export function billableSaidIn(message: string): boolean | null {
 // ------------------------------------------------ Lagos time ------------------------------------------------
 
 const DAY = 86_400_000;
-const LAGOS_MS = 60 * 60 * 1000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-/** Today's date in Lagos, as a day. */
-export const lagosDay = (now: Date): string => iso(new Date(now.getTime() + LAGOS_MS));
+/** Today's date in the organisation's own day (theDayZone; Lagos only where nothing else is known), as a day (D-15-R30-01). */
+export const lagosDay = (now: Date): string => iso(theDayIn(theDayZone(), now));
 /** The Monday of this week in Lagos. */
 export function lagosMonday(now: Date): string {
   const d = new Date(`${lagosDay(now)}T00:00:00.000Z`);
@@ -288,6 +298,14 @@ function thisMonthsCutOff(rules: TimeRules, now: Date): { day: string; at: Date;
 /** The hours they gave this week, said to them: true whatever the rules ask. */
 export const theHoursRecordedSaid = (minutesThisWeek: number): string =>
   (minutesThisWeek > 0 ? `You have recorded ${hoursAsRead(minutesThisWeek / 60)} this week.` : 'You have not recorded any hours this week.');
+
+/** How many of the hours they gave this week are billable, by the one billable rule (isBillable), said to them (D-15-09). Empty with no hours. */
+export function theBillableHoursSaid(minutesThisWeek: number, billableMinutes: number): string {
+  if (minutesThisWeek <= 0) return '';
+  if (billableMinutes >= minutesThisWeek) return 'All of them are billable.';
+  if (billableMinutes <= 0) return 'None of them are billable.';
+  return `${hoursAsRead(billableMinutes / 60)} of them ${billableMinutes === 60 ? 'is' : 'are'} billable.`;
+}
 
 export function whereYouStand(rules: TimeRules, minutesThisWeek: number, now: Date): string | null {
   if (!rules.hoursAWeek && !rules.cutOff) return null;
@@ -354,7 +372,7 @@ export function theTimeRulesSaid(rules: TimeRules, approval: string | null, name
   out.push(rules.hoursAWeek ? `Each person is asked for ${hoursAsRead(rules.hoursAWeek)} a week.` : 'No number of hours is asked for each week.');
   out.push(cutOffSaid(rules));
   if (rules.mostHoursADay) out.push(`No more than ${hoursAsRead(rules.mostHoursADay)} a day on any project without approval.`);
-  if (rules.weekLocksOn) out.push(`A week locks on ${rules.weekLocksOn.charAt(0).toUpperCase()}${rules.weekLocksOn.slice(1)}. Whoever approves time sheets can reopen it.`);
+  if (rules.weekLocksOn) out.push(`A week locks on ${rules.weekLocksOn.charAt(0).toUpperCase()}${rules.weekLocksOn.slice(1)}. ${Who} can reopen it.`);
   const b = rules.billable;
   if (!b) out.push('Every hour is billable, so the billing file holds every approved hour.');
   else {
@@ -384,11 +402,17 @@ export function billableSaidBack(rules: TimeRules, entries: { client: string }[]
 }
 
 
-/** Release 9: the entries above the day's limit, said once each, so the person and the approver both see what needs approval. */
+export const dayAsRead = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${Number(iso.slice(8, 10))} ${MONTH_NAMES[Number(iso.slice(5, 7)) - 1]}` : iso);
+
+/** The same hours for the same client on the same day, kept a second time (D-15-06): said, so the person can take one back. */
+export function theSameHoursAgain(client: string, onDay: string, hours: number): string {
+  return `You already had ${hoursAsRead(hours)} on ${client} on ${dayAsRead(onDay)}, so these may be the same hours twice.`;
+}
+
+/** Release 9: the day's hours on a client or project above the day's limit, said once each, so the person and the approver both see what needs approval. */
 export function aboveTheDaysLimit(rules: TimeRules, entries: { client: string; onDay: string; hours: number }[]): string[] {
   if (!rules.mostHoursADay) return [];
-  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const day = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}` : iso);
+  const day = dayAsRead;
   return entries.filter((e) => e.hours > rules.mostHoursADay!).map((e) => `${hoursAsRead(e.hours)} on ${e.client} on ${day(e.onDay)} is more than ${hoursAsRead(rules.mostHoursADay!)}, so it needs approval.`);
 }
 

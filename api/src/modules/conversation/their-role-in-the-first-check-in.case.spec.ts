@@ -3,7 +3,7 @@ import {
   FIRST_CHECK_IN_ROLE_PROMPT, ROLE_TOPICS, asksAboutTheirJob, SAYS_WHICH_CHECK_IN_THIS_IS, coverageOf, isTheirFirstCheckIn, keepWhatTheySaidAboutTheirJob, onlyWhatTheySaid,
   theRoleBlock, theirJobAsTheyToldUs, theRoleMapQuestion, theProofComesFirst,
 } from './their-role-in-the-first-check-in';
-import { aClaimNothingShowsYet, askForProofKindly, ASKS_FOR_PROOF } from './asking-for-proof-kindly';
+import { ASKS_FOR_PROOF } from './asking-for-proof-kindly';
 import { THE_ASSESSMENT_PROMPT } from './the-assessment';
 import { anAssessmentHolding } from './an-assessment-for-a-spec';
 
@@ -139,10 +139,11 @@ describe('what the conversation is given', () => {
 describe('the job question never takes the place of asking for proof (decision 132)', () => {
   const turns = (...t: [string, string][]) => t.map(([role, content]) => ({ role: role as 'AI' | 'PERSON', content }));
   const opening = turns(['AI', 'What are you working on this week?'], ['PERSON', 'The Mombasa distributor deal and the Q4 plan.']);
-  /* What the model is handed for this turn, in the order the conversation joins it: the interview block, this turn's line, then the proof note. */
+  /* What the model is handed for this turn, in the order the conversation joins it: the interview block, then this turn's line. The standing
+     proof note is gone since 24 December (one-source plan, step 4, part 4): where each thing stands is the account's, in its own block. */
   const handed = async (t: ReturnType<typeof turns>) => {
     const r = await theRoleBlock(world().deps, CHECK_IN, t);
-    return { r, text: [r.block, r.thisTurn, askForProofKindly(aClaimNothingShowsYet(t as any))].filter(Boolean).join('\n\n') };
+    return { r, text: [r.block, r.thisTurn].filter(Boolean).join('\n\n') };
   };
 
   it('a person who has just said something is done is asked for proof first, and the job question waits, while the interview stays in what the model is given', async () => {
@@ -154,10 +155,9 @@ describe('the job question never takes the place of asking for proof (decision 1
     /* The interview is still there, whole. */
     expect(r.block).toContain(FIRST_CHECK_IN_ROLE_PROMPT);
     expect(r.block).toMatch(/NOT ASKED YET:/);
-    /* The proof note is there too, and nothing in this turn tells the model to ask about the job before it. */
-    expect(text).toMatch(/Ask kindly for the smallest thing that would show it/);
+    /* This turn's line asks for the proof, and nothing in this turn tells the model to ask about the job before it. */
+    expect(text).toMatch(/ask kindly for the smallest thing that would show it/);
     expect(text).not.toContain('FOR THIS TURN, ABOUT THEIR JOB.');
-    expect(text.indexOf('PROOF COMES BEFORE')).toBeLessThan(text.indexOf('AND ONE THING THEY SAID IS DONE'));
   });
 
   it('a number said as where things stand counts as a claim that matters', async () => {

@@ -13,7 +13,7 @@ import { ONLY_THE_LEAD_RELEASES } from './only-the-lead-releases';
  */
 
 function world(leadIsActive = true) {
-  const report = { id: 'r1', groundId: 'g1', releasedAt: null as Date | null };
+  const report = { id: 'r1', groundId: 'g1', releasedAt: null as Date | null, releasedSessions: [] as number[] };
   const ground: any = {
     id: 'g1', organizationId: 'org1', initiatorId: 'rukia', scenario: 'NEW_PROJECT', groundAuditLog: null,
     participants: [
@@ -36,7 +36,7 @@ function world(leadIsActive = true) {
       update: jest.fn(async ({ data }: any) => { Object.assign(ground, data); return ground; }),
     },
     user: { findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) },
-    report: { update: jest.fn(async ({ data }: any) => { Object.assign(report, data); report.releasedAt = new Date('2026-09-29T10:00:00Z'); return { ...report, sharedPicture: 'private rows', ratings: { daniel: 2 } }; }) },
+    report: { findUnique: jest.fn(async () => report), update: jest.fn(async ({ data }: any) => { Object.assign(report, data); report.releasedAt = new Date('2026-09-29T10:00:00Z'); return { ...report, sharedPicture: 'private rows', ratings: { daniel: 2 } }; }) },
     checkIn: { aggregate: jest.fn(async () => ({ _max: { sessionNumber: 1 } })) },
   };
   const service = new ReportsService(prisma, {} as any, {} as any, {} as any, { get: () => false } as any, {} as any, {} as any, { tell: async () => [] } as any);
@@ -73,15 +73,11 @@ describe('another admin of the organisation', () => {
 
 describe('the lead', () => {
   it('shares it, and is handed back only when it was shared', async () => {
-    const { controller, prisma } = world();
-    const served = await controller.release('g1', 'rukia', 'org1');
+    const { controller, prisma, report } = world();
+    /* Changed 25 December 2026: the press is a job the server finishes (a-share-is-a-job.ts), so this is the work itself. */
+    await (controller as any).reports.releaseAsTheLead('g1', 'rukia', 'org1');
     expect(prisma.report.update).toHaveBeenCalledTimes(1);
-    expect(served).toEqual({
-      groundId: 'g1', releasedAt: new Date('2026-09-29T10:00:00Z'),
-      /* Decision 76, item 4: each session's picture is released on its own, and the lead is told which. */
-      releasedSessions: [1], sessionNumber: 1,
-      saying: "This shares the team's picture of check-in 1 with everyone in the check-in.",
-    });
+    expect(report.releasedSessions).toEqual([1]);
   });
 });
 
@@ -93,15 +89,11 @@ describe('decision 53 (29 September 2026): the lead has left the organisation', 
   });
 
   it('an admin may share it once the lead has left, and the report says who shared it and why', async () => {
-    const { controller, prisma, ground } = world(false);
-    const served = await controller.release('g1', 'grace', 'org1');
+    const { controller, prisma, ground, report } = world(false);
+    /* Changed 25 December 2026: the press is a job the server finishes (a-share-is-a-job.ts), so this is the work itself. */
+    await (controller as any).reports.releaseAsTheLead('g1', 'grace', 'org1');
     expect(prisma.report.update).toHaveBeenCalledTimes(1);
-    expect(served).toEqual({
-      groundId: 'g1', releasedAt: new Date('2026-09-29T10:00:00Z'),
-      /* Decision 76, item 4: each session's picture is released on its own, and the lead is told which. */
-      releasedSessions: [1], sessionNumber: 1,
-      saying: "This shares the team's picture of check-in 1 with everyone in the check-in.",
-    });
+    expect(report.releasedSessions).toEqual([1]);
 
     /* Kept on the ground's own audit log (no schema change - see who-shared-it-because-the-lead-left.ts),
        so a later reader of the report is told the same thing this release just decided. */

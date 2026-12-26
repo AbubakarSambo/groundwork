@@ -23,7 +23,7 @@ describe('what a person is told about what colleagues said', () => {
       recordEntry: { findMany: jest.fn(async () => []), count: jest.fn(async () => 4) },
       patternDetection: { findMany: jest.fn(async () => []), count: jest.fn(async () => 0) },
     };
-    const { block } = await new ConversationContextService(prisma).build({ groundId: 'g1', participantId: 'p1', sessionNumber: 2, latestMessage: 'We sold 20 units.' }).catch(() => ({ block: '' }));
+    const { block } = await new ConversationContextService(prisma).build({ groundId: 'g1', participantId: 'p1', sessionNumber: 2, latestMessage: 'We sold 20 units.', aMemberHere: true }).catch(() => ({ block: '' }));
     if (block) {
       expect(block).not.toMatch(/colleagues (?:have )?mentioned/i);
       expect(block).not.toContain('specialist');

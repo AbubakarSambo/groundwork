@@ -38,7 +38,12 @@ export interface ProbeInput {
   startedThisSession?: boolean;
   /** What they say they are waiting on. */
   /** `since`: the day it began, in words ("27 September"), said in place of a count of days (request 117, part 9). */
-  waitingOn: { what: string; who: string | null; daysOld: number; escalated: boolean; kind?: Kind | null; since?: string | null }[];
+  waitingOn: { what: string; who: string | null; daysOld: number; escalated: boolean; kind?: Kind | null; since?: string | null;
+    /** What they said they did about it, as one full sentence in their words (whatTheyTriedInFull), only for a reader who may read their
+        words; null otherwise, or where they did not say (D-315A). */
+    tried?: string | null;
+    /** Whether the record holds anything they said they did about it, read by this reader or not (D-03-R10-03). */
+    saidWhatTheyDid?: boolean }[];
   /** What somebody else's record says they are waiting on from this person. */
   holdingUp: { what: string; who: string | null; daysOld: number; kind?: Kind | null; since?: string | null }[];
   /** Anything concrete they put on record: a target, a number, an attached document. */
@@ -61,6 +66,7 @@ export interface WhatToProbe {
   /** What the record shows they did about being stuck. Never whether it was enough. */
   triedToUnblock: string;
 }
+import { inWords } from '../../common/how-long-a-check-in-takes';
 import { WHAT_IT_MEANS, WHO_CAN_MOVE_IT, type Kind } from '../board/what-kind-of-thing-is-in-the-way';
 import { aThingInTheirOwnWords } from '../board/a-holder-in-their-own-words';
 import { eachWaitUnderWhoeverHoldsIt, waitingOnEachHolder } from './each-wait-under-whoever-holds-it';
@@ -259,15 +265,29 @@ export function whatToProbe(i: ProbeInput): WhatToProbe {
     triedToUnblock = `Nothing in the record says ${ownWork} is waiting on a named person.`;
   } else {
     const escalated = i.waitingOn.filter((d) => d.escalated).length;
-    const asked = i.waitingOn.length - escalated;
-    if (escalated && asked) {
-      triedToUnblock = `${escalated} of ${i.waitingOn.length} ${escalated === 1 ? 'was' : 'were'} taken above the person ${escalated === 1 ? 'it was' : 'they were'} with. The ${asked === 1 ? 'other was' : 'others were'} asked for, and nothing more is on record.`;
+    /* What they said they did, in their words, where this reader may read them: Pieter's emails of 8 and 11 January, never only "It
+       was asked for." under a heading that reads as half of the same sentence (D-315A). Each sentence has its person in it. */
+    const said = i.waitingOn.map((d) => String(d.tried ?? '').trim()).filter(Boolean);
+    /*
+     * ONLY WHAT THE RECORD HOLDS (D-03-R10-03). "Florence Akello asked for them." was said of a pit site the head teacher had not agreed
+     * and a request for iron sheets, with nothing on record about what she did for either: being waited on was read as having asked. The
+     * record's silence is said as silence, never as something they did, and where they said what they did and this reader may not read
+     * their words, that they said it.
+     */
+    if (said.length) {
+      triedToUnblock = said.join(' ');
     } else if (escalated) {
-      triedToUnblock = escalated === 1 ? 'It was taken above the person it was with.' : `All ${escalated} were taken above the person they were with.`;
-    } else if (asked) {
-      triedToUnblock = 'It was asked for.';
+      /* Whole sentences that say what was taken further: "took 1 of the 2 above the person it was with" said of Ruth's two waits read as a
+         broken line (Y5, D-12-R19-05). */
+      const waits = i.waitingOn.length;
+      const theyWere = you ? 'you were' : 'they were';
+      triedToUnblock = escalated === waits
+        ? (escalated === 1 ? `${He} took it above the person it was with.` : `${He} took all ${inWords(escalated)} things ${theyWere} waiting for above the people they were with.`)
+        : `${He} took ${inWords(escalated)} of the ${inWords(waits)} things ${theyWere} waiting for above the person ${escalated === 1 ? 'it was' : 'they were'} with.`;
+    } else if (i.waitingOn.some((d) => d.saidWhatTheyDid)) {
+      triedToUnblock = `${He} said in the check-in what ${you ? 'you' : 'they'} did about it.`;
     } else {
-      triedToUnblock = 'The record does not say what they did about it.';
+      triedToUnblock = `The record does not say what ${you ? 'you' : them} did about it.`;
     }
   }
 

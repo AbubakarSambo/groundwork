@@ -158,11 +158,6 @@ export const NOT_OFFERED_IN_CHAT: NotOffered[] = [
       'Inviting people onto a new check-in, and adding them to one that is already running, is done by chat, as part of the one set-up conversation over the check-ins somebody runs (a-check-in-set-up-by-talking.ts). Accepting an invitation stays with the person accepting it - that is the consent.',
   },
   {
-    area: 'coach',
-    why: 'not yet',
-    because: 'Asking for an external coach. A small form today, and a capability once the coach network exists.',
-  },
-  {
     area: 'feedback',
     why: 'not yet',
     because: 'Telling us something is wrong with the product. Worth having as a capability and nobody has built it.',
@@ -208,6 +203,8 @@ export const REACHABLE_IN_CHAT: Record<string, string> = {
      it can start the upload, ask who the document is for, and make the answer
      stick — which is the part that matters. */
   documents: 'add_a_document',
+  /* Moved off the not-offered list for D-12-07 (20-day run): a human coach asked for in Ask is said back and sent, on the yes, to the coaching form's own store. */
+  coach: 'ask_for_a_coach',
   drafts: 'set_an_objective',
   detectors: 'what_should_we_talk_about',
   knowledge: 'how_we_work',

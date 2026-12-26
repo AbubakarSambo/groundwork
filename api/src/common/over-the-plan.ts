@@ -1,3 +1,4 @@
+import { FREE_GUESTS_FOR_EACH_PAID_PERSON } from './seats';
 /**
  * WHO IS WAITING FOR A SEAT BECAUSE THE PLAN IS FULL (request 197, Hafsah's answer, 8 October).
  *
@@ -46,6 +47,18 @@ export function whoIsOverThePlan(people: APersonOnTheAccount[], cap: number | nu
   return new Set(mayBeHeld.slice(0, over).map((p) => p.userId));
 }
 
+/**
+ * The people who take a seat: everybody but the guests who are free, up to five for each paid person (common/seats.ts, Hafsah, 14 December
+ * 2026). The guests who came first are the free ones, so a guest already taking part is never the one held.
+ */
+export function withoutTheFreeGuests(people: APersonOnTheAccount[]): APersonOnTheAccount[] {
+  const guests = people.filter((p) => p.role === 'GUEST');
+  const paid = people.length - guests.length;
+  const time = (p: APersonOnTheAccount) => (p.joinedAt ? new Date(p.joinedAt).getTime() : 0);
+  const free = new Set(guests.sort((a, b) => time(a) - time(b)).slice(0, FREE_GUESTS_FOR_EACH_PAID_PERSON * paid).map((p) => p.userId));
+  return people.filter((p) => !free.has(p.userId));
+}
+
 /** Reads who holds a seat in the organisation (common/seats.ts `seatsIn`) and answers who is over. */
 export async function theOverThePlan(
   prisma: any,
@@ -79,6 +92,6 @@ export async function theOverThePlan(
     const m = u.memberships?.[0];
     return { userId: u.id, role: m?.role ?? u.role, joinedAt: m?.createdAt ?? u.createdAt, runsACheckIn: runners.has(u.id) };
   });
-  const held = whoIsOverThePlan(people, cap, since);
+  const held = whoIsOverThePlan(withoutTheFreeGuests(people), cap, since);
   return { over: held.size, held };
 }

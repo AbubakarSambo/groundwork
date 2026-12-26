@@ -1,6 +1,7 @@
 import { boardAs } from './the-switchboards-sections-harness';
 import { review5, REVIEW_5_PEOPLE, RUKIA_RUNS_IT, AMANI, BARAKA_M, NEEMA, JUMA_READS, GRACE_SET_IT_UP } from './__fixtures__/sales-board-review-5';
 import { theNoteSaidOnce } from './each-repeated-sentence-said-once';
+import { eachLineInTheirName } from './what-each-person-said-is-in-their-name';
 
 /**
  * SCREENS REQUEST 117 (8): EACH REPEATED SENTENCE IN THE FOLD IS SAID ONCE.
@@ -41,11 +42,11 @@ describe('request 117 (8): a repeated sentence is said once', () => {
     }
   });
 
-  it('a line that is not their words says its kind, so the screen need not say it again', async () => {
-    const b = await boardAs(review5({ turns: [] }), ...RUKIA_RUNS_IT);
-    const items = (b.whoOwnsWhat as any[]).flatMap((r) => r.items ?? []);
-    const progress = items.find((i: any) => /reported progress\.$/.test(i.text ?? ''));
-    expect(progress?.itsKindIsSaid).toBe(true);
+  /* Changed on 25 December (D-20-R25-01): a record line is now quoted or said in the record's own words, so the kind-only sentence is
+     left for a line with none of their words (a promise not kept word for word); this checks that sentence directly. */
+  it('a line that is not their words says its kind, so the screen need not say it again', () => {
+    const [row] = eachLineInTheirName([{ participantId: 'p-amani', name: 'Amani Wekesa', items: [{ id: 'x', type: 'PROGRESS', text: 'anything', saidAs: 'not-their-words' }] }], null);
+    expect(row.items![0]).toMatchObject({ text: 'Amani Wekesa has reported progress.', itsKindIsSaid: true });
   });
 
   it('the sentence for one situation with no roles at all', () => {

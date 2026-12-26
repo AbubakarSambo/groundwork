@@ -1,7 +1,8 @@
+import { OpenRow, OpenRows } from '@/components/gw/ui/OpenRow'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { directionApi, type DirectionRead } from '@/api/direction'
+import { directionApi, type DirectionRead, type WhoMustAgree } from '@/api/direction'
 import { groundsApi } from '@/api/grounds'
 import { Page, PageTitle, Section, Note, EdgeList, EdgeRow, Tag, Button } from '@/components/gw/ui'
 import { useAuthStore } from '@/stores/auth'
@@ -25,51 +26,68 @@ export function DirectionPage() {
   if (q.isLoading) return <Page><PageTitle title="Direction" /><Note>Loading the direction.</Note></Page>
   /* Off for this organisation: the page is not there, and nothing says a switch exists (switches are Groundwork's own, 25 October). */
   if (!q.data?.on) return <NotFoundPage />
-  const teamTab = d?.teams.find((t) => t.groundId === tab)
+  /* A brief is written for a check-in, so only a check-in on the list has a tab of its own. */
+  const teamTab = d?.teams.find((t) => !!t.groundId && t.groundId === tab)
   return (
     <Page>
-      <PageTitle eyebrow={`${org ? `${org}, company` : 'Company'} direction${d?.setBy ? `, set by ${d.setBy}` : ''}`} title={teamTab ? `Direction for ${teamTab.title}` : 'Direction'} />
+      <PageTitle eyebrow={`${org ? `${org}, company` : 'Company'} direction${d?.setByYou ? ', set by you' : d?.setBy ? `, set by ${d.setBy}` : ''}`} title={teamTab ? `Direction for ${teamTab.title}` : 'Direction'} />
       {d && (
         <div className="views" role="tablist" aria-label="Direction">
           <a role="tab" href="#company" aria-selected={tab === 'company'} className={tab === 'company' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('company') }}>Company</a>
-          {d.teams.map((t) => <a key={t.groundId} role="tab" href={`#${t.groundId}`} aria-selected={tab === t.groundId} className={tab === t.groundId ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab(t.groundId) }}>{t.title}</a>)}
-          <a role="tab" href="#loop" aria-selected={tab === 'loop'} className={tab === 'loop' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('loop') }}>The loop</a>
+          {d.teams.filter((t) => t.groundId).map((t) => <a key={t.key} role="tab" href={`#${t.groundId}`} aria-selected={tab === t.groundId} className={tab === t.groundId ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab(t.groundId!) }}>{t.title}</a>)}
+          <a role="tab" href="#loop" aria-selected={tab === 'loop'} className={tab === 'loop' ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab('loop') }}>Check it still works</a>
         </div>
       )}
       {!d && !editing && <Note>{q.data.mayChange ? 'There is no direction yet.' : 'Nobody has set the company’s direction yet.'}</Note>}
       {q.data.mayChange && !editing && <button type="button" className="gw-link t-small gw-start" onClick={() => setEditing(true)}>{d ? 'Set a new direction' : 'Set the direction'}</button>}
       {editing && <SetTheDirection current={q.data} onDone={() => setEditing(false)} />}
-      {d && tab === 'company' && <TheCompany d={d} />}
-      {d && teamTab && <TheTeam groundId={teamTab.groundId} youLeadIt={!!teamTab.youLeadIt} />}
+      {d && tab === 'company' && <TheCompany d={d} mayChange={!!q.data.mayChange} />}
+      {d && teamTab && <TheTeam groundId={teamTab.groundId!} youLeadIt={!!teamTab.youLeadIt} />}
       {d && tab === 'loop' && <TheLoop d={d} />}
     </Page>
   )
 }
 
-function TheCompany({ d }: { d: NonNullable<DirectionRead['direction']> }) {
+function TheCompany({ d, mayChange }: { d: NonNullable<DirectionRead['direction']>; mayChange: boolean }) {
   const qc = useQueryClient()
-  const approve = useMutation({ mutationFn: (groundId: string) => directionApi.approve(groundId), onSuccess: () => qc.invalidateQueries({ queryKey: ['direction'] }), onError: fail })
+  const [choosing, setChoosing] = useState(false)
+  const approve = useMutation({ mutationFn: ({ key, means }: { key: string; means?: string }) => directionApi.approve(key, means), onSuccess: () => qc.invalidateQueries({ queryKey: ['direction'] }), onError: fail })
+  /* Whoever is asked may write what it means for them in their own words before agreeing, as Today tells them (D-07-R10-04). */
+  const [writing, setWriting] = useState<string | null>(null)
+  const [means, setMeans] = useState('')
   return (
     <>
       <Section heading="Now">
-        <div className="g4">{d.now.map((x) => <div key={x.title} className="panel pad gw-col-6"><b>{x.title}</b><p className="t-small">{x.says}</p></div>)}</div>
+        <TheDirectionNow now={d.now} />
       </Section>
       <Section heading="What changed" note={d.setOn}>
         {/* One element beside the number (fix plan, pattern 8): the label and the text were two grid cells, so the text fell into the number's 22px column, one word per line. */}
         <ol className="gw-numbered">{d.whatChanged.map((x) => <li key={x.n}><span><b>{x.label}</b> {x.says}</span></li>)}</ol>
       </Section>
-      <Section heading="What it means for each team" note="Worked out for each team, approved by its lead">
-        <EdgeList label="What it means for each team">
-          {d.teams.map((t) => (
-            <EdgeRow key={t.groundId} kind={t.approved ? 'decide' : 'look'} reason={null} title={t.title} detail={t.says}
-              actions={<>{<Tag tone={t.approved ? 'proven' : 'attention'}>{t.tag}</Tag>}{t.youLeadIt && !t.approved && <Button kind="secondary" size="small" onClick={() => approve.mutate(t.groundId)} disabled={approve.isPending}>Approve it for your team</Button>}</>} />
-          ))}
-        </EdgeList>
+      <Section heading="What it means for each team" note="Each one is agreed by the person named">
+        {/* Asked of the person who set it until she says who must agree (D-07-05; Hafsah, 19 December: "whatever Thandiwe decides, ask her"). */}
+        {d.whoMustAgreeAsks && !choosing && <p className="t-body">{d.whoMustAgreeAsks}</p>}
+        {(choosing || d.whoMustAgreeAsks) && mayChange && <ChooseWhoMustAgree from={theListAsChosen(d.teams)} onDone={() => setChoosing(false)} save={(w) => directionApi.setWhoMustAgree(w)} />}
+        {d.teams.length > 0 && (
+          <EdgeList label="What it means for each team">
+            {d.teams.map((t) => (
+              <EdgeRow key={t.key} kind={t.approved ? 'decide' : 'look'} reason={null} title={t.title} detail={t.says}
+                actions={<>{<Tag tone={t.approved ? 'proven' : 'attention'}>{t.tag}</Tag>}{t.youLeadIt && !t.approved && writing !== t.key && <><Button kind="secondary" size="small" onClick={() => approve.mutate({ key: t.key })} disabled={approve.isPending}>Agree to it</Button><button type="button" className="gw-link t-small" onClick={() => { setWriting(t.key); setMeans('') }}>Write it in your own words</button></>}</>} />
+            ))}
+          </EdgeList>
+        )}
+        {writing && (
+          <form className="panel pad gw-col-10" aria-label="What it means for you" onSubmit={(e) => { e.preventDefault(); approve.mutate({ key: writing, means }, { onSuccess: () => setWriting(null) }) }}>
+            <label className="t-small" htmlFor="direction-means">What the direction means for {d.teams.find((t) => t.key === writing)?.for === 'person' ? 'your work' : d.teams.find((t) => t.key === writing)?.title}, in your own words.</label>
+            <textarea id="direction-means" className="input" rows={3} value={means} onChange={(e) => setMeans(e.target.value)} />
+            <p className="gw-links"><button type="submit" className="btn pri sm" disabled={approve.isPending || !means.trim()}>Agree to it in these words</button><button type="button" className="gw-link" onClick={() => setWriting(null)}>Cancel</button></p>
+          </form>
+        )}
+        {mayChange && !choosing && !d.whoMustAgreeAsks && <button type="button" className="gw-link t-small gw-start" onClick={() => setChoosing(true)}>Change who must agree</button>}
       </Section>
       <Section heading="Has the organisation actually realigned?" note={`Checked every two weeks. Next on ${d.nextCheckOn}`}>
-        {d.realigned.length
-          ? <EdgeList label="Has the organisation realigned">{d.realigned.map((r) => <EdgeRow key={r.title + r.says} kind="look" reason={null} title={r.title} detail={r.says} />)}</EdgeList>
-          : <p className="t-body">Yes. Every team has agreed what it means for them, and every goal has been continued, changed or stopped.</p>}
+        <p className="t-body">{d.realignedSays}</p>
+        {d.realigned.length > 0 && <EdgeList label="Has the organisation realigned">{d.realigned.map((r) => <EdgeRow key={r.title + r.says} kind="look" reason={null} title={r.title} detail={r.says} />)}</EdgeList>}
       </Section>
     </>
   )
@@ -163,14 +181,14 @@ function WriteTheBrief({ groundId, raw, onDone }: { groundId: string; raw: any; 
 
 function SetTheDirection({ current, onDone }: { current: DirectionRead; onDone: () => void }) {
   const qc = useQueryClient()
-  const grounds = useQuery({ queryKey: ['grounds'], queryFn: groundsApi.list })
   const [now, setNow] = useState<Record<string, string>>({}); const [changed, setChanged] = useState<Record<string, string>>({})
-  const [means, setMeans] = useState<Record<string, string>>({})
+  const [who, setWho] = useState<WhoMustAgree>({})
+  const anybody = !!(who.teams?.length || who.groundIds?.length || who.userIds?.length)
   const save = useMutation({
-    mutationFn: () => directionApi.setNew({ now, whatChanged: changed, teams: Object.entries(means).filter(([, v]) => v.trim()).map(([groundId, v]) => ({ groundId, means: v })) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['direction'] }); toast.success('The direction is set. Each team’s lead is asked to approve what it means for them.'); onDone() }, onError: fail,
+    mutationFn: () => directionApi.setNew({ now, whatChanged: changed, ...(anybody ? { whoMustAgree: who } : {}) }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['direction'] }); toast.success(anybody ? 'The direction is set. Everyone you chose is asked to agree to what it means for them.' : 'The direction is set. Say who must agree to it, and they will be asked.'); onDone() }, onError: fail,
   })
-  const NOW: [string, string][] = [['achieve', 'What we’re trying to achieve'], ['why', 'Why it matters'], ['believe', 'What we currently believe'], ['learned', 'What we’ve learned so far'], ['mattersMost', 'What matters most right now'], ['whoOwns', 'Who owns what']]
+  const NOW: [string, string][] = [['achieve', 'What we’re trying to achieve'], ['why', 'Why it matters'], ['believe', 'What we think is true'], ['learned', 'What we’ve learned so far'], ['mattersMost', 'What matters most right now'], ['whoOwns', 'Who owns what']]
   const CH: [string, string][] = [['assumed', 'What we assumed'], ['showedNotTrue', 'What showed it wasn’t true'], ['learned', 'What we learned'], ['decided', 'What we decided'], ['newDirection', 'The new direction']]
   return (
     <form className="panel pad gw-col-10" aria-label="Set the direction" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
@@ -178,9 +196,53 @@ function SetTheDirection({ current, onDone }: { current: DirectionRead; onDone: 
       {NOW.map(([k, l]) => <label key={k} className="gw-col-6 t-small"><span className="mut">{l}</span><input className="input" value={now[k] ?? ''} onChange={(e) => setNow((x) => ({ ...x, [k]: e.target.value }))} /></label>)}
       <h2 className="t-h3">What changed</h2>
       {CH.map(([k, l]) => <label key={k} className="gw-col-6 t-small"><span className="mut">{l}</span><input className="input" value={changed[k] ?? ''} onChange={(e) => setChanged((x) => ({ ...x, [k]: e.target.value }))} /></label>)}
-      <h2 className="t-h3">What it means for each team</h2>
-      {((grounds.data as any[]) ?? []).filter((g) => !['CLOSED', 'RESOLVED'].includes(g.status)).map((g: any) => <label key={g.id} className="gw-col-6 t-small"><span className="mut">{g.label}</span><input className="input" value={means[g.id] ?? ''} placeholder="Leave empty to leave this team out" onChange={(e) => setMeans((x) => ({ ...x, [g.id]: e.target.value }))} /></label>)}
+      <h2 className="t-h3">Who needs to agree to it?</h2>
+      <WhoCouldAgreeList value={who} onChange={setWho} />
       <p className="gw-links"><button type="submit" className="btn pri sm" disabled={save.isPending}>{current.direction ? 'Set the new direction' : 'Set the direction'}</button><button type="button" className="gw-link" onClick={onDone}>Cancel</button></p>
+    </form>
+  )
+}
+
+/** The teams with whoever heads each, the check-ins with their leads, and the people, to tick. One list, read by the page, Today and Ask. */
+function WhoCouldAgreeList({ value, onChange }: { value: WhoMustAgree; onChange: (w: WhoMustAgree) => void }) {
+  const q = useQuery({ queryKey: ['direction-who-could-agree'], queryFn: directionApi.whoCouldAgree, retry: false })
+  const toggle = (k: keyof WhoMustAgree, id: string) => onChange({ ...value, [k]: (value[k] ?? []).includes(id) ? (value[k] ?? []).filter((x) => x !== id) : [...(value[k] ?? []), id] })
+  if (!q.data) return <Note>Loading who could agree.</Note>
+  /* The box beside its name, at every width (D-07-R10-03). */
+  const box = (k: keyof WhoMustAgree, id: string, label: string, disabled = false) => (
+    <label key={`${k}-${id}`} className="gw-tick t-small"><input type="checkbox" className="gw-check" checked={(value[k] ?? []).includes(id)} disabled={disabled} onChange={() => toggle(k, id)} /><span>{label}</span></label>
+  )
+  return (
+    <>
+      {q.data.teams.length > 0 && <><p className="t-small">The head of each team you tick.</p>{q.data.teams.map((t) => box('teams', t.team, t.headName ? `${t.team}, headed by ${t.headName}` : `${t.team}. Nobody heads it yet, so it cannot be ticked.`, !t.headUserId))}</>}
+      {q.data.checkIns.length > 0 && <><p className="t-small">The lead of each check-in you tick.</p>{q.data.checkIns.map((g) => box('groundIds', g.groundId, g.leadName ? `${g.label}, led by ${g.leadName}` : g.label, !g.leadUserId))}</>}
+      {q.data.people.length > 0 && <><p className="t-small">People you name.</p>{q.data.people.map((p) => box('userIds', p.userId, p.name))}</>}
+    </>
+  )
+}
+
+/** The list as it is kept, as the choices it was made from, so changing it starts from what is there (D-07-R10-03). */
+export function theListAsChosen(teams: NonNullable<DirectionRead['direction']>['teams']): WhoMustAgree {
+  const pick = (f: string, of: (t: (typeof teams)[number]) => string | null) => teams.filter((t) => t.for === f).map(of).filter((x): x is string => !!x)
+  const chosen: WhoMustAgree = { teams: pick('team', (t) => t.key.replace(/^team:/, '')), groundIds: pick('checkIn', (t) => t.groundId), userIds: pick('person', (t) => t.key.replace(/^person:/, '')) }
+  return Object.fromEntries(Object.entries(chosen).filter(([, ids]) => ids?.length)) as WhoMustAgree
+}
+
+/** What she kept, said back from the list as stored, with what changed for each person as the server says it (D-07-R10-03). */
+export function whatWasKept(page: DirectionRead): string {
+  const n = page.direction?.teams.length ?? 0
+  const kept = !n ? 'Kept. Nobody is asked to agree to the direction now.' : `Kept. ${n === 1 ? 'One person is' : `${n} people are`} asked to agree to what the direction means for them, on their Today page.`
+  return [kept, ...(page.changed ?? [])].join(' ')
+}
+
+function ChooseWhoMustAgree({ save, onDone, from }: { save: (w: WhoMustAgree) => Promise<DirectionRead>; onDone: () => void; from: WhoMustAgree }) {
+  const qc = useQueryClient()
+  const [who, setWho] = useState<WhoMustAgree>(from)
+  const keep = useMutation({ mutationFn: () => save(who), onSuccess: (page) => { qc.invalidateQueries({ queryKey: ['direction'] }); toast.success(whatWasKept(page)); onDone() }, onError: fail })
+  return (
+    <form className="panel pad gw-col-10" aria-label="Who must agree" onSubmit={(e) => { e.preventDefault(); keep.mutate() }}>
+      <WhoCouldAgreeList value={who} onChange={setWho} />
+      <p className="gw-links"><button type="submit" className="btn pri sm" disabled={keep.isPending}>Keep who must agree</button><button type="button" className="gw-link" onClick={onDone}>Cancel</button></p>
     </form>
   )
 }
@@ -188,7 +250,7 @@ function SetTheDirection({ current, onDone }: { current: DirectionRead; onDone: 
 function TheLoop({ d }: { d: NonNullable<DirectionRead['direction']> }) {
   return (
     <>
-      <Section heading="The loop" note="Every two weeks">
+      <Section heading="Is it still working?" note="Every two weeks">
         <p className="t-body">Every two weeks Groundwork checks whether the organisation has realigned: whether each team has agreed what the direction means for them, whether work still serves the old priority, and whether any goal still on the board no longer makes sense. The next check is on {d.nextCheckOn}. When the direction changes, each lead writes their team’s brief first, then each person recommits, and nobody is judged against the old plan.</p>
       </Section>
       <Section heading="Revisions">
@@ -197,6 +259,18 @@ function TheLoop({ d }: { d: NonNullable<DirectionRead['direction']> }) {
           {d.revisions.map((r) => <EdgeRow key={r.version} kind="look" reason={null} title={`Version ${r.version}, set on ${r.setOn}`} detail={r.says || 'An earlier direction.'} />)}
         </EdgeList>
       </Section>
+    </>
+  )
+}
+
+/** The direction in one sentence, said big, with why under it. The rest is there to tap. */
+function TheDirectionNow({ now }: { now: { title: string; says: string }[] }) {
+  const [aim, why, ...rest] = now
+  if (!aim) return null
+  return (
+    <>
+      <div className="nl-aim"><small>{aim.title}</small><p>{aim.says}</p>{why && <><small>{why.title}</small><span>{why.says}</span></>}</div>
+      {rest.length > 0 && <OpenRows label="More about the direction">{rest.map((x) => <OpenRow key={x.title} name={<>{x.title}</>}><p>{x.says}</p></OpenRow>)}</OpenRows>}
     </>
   )
 }

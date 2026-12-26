@@ -590,7 +590,7 @@ function AdminManagementSection({
             <div>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{a.email}</div>
               <div style={{ fontSize: 12, color: 'var(--gw-sub)' }}>
-                {[a.firstName, a.lastName].filter(Boolean).join(' ') || 'no name on the account'}
+                {[a.firstName, a.lastName].filter(Boolean).join(' ') || 'No name given yet.'}
               </div>
             </div>
             <button className="btn sec sm"
@@ -625,7 +625,7 @@ function AdminManagementSection({
           </button>
         </form>
         <div style={{ fontSize: 12, color: 'var(--gw-sub)', marginTop: 8 }}>
-          They have to have a Groundwork account already - this promotes one, it does not create one.
+          They must already sign in to Groundwork with this email address. This gives them the console, and it does not invite anybody new.
         </div>
       </div>
 
@@ -643,7 +643,7 @@ function AdminManagementSection({
       {removing && (
         <OtpModal
           title="Take them off the list"
-          description={`${removing.email} will lose the platform console. Their Groundwork account and their own organisation are untouched.`}
+          description={`${removing.email} will lose the platform console. They can still sign in to Groundwork, and their own organisation stays as it is.`}
           onConfirm={otp => onRemove(removing.id, otp)}
           onClose={() => { setRemoving(null); admins.refetch() }}
         />
@@ -738,8 +738,8 @@ function OpsAccessSection() {
       <div style={C}>
         <div style={{ fontSize: 13, color: 'var(--gw-sub)', marginBottom: 12 }}>
           Targets, the pipeline, commitments, spend, the moat. Everybody on the platform-admin list
-          above is on this team - your account is admitted the first time you open it. Connect the
-          rest of the team below.
+          above is on this team, and you get in the first time you open it. Add the rest of the team
+          below with the email address each of them signs in with.
         </div>
 
         {state?.isSetUp && (
@@ -774,7 +774,7 @@ function OpsAccessSection() {
              because a team where nobody but the admins can get in is worth
              seeing. */
           <div style={{ fontSize: 13, color: 'var(--gw-sub)', marginBottom: 12 }}>
-            Nobody on the team has an account connected yet. Yours opens it regardless.
+            Nobody else on the team can sign in to it yet. You can, because you are on the platform-admin list.
           </div>
         )}
 
@@ -784,11 +784,11 @@ function OpsAccessSection() {
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>
                   {p.displayName}
-                  {!p.active && <span style={{ fontWeight: 400, color: 'var(--gw-sub)' }}> · not active</span>}
+                  {!p.active && <span style={{ fontWeight: 400, color: 'var(--gw-sub)' }}>, who is not active now</span>}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--gw-sub)' }}>
-                  {p.functionalRole.replace(/_/g, ' ').toLowerCase()}
-                  {!p.linkedAccount && ' · no account connected'}
+                  {(r => r.charAt(0).toUpperCase() + r.slice(1))(p.functionalRole.replace(/_/g, ' ').toLowerCase())}.
+                  {!p.linkedAccount && ' They cannot sign in to it yet.'}
                 </div>
                 {/* ONE PERSON, SEVERAL ADDRESSES. Each one is its own way in and comes off on its own. */}
                 {[p.linkedAccount, ...(p.otherAccounts ?? [])].filter((a): a is string => !!a).map(a => (
@@ -808,7 +808,7 @@ function OpsAccessSection() {
                 onClick={() => setLinking(p.key)}
                 disabled={busy}
               >
-                {p.linkedAccount ? 'Connect another' : 'Connect an account'}
+                {p.linkedAccount ? 'Add another email address' : 'Add their email address'}
               </button>
             </div>
 
@@ -824,7 +824,7 @@ function OpsAccessSection() {
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="the Groundwork account they sign in with"
+                  placeholder="The email address they sign in to Groundwork with"
                   required
                   autoFocus
                   style={{ flex: 1 }}

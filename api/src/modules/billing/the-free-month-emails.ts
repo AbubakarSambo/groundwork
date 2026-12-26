@@ -6,7 +6,7 @@ import { EmailService } from '../email/email.service';
 import { PricingService } from './pricing.service';
 import { BillingService } from './billing.service';
 import { dollarsOf, type AMonth } from './what-a-month-costs';
-import { whereTheTrialStands, WHAT_COVER_READS, type TheGrace } from '../../common/subscription';
+import { whereTheTrialStands, theFreeEnd, WHAT_COVER_READS, type TheGrace } from '../../common/subscription';
 import { theGraceInForce, theGraceSetting, filledIn, theTimeLeft, TOLD_ABOUT_PAYING, type TheGraceWords, type TrialGraceSetting } from './the-trial-grace';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE, isAZone } from '../../common/the-organisations-own-day';
@@ -18,8 +18,8 @@ import { theirRoutineMessagesToday } from '../engagement/one-routine-message-a-d
  * THE FREE MONTH'S EMAILS, AND THE FOUR WEEKS AFTER IT (Hafsah, 15 October and 2 November 2026).
  *
  *   1. Three days before an organisation's free month ends, counted in the organisation's own day: what it will pay from
- *      then, worked out exactly as Plan and billing works out a month (the plan, each extra seat, WhatsApp for each person
- *      who used it, and the total), and the link to Plan and billing. To its admins, and the admin's one routine message that day.
+ *      then, worked out exactly as Plan and billing works out a month (the plan, each extra seat, and the total; WhatsApp is
+ *      in the plan's price), and the link to Plan and billing. To its admins, and the admin's one routine message that day.
  *   2. Once the free month has ended, the four weeks (`pricing.trialGrace`, see the-trial-grace.ts): everything keeps working,
  *      and the admins and leads are told how long is left and how to pay. One email a week, at the start of each week, and
  *      one a day in the last week, counting down ("Groundwork pauses in 5 days") to the last day. Then Groundwork pauses, and
@@ -68,11 +68,6 @@ export function whatItWillCost(orgName: string, after: { month: AMonth; planLabe
   if (m.extraSeats > 0) {
     out.push(`You have ${m.extraSeats} ${m.extraSeats === 1 ? 'seat' : 'seats'} more than that, at ${dollarsOf(m.extraSeatCents)} each, which is ${dollarsOf(m.extraSeatsCents)} a month.`);
   }
-  if (m.whatsappOn) {
-    out.push(m.whatsappFlatCents !== null
-      ? `WhatsApp stays at the price you have paid until now, which is ${dollarsOf(m.whatsappFlatCents)} a month.`
-      : `WhatsApp is ${dollarsOf(m.whatsappPersonCents)} a month for each person who uses it. ${m.whatsappPeople === 1 ? '1 person has used it' : `${m.whatsappPeople} people have used it`} this month, which is ${dollarsOf(m.whatsappCents)}.`);
-  }
   out.push(`That is ${dollarsOf(m.totalCents)} a month in all.`);
   return out;
 }
@@ -90,7 +85,7 @@ export function theReminder(a: { firstName: string | null; orgName: string; ends
     subject: `Your free month ends on ${a.endsOn}`,
     lines: [
       a.firstName ? `Hello ${a.firstName},` : 'Hello,',
-      `Your free month at ${a.orgName} ends on ${a.endsOn}, ${when}.`,
+      `Your free time at ${a.orgName} ends on ${a.endsOn}, ${when}.`,
       ...(a.cost ? ['To keep everything running from then, this is what you will pay each month.', ...a.cost] : []),
       `Nothing is charged until you choose a plan. ${a.withoutAPlan}`,
       'You can choose a plan, and see every plan, on Plan and billing.',
@@ -155,7 +150,8 @@ export class TheFreeMonthEmails {
     const stillInTheirWeeks = grace?.notBefore && now.getTime() < grace.notBefore.getTime() + setting.weeks * 7 * DAY;
     const orgs = await this.prisma.organization.findMany({
       where: {
-        freeUntil: { ...(stillInTheirWeeks ? {} : { gt: weeksAgo }), lt: new Date(now.getTime() + (DAYS_BEFORE + 2) * DAY) },
+        /* With a day everyone is free until, every free month is read and the arithmetic decides, since its end is no longer the row's. */
+        ...(grace?.everyoneFreeUntil ? {} : { freeUntil: { ...(stillInTheirWeeks ? {} : { gt: weeksAgo }), lt: new Date(now.getTime() + (DAYS_BEFORE + 2) * DAY) } }),
         freePlan: { not: null },
         OR: [{ freeTrialStartedAt: { not: null } }, { freeMonthOfReleaseAt: { not: null } }],
       },
@@ -182,8 +178,13 @@ export class TheFreeMonthEmails {
     if (hour < setting.fromHour || hour >= LAST_HOUR) return null;
     const orgName = org.name?.trim() || 'your organisation';
     return where.stands === 'in its trial'
-      ? this.theMonthEndsSoon(org, orgName, zone, setting, now)
+      ? this.theMonthEndsSoon({ ...org, freeUntil: this.theEnd(org, grace) }, orgName, zone, setting, now)
       : this.groundworkPausesSoon(org, orgName, zone, setting, where.trialEnded!, where.pausesAt!, now);
+  }
+
+  /** The day this organisation's free time ends, as every reader reads it. */
+  private theEnd(org: any, grace: TheGrace | null): Date {
+    return theFreeEnd(org, grace) ?? new Date(org.freeUntil);
   }
 
   /** Three days before the free month ends: what it will cost, to the admins. The admin's one routine message that day. */

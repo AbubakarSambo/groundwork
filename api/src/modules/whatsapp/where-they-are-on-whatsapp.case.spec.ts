@@ -25,7 +25,7 @@ describe('where somebody is on WhatsApp', () => {
   });
   it('says each in a full sentence', () => {
     expect(WHERE_ON_WHATSAPP_SAYS.waiting).toBe('They have not written on WhatsApp yet.');
-    expect(WHERE_ON_WHATSAPP_SAYS.connected).toBe('Connected. They have written to Groundwork from this number.');
+    expect(WHERE_ON_WHATSAPP_SAYS.connected).toBe('Connected. They have written from this number.');
   });
 });
 
@@ -54,6 +54,8 @@ describe('the opening goes to a number just added', () => {
     const send = { sendFor: jest.fn(async () => ({ sent: true })) };
     const prisma: any = {
       ...records(o),
+      /* Kevin has joined, so he is told his round is open; somebody not joined yet is welcomed instead (the 19 December demo run, issue 5). */
+      groundParticipant: { findFirst: jest.fn(async () => ({ userId: 'u-kevin', nameGiven: null, addedByUserId: null, user: { firstName: 'Kevin' }, ground: { label: 'Sales daily', overWhatsApp: o.keptInApp ? false : null, simplerWords: false, toldToParticipants: null, initiator: null, organization: { name: 'Kito Foods' } } })) },
       checkIn: { findFirst: jest.fn(async () => ({ id: 'ci-kevin', participant: { user: { firstName: 'Kevin' }, nameGiven: null, ground: { label: 'Sales daily', overWhatsApp: o.keptInApp ? false : null, simplerWords: false } } })) },
     };
     if (o.openedBefore) prisma.whatsAppSend = { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => [{ sentAt: new Date(), kind: 'checkin-open', error: null }]) };
@@ -85,7 +87,9 @@ describe('an opening to a saved number goes again only after a refusal that chan
     const prisma: any = {
       whatsAppInboundMessage: { findFirst: jest.fn(async () => null) },
       whatsAppSend: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => rows) },
-      checkIn: { findFirst: jest.fn(async () => ({ id: 'ci-amani', participant: { user: { firstName: 'Amani' }, nameGiven: null, ground: { label: 'Field team', overWhatsApp: null, simplerWords: false } } })) },
+      /* Amani has joined, so she is told her round is open. */
+      groundParticipant: { findFirst: jest.fn(async () => ({ userId: 'u-amani', nameGiven: null, addedByUserId: null, user: { firstName: 'Amani' }, ground: { label: 'Field team', overWhatsApp: null, simplerWords: false, toldToParticipants: null, initiator: null, organization: { name: 'Kito Foods' } } })) },
+      checkIn: { findFirst: jest.fn(async () => ({ id: 'ci-amani', availableFrom: null })) },
       $executeRaw: jest.fn(async () => claimed),
     };
     return { send, prisma };

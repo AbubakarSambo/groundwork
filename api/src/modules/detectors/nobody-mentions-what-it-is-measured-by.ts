@@ -19,6 +19,7 @@
  * single mention would make it noise on the day somebody first talks about their work.
  */
 import { meaningfulWords } from './describing-the-same-goal-differently';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export interface MeasuredSubject {
   externalId: string;
@@ -123,7 +124,7 @@ export function measureCameUp(measure: string, said: string, title = ''): boolea
  * the first version: there is no word boundary between "0" and "m", so every number with a unit
  * stuck to it failed to match and the check fell through to false.
  */
-const A_QUANTITY = /(?:[£$€]\s*\d)|(?:\d[\d,.]*\s*(?:k|m|bn|%|percent|per cent|ms|hrs?|hours?|days?|weeks?|months?)\b)|(?:\d{1,3}(?:,\d{3})+)/i;
+const A_QUANTITY = new RegExp(String.raw`(?:[£$€]\s*\d)|(?:${A_NUMBER}(?:\.\d+)?\s*(?:k|m|bn|%|percent|per cent|ms|hrs?|hours?|days?|weeks?|months?)\b)|(?:\d{1,3}(?:,\d{3})+)`, 'i');
 
 
 export function findMeasureGaps(

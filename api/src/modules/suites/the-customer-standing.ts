@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * WHERE A CUSTOMER STANDS, TAKEN FROM A SALES CHECK-IN (request 28, part a).
  *
@@ -91,7 +92,7 @@ export function theOneCustomer<T extends { title: string }>(named: string | null
 const LABELS = /\b(pip|at risk|underperform\w*|low performer|high performer|score[sd]?|rating|rated|ranking|ranked|lazy|incompeten\w*|exit)\b/i;
 const FIRST_OR_SECOND_PERSON = /\b(i|i'm|i've|i'll|me|my|mine|we|we've|we'll|our|ours|you|your|yours)\b/i;
 const MONTHS = /\b(january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi;
-const FIGURES = /\d[\d,.]*/g;
+const FIGURES = new RegExp(String.raw`${A_NUMBER}(?:\.\d+)?`, 'g');
 
 /**
  * THE WORDS, OR NOTHING. Returns the line tidied, or null when it may not be kept. `said` is what the person

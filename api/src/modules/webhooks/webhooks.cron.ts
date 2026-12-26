@@ -4,11 +4,11 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { WebhooksService } from './webhooks.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
-import { DependencyStatus } from '@prisma/client';
 import { GroundworkEvents, BlockerEvent } from '../../common';
 import { blockerHasSubstance } from '../board/reads';
 import { daysWaiting } from '../board/what-the-whole-place-is-waiting-on';
 import { shouldEscalate } from './a-handoff-that-has-sat-too-long';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 /**
  * THE RETRY LOOP, which is what makes the queue a queue rather than a log of attempts.
@@ -51,10 +51,7 @@ export class WebhooksCron {
     this.escalating = true;
     try {
       const open = await this.prisma.groundDependency.findMany({
-        where: {
-          status: { in: [DependencyStatus.BLOCKING, DependencyStatus.WAITING] },
-          escalatedAt: null,
-        },
+        where: theOpenWaits({ escalatedAt: null }),
         select: {
           id: true, groundId: true, createdAt: true, escalatedAt: true,
           fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, status: true,
@@ -68,6 +65,8 @@ export class WebhooksCron {
         /* The same bar as the raise. A handoff that was never substantial enough to alert on does
            not become substantial by sitting still for a fortnight. */
         if (!blockerHasSubstance(d)) continue;
+        /* Counted from when Groundwork was told, not from the day the wait began: the escalation is about a handoff that sat with us, and
+           the notification cadence does not change (standards, 2 November). */
         const waitingDays = daysWaiting(d.createdAt, now);
         if (!shouldEscalate(waitingDays, d.escalatedAt)) continue;
 

@@ -156,6 +156,6 @@ describe('Bisi’s answer to the price question', () => {
 
   it('a wait a yes cannot answer is refused in a sentence', async () => {
     const { svc } = service({ ...WAIT, what: 'the sample units' });
-    await expect(svc.answerAWaitOnTheLead('g-1', 'd-price', 'u-bisi', true)).rejects.toThrow('This is not a question with a yes or a no. Tell Groundwork in your check-in what you will do about it.');
+    await expect(svc.answerAWaitOnTheLead('g-1', 'd-price', 'u-bisi', true)).rejects.toThrow('This is not a question with a yes or a no. Say in your check-in what you will do about it.');
   });
 });

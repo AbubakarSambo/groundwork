@@ -3,7 +3,7 @@
  *
  * Amos (Drop Access) and David (Muchemi & Co.) were let in at 09:15 on Monday 12 October and emailed "You can start your check-in
  * now". The WhatsApp opening for that session was rightly held back (webhooks.listener.ts: one channel per opening), but at 11:30
- * the morning reminders sent each of them "This is Groundwork, writing for Drop Access (test). Hi Amos, your check-in for Sales
+ * the morning reminders sent each of them "This is Ask Drop Access. Hi Amos, your check-in for Sales
  * team, Q4 is due tomorrow, Tuesday 13 October. ..." as their first WhatsApp message ever, for the same session. A session whose
  * opening went by email, and not on WhatsApp, is not reminded "due tomorrow" on WhatsApp: its opening chose the channel.
  *

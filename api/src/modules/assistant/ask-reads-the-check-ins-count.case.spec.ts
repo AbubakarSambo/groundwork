@@ -12,7 +12,7 @@ import { theOpenSession } from '../engagement/heres-what-is-new';
    question no rule places, "Where do we stand on stock and deliveries?" among them, is answered by the model from the record. */
 describe('the open session, as Ask reads it', () => {
   const at = new Date('2026-11-01T06:00:00Z');
-  const person = (id: string, userId: string, firstName: string, partyType = 'PARTICIPANT') => ({ id, userId, partyType, managingOnly: false, nameGiven: null, invitedAt: at, inviteTokenExpiresAt: null, acceptedAt: at, user: { firstName, lastName: null, awaitingOrgApproval: false } });
+  const person = (id: string, userId: string, firstName: string, partyType = 'PARTICIPANT') => ({ id, userId, partyType, managingOnly: false, nameGiven: null, invitedAt: at, inviteTokenExpiresAt: null, acceptedAt: at, user: { firstName, lastName: null } });
   const JUMA = person('p-juma', 'u-juma', 'Juma', 'INITIATOR');
   const AISHA = person('p-aisha', 'u-aisha', 'Aisha');
   const DAVID = person('p-david', 'u-david', 'David');

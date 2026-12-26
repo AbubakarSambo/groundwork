@@ -53,7 +53,7 @@ function matches(row: any, where: any): boolean {
 
 function world() {
   const prisma: any = {
-    user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false })) },
+    user: { findUnique: jest.fn(async () => ({})) },
     organization: { findUnique: jest.fn(async () => ({ name: 'Baridi Appliances' })) },
     subject: { findMany: jest.fn(async () => []) },
     person: { findMany: jest.fn(async () => []) },

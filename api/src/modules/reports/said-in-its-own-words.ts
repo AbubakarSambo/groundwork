@@ -71,6 +71,7 @@ export function liftsInReport(
  * was here, why it is not, and that nothing was lost - because a reader who notices a gap and is
  * told nothing assumes the worst about what was removed and who removed it.
  */
+/** The note once written in place of a withheld sentence, kept only so a report stored with it is still read as having nothing there. */
 export const A_LINE_WE_COULD_NOT_RESTATE =
   '[One line here repeated somebody\'s exact words closely enough to identify them, and could not be '
   + 'restated. Nothing was removed from the record: it is in their own check-in.]';
@@ -96,9 +97,9 @@ export function withoutLiftedSentences(text: string, corpus: string[]): { text: 
   let withheld = 0;
   for (const s of sentences) {
     if (liftedRunIn(s, corpus)) {
+      /* Withheld, and nothing stands in its place: no note about privacy on a page (standards of 2 November 2026, which win over the
+         note of 11 September; D-353W). The lines empty after it are not served (a-report-has-no-empty-line). */
       withheld += 1;
-      /* Once, however many lines went: two of these in a row reads as redaction, not as candour. */
-      if (!kept.includes(A_LINE_WE_COULD_NOT_RESTATE)) kept.push(A_LINE_WE_COULD_NOT_RESTATE);
       continue;
     }
     kept.push(s);
@@ -115,7 +116,9 @@ export function withholdLiftsIn(value: unknown, corpus: string[]): { value: unkn
   if (value instanceof Date) return { value, withheld: 0 };
   if (Array.isArray(value)) {
     let withheld = 0;
-    const out = value.map((v) => { const r = withholdLiftsIn(v, corpus); withheld += r.withheld; return r.value; });
+    /* A line of a list that was only the withheld sentence goes with it: never stored blank. */
+    const out = value.map((v) => { const r = withholdLiftsIn(v, corpus); withheld += r.withheld; return r.value; })
+      .filter((x, i) => !(typeof x === 'string' && !x.trim() && typeof value[i] === 'string' && value[i].trim()));
     return { value: out, withheld };
   }
   if (value && typeof value === 'object') {

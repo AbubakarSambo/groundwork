@@ -16,7 +16,7 @@ const RELEASE = new Date('2026-10-01T00:00:00Z');
 const INVITED = new Date('2026-10-08T08:00:00Z');
 const NOW = new Date('2026-10-11T09:30:00Z');
 
-const person = (id: string, first: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, invitedAt: INVITED, createdAt: INVITED, lastNudgedAt: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, checkIns: [{ status: 'NOT_STARTED' }], ...extra });
+const person = (id: string, first: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, invitedAt: INVITED, createdAt: INVITED, lastNudgedAt: null, user: { firstName: first, lastName: null }, checkIns: [{ status: 'NOT_STARTED' }], ...extra });
 
 function world(over: { participants?: any[]; told?: boolean; outcome?: 'sent' | 'held' | 'suppressed'; ground?: any; stopped?: string[]; stoppedInSettings?: string[] } = {}) {
   const told = new Set<string>(over.told ? ['engagement.once.waiting-on-the-people:g1'] : []);
@@ -34,7 +34,10 @@ function world(over: { participants?: any[]; told?: boolean; outcome?: 'sent' | 
     },
     emailAddressPreference: { findUnique: jest.fn(async ({ where }: any) => ((over.stopped ?? []).includes(where.email) ? { unsubscribedAt: new Date() } : null)) },
     user: { findUnique: jest.fn(async ({ where }: any) => ((over.stoppedInSettings ?? []).includes(where.email) ? { emailNotifications: false } : { emailNotifications: true })) },
-    ground: { findMany: jest.fn(async (a: any) => { asked.push(a.where); return [{ id: 'g1', label: 'Distributor review', initiatorId: 'u-lead', chaseAfterDays: [3, 7, 14], initiator: { email: 'baraka@x.test', firstName: 'Baraka', deletedAt: null, isActive: true }, participants, ...over.ground }]; }) },
+    /* Somebody waiting for an admin's yes: Xola's place here is held, with a request (group C fourth review; the one reader of waiting). */
+    organizationMembership: { findMany: jest.fn(async ({ where }: any) => (where?.heldForASeat === true && (where?.userId?.in ?? []).includes('u-xola') ? [{ userId: 'u-xola' }] : [])) },
+    membershipRequest: { findMany: jest.fn(async () => [{ userId: 'u-xola', status: 'PENDING', decidedByUserId: null, decidedAt: null }]) },
+    ground: { findMany: jest.fn(async (a: any) => { asked.push(a.where); return [{ id: 'g1', label: 'Distributor review', initiatorId: 'u-lead', organizationId: 'org-1', chaseAfterDays: [3, 7, 14], initiator: { email: 'baraka@x.test', firstName: 'Baraka', deletedAt: null, isActive: true }, participants, ...over.ground }]; }) },
   };
   const email = { sendWaitingOnThePeople: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); return over.outcome ?? 'sent'; }) };
   return { run: (now = NOW) => sendWhatGroundworkIsDoing({ prisma, email, frontendUrl: 'https://app.test/' }, now), sent, asked, told };
@@ -46,7 +49,7 @@ describe('what Baraka reads on the first reminder day', () => {
     expect(await w.run()).toEqual({ tried: 1 });
     expect(w.sent).toHaveLength(1);
     expect(w.sent[0].to).toBe('baraka@x.test');
-    expect(w.sent[0].subject).toBe('Nobody has started "Distributor review" yet');
+    expect(w.sent[0].subject).toBe('None of the people you invited has started "Distributor review" yet');
     expect(w.sent[0].lines).toEqual([
       expect.stringMatching(/^Hello Baraka\. Kito, Lerato, Tobi and Peter were invited to "Distributor review" on .*8.*Oct.*, and none of them has started yet\.$/),
       /* Changed 4 November 2026 (release batch 1): the direct words are the only words: who has had a reminder and when the next goes, and nothing about what Groundwork is doing for him. */
@@ -110,7 +113,7 @@ describe('when it is not sent', () => {
   });
   it('a lead alone in her own check-in, or with people not yet let in or with no address', async () => {
     expect(await world({ participants: [person('lead', 'Baraka', { userId: 'u-lead' })] }).run()).toEqual({ tried: 0 });
-    expect(await world({ participants: [person('lead', 'Baraka', { userId: 'u-lead' }), person('x', 'Xola', { user: { firstName: 'Xola', awaitingOrgApproval: true } }), person('y', 'Yan', { email: 'open-1@unclaimed.invalid' })] }).run()).toEqual({ tried: 0 });
+    expect(await world({ participants: [person('lead', 'Baraka', { userId: 'u-lead' }), person('x', 'Xola', { userId: 'u-xola' }), person('y', 'Yan', { email: 'open-1@unclaimed.invalid' })] }).run()).toEqual({ tried: 0 });
   });
   it('only check-ins made at or after the release, still going, with the reminders and her notice on', async () => {
     const w = world();

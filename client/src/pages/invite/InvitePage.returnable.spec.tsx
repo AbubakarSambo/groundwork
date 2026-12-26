@@ -38,6 +38,9 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: (sel: any) => sel({ setAuth: vi.fn(), user: null, isAuthenticated: false }),
 }))
 
+const told: string[] = []
+vi.mock('sonner', () => ({ toast: { info: (m: string) => { told.push(m) }, error: () => undefined, success: () => undefined } }))
+
 const navigated: string[] = []
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<any>('react-router-dom')
@@ -112,6 +115,19 @@ describe('coming back to an invite link you have already used', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Email me a sign-in link/i }))
     await waitFor(() => expect(navigated).toContain('/join/waiting'))
     expect(navigated.some(to => to.startsWith('/checkin/') || to.startsWith('/grounds/'))).toBe(false)
+  })
+
+  /* Group C third review: somebody a lead invited, waiting for an admin to let them into the organisation, does their own check-in meanwhile.
+     They go to it, and read what opens once they are let in. */
+  it('somebody waiting for an admin goes to their own check-in, and reads what opens once they are let in', async () => {
+    const saying = 'An admin has not let you into this organisation yet, so the board and the reports open once they do. You can do your own check-in in the meantime.'
+    told.length = 0
+    ;(participantsApi.accept as any).mockResolvedValue({ resumed: true, groundId: 'g1', checkInId: 'ci9', saying })
+    renderInvite()
+    fireEvent.click(await screen.findByRole('button', { name: /Email me a sign-in link/i }))
+    await waitFor(() => expect(navigated).toContain('/checkin/ci9'))
+    expect(told).toEqual([saying])
+    expect(navigated).not.toContain('/join/waiting')
   })
 
   it('emails a way in rather than signing in a different browser', async () => {

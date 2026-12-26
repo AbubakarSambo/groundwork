@@ -60,12 +60,13 @@ describe('TheEndCard, what it says where her answers should be', () => {
 
   it('while the card is still being written, says so', () => {
     draw({ beingWritten: true })
-    expect(screen.getByText('I am still writing down what you said. It takes a few seconds.')).toBeTruthy()
+    /* Changed for D-333W: the card can take up to two minutes, so "a few seconds" was not true. */
+    expect(screen.getByText('I am still writing down what you said. It can take up to two minutes.')).toBeTruthy()
   })
   it('with her answers, shows them as the first part and says nothing else about it', () => {
     draw({ engine: { inYourRecord: [{ says: 'You will chase the payment provider on Friday.', how: 'You said you will do this. I will ask you how it went.' }] } })
     /* The approved rename (sales-first.md), with no number. */
-    expect(screen.getByText('What goes in your record')).toBeTruthy()
+    expect(screen.getByText('Here’s what I wrote down. Is it right?')).toBeTruthy()
     expect(screen.getByText('You will chase the payment provider on Friday.')).toBeTruthy()
     expect(screen.queryByText(/did not find anything|could not show you/)).toBeNull()
   })
@@ -84,16 +85,28 @@ describe('TheEndCard, what it says where her answers should be', () => {
         nextOpens={null} finishing={false} onFinish={() => {}} onChange={onChange}
       />
     )
+    /* 23 December: the lines are plain to read, and "Change it" brings up the way to say one is wrong. */
+    fireEvent.click(screen.getByRole('button', { name: 'Change it' }))
     const buttons = screen.getAllByRole('button', { name: 'That’s not right' })
     expect(buttons).toHaveLength(2)
     fireEvent.click(buttons[1])
     expect(onChange).toHaveBeenCalledWith('I will visit Westgate on Friday.')
     expect(screen.queryByText('Change something')).toBeNull()
-    expect(screen.getByRole('button', { name: 'That’s right, finish' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Yes, that’s right' })).toBeTruthy()
   })
-  it('with no card at all, says it could not be loaded', () => {
+  it('with no card at all, says so and where the report will be', () => {
     draw({ engine: null })
-    /* Changed in F5: the way back to the conversation is in the sentence, since "Change something" is gone. */
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'I could not load what I wrote down. If something is missing, tell me.')).toBeTruthy()
+    /* Changed in F5: the way back to the conversation is in the sentence, since "Change something" is gone.
+       Changed for D-333W: a card the server left out was not a loading fault, so the line says what is true and where the report goes.
+       Changed for D-318A: Grace read "I could not write down your answers" while her check-in was complete and her report was written six
+       minutes later. Her answers are saved whatever happens to the card, so the line says that.
+       Changed for D-02-R5-01: Achieng read "Your answers are in. Your record is being written." twice, in the chat's close and again here. The
+       chat's close owns that sentence, so the card says only where the report goes. */
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Your report will be in My work once it is done. If something is missing, tell me.')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('Your answers are in')
+    expect(document.body.textContent).not.toMatch(/could not write down your answers/)
+    /* D-318A, retest 16: with nothing on the card, the button confirms nothing, so it is "Finish". */
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Yes, that’s right' })).toBeNull()
   })
 })

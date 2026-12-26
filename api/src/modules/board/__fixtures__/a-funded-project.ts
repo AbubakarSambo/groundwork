@@ -11,6 +11,6 @@ export const MASTERCARD_RECORDS = [
   { id: 'k1', kind: 'money', name: 'November', stage: null, fields: { Month: '2026-11', 'In for': 'What is left of the start-up grant', In: 'KES 1,000,000', 'Out for': 'Hiring the field team', Out: 'KES 650,000' } },
   { id: 'k2', kind: 'money', name: 'December', stage: null, fields: { Month: '2026-12', 'Out for': 'Travel to 6 markets', Out: 'KES 560,000' } },
   { id: 'k3', kind: 'money', name: 'January', stage: null, fields: { Month: '2027-01', 'In for': '40% of the contract on approval', In: 'KES 2,400,000' } },
-  { id: 's1', kind: 'stakeholder', name: 'The Mastercard programme lead', stage: null, owner: 'Mercy Wanjiru', fields: { Needs: 'Monthly updates, evidence over opinion', 'Next update': '2026-11-11', 'Asked last time': 'How many traders have you spoken to, and in which markets?' } },
-  { id: 's2', kind: 'stakeholder', name: 'County trade officers in 6 counties', stage: null, owner: 'Brian Otieno', fields: {} },
+  { id: 's1', kind: 'stakeholder', name: 'The Mastercard programme lead', stage: null, owner: 'Mercy Wanjiru', keptBy: 'Mercy Wanjiru', fields: { Needs: 'Monthly updates, evidence over opinion', 'Next update': '2026-11-11', 'Asked last time': 'How many traders have you spoken to, and in which markets?' } },
+  { id: 's2', kind: 'stakeholder', name: 'County trade officers in 6 counties', stage: null, owner: 'Brian Otieno', keptBy: 'Brian Otieno', fields: {} },
 ];

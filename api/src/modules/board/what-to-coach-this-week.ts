@@ -1,5 +1,6 @@
 import { theDayZone } from '../../common/the-organisations-own-day';
 import { anUnansweredAsk, type ADealsLine } from './what-a-deal-still-needs';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * WHAT TO COACH EACH REP THIS WEEK, ONE LINE ABOUT THE WORK (Hafsah's quality pass, 18 October, Q6). Grace asked what to coach each
@@ -40,7 +41,7 @@ export function whatToCoachThisWeek(
   for (const d of open) {
     if (out.length >= 2) break;
     const w = waits.find((x) => x.fromParticipantId === participantId && x.onParticipantId && x.onParticipantId !== participantId
-      && String(x.status).toUpperCase() !== 'CLEARED' && !x.clearedAt && String(x.what ?? '').toLowerCase().includes(d.name.toLowerCase()));
+      && aWaitIsStillWaitedFor(x) && String(x.what ?? '').toLowerCase().includes(d.name.toLowerCase()));
     if (w) {
       const thing = String(w.what ?? '').replace(/^(?:the|a|an|some)\s+/i, '').replace(new RegExp(`\\s+for\\s+${d.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '');
       out.push(`${d.name} waits on ${firstName(w.onParticipantId) ?? 'a colleague'}'s ${thing}.`);
@@ -56,6 +57,6 @@ export function whatToCoachThisWeek(
     if (out.length >= 2) break;
     if (String(d.fields?.Quoted ?? '').trim() && !d.buyingDate && !String(d.fields?.['Next step'] ?? '').trim() && !(quotedFirst.length >= 2 && quotedFirst.includes(d))) out.push(`${d.name} has a quote and nothing booked.`);
   }
-  if (out.length < 2 && open.length >= 2 && open.every((d) => !d.buyingDate)) out.push(`No buying date is on record for any of ${first}'s open deals.`);
+  if (out.length < 2 && open.length >= 2 && open.every((d) => !d.buyingDate)) out.push(`None of ${first}'s open deals has a buying date yet.`);
   return out.length ? out.slice(0, 2).join(' ') : null;
 }

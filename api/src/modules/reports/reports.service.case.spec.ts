@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { CheckInStatus } from '@prisma/client';
 import { ReportsService } from './reports.service';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * Cross-org isolation invariant (GW-02). release() must refuse to act on a
@@ -105,7 +106,7 @@ describe('ReportsService.synthesize - promptVersionId stamping (GW-41)', () => {
       })),
     };
 
-    const service = new ReportsService(prisma, prompts, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
+    const service = new ReportsService(prisma, prompts, aModelWhoseCheckFindsNothing(anthropic), {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
     await service.synthesize('g1');
 
     expect(prompts.getActive).toHaveBeenCalledWith('report_synthesis');
