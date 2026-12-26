@@ -82,7 +82,7 @@ import { seatsIn, theSeatsTaken, GUESTS_ARE_FREE_SAYS, whoHoldsTheSeats } from '
 import { howManyPeopleAreListed } from '../users/who-people-lists';
 import { theEngagementMoment } from '../engagement/the-engagement-release-moment';
 import { theOverThePlan, theOverThePlanSentence, howManyAreOverThePlan } from '../../common/over-the-plan';
-import { isSubscribed, isCovered, isPaused, whatCoversThem, ACTIVE, WHAT_COVER_READS, type SubscriptionStatus, type TheGrace } from '../../common/subscription';
+import { isSubscribed, isCovered, isPaused, whatCoversThem, theFreeEnd, ACTIVE, WHAT_COVER_READS, type SubscriptionStatus, type TheGrace } from '../../common/subscription';
 import { theGraceInForce, thisOrganisationIsPaused, theNoteAboutPaying } from './the-trial-grace';
 
 /**
@@ -205,9 +205,11 @@ export class BillingService {
     const paying = !!org && isSubscribed(org as any);
     const extra = org ? await this.extraSeatsFor(org) : null;
     const included = extra ? extra.cap : await this.seatsIncludedFor(organizationId);
+    const grace = org ? await this.theGrace() : null;
+    const freeEnd = (org ? theFreeEnd(org as any, grace) : null) ?? grace?.everyoneFreeUntil ?? null;
     const asked = {
       charged: !!trial?.on && paying,
-      whyFree: (!trial?.on ? 'free trial' : 'not paying') as 'free trial' | 'not paying',
+      freeUntil: freeEnd && freeEnd.getTime() > Date.now() ? freeEnd : null,
       taken,
       included: included ?? null,
       extraSeatCents: extra?.extraSeatCents ?? null,

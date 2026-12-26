@@ -1,4 +1,4 @@
-import { whereYourReportLives } from '@/pages/grounds/ground-tabs'
+import { whatYourOwnPartIs, whereYourReportLives } from '@/pages/grounds/ground-tabs'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { groundsApi } from '@/api/grounds'
@@ -391,9 +391,9 @@ export function YourWork({
             check-in and never checks in, so "0 of 4 check-ins so far" was never going to change -
             she reads what she does instead.
           */}
-          {myParticipant?.managingOnly && (
+          {whatYourOwnPartIs(ground, myParticipant?.userId) && (
             <Panel>
-              <div className="gwui-panel-text-muted">You check in when you choose. Use Check in yourself any time.</div>
+              <div className="gwui-panel-text-muted">{whatYourOwnPartIs(ground, myParticipant?.userId)}</div>
             </Panel>
           )}
           {!myParticipant?.managingOnly && (totalSessions != null || whatHappenedToThePromises) && (

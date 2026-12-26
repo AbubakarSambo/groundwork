@@ -62,6 +62,12 @@ export const FILLS_IN = {
   whoLeads: 'Who leads it',
   theLeadNeedsAnEmail: (name: string) => `Add an email address for ${name.split(/\s+/)[0]}, so they can lead it. Until then, you lead it.`,
   youLeadIt: 'You',
+  /* For somebody setting it up for others with no part in it, and no lead named yet (recording 18, F5.F1.3: Abubakar said he has no part, and
+     the panel said "You"). It stays with them until they choose, which is what the save does, so that is said too. */
+  notChosenYet: 'Not chosen yet',
+  untilChosen: 'Until you choose somebody, it stays with you.',
+  /* What the link under the kind does, said beside it: it sat alone with nothing to say what it was for (recording 19, F1). */
+  notThisKind: 'If this is not the kind of check-in you mean, you can choose another.',
   chooseTheLead: 'Choose who leads it',
   whenItRuns: 'When it runs',
   whoIsIn: 'Who’s in it',
@@ -69,7 +75,12 @@ export const FILLS_IN = {
   keyFacts: 'Key facts',
   /* The questions the check-in asks word for word, as the set-up heard them (D-338W); People and setup keeps them under Keep it. */
   questions: 'Questions asked word for word',
-  aQuestion: (q: { who: string; question: string }) => `${/^everyone$/i.test(q.who.trim()) ? 'Everyone is asked' : `${q.who.trim()} is asked`} “${q.question.trim().replace(/^[“"]|[”"]$/g, '')}”`,
+  /* Who is asked, by name wherever the people in it are known: a question for everyone names them, so one panel never reads "Everyone is
+     asked" beside another's "Tunde Adeyemi is asked" (recording 18, F5.F1.3). "Everyone" only while nobody is named yet. */
+  aQuestion: (q: { who: string; question: string }, names: string[] = []) => {
+    const who = /^everyone$/i.test(q.who.trim()) ? (names.length ? `${andList(names)} ${names.length === 1 ? 'is' : 'are'}` : 'Everyone is') : `${q.who.trim()} is`
+    return `${who} asked “${q.question.trim().replace(/^[“"]|[”"]$/g, '')}”`
+  },
   people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
   change: 'Change',
   /* The one link that opens the whole setup on the save card says what it changes: a lone "Change" under "It’s something else" read as
@@ -175,6 +186,8 @@ export type WhatSetupKnows = {
    * makes them the lead the way saying so in the conversation does (leadName); "You" makes it the person setting it up again.
    */
   leadChoices?: string[]
+  /** They said they are setting it up for others and have no part in it: the lead is not chosen yet, never "You". */
+  noPartForYou?: boolean
   onChooseLead?: (name: string | null) => void
   /** The team as the page holds it, one line per person ("Name, email, phone"), from the conversation and the box. */
   people?: string[]
@@ -226,7 +239,7 @@ export function theRows(k: WhatSetupKnows): { label: string; set: boolean; value
     : notYet.length ? `You mentioned ${andList(notYet)}.` : null
   const whoIsSet = k.people ? k.people.length > 0 && !(k.noEmailYet ?? []).length : k.added.length > 0 && notYet.length === 0
   const facts = (k.keyFacts ?? []).map((f) => f.fact.trim()).filter(Boolean)
-  const asked = (k.questions ?? []).filter((q) => q.question?.trim()).map(FILLS_IN.aQuestion)
+  const asked = (k.questions ?? []).filter((q) => q.question?.trim()).map((q) => FILLS_IN.aQuestion(q, k.leadChoices ?? []))
   return [
     { label: FILLS_IN.name, set: !!k.name.trim(), value: k.name.trim() || null },
     { label: FILLS_IN.howOften, set: !!often, value: often },
@@ -234,7 +247,7 @@ export function theRows(k: WhatSetupKnows): { label: string; set: boolean; value
     { label: FILLS_IN.whoIsIn, set: whoIsSet, value: who },
     /* Said once it is known: the time once how often is, and who leads it once she named somebody or the team is there to be led. */
     ...(often && k.cadence !== 'SEQUENTIAL' ? [{ label: FILLS_IN.whatTime, set: true, value: FILLS_IN.atTime(k.opensAt) }] : []),
-    ...(k.leadName?.trim() || who ? [{ label: FILLS_IN.whoLeads, set: true, value: k.leadName?.trim() || FILLS_IN.youLeadIt }] : []),
+    ...(k.leadName?.trim() || who ? [{ label: FILLS_IN.whoLeads, set: true, value: k.leadName?.trim() || (k.noPartForYou ? FILLS_IN.notChosenYet : FILLS_IN.youLeadIt) }] : []),
     /* Each fact is its own full sentence, one under another, never joined into one line. */
     ...(facts.length ? [{ label: FILLS_IN.keyFacts, set: true, value: null, values: facts }] : []),
     ...(asked.length ? [{ label: FILLS_IN.questions, set: true, value: null, values: asked }] : []),
@@ -265,7 +278,7 @@ export function FillsInAsYouTalk(k: WhatSetupKnows) {
             <div>
               <span className="gwui-setrow-label">{k.situation}</span>
               {k.meaning && <span className="gwui-setrow-value">{k.meaning}</span>}
-              {k.onSomethingElse && <button type="button" className="gwui-plain-link" onClick={k.onSomethingElse}>{IT_IS_SOMETHING_ELSE}</button>}
+              {k.onSomethingElse && <><span className="gwui-setrow-value gwui-setrow-more">{FILLS_IN.notThisKind}</span><button type="button" className="gwui-plain-link" onClick={k.onSomethingElse}>{IT_IS_SOMETHING_ELSE}</button></>}
             </div>
           )}
           {/* Once setup has ended, one link opens the whole setup (the name, how often, when it runs) on the save card. */}
@@ -288,10 +301,11 @@ export function FillsInAsYouTalk(k: WhatSetupKnows) {
                     {r.label === FILLS_IN.whoIsIn && fromTheChat && (k.noEmailYet ?? []).length > 0 && <span className="gwui-setrow-value gwui-setrow-more">{FILLS_IN.noEmailYet(k.noEmailYet!, k.people!.length)}</span>}
                     {r.label === FILLS_IN.whoLeads && k.onChooseLead && (k.leadChoices ?? []).length > 0 && (
                       <Select aria-label={FILLS_IN.chooseTheLead} value={k.leadName?.trim() || ''} onChange={(e) => k.onChooseLead!(e.target.value || null)}>
-                        <option value="">{FILLS_IN.youLeadIt}</option>
+                        <option value="">{k.noPartForYou ? FILLS_IN.notChosenYet : FILLS_IN.youLeadIt}</option>
                         {[...new Set([...(k.leadChoices ?? []), ...(k.leadName?.trim() ? [k.leadName.trim()] : [])])].map((n) => <option key={n} value={n}>{n}</option>)}
                       </Select>
                     )}
+                    {r.label === FILLS_IN.whoLeads && k.noPartForYou && !k.leadName?.trim() && <span className="gwui-setrow-value gwui-setrow-more">{FILLS_IN.untilChosen}</span>}
                     {r.label === FILLS_IN.whoLeads && (k.noEmailYet ?? []).includes(k.leadName?.trim() ?? '') && <span className="gwui-setrow-value gwui-setrow-more">{FILLS_IN.theLeadNeedsAnEmail(k.leadName!.trim())}</span>}
                     {r.label === FILLS_IN.whoIsIn && (k.team ?? (fromTheChat && k.onChangeTeam && (
                       <button type="button" className="gwui-plain-link" onClick={k.onChangeTeam}>{FILLS_IN.change}</button>

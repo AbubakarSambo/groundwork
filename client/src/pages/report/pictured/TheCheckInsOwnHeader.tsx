@@ -4,7 +4,7 @@ import { theScheduleInWords } from '@/pages/board/pictured/ThePicturedSalesBoard
 import { plannedSessionsFor } from '@/lib/sessionCount'
 import { timesAWeek } from '@/lib/cadence'
 import { useAuthStore } from '@/stores/auth'
-import { checkInHeaderTabs } from '@/pages/grounds/ground-tabs'
+import { checkInHeaderTabs, theButtonToTheirCheckIn } from '@/pages/grounds/ground-tabs'
 
 type Any = any
 
@@ -27,7 +27,7 @@ export function TheCheckInsOwnHeader({ groundId, ground, sessionNumber, label }:
         /* A week holds one session only when it meets once a week; twice a week, a session is not a week. */
         planned && now ? `${ground?.cadence === 'WEEKLY' && !timesAWeek(ground?.cadence, ground?.cadenceDays) ? 'Week' : 'Check-in'} ${now} of ${planned}.` : null,
       ].filter(Boolean).join(' ')}
-      action={<YourCheckIn groundId={groundId} />}
+      action={<YourCheckIn groundId={groundId} ground={ground} />}
       active=""
       /* The one list of which tabs this person has (ground-tabs.ts), the same on every page of the check-in (recording 18, F4). */
       tabs={checkInHeaderTabs(groundId, ground, me)}
@@ -35,9 +35,9 @@ export function TheCheckInsOwnHeader({ groundId, ground, sessionNumber, label }:
   )
 }
 
-/** "Your check-in", the board's one primary, to the check-in's own page. */
-export function YourCheckIn({ groundId }: { groundId: string }) {
-  return (
-    <Button kind="primary" to={`/grounds/${groundId}`}>Your check-in</Button>
-  )
+/** The button to the reader's own check-in, worded by its one owner (theButtonToTheirCheckIn); none for somebody who answers none of it. */
+export function YourCheckIn({ groundId, ground }: { groundId: string; ground: unknown }) {
+  const me = useAuthStore((st) => st.user?.id)
+  const says = theButtonToTheirCheckIn(ground, me)
+  return says ? <Button kind="primary" to={`/grounds/${groundId}`}>{says}</Button> : null
 }

@@ -92,7 +92,7 @@ import { peopleLabels, personLabel } from '@/lib/utils'
 import { EVERY_SESSION, notOpenedYet, whatASessionRowSays } from '@/components/gw/TheReportIsAListOfSessions'
 import { useAskStore } from '@/stores/ask'
 import { REFERENCES_AND_RESOURCES } from '@/lib/the-references-tab'
-import { checkInHeaderTabs } from '@/pages/grounds/ground-tabs'
+import { checkInHeaderTabs, theButtonToTheirCheckIn } from '@/pages/grounds/ground-tabs'
 import { Page, Section, Placed, Empty, UpdatedLine, Panel, RowList, Row, Tag, type TagTone, Button as UIButton, PeopleTable, PersonRow, EdgeRow, EdgeList, Callout, Stack, SubHeading, Note, FlexRow, Text, Skeleton } from '@/components/gw/ui'
 import { initialsOf } from '@/pages/org/people-here'
 import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
@@ -2698,13 +2698,14 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
    * Inside /boards (`groundId` given) that page draws its own switcher and header, so the board is drawn bare, as before.
    */
   const frameLede: string | undefined = ((picturedDecision ? (() => { /* The one count's people and answers (howItIsGoing), never the roster counted here. */ const progress = (b as any).howItIsGoing?.glance?.progress; const n = progress?.ofPeople; if (n == null) return null; const done = progress?.answeredThisRound ?? null; return `${n} people answer once.${done != null ? ` ${done} of ${n} have answered.` : ''}` })() : picturedLead || picturedReader || picturedParticipant || picturedOnboarding || picturedPlan || picturedOtherKind ? picturedCadenceLine : picturedMember ? [((b.participants ?? []).find((p) => p.partyType === 'INITIATOR')?.name ? `Run by ${(b.participants ?? []).find((p) => p.partyType === 'INITIATOR')?.name}.` : null), theScheduleInWords(groundForSignals as any, null), spineWords].filter(Boolean).join(' ') : cadenceLine) || undefined) || undefined
+  const theirButton = theButtonToTheirCheckIn(groundForSignals, user?.id)
   const frameAction = (
     <TheBoardActions>
-      {(viewerRunsThisCheckIn || (isAParty && !groundEnded)) && (
+      {theirButton && (viewerRunsThisCheckIn || !groundEnded) && (
         !viewerRunsThisCheckIn && (noSessionOpenForReader || noSessionOpenForReaderFallback || iHaveNothingOpenOrPending) ? (
           (whenTheNextSessionOpens ?? whenTheNextSessionOpensFallback) && <Note tone="muted">{whenTheNextSessionOpens ?? whenTheNextSessionOpensFallback}</Note>
         ) : (
-          <UIButton to={`/grounds/${id}`}>{isAParty && !viewerRunsThisCheckIn ? 'Start my check-in' : 'Your check-in'}</UIButton>
+          <UIButton to={`/grounds/${id}`}>{theirButton}</UIButton>
         )
       )}
       {(isAParty || viewerRunsThisCheckIn) && !groundEnded && <AddSomething groundId={id!} />}

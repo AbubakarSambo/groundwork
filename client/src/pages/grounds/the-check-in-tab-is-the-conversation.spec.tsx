@@ -81,7 +81,7 @@ function renderAt(path: string, route: string, page: React.ReactElement) {
 const THE_PAGE_IN_BETWEEN = [
   /Session 2 of 12\.\s*Three|have checked in for session/, /See what each person said/, /Read how to run one/, /^Your turn\./,
   /It went back to session/, /report so far is ready to read/, /Check in yourself/, /Add context/, /Your check-ins/,
-  /You check in when you choose/, /The report shows where you and the others agree/,
+  /You run this check-in and answer nothing/, /The report shows where you and the others agree/,
 ]
 
 beforeEach(() => {

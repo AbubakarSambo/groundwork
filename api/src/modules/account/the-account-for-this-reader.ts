@@ -2,6 +2,7 @@ import { theCheckInsWallFor, theyMayReadThisRecord } from '../board/who-may-read
 import { mayReadTheLine, thePerson, THE_LEAD } from '../conversation/who-may-read-a-line';
 import { targetsFor, UNLESS_SOMEBODY_SAYS } from '../board/whose-number-is-whose-business';
 import type { TheAccount, AnItemsAccount, ADetail } from './the-account';
+import { DETAILS_FROM } from './a-detail-keeps-its-source';
 
 /**
  * THE ACCOUNT, CUT FOR ONE READER: THE ONE FILTER (one-source plan, step 1, 23 December 2026).
@@ -60,13 +61,18 @@ export function theAccountForThisReader(a: TheAccount, reader: AnAccountsReader)
   const inIt = (pid: string | null | undefined) => !!me && pid === me;
   const fromALine = (f: ADetail['from']) => !f?.entryId || readable.has(f.entryId);
   const aDetailTheyMayRead = (d: ADetail): ADetail | null => (fromALine(d.from) ? { ...d, alsoSaid: d.alsoSaid.filter((x) => fromALine(x.from)) } : null);
+  /* The item as it is kept carries its details as this reader reads them, and no sources: a page that reads the stored row (Today reads its
+     fields) never reads a detail the cut took away (retest 31, D-03-R31-01: Patrick's private remark in the Verification detail). */
+  const asKept = (r: Record<string, any>, details: ADetail[]) => ({ ...r, fields: { ...Object.fromEntries(Object.entries(r.fields ?? {}).filter(([k, v]) => k !== DETAILS_FROM && (k.startsWith('_') || typeof v !== 'string'))), ...Object.fromEntries(details.map((d) => [d.label, d.value])) } });
   const items: AnItemsAccount[] = a.items
     .filter((i) => (reader.onlyTheirOwn ? inIt(i.ownerParticipantId) : theyMayReadThisRecord({ participantId: me, isLead: false }, { participantId: i.whose }, wall)))
-    .map((i) => ({
+    .map((i) => ({ i, details: i.details.map(aDetailTheyMayRead).filter((d): d is ADetail => !!d) }))
+    .map(({ i, details }) => ({
       ...i,
       claimedBy: null,
       due: i.due && i.due.targetId && !targetIds.has(i.due.targetId) ? { ...i.due, fromTarget: null, targetId: null } : i.due,
-      details: i.details.map(aDetailTheyMayRead).filter((d): d is ADetail => !!d),
+      details,
+      record: asKept(i.record, details),
       files: i.files.map((f) => (mayReadWhatAFileShows(reader, f.filedBy) ? f : { ...f, shows: null })),
       proof: i.proof.map((p) => (mayReadWhatAFileShows(reader, p.addedBy) ? p : { ...p, shows: null })),
       cameFrom: mayReadALine(i.cameFrom) ? i.cameFrom : null,

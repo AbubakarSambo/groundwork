@@ -73,9 +73,9 @@ let told: { emitAsync?: (event: string, payload: RecordChangedEvent | { groundId
 export const theRecordChangedIsToldBy = (events: typeof told): void => { if (events?.emitAsync) told = events; };
 
 /** THE ONE WAY TO SAY THE RECORD CHANGED. Resolves when the follower has run; never throws. */
-export function theRecordChanged(groundId: string | null | undefined, heard?: RecordChangedEvent['heard'], o: { everything?: boolean } = {}): Promise<void> {
+export function theRecordChanged(groundId: string | null | undefined, heard?: RecordChangedEvent['heard'], o: { everything?: boolean; derived?: boolean } = {}): Promise<void> {
   if (!groundId || !told?.emitAsync) return Promise.resolve();
-  return told.emitAsync(GroundworkEvents.RECORD_CHANGED, { groundId, heard: heard ?? null, ...(o.everything ? { everything: true } : {}) }).then(() => undefined, () => undefined);
+  return told.emitAsync(GroundworkEvents.RECORD_CHANGED, { groundId, heard: heard ?? null, ...(o.everything ? { everything: true } : {}), ...(o.derived ? { derived: true } : {}) }).then(() => undefined, () => undefined);
 }
 
 /**

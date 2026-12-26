@@ -112,6 +112,8 @@ describe('D-11-R25-01: Ask reads what the open-items board says, as each reader'
     const bed: any = aBed();
     bed.groundObjective.findMany = jest.fn(async () => []);
     bed.checkIn.findFirst = jest.fn(async () => ({ id: 'ci-setup' }));
+    /* Changed in recording 19 (F1.2): only where set-up gave things to list, which its key facts on the record are. */
+    bed.groundContextItem = { ...(bed.groundContextItem ?? {}), count: jest.fn(async () => 3) };
     const end = aReadIsUnderWay({ groundId: 'g-vat', participantId: 'p-thandiwe', checkInId: 'ci-setup' });
     try {
       const reading = await theCollectionsBoardFor(bed, 'g-vat', { runsIt: true, participantId: 'p-thandiwe' }, now);
@@ -119,5 +121,18 @@ describe('D-11-R25-01: Ask reads what the open-items board says, as each reader'
     } finally { end(); }
     const after = await theCollectionsBoardFor(bed, 'g-vat', { runsIt: true, participantId: 'p-thandiwe' }, now);
     expect(after?.answer ?? 'There are no items yet.').toBe('There are no items yet.');
+  });
+
+  /* Recording 19, F1.2: Federal requests was set up with questions only, and its empty board said its items were being put on. */
+  it('set up with questions only, the board never says items given at set-up are being put on it', async () => {
+    const bed: any = aBed();
+    bed.groundObjective.findMany = jest.fn(async () => []);
+    bed.checkIn.findFirst = jest.fn(async () => ({ id: 'ci-setup' }));
+    bed.groundContextItem = { ...(bed.groundContextItem ?? {}), count: jest.fn(async () => 0) };
+    const end = aReadIsUnderWay({ groundId: 'g-vat', participantId: 'p-thandiwe', checkInId: 'ci-setup' });
+    try {
+      const reading = await theCollectionsBoardFor(bed, 'g-vat', { runsIt: true, participantId: 'p-thandiwe' }, now);
+      expect(reading?.answer ?? 'There are no items yet.').toBe('There are no items yet.');
+    } finally { end(); }
   });
 });

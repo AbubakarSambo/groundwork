@@ -1,6 +1,7 @@
 import { theAssistantTheyCanReplyTo, whoAMailIsFrom } from './the-assistants-address';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { theOutboxKey, mayItGo, letItGoAgain } from '../../common/the-one-outbox';
+import { aNumberInWords } from '../engagement/a-number-in-words';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { whatHappensWhenThisPersonJoins } from '../participants/named-when-an-admin-approved';
 import { theEndingSaid, theOutcomeIsThat, TheEndingIsAbout } from '../resolution/end-states';
@@ -63,6 +64,11 @@ import { REFERENCES_AND_RESOURCES } from '../../common/the-tab-names';
  * check-ins they run and the lists they keep, whatTheyHoldHere), so the email says what they will be asked about as the WhatsApp welcome does.
  */
 export interface AnInvitationFrom { from?: string | null; replyTo?: string | null; holds?: WhatTheyHold | null }
+
+/** One mail as the door takes it. */
+type AMail = { to: string; subject: string; html: string; text?: string; replyTo?: string; attachments?: AnAttachment[] };
+/** A mail held for its moment, as it is kept (ScheduledEmail). */
+type AHeldMail = { toAddress: string; subject: string; html: string; sender: string | null; context: unknown; attachments?: unknown };
 
 @Injectable()
 export class EmailService implements OnModuleInit {
@@ -616,22 +622,32 @@ export class EmailService implements OnModuleInit {
     return held ? { attachments: held as any } : {};
   }
 
-  /** A held mail, when its moment has come. Skips the hold and the preference gate, both already asked. */
-  async deliverHeld(row: { toAddress: string; subject: string; html: string; sender: string | null; context: unknown; attachments?: unknown }): Promise<void> {
-    /* WHILE IT WAS HELD, SOMETHING MAY HAVE CHANGED: they may have stopped these emails, or been sent their one routine message another way. Asked again. */
-    const options = { to: row.toAddress, subject: row.subject, html: row.html };
-    if (row.sender) {
-      const rather = (await this.wouldTheyRatherNot(row.toAddress, row.sender, (row.context ?? undefined) as DeliveryContext | undefined))
-        ?? (ROUTINE_EMAILS.has(row.sender) && !THE_SUMMARY_SENDERS.has(row.sender) ? await this.theyHadTheirOneToday(row.toAddress) : null);
-      if (rather) {
-        this.logger.log(`Not sending the held "${row.subject}" to ${row.toAddress}: ${rather}`);
-        await this.writeItDown(options, row.sender, 'suppressed', rather);
-        /* The questions it carried were never put to anybody: they are let go of, so they are asked another day and never said to have been asked. */
-        await giveTheAskBack(this.prisma, (row.context as DeliveryContext | null)?.sendKey);
-        return;
+  /**
+   * Held mail, when its moment has come: one row, or every row due to one person at once. Skips the hold and the preference gate, both
+   * already asked. Each row is decided on its own; the ones that go, go as one mail (held-mail.cron.ts, recording 18, F5.E5).
+   */
+  async deliverHeld(held: AHeldMail | readonly AHeldMail[]): Promise<void> {
+    const going: { options: AMail; context?: DeliveryContext; sender?: string }[] = [];
+    for (const row of Array.isArray(held) ? held : [held as AHeldMail]) {
+      const options: AMail = { to: row.toAddress, subject: row.subject, html: row.html, ...((row.context as any)?.heldReplyTo ? { replyTo: (row.context as any).heldReplyTo } : {}), attachments: releaseTheAttachments(row.attachments) };
+      const context = (row.context ?? undefined) as DeliveryContext | undefined;
+      /* WHILE IT WAS HELD, SOMETHING MAY HAVE CHANGED: they may have stopped these emails, or been sent their one routine message another way. Asked again. */
+      if (row.sender) {
+        const rather = (await this.wouldTheyRatherNot(row.toAddress, row.sender, context))
+          ?? (ROUTINE_EMAILS.has(row.sender) && !THE_SUMMARY_SENDERS.has(row.sender) ? await this.theyHadTheirOneToday(row.toAddress) : null);
+        if (rather) {
+          this.logger.log(`Not sending the held "${row.subject}" to ${row.toAddress}: ${rather}`);
+          await this.writeItDown(options, row.sender, 'suppressed', rather);
+          /* The questions it carried were never put to anybody: they are let go of, so they are asked another day and never said to have been asked. */
+          await giveTheAskBack(this.prisma, context?.sendKey);
+          continue;
+        }
       }
+      going.push({ options, context, sender: row.sender ?? undefined });
     }
-    await this.deliverNow({ to: row.toAddress, subject: row.subject, html: row.html, ...((row.context as any)?.heldReplyTo ? { replyTo: (row.context as any).heldReplyTo } : {}), attachments: releaseTheAttachments(row.attachments) }, (row.context ?? undefined) as DeliveryContext | undefined, row.sender ?? undefined);
+    /* One goes as it always went; several to one person go together, through the one door (deliverNow). */
+    const [first, ...rest] = going;
+    if (first) await this.deliverNow(first.options, first.context, first.sender, rest);
   }
 
   /**
@@ -662,31 +678,44 @@ export class EmailService implements OnModuleInit {
    * refused gives its key back. the-one-door.spec.ts fails if any other code reaches the mail service.
    */
   private async deliverNow(
-    options: { to: string; subject: string; html: string; text?: string; replyTo?: string; attachments?: AnAttachment[] },
+    options: AMail,
     context?: DeliveryContext,
     sender?: string,
+    /* Held mails to the same person that go with this one (deliverHeld): each claims its own key, and the ones still to go go as one mail. */
+    together: readonly { options: AMail; context?: DeliveryContext; sender?: string }[] = [],
   ): Promise<string | undefined> {
-    const key = this.theMailsKey(options, context, sender);
-    if (!(await mayItGo(this.prisma, key))) {
-      this.logger.log(`Not sending "${options.subject}": the same mail already went today.`);
+    const going: { options: AMail; context?: DeliveryContext; sender?: string; key: string | null }[] = [];
+    for (const m of [{ options, context, sender }, ...together]) {
+      const key = this.theMailsKey(m.options, m.context, m.sender);
+      if (await mayItGo(this.prisma, key)) { going.push({ ...m, key }); continue; }
+      this.logger.log(`Not sending "${m.options.subject}": the same mail already went today.`);
       /* Written down like every other mail that did not go, so the ledger says why (release test, 21 November 2026, bug 17: no row said it). */
-      this.writeItDown(options, sender, 'suppressed', 'the same mail already went today');
-      if (context) context.outcome = 'suppressed';
-      await giveTheAskBack(this.prisma, context?.sendKey);
-      return undefined;
+      this.writeItDown(m.options, m.sender, 'suppressed', 'the same mail already went today');
+      if (m.context) m.context.outcome = 'suppressed';
+      await giveTheAskBack(this.prisma, m.context?.sendKey);
     }
+    const [first, ...rest] = going;
+    if (!first) return undefined;
+    const theMail: AMail = !rest.length ? first.options : {
+      ...first.options,
+      subject: `${first.options.subject}, and ${rest.length === 1 ? 'one more message' : `${aNumberInWords(rest.length)} more messages`}`,
+      html: going.map((g) => g.options.html).join('<hr style="border:none;border-top:1px solid #EDE5D6;margin:28px 0;">'),
+      attachments: going.flatMap((g) => g.options.attachments ?? []),
+    };
     try {
-      return await this.throughTheDoor(options, context, sender);
+      return await this.throughTheDoor(theMail, first.context, first.sender, rest);
     } catch (err) {
-      await letItGoAgain(this.prisma, key);
+      for (const g of going) await letItGoAgain(this.prisma, g.key);
       throw err;
     }
   }
 
   private async throughTheDoor(
-    options: { to: string; subject: string; html: string; text?: string; replyTo?: string; attachments?: AnAttachment[] },
+    options: AMail,
     context?: DeliveryContext,
     sender?: string,
+    /* Held mails that went inside this one (deliverHeld): each is written down as sent, as if it had gone alone. */
+    carried: readonly { options: AMail; context?: DeliveryContext; sender?: string }[] = [],
   ): Promise<string | undefined> {
     /*
      * A REPLY TO A REMINDER OR AN INVITATION REACHES THE ASSISTANT. Decided here, at the one place every mail (sent now or held and sent later)
@@ -761,12 +790,7 @@ export class EmailService implements OnModuleInit {
         await transport.sendMail({ from, to: options.to, subject: options.subject, html: dressed, text, ...(options.replyTo ? { replyTo: options.replyTo } : {}), ...(options.attachments?.length ? { attachments: options.attachments.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })) } : {}) });
       } catch (_) { /* mailcatcher not running - console log is still available */ }
       const devId = `dev-${crypto.randomUUID()}`;
-      await this.delivery.recordSend(devId, options.to, context);
-      await markTheYearEndFilesSent(this.prisma, context?.sendKey, devId);
-      await markAnIntroductionSent(this.prisma, context?.sendKey, devId);
-      await theAskWent(this.prisma, context?.sendKey, theQuietHoursNow());
-      /* A mail that is only logged is still written down as sent, the way a real one is: the once-only and one-a-day rules read this record, so without it a local run sends the same routine mail every morning, which production never does. */
-      if (sender && ROUTINE_EMAILS.has(sender)) await this.writeItDown(options, sender, 'sent', null); else void this.writeItDown(options, sender, 'sent', null);
+      for (const m of [{ options, context, sender }, ...carried]) await this.itWent(devId, m);
       // DEV BOUNCE CONVENTION: a recipient containing '+bounce' emits a
       // synthetic email.bounced event through the SAME webhook handler, so
       // the full bounced-state UI is provable at the real local UI. The
@@ -790,13 +814,19 @@ export class EmailService implements OnModuleInit {
       throw new Error(`Failed to send email: ${error.message}`);
     }
     this.logger.log(`Email sent to ${options.to} (id: ${data?.id})`);
-    /* Waited for where it is counted: the day's one routine message is read from this record, and the next send in the same sweep must see it. */
-    if (sender && ROUTINE_EMAILS.has(sender)) await this.writeItDown(options, sender, 'sent', null); else void this.writeItDown(options, sender, 'sent', null);
-    if (data?.id) await this.delivery.recordSend(data.id, options.to, context);
-    await markTheYearEndFilesSent(this.prisma, context?.sendKey, data?.id);
-    await markAnIntroductionSent(this.prisma, context?.sendKey, data?.id);
-    await theAskWent(this.prisma, context?.sendKey, theQuietHoursNow());
+    for (const m of [{ options, context, sender }, ...carried]) await this.itWent(data?.id, m);
     return undefined;
+  }
+
+  /** What a mail that went leaves behind: its line in the ledger, its delivery record, and what it carried marked as sent. */
+  private async itWent(id: string | undefined, { options, context, sender }: { options: AMail; context?: DeliveryContext; sender?: string }): Promise<void> {
+    if (id) await this.delivery.recordSend(id, options.to, context);
+    await markTheYearEndFilesSent(this.prisma, context?.sendKey, id);
+    await markAnIntroductionSent(this.prisma, context?.sendKey, id);
+    await theAskWent(this.prisma, context?.sendKey, theQuietHoursNow());
+    /* A mail that is only logged is still written down as sent, the way a real one is: the once-only and one-a-day rules read this record.
+       Waited for where it is counted: the day's one routine message is read from this record, and the next send in the same sweep must see it. */
+    if (sender && ROUTINE_EMAILS.has(sender)) await this.writeItDown(options, sender, 'sent', null); else void this.writeItDown(options, sender, 'sent', null);
   }
 
   /**

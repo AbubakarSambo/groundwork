@@ -28,6 +28,7 @@
 
 import { theAssistant } from '../assistant/ask-name';
 import { theNameWeUseFor } from '../documents/what-a-document-holds';
+import { andList } from '../reports/each-wait-under-whoever-holds-it';
 
 /**
  * How the question reads to the lead before they confirm it. The one sentence they are saying yes to. Said by their assistant, which is who
@@ -298,13 +299,15 @@ export interface AQuestionForAPerson {
 export function eachQuestionOnce<L extends { aboutParticipantId?: string | null; saidAs?: string | null; exactQuestion?: string | null }>(
   lines: L[],
   nameOf: (participantId: string) => string | null,
+  /** Who "everyone in it" is, by name, where the caller knows: the setup panel named Tunde and People and setup said "everyone in it" (recording 19, F1). */
+  everyone = 'everyone in it',
 ): { line: L; who: string }[] {
   const key = (q?: string | null) => squash(q).toLowerCase();
   const forEveryone = (l: L) => !l.aboutParticipantId && THE_WHOLE_TEAM.test(squash(l.saidAs));
   const asked = new Set(lines.filter(forEveryone).map((l) => key(l.exactQuestion)));
   return lines
     .filter((l) => !(l.aboutParticipantId && asked.has(key(l.exactQuestion))))
-    .map((l) => ({ line: l, who: l.aboutParticipantId ? nameOf(l.aboutParticipantId) ?? 'somebody' : forEveryone(l) ? 'everyone in it' : squash(l.saidAs) || 'somebody' }));
+    .map((l) => ({ line: l, who: l.aboutParticipantId ? nameOf(l.aboutParticipantId) ?? 'somebody' : forEveryone(l) ? everyone : squash(l.saidAs) || 'somebody' }));
 }
 
 /** The card for one stored line. An older line with no sentence is shown its words made a sentence. */
@@ -349,13 +352,15 @@ export async function theQuestionsItAsks(prisma: any, groundId: string): Promise
     }) ?? []).catch(() => [] as any[]),
     Promise.resolve(prisma.groundParticipant?.findMany?.({
       where: { groundId },
-      select: { id: true, email: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } },
+      select: { id: true, email: true, nameGiven: true, managingOnly: true, leftAt: true, user: { select: { firstName: true, lastName: true } } },
     }) ?? []).catch(() => [] as any[]),
   ]);
+  /* Everyone it asks, by name: those who answer it, never whoever only runs it. */
+  const answering = ((people ?? []) as any[]).filter((p) => !p.managingOnly && !p.leftAt).map((p) => theNameWeUseFor(p as any)).filter(Boolean) as string[];
   const nameOf = (pid: string) => {
     const p = ((people ?? []) as any[]).find((x) => x.id === pid);
     return p ? theNameWeUseFor(p as any) : null;
   };
-  const cards = eachQuestionOnce(((lines ?? []) as any[]).filter((l) => (l.text ?? '').trim()), nameOf).map(({ line, who }) => aQuestionAsTheLeadReadsIt(line, who));
+  const cards = eachQuestionOnce(((lines ?? []) as any[]).filter((l) => (l.text ?? '').trim()), nameOf, answering.length ? andList(answering) : undefined).map(({ line, who }) => aQuestionAsTheLeadReadsIt(line, who));
   return [...cards.filter((c) => c.status === 'waiting'), ...cards.filter((c) => c.status === 'confirmed')];
 }

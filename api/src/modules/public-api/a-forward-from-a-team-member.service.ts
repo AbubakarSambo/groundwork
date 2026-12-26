@@ -77,8 +77,13 @@ export { theNewWordsOnly, theMailTheyRepliedTo };
 /** Said when a note to whoever should have it could not go: the mail is kept, and nobody is said to have it (D-03-02). */
 const NOT_PASSED_ON_YET = 'Thank you for writing. I have kept your message, and I could not send it on to anyone yet.';
 
-/** How long an emailed answer may take before they are told it is coming (D-01-R7-03): email is read in minutes, not seconds. */
-export const AN_EMAIL_ANSWER_IS_LATE_AFTER_MS = 60_000;
+/**
+ * How long an emailed answer may take before they are told it is coming (D-01-R7-03): email is read in minutes, not seconds. At a minute
+ * it went before almost every answer in recording 18 (F5): a reply to an email with a file waits for the file to be read, six model calls
+ * in a row, and came in 63 to 170 seconds, so people got a holding note and then the answer a minute or two later. Five minutes still
+ * covers the slow ones it was made for (Neema's eleven minutes, Peter's seven to nine).
+ */
+export const AN_EMAIL_ANSWER_IS_LATE_AFTER_MS = 5 * 60_000;
 
 @Injectable()
 export class AForwardFromATeamMemberService {

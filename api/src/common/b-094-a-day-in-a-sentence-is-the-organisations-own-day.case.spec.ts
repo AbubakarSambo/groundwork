@@ -41,6 +41,32 @@ describe('the organisation\'s own zone', () => {
     forgetTheOrganisationsZone('o3');
     expect(await theOrganisationsZone(prismaWith(null, []) as any, 'o3')).toBe('Africa/Lagos');
   });
+  it('is otherwise where its admin is, which is then kept as its own (Hafsah, 3 December 2026)', async () => {
+    forgetTheOrganisationsZone('o5');
+    const prisma: any = prismaWith(null, []);
+    prisma.organization.updateMany = jest.fn(async () => ({ count: 1 }));
+    const asked = async (role: string, zone: unknown) => {
+      let seen = '';
+      const ctx: any = { switchToHttp: () => ({ getRequest: () => ({ user: { organizationId: 'o5', role }, headers: { 'x-time-zone': zone } }) }) };
+      await lastValueFrom(new TheOrganisationsOwnDay(prisma).intercept(ctx, { handle: () => { seen = theDayZone(); return of('ok'); } } as any));
+      return seen;
+    };
+    /* Nobody but an admin sets it, and never from what is no zone, or from UTC, which a browser says when it does not know. */
+    for (const [role, zone] of [['MEMBER', 'Africa/Nairobi'], ['ADMIN', 'UTC'], ['ADMIN', 'Nairobi'], ['ADMIN', undefined]] as const) expect(await asked(role, zone)).toBe('Africa/Lagos');
+    expect(prisma.organization.updateMany).not.toHaveBeenCalled();
+    expect(await asked('ADMIN', 'Africa/Nairobi')).toBe('Africa/Nairobi');
+    expect(prisma.organization.updateMany).toHaveBeenCalledWith({ where: { id: 'o5', timeZone: null }, data: { timeZone: 'Africa/Nairobi' } });
+    expect(await asked('ADMIN', 'Europe/London')).toBe('Africa/Nairobi');
+    expect(prisma.organization.updateMany).toHaveBeenCalledTimes(1);
+  });
+  it('never takes the admin\'s over a named one, or over where its people\'s numbers are', async () => {
+    for (const [id, prisma, is] of [['o6', prismaWith('Africa/Kampala', []), 'Africa/Kampala'], ['o7', prismaWith(null, ['254700000001']), 'Africa/Nairobi']] as [string, any, string][]) {
+      forgetTheOrganisationsZone(id);
+      prisma.organization.updateMany = jest.fn();
+      expect(await theOrganisationsZone(prisma, id, Date.now(), 'Europe/London')).toBe(is);
+      expect(prisma.organization.updateMany).not.toHaveBeenCalled();
+    }
+  });
   it('is in force for a signed-in request, and not for one with no organisation', async () => {
     forgetTheOrganisationsZone('o4');
     const interceptor = new TheOrganisationsOwnDay(prismaWith('Africa/Nairobi', []) as any);

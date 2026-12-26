@@ -14,7 +14,8 @@
  * AND WHETHER EACH ONE COUNTS, AND WHOSE WORDS SETTLED IT (fix round 30, DF). Before round 29's rule, a check-in settled a promise on words its
  * own reading held as a claim the record says otherwise about: George's payment (D-17-R29-02) is done on "they paid the supplier yesterday",
  * which the same check-in told him stays unconfirmed. Each promise settled in a check-in is read again against that check-in's one reading
- * (whatHappenedToTheirOpenPromises), and one it no longer reads as done is open again. A promise settled before whose words settled it was
+ * (theWordsStandIn, the rule whatHappenedToTheirOpenPromises settles by): one settled done on words it holds as a claim the record says
+ * otherwise about is open again. A promise settled before whose words settled it was
  * kept (Ruth's called-off promise, D-12-R23-04) is given the person who said them: the person of the check-in it was settled in, or whoever
  * said its words in a check-in or in Ask.
  *
@@ -41,7 +42,7 @@ async function main() {
   const { AnthropicService } = await import('../src/modules/conversation/anthropic.service');
   const { theDayTheWordsGive, aDayReadFromWords } = await import('../src/modules/conversation/what-happened-to-what-they-said');
   const { theDayASettledPromiseEnded, aPromiseSettledOnWordsThatDoNotStand, whoseWordsSettledAPromise } = await import('../src/modules/assistant/a-commitment-has-one-writer');
-  const { theAssessmentIn, whatHappenedToTheirOpenPromises } = await import('../src/modules/conversation/the-assessment');
+  const { theAssessmentIn, theWordsStandIn } = await import('../src/modules/conversation/the-assessment');
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   try {
@@ -57,8 +58,10 @@ async function main() {
     const theyCount: any[] = [];
     for (const p of settled) {
       const checkIn = p.settledInCheckInId ? await prisma.checkIn.findUnique({ where: { id: p.settledInCheckInId }, select: { participantId: true, sessionReport: true } }).catch(() => null) : null;
-      const read = checkIn ? whatHappenedToTheirOpenPromises(theAssessmentIn(checkIn.sessionReport) as any).find((h) => h.commitmentId === p.id) : null;
-      if (p.status === 'DONE' && read && read.happened !== 'DONE') {
+      /* By its own settling words against that check-in's reading, the rule the check-in now settles by (theWordsStandIn): a reading written
+         again after it was settled no longer lists it among the open promises, so its list says nothing of it (9d8e5400). */
+      const reading = checkIn ? theAssessmentIn(checkIn.sessionReport) as any : null;
+      if (p.status === 'DONE' && reading && String(p.settledWords ?? '').trim() && !theWordsStandIn(reading, p.settledWords)) {
         console.log(`- ${p.id}: done on words its check-in held as a claim the record says otherwise about, so it is open again. ${may.writes ? '' : 'Not written (add --write).'}`);
         if (may.writes) reopened += await aPromiseSettledOnWordsThatDoNotStand(prisma, p);
         continue;

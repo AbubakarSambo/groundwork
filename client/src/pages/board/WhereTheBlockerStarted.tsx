@@ -9,7 +9,7 @@ import { Page, Panel, Button, CheckInHeader } from '@/components/gw/ui'
 import { theScheduleInWords } from './pictured/ThePicturedSalesBoard'
 import { phaseSpineSentence } from '@/lib/phase-spine-sentence'
 import { plannedSessionsFor } from '@/lib/sessionCount'
-import { checkInHeaderTabs } from '@/pages/grounds/ground-tabs'
+import { checkInHeaderTabs, theButtonToTheirCheckIn } from '@/pages/grounds/ground-tabs'
 import { TheOtherBoardsYouAreIn } from '@/components/gw/TheOtherBoardsYouAreIn'
 import './pictured/pictured-board.css'
 
@@ -42,8 +42,7 @@ export function WhereTheBlockerStarted() {
   const { data: board } = useQuery({ queryKey: ['board', id], queryFn: () => boardApi.get(id!), enabled: !!id })
   const g: Any = ground
   const b: Any = board
-  const runsIt = !!user?.id && g?.initiatorId === user.id
-  const isAParty = !!(g?.participants ?? []).some((p: Any) => p.userId === user?.id)
+  const theirButton = theButtonToTheirCheckIn(g, user?.id)
   const title = g?.label ?? b?.title ?? 'This check-in'
   /* The one list of which tabs this person has (ground-tabs.ts), the same on every page of the check-in (recording 18, F4). */
   const tabs = checkInHeaderTabs(id!, g, user?.id)
@@ -58,7 +57,7 @@ export function WhereTheBlockerStarted() {
         crumbs={[{ label: 'Check-ins', to: '/grounds' }, { label: title }]}
         title={title}
         subtitle={schedule || undefined}
-        action={(runsIt || isAParty) ? <Button kind="primary" to={`/grounds/${id}`}>{runsIt ? 'Your check-in' : 'Start my check-in'}</Button> : undefined}
+        action={theirButton ? <Button kind="primary" to={`/grounds/${id}`}>{theirButton}</Button> : undefined}
         active="board"
         tabs={tabs}
         trailing={<TheOtherBoardsYouAreIn groundId={id!} label="Views" plain />}

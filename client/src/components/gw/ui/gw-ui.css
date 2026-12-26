@@ -2461,6 +2461,12 @@ textarea.gwui-input { padding: 12px 16px; min-height: 96px; resize: vertical; }
    above it scrolls, so on a phone the button is never pushed below the chat (Halden quarter test, R92). */
 .gwui-ec-panel-line { flex: 0 1 auto; min-height: 0; margin: 8px 16px 0; max-height: 60vh; overflow-y: auto; }
 .gwui-ec-panel-line .gwui-ready { position: sticky; bottom: 0; background: var(--gw-white, white); padding-top: var(--ds-space-8); }
+/* Beside the chat, what is set so far scrolls on its own and the way to send sits under it, outside the scroll, so its second choice is never
+   cut off (recording 18, F5.F1.3) and it never covers the questions above it (recording 19, F1.3: only the first question showed, clipped). */
+@media (min-width: 1000px) { .gw-fills-in.gwui-ec-fills-in { display: flex; flex-direction: column; overflow: hidden; } }
+.gwui-ec-fills-in > aside, .gwui-ec-fills-in > aside > :is(.ds-card, .panel), .gwui-ec-fills-in > aside > :is(.ds-card, .panel) > [class^="gwui-stack-"] { display: flex; flex-direction: column; min-height: 0; }
+.gwui-ec-fills-in > aside > :is(.ds-card, .panel) > [class^="gwui-stack-"] > .gwui-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.gwui-ec-fills-in .gwui-ready { flex-shrink: 0; }
 .gwui-ec-panel-line > summary {
   cursor: pointer; list-style: none; padding: 8px 12px; border: 1px solid var(--gw-border); border-radius: 8px;
   background: var(--gw-surface, var(--gw-white)); color: var(--gw-text); font-size: var(--ds-text-secondary); font-weight: 600; min-height: 44px; box-sizing: border-box;

@@ -248,8 +248,12 @@ export async function theCollectionsBoardFor(prisma: any, groundId: string, read
      */
     if (!rows.length && !differences.length && await theCheckInTracksAFigure(prisma, groundId)) return null;
     const filler = rows.some((r) => thePatternsKeptOn(r.fields, 'as kept').length) ? await theFillerFor(prisma, groundId, now) : null; /* each pattern's facts, as this reader's cut holds them */
-    /* Nothing on it yet while what was said at set-up is still being read in: the board says that, not that there are none (F4.F1.3). */
-    const stillReadingTheSetUp = !rows.length && reader.runsIt && await theSetUpIsStillBeingRead(prisma, groundId, ground.initiatorId ?? null);
+    /* Nothing on it yet while the things given at set-up are still being read in: the board says that, not that there are none (F4.F1.3).
+       Only where set-up gave things to list, which its key facts are on the record: Federal requests was set up with questions only, and the
+       board said its items were being put on (recording 19, F1.2). */
+    const stillReadingTheSetUp = !rows.length && reader.runsIt
+      && !!(await Promise.resolve(prisma.groundContextItem?.count?.({ where: { groundId, kind: 'KEY_FACT', source: 'LEAD' } })).catch(() => 0))
+      && await theSetUpIsStillBeingRead(prisma, groundId, ground.initiatorId ?? null);
     return buildTheOfficeItemsBoard({ rows, differences, risks, people, now, zone, reader, stillReadingTheSetUp, said: (s) => filler?.(reader, s) ?? (typeof s === 'string' ? s : '') });
   }
   const it = { type: board.type, billWord: board.billWord };

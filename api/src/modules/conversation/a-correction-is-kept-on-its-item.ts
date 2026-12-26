@@ -149,8 +149,9 @@ export function correctionsMade(assessments: (TheAssessment | null)[]): ACorrect
  *
  * News is how the work stands, so it is about nobody: the team reads it as it reads any fact about the work (Hafsah, 22 December, item 4).
  * Patrick's "The district has moved the water committee meeting to Friday 29 January." was kept as about Moses because it was news on Moses's
- * line, and so only Patrick and Moses could read it (retest 24, D-03-R24-02). Whether a line is a remark about a person is the assessment's
- * reading of the words (aboutWhom), never whose line the news is on.
+ * line, and so only Patrick and Moses could read it (retest 24, D-03-R24-02). A remark about a person is never news: the check reads it by the
+ * assessment's meaning (A_REMARK_ABOUT_A_PERSON) and leaves it out, so Patrick's private "Moses is sloppy with his paperwork" is on no line
+ * and no item's detail (retest 31, D-03-R31-01).
  */
 export async function aLineOfNewsWritten(
   prisma: any,

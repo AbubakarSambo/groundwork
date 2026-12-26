@@ -107,8 +107,8 @@ export function anOrdinal(n: number): string {
 export interface WhatAddingIsAsked {
   /** Whether anything is charged at all: the free trial's switch is on and the organisation pays for a plan. */
   charged: boolean;
-  /** Why nothing is charged, when it is not: the switch is off (a free trial), or the organisation is not on a paid plan. */
-  whyFree?: 'free trial' | 'not paying';
+  /** The day the free time ends, while it is still ahead (theFreeEnd, or the day everyone is free until), or null. */
+  freeUntil?: Date | null;
   /** Seats taken now, and how many the plan includes (null: no limit). */
   taken: number;
   included: number | null;
@@ -145,7 +145,10 @@ export function whatApprovingSays(a: Omit<WhatAddingIsAsked, 'name'> & { names: 
 
 export function whatAddingSomebodySays(a: WhatAddingIsAsked): { line: string; needsAYes: boolean } {
   if (!a.charged) {
-    return { line: a.whyFree === 'not paying' ? 'Nothing is charged, because your organisation is not on a paid plan.' : 'Nothing is charged during your free trial.', needsAYes: false };
+    /* One plain statement, true for the free time: "Nothing is charged, because your organisation is not on a paid plan" beside "Your
+       plan has 10 places" read as two plans at once (recording 19, F1). */
+    const until = a.freeUntil ? a.freeUntil.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null;
+    return { line: until ? `Adding people costs nothing until ${until}.` : 'Adding people costs nothing now.', needsAYes: false };
   }
   const who = a.name?.trim() || null;
   if (a.included === null) return { line: 'This does not change your bill.', needsAYes: false };

@@ -103,7 +103,9 @@ describe('the People list reads the check-in\'s membership rule', () => {
       row('p-ngozi', { userId: 'ngozi', email: 'ngozi@halden.test', invitedAt: at, ground: ASSEMBLY }),
     ]);
     const r: any = await service.findAll('halden', { page: 1, limit: 20 } as any, 'patience');
-    expect(r.data.find((m: any) => m.id === 'fatima').whatsappCheckInSays).toBe('Runs these check-ins and answers none, so WhatsApp asks nothing.');
+    /* Changed in recording 19 (F1): the check-ins she runs are named, not "these check-ins". */
+    console.log(`PATIENCE READS ON FATIMA'S ROW\n${r.data.find((m: any) => m.id === 'fatima').whatsappCheckInSays}`);
+    expect(r.data.find((m: any) => m.id === 'fatima').whatsappCheckInSays).toMatch(/^Runs (Federal requests and National Assembly|National Assembly and Federal requests) but takes part in neither, so WhatsApp asks nothing\.$/);
     expect(r.data.find((m: any) => m.id === 'ngozi').whatsappCheckInSays).not.toMatch(/asks them nothing/);
   });
 

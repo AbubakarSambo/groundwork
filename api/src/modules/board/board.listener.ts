@@ -189,7 +189,7 @@ export class BoardListener {
      * electrician replace the socket on Tuesday" and her 2 hours left "Nothing on the record shows the plug point has been repaired"
      * beside "Reefer downtime reached 5 hours". A check-in's lines are a change to the record, whatever they put on the items.
      */
-    await theRecordChanged(e.groundId);
+    await theRecordChanged(e.groundId, null, { derived: true });
   }
 
   /** What this check-in's person said against each target, and what they said they had done, while that read is said to be under way. */
@@ -229,7 +229,7 @@ export class BoardListener {
       await this.fileWhatTheOwnerSaid(e.groundId, c.id, null);
     }
     if ((done ?? []).length) await this.countTheAimsFromTheDeals(e.groundId, null);
-    if ((done ?? []).length) await theRecordChanged(e.groundId);
+    if ((done ?? []).length) await theRecordChanged(e.groundId, null, { derived: true });
   }
 
   private async readTheRecordsFrom(e: { groundId: string; checkInId: string; sessionNumber?: number | null }) {
@@ -1115,7 +1115,7 @@ export class BoardListener {
         this.logger.log(`Read ${worth.length} number(s) off the record for ground ${e.groundId} round ${e.sessionNumber}; ${landed} landed as the lead's own count.`);
       }
       /* The report and Today were written from the counts before these landed: the record changed (D-02-R4-01). */
-      if (landed) void theRecordChanged(e.groundId);
+      if (landed) void theRecordChanged(e.groundId, null, { derived: true });
     } catch (err: any) {
       this.logger.warn(`Reading the numbers off the record for ${e.groundId} failed: ${err?.message}`);
     }

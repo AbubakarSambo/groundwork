@@ -30,6 +30,11 @@ Everything is in one pull request, called **Groundwork: full handoff**. It repla
 - **Every screen** in the designer's final version, on phone and computer, and the whole website. The list is in part 2.
 - **All the server work behind them.** The stock list. Key facts at the last set-up step. Places left on the plan, and choosing check-ins, when inviting. Job titles in a check-in's people list. The time a check-in asks. Confirming a check-in somebody else set up for you. Sharing kept as a job, so you can leave the page. Late answers and reports arriving in Ask. Making a new organisation in the back office. The organisation's time zone. Who must agree to the Direction. The two sides of an agreement. Questions waiting for the lead.
 - **The fixes.** Share shares the report it was pressed on. WhatsApp privacy. Phone numbers on People. Names. The website's feedback box is kept. The engine fixes from the 20-day run, except the four in part 8.
+- **Added on the evening of 26 December, in a second commit.** Hafsah asked for these after the pull request was opened.
+  - The 20-day run's newest 26 changes. A lead who only runs a check-in reads that they run it and answer nothing. A question for everyone names the people it asks. Emails held for one person go as one email. An off Suite says why it is off. A report being written starts again only when a person changed something. The rest are small fixes to set-up and inviting.
+  - Three fixes from early December that had never been sent. An organisation with no time zone takes its admin's (see part 5). The last step of set-up has one "Not now" for everybody, and the Escape key closes it too. "Every Tuesday" is read in the organisation's own time zone.
+  - One privacy fix from the same night. When a lead told Ask something private about a person, it could be stored as news that everybody in the check-in can read, that person included. It is no longer stored that way, and each reader is now sent only the details they may read. **Lines stored before this fix stay as they are.** Before go-live, please look on staging through the lines that were told to Ask outside a check-in and are marked as about nobody, and see whether any is a remark about a person.
+  - **One of the 26 changes was taken back.** It gave every board only one row of tabs. Hafsah decided on 26 December that the designer's version wins, so every board has the designer's second row again: Needs you, Work, People, Stuck and More. On a sales board, Work reads "Deals". A board with fewer than four parts has no second row, as in the designer's version. When the 20-day run's branch (`wip/one-source`) is merged later, please leave out its change `f6e015146`, or the second row will go again.
 - **Your work.** It is built on staging at `a60be519b`, with everything you merged up to 25 December kept.
 - **New prices, for everyone.** Hafsah confirms there are no paying customers yet.
 
@@ -235,6 +240,7 @@ These differences from the designer's version are on purpose:
 - The people lists also show phone numbers and how many check-ins each person has done.
 - Somebody who leads check-ins reads "Runs 2 check-ins" on their card, not "Can open check-ins".
 - Chat no longer says "Chat" above its own name.
+- On the last step of set-up, somebody signed in can press "Not now".
 - The message while a report is being shared is worded a little differently.
 - In the "help your team understand" check-in, set-up no longer says the lead sees the answers, because there it is not true.
 - The home page's example morning uses the hours the product really uses, 8:00 and 9:00.
@@ -304,7 +310,8 @@ The platform's WhatsApp switch in the back office must be on for WhatsApp to wor
 6. Open the pricing page and check the six prices above. A price somebody changed by hand is left alone.
 7. The new prompts are stored by themselves when the server starts. A prompt somebody activated by hand is never replaced, so look for those in Admin, under Prompts.
 8. Run the scripts below, so that check-ins which already exist match the new code. Run each one first without the last word: it only shows what it would do. None of them sends an email or a WhatsApp message.
-9. Do the same for production when Hafsah says so.
+9. **Know this about time zones.** When an organisation has no time zone, and none of its people has a phone number that gives one, it now takes the zone of its admin's browser the next time an admin opens the app. Until now it used Lagos. Its check-ins then open by the new zone. An organisation that has a zone, or phone numbers, does not change. An admin can change it in Settings.
+10. Do the same for production when Hafsah says so.
 
 Run them from the `api` folder, in this order, as `DATABASE_URL=… npx ts-node -P tsconfig.json --transpile-only scripts/<name>`:
 
@@ -351,9 +358,9 @@ The other database changes can stay. This way back has not been rehearsed, so ta
 
 | Check | Result |
 | --- | --- |
-| Server, every test, on this exact branch | 27,701 passed, 15 skipped, 1 failed. The one that failed is below. One more test file could not find a small tool it needs. The tool is now included and the file passes. |
-| App, every test, on this exact branch | 6,066 passed, 6 skipped, none failed. |
-| Type checks and builds | The server, the app and the website all pass. |
+| Server, every test, on this exact branch | 27,718 passed, 19 skipped, 4 failed in the full run. Three of the four now pass, run again on their own: two had run out of time on a busy computer, and one read the real clock and failed at night, so its clock is now fixed. The one still failing is below. |
+| App, every test, on this exact branch | 6,078 passed, 6 skipped, none failed. |
+| Type checks and builds | The server and the app pass, on this exact branch. The website passed before the evening's additions, which did not touch it. |
 | Known-failing lists | The same as on staging. Nothing was added. |
 
 **One check still fails, and it needs a change to the code.** It is one test in `api/src/modules/assistant/ask-reads-every-file-however-it-came.spec.ts`. It expects a database question to ask only for files that are open to everybody in the check-in. The code now reads every file's words to match each file to its item, and afterwards takes out what a reader may not see. We found no place where somebody reads a private file. But it is a privacy check, so we did not change it. **Hafsah has decided: do not loosen the check. Please change the code so that it passes, before this goes live.** `Tests (PR)` will be red until then.

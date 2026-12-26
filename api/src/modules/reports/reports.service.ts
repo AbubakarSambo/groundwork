@@ -9098,10 +9098,15 @@ A previous attempt had to be discarded in part. Rewrite it so that no field name
    * and its own finish writes the report (the reports listener, on the assessment being ready), so it is written once, not twice (month
    * run 11, 12 December 2026).
    */
-  async writeTheStoryAgain(groundId: string): Promise<void> {
+  async writeTheStoryAgain(groundId: string, o: { peopleChangedIt?: boolean } = {}): Promise<void> {
     if ((await theAnswersStillBeingRead(this.prisma, groundId).catch(() => [])).length) return;
-    /* Counted before this write waits, so the write under way for an older record stops at its next step (synthesizeNow). */
-    this.theRecordsChanges.set(groundId, (this.theRecordsChanges.get(groundId) ?? 0) + 1);
+    /*
+     * ONLY A CHANGE PEOPLE MADE STOPS THE WRITE UNDER WAY (recording 19): a line, a correction, a file or a message. Counted before this
+     * write waits, so the write for the older record stops at its next step (synthesizeNow). A rewrite before a share, or after Groundwork's
+     * own reading moved the record, waits its turn and stops nothing: counted for each, the share check and the followers stopped every
+     * write of f796676d fourteen times in eighty minutes, and no report was stored.
+     */
+    if (o.peopleChangedIt) this.theRecordsChanges.set(groundId, (this.theRecordsChanges.get(groundId) ?? 0) + 1);
     await this.synthesize(groundId, undefined, { stopsWhenTheRecordMovesOn: true }).catch((err) => {
       if (!(err instanceof TheRecordMovedOn)) throw err;
       this.logger.log(`The report for ${groundId} stopped part-way: the record changed again, so it is written from the record as it is now.`);
@@ -9126,7 +9131,7 @@ A previous attempt had to be discarded in part. Rewrite it so that no field name
   async catchUpReportsLeftBehind(): Promise<void> {
     /* Once for its time across every copy of the API (decision 74, item 7). */
     await onceAcrossCopies(this.prisma, 'catch-up-reports-left-behind', theHour(), async () => {
-      for (const groundId of await theCheckInsTheHourFollows(this.prisma).catch(() => [] as string[])) await theRecordChanged(groundId);
+      for (const groundId of await theCheckInsTheHourFollows(this.prisma).catch(() => [] as string[])) await theRecordChanged(groundId, null, { derived: true });
     });
   }
 

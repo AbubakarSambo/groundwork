@@ -1063,7 +1063,7 @@ export function theRiskWriterReadsWith(engine: TheRiskWritersDoors['anthropic'])
 export async function afterTheHistoryChanged(prisma: any, organizationId: string): Promise<void> {
   if (!theEngine || !organizationId) return;
   const grounds: any[] = ((await Promise.resolve(prisma?.ground?.findMany?.({ where: { organizationId, closedAt: null, workItems: { some: {} } }, select: { id: true } })).catch(() => [])) ?? []) as any[];
-  for (const g of grounds) void theRecordChanged(g.id, null, { everything: true });
+  for (const g of grounds) void theRecordChanged(g.id, null, { everything: true, derived: true });
 }
 
 /** Once each morning, before the morning summary: every check-in that is running and keeps items. Returns how many check-ins were read. */

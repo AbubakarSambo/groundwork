@@ -88,3 +88,23 @@ describe('the promises settled before the rule, put right once', () => {
     expect(ruths.settledByParticipantId).toBe('p-ruth');
   });
 });
+
+/*
+ * THE RE-READ GOES BY THE SETTLING WORDS, NOT THE LIST OF OPEN PROMISES (fix round 30, DF, the 20-day bed's dry run). George's check-in was read
+ * again after 9d8e5400 was settled, so its reading lists only the promises still open, and says nothing of 9d8e5400. The re-read kept it done.
+ * Its settling words are checked against the reading's claims, by the same rule the check-in settles by. These are the stored claims.
+ */
+describe("George's settled payment, against his check-in's reading as stored", () => {
+  const { theWordsStandIn } = jest.requireActual('./the-assessment');
+  const reading: any = { claims: [
+    { words: 'On the Mto Mawe pump, the invoice got to finance on Tuesday', theRecord: null },
+    { words: 'they paid the supplier yesterday.', theRecord: 'says otherwise' },
+    { words: 'The finance clerk Wairimu told me at lunch.', theRecord: null },
+  ] };
+  it('his settling words do not stand, so the promise is opened again', () => {
+    expect(theWordsStandIn(reading, 'they paid the supplier yesterday. So you can put the payment down as done.')).toBe(false);
+  });
+  it('words the reading holds nothing against still stand', () => {
+    expect(theWordsStandIn(reading, 'On the Mto Mawe pump, the invoice got to finance on Tuesday')).toBe(true);
+  });
+});

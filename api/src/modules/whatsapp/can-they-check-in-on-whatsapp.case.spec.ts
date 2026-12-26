@@ -28,8 +28,10 @@ describe('can they check in on WhatsApp', () => {
   });
   /* Recording 17, F1.6: Fatima's row said "Runs 2 check-ins" and "Can check in on WhatsApp in Federal requests and National Assembly". */
   it('somebody who runs every check-in they are on and takes part in none is asked nothing on WhatsApp, with a number or without', () => {
-    expect(canTheyCheckInOnWhatsApp({ ...ON, where: 'waiting', checkInsOnWhatsApp: [], onlyRuns: true })).toBe('Runs these check-ins and answers none, so WhatsApp asks nothing.');
-    expect(theirPhoneLine({ ...ON, where: 'waiting', checkInsOnWhatsApp: [], onlyRuns: true })).toBe('+254700100008, waiting for their first message on WhatsApp. Runs these check-ins and answers none, so WhatsApp asks nothing.');
+    /* Changed in recording 19 (F1): the check-ins she runs are named; Fatima's row said "Runs these check-ins" without saying which. */
+    expect(canTheyCheckInOnWhatsApp({ ...ON, where: 'waiting', checkInsOnWhatsApp: [], onlyRuns: ['Federal requests', 'National Assembly'] })).toBe('Runs Federal requests and National Assembly but takes part in neither, so WhatsApp asks nothing.');
+    expect(theirPhoneLine({ ...ON, where: 'waiting', checkInsOnWhatsApp: [], onlyRuns: ['Federal requests', 'National Assembly'] })).toBe('+254700100008, waiting for their first message on WhatsApp. Runs Federal requests and National Assembly but takes part in neither, so WhatsApp asks nothing.');
+    expect(canTheyCheckInOnWhatsApp({ ...ON, where: 'waiting', checkInsOnWhatsApp: [], onlyRuns: ['Federal requests'] })).toBe('Runs Federal requests but does not take part in it, so WhatsApp asks nothing.');
     /* And Patience, on no check-in, read "none of their check-ins asks on WhatsApp", as if she had some. */
     expect(canTheyCheckInOnWhatsApp({ ...ON, checkInsOnWhatsApp: [], onNone: true })).toBe('On no check-in yet, so WhatsApp asks nothing.');
   });

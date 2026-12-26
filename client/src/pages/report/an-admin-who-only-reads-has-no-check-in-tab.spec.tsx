@@ -13,7 +13,7 @@ function header(canRunThisCheckIn: boolean, isAParty: boolean) {
     <MemoryRouter>
       {/* Changed for recording 18, F1.2 and F1.4: the tabs are read from the check-in and who is reading, by the one owner every check-in
           page reads, so the header is handed those, not two flags of its own. */}
-      <TheReportHeader id="g1" title="Sales team, Q3" cadence={null} plannedSessions={null} canRunThisCheckIn={canRunThisCheckIn} ground={{ initiatorId: canRunThisCheckIn ? 'u-me' : 'u-lead', participants: [canRunThisCheckIn ? { userId: 'u-me' } : null, isAParty ? { userId: 'u-me' } : null].filter(Boolean) }} me="u-me" active="report" />
+      <TheReportHeader id="g1" title="Sales team, Q3" cadence={null} plannedSessions={null} ground={{ initiatorId: canRunThisCheckIn ? 'u-me' : 'u-lead', participants: [canRunThisCheckIn ? { userId: 'u-me' } : null, isAParty ? { userId: 'u-me' } : null].filter(Boolean) }} me="u-me" active="report" />
     </MemoryRouter>,
   )
 }

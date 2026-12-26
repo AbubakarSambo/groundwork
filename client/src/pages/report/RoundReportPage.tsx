@@ -98,7 +98,6 @@ export default function RoundReportPage() {
           plannedSessions={plannedSessions}
           ground={ground}
           me={user?.id}
-          canRunThisCheckIn={canRunThisCheckIn}
           active="report"
         />
       )}

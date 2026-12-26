@@ -238,8 +238,8 @@ export function InvitePeople() {
           <ThisAddsASeat />
         </Stack>
       </Panel>
-      <ThePlacesOnYourPlan />
-
+      {/* What sending did, straight under the form where the person pressed Send, not under the list of places (recording 19, F1.6:
+          "1 person was invited." sat below ten places, out of view). */}
       {answer && (
         <div className="gwui-invite-answer">
           <p className="gwui-panel-text"><b>{answer.summary}</b></p>
@@ -269,6 +269,7 @@ export function InvitePeople() {
           )}
         </div>
       )}
+      <ThePlacesOnYourPlan />
       </Stack>
     </Section>
   )

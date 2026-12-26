@@ -19,8 +19,9 @@ export interface WhatTheRecordSays {
   where: WhereOnWhatsApp;
   /** The names of their running check-ins that ask on WhatsApp, out of those the reader is shown, and that they take part in, not only run. */
   checkInsOnWhatsApp: string[];
-  /** They run every check-in they are on, and take part in none: the same reading as "Runs 2 check-ins" on their row (recording 17, F1.6). */
-  onlyRuns?: boolean;
+  /** The check-ins they run, where they run every check-in they are on and take part in none: the same reading as "Runs 2 check-ins" on
+      their row (recording 17, F1.6), named (recording 19, F1: Fatima's row said "Runs these check-ins" without saying which). */
+  onlyRuns?: string[];
   /** They are on no check-in the reader is shown, as "Signed in, not on a check-in" on their row says. */
   onNone?: boolean;
 }
@@ -33,7 +34,7 @@ function inAList(names: string[]): string {
 /** The WhatsApp part alone, for the person's page. */
 export function canTheyCheckInOnWhatsApp(r: WhatTheRecordSays): string {
   if (r.onNone) return 'On no check-in yet, so WhatsApp asks nothing.';
-  if (r.onlyRuns) return 'Runs these check-ins and answers none, so WhatsApp asks nothing.';
+  if (r.onlyRuns?.length) return `Runs ${inAList(r.onlyRuns)} but ${r.onlyRuns.length === 1 ? 'does not take part in it' : r.onlyRuns.length === 2 ? 'takes part in neither' : 'takes part in none of them'}, so WhatsApp asks nothing.`;
   if (!r.phone) return 'Can’t check in on WhatsApp yet, because no phone number is saved for them.';
   if (!r.checkInsOnWhatsApp.length) return 'Can’t check in on WhatsApp yet, because none of their check-ins asks on WhatsApp.';
   return `${r.where === 'connected' ? 'Checks' : 'Can check'} in on WhatsApp in ${inAList(r.checkInsOnWhatsApp)}.`;

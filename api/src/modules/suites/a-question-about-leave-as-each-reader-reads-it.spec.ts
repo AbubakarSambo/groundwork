@@ -384,6 +384,10 @@ describe('Aisha answers in Ask Groundwork', () => {
 });
 
 describe('Wairimu declines in Ask Groundwork, or by a WhatsApp reply, with a reason', () => {
+  // Said in the working day. After hours Samuel is told at 7:00am instead, so the words would depend on when the tests ran.
+  beforeEach(() => { jest.useFakeTimers({ now: TODAY, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }); });
+  afterEach(() => { jest.useRealTimers(); });
+
   it('the reason is said back before anything happens, and passed to the leave suite on her yes', async () => {
     const a = anAssistant({ parked: null, me: 'u-wairimu' });
     expect(await a.said('decline Samuel\'s leave because Sales is two short that week')).toBe(
@@ -392,6 +396,13 @@ describe('Wairimu declines in Ask Groundwork, or by a WhatsApp reply, with a rea
     expect(a.decide).not.toHaveBeenCalled();
     expect(await a.said('yes')).toBe('Samuel\'s leave on Monday 19 October is declined now. I have let Samuel know. They can read your reason in Groundwork.');
     expect(a.decide).toHaveBeenCalledWith({ userId: 'u-wairimu', organizationId: ORG }, 'r-samuel', 'declined', 'Sales is two short that week');
+  });
+
+  it('at night, it says Samuel is told in the morning', async () => {
+    jest.setSystemTime(new Date('2026-10-05T20:00:00Z'));
+    const a = anAssistant({ parked: null, me: 'u-wairimu' });
+    await a.said('decline Samuel\'s leave because Sales is two short that week');
+    expect(await a.said('yes')).toBe('Samuel\'s leave on Monday 19 October is declined now. I will let Samuel know at 7:00am in the morning.');
   });
 
   it('a decline with no reason reads as before', async () => {

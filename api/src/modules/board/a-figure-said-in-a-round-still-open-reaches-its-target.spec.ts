@@ -51,13 +51,14 @@ describe('D-360W: a figure the lead said in a round still open reaches its targe
 
   /* D-02-R4-01 (retest 4): the report and Today's "What needs you" were written before the figures landed, and said "no newer weekly figure
      was reported in check-ins 4, 5, or 6". A figure that lands says so, and the report is written again from it (reports.listener.ts).
-     Changed 24 December (one-source plan, step 3): it says so as the one "the record changed" event, not a "figures landed" event of its own. */
+     Changed 24 December (one-source plan, step 3): it says so as the one "the record changed" event, not a "figures landed" event of its own.
+     Changed 26 December: it says the change is Groundwork's own reading (derived), so it never stops a report write under way (374fea218). */
   it('says the record changed once the figures land, so the report is written again from them', async () => {
     const emitAsync = jest.fn(async () => []);
     theRecordChangedIsToldBy({ emitAsync });
     const b = theBed(false, false);
     await b.listener.onCheckInCompleted({ groundId: 'g-kitengela', checkInId: '3f623f49', sessionNumber: 7 } as any);
-    expect(emitAsync).toHaveBeenCalledWith('record.changed', { groundId: 'g-kitengela', heard: null });
+    expect(emitAsync).toHaveBeenCalledWith('record.changed', { groundId: 'g-kitengela', heard: null, derived: true });
   });
 
   /*

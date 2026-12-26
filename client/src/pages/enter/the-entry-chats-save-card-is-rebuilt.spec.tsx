@@ -331,6 +331,29 @@ describe('which day it lands on, end to end (nothing-removed-screens.md item 2)'
   })
 })
 
+describe('the way out of the last step, signed in (Hafsah, 1 December 2026: "there is no cancel button")', () => {
+  const open = () => document.querySelector('.gwui-ec-savecard-overlay-shown') !== null
+  it('"Not now" and Escape each close it and keep everything, and the bar opens it again; not while it saves', async () => {
+    authedUser = { id: 'u1', email: 'amina@suites.test' }
+    const { entryApi } = await import('@/api/entry')
+    seedClosedSession({ cadence: 'WEEKLY', cadenceChosen: true })
+    renderPage()
+    fireEvent.click(await screen.findByText(/Invite and finish/))
+    expect(screen.getAllByRole('button', { name: 'Not now' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(open()).toBe(false)
+    fireEvent.click(await screen.findByText(/Invite and finish/))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(open()).toBe(false)
+    fireEvent.click(await screen.findByText(/Invite and finish/))
+    vi.mocked(entryApi.commit).mockImplementationOnce(() => new Promise(() => {}))
+    fireEvent.click(screen.getByRole('button', { name: 'Save this' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull())
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(open()).toBe(true)
+  })
+})
+
 describe('changing how many sessions a check-in runs (fault 2, live walk, 6 October 2026)', () => {
   /* The header's count of check-ins, its "How many check-ins" box and the typed number that beat an end date are gone (Hafsah,
      3 November evening: the setup screen keeps the check-in's layout). The save card's own how often and end date say how many there

@@ -103,6 +103,11 @@ export interface RecordChangedEvent {
   heard?: { participantId: string | null; words: string; on: Date } | null;
   /** Every risk is read again, whatever moved: what they rest on outside the record changed (the organisation's history). */
   everything?: boolean;
+  /**
+   * Groundwork's own reading moved the record (items, waits, counts, risks, the hour), not anything a person said, did or sent. A report
+   * being written is never stopped by this: only a change people made stops it (recording 19, the reports starved by their own followers).
+   */
+  derived?: boolean;
 }
 
 export interface AdminMadeEvent {

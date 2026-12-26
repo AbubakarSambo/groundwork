@@ -932,7 +932,7 @@ export class UsersService {
         phone: u.phoneNumber ?? null,
         where: onWhatsApp.get(u.id) ?? 'no-number',
         checkInsOnWhatsApp: theirs.filter((c) => !c.runsIt && asksOnWhatsApp.has(c.id) && c.label).map((c) => c.label!),
-        onlyRuns: theirs.length > 0 && theirs.every((c) => c.runsIt),
+        onlyRuns: theirs.length > 0 && theirs.every((c) => c.runsIt) ? theirs.map((c) => c.label).filter((l): l is string => !!l) : [],
         onNone: theirs.length === 0,
       };
     };

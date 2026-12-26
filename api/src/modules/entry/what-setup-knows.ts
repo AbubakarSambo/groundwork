@@ -1,3 +1,4 @@
+import { howOftenItRuns } from '../grounds/the-check-ins-own-schedule';
 import { hasABoardOfItsOwn } from './which-situation-this-is';
 import { THE_SCENARIO_TABLE } from '../conversation/the-scenario-table';
 import { KEY_FACTS_SHOWN } from '../grounds/references-and-resources';
@@ -295,19 +296,24 @@ export function knownDontAsk(soFar?: WhatSetupKnows | null): string {
     'WHAT SETUP KNOWS, FROM WHAT THEY HAVE SAID. This is known: do not ask for any of it again, in any words.',
     'Build the next question on it, and use the specific thing they said.',
     '',
-    ...settled.map((f) => `- ${f.said}: ${asWords(known[f.key])}`),
+    /* How often, in the schedule's one wording (howOftenItRuns), which the panel says too: the chat said "daily" beside the panel's
+       "Every weekday, Monday to Friday" (recording 19, F1). */
+    ...settled.map((f) => (f.key === 'cadence'
+      ? `- ${f.said}: ${howOftenItRuns({ cadence: known.cadence, cadenceDays: known.cadenceDays, cadenceAnchorDay: known.anchorDay })}. Say how often in exactly these words, never as "daily" or another word for it.`
+      : `- ${f.said}: ${asWords(known[f.key])}`)),
     ...(people.length ? ['- The team, as they gave it:', ...people.map((p) => `  - ${onePerson(p, known)}`)] : []),
   ];
   if (known.noAimAndTheySaidSo) lines.push('- They have said there is no target to work to. Do not ask for one again.');
   if (known.questions?.length) {
     lines.push(
       '- The questions the check-in will ask, as you said them back:',
-      ...known.questions.map((q, i) => `  ${i + 1}. ${/^everyone$/i.test(q.who) ? 'Everyone is asked' : `${q.who} is asked`} "${q.question}"`),
+      /* Who is asked, once, then their questions (recording 19, F1: "Tunde Adeyemi is asked" three times in one paragraph). */
+      ...[...new Set(known.questions.map((q) => q.who))].flatMap((who) => [`  ${/^everyone$/i.test(who) ? 'Everyone' : who} is asked these.`, ...known.questions!.filter((q) => q.who === who).map((q) => `    "${q.question}"`)]),
     );
   }
   /* The say-back drafts the questions itself, so the ones she reads are the ones kept: the reading only keeps what was said (D-272W). */
   lines.push(
-    '- THE QUESTIONS. When you say back what you will set up, say the questions the check-in will ask its people, at most five, each one word for word in quotation marks, each on its own line as one whole sentence that names who is asked, as in Sam is asked "Which day would your team come?", never a name with a colon before the question, and ask whether to keep, change or leave out each one. Offer questions she did not give once only, never again after she has asked to finish. Nobody is asked any of them until the lead has heard it and said yes. When they change one, say the new question back word for word in quotation marks. A question the lead gave herself to be asked in exactly her words is said back exactly as she wrote it, in quotation marks, never reworded or summed up. Every word inside the quotation marks stays as she wrote it, its "me", "my" and "you" included, because her people will read it as her question: "What do you need from me this week?" stays exactly that, never "from you".',
+    '- THE QUESTIONS. When you say back what you will set up, say the questions the check-in will ask its people, at most five, each one word for word in quotation marks on its own line. Name who is asked once, in one whole sentence before the questions they are asked, as in Sam is asked these two questions., and never again before each question; where different people are asked different questions, name each of them once before their own. Never put a name with a colon before a question, and ask whether to keep, change or leave out each one. Offer questions she did not give once only, never again after she has asked to finish. Nobody is asked any of them until the lead has heard it and said yes. When they change one, say the new question back word for word in quotation marks. A question the lead gave herself to be asked in exactly her words is said back exactly as she wrote it, in quotation marks, never reworded or summed up. Every word inside the quotation marks stays as she wrote it, its "me", "my" and "you" included, because her people will read it as her question: "What do you need from me this week?" stays exactly that, never "from you".',
   );
   /* Which board it gets, said once in the say-back, and that the lead can change it (Hafsah, 17 December 2026: never the generic board). */
   if (theBoardItGets(known.kindOfWork, (known as any).scenario)) lines.push(theBoardItGets(known.kindOfWork, (known as any).scenario));

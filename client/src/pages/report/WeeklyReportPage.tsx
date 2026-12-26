@@ -138,7 +138,7 @@ export default function WeeklyReportPage() {
         <TheCheckInsOwnHeader groundId={id!} ground={ground} sessionNumber={(ground as any)?.currentSession ?? (Math.max(0, ...(((ground as any)?.checkIns ?? []) as any[]).map((c: any) => Number(c.sessionNumber) || 0)) || null)} label={(ground as any).label} />
         <h2 className="wr-nothing-h">Nothing here yet.</h2>
         <p className="wr-nothing-p">It fills in once people start checking in.</p>
-        <div><YourCheckIn groundId={id!} /></div>
+        <div><YourCheckIn groundId={id!} ground={ground} /></div>
       </Page>
     )
   }

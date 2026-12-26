@@ -465,6 +465,10 @@ describe('a document that shows a step of an office item moves it, as each reade
   it('the readings say what makes a step, so a filed application is never done', () => {
     const p = theRecordsPrompt("an office's open items");
     expect(p).toContain('Filing an application or sending a request is not Done: the item then waits for the answer.');
+    /* Recording 18, F5.E6: the ministry's 6 January letter asked the office for the bill of lading by 12 January, and Ask said the spare
+       parts were still "waiting on somebody else to act" and due on 12 January. A request to the office puts the move with the office. */
+    expect(p).toContain('Waiting on someone else (the office filed it, sent it or queried it and an answer is still to come');
+    expect(p).toContain("When the other side asks the office for something on it, such as documents by a day, the next move is the office's: the item is In progress, with that day as its due date and what was asked as dueFor.");
     expect(p).toContain('A line that does not say which item it is about, where more than one item on record could be the one');
     expect(WHAT_THE_PROOF_IS_PROMPT).toContain('The item may be anybody’s in the check-in, not only the person’s who added it.'.replace(/’/g, "'"));
     expect(WHAT_THE_PROOF_IS_PROMPT).toContain('A step somebody only says is not a step the document shows.');

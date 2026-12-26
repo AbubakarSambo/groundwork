@@ -356,6 +356,11 @@ function ASuite({ s, people, forYou }: { s: AdminSuite; people: SuitesForAnAdmin
   const hadAnswersBefore = !!s.answers && Object.keys(s.answers).length > 0
   const someUnreadable = hadAnswersBefore && s.questions.some(q => (answers[q.id] ?? '') === '')
   const designPass = useTheDesignPass()
+  /* Why an off suite is off, said on its card (recording 18, F5.F1.1): Leave requests and Time sheets were ticked when the organisation was made,
+     and stayed off because their questions were left empty, with nothing on the card to say so. Only while nothing has been answered. */
+  const whyItIsOff = !s.on && !asking && s.questions.length > 0 && !hadAnswersBefore
+    ? `It is off because ${s.questions.length === 1 ? 'its question has' : 'its questions have'} not been answered yet. Switch it on, answer ${s.questions.length === 1 ? 'it' : 'them'}, and it starts.`
+    : null
 
   const theForm = asking && (
     <form
@@ -401,6 +406,7 @@ function ASuite({ s, people, forYou }: { s: AdminSuite; people: SuitesForAnAdmin
         <div className="dp-row-body">
           {s.on && s.key === 'spend' && !asking && <TheSpendingRoute />}
           {s.on && CHECKED.includes(s.key) && <WhatIsMissing suite={s.key} />}
+          {whyItIsOff && <p className="gwui-panel-text-muted">{whyItIsOff}</p>}
           {theForm}
           {asking && s.on && <ForSomePeople suite={s.key} />}
           {asking && s.on && s.key === 'leave' && <TheLeavePolicy />}
@@ -423,6 +429,7 @@ function ASuite({ s, people, forYou }: { s: AdminSuite; people: SuitesForAnAdmin
           )}
           {s.on && s.key === 'spend' && !asking && <TheSpendingRoute />}
           {s.on && CHECKED.includes(s.key) && <WhatIsMissing suite={s.key} />}
+          {whyItIsOff && <p className="gwui-panel-text-muted">{whyItIsOff}</p>}
         </div>
         <div className="gwui-suite-switch">
           <Tag>{s.on ? 'On' : 'Off'}</Tag>

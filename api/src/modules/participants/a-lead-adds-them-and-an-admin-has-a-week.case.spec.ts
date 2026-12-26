@@ -95,7 +95,7 @@ describe('their week, and what happens when it runs out', () => {
 });
 
 describe('what approving a check-in gives, said before Approve', () => {
-  const base = { charged: true, whyFree: 'not paying' as const, taken: 18, included: 20, extraSeatCents: 500 };
+  const base = { charged: true, taken: 18, included: 20, extraSeatCents: 500 };
   it('names who takes a seat, and what it adds past the plan', () => {
     expect(whatApprovingSays({ ...base, names: ['Ada Obi', 'Ben Eze', 'Chi Okafor'] }))
       .toBe('Approving it gives seats to Ada Obi, Ben Eze and Chi Okafor, who are new here. Your plan’s seats cover 2 of them. The other person needs a new seat, which adds $5 a month from today.');
@@ -105,7 +105,8 @@ describe('what approving a check-in gives, said before Approve', () => {
     expect(whatApprovingSays({ ...base, names: [] })).toBeNull();
   });
   it('in the free month, nothing is charged', () => {
-    expect(whatApprovingSays({ ...base, charged: false, whyFree: 'free trial', names: ['Ada Obi'] })).toBe('Approving it gives a seat to Ada Obi, who is new here. Nothing is charged during your free trial.');
+    /* Changed in recording 19 (F1): the free line is one plain statement, true for the free time. */
+    expect(whatApprovingSays({ ...base, charged: false, freeUntil: new Date('2027-02-01T00:00:00Z'), names: ['Ada Obi'] })).toBe('Approving it gives a seat to Ada Obi, who is new here. Adding people costs nothing until 1 February 2027.');
   });
 });
 

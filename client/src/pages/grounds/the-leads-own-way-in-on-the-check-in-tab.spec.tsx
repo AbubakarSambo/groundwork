@@ -83,7 +83,7 @@ describe("the lead's own Check-in tab", () => {
     ;(groundsApi.get as any).mockResolvedValue(ground({ userId: 'u-amani', managingOnly: true }, { initiatorId: 'u-amani' }))
     renderTab()
     expect(await screen.findByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
-    expect(screen.queryByText('You check in when you choose. Use Check in yourself any time.')).toBeNull()
+    expect(screen.queryByText('You run this check-in and answer nothing.')).toBeNull()
     expect(screen.queryByText(/You do not answer this check-in yourself/)).toBeNull()
   })
 

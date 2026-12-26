@@ -4,6 +4,7 @@ import { aWorldForMail } from './a-world-for-mail-to-the-assistant';
 import { SomebodyNewWritesService } from './somebody-new-writes.service';
 import { ACheckInACustomerCanRunService } from './a-check-in-a-customer-can-run.service';
 import { AN_ANSWER_IS_LATE, THE_ANSWER_IS_LATE } from '../conversation/a-late-answer-is-sent-when-ready';
+import { AN_EMAIL_ANSWER_IS_LATE_AFTER_MS } from './a-forward-from-a-team-member.service';
 
 /**
  * A SLOW MODEL NEVER LOSES A MESSAGE, AT ANY DOOR (20-day run, fix round 5, F1: D-18-R4-01, D-03-R4-03).
@@ -49,9 +50,9 @@ describe('email, in a check-in', () => {
 });
 
 /* D-01-R7-03 (20-day run, retest 7): Neema's first emailed answer was answered eleven minutes later with nothing before it, because the model was
-   slow and never gave up. The late sentence now goes at a minute while the answer is still on its way, once, and the answer follows. */
+   slow and never gave up. The late sentence now goes at five minutes (recording 18, F5: a minute was before almost every emailed answer) while the answer is still on its way, once, and the answer follows. */
 describe('email, in a check-in, while the answer is slow', () => {
-  it('Neema is told at a minute that her answer is coming, then gets the answer, and the late sentence is never sent twice', async () => {
+  it('Neema is told at five minutes that her answer is coming, then gets the answer, and the late sentence is never sent twice', async () => {
     const w = aWorldForMail({
       org: { id: 'org-k', name: 'Kodi Labs', slug: 'kodi' },
       users: [
@@ -66,7 +67,7 @@ describe('email, in a check-in, while the answer is slow', () => {
     (w.service as any).conversation.sendMessage = () => new Promise((resolve) => { answer = resolve; });
     const real = global.setTimeout;
     const timers: (() => void)[] = [];
-    (global as any).setTimeout = (fn: () => void, ms: number) => { if (ms === 60_000) { timers.push(fn); return { unref() {} } as any; } return real(fn, ms); };
+    (global as any).setTimeout = (fn: () => void, ms: number) => { if (ms === AN_EMAIL_ANSWER_IS_LATE_AFTER_MS) { timers.push(fn); return { unref() {} } as any; } return real(fn, ms); };
     try {
       const kept = w.mail('Neema Wambui <neema@majibora.test>', { subject: 'Re: Water dispenser contract', text: 'We can deliver 40 dispensers by the end of February at KES 3,200 each.' });
       await new Promise((r) => real(r, 50));
@@ -88,7 +89,7 @@ describe('email, in a check-in, while the answer is slow', () => {
 /* D-12-R8-03 (20-day run, retest 8): Peter's signed checklists, sent by email with a file, were answered after about eight minutes with nothing
    before them; the late sentence was on the road of words alone. One holding line (the-holding-line.ts) now covers every road. */
 describe('email with a file, in a check-in, while the read is slow', () => {
-  it('Peter is told at a minute that the answer is coming, then gets what was read, and nothing after it', async () => {
+  it('Peter is told at five minutes that the answer is coming, then gets what was read, and nothing after it', async () => {
     const w = aWorldForMail({
       org: { id: 'org-m', name: 'Mavuno Water', slug: 'mavuno' },
       users: [
@@ -103,7 +104,7 @@ describe('email with a file, in a check-in, while the read is slow', () => {
     (w.service as any).conversation.documentReceived = () => new Promise((resolve) => { read = resolve; });
     const real = global.setTimeout;
     const timers: (() => void)[] = [];
-    (global as any).setTimeout = (fn: () => void, ms: number) => { if (ms === 60_000) { timers.push(fn); return { unref() {} } as any; } return real(fn, ms); };
+    (global as any).setTimeout = (fn: () => void, ms: number) => { if (ms === AN_EMAIL_ANSWER_IS_LATE_AFTER_MS) { timers.push(fn); return { unref() {} } as any; } return real(fn, ms); };
     try {
       const kept = w.mail('Peter Langat <peter@mavuno-water.go.test>', {
         subject: 'Chemka inspection checklists',
@@ -130,7 +131,7 @@ describe('email with a file, in a check-in, while the read is slow', () => {
 /* D-12-R8-03 again (retest 9): the holding line started only once the mail reached its check-in, and Peter's minutes went before that, in
    deciding where each file goes. It starts when the email arrives now. */
 describe('email with a file, while deciding where the file goes is slow', () => {
-  it('Peter is told at a minute that the answer is coming, before the file is even placed, and then gets what was read', async () => {
+  it('Peter is told at five minutes that the answer is coming, before the file is even placed, and then gets what was read', async () => {
     const w = aWorldForMail({
       org: { id: 'org-m', name: 'Mavuno Water', slug: 'mavuno' },
       users: [
@@ -147,7 +148,7 @@ describe('email with a file, while deciding where the file goes is slow', () => 
     (w.service as any).conversation.documentReceived = async () => ({ reply: 'I have your stamped checklists for Chemka 1 and Chemka 3. Both kiosks passed inspection.' });
     const real = global.setTimeout;
     const timers: (() => void)[] = [];
-    (global as any).setTimeout = (fn: () => void, ms: number) => { if (ms === 60_000) { timers.push(fn); return { unref() {} } as any; } return real(fn, ms); };
+    (global as any).setTimeout = (fn: () => void, ms: number) => { if (ms === AN_EMAIL_ANSWER_IS_LATE_AFTER_MS) { timers.push(fn); return { unref() {} } as any; } return real(fn, ms); };
     try {
       const kept = w.mail('Peter Langat <peter@mavuno-water.go.test>', {
         subject: 'Stamped Chemka checklists',

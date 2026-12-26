@@ -444,6 +444,11 @@ export function theCalendarWeekOf(day: string | Date): string | null {
   return `the week of Monday ${monday.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`;
 }
 
+/** What a remark about a person is, and what a fact about the work is: one meaning, read by the assessment (`aboutWhom`) and by the
+    correction check (a remark said to Ask is never news about the work). */
+export const A_REMARK_ABOUT_A_PERSON = 'how they work, their effort, their conduct or their ability, or how their figures or performance stand against what is expected of them ("Remy is behind again" and "Remy has sold only 5 of his 10 units this month" are about Remy)';
+export const A_FACT_ABOUT_THE_WORK = 'what was done, fitted, sent or delivered, a figure as it stands, and where a job is ("The thermostat on the Kigulya fridge was fitted on Monday", "Ruth sent the photo of the logger")';
+
 export const THE_ASSESSMENT_PROMPT = [
   'You are writing the assessment of ONE conversation Groundwork has just finished with one person. It is internal: nobody reads it as it is. Everything else in Groundwork reads from it, so anything you leave out is lost.',
   '',
@@ -454,7 +459,7 @@ export const THE_ASSESSMENT_PROMPT = [
   '  - `from` is the number of every message the item came from.',
   '  - Write any other field in plain, short English that a colleague with basic English understands. Where their words say "it", "that", "they", "him", "her" or "their buyer", write the other fields with what it stands for, by name, from the conversation ("the buyer at Naivas Sarit", "the Kasarani Foods submissions draft"), so the item reads right on its own. Never leave a bare pronoun in a field other than `words`.',
   '  - THREE THINGS ARE SAID IN `marks`, NOT ON THE ITEM: `aboutWhom`, `wellbeing` and `cannotBeTrue`. Add one entry to `marks` for an item that needs one of them, with that item\'s `words` copied exactly and the fields that apply. Most items need no entry.',
-  '  - `aboutWhom`: for any item, the name of the one person it is about, as they named them, when it is a remark about that person rather than a fact about the work, and that person is somebody other than the person speaking: how they work, their effort, their conduct or their ability, or how their figures or performance stand against what is expected of them ("Remy is behind again" and "Remy has sold only 5 of his 10 units this month" are about Remy). A fact about the work is not about the person, even when it names them or it is their work, so leave it out: what was done, fitted, sent or delivered, a figure as it stands, and where a job is ("The thermostat on the Kigulya fridge was fitted on Monday", "Ruth sent the photo of the logger"). Leave it out too when it is about the speaker\'s own work, the team as a whole, or a customer.',
+  `  - \`aboutWhom\`: for any item, the name of the one person it is about, as they named them, when it is a remark about that person rather than a fact about the work, and that person is somebody other than the person speaking: ${A_REMARK_ABOUT_A_PERSON}. A fact about the work is not about the person, even when it names them or it is their work, so leave it out: ${A_FACT_ABOUT_THE_WORK}. Leave it out too when it is about the speaker's own work, the team as a whole, or a customer.`,
   '  - `wellbeing`: true for any item about how somebody is in themselves rather than their work: their health, their family, grief, fear, distress or safety ("My mum is in hospital", "I am not coping"). It is never a work item, a claim or a blocker, and it is never in the summary.',
   '  - `cannotBeTrue`: for any item, a short plain reason when what they say cannot be true as they said it, read from their words, what you know of their work and the day of the conversation: far more than one person could do in the time they gave ("10,000 freezers sold by one sales rep in one day"), or a promise for a day that had already passed when they said it ("deliver on 20 October", said on 4 November). Otherwise leave it out. It is not doubt: an ordinary claim with no proof yet is "said", not this.',
   '',
@@ -1168,9 +1173,13 @@ export function whatTheyPromisedThemselves(a: TheAssessment | null): { action: s
  * a claim it holds the record says otherwise about, the promise stays open, as the check-in told them.
  */
 const theSameWords = (t: unknown) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[.,;:!?\s]+$/, '').trim();
-export function whatHappenedToTheirOpenPromises(a: TheAssessment | null, now: Date = new Date()): { commitmentId: string; happened: 'DONE' | 'NOT_DONE' | 'OPEN'; words: string; on?: Date }[] {
+/** Whether words that settle a promise stand in this reading: never where they hold a claim it reads the record as saying otherwise about. */
+export function theWordsStandIn(a: TheAssessment | null, words: unknown): boolean {
   const disputed = (a?.claims ?? []).filter((c: any) => c.theRecord === 'says otherwise').map((c) => theSameWords(c.words)).filter(Boolean);
-  const standsInThisReading = (words: unknown) => !disputed.some((w) => theSameWords(words).includes(w));
+  return !disputed.some((w) => theSameWords(words).includes(w));
+}
+export function whatHappenedToTheirOpenPromises(a: TheAssessment | null, now: Date = new Date()): { commitmentId: string; happened: 'DONE' | 'NOT_DONE' | 'OPEN'; words: string; on?: Date }[] {
+  const standsInThisReading = (words: unknown) => theWordsStandIn(a, words);
   return (a?.comparedWithLastTime?.promisesDue ?? [])
     .filter((p) => typeof p.previousItem === 'string' && p.previousItem.startsWith('c:'))
     .map((p) => ({

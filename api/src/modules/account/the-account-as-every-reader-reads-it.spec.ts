@@ -30,7 +30,7 @@ import { whatIsOpenFor } from '../conversation/the-one-thing-today';
 const NOW = new Date('2026-11-12T09:00:00Z');
 const day = (s: string) => new Date(s);
 
-function theRecord(opts: { peersSee?: boolean; aCorrection?: boolean; rounds?: boolean } = {}) {
+function theRecord(opts: { peersSee?: boolean; aCorrection?: boolean; rounds?: boolean; aRemarkOnAnItem?: boolean } = {}) {
   const ground = {
     id: 'g1', label: 'Depot move', initiatorId: 'u-lerato', peersVisibleToEachOther: opts.peersSee ?? true, whoSeesTargets: 'THEIR_OWN', scenario: 'PULSE_CHECK',
     status: 'ACTIVE', organizationId: 'o1',
@@ -53,7 +53,7 @@ function theRecord(opts: { peersSee?: boolean; aCorrection?: boolean; rounds?: b
     { id: 'w-count', groundId: 'g1', kind: 'milestone', name: 'Kisumu count', stage: 'Done', dueAt: day('2026-11-07T12:00:00Z'), ownerParticipantId: 'p-amina', sourceEntryId: 'e1', createdAt: day('2026-11-09T08:00:00Z'),
       fields: withTheirSources({ Depot: 'Kisumu', Crates: '412' }, { Depot: 'Kisumu', Crates: '400' }, sourceOf('e1')) },
     { id: 'w-plan', groundId: 'g1', kind: 'milestone', name: 'Kisumu delivery plan', stage: 'Started', dueAt: day('2026-11-20T12:00:00Z'), ownerParticipantId: 'p-baraka', sourceEntryId: 'e2', createdAt: day('2026-11-09T09:00:00Z'),
-      fields: { Trucks: 'Booked for Friday', _ownerClaim: { participantId: 'p-baraka', entryId: 'e2', on: '2026-11-09T09:00:00Z' } } },
+      fields: withTheirSources({ Trucks: 'Booked for Friday', ...(opts.aRemarkOnAnItem ? { Verification: 'Lerato says Baraka is slow with his reports.' } : {}), _ownerClaim: { participantId: 'p-baraka', entryId: 'e2', on: '2026-11-09T09:00:00Z' } }, opts.aRemarkOnAnItem ? { Verification: 'Lerato says Baraka is slow with his reports.' } : {}, opts.aRemarkOnAnItem ? sourceOf('e3') : null) },
   ];
   const filings = [
     { id: 'f1', groundId: 'g1', workItemId: 'w-count', documentId: 'd-sheet', participantId: 'p-amina', readAs: 'The Kisumu count sheet', countsAs: 'Done', countsAsProof: true,
@@ -145,7 +145,7 @@ const AMINA: AnAccountsReader = { participantId: 'p-amina', runsIt: false };
 const BARAKA: AnAccountsReader = { participantId: 'p-baraka', runsIt: false };
 const ADMIN_OUTSIDE: AnAccountsReader = { participantId: null, runsIt: false, outside: true };
 
-async function theAccount(opts: { peersSee?: boolean; aCorrection?: boolean; rounds?: boolean } = {}, asOf?: Date): Promise<TheAccount> {
+async function theAccount(opts: { peersSee?: boolean; aCorrection?: boolean; rounds?: boolean; aRemarkOnAnItem?: boolean } = {}, asOf?: Date): Promise<TheAccount> {
   return theAccountOf(theDatabase(theRecord(opts)), 'g1', NOW, { asOf });
 }
 
@@ -236,6 +236,16 @@ describe('the account cut for each reader keeps today\'s privacy rules', () => {
     expect(hisAsSheReadsIt.promises.open).toEqual([]);
     expect(hisAsSheReadsIt.waitsOn).toEqual(['d-open']);
     expect(amina.checkIn.stillOpen.promises).toEqual([]);
+  });
+
+  it('an item\'s detail written from a remark about somebody goes only where the remark goes (retest 31, D-03-R31-01: "Moses is sloppy" in a Verification field)', async () => {
+    const a = await theAccount({ aRemarkOnAnItem: true });
+    const detail = (r: AnAccountsReader) => theAccountForThisReader(a, r).items.find((i) => i.id === 'w-plan')!.details.find((d) => d.label === 'Verification');
+    expect(detail(LEAD)?.value).toBe('Lerato says Baraka is slow with his reports.');
+    expect(detail(BARAKA)?.value).toBe('Lerato says Baraka is slow with his reports.');
+    expect(detail(AMINA)).toBeUndefined();
+    expect(JSON.stringify(theAccountForThisReader(a, AMINA))).not.toContain('slow with his reports');
+    expect(JSON.stringify(theAccountForThisReader(a, ADMIN_OUTSIDE))).not.toContain('slow with his reports');
   });
 
   it('where people do not see each other, a person reads only their own work, and every wait in the check-in by name (Hafsah, 22 December)', async () => {

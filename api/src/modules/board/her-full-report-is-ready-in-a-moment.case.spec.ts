@@ -14,8 +14,10 @@ import { aReadIsUnderWay } from '../conversation/the-read-is-owed';
 const checkIns = [answered('p-rukia', 1), answered('p-baraka', 1)];
 const GROUND = 'g-1';
 const HER_SETUP = 'c-setup-amina';
-const herSetup = () => ({
+const herSetup = (takesPart = true) => ({
   prismaExtras: {
+    /* Changed in recording 19 (F1): the line names My work, which only a lead who takes part has, so her row says whether she does. */
+    groundParticipant: { findFirst: jest.fn(async (args: any) => (takesPart && args?.where?.userId === 'u-amina' && args?.where?.managingOnly === false ? { id: 'p-amina' } : null)) },
     checkIn: {
       findMany: jest.fn(async () => structuredClone(checkIns)),
       aggregate: jest.fn(async () => ({ _max: { sessionNumber: 1 } })),
@@ -55,6 +57,14 @@ describe('the lead\'s board while setup\'s full report is being written', () => 
     try {
       const b = await boardAs(herSetup() as any, ...RUKIA);
       expect(JSON.stringify(b)).not.toContain('The report on what you set up will be in My work in a moment.');
+    } finally { done(); }
+  });
+
+  /* Recording 19, F1: Abubakar set up both check-ins with no part in either, and read that the report would be in My work, which he has not. */
+  it('a lead who takes no part in it never reads it', async () => {
+    const done = aReadIsUnderWay({ groundId: GROUND, participantId: null, checkInId: HER_SETUP });
+    try {
+      expect((await boardAs(herSetup(false) as any, ...AMINA)).fullReportComing).toBeUndefined();
     } finally { done(); }
   });
 });

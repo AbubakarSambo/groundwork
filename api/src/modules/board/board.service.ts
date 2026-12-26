@@ -448,7 +448,9 @@ export class BoardService {
    * guessed from a report not there yet and the minutes since the save. When the read ends, made or not, the line is gone.
    */
   private async herFullReportIsComing(groundId: string, leadId: string | null): Promise<{ fullReportComing?: string }> {
-    return (await theSetUpIsStillBeingRead(this.prisma, groundId, leadId)) ? { fullReportComing: YOUR_FULL_REPORT_IS_COMING } : {};
+    /* Only to a lead who takes part, who has My work: a lead who said he has no part has none to send her to (recording 19, F1). */
+    const takesPart = !!leadId && !!(await Promise.resolve((this.prisma as any).groundParticipant?.findFirst?.({ where: { groundId, userId: leadId, managingOnly: false, leftAt: null }, select: { id: true } })).catch(() => null));
+    return takesPart && (await theSetUpIsStillBeingRead(this.prisma, groundId, leadId)) ? { fullReportComing: YOUR_FULL_REPORT_IS_COMING } : {};
   }
 
   /* The board's inputs, as one fingerprint: check-ins and the reports written on them, the record's lines and documents, the aims and

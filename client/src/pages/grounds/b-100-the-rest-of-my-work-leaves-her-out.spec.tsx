@@ -28,7 +28,7 @@ import { groundsApi } from '@/api/grounds'
  * 4 November 2026: since Release 1B's switch went, My work is the B7 page for a lead too, drawn from GET
  * /grounds/:id/my-work, and "Your reports" is the server's (my-work.ts reads a person's check-ins with `isSetup: false`, so
  * the set-up conversation is never one of them). The third case now checks that the page draws the server's reports and
- * never builds "Session 1, your own" from the ground's own setup row; "You check in when you choose" is read where it is
+ * never builds "Session 1, your own" from the ground's own setup row; "You run this check-in and answer nothing" is read where it is
  * now, under "Your sessions" on People and setup.
  */
 let currentUser: { id: string; role: string; email: string }
@@ -86,7 +86,7 @@ describe('a lead who only manages: the rest of My work leaves her out, same as "
     renderPage('checkins')
     await screen.findByText('Halima Yusuf')
     const row = screen.getAllByText('Baraka Mutua').map((e) => e.closest('.nl-or')).find(Boolean) as HTMLElement
-    expect(row.textContent).toContain('You check in when you choose. Use Check in yourself any time.')
+    expect(row.textContent).toContain('You run this check-in and answer nothing.')
     expect(row.textContent).not.toContain('Copy check-in link')
     expect(row.querySelectorAll('.gwui-tag-control').length).toBe(0)
     expect(document.body.textContent).not.toMatch(/^3 people|3 people\. /)
@@ -100,9 +100,9 @@ describe('a lead who only manages: the rest of My work leaves her out, same as "
     expect(screen.queryByText('Check-in 1, your own')).toBeNull()
   })
 
-  it('reads "You check in when you choose" under "Your sessions" on People and setup', async () => {
+  it('reads "You run this check-in and answer nothing" under "Your sessions" on People and setup', async () => {
     ;(groundsApi.get as any).mockResolvedValue(groundWithAManagingLead)
     renderPage('settings')
-    expect(await screen.findByText('You check in when you choose. Use Check in yourself any time.')).toBeTruthy()
+    expect(await screen.findByText('You run this check-in and answer nothing.')).toBeTruthy()
   })
 })

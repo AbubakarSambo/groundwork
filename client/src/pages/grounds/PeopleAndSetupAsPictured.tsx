@@ -26,6 +26,7 @@ import { sessionsFor, SELECTABLE_CADENCES, cadenceLabel } from '@/lib/cadence'
 import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { KIND_OF_WORK_OPTION_LABEL } from '@/pages/board/WorkRecords'
 import { SHARE_A_LINK } from './ShareSection'
+import { whatYourOwnPartIs } from './ground-tabs'
 import { useALinksQrCode } from '@/lib/a-links-qr-code'
 import {
   type PeopleAndSetupProps, chasingSentence, settingsChangeSentence, theEndOnTheField, theTimeframeToSave, sessionsUpToTheEnd,
@@ -435,8 +436,8 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
        answered the check-in that is open (the question "Who has answered" was for), else where they are in getting started. */
     const status = problem
       ? (row.help?.text ?? (isSelf && row.statusText === 'Has to confirm it' ? 'You have to confirm it before anybody else is invited.' : `${row.statusText}.`))
-      : isSelf && p.managingOnly
-        ? 'You check in when you choose. Use Check in yourself any time.'
+      : isSelf && whatYourOwnPartIs(g, user?.id)
+        ? whatYourOwnPartIs(g, user?.id)!
         : isSelf && viewerIsAParty
           /* Your own row says your own count, as served, clamped (B-012): one sentence, never a second one about this check-in beside it. */
           ? yourSessionsSentence(mySessionsDone, plannedSessions)

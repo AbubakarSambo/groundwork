@@ -13,12 +13,22 @@ const questions = [
 ];
 
 describe('what the lead reads in setup', () => {
+  /* Recording 19, F1: the setup chat said "daily" where the panel said "Every weekday, Monday to Friday". */
+  it('how often is handed to the say-back in the schedule\'s one wording', () => {
+    const block = knownDontAsk({ initial: 'Federal requests', cadence: 'DAILY' });
+    expect(block).toContain('- How often they check in: every weekday, Monday to Friday. Say how often in exactly these words');
+    expect(block).not.toContain('DAILY');
+  });
+
   it('the say-back is told to read each question word for word and ask to keep, change or leave out each one', () => {
     const block = knownDontAsk({ initial: 'Fuel spend per truck', questions });
-    expect(block).toContain('1. Everyone is asked "What did you spend on fuel this week, truck by truck?"');
-    expect(block).toContain('2. Thabo is asked "Which truck went over 2,000 dollars, and why?"');
+    /* Changed in recording 19 (F1): who is asked is named once, then their questions; the setup chat read "Tunde Adeyemi is asked"
+       three times in one paragraph. */
+    expect(block).toContain('Everyone is asked these.\n    "What did you spend on fuel this week, truck by truck?"');
+    expect(block).toContain('Thabo is asked these.\n    "Which truck went over 2,000 dollars, and why?"');
     /* D-334A: the say-back read "For Halima Juma: "…" For Halima Juma: "…"", a name and a colon before each question. */
-    expect(block).toContain('one whole sentence that names who is asked');
+    expect(block).toContain('Name who is asked once, in one whole sentence before the questions they are asked');
+    expect(block).toContain('never again before each question');
     expect(block).not.toMatch(/To \w+: "/);
     expect(block).toContain('ask whether to keep, change or leave out each one');
   });
@@ -185,7 +195,8 @@ describe('the questions as the lead reads them', () => {
     console.log(`THE LEAD READS\n${said.join('\n')}`);
     expect(said).toEqual([
       'Your assistant will ask Amal "What did the ministry say?"',
-      'Your assistant will ask everyone in it "Did any bill move?"',
+      /* Changed in recording 19 (F1, 45c3b1ff9): a question for everyone names the people who answer it, as the setup panel does. */
+      'Your assistant will ask Ngozi Assembly and Tunde Federal "Did any bill move?"',
       'Your assistant will ask Ngozi Assembly "Is a hearing coming up?"',
     ]);
   });

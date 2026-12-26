@@ -142,6 +142,26 @@ export function checkInHeaderTabs(id: string, ground: unknown, me: string | null
 }
 
 /**
+ * THE BUTTON TO THE READER'S OWN CHECK-IN, from the same answer as the Check-in tab: "Your check-in" for whoever runs it and answers it,
+ * "Start my check-in" for one of its people, and none for somebody who answers none of it. Abubakar set up two check-ins with no part in
+ * either and read "Your check-in" on both boards (recording 19, F1).
+ */
+export function theButtonToTheirCheckIn(ground: unknown, me: string | null | undefined): 'Your check-in' | 'Start my check-in' | null {
+  const { runsIt, answersIt } = whoTheyAreIn(ground, me)
+  return !answersIt ? null : runsIt ? 'Your check-in' : 'Start my check-in'
+}
+
+/**
+ * WHAT THE READER'S OWN ROW SAYS WHERE THEY RUN IT AND ANSWER NONE OF IT, from the same answer as the button and the Check-in tab. Abubakar
+ * set up both check-ins with no part in either and his own row said "You check in when you choose. Use Check in yourself any time."
+ * (recording 19, F1). Null for anybody else, whose row says their own count.
+ */
+export function whatYourOwnPartIs(ground: unknown, me: string | null | undefined): string | null {
+  const { runsIt, answersIt } = whoTheyAreIn(ground, me)
+  return runsIt && !answersIt ? 'You run this check-in and answer nothing.' : null
+}
+
+/**
  * WHO THE READER IS IN A CHECK-IN, READ FROM THE CHECK-IN ITSELF, for the tabs and for each page that asks: whether they run it, whether
  * they are one of its people, and whether they answer it (one of its people who does not only manage it).
  */

@@ -135,7 +135,8 @@ describe('Grace, an admin, reads the Suites page', () => {
       const region = screen.getByRole('region', { name: group })
       expect(within(region).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(names)
     }
-    expect(card('Leave requests').textContent).toBe('Leave requestsPeople ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.Off')
+    /* Changed in recording 18 (F5.F1.1): an off suite whose questions nobody has answered says why it is off and what turns it on. */
+    expect(card('Leave requests').textContent).toBe('Leave requestsPeople ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.It is off because its questions have not been answered yet. Switch it on, answer them, and it starts.Off')
     expect(within(card('Leave requests')).getByRole('switch', { name: 'Leave requests' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.getAllByRole('switch')).toHaveLength(11)
   })
@@ -162,6 +163,15 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     expect(within(card('Leave requests')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/leave')
+  })
+
+  it('an off suite says why it is off only while its questions are unanswered, never once it was set up and switched off', async () => {
+    const offWithAnswers: SuitesForAnAdmin = { ...GRACES, groups: GRACES.groups.map(g => ({ ...g, suites: g.suites.map(s => (s.key === 'leave' ? { ...s, answers: { days: 21, approver: 'Their manager' } } : s)) })) }
+    open(GRACE, offWithAnswers)
+    await screen.findByRole('heading', { level: 2, name: 'People' })
+    expect(card('Leave requests').textContent).not.toContain('It is off because')
+    expect(card('Equipment').textContent).toContain('It is off because its question has not been answered yet. Switch it on, answer it, and it starts.')
+    expect(card('To-dos').textContent).not.toContain('It is off because')
   })
 
   it('and not while it is off', async () => {
@@ -445,7 +455,8 @@ describe('Joy, a member who looks after HR, reads the Suites page', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Suites you set up' })).toBeInTheDocument()
     expect(screen.getByText('Your organisation has asked you to set up these suites. Answer the first questions to switch one on, and switch it off again whenever you need to.')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Leave requests', 'Performance reviews'])
-    expect(card('Leave requests').textContent).toBe('Leave requestsPeople ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.Off')
+    /* Changed in recording 18 (F5.F1.1): an off suite whose questions nobody has answered says why it is off and what turns it on. */
+    expect(card('Leave requests').textContent).toBe('Leave requestsPeople ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.It is off because its questions have not been answered yet. Switch it on, answer them, and it starts.Off')
     expect(card('Performance reviews').textContent).toContain('On')
     expect(screen.getAllByRole('switch')).toHaveLength(2)
   })

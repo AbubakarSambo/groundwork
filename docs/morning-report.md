@@ -1,5 +1,15 @@
 # Morning report
 
+**27 December, early morning: the additions to pull request 500 are ready to push. Nothing is live.**
+
+- **The designer's second row of tabs is back on every board**: Needs you, Work, People, Stuck and More, exactly as in the designer's version. On a sales board, Work reads "Deals". The change that had taken it away (`f6e015146`) must also be left out when `wip/one-source` is merged later.
+- **Added to the handoff:** the other 25 of the 20-day run's 26 newer changes, and three of the early December fixes. One December fix was left out, because it saved a weekday nobody had picked, which a later decision says never to do.
+- **One privacy fix was added too.** A lead's private remark about a person, told to Ask, could be read by that person. It is fixed for new remarks. Lines already stored need a look before go-live, and the handoff file says which.
+- **Four tests were brought up to date, and none was loosened.** One read old words, one did not know a new marker, and two failed at night because they read the real clock.
+- **Looked at** on phone and computer: three boards with every tab, a member's view, Suites, People and inviting, the check-in's history, and the last step of set-up.
+- **Not in this pull request:** the work the 20-day run's session has added since 9pm on 26 December, other than the privacy fix. It is still being worked on.
+- **Checks:** on the server 27,718 tests passed and 4 failed in the full run. Three of those now pass, and the one left is the known privacy check. In the app 6,078 passed and none failed.
+
 **26 December, evening: the full handoff is ready for Abubakar. Nothing is live.**
 
 - **Everything is in one pull request**, "Groundwork: full handoff". It replaces 499. 497 (Share) stays open because it is urgent. This replaces the note below that set the big branch aside.

@@ -214,6 +214,10 @@ function anApprover(opts: { parked?: any; waiting?: any[]; spend?: any[] } = {})
 }
 
 describe('Wairimu approves by replying', () => {
+  // Said in the working day. At night Amina is told at 7:00am instead, so the words would depend on when the tests ran.
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-10-05T11:00:00Z'), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'nextTick', 'queueMicrotask'] }));
+  afterEach(() => jest.useRealTimers());
+
   it('"approve" is said back, and nothing is decided yet', async () => {
     const a = anApprover();
     expect(await a.said('approve')).toEqual({ lane: 'decide_a_request', text: "You are approving Amina's leave from Monday 5 October to Friday 9 October. Is that right?" });
