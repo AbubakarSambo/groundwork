@@ -7,8 +7,17 @@ export interface ADirectionNow { achieve?: string; why?: string; believe?: strin
 export interface AWhatChanged { assumed?: string; showedNotTrue?: string; learned?: string; decided?: string; newDirection?: string }
 export type ABriefVerb = 'Stop' | 'Continue' | 'Continue, changed' | 'Start' | 'Reassign'
 export interface ABriefItem { verb: ABriefVerb; what: string; who?: string | null; whoParticipantId?: string | null }
+/**
+ * ONE PERSON WHO MUST AGREE TO THE DIRECTION, AND WHAT FOR (D-07-05, Hafsah, 19 December: "whatever Thandiwe decides, ask her"). The person
+ * who sets the direction says who must agree: the head of a team, the lead of a check-in, or a person by name. `leadUserId` is who agrees;
+ * `team` is what it is for (the team, the check-in, or the person's own name). The list of these is the one record every count reads.
+ */
+export type WhoAgreesFor = 'team' | 'checkIn' | 'person'
 export interface ATeamsPart {
-  groundId: string
+  /** How the entry is found: the check-in's id for a check-in (and every entry kept before 19 December), `team:<name>` or `person:<user id>`. */
+  key?: string
+  for?: WhoAgreesFor
+  groundId?: string | null
   team: string
   means?: string | null
   leadUserId?: string | null
@@ -16,7 +25,14 @@ export interface ATeamsPart {
   approvedAt?: string | null
   brief?: { items: ABriefItem[]; unclear?: string | null; questionsNow?: { asks: string; replaces?: string | null }[]; approvedAt?: string | null } | null
 }
-export interface ADirectionVersion { version: number; setAt: string; setBy?: string | null; now: ADirectionNow; whatChanged: AWhatChanged; teams: ATeamsPart[] }
+export interface ADirectionVersion {
+  version: number; setAt: string; setBy?: string | null; now: ADirectionNow; whatChanged: AWhatChanged; teams: ATeamsPart[]
+  /** When the person who set it said who must agree. Absent: nobody has said, so she is asked. */
+  whoMustAgreeSetAt?: string | null
+}
+export const keyOf = (t: ATeamsPart): string => t.key ?? t.groundId ?? ''
+/** Who must agree, said for the reader: what it is for, and whose agreement it waits for. */
+const whatItIsFor = (t: ATeamsPart) => (t.for === 'person' ? `${t.team}'s work` : t.team)
 
 /** A live goal (target) in a team's check-in, as the realignment reads it. */
 export interface ALiveGoal { id: string; groundId: string; name: string; ownerParticipantId: string | null; ownerName: string | null; target?: number | null }
@@ -40,17 +56,35 @@ export const WHAT_CHANGED_PARTS: [keyof AWhatChanged, string][] = [
 export function theRealignment(d: ADirectionVersion, live: ALiveGoal[], lookedAt: Set<string>): { title: string; says: string }[] {
   const out: { title: string; says: string }[] = [];
   const waiting = d.teams.filter((t) => !t.approvedAt);
-  if (waiting.length) out.push({ title: 'Teams that have not agreed what it means for them', says: waiting.map((t) => `${t.team} is waiting for ${first(t.leadName) ?? 'its lead'}.`).join(' ') });
+  if (waiting.length) out.push({ title: 'Who has not agreed yet', says: waiting.map((t) => `What it means for ${whatItIsFor(t)} is waiting for ${first(t.leadName) ?? 'its lead'}.`).join(' ') });
   for (const t of d.teams) {
     for (const item of (t.brief?.items ?? []).filter((i) => i.verb === 'Stop')) {
-      const still = live.filter((g) => g.groundId === t.groundId && alike(g.name, item.what) && (!item.whoParticipantId || g.ownerParticipantId === item.whoParticipantId));
+      const still = live.filter((g) => !!t.groundId && g.groundId === t.groundId && alike(g.name, item.what) && (!item.whoParticipantId || g.ownerParticipantId === item.whoParticipantId));
       for (const g of still) out.push({ title: 'Commitments that no longer make sense', says: `${first(g.ownerName) ?? 'Someone'}’s target, ${g.name.replace(/[.]+$/, '')}, is still on the board, though ${t.team}'s brief stops it. It is suggested to ${first(g.ownerName) ? 'them' : 'its owner'} as one to stop or change.` });
     }
   }
-  const unlooked = live.filter((g) => g.ownerParticipantId && !lookedAt.has(g.id) && d.teams.some((t) => t.groundId === g.groundId));
+  const unlooked = live.filter((g) => g.ownerParticipantId && !lookedAt.has(g.id) && d.teams.some((t) => !!t.groundId && t.groundId === g.groundId));
   /* Each goal by its name and whose it is, as the commitments above are said, so the one to look at can be found (boards audit, R6-1). */
   if (unlooked.length) out.push({ title: 'Goals nobody has looked at since the change', says: unlooked.map((g) => `${first(g.ownerName) ?? 'Someone'}’s target, ${g.name.replace(/[.]+$/, '')}, has not been continued, changed or stopped yet.`).join(' ') });
   return out;
+}
+
+/**
+ * THE ANSWER TO "HAS THE ORGANISATION ACTUALLY REALIGNED?", IN ONE SENTENCE, COUNTED FROM THE ONE RECORD OF WHO MUST AGREE (D-07-01, D-07-05).
+ * The count was once the organisation's teams beside a list of check-ins ("0 of 6 teams" over two rows). Now the count and the list are the
+ * same entries: the people the setter said must agree. "Yes" only when every one of them has agreed and every goal has been looked at.
+ */
+export function theRealignmentInOneLine(d: ADirectionVersion, live: ALiveGoal[], lookedAt: Set<string>): string {
+  const agreed = d.teams.filter((t) => t.approvedAt).length;
+  const teams = d.teams.length;
+  const goals = live.filter((g) => g.ownerParticipantId && d.teams.some((t) => !!t.groundId && t.groundId === g.groundId));
+  const reviewed = goals.filter((g) => lookedAt.has(g.id)).length;
+  if (teams && agreed === teams && goals.length && reviewed === goals.length) return 'Yes. Everyone who must agree has agreed what it means for them, and every goal has been continued, changed or stopped.';
+  const teamsSay = !teams ? (d.whoMustAgreeSetAt ? 'Nobody has been asked to agree to it' : 'Nobody has said yet who must agree to it')
+    : agreed === teams ? (teams === 1 ? 'The one person who must agree has agreed' : `All ${teams} people who must agree have agreed`)
+    : `${agreed} of the ${teams} people who must agree ${agreed === 1 ? 'has' : 'have'} agreed`;
+  const goalsSay = !goals.length ? 'no goal has been continued, changed or stopped yet' : !reviewed ? `none of the ${goals.length === 1 ? 'one goal' : `${goals.length} goals`} on the board has been continued, changed or stopped yet` : `${reviewed} of ${goals.length} goals ${reviewed === 1 ? 'has' : 'have'} been continued, changed or stopped`;
+  return `Not yet. ${teamsSay}, and ${goalsSay}.`;
 }
 
 /** The direction as everybody in the organisation reads it, in plain sentences. */
@@ -64,11 +98,16 @@ export function theDirectionAsRead(d: ADirectionVersion, opts: { live?: ALiveGoa
     setBy: d.setBy ?? null,
     now: NOW_PARTS.filter(([k]) => String(d.now[k] ?? '').trim()).map(([k, title]) => ({ title, says: sentence(d.now[k]) })),
     whatChanged: WHAT_CHANGED_PARTS.filter(([k]) => String(d.whatChanged[k] ?? '').trim()).map(([k, label], i) => ({ n: i + 1, label, says: sentence(d.whatChanged[k]) })),
+    /* Said back to the setter until she says who must agree; nothing else is counted meanwhile. */
+    whoMustAgreeSaid: !!d.whoMustAgreeSetAt,
     teams: d.teams.map((t) => ({
-      groundId: t.groundId, title: t.team, says: t.means ? sentence(t.means) : 'What it means for this team is not worked out yet.',
-      tag: t.approvedAt ? `${first(t.leadName) ?? 'The lead'} approved` : `Waiting for ${first(t.leadName) ?? 'the lead'}`, approved: !!t.approvedAt,
+      key: keyOf(t), groundId: t.groundId ?? null, for: t.for ?? 'checkIn', title: t.team, lead: t.leadName ?? null,
+      written: !!t.means?.trim(),
+      says: t.means ? sentence(t.means) : `What it means for ${t.for === 'person' ? 'them' : t.for === 'team' ? 'this team' : 'this check-in'} is not written yet.`,
+      tag: t.approvedAt ? `${first(t.leadName) ?? 'The lead'} agreed` : `Waiting for ${first(t.leadName) ?? 'the lead'}`, approved: !!t.approvedAt,
     })),
     realigned: theRealignment(d, opts.live ?? [], opts.lookedAt ?? new Set()),
+    realignedSays: theRealignmentInOneLine(d, opts.live ?? [], opts.lookedAt ?? new Set()),
     nextCheckOn: dayAndMonth(next),
     revisions: (opts.earlier ?? []).map((e) => ({ version: e.version, setOn: dayAndMonth(e.setAt.slice(0, 10)), says: sentence(e.whatChanged.newDirection ?? e.now.achieve ?? '') })),
   };
@@ -94,7 +133,7 @@ export function theTeamsBriefAsRead(d: ADirectionVersion, t: ATeamsPart) {
  */
 export function theDirectionBlock(d: ADirectionVersion | null, groundId: string, stopped: { name: string; owner: string | null }[] = []): string {
   if (!d) return '';
-  const t = d.teams.find((x) => x.groundId === groundId);
+  const t = d.teams.find((x) => !!x.groundId && x.groundId === groundId);
   if (!t) return '';
   const lines = [
     `THE COMPANY'S DIRECTION CHANGED on ${dayAndMonth(d.setAt.slice(0, 10))}.${d.whatChanged.newDirection ? ` The new direction: ${sentence(d.whatChanged.newDirection)}` : ''}${d.whatChanged.decided ? ` What was decided: ${sentence(d.whatChanged.decided)}` : ''}`,

@@ -17,6 +17,9 @@ import {
 
 type Reader = { userId: string; email: string; organizationId: string; role: string };
 
+/** A check-in in one of these feeds nothing any more. */
+const FINISHED = new Set(['CLOSED', 'RESOLVED', 'STALLED']);
+
 /** Somebody on People with no entry in the directory yet, offered as an owner by their sign-in. */
 const A_MEMBER = 'member:';
 const NOT_SOMEBODY_HERE = 'That person is not in this organisation.';
@@ -173,13 +176,17 @@ export class TheGoalsOnTheDeskService {
     }) as any;
   }
 
-  /** The organisation's check-ins that could feed a goal: every one but those still waiting for an admin to accept them. */
+  /**
+   * The organisation's check-ins that could feed a goal: the live ones. Not those still waiting for an admin to accept them, and not
+   * those closed or finished, which feed nothing any more (D-06-01: the tick list offered closed check-ins).
+   */
   private async theCheckIns(organizationId: string): Promise<{ id: string; label: string; initiatorId: string | null; subjectExternalId: string | null }[]> {
-    return this.prisma.ground.findMany({
+    const rows: any[] = await this.prisma.ground.findMany({
       where: { organizationId, status: { not: 'AWAITING_APPROVAL' as any } },
-      select: { id: true, label: true, initiatorId: true, subjectExternalId: true },
+      select: { id: true, label: true, initiatorId: true, subjectExternalId: true, status: true },
       orderBy: { createdAt: 'asc' },
-    }) as any;
+    });
+    return rows.filter((g) => !FINISHED.has(String(g.status ?? '')));
   }
 
   private async asAGoalReader(reader: Reader): Promise<AGoalReader> {

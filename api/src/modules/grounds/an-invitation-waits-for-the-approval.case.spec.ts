@@ -1,3 +1,4 @@
+import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { GroundStatus } from '@prisma/client';
 import { GroundsService } from './grounds.service';
 
@@ -44,7 +45,10 @@ function world(opts: { status?: string; held?: any[]; existing?: any } = {}) {
     organizationMembership: { findFirst: jest.fn(async () => null), findUnique: jest.fn(async () => null) },
   };
   const email: any = { sendTheInviteThisGroundSends: jest.fn(async () => ({})), sendGroundApproved: jest.fn(async () => ({})), sendParticipantInvite: jest.fn(async () => ({})) };
-  const service: any = new GroundsService(prisma, email, { seatsIncludedFor: async () => null } as any, { emit: () => undefined } as any, { emit: async () => undefined } as any, { get: () => 'http://localhost:5173' } as any, { respond: async () => '' } as any);
+  /* The organisation's lock and the reads of the one owner of a place (group C third review). */
+  whatTheOwnerOfAPlaceNeeds(prisma);
+  whatTheOwnerOfAPlaceNeeds(tx);
+  const service: any = new GroundsService(prisma, email, { seatsIncludedFor: async () => null, theSeatsThePlanIncludes: async () => null } as any, { emit: () => undefined } as any, { emit: async () => undefined } as any, { get: () => 'http://localhost:5173' } as any, { respond: async () => '' } as any);
   service.refuseAnEvaluationTheAdminWasNotGivenAccessTo = async () => undefined;
   return { service, prisma, email, tx, participants, status };
 }
@@ -154,8 +158,20 @@ describe('the lead adds somebody she has already added', () => {
     const { service } = world({ status: 'OPEN', existing: { ...THE_ROW } });
     const out = await service.addParticipant('g1', 'org1', 'nandi', { email: 'wanjiku@x.test' } as any);
     expect(out.alreadyInvited).toBe(true);
-    expect(Object.keys(out).sort()).toEqual(['alreadyInvited', 'createdAt', 'devUrl', 'email', 'id', 'invitedAt', 'nameGiven', 'notifiedAt', 'partyType', 'roleAsDescribed', 'saying', 'soloArtifactAt', 'userId'].sort());
+    /* And whether it went on WhatsApp too, from what WhatsApp's door did (20-day run, D-094): a fact about the send, nothing from the row. */
+    expect(Object.keys(out).sort()).toEqual(['alreadyInvited', 'createdAt', 'devUrl', 'email', 'id', 'invitedAt', 'nameGiven', 'notifiedAt', 'onWhatsApp', 'partyType', 'roleAsDescribed', 'saying', 'soloArtifactAt', 'userId'].sort());
     expect(JSON.stringify(out)).not.toMatch(/STOP-TOKEN|PRIVATE-SUMMARY|the-real-token|specificityHistory|detectedFunction/);
+  });
+
+  /* the 19 December demo recording, Flow 5: Tunde was put on at setup with his invitation held, and added again on the web. The mail went and the row
+     still said he was never invited, so his replies never accepted it and every door took him for somebody in no check-in. */
+  it('the invitation that goes is on the row: invited now, and no longer held', async () => {
+    const row = { ...THE_ROW, inviteHeldAt: new Date('2026-10-01') };
+    const { service, email } = world({ status: 'OPEN', held: [row], existing: row });
+    await service.addParticipant('g1', 'org1', 'nandi', { email: 'wanjiku@x.test' } as any);
+    expect(email.sendTheInviteThisGroundSends).toHaveBeenCalledTimes(1);
+    expect(row.invitedAt).toBeInstanceOf(Date);
+    expect(row.inviteHeldAt).toBeNull();
   });
 
   it('while the check-in waits, nothing is sent and the lead is told when it will go', async () => {

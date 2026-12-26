@@ -46,7 +46,7 @@ type StepInfo = { n: number; title: string; done: boolean }
 export function stepsFor(c: WhatsAppConnection | null, canStart: boolean): StepInfo[] {
   return [
     { n: 1, title: 'What you need first', done: !!c },
-    /* Five, not the prototype's three (Drop Access, 21 October): a connection is saved only with every key, so it is never half set up. */
+    /* Five, not the prototype's three (Baridi Appliances, 21 October): a connection is saved only with every key, so it is never half set up. */
     { n: 2, title: 'Paste five things from Meta', done: !!c },
     { n: 3, title: 'Tell Meta where to send replies', done: !!c?.webhookProvenAt },
     { n: 4, title: 'Send yourself a test', done: !!c?.lastOutboundAt },
@@ -92,7 +92,7 @@ export function WhatsAppSetupPage() {
   const [display, setDisplay] = useState('')
   const [business, setBusiness] = useState('')
   const [to, setTo] = useState('')
-  /* Why nothing was saved, on the page and not only in a toast that goes (Drop Access, 21 October). */
+  /* Why nothing was saved, on the page and not only in a toast that goes (Baridi Appliances, 21 October). */
   const [refused, setRefused] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: () => integrationsApi.connectWhatsapp({
@@ -245,8 +245,8 @@ export function WhatsAppSetupPage() {
       <PageTitle title="Settings" subtitle={orgName} />
       <PageTitle
         crumbs={[{ label: 'Connections', to: '/settings/connections' }]}
-        title="Use your organisation’s own WhatsApp number"
-        subtitle="This is optional and advanced. Groundwork’s own number already works for everyone, without any of this. Most of it happens in Meta’s settings. You can stop at any step, and what you have entered is kept."
+        title="Use your own WhatsApp number"
+        subtitle="You don’t need this. WhatsApp already works for everyone, on our number. Do this only if you want messages to come from your own."
       />
 
       {whatsapp.isError && <Note tone="error">Connections did not load.</Note>}

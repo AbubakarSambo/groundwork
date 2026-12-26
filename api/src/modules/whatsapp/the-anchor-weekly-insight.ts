@@ -4,7 +4,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 import type { WhatsAppService } from './whatsapp.service';
 import { TEMPLATES, fill } from './a-message-outside-the-window';
 import { keptOffThePhone } from './a-check-in-kept-off-the-phone';
-import { organisationsThatTurnedWhatsAppOn } from './only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from './only-where-whatsapp-is-turned-on';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { theirApprovedLeave, fallsInLeave } from '../suites/who-is-away';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
@@ -13,7 +13,7 @@ import { WHERE_A_GROUND_IS_THE_ANCHORS, aGroundIsTheAnchors } from '../conversat
 import { readTheMonthRecord, type TheMonthRecord } from '../board/the-anchor-month-record';
 import { aContributionSaid, aWaitInAWords, aNumber, capital } from '../board/the-anchor-month-board';
 import { whichRoundIsOpen } from '../board/which-round-is-open';
-import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
@@ -65,7 +65,7 @@ const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
  */
 export async function theOpenRoundOf(prisma: any, groundId: string): Promise<number> {
   const [people, rows] = await Promise.all([
-    prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, managingOnly: true, partyType: true, userId: true, user: { select: { awaitingOrgApproval: true } } } }),
+    prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, managingOnly: true, partyType: true, userId: true } }).then((rows: any[]) => withWhoIsNotLetInMarked(prisma, rows ?? [])),
     prisma.checkIn.findMany({ where: { groundId, isSetup: false }, select: { participantId: true, sessionNumber: true, status: true } }),
   ]);
   /* Decision 133: the clock is the team's; the lead checks in when they choose. */
@@ -86,7 +86,7 @@ export async function sendTheAnchorWeeklyInsights(
     select: { id: true, organizationId: true, overWhatsApp: true, initiatorId: true, startedFrom: true, scenario: true },
   });
   const anchor = grounds.filter((g) => aGroundIsTheAnchors(g) && !keptOffThePhone(g));
-  const turnedOn = await organisationsThatTurnedWhatsAppOn(prisma, deps.whatsapp, anchor.map((g) => g.organizationId));
+  const turnedOn = await organisationsWhereWhatsAppIsOn(deps.whatsapp, anchor.map((g) => g.organizationId));
   const base = (deps.frontendUrl || '').replace(/\/$/, '');
   let tried = 0;
   for (const g of anchor) {

@@ -1,4 +1,5 @@
-import { whoHasAnswered, forThesePeople, whoHasAnsweredInEachSession } from './how-many-have-answered';
+import { whoHasAnswered, forThesePeople } from './how-many-have-answered';
+import { theRoundOn } from '../grounds/this-sessions-count';
 import { theRoundAsServed } from '../suites/who-is-away';
 
 /**
@@ -53,14 +54,17 @@ describe('the one count, as each reader is served it', () => {
   });
 
   it('every session so far and the next are served, from one read', async () => {
+    /* The check-in with its people and its check-ins, as the database gives them to the round's one owner (theRoundOn). */
+    const at = (n: number) => new Date(Date.UTC(2026, 9, n * 7));
+    const row = (participantId: string, n: number, status: string) => ({ id: `${participantId}-${n}`, participantId, sessionNumber: n, status, availableFrom: at(n), createdAt: at(n), completedAt: status === 'COMPLETED' ? at(n) : null, turns: status === 'COMPLETED' ? [{ id: `t-${participantId}-${n}` }] : [] });
     const prisma = {
-      ground: { findUnique: jest.fn(async () => ({ scenario: null })) },
-      groundParticipant: { findMany: jest.fn(async () => [
-        { id: 'a', userId: 'ua', partyType: 'PARTICIPANT', checkIns: [{ status: 'COMPLETED', sessionNumber: 1 }, { status: 'COMPLETED', sessionNumber: 2 }] },
-        { id: 'b', userId: 'ub', partyType: 'PARTICIPANT', checkIns: [{ status: 'COMPLETED', sessionNumber: 1 }, { status: 'NOT_STARTED', sessionNumber: 2 }] },
-      ]) },
+      ground: { findUnique: jest.fn(async () => ({
+        scenario: null, organizationId: 'o',
+        participants: [{ id: 'a', userId: 'ua', partyType: 'PARTICIPANT' }, { id: 'b', userId: 'ub', partyType: 'PARTICIPANT' }],
+        checkIns: [row('a', 1, 'COMPLETED'), row('a', 2, 'COMPLETED'), row('b', 1, 'COMPLETED'), row('b', 2, 'NOT_STARTED')],
+      })) },
     };
-    const each = await whoHasAnsweredInEachSession(prisma, 'g');
+    const each = (await theRoundOn(prisma, 'g', { now: at(3) }))!.bySession;
     expect(Object.keys(each)).toEqual(['1', '2', '3']);
     expect(each[2]).toMatchObject({ onTheCheckIn: ['a', 'b'], answered: ['a'], notYet: ['b'] });
   });
@@ -77,7 +81,10 @@ describe('the one count, as a guest and the lead are served it while somebody is
   afterAll(() => jest.useRealTimers());
   const roles: Record<string, string> = { uWairimu: 'LEAD', uChidi: 'MEMBER', uPeter: 'GUEST' };
   const prisma: any = {
-    ground: { findUnique: jest.fn(async () => ({ scenario: 'OKR_ALIGNMENT' })) },
+    ground: { findUnique: jest.fn(async () => ({
+      scenario: 'OKR_ALIGNMENT', organizationId: 'baridi', checkIns: [],
+      participants: ['pA', 'pC', 'pP'].map((id) => ({ id, userId: `u${({ pA: 'Amani', pC: 'Chidi', pP: 'Peter' } as any)[id]}`, partyType: 'PARTICIPANT' })),
+    })) },
     groundParticipant: { findMany: jest.fn(async () => [
       { id: 'pA', userId: 'uAmani', partyType: 'PARTICIPANT', ground: { organizationId: 'baridi' }, checkIns: [] },
       { id: 'pC', userId: 'uChidi', partyType: 'PARTICIPANT', ground: { organizationId: 'baridi' }, checkIns: [] },
@@ -88,8 +95,8 @@ describe('the one count, as a guest and the lead are served it while somebody is
   };
 
   it('the served count leaves Amani out without saying why, for everybody', async () => {
-    const each = await whoHasAnsweredInEachSession(prisma, 'g1');
-    expect(each[1]).toEqual({ sessionNumber: 1, onTheCheckIn: ['pC', 'pP'], answered: [], notYet: ['pC', 'pP'], notJoined: [], declined: [], notLetIn: [] });
+    const each = (await theRoundOn(prisma, 'g1', { now: NOW }))!.bySession;
+    expect(each[1]).toEqual({ sessionNumber: 1, onTheCheckIn: ['pC', 'pP'], answered: [], notYet: ['pC', 'pP'], started: [], notJoined: [], declined: [], notLetIn: [] });
     expect(JSON.stringify(each)).not.toMatch(/2026-10-02|away/);
   });
 
@@ -100,5 +107,25 @@ describe('the one count, as a guest and the lead are served it while somebody is
     expect(JSON.stringify(peter)).not.toMatch(/2026-10-02/);
     expect(await theRoundAsServed(prisma, round, { userId: 'uWairimu', organizationId: 'baridi', myParticipantId: null })).toMatchObject({ awayUntil: { pA: '2026-10-02' }, requestingUserIsMissing: false });
     expect((await theRoundAsServed(prisma, round, { userId: 'uChidi', organizationId: 'baridi', myParticipantId: 'pC' }))?.awayUntil).toEqual({ pA: '2026-10-02' });
+  });
+});
+
+/*
+ * ANSWERED MEANS ONE THING (fix plan 14, T3: D-12-R14-03). Peter Langat finished his check-in, and his emailed checklists opened it again
+ * for more (IN_PROGRESS, completedAt kept). The round listed him under both answered and declined, so the board said "All 2 have checked
+ * in" and the report "Peter has answered 0 of the 1 check-ins". He gave an account; nobody said no.
+ */
+import { whoGaveAnAccount, theCountSaid } from '../grounds/this-sessions-count';
+describe('the one count: a session finished and opened again for more is an account given', () => {
+  it('Peter has checked in, has not declined, and gave an account; Mercy, who said no, declined', () => {
+    const people = [
+      { id: 'peter', partyType: 'PARTICIPANT', checkIns: [{ status: 'IN_PROGRESS', sessionNumber: 1, completedAt: new Date('2027-01-14T22:50:39Z'), closedReason: null, turns: [{ id: 't' }] }] },
+      { id: 'mercy', partyType: 'PARTICIPANT', checkIns: [{ status: 'DECLINED', sessionNumber: 1, completedAt: new Date('2027-01-15T08:00:00Z'), closedReason: null, turns: [] }] },
+    ];
+    const c = whoHasAnswered(people as any, 1);
+    expect(c.answered).toEqual(['peter', 'mercy']);
+    expect(c.declined).toEqual(['mercy']);
+    expect(whoGaveAnAccount(c as any)).toEqual(['peter']);
+    expect(`${theCountSaid(c.answered.length, c.onTheCheckIn.length)}.`).toBe('All 2 have checked in.');
   });
 });

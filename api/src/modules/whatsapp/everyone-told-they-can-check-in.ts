@@ -4,7 +4,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppService } from './whatsapp.service';
 import { theCheckInIsOpen } from './what-goes-to-a-phone';
 import { theNumberOnRecord } from './one-number-for-a-person';
-import { whatsAppIsOnFor } from './only-where-whatsapp-is-turned-on';
 import { keptOffThePhone } from './a-check-in-kept-off-the-phone';
 import { isHeldForTheNight } from './quiet-hours-are-the-organisations';
 import { NOT_TODAY } from './a-message-outside-the-window';
@@ -74,7 +73,8 @@ export class EveryoneToldTheyCanCheckIn implements OnApplicationBootstrap {
           participant: {
             awaitingSeat: false,
             leftAt: null,
-            OR: [{ userId: null }, { user: { awaitingOrgApproval: false, deletedAt: null } }],
+            /* Somebody waiting for an admin's yes does their own check-in meanwhile, so is told they can (26 November 2026). */
+            OR: [{ userId: null }, { user: { deletedAt: null } }],
             ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, organizationId: { notIn: paused } },
           },
         },
@@ -87,7 +87,7 @@ export class EveryoneToldTheyCanCheckIn implements OnApplicationBootstrap {
             select: {
               id: true, email: true, userId: true,
               user: { select: { firstName: true, email: true } },
-              ground: { select: { organizationId: true, label: true, overWhatsApp: true, simplerWords: true, organization: { select: { whatsappAddOnOn: true, whatsappFreeUntil: true } } } },
+              ground: { select: { organizationId: true, label: true, overWhatsApp: true, simplerWords: true } },
             },
           },
         },
@@ -112,7 +112,6 @@ export class EveryoneToldTheyCanCheckIn implements OnApplicationBootstrap {
       const skip = (why: string) => notTold.set(who, why);
       try {
         if (keptOffThePhone(g)) { skip('their check-in is kept in the app'); continue; }
-        if (!whatsAppIsOnFor(g.organization, now)) { skip('their organisation has WhatsApp off'); continue; }
         if (await isAGuestIn(this.prisma, g.organizationId, { userId: p.userId, email: p.email, userEmail: p.user?.email })) { skip('a guest in that organisation'); continue; }
         if (awayUntilOn(leave.get(p.id), now)) { skip('on approved leave'); continue; }
         const phone = await theNumberOnRecord(this.prisma as any, g.organizationId, { userId: p.userId, email: p.user?.email ?? p.email });

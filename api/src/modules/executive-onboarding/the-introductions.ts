@@ -45,6 +45,64 @@ export function emailToThePrincipal(first: string): AnIntroduction {
   };
 }
 
+/**
+ * THE INTRODUCTION FOR SOMEBODY ADDED WITH NO YEAR-END WORK (20-day run day 01, D-025). The customer's scripts above speak of "government
+ * engagements" and "your year-end report and presentation", which is true only for a senior person whose administrator asked for that work.
+ * Tausi Pottery's board member read them too. Everybody else is told only what the record holds and what the admin said: who added them, for
+ * which organisation, what the admin called them, the admin's own words if any, that nothing needs signing into, and how to write back.
+ */
+export interface WhatTheAdminSaid {
+  first: string;
+  /** "Lerato Moyo", the admin who added them. */
+  by: string | null;
+  organisation: string | null;
+  /** What the admin called them, for example "board member". */
+  role: string | null;
+  /** The admin's own words about why, as written. */
+  brief: string | null;
+  /** Whether a WhatsApp number is on record for them, so the email may say they can write there too. */
+  onWhatsApp: boolean;
+}
+
+const anOrA = (w: string) => (/^[aeiou]/i.test(w.trim()) ? 'an' : 'a');
+const whoAddedYou = (a: WhatTheAdminSaid): string => {
+  const who = a.by?.trim() || 'Your administrator';
+  const where = a.organisation?.trim() ? ` for ${a.organisation.trim()}` : '';
+  const role = a.role?.trim() ? `, as ${anOrA(a.role)} ${a.role.trim().replace(/[.\s]+$/, '')}` : '';
+  return `${who} has added you to Groundwork${where}${role}.`;
+};
+const theirWords = (a: WhatTheAdminSaid): string[] => {
+  const words = a.brief?.trim().replace(/\s+/g, ' ');
+  if (!words) return [];
+  const by = a.by?.trim().split(/\s+/)[0] || 'Your administrator';
+  return [`${by} wrote: “${words.replace(/[“”"]/g, '')}”`];
+};
+
+export function emailToSomebodyAdded(a: WhatTheAdminSaid): AnIntroduction {
+  return {
+    subject: `${a.by?.trim() || 'Your administrator'} has added you to Groundwork${a.organisation?.trim() ? ` for ${a.organisation.trim()}` : ''}`,
+    text: join(
+      `Hello ${a.first},`,
+      whoAddedYou(a),
+      ...theirWords(a),
+      'You do not need to sign up or sign in to anything.',
+      `You can reply to this email${a.onWhatsApp ? ' or write to me on WhatsApp' : ''} whenever you want to ask me something or send me something.`,
+      'Groundwork',
+    ),
+  };
+}
+
+export function whatsAppToSomebodyAdded(a: WhatTheAdminSaid): AnIntroduction {
+  return {
+    subject: null,
+    text: join(
+      `Hello ${a.first}. ${whoAddedYou(a)}`,
+      ...theirWords(a),
+      'You do not need to sign up or sign in to anything. You can write to me here whenever you want to ask me something or send me something.',
+    ),
+  };
+}
+
 /** 6.1. WhatsApp to a team member. `office` is "the Abuja office" for her; "her office" when the admin did not say. */
 export function whatsAppToATeamMember(principalFirst: string, office: string, first?: string | null): AnIntroduction {
   return {

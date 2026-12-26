@@ -84,7 +84,7 @@ describe('no invitation carries the lead\'s words about the person', () => {
       expectNothingPrivateIn('body', m.html);
     }
     /* It does say what the check-in is. */
-    expect(sent[0].subject).toBe('Hafsah would like your take on Help someone get back on track');
+    expect(sent[0].subject).toBe('Hafsah invited you to the Help someone get back on track check-in');
   });
 
   it('the WhatsApp message that opens the check-in', async () => {
@@ -119,7 +119,7 @@ describe('and not through the check-in\'s name (U.6 review)', () => {
     expect(sent).toHaveLength(1);
     expectNothingPrivateIn('subject', sent[0].subject);
     expectNothingPrivateIn('body', sent[0].html);
-    expect(sent[0].subject).toBe('Hafsah would like your take on Get a project back on track');
+    expect(sent[0].subject).toBe('Hafsah invited you to the Get a project back on track check-in');
   });
 });
 

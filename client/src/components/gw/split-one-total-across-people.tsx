@@ -32,7 +32,13 @@ export function rowsFromPaste(text: string): (string | number | null)[][] {
     .map((line) => (line.includes('\t') ? line.split('\t') : line.split(',')).map((c) => c.trim().replace(/^"|"$/g, '')))
 }
 
-export function SplitOneTotalAcrossPeople({ groundId }: { groundId: string }) {
+/**
+ * Plain words, and the example uses this team's own names (20-day run, D-159 and D-193). The first target's headline was spliced in as
+ * if it were a measure ("then their thabo ndlovu is aiming for 40 loads a week. for the last period"), and the example named "Amina",
+ * nobody in the team. `names` are the people in this check-in, from the board.
+ */
+export function SplitOneTotalAcrossPeople({ groundId, names = [] }: { groundId: string; names?: string[] }) {
+  const [first, second] = names.map((n) => n.trim().split(/\s+/)[0]).filter(Boolean)
   const [total, setTotal] = useState('')
   const [paste, setPaste] = useState('')
   const [open, setOpen] = useState(false)
@@ -56,11 +62,9 @@ export function SplitOneTotalAcrossPeople({ groundId }: { groundId: string }) {
 
   return (
     <div className="gwui-rule gwui-pt-16 gwui-pr-16 gwui-pb-16 gwui-pl-16 gwui-mb-10" style={{ borderRadius: 12, background: 'white' }}>
-      <div className="gwui-fs-13-5 gwui-ink-dark gwui-mb-4" style={{ fontWeight: 700 }}>Split one total across people</div>
+      <div className="gwui-fs-13-5 gwui-ink-dark gwui-mb-4" style={{ fontWeight: 600 }}>Split one total across people</div>
       <div className="gwui-fs-13 gwui-ink-sub gwui-mb-12" style={{ lineHeight: '20px', maxWidth: '68ch' }}>
-        Paste the export your CRM already gives you. First row the headings, then one row per
-        person: their name, what they closed, and how long they have been doing the job. Nothing is
-        saved here.
+        {`Paste a list you already keep, from a spreadsheet or any system. Put the headings in the first row, then one row for each person, with their name first, then the number each person reached in the last period, then how long they have been doing the job. Nothing is saved here.`}
       </div>
 
       <div className="gwui-gap-9" style={{ display: 'grid' }}>
@@ -69,12 +73,12 @@ export function SplitOneTotalAcrossPeople({ groundId }: { groundId: string }) {
           <input value={total} onChange={(e) => setTotal(e.target.value)} inputMode="numeric" placeholder="270" className={boxClass} style={{ ...boxStyle, width: 140 }} />
         </label>
         <label className="gwui-gap-4 gwui-fs-13 gwui-ink-sub" style={{ display: 'grid' }}>
-          The export
+          Your list
           <textarea
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
             rows={6}
-            placeholder={'Sales Rep, Units Closed, Months With Us\nMusa, 31, 4 years\nAmina, 14, 11 months'}
+            placeholder={`Name, Last period, Time in the job\n${first ?? 'Musa'}, 31, 4 years\n${second ?? 'Grace'}, 14, 11 months`}
             className={boxClass}
             style={{ ...boxStyle, resize: 'vertical' }}
           />
@@ -96,7 +100,7 @@ export function SplitOneTotalAcrossPeople({ groundId }: { groundId: string }) {
             <div className={`gwui-fs-13 gwui-mb-10 ${out.readFromTheFile.missing.length ? 'gwui-ink-amber' : 'gwui-ink-sub'}`} style={{ lineHeight: '20px' }}>
               Read {out.readFromTheFile.people} {out.readFromTheFile.people === 1 ? 'person' : 'people'}
               {out.readFromTheFile.skipped ? `, skipped ${out.readFromTheFile.skipped} row${out.readFromTheFile.skipped === 1 ? '' : 's'} with nothing in them` : ''}
-              {out.readFromTheFile.missing.length ? `. No column for: ${out.readFromTheFile.missing.join(', ')}.` : '.'}
+              {out.readFromTheFile.missing.length ? `. There was no column for ${out.readFromTheFile.missing.join(' or ')}.` : '.'}
             </div>
           )}
 
@@ -104,12 +108,12 @@ export function SplitOneTotalAcrossPeople({ groundId }: { groundId: string }) {
             {out.shares.map((s) => (
               <div key={s.key}>
                 <div className="gwui-gap-12" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                  <span className="gwui-fs-14 gwui-ink-dark" style={{ fontWeight: 700 }}>{s.key}</span>
+                  <span className="gwui-fs-14 gwui-ink-dark" style={{ fontWeight: 600 }}>{s.key}</span>
                   {/* Board review, 30 September, item 9: a bare number ("4100") beside a comma-
                       grouped one elsewhere on the board ("6,000") reads as two different systems.
                       Thousands take a comma everywhere - TargetsBand.tsx already does this with
                       `toLocaleString('en-GB')`, so this matches it. */}
-                  <span className="gwui-fs-15 gwui-ink-dark" style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{s.target.toLocaleString('en-GB')}</span>
+                  <span className="gwui-fs-15 gwui-ink-dark" style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{s.target.toLocaleString('en-GB')}</span>
                 </div>
                 <div className="gwui-fs-13 gwui-ink-sub" style={{ lineHeight: '20px', maxWidth: '68ch' }}>
                   {s.because}

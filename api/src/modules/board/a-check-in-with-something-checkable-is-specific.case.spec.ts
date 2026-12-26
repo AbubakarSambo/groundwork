@@ -27,7 +27,7 @@ describe("Kevin's check-ins on his own My work", () => {
     const checkIns = [1, 2, 3].map((n) => ({ id: `k${n}`, sessionNumber: n, status: 'COMPLETED', availableFrom: at(`2026-10-1${n + 1}T05:00:00Z`), createdAt: at('2026-10-12T05:00:00Z'), completedAt: at(`2026-10-1${n + 1}T11:00:00Z`), specificityLevel: read.level, specificityDimensions: read.dimensions }));
     const page: any = myWorkFrom({
       reader: 'self', person: { participantId: 'p-kevin', name: 'Kevin Omondi', firstName: 'Kevin' }, leadFirst: 'Grace', kindOfWork: 'sales team',
-      items: [], commitments: [], waitsOnThem: [], raised: [], othersChase: [], credits: [], checkIns, ownLines: [], patterns: [], teamCoaching: [], helpWith: null, target: null,
+      items: [], commitments: [], waitsOnThem: [], raised: [], othersChase: [], credits: [], checkIns, beingRead: new Set<string>(), ownLines: [], patterns: [], teamCoaching: [], helpWith: null, target: null,
       now: at('2026-10-15T18:30:00Z'), timeZone: 'Africa/Nairobi',
     } as any, 'Sales team, Q4');
     const quality = page.performing.behaviours.find((b: any) => b.name === 'Check-in quality');

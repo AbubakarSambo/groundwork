@@ -162,7 +162,7 @@ describe('the sentence Grace reads says who else reads a plan, exactly', () => {
       personLeadAction: { create: async () => ({}) },
     };
     const r = await theLeadActsOnAPerson(prisma, { updateWorkItem: async () => null }, 'g-sales', 'p-joseph', GRACE, { kind: 'plan', text: PLAN_FOR_JOSEPH } as any);
-    expect(r.says).toBe('Your plan for Joseph is kept here and under People on References and resources. Only you read it, and Otieno, the admin who set up this check-in.');
+    expect(r.says).toBe('Your plan for Joseph is kept here and under People on the Files page. Only you read it, and Otieno, the admin who set up this check-in.');
     expect(r.says).not.toMatch(/organisation’s admins/);
   });
 });

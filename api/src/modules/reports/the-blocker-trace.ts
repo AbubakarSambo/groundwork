@@ -1,5 +1,4 @@
 import { peersAreNamedOn } from './peers-are-named';
-import { anArticleSaidMidSentence } from '../board/a-holder-in-their-own-words';
 
 /**
  * WHERE THE BLOCKER STARTED, AS ONE READER MAY READ IT (request 18, D3 trace.txt).
@@ -18,8 +17,8 @@ import { anArticleSaidMidSentence } from '../board/a-holder-in-their-own-words';
  *     decision) are left off as well, because they were written from all the steps. The reader gets
  *     the steps they may read, and no more.
  *   - BUT THEY ALWAYS SEE WHICH TEAM IT IS WAITING ON, AND SINCE WHEN (decision 75, item 5). The Sales
- *     lead who cannot open Finance's check-in reads "This is waiting on Finance since 14 September."
- *     and no Finance step. Both come from the handoff in the reader's own check-in (the team as the
+ *     lead who cannot open Finance's check-in reads "Miriam Wanjiku is waiting on Finance for Westgate
+ *     Deli's credit terms, since Monday 14 September." and no Finance step (the wait as the account says it). Both come from the handoff in the reader's own check-in (the team as the
  *     person said it there, and the day they said it), so nothing from Finance's check-in is read.
  *     Where the first step is hidden, the trace is served only with that sentence; without it the old
  *     rule stands and nothing is served, because a chain with no start and no team says nothing true.
@@ -100,33 +99,4 @@ export function theTraceForThisReader(
     firstIsHidden: !mayRead(steps[0]),
     mayReadAStepBy: (groundId, personId) => mayRead({ groundId, personId, kind: '', text: '', sourceId: '' }),
   };
-}
-
-/**
- * "This is waiting on Finance since 14 September." From the handoff in the reader's own check-in: the
- * team in the person's own words for it, and the day they said it. "another team" where they named
- * none, or named a person rather than a team. Null where it waits on no check-in hidden from this reader.
- */
-export function whichTeamItIsWaitingOn(
-  anchor: { onLabel?: string | null; onParticipantId?: string | null; waitingOnGroundId?: string | null; createdAt: Date | string } | null,
-  hiddenGroundIds: string[],
-  dayInWords: (d: Date) => string,
-): string | null {
-  if (!anchor?.waitingOnGroundId || !hiddenGroundIds.includes(anchor.waitingOnGroundId)) return null;
-  const team = !anchor.onParticipantId ? anArticleSaidMidSentence((anchor.onLabel ?? '').trim().replace(/[.\s]+$/, '')) : '';
-  return `This is waiting on ${team || 'another team'} since ${dayInWords(new Date(anchor.createdAt))}.`;
-}
-
-/**
- * A WAIT ON SOMEBODY OUTSIDE THIS CHECK-IN THAT NO CHAIN FOLLOWS YET (release test 22 November, bug 24). Amani waits on Baraka for the
- * delivery schedule, and Baraka has said nothing about it in a check-in, so no chain was written and the page said "Nothing on record
- * follows a blocker here back to another team yet." while the board showed the wait. The record holds where it starts: this wait, said
- * here, on that person or team, since that day. It is served as that, and says the record goes no further.
- */
-export function whereAWaitStandsWithNoChain(
-  wait: { onLabel?: string | null; createdAt: Date | string },
-  dayInWords: (d: Date) => string,
-): string {
-  const on = anArticleSaidMidSentence((wait.onLabel ?? '').trim().replace(/[.\s]+$/, '')) || 'another team';
-  return `This is waiting on ${on} since ${dayInWords(new Date(wait.createdAt))}, and nothing on record follows it further yet.`;
 }

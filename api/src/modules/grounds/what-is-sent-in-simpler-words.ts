@@ -1,3 +1,4 @@
+import { THE_ANSWERS_ARE_IN } from '../conversation/the-close-says-what-comes-next';
 import { ABOUT_HOW_LONG, A_CHECK_IN_TAKES } from '../../common/how-long-a-check-in-takes';
 
 /**
@@ -24,10 +25,9 @@ export const THE_REPORT_IN_SIMPLER_WORDS =
  * production, 15 October): "Your report follows in a moment" was followed by "The shared picture is made once everyone
  * has answered", so the first was untrue. The message after this one says what comes next, whichever it is.
  */
-export function theCheckInIsCompleteSaying(simplerWords?: boolean | null): string {
-  return simplerWords
-    ? 'Your check-in is finished, and your answers are saved.'
-    : 'Your check-in is complete and on record.';
+export function theCheckInIsCompleteSaying(_simplerWords?: boolean | null): string {
+  /* One sentence for every door, said from what is stored (D-03-12, D-375W): the record is written after the close, never "on record" before it. */
+  return `Your check-in is finished. ${THE_ANSWERS_ARE_IN}`;
 }
 
 /** What WhatsApp adds when there is enough to close and the person has not said "finish". */
@@ -51,10 +51,10 @@ export function theConversationWorthHavingSaying(simplerWords?: boolean | null):
  * approval: until one is approved the person is sent the approved body, and that is true to say.
  */
 export const THE_REMINDERS_IN_SIMPLER_WORDS: Record<string, string> = {
-  'checkin-open': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}. You can answer here. Write START to begin.`,
-  'checkin-catch-up': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}. You can answer here. Write START to begin.`,
+  'checkin-open': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}. You can answer here. Just write when you are ready.`,
+  'checkin-catch-up': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}. You can answer here. Just write when you are ready.`,
   'due-tomorrow': 'Hi {{1}}, your check-in for {{2}} is due tomorrow, {{3}}. You can answer here at any time before then.',
-  'opens-soon': 'Hi {{1}}, your check-in for {{2}} opens in one hour, at {{3}}. Write here when it opens, and we will start.',
+  'opens-soon': 'Hi {{1}}, your check-in for {{2}} opens in one hour, at {{3}}. Write here when it opens, and I will start.',
   'closes-soon': `Hi {{1}}, your check-in for {{2}} closes in one hour, at {{3}}. Please answer now. It takes ${ABOUT_HOW_LONG}. Then your answers go into the report.`,
   overdue: 'Hi {{1}}, your check-in for {{2}} is late. It is still open. You can answer here now.',
   'team-almost-in': 'Hi {{1}}, {{2}} of {{3}} people have answered the check-in for {{4}}. You have not answered yet. When you answer, your answers go into the report.',
@@ -70,8 +70,8 @@ export const THE_REMINDERS_IN_SIMPLER_WORDS: Record<string, string> = {
  * template goes exactly as approved (a-message-outside-the-window.ts).
  */
 export const THE_REMINDERS_IN_OUR_OWN_WORDS: Record<string, string> = {
-  'checkin-open': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}, and you can answer right here. Reply START to begin.`,
-  'checkin-catch-up': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}, and you can answer right here. Reply START to begin.`,
+  'checkin-open': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}, and you can answer right here. Just reply when you are ready.`,
+  'checkin-catch-up': `Hi {{1}}, your check-in for {{2}} is open. It takes ${ABOUT_HOW_LONG}, and you can answer right here. Just reply when you are ready.`,
   'closes-soon': `Hi {{1}}, your check-in for {{2}} closes in an hour, at {{3}}. ${A_CHECK_IN_TAKES} now means your view is part of this check-in.`,
   'your-view-matters': `Hi {{1}}, your check-in for {{2}} is still waiting. Your answers help {{3}} understand what's in your way, and where they can help. It takes ${ABOUT_HOW_LONG}, and you can answer here.`,
 };
@@ -92,8 +92,8 @@ export const THE_EMAILS = {
   /** "Your check-in for X is still open." and the line when the other person has already answered. */
   nudge: (simplerWords?: boolean | null) =>
     simplerWords
-      ? { stillOpen: `is still open. It takes ${ABOUT_HOW_LONG}. Your answers go into the report.`, theOtherHasAnswered: 'The other person has already answered. Yours is the last answer we need.' }
-      : { stillOpen: `is still open. It takes ${ABOUT_HOW_LONG}, and your answers go into the report everyone reads.`, theOtherHasAnswered: 'They have already shared their side. Yours is the last one we are waiting for.' },
+      ? { stillOpen: `is still open. It takes ${ABOUT_HOW_LONG}. Your answers go into the report.`, theOtherHasAnswered: 'The other person has already answered. Yours is the last answer I need.' }
+      : { stillOpen: `is still open. It takes ${ABOUT_HOW_LONG}, and your answers go into the report everyone reads.`, theOtherHasAnswered: 'They have already shared their side. Yours is the last one I am waiting for.' },
   /** The same, with the direct morning on (email/a-direct-email.ts): how long it takes, and that everybody else is in, and nothing about a shared picture. */
   nudgeDirect: () => ({ stillOpen: `is still open. It takes ${ABOUT_HOW_LONG}.`, theOtherHasAnswered: 'Everyone else has checked in. Yours is the last one.' }),
   /** "A new check-in is ready for X." */

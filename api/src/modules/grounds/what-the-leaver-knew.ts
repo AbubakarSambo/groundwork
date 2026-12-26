@@ -18,6 +18,7 @@
  * which is the conversation the brief exists to make possible rather than replace.
  */
 import { CommitmentState, DependencyStatus } from '@prisma/client';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 export type BriefInput = {
   roleName: string;
@@ -62,7 +63,6 @@ export function buildHandoverBrief(input: BriefInput, now: Date): HandoverBrief 
     /* Oldest first: the ones that have been outstanding longest are the ones nobody has raised. */
     .sort((a, b) => a.statedAt.getTime() - b.statedAt.getTime());
 
-  const live = (d: { status: DependencyStatus }) => d.status !== DependencyStatus.CLEARED;
 
   return {
     roleName: input.roleName,
@@ -72,10 +72,10 @@ export function buildHandoverBrief(input: BriefInput, now: Date): HandoverBrief 
       due: c.dueAt ? day(c.dueAt) : null,
       state: c.state,
     })),
-    waitingOnOthers: input.waitingOnOthers.filter(live)
+    waitingOnOthers: input.waitingOnOthers.filter(aWaitIsStillWaitedFor)
       .sort((a, b) => b.waitingDays - a.waitingDays)
       .map((w) => ({ what: w.what, days: w.waitingDays })),
-    owedToOthers: input.owedToOthers.filter(live)
+    owedToOthers: input.owedToOthers.filter(aWaitIsStillWaitedFor)
       .sort((a, b) => b.waitingDays - a.waitingDays)
       .map((w) => ({ what: w.what, days: w.waitingDays })),
     /* Newest first: what was live when they left is what the successor walks into. */

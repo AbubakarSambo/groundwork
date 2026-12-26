@@ -10,6 +10,7 @@
  * public API both need them, and neither should have to import the other's module.
  */
 import { PrismaService } from '../prisma/prisma.service';
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
 
 export async function addACommitment(
   prisma: PrismaService,
@@ -80,24 +81,67 @@ export async function closeAPromiseOnProof(
  */
 export async function settleAPromiseFromTheirWords(
   prisma: PrismaService,
-  s: { id: string; status: 'DONE' | 'NOT_DONE'; checkInId: string },
+  s: { id: string; status: 'DONE' | 'NOT_DONE'; checkInId: string; words?: string | null; by?: string | null },
   now: Date = new Date(),
 ): Promise<number> {
   const db = prisma as any;
-  const done = await db.groundCommitment.updateMany({ where: { id: s.id, status: 'UNKNOWN' }, data: { status: s.status, settledAt: now, settledInCheckInId: s.checkInId, settledBy: 'SAID' } });
+  /* The words that settled it are kept with it, from the same reading (day 2, retest 8), and whose they were (`by`, their place in the check-in;
+     fix round 30, DF: D-12-R23-04), so whoever reads it is told what settled it and who said it. */
+  const done = await db.groundCommitment.updateMany({ where: { id: s.id, status: 'UNKNOWN' }, data: { status: s.status, settledAt: now, settledInCheckInId: s.checkInId, settledBy: 'SAID', settledWords: s.words ?? null, ...(s.by ? { settledByParticipantId: s.by } : {}) } });
   return done?.count ?? 0;
 }
 
 /**
  * WHAT A CORRECTION THAT HOLDS SETTLES ABOUT A PROMISE (Halden round 3, group 8). Its state, as the correction shows it, on the check-in's own
  * row, or a to-do met. Every promise the correction settles is written here, not only the one the check named.
+ *
+ * `now` is when it happened: the day the speaker gave, where they gave one, so a promise kept on its day is never shown late because it was told
+ * later (retest 23, D-02-R23-02). DROPPED is the store's ending for a promise called off, which nobody failed (D-12-R23-04).
+ *
+ * ONE WRITE, ON THE PROMISE (fix round 27, Y: D-02-R26-01, D-12-R26-02): its state, who said it (`by`, their place in the promise's check-in)
+ * and their words, so every reader reads how it ended from the promise. The record line it was written from is never rewritten.
  */
 export async function settleAPromiseByACorrection(
   prisma: PrismaService,
-  p: { id: string; table: 'commitment' | 'todo'; nowIs: 'DONE' | 'NOT_DONE' },
+  p: { id: string; table: 'commitment' | 'todo'; nowIs: 'DONE' | 'NOT_DONE' | 'DROPPED'; words?: string | null; byUserId?: string | null },
   now: Date = new Date(),
-): Promise<void> {
+): Promise<number> {
   const db = prisma as any;
-  if (p.table === 'commitment') await db.groundCommitment.update({ where: { id: p.id }, data: { status: p.nowIs, settledBy: 'SAID', settledAt: now } });
-  else if (p.nowIs === 'DONE') await db.personObjective.update({ where: { id: p.id }, data: { status: 'MET', statusChangedAt: now } });
+  /* How many rows it changed, so what Ask says it changed is what was written (retest 21, D-02-R21-01). */
+  if (p.table === 'commitment') {
+    const [row] = await thePromisesNow<{ groundId: string; status: string }>(prisma, { id: p.id }, { select: { groundId: true, status: true } }).catch(() => []);
+    const by = row?.groundId && p.byUserId ? await Promise.resolve(db.groundParticipant?.findFirst?.({ where: { groundId: row.groundId, userId: p.byUserId }, select: { id: true } })).catch(() => null) : null;
+    /* Already so, how it was settled (proven, confirmed) stays. */
+    await db.groundCommitment.update({ where: { id: p.id }, data: {
+      status: p.nowIs, settledAt: now, settledInCheckInId: null, settledWords: p.words?.trim() || null, settledByParticipantId: by?.id ?? null,
+      ...(row?.status === p.nowIs ? {} : { settledBy: 'SAID' }),
+    } });
+    return 1;
+  }
+  if (p.nowIs === 'DONE') { await db.personObjective.update({ where: { id: p.id }, data: { status: 'MET', statusChangedAt: now } }); return 1; }
+  return 0;
+}
+
+/**
+ * THE DAY A SETTLED PROMISE ENDED, PUT RIGHT FROM ITS OWN WORDS (fix round 29, CA: D-02-R28-02). A promise settled before the readings gave
+ * a day kept the time its words were heard. Only the day changes, and only while it still ended as it was read.
+ */
+export async function theDayASettledPromiseEnded(prisma: PrismaService, p: { id: string; status: string; settledAt: Date }, on: Date): Promise<number> {
+  const done = await (prisma as any).groundCommitment.updateMany({ where: { id: p.id, status: p.status, settledAt: p.settledAt }, data: { settledAt: on } });
+  return done?.count ?? 0;
+}
+
+/**
+ * A PROMISE SETTLED ON WORDS ITS OWN READING DOES NOT LET STAND IS OPEN AGAIN (fix round 30, DF: D-17-R29-02). Settled before round 29's rule,
+ * George's payment was kept done on a claim the same check-in told him stays unconfirmed. Only while it still ended as it was read.
+ */
+export async function aPromiseSettledOnWordsThatDoNotStand(prisma: PrismaService, p: { id: string; status: string; settledAt: Date }): Promise<number> {
+  const done = await (prisma as any).groundCommitment.updateMany({ where: { id: p.id, status: p.status, settledAt: p.settledAt, settledBy: 'SAID' }, data: { status: 'UNKNOWN', settledAt: null, settledInCheckInId: null, settledBy: null, settledWords: null, settledByParticipantId: null } });
+  return done?.count ?? 0;
+}
+
+/** Whose words settled a promise, where it was settled before that was kept (fix round 30, DF: D-12-R23-04). Never over one already kept. */
+export async function whoseWordsSettledAPromise(prisma: PrismaService, id: string, participantId: string): Promise<number> {
+  const done = await (prisma as any).groundCommitment.updateMany({ where: { id, settledByParticipantId: null, settledBy: 'SAID' }, data: { settledByParticipantId: participantId } });
+  return done?.count ?? 0;
 }

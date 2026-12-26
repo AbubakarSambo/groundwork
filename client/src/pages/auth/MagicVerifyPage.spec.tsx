@@ -4,6 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { MagicVerifyPage } from './MagicVerifyPage'
 import { authApi } from '@/api/auth'
 import { entryApi } from '@/api/entry'
+import { useAuthStore } from '@/stores/auth'
 
 /**
  * Bug A guard: MagicVerifyPage unconditionally routed every successful
@@ -43,6 +44,9 @@ function renderPage(token: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  /* Each test is a fresh browser: nobody is signed in yet. The previous test's sign-in used to stay in the store, which now counts as
+     somebody else signing in and takes that person's set-up away (D-024). */
+  useAuthStore.setState({ user: null, token: null, isAuthenticated: false })
 })
 
 describe('MagicVerifyPage - Bug A (wrong-flow routing)', () => {

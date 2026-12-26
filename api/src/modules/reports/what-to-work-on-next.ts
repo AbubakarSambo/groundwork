@@ -119,6 +119,9 @@ export interface CoachingInputs {
   noticedBehaviour: string | null;
   sessionNumber: number;
   totalSessions: number | null;
+  /** How many check-ins of their own they have finished, their own extra ones included: "nothing repeats yet, which is normal this early" is
+      about them, and Achieng read it on her eighth (D-02-R4-01). Not given, the session number stands in. */
+  checkInsTheyHaveDone?: number;
   /**
    * WHETHER THIS IS THE CLOSING SESSION, WHICH THE COUNT CANNOT TELL YOU. A lead can end a ground
    * early - "begin the closing session" on session 4 of 6 - and `sessionNumber >= totalSessions`
@@ -293,7 +296,7 @@ const GENERAL_ROLE_BLOCK = {
   ofWork: null,
   onTrack: 'What you said can be checked later, because it has a date, a number or a name on it. You also say what you did about anything that stalled.',
   goingWrong: 'Some of what you said will be hard to check later. It has no dates, numbers or names, or things were named and not carried through.',
-  protectAgainst: 'A short account is not a weak one. If you said little, little may have happened yet, or nobody may have asked the right question. Nothing here is read against a kind of job.',
+  protectAgainst: 'Saying little is not doing badly. If you said little, little may have happened yet, or nobody may have asked the right question. Nothing here is read against a kind of job.',
   noticed: null,
   lookingLike: null,
 };
@@ -351,7 +354,7 @@ export function whatToWorkOnNext(i: CoachingInputs): WhatToWorkOnNext {
     ? `This is ${where}. What you have said so far reads as ${about}.`
     : `This is ${where} of ${about}.`;
 
-  const early = i.sessionNumber <= 2;
+  const early = (i.checkInsTheyHaveDone ?? i.sessionNumber) <= 2;
   const last = i.isFinalSession === true || (i.totalSessions != null && i.sessionNumber >= i.totalSessions);
   const actions: string[] = [];
 

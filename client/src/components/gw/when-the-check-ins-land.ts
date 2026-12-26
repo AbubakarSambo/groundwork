@@ -105,6 +105,9 @@ export function sayTheDate(d: Date): string {
  * The panel knows which fields are still empty and never said so; a person filled in three of five
  * and had no way to tell. Absences are named as absences, in the product's own voice, without
  * telling anybody off for them - every one of these is optional and the check-in runs without it.
+ *
+ * FULL SENTENCES, NOT LABELS (20-day run, D-011): "Set: a name, a rhythm..." and "Still to set: ..." joined pieces with a colon.
+ * The number of people is the caller's one list (EntryChatPage's peopleOnTheList), said as it is.
  */
 export function whatIsSetAndWhatIsNot(a: {
   name: string
@@ -117,19 +120,19 @@ export function whatIsSetAndWhatIsNot(a: {
   if (!a.name.trim()) missing.push('a name')
   if (!a.cadenceChosen) missing.push('a rhythm')
   if (!a.startsAt) missing.push('a start date')
-  if (a.peopleAdded === 0) missing.push('anybody else')
+  if (a.peopleAdded === 0) missing.push('any people')
 
   if (missing.length === 0) {
     const days = workingDaysOf(a.workingDays).length
       ? ' Check-ins only open on the days you picked.'
       : ''
-    return `Set: a name, a rhythm, a start date and ${a.peopleAdded} ${a.peopleAdded === 1 ? 'person' : 'people'}.${days}`
+    return `It has a name, a rhythm, a start date and ${a.peopleAdded} ${a.peopleAdded === 1 ? 'person' : 'people'}.${days}`
   }
   const last = missing.pop()
-  const list = missing.length ? `${missing.join(', ')} and ${last}` : last
-  return a.peopleAdded === 0 && missing.length === 0 && last === 'anybody else'
+  const list = missing.length ? `${missing.join(', ')} or ${last}` : last
+  return a.peopleAdded === 0 && missing.length === 0 && last === 'any people'
     ? 'You have not added anybody else yet. A check-in with one person still works, and it stays a note to yourself until somebody joins it.'
-    /* "Still to set" rather than "not set yet": the rhythm field already says "Not set yet" right
-       above this, and two lines opening the same way read as the same warning printed twice. */
-    : `Still to set: ${list}. You can start without any of it, and it is easier to change now than later.`
+    /* Not "not set yet": the rhythm field already says "Not set yet" right above this, and two lines opening the same way read as
+       the same warning printed twice. */
+    : `You have not given it ${list} yet. You can start without any of it, and it is easier to change now than later.`
 }

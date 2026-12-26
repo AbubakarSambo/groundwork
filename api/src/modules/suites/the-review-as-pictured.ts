@@ -29,6 +29,13 @@ export function theReviewAsPictured(input: {
   personFirst: string
   isThePerson: boolean
   deciderFirst: string | null
+  /** Whether this reader is the one who decides it, so they read "you". */
+  readerDecides?: boolean
+  /**
+   * WHERE THE REVIEW STANDS, from the review's own row (D-16-04, 20-day run: Lilian read "You decided it on 14 January" above "The
+   * review is a draft. Lilian decides."). Null while nobody has decided it. `byFirst` is whoever has decided it now ("you" for the reader).
+   */
+  decided?: { byFirst: string | null; on: string; appealed: boolean } | null
   theirView: string | null
   goalVersions: AGoalVersionRead[]
   directionChanges: ADirectionChange[]
@@ -122,8 +129,42 @@ export function theReviewAsPictured(input: {
     committed,
     blockedOrDropped,
     ownViewHeading: isThePerson ? 'Your own view' : `${personFirst}’s own view`,
-    ownView: input.theirView?.trim() ? `“${clean(input.theirView.trim())}.”` : isThePerson ? 'You have not added your view yet.' : `${personFirst} has not added their view yet.`,
-    decidesHeading: `${input.deciderFirst ?? 'The person who writes it'} decides`,
-    decides: `The review is a draft. ${input.deciderFirst ?? 'Whoever writes it'} decides and gives the reasons. ${isThePerson ? 'You see them, can add your side, and can appeal.' : `${personFirst} sees them, can add their side, and can appeal.`}`,
+    /* Said from the review's state: once it is decided, a view not added is not still to come (D-16-04). A person's gender is never known, so never "their view". */
+    ownView: input.theirView?.trim() ? `“${clean(input.theirView.trim())}.”`
+      : input.decided ? (isThePerson ? 'You did not add your own view before the decision.' : `${personFirst}’s own view was not added before the decision.`)
+        : isThePerson ? 'You have not added your own view yet.' : `${personFirst}’s own view is not in yet.`,
+    ...theStageSaid(input),
+  };
+}
+
+/**
+ * WHO DECIDES, AND WHERE IT STANDS, said from the review's state and nothing else (D-16-04). Before the decision: who decides, and
+ * whether the person's own view is in yet, so it is asked for before anyone decides. After it: who decided and on which day.
+ */
+function theStageSaid(input: Parameters<typeof theReviewAsPictured>[0]): { decidesHeading: string; decides: string } {
+  const { personFirst, isThePerson } = input;
+  const d = input.decided ?? null;
+  if (d) {
+    const by = d.byFirst?.trim() || null;
+    const By = by === 'you' ? 'You' : by;
+    const after = isThePerson
+      ? (d.appealed ? 'You have appealed it.' : 'You can read the decision and the reasons, and you can appeal.')
+      : `${personFirst} reads the decision and the reasons${d.appealed ? ', and has appealed it.' : ', and can appeal.'}`;
+    return {
+      decidesHeading: By ? `${By} decided` : 'Decided',
+      decides: `${By ? `${By} decided this review` : 'This review was decided'} on ${dayAndMonth(d.on)}. ${after}`,
+    };
+  }
+  const decider = input.readerDecides ? 'you' : input.deciderFirst?.trim() || null;
+  const Decider = decider === 'you' ? 'You' : decider ?? 'Whoever writes it';
+  const hasView = !!input.theirView?.trim();
+  const view = isThePerson
+    ? (hasView ? 'You have added your own view.' : `Add your own view before ${decider ?? 'the decision'}${decider ? ' decides' : ''}.`)
+    : hasView ? `${personFirst}’s own view is in.`
+      : `${personFirst}’s own view is not in yet, so ${decider === 'you' ? 'ask for it before you decide' : 'it should be asked for before the decision'}.`;
+  const then = isThePerson ? 'You then read the decision and the reasons, and you can appeal.' : `${personFirst} then reads the decision and the reasons, and can appeal.`;
+  return {
+    decidesHeading: `${Decider} ${decider === 'you' ? 'decide' : 'decides'}`,
+    decides: `Nobody has decided this review yet. ${Decider} ${decider === 'you' ? 'decide' : 'decides'} and ${decider === 'you' ? 'give' : 'gives'} the reasons. ${view} ${then}`,
   };
 }

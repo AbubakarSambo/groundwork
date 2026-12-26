@@ -1,67 +1,103 @@
 import { AssistantService } from './assistant.service';
+import { aCheckInWithItsRounds } from './__fixtures__/a-check-in-with-its-rounds';
 import { route } from './the-router-is-deterministic';
 import { CAPABILITY_BY_KEY } from './what-the-assistant-can-do';
 import { SEED_PROMPTS } from '../conversation/prompt-library';
 import {
-  THINK_IT_THROUGH_PROMPT, THINK_IT_THROUGH_PROMPT_KEY, THE_OFFER, NOT_ENOUGH_TO_GO_ON, COULD_NOT_LAY_OUT, WHAT_TO_THINK_ABOUT,
-  anOptionIsSafe, theOptionIs, sayItRecommends, theOptionsThatStay, theOptionsSaid,
+  THINK_IT_THROUGH_PROMPT, THINK_IT_THROUGH_PROMPT_KEY, THE_OFFER, NOT_ENOUGH_TO_GO_ON, WHAT_TO_THINK_ABOUT, A_CHECK_IN_WOULD_HELP,
+  aSentenceIsGrounded, theAdviceThatStays, theAdviceSaid,
 } from './think-it-through';
 
 /**
- * WEEK 19: "HELP ME THINK IT THROUGH". Options are laid out, nothing is chosen, nothing is written.
+ * "HELP ME THINK IT THROUGH", AS EACH READER READS IT (week 19; 20-day run, retest 5, D-09-R5-03 and D-08-R5-01).
  *
- * A real AssistantService over an in-memory database and a stub model. Rukia leads "Sales team, Q3".
- * Baraka takes part in it. Grace is an admin who is not in "Performance plan for Baraka" (a PIP
- * check-in) and was not given access to it. Private things exist in the pretend database (a question
- * somebody put to Ask Groundwork, a lead's private note, a person's own report) and the tests check
- * that none of them ever reaches the model or the page.
+ * A real AssistantService over an in-memory database and a stub model. Tana River studio: Amani Odhiambo leads and runs "S09 Studio
+ * direction", set up for exactly the hotels-or-NGOs question, with Jabari and Wambui in it. Wambui takes part and runs nothing.
+ * Thandiwe Dube is an admin who is in none of the studio's check-ins and runs "D2T VAT monthly". Amani also runs "Performance plan for
+ * Kito", which nobody else may read. Private things exist in the pretend database (a question somebody put to Ask Groundwork, a lead's
+ * private note, a person's own report) and the tests check that none of them ever reaches the model or the page.
+ *
+ * CHANGED 19 December 2026 (D-09-R5-03): the lane laid out two to four options in a fixed frame and never advised, read only a lead's
+ * or an admin's first three check-ins, and never read a check-in's name and what it is for. Amani read "Here are three options for run
+ * this without forcing one of them to cave" and "I found nothing written down about this" while S09 was set up for that question. The
+ * old tests of the options frame and of "it never recommends" checked that behaviour and are replaced by what each person reads now.
+ *
+ * CHANGED 19 December 2026, retest 6 (D-09-R5-03, D-08-R6-01): a flag the model set put the fixed sentence "Nothing you can read in
+ * Groundwork speaks to this yet" above advice that named running work, and only the seven newest check-ins had their latest round read.
+ * The flag and the sentence are gone: the model says in its own words where its advice comes from, so the tests that expected the fixed
+ * sentence now read the model's own words, and a new test checks that an older check-in's round reaches the model.
  */
 
-const PRIVATE = ['PRIVATE-QUESTION-TEXT', 'LEAD-PRIVATE-NOTE', 'BARAKAS-OWN-REPORT', 'LOAD-ACROSS-CHECK-INS'];
+const PRIVATE = ['PRIVATE-QUESTION-TEXT', 'LEAD-PRIVATE-NOTE', 'KITOS-OWN-REPORT', 'LOAD-ACROSS-CHECK-INS'];
 const PLAN_ONLY = 'PLAN-ONLY-LINE';
+const S09_BRIEF = 'LEADS-OWN-BRIEF Jabari wants hotel work and Wambui wants NGO jobs, and I want to hear both before the studio picks a direction.';
+const S09_TOLD = 'A check-in on which way the studio should go next, hotels or NGOs.';
+const JABARI_SAID = 'Hotels pay within a month and we have two leads in Diani.';
+const WAMBUI_SAID = 'NGO jobs keep the studio busy in the slow months.';
+const BARAKA_SAID = 'We need him to say who signs off designs, and a weekly design review slot.';
+const NOTHING_SPEAKS = 'Nothing you can read in Groundwork bears on this yet, so my advice comes from what you told me and from what usually works.';
 
-function world(asker: 'rukia' | 'baraka' | 'grace', model: (system: string, prompt: string) => any) {
+type Asker = 'amani' | 'wambui' | 'thandiwe';
+
+function world(asker: Asker, model: (system: string, prompt: string) => any, reading: Record<string, any> = {}, newer: any[] = []) {
   const people: any[] = [
-    { id: 'p-rukia', externalId: 'u-rukia', displayName: 'Rukia Otieno', linkedUserId: 'user-rukia', active: true, department: 'Sales' },
-    { id: 'p-baraka', externalId: 'u-baraka', displayName: 'Baraka Mwangi', linkedUserId: 'user-baraka', active: true, department: 'Sales' },
-    { id: 'p-grace', externalId: 'u-grace', displayName: 'Grace Wanjiru', linkedUserId: 'user-grace', active: true, department: 'Finance' },
+    { id: 'p-amani', externalId: 'u-amani', displayName: 'Amani Odhiambo', linkedUserId: 'user-amani', active: true, department: 'Studio' },
+    { id: 'p-wambui', externalId: 'u-wambui', displayName: 'Wambui Njoroge', linkedUserId: 'user-wambui', active: true, department: 'Studio' },
+    { id: 'p-jabari', externalId: 'u-jabari', displayName: 'Jabari Otieno', linkedUserId: 'user-jabari', active: true, department: 'Studio' },
+    { id: 'p-thandiwe', externalId: 'u-thandiwe', displayName: 'Thandiwe Dube', linkedUserId: 'user-thandiwe', active: true, department: 'Finance' },
   ];
   const me = people.find((p) => p.id === `p-${asker}`)!;
-  const roles: Record<string, string> = { 'user-rukia': 'LEAD', 'user-baraka': 'MEMBER', 'user-grace': 'ADMIN' };
+  const roles: Record<string, string> = { 'user-amani': 'LEAD', 'user-wambui': 'MEMBER', 'user-jabari': 'MEMBER', 'user-thandiwe': 'ADMIN' };
+  const firstNames: Record<string, string> = { 'user-amani': 'Amani', 'user-wambui': 'Wambui', 'user-thandiwe': 'Thandiwe' };
   const grounds: any[] = [
-    { id: 'g-sales', label: 'Sales team, Q3', organizationId: 'org-a', scenario: 'TEAM_CHECK', initiatorId: 'user-rukia', createdByUserId: 'user-rukia', participants: [{ userId: 'user-rukia' }, { userId: 'user-baraka' }] },
-    { id: 'g-plan', label: 'Performance plan for Baraka', organizationId: 'org-a', scenario: 'PIP', initiatorId: 'user-rukia', createdByUserId: 'user-rukia', participants: [{ userId: 'user-rukia' }, { userId: 'user-baraka' }] },
+    ...newer,
+    { id: 'g-s09', label: 'S09 Studio direction', organizationId: 'org-a', scenario: 'TEAM_CHECK', status: 'ACTIVE', initiatorId: 'user-amani', createdByUserId: 'user-amani', brief: S09_BRIEF, toldToParticipants: S09_TOLD, participants: [{ userId: 'user-amani' }, { userId: 'user-jabari' }, { userId: 'user-wambui' }] },
+    { id: 'g-plan', label: 'Performance plan for Kito', organizationId: 'org-a', scenario: 'PIP', status: 'ACTIVE', initiatorId: 'user-amani', createdByUserId: 'user-amani', brief: PLAN_ONLY, toldToParticipants: PLAN_ONLY, participants: [{ userId: 'user-amani' }] },
+    { id: 'g-vat', label: 'D2T VAT monthly', organizationId: 'org-a', scenario: 'TEAM_CHECK', status: 'ACTIVE', initiatorId: 'user-thandiwe', createdByUserId: 'user-thandiwe', brief: 'VAT filed by the 20th each month.', toldToParticipants: 'A monthly check-in on the VAT filing.', participants: [{ userId: 'user-thandiwe' }] },
+    { id: 'g-old', label: 'S01 Old launch', organizationId: 'org-a', scenario: 'TEAM_CHECK', status: 'CLOSED', initiatorId: 'user-amani', createdByUserId: 'user-amani', brief: 'OLD-AND-OVER', toldToParticipants: 'OLD-AND-OVER', participants: [{ userId: 'user-amani' }, { userId: 'user-wambui' }] },
   ];
   const served: string[] = [];
   const reports = {
     sessionReport: jest.fn(async (groundId: string, _n: number, userId: string) => {
       served.push(`${groundId}:${userId}`);
-      if (groundId === 'g-plan') return { whatEachPersonSaid: [{ who: 'Baraka Mwangi', isYou: false, lines: [PLAN_ONLY] }] };
-      /* What this reader is served: the lead reads Baraka's exact lines; nobody else's are here. */
-      return { whatEachPersonSaid: [{ who: 'Baraka Mwangi', isYou: asker === 'baraka', lines: ['We lost the Kisumu depot in August.'] }] };
+      if (groundId === 'g-s08') return { whatEachPersonSaid: [{ who: 'Baraka Mwita', isYou: false, lines: [BARAKA_SAID] }] };
+      if (groundId === 'g-plan') return { whatEachPersonSaid: [{ who: 'Kito Mwangi', isYou: false, lines: [PLAN_ONLY] }] };
+      if (groundId === 'g-s09') {
+        /* What each reader is served, as the report decides it: the lead reads both; Wambui reads her own words only. */
+        const rows = [
+          { who: 'Jabari Otieno', isYou: false, lines: [JABARI_SAID] },
+          { who: 'Wambui Njoroge', isYou: userId === 'user-wambui', lines: [WAMBUI_SAID] },
+        ];
+        return { whatEachPersonSaid: userId === 'user-amani' ? rows : rows.filter((r) => r.isYou) };
+      }
+      return { whatEachPersonSaid: [] };
     }),
   };
   const calls: { system: string; prompt: string }[] = [];
-  /* CHANGED 1 December 2026 (Halden round 3, group 5): every message is now read once by the model before it is answered (the one reading). Those
-     reads are kept apart from the thinking-through call, and are checked for private things too. The stand-in reads it as no reading, so the
-     rules place it as before. */
   const readings: string[] = [];
   const extract = jest.fn(async (system: string, history: any[], tool?: any) => {
     const prompt = history[0].content as string;
-    if (tool?.name === 'what_the_message_is') { readings.push(prompt); return null; }
+    if (tool?.name === 'what_the_message_is') { readings.push(prompt); return Object.entries(reading).find(([k]) => prompt.includes(k))?.[1] ?? null; }
+    if (tool?.name !== 'give_advice') return null;
     calls.push({ system, prompt });
     return model(system, prompt);
   });
   const writes: string[] = [];
   const writer = (name: string) => jest.fn(async () => { writes.push(name); return {}; });
+  const byId = (where: any) => (g: any) => !where?.id?.in || where.id.in.includes(g.id);
   const prisma: any = {
     person: {
       findFirst: jest.fn(async ({ where }: any) => people.find((p) => (where.id ? p.id === where.id : p.externalId === where.externalId)) ?? null),
       findMany: jest.fn(async () => people),
     },
+    user: { findUnique: jest.fn(async ({ where }: any) => ({ firstName: firstNames[where.id] ?? null, lastName: null })) },
     organizationMembership: { findUnique: jest.fn(async ({ where }: any) => ({ role: roles[where.userId_organizationId.userId] })) },
-    ground: { findMany: jest.fn(async () => grounds) },
-    checkIn: { findMany: jest.fn(async () => [{ sessionNumber: 1, completedAt: new Date('2026-09-24T10:00:00Z') }]) },
+    ground: {
+      findMany: jest.fn(async ({ where }: any = {}) => grounds.filter(byId(where)).filter((g) => !where?.status?.notIn || !where.status.notIn.includes(g.status))),
+      /* Each check-in's round 1, finished, as the one count of the round reads it. */
+      findUnique: jest.fn(async ({ where }: any) => { const g = grounds.find((x: any) => x.id === where.id); return g ? aCheckInWithItsRounds(g, [{ sessionNumber: 1, completedAt: new Date('2027-01-14T10:00:00Z') }]) : null; }),
+    },
+    checkIn: { findMany: jest.fn(async () => [{ sessionNumber: 1, completedAt: new Date('2027-01-14T10:00:00Z') }]) },
     assistantProposal: { findFirst: jest.fn(async () => null), create: writer('proposal'), update: writer('proposal') },
     assistantTurn: { count: jest.fn(async () => 5), createMany: jest.fn(async () => ({ count: 2 })), findMany: jest.fn(async () => [{ content: PRIVATE[0] }]) },
     commitment: { create: writer('commitment'), update: writer('commitment') },
@@ -71,13 +107,14 @@ function world(asker: 'rukia' | 'baraka' | 'grace', model: (system: string, prom
   };
   const truth = {
     forPerson: async () => ({
-      objectives: { value: asker === 'grace' ? [] : [{ title: 'Signed-off client deliverables', measure: null, target: '3', dueDate: new Date('2026-12-15T00:00:00Z'), justification: 'the client signs off in December', approach: null, theirs: true }] },
-      commitments: { value: asker === 'grace' ? [] : [{ text: 'Send the Westgate price list', dueSaid: 'Friday', state: 'OPEN' }] },
+      objectives: { value: asker === 'amani' ? [{ title: 'Studio jobs signed', measure: null, target: '6', dueDate: new Date('2027-03-31T00:00:00Z'), justification: null, approach: null, theirs: true }] : [] },
+      commitments: { value: asker === 'wambui' ? [{ text: 'Send the NGO list to Amani', dueSaid: 'Friday', state: 'OPEN' }] : [] },
     }),
   };
-  const prompts = { getActive: jest.fn(async () => ({ id: 'pv-stored-7', content: 'STORED: ' + THINK_IT_THROUGH_PROMPT })) };
+  const desk = { retrieve: jest.fn(async () => ({ cards: asker === 'thandiwe' ? [{ title: 'Finance handbook - VAT', body: 'VAT is filed by the 20th of each month.' }] : [], truncated: false })) };
+  const prompts = { getActive: jest.fn(async () => ({ id: 'pv-stored-8', content: 'STORED: ' + THINK_IT_THROUGH_PROMPT })) };
   const service = new AssistantService(
-    prisma, { respond: jest.fn(async () => { throw new Error('model off'); }), extract } as any, { retrieve: jest.fn(async () => ({ cards: [], truncated: false })) } as any,
+    prisma, { respond: jest.fn(async () => { throw new Error('model off'); }), extract } as any, desk as any,
     { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }) } as any,
     { statusFor: async () => ({ roleName: null, gates: [], left: [] }) } as any,
     { pendingFor: async () => [], decide: async () => { throw new Error('none'); } } as any,
@@ -90,45 +127,37 @@ function world(asker: 'rukia' | 'baraka' | 'grace', model: (system: string, prom
     prompts as any,
   );
   const say = (message: string) => service.respond('org-a', me.id, message);
-  return { say, calls, readings, writes, served, reports, prompts };
+  return { say, calls, readings, writes, served, reports, prompts, desk };
 }
 
 const words = (r: any) => r.blocks.filter((b: any) => b.type === 'text').map((b: any) => b.body).join('\n');
 
-/** A stub model that writes good options out of exactly what it was given. */
-const goodOptions = () => ({
-  options: [
-    {
-      name: 'keep the target at 3',
-      means: 'It would mean that the team keeps working to 3 deliverables signed off by 15 December.',
-      assumes: 'It assumes that the client can still sign off in December.',
-      working: 'You would know it is working if each deliverable has a sign-off date before 15 December.',
-    },
-    {
-      name: 'raise the target',
-      means: 'It would mean that the team takes on more deliverables in the same time.',
-      assumes: 'It assumes that the Kisumu depot work does not take the team away from the client work.',
-      working: 'You would know it is working if the first extra deliverables are started by the end of the month.',
-    },
-    {
-      name: 'keep 3 and add a review point',
-      means: 'It would mean that the target stays the same and the team looks at it again part of the way through.',
-      assumes: 'It assumes that a review point is enough to catch a slip early.',
-      working: 'You would know it is working if the review finds nothing that surprises you.',
-    },
-  ],
-});
+/** A stub model that advises from exactly what it was given, and starts from S09 when it was given S09. */
+const adviser = (_system: string, prompt: string) => {
+  if (prompt.includes('"S09 Studio direction"')) {
+    return {
+      aCheckInWouldHelp: false,
+      advice: [
+        'Start from "S09 Studio direction", which you set up for exactly this, so you hear which way the studio should go next.',
+        'Jabari says hotels pay within a month and there are leads in Diani, and Wambui says NGO jobs keep the studio busy in the slow months. Both are true, so put them side by side against your target of 6 studio jobs signed.',
+        'Agree with both of them what would settle it before anybody argues for a side, such as how fast the money comes in and how busy the slow months are.',
+      ],
+    };
+  }
+  return {
+    aCheckInWouldHelp: true,
+    advice: [
+      NOTHING_SPEAKS,
+      'Meet each person on their own first and ask what they want and why.',
+      'Then agree what would settle it before anybody argues for a side.',
+    ],
+  };
+};
 
-beforeAll(() => { jest.useFakeTimers({ now: new Date('2026-10-01T09:00:00Z') }); });
+const CAVE = 'Jabari wants us chasing hotel work and Wambui keeps pushing for NGO jobs. How do I run this without forcing one of them to cave? Help me think it through.';
+
+beforeAll(() => { jest.useFakeTimers({ now: new Date('2027-01-15T09:00:00Z') }); });
 afterAll(() => { jest.useRealTimers(); });
-
-/** What a model with nothing written down to draw on can say without inventing anything. */
-const generalOptions = () => ({
-  options: [
-    { name: 'move the deadline', means: 'It would mean that the team gets more time and the work after it starts later.', assumes: 'It assumes that nobody is waiting on the original date.', working: 'You would know it is working if the new date is kept.' },
-    { name: 'cut the scope', means: 'It would mean that the team keeps the date and does less by then.', assumes: 'It assumes that the smaller piece is still worth delivering.', working: 'You would know it is working if the people waiting on it are content with the smaller piece.' },
-  ],
-});
 
 describe('the router and the register', () => {
   it.each([
@@ -138,51 +167,43 @@ describe('the router and the register', () => {
     'brainstorm how to hit the quarter',
   ])('takes %s', (m) => expect(route(m).lane).toBe('think_it_through'));
 
-  it('leaves the lanes that change something, and setting a target, where they were', () => {
-    expect(route('set a target for Q4').lane).toBe('set_an_objective');
-    expect(route('add a commitment: call the depot').lane).toBe('add_a_commitment');
-  });
-
   it('is declared as a capability that writes nothing, and its prompt is seeded to be stored', () => {
     expect(CAPABILITY_BY_KEY.get('think_it_through')?.writes).toBe('nothing');
     expect(SEED_PROMPTS.find((s) => s.key === THINK_IT_THROUGH_PROMPT_KEY)?.content).toBe(THINK_IT_THROUGH_PROMPT);
   });
 });
 
-describe('as a lead', () => {
-  it('lays out options, says what each means, assumes and shows, and offers the next step as a question', async () => {
-    const w = world('rukia', goodOptions);
-    const r = await w.say('help me think through the Q4 target');
+describe('Amani, who runs the check-in set up for her question (D-09-R5-03)', () => {
+  it('reads advice that starts from "S09 Studio direction", and no options frame', async () => {
+    const w = world('amani', adviser);
+    const r: any = await w.say(CAVE);
     const said = words(r);
     expect(r.lane).toBe('think_it_through');
-    expect(said).toContain('Here are three options for the Q4 target. I am not choosing for you, and nothing has been written.');
-    expect(said).toContain('The first option is to keep the target at 3.');
-    expect(said).toContain('It would mean that the team keeps working to 3 deliverables signed off by 15 December.');
-    expect(said).toContain('It assumes that the client can still sign off in December.');
-    expect(said).toContain('You would know it is working if each deliverable has a sign-off date before 15 December.');
-    expect(said.endsWith(THE_OFFER)).toBe(true);
-    expect(said).not.toMatch(/recommend|you should|the best option/i);
+    expect(said).toBe([
+      'Start from "S09 Studio direction", which you set up for exactly this, so you hear which way the studio should go next.',
+      'Jabari says hotels pay within a month and there are leads in Diani, and Wambui says NGO jobs keep the studio busy in the slow months. Both are true, so put them side by side against your target of 6 studio jobs signed.',
+      'Agree with both of them what would settle it before anybody argues for a side, such as how fast the money comes in and how busy the slow months are.',
+      THE_OFFER,
+    ].join('\n\n'));
+    expect(said).not.toMatch(/options for|I found nothing written down|Here are (two|three|four) options/);
   });
 
-  it('writes nothing at all', async () => {
-    const w = world('rukia', goodOptions);
-    await w.say('help me think through the Q4 target');
+  it('gives the model each running check-in she runs, with what it is for and what its latest round served her', async () => {
+    const w = world('amani', adviser);
+    await w.say(CAVE);
+    const given = w.calls[0].prompt;
+    expect(given).toContain('You run the check-in "S09 Studio direction". What it is for, as you are told it.');
+    expect(given).toContain(`In the latest round of "S09 Studio direction", Jabari Otieno said "${JABARI_SAID}".`);
+    expect(given).toContain(`In the latest round of "S09 Studio direction", Wambui Njoroge said "${WAMBUI_SAID}".`);
+    expect(given).toContain('Your target "Studio jobs signed" is 6 and is due 31 March.');
+    /* A check-in that is over is not one she is running. */
+    expect(given).not.toContain('S01 Old launch');
     expect(w.writes).toEqual([]);
   });
 
-  it('draws on what she may read, as she is served it, and on her own target and commitment', async () => {
-    const w = world('rukia', goodOptions);
-    await w.say('help me think through the Q4 target');
-    const given = w.calls[0].prompt;
-    expect(given).toContain('Your target "Signed-off client deliverables" is 3 and is due 15 December.');
-    expect(given).toContain('You have committed to "Send the Westgate price list", which you said is due Friday.');
-    expect(given).toContain('In the check-in Sales team, Q3, Baraka Mwangi said "We lost the Kisumu depot in August."');
-    expect(w.reports.sessionReport).toHaveBeenCalledWith('g-sales', 1, 'user-rukia', 'org-a');
-  });
-
   it('never gives the model anything private, and never shows it', async () => {
-    const w = world('rukia', goodOptions);
-    const r = await w.say('what are my options for the Q4 target');
+    const w = world('amani', adviser);
+    const r = await w.say(CAVE);
     for (const secret of PRIVATE) {
       expect(w.calls[0].prompt).not.toContain(secret);
       for (const read of w.readings) expect(read).not.toContain(secret);
@@ -191,133 +212,147 @@ describe('as a lead', () => {
   });
 
   it('runs the stored prompt and records which version ran', async () => {
-    const w = world('rukia', goodOptions);
-    const r: any = await w.say('help me think through the Q4 target');
+    const w = world('amani', adviser);
+    const r: any = await w.say(CAVE);
     expect(w.calls[0].system.startsWith('STORED: ')).toBe(true);
-    expect(r.promptVersionId).toBe('pv-stored-7');
+    expect(r.promptVersionId).toBe('pv-stored-8');
     expect(r.composedBy).toBe('model');
   });
 
+  it('reaches advice for a new manager\'s first month when the reading places it there (D-08-R5-01)', async () => {
+    const halima = 'Halima Said starts on 1 February as our account manager and Kito and Wambui will report to her. What should her first month look like so the team trusts her?';
+    const w = world('amani', () => ({
+      aCheckInWouldHelp: true,
+      advice: [NOTHING_SPEAKS, 'In her first month, let Halima meet Kito and Wambui one at a time before 1 February is out, and ask each of them what they need from her.'],
+    }), { [halima]: { is: 'question', means: { kind: 'question', guide: 'think_it_through', about: 'Halima Said' } } });
+    const r: any = await w.say(halima);
+    expect(r.lane).toBe('think_it_through');
+    expect(words(r)).toBe([
+      NOTHING_SPEAKS,
+      'In her first month, let Halima meet Kito and Wambui one at a time before 1 February is out, and ask each of them what they need from her.',
+      A_CHECK_IN_WOULD_HELP,
+      THE_OFFER,
+    ].join('\n\n'));
+    expect(words(r)).not.toMatch(/cannot say from the record/);
+  });
+
+  it('gives the model what her team said when an earlier manager started, however many check-ins are newer (D-08-R6-01)', async () => {
+    const halima = 'We are bringing in a studio manager, Halima Said, from 1 February. How should I set up her first few weeks so it actually works?';
+    const newer = Array.from({ length: 12 }, (_, i) => ({ id: `g-new-${i}`, label: `R6 newer ${i + 1}`, organizationId: 'org-a', scenario: 'TEAM_CHECK', status: 'ACTIVE', initiatorId: 'user-amani', createdByUserId: 'user-amani', brief: 'Weekly work.', toldToParticipants: 'Weekly work.', participants: [{ userId: 'user-amani' }] }));
+    const s08 = { id: 'g-s08', label: 'S08 New manager Jabari', organizationId: 'org-a', scenario: 'TEAM_CHECK', status: 'ACTIVE', initiatorId: 'user-amani', createdByUserId: 'user-amani', brief: "Every two weeks you tell Amani how Jabari's takeover as manager of the design team is going.", toldToParticipants: 'How the takeover is going.', participants: [{ userId: 'user-amani' }] };
+    const w = world('amani', (_s, prompt) => ({
+      aCheckInWouldHelp: false,
+      advice: prompt.includes(BARAKA_SAID)
+        ? ['Start from "S08 New manager Jabari", where your team said what they needed when Jabari started, and settle with Halima who signs off designs before 1 February.']
+        : [NOTHING_SPEAKS],
+    }), { [halima]: { is: 'question', means: { kind: 'question', guide: 'think_it_through', about: 'Halima Said' } } }, [...newer, s08]);
+    const r: any = await w.say(halima);
+    expect(w.calls[0].prompt).toContain(`In the latest round of "S08 New manager Jabari", Baraka Mwita said "${BARAKA_SAID}".`);
+    expect(w.calls[0].prompt).toContain('You run the check-in "R6 newer 12".');
+    expect(words(r)).toBe([
+      'Start from "S08 New manager Jabari", where your team said what they needed when Jabari started, and settle with Halima who signs off designs before 1 February.',
+      THE_OFFER,
+    ].join('\n\n'));
+    expect(words(r)).not.toContain('Nothing you can read');
+  });
+
+  it('is told to look through every check-in for one that bears on the question, and to say so in its own words only when none does', () => {
+    expect(THINK_IT_THROUGH_PROMPT).toContain('such as what a team said when an earlier manager started, when somebody new is starting now');
+    expect(THINK_IT_THROUGH_PROMPT).toContain('Only when nothing you were given bears on it, say so in one plain sentence at the start');
+    expect(THINK_IT_THROUGH_PROMPT).not.toContain('onRecord');
+  });
+});
+
+describe('Wambui, a member reading the check-in she is in', () => {
+  it('is given its name, what it is for as she is told it, and only what the round served her; never the lead\'s brief', async () => {
+    const w = world('wambui', adviser);
+    const r = await w.say('How do I make the case for NGO work without a fight with Jabari? Help me think it through.');
+    const given = w.calls[0].prompt;
+    expect(given).toContain(`You are in the check-in "S09 Studio direction". What it is for, as you are told it. ${S09_TOLD}`);
+    expect(given).toContain(`In the latest round of "S09 Studio direction", you said "${WAMBUI_SAID}".`);
+    expect(given).toContain('You have committed to "Send the NGO list to Amani", which you said is due Friday.');
+    expect(given).not.toContain('LEADS-OWN-BRIEF');
+    expect(given).not.toContain(JABARI_SAID);
+    expect(w.served).toEqual(['g-s09:user-wambui']);
+    for (const secret of [...PRIVATE, PLAN_ONLY]) expect(given).not.toContain(secret);
+    expect(words(r)).toContain('Start from "S09 Studio direction"');
+    expect(w.writes).toEqual([]);
+  });
+
+  it('is never offered a check-in to set up, since she runs none', async () => {
+    const w = world('wambui', () => ({ aCheckInWouldHelp: true, advice: ['Meet each person on their own first and ask what they want and why.'] }));
+    const said = words(await w.say('How do I settle a disagreement with a colleague? Help me think it through.'));
+    expect(said).not.toContain(A_CHECK_IN_WOULD_HELP);
+    expect(said.endsWith(THE_OFFER)).toBe(true);
+  });
+});
+
+describe('Thandiwe, an admin in none of the studio\'s check-ins', () => {
+  it('reads advice from her own check-in and the Desk, and nothing from the studio or the performance plan', async () => {
+    const w = world('thandiwe', () => ({
+      aCheckInWouldHelp: false,
+      advice: ['Your check-in "D2T VAT monthly" and the Finance handbook both say VAT is filed by the 20th, so work back from the 20th and agree who sends what by when.'],
+    }));
+    const r: any = await w.say('VAT keeps slipping. How should I handle it? Help me think it through.');
+    const given = w.calls[0].prompt;
+    expect(given).toContain('You run the check-in "D2T VAT monthly".');
+    expect(given).toContain('The Desk document "Finance handbook" says this. VAT is filed by the 20th of each month.');
+    expect(given).not.toContain('S09');
+    expect(given).not.toContain(PLAN_ONLY);
+    expect(w.served.filter((s) => !s.startsWith('g-vat'))).toEqual([]);
+    expect(words(r)).toBe([
+      'Your check-in "D2T VAT monthly" and the Finance handbook both say VAT is filed by the 20th, so work back from the 20th and agree who sends what by when.',
+      THE_OFFER,
+    ].join('\n\n'));
+  });
+
+  it('is told plainly when nothing on record speaks to it, still advised, and offered a check-in', async () => {
+    const w = world('thandiwe', adviser);
+    const said = words(await w.say(CAVE));
+    expect(said).toBe([
+      NOTHING_SPEAKS,
+      'Meet each person on their own first and ask what they want and why.',
+      'Then agree what would settle it before anybody argues for a side.',
+      A_CHECK_IN_WOULD_HELP,
+      THE_OFFER,
+    ].join('\n\n'));
+  });
+});
+
+describe('what is checked before anybody reads it', () => {
+  const given = 'Jabari wants hotels. "S09 Studio direction". Target 6 by 31 March.';
+  it.each([
+    ['a figure not given', 'Aim for 9 jobs.'],
+    ['a date not given', 'Decide by 20 March.'],
+    ['a person not given', 'Ask Tunde to decide.'],
+    ['a month not given', 'Decide it in April.'],
+  ])('drops a sentence with %s', (_l, s) => expect(aSentenceIsGrounded(s, given)).toBe(false));
+
+  it('keeps a sentence built from what was given, and keeps the rest of the paragraph', () => {
+    expect(theAdviceThatStays({ advice: ['Start from "S09 Studio direction" with Jabari. Ask Tunde to decide. Aim for 6 by 31 March.'] }, given))
+      .toEqual(['Start from "S09 Studio direction" with Jabari. Aim for 6 by 31 March.']);
+  });
+
+  it('says so, and invents nothing, when no advice stays', async () => {
+    const w = world('amani', () => ({ aCheckInWouldHelp: false, advice: ['Ask Tunde Okafor to pick 9 hotels.'] }));
+    expect(words(await w.say(CAVE))).toBe(NOT_ENOUGH_TO_GO_ON);
+  });
+
+  it('frames what it says the same way every time', () => {
+    expect(theAdviceSaid(['A.'], { aCheckInWouldHelp: false })).toBe(`A.\n\n${THE_OFFER}`);
+  });
+
   it('asks what to think through when nothing was named', async () => {
-    const w = world('rukia', goodOptions);
-    const r = await w.say('help me think it through');
-    expect(words(r)).toBe(WHAT_TO_THINK_ABOUT);
+    const w = world('amani', adviser);
+    expect(words(await w.say('help me think it through'))).toBe(WHAT_TO_THINK_ABOUT);
     expect(w.calls).toHaveLength(0);
   });
 
-  it('says so, plainly, when the model cannot be reached', async () => {
-    const w = world('rukia', () => { throw new Error('down'); });
-    expect(words(await w.say('help me think through the Q4 target'))).toBe(COULD_NOT_LAY_OUT);
-  });
-});
-
-describe('a number, a name or a date that was not given is dropped', () => {
-  const given = 'help me think through the Q4 target\nYour target "Signed-off client deliverables" is 3 and is due 15 December.\nBaraka Mwangi said "We lost the Kisumu depot in August."';
-  const ok = {
-    name: 'keep the target at 3',
-    means: 'It would mean that the team keeps to 3 deliverables by 15 December.',
-    assumes: 'It assumes that Baraka Mwangi stays on the work.',
-    working: 'You would know it is working if the depot stays open.',
-  };
-
-  it('keeps an option built from what it was given', () => {
-    expect(anOptionIsSafe(ok, given)).toBe(true);
-  });
-  it.each([
-    ['a number', { ...ok, means: 'It would mean that the team keeps to 7 deliverables by 15 December.' }],
-    ['a number said in words', { ...ok, means: 'It would mean that the team keeps to seven deliverables by 15 December.' }],
-    ['a date', { ...ok, means: 'It would mean that the team keeps to 3 deliverables by 20 December.' }],
-    ['a month', { ...ok, working: 'You would know it is working if the depot stays open until March.' }],
-    ['a person', { ...ok, assumes: 'It assumes that Tunde Okafor stays on the work.' }],
-    ['an option without the three sentences', { ...ok, working: 'The depot stays open.' }],
-  ])('drops %s', (_l, o) => {
-    expect(anOptionIsSafe(o as any, given)).toBe(false);
-  });
-
-  it('shows the lead only what stays, and says so when fewer than two do', async () => {
-    const w = world('rukia', () => ({ options: [goodOptions().options[0], { ...goodOptions().options[1], means: 'It would mean that the team takes on 9 more deliverables.' }] }));
-    expect(words(await w.say('help me think through the Q4 target'))).toBe(NOT_ENOUGH_TO_GO_ON);
-  });
-
-  it('never pads with something invented to reach two', () => {
-    expect(theOptionsThatStay({ options: [goodOptions().options[0]] }, 'the target is 3 and 15 December and Kisumu depot')).toBeNull();
-  });
-});
-
-describe('it never recommends', () => {
-  it.each([
-    'I recommend raising the target.',
-    'You should keep it at 3.',
-    'This is the best option for the team.',
-    'The better choice is to wait.',
-    'My advice is to keep it.',
-    'Go with this one.',
-    'I would suggest the first.',
-  ])('sees %s', (s) => expect(sayItRecommends(s)).toBe(true));
-
-  it('drops an option that recommends, wherever in it the words are', () => {
-    const base = goodOptions().options[0];
-    for (const f of ['name', 'means', 'assumes', 'working'] as const) {
-      const bad: any = { ...base };
-      bad[f] = f === 'name' ? 'The best option' : `${base[f]} I recommend this one.`;
-      expect(anOptionIsSafe(bad, 'the target is 3 and 15 December')).toBe(false);
-    }
-  });
-
-  it('shows the lead a reply that has none of it, after a model that tried', async () => {
-    const tried = goodOptions();
-    tried.options[0].assumes = 'It assumes that the client can still sign off in December, and you should choose this one.';
-    tried.options.push({ name: 'Wait and see', means: 'It would mean that nothing changes for now.', assumes: 'It assumes that the client stays quiet.', working: 'You would know it is working if nobody asks about it.' });
-    const w = world('rukia', () => tried);
-    const said = words(await w.say('help me think through the Q4 target'));
-    expect(said).toContain('Here are three options');
-    expect(said).not.toMatch(/I recommend|you should|the best option|better choice|my advice/i);
-  });
-});
-
-describe('the option is a full sentence', () => {
-  it('joins a verb phrase, and lowers a title that is not one', () => {
-    expect(theOptionIs(0, 'keep the target at 3')).toBe('The first option is to keep the target at 3.');
-    expect(theOptionIs(1, 'raise the target')).toBe('The second option is to raise the target.');
-    expect(theOptionIs(2, 'keep 3 and add a review point')).toBe('The third option is to keep 3 and add a review point.');
-    expect(theOptionIs(3, 'Wait and see')).toBe('The fourth option is wait and see.');
-    expect(theOptionIs(0, 'to keep it')).toBe('The first option is to keep it.');
-  });
-  it('reads in the reply', async () => {
-    const said = words(await world('rukia', goodOptions).say('help me think through the Q4 target'));
-    expect(said).toContain('The second option is to raise the target.');
-    expect(said).toContain('The third option is to keep 3 and add a review point.');
-    expect(said).not.toMatch(/Option \d is/);
-  });
-});
-
-describe('as a participant', () => {
-  it('thinks through their own work, from their own records only', async () => {
-    const w = world('baraka', goodOptions);
-    const r = await w.say('help me think through the Q4 target');
-    expect(words(r)).toContain('The first option is to keep the target at 3.');
-    const given = w.calls[0].prompt;
-    expect(given).toContain('Your target "Signed-off client deliverables"');
-    /* Nobody's words from a check-in are read for a participant: no served report is opened at all. */
-    expect(w.reports.sessionReport).not.toHaveBeenCalled();
-    expect(given).not.toContain('Kisumu');
-    expect(given).not.toContain('said "');
-    for (const secret of [...PRIVATE, PLAN_ONLY]) expect(given).not.toContain(secret);
-    expect(w.writes).toEqual([]);
-  });
-});
-
-describe('as an admin without access to an evaluation check-in', () => {
-  it('reads nothing from it, and the model is never handed it', async () => {
-    const w = world('grace', generalOptions);
-    const r = await w.say('what are my options for the Atlas deadline');
-    expect(w.served.filter((s) => s.startsWith('g-plan'))).toEqual([]);
-    expect(w.calls[0].prompt).not.toContain(PLAN_ONLY);
-    expect(words(r)).not.toContain(PLAN_ONLY);
-    for (const secret of PRIVATE) expect(w.calls[0].prompt).not.toContain(secret);
-  });
-
-  it('says so, in the frame, when there is nothing written down to draw on', () => {
-    expect(theOptionsSaid(null, generalOptions().options, true)).toContain('I found nothing written down about this that you can read, so these options come only from what you told me.');
+  /* CHANGED in channels month, run 8: it said "Ask me again in a moment". Our failure is never the person's: nothing is said, and it is kept. */
+  it('says nothing and keeps the question when the model cannot be reached, never "ask me again"', async () => {
+    const w = world('amani', () => { throw new Error('down'); });
+    const r: any = await w.say(CAVE);
+    expect(r.notReached).toBe(true);
+    expect(words(r)).toBe('');
   });
 });

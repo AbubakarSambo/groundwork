@@ -1,6 +1,8 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { AssistantService } from './assistant.service';
+import { aCheckInWithItsRounds } from './__fixtures__/a-check-in-with-its-rounds';
 import { route } from './the-router-is-deterministic';
 import { safeToUse } from './the-model-words-it-and-nothing-more';
 import { nameMatches, theNameAsked, whenTheyAsked, I_CANNOT_SHOW_YOU_THAT } from './what-they-said-that-you-may-read';
@@ -41,9 +43,15 @@ const GROUNDS = [
   { id: 'g-open', organizationId: ORG, label: 'Kilimani launch', scenario: 'REALIGN_TEAM', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', createdAt: new Date(1), participants: [{ userId: 'u-wairimu' }, { userId: 'u-miriam' }, { userId: 'u-yemi' }], report: { releasedAt: new Date('2026-09-30T12:00:00Z'), releasedSessions: null } },
 ];
 
-/** A where clause on check-ins, read the way the database would for the reads these answers make: by id, by who runs it or is in it, and NOT. */
+/**
+ * A where clause on check-ins, read the way the database would for the reads these answers make: by id, by who runs it, made it or is in
+ * it, by its kind (an admin's list leaves out an evaluation she was not given, groundsAViewerMayList), and NOT. Taught the kind and who
+ * made it on 25 December 2026: the fake read the admin's clause as matching nothing, so an admin was listed no check-in at all.
+ */
 function theGroundsWhere(where: any): typeof GROUNDS {
   const byOr = (or: any[], g: (typeof GROUNDS)[number]) => or.some((o: any) => (o.initiatorId && o.initiatorId === g.initiatorId)
+    || (o.createdByUserId && o.createdByUserId === g.createdByUserId)
+    || (o.scenario?.notIn && !o.scenario.notIn.includes(g.scenario))
     || (o.participants?.some?.userId && g.participants.some((p) => p.userId === o.participants.some.userId)));
   return GROUNDS.filter((g) => (!where?.id || (typeof where.id === 'string' ? g.id === where.id : !where.id.in || where.id.in.includes(g.id)))
     && (!where?.OR || byOr(where.OR, g))
@@ -116,7 +124,7 @@ function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: 
       const p = Object.values(people).find((x) => x.linkedUserId === where.userId_organizationId.userId);
       return p ? { role: p.role } : null;
     }) },
-    ground: { findMany: jest.fn(async (a: any) => theGroundsWhere(a?.where)) },
+    ground: { findMany: jest.fn(async (a: any) => theGroundsWhere(a?.where)), findUnique: jest.fn(async ({ where }: any) => { const g = GROUNDS.find((x) => x.id === where.id); return g ? aCheckInWithItsRounds(g, ROUNDS[g.id] ?? []) : null; }) },
     checkIn: { findMany: jest.fn(async ({ where }: any) => ROUNDS[where.groundId] ?? []) },
     assistantProposal: { findFirst: jest.fn(async () => null) },
     /* Added 22 November 2026: Ask now looks for a goal draft still asking before any lane (continueTheDraft); none is open here. */
@@ -130,7 +138,9 @@ function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: 
     personObjective: { findMany: jest.fn(async () => [{ text: 'SOMEBODY-ELSES-OBJECTIVE', dueSaid: null, participantId: 'SOMEBODY-ELSES-PLACE' }]) },
     todo: { findMany: jest.fn(async ({ where }: any) => (where.personExternalId === me.externalId ? opts.toDos ?? [] : [{ text: 'SOMEBODY-ELSES-TODO', dueAt: null, dueSaid: null, createdAt: new Date(0) }])) },
     /* CHANGED 1 December 2026 (Halden round 3, group 5): what they said they would do now reaches the one road as "what is due" says it, which first asks whether the asker is still waiting to be let in (row 5, decision 93). Only that field is answered. */
-    user: { findUnique: jest.fn(async ({ select }: any) => (select?.awaitingOrgApproval ? { awaitingOrgApproval: false } : null)) },
+    /* CHANGED 15 December 2026 (round 4, group C's one owner): whether the asker waits for an admin's yes is read from their membership and their
+       request to join (held-for-a-seat.ts, waitingForAnAdminsYesIn), not from the old flag on the user. Nobody here is waiting. */
+    membershipRequest: { findFirst: jest.fn(async () => null) },
     /* Added 1 December 2026 (Halden round 3, group 5): Ask's one road also reads the files the reader may open, through the one rule every
        document read uses. None are on these check-ins. No table of questions, private reports or notes is added. */
     groundDocument: { findMany: jest.fn(async () => []) },
@@ -154,7 +164,7 @@ function harness(as: Who, opts: { commitments?: any[]; toDos?: any[]; waiting?: 
   const engine: any = {
     respond: jest.fn(async () => { if (opts.model) return opts.model; throw new Error('model off for these tests'); }),
     extract: jest.fn(async (_system: string, messages: any[], tool: any) => {
-      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
+      if (isTheCheck(tool)) return NOTHING_FOUND;
       if (tool?.name === 'what_the_message_is') return opts.reading === 'unclear' ? null : { is: 'question' };
       if (tool?.name === 'which_to_open') return { open: [] };
       if (tool?.name !== 'answer_from_the_documents') return null;
@@ -267,11 +277,19 @@ describe('as an admin', () => {
    * check-in. This test used to expect Grace, an admin in none of these check-ins, to read Miriam's exact line, which is the leak
    * the release test of 21 November found (case #45, Grace given three of Amani's exact quotes). She now reads Groundwork's words.
    */
-  it('is given an ordinary check-in she is not in only in Groundwork\'s own words, never Miriam\'s exact words', async () => {
+  /*
+   * Changed on 25 December 2026, to Hafsah's rule of 22 December (D-12-R25-02): an admin who is not in a check-in gets its questions and who
+   * answered, never what anybody said, in their words or in Groundwork's. This case expected Grace to read the report's sentence about
+   * Miriam. Stricter than before, never weaker: she still never reads Miriam's exact words.
+   */
+  it('is given nothing Miriam said in a check-in she is not in, in Miriam\'s words or in Groundwork\'s', async () => {
     const { ask, read } = harness('grace');
     const r = await ask('What did Miriam say?');
-    for (const text of [read(), bodyOf(r)]) expect(text).not.toContain('Called Westgate Deli and they want January.');
-    expect(read()).toContain(`Miriam said: ${MIRIAM_IN_OUR_WORDS}`);
+    for (const text of [read(), bodyOf(r)]) {
+      expect(text).not.toContain('Called Westgate Deli and they want January.');
+      expect(text).not.toContain(MIRIAM_IN_OUR_WORDS);
+    }
+    expect(readsMadeFor.filter((x) => x.userId === 'u-grace')).toHaveLength(0);
   });
 
   it('is never given Femi\'s exact words either, from any check-in she is not in', async () => {
@@ -297,8 +315,10 @@ describe('as an admin', () => {
 });
 
 describe('what is never opened, and whose questions these are', () => {
+  /* Changed on 25 December 2026 (22 December rule, D-12-R25-02): Grace, an admin in none of these check-ins, is read no report at all, so
+     she is no longer one of the askers here; the case above holds that nothing is read for her. */
   it('reads the report only as the person asking', async () => {
-    for (const who of ['wairimu', 'miriam', 'grace'] as Who[]) {
+    for (const who of ['wairimu', 'miriam'] as Who[]) {
       readsMadeFor.length = 0;
       const { ask } = harness(who);
       await ask('What did Femi say last week?');
@@ -451,11 +471,14 @@ describe('the older lanes that read a record now say where it came from too', ()
     };
     const h = harness('wairimu', { ...opts, reading: 'unclear' });
     const todos = await h.ask('what is on my list?');
-    expect(bodyOf(todos)).toMatch(/This is from your to-do list\.$/);
+    /* CHANGED (channels month, run 14, R14-6): no "This is from ..." line under the answer; where it came from is the link block alone. */
+    expect(bodyOf(todos)).not.toMatch(/This is from/);
     expect(sourceOf(todos)).toMatchObject({ kind: 'to_dos', href: '/suite/todos' });
 
     const commitments = await h.ask('what did I commit to');
-    expect(bodyOf(commitments)).toMatch(/This is from the commitments you have made in your check-ins\.$/);
+    /* CHANGED (channels month, run 14, R14-6): one promise reads as one plain sentence, with no heading over a list of one and no source line. */
+    expect(bodyOf(commitments)).toBe('You said you would send the rota. It is still waiting.');
+    expect(sourceOf(commitments)).toMatchObject({ kind: 'commitments', href: '/you' });
 
     const q = harness('wairimu', opts);
     await q.ask('where am I needed');

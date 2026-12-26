@@ -36,7 +36,9 @@ export type WhatHappened = 'asked' | 'told' | 'approved' | 'declined' | 'escalat
    */
   | 'appealed' | 'appeal-decided'
   /* An admin was told an appeal waits for them, so an admin added later is told once and nobody twice. Said to nobody in a history. */
-  | 'appeal-told';
+  | 'appeal-told'
+  /* The person who asked took their own request back while it waited (D-14-R2-03). */
+  | 'withdrawn';
 
 export interface ARecord {
   organizationId: string;
@@ -124,6 +126,9 @@ export function theRecordInWords(records: ARecord[], names: Map<string, string>,
       case 'declined':
         out.push(`${capital(by)} declined ${it} on ${on}${standingIn(r)}${(r.basis as any)?.withAReason ? `${standingIn(r) ? ', and' : ' and'} gave a reason` : ''}.`);
         break;
+      case 'withdrawn':
+        out.push(`${capital(by)} withdrew ${it} on ${on}, before it was decided.`);
+        break;
       case 'questioned':
         out.push(`${capital(by)} asked ${who(r.toUserId)} a question about ${it} on ${on}.`);
         break;
@@ -163,6 +168,9 @@ export function theRecordInWords(records: ARecord[], names: Map<string, string>,
         const paidOn = (r.basis as any)?.paidOn as string | undefined;
         const day = paidOn ? saidAsADate(new Date(`${paidOn}T12:00:00.000Z`)) : null;
         out.push(day && day !== on ? `${capital(by)} marked ${it} paid on ${on}. It was paid on ${day}.` : `${capital(by)} marked ${it} paid on ${on}.`);
+        /* The receipt or payment number given with it, kept on the request and in this record (D-055). */
+        const ref = (r.basis as any)?.paymentReference;
+        if (typeof ref === 'string' && ref.trim()) out[out.length - 1] += ` The receipt or payment number given was ${ref.trim()}.`;
         break;
       }
       case 'decided':

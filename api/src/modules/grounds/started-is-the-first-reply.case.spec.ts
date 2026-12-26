@@ -25,7 +25,7 @@ const ROWS = [
 describe('started is the first reply', () => {
   it('Juma reads that Aisha has started, and that David, who has only been asked, has not', () => {
     const { count } = theSessionAndItsCount(
-      { participants: PEOPLE, checkIns: ROWS, scenario: 'NEW_PROJECT', cadence: 'DAILY', runsUntilEnded: true },
+      { sent: null, participants: PEOPLE, checkIns: ROWS, scenario: 'NEW_PROJECT', cadence: 'DAILY', runsUntilEnded: true },
       { now: new Date('2026-11-03T12:00:00Z'), names: { readerUserId: 'u-juma' } },
     );
     expect(count.says).toBe('1 of 4 has checked in; Aisha has started and not finished yet, and David and Neema haven’t started yet.');
@@ -42,7 +42,9 @@ describe('started is the first reply', () => {
     expect(src('grounds/getting-each-person-started.ts')).toContain("startedAt: c.turns?.[0]?.createdAt ? new Date(c.turns[0].createdAt) : null,");
     expect(src('engagement/the-activation-funnel.ts')).toContain("COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM conversation_turns t WHERE t.check_in_id = check_ins.id AND t.role = 'PERSON'))::int AS started,");
     expect(src('engagement/the-daily-delivery-alert.ts')).toContain('const answered = (ci: any) => theyAnswered.has(ci.id);');
-    expect(src('reports/reports.service.ts')).toContain("c.status === 'IN_PROGRESS' && theyHaveReplied(c)");
+    /* The lead's questions read the one count's "started" (D-12-R3-02), which is an answer of theirs in a session not finished. */
+    expect(src('reports/reports.service.ts')).toContain('startedThisSession: !answered && !!theRoundsCount?.startedIds.includes(p.id),');
+    expect(src('reports/how-many-have-answered.ts')).toContain('if (theyStarted(p, sessionNumber)) out.started.push(p.id);');
     expect(src('board/board.service.ts')).toContain("ci.status === CheckInStatus.IN_PROGRESS && theyHaveReplied(ci as any) ? 'in-progress'");
   });
 

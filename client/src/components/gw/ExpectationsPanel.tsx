@@ -288,7 +288,7 @@ function TrackedElsewhere({
         {looking === null && (
           <button
             onClick={() => setLooking('')}
-            style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{ flexShrink: 0, fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}
           >
             I just looked
           </button>
@@ -459,12 +459,12 @@ export function ExpectationsPanel({
               }}
             >
               <div style={{ display: bare ? 'none' : 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 5 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-dark)' }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gw-dark)' }}>
                   {isMine ? 'You' : atTheStart(labels.get(p.id) ?? 'a colleague')}
                 </span>
                 {o.authoredBy === 'self' && (
                   /** Rows from before one person owned expectations. Their own words are stronger, not weaker. */
-                  <span style={{ fontSize: 10, color: 'var(--gw-green-t)', background: 'var(--gw-green-bg)', borderRadius: 10, padding: '1px 7px', fontWeight: 700 }}>
+                  <span style={{ fontSize: 10, color: 'var(--gw-green-t)', background: 'var(--gw-green-bg)', borderRadius: 10, padding: '1px 7px', fontWeight: 600 }}>
                     in their own words
                   </span>
                 )}
@@ -472,7 +472,7 @@ export function ExpectationsPanel({
 
               {o.kind && (
                 <span style={{
-                  display: 'inline-block', fontSize: 10, fontWeight: 700, letterSpacing: '.03em',
+                  display: 'inline-block', fontSize: 10, fontWeight: 600, letterSpacing: '.03em',
                   padding: '1px 7px', borderRadius: 10, marginBottom: 4,
                   color: 'var(--gw-navy)', background: 'var(--gw-blue-bg)', border: '1px solid var(--gw-blue-b)',
                 }}>
@@ -548,7 +548,7 @@ export function ExpectationsPanel({
               */}
               {o.objection?.trim() && (
                 <div style={{ marginTop: 9, paddingLeft: 10, borderLeft: '2px solid var(--gw-amber-b)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gw-amber-t)', marginBottom: 2 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--gw-amber-t)', marginBottom: 2 }}>
                     {isMine ? 'You said this is not right' : 'They said this is not right'}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--gw-text)', lineHeight: '19px', fontStyle: 'italic' }}>
@@ -620,7 +620,7 @@ export function ExpectationsPanel({
                 <button
                   onClick={() => scrollToId('gw-context-chat')}
                   style={{
-                    alignSelf: 'flex-start', marginTop: 8, fontSize: 12, fontWeight: 700,
+                    alignSelf: 'flex-start', marginTop: 8, fontSize: 12, fontWeight: 600,
                     color: 'var(--gw-navy)', background: 'none', border: 'none', padding: 0,
                     cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline',
                   }}

@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { LEARNING_SIGNAL } from '../learning/learning-signal';
 import { theirOwnEarlierRecord, earlierRecordQuery } from './the-detector-reads-their-own-earlier-record';
+import { theLinesThisReaderMayRead, THE_LEAD } from '../conversation/who-may-read-a-line';
 import {
   theReadsWereSplit,
   couldChangeWhatIsShown,
@@ -135,10 +136,11 @@ export class PatternsService {
     const [turns, records, statedGoalRows] = await Promise.all([
       this.prisma.conversationTurn.findMany({ where: { checkInId }, orderBy: { createdAt: 'asc' } }),
       /* In the order they were written, so two readings of one check-in are given the same text (9 Oct 2026). */
-      this.prisma.recordEntry.findMany({ where: { checkInId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+      /* Their current word only, through the owner of who may read a line (fix plan 14, T5): a line they later replaced is not read as now. */
+      this.prisma.recordEntry.findMany({ where: { checkInId, ...theLinesThisReaderMayRead(THE_LEAD) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
       /* What they said this was for, in earlier periods. See against-the-goal-they-stated. */
       this.prisma.recordEntry.findMany({
-        where: { participantId: checkIn.participantId, disputedAt: null, type: 'SUCCESS_DEFINITION' as any, checkIn: { sessionNumber: { lt: checkIn.sessionNumber } } },
+        where: { participantId: checkIn.participantId, disputedAt: null, type: 'SUCCESS_DEFINITION' as any, checkIn: { sessionNumber: { lt: checkIn.sessionNumber } }, ...theLinesThisReaderMayRead(THE_LEAD) },
         orderBy: { createdAt: 'asc' },
         select: { text: true },
         take: 12,
@@ -147,7 +149,7 @@ export class PatternsService {
     const statedGoals = statedGoalRows.map((r) => r.text);
     /* Their own earlier record, for the codes that only show over time. Built once; all five reads get this same text. */
     const earlierLines = await this.prisma.recordEntry
-      .findMany(earlierRecordQuery(checkIn.participantId, checkIn.sessionNumber) as any)
+      .findMany(earlierRecordQuery(checkIn.participantId, checkIn.sessionNumber, theLinesThisReaderMayRead(THE_LEAD)) as any)
       .catch(() => [] as any[]);
 
     if (turns.length === 0 && records.length === 0) {

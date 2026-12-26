@@ -56,7 +56,7 @@ export type Answer =
  * click through steps, and it was already the rule before these settings existed - this preserves
  * it rather than inventing it.
  */
-export function mayOpen(who: WhoIsAsking, how: HowThisOrgWorks): Answer {
+export function mayOpen(who: WhoIsAsking, how: HowThisOrgWorks, admins?: string | null): Answer {
   if (who.role === 'ADMIN') return { may: true, waits: false };
   /*
    * A GUEST NEVER OPENS ONE, WHATEVER THE ORGANISATION'S SETTING SAYS.
@@ -71,7 +71,7 @@ export function mayOpen(who: WhoIsAsking, how: HowThisOrgWorks): Answer {
   if (who.role === 'GUEST') return { may: false, because: GUESTS_DO_NOT_OPEN };
 
   if (how.whoMayOpen === 'NAMED_LEADS' && who.role !== 'LEAD') {
-    return { may: false, because: CANNOT_OPEN };
+    return { may: false, because: cannotOpen(admins) };
   }
   return { may: true, waits: how.needsApproval };
 }
@@ -87,12 +87,32 @@ export const GUESTS_DO_NOT_OPEN =
   'You are taking part here as a guest. You can check in on anything you are added to. '
   + 'Opening a new check-in is done by somebody here who is not a guest.';
 
-export const CANNOT_OPEN =
+/* With the admins by name where they are known, so Omari knows whom to ask (D-19-03). */
+export const cannotOpen = (admins?: string | null): string =>
   'Opening a check-in here is limited to people your admin has named. You can still take part in '
-  + 'any check-in somebody adds you to. Ask an admin if you should be able to open them.';
+  + `any check-in somebody adds you to. Ask ${admins || 'an admin'} if you should be able to open them.`;
+export const CANNOT_OPEN = cannotOpen();
+
+/** The organisation's admins by first name, "Zuri" or "Zuri or Amani", for a refusal to name whom to ask (D-16-09, D-19-03). Null with none named. */
+export async function theAdminsToAsk(prisma: any, organizationId: string): Promise<string | null> {
+  const rows: any[] = (await Promise.resolve(prisma?.organizationMembership?.findMany?.({ where: { organizationId, role: 'ADMIN' }, select: { user: { select: { firstName: true } } } })).catch(() => [])) ?? [];
+  const names = [...new Set(rows.map((r) => String(r.user?.firstName ?? '').trim()).filter(Boolean))];
+  return names.length ? (names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names[0]) : null;
+}
 
 /** The defaults a new organisation gets, in one place so nothing has to remember them. */
 export const HOW_A_NEW_ORG_WORKS: HowThisOrgWorks = {
   whoMayOpen: 'NAMED_LEADS',
   needsApproval: true,
 };
+
+/**
+ * THE TWO SETTINGS AS AN ORGANISATION'S ROW HOLDS THEM, with the defaults above for a row that does not say. The one reading of them:
+ * the rule (GroundsService.mayOpenHere), the sign-in's mayOpenCheckIns and the People page's settings all read it (D-082).
+ */
+export function howThisOrgWorks(org: { whoMayOpenCheckIns?: string | null; checkInsNeedApproval?: boolean | null } | null | undefined): HowThisOrgWorks {
+  return {
+    whoMayOpen: (org?.whoMayOpenCheckIns as HowThisOrgWorks['whoMayOpen']) ?? HOW_A_NEW_ORG_WORKS.whoMayOpen,
+    needsApproval: org?.checkInsNeedApproval ?? HOW_A_NEW_ORG_WORKS.needsApproval,
+  };
+}

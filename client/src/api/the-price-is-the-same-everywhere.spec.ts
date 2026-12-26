@@ -40,12 +40,11 @@ const PUBLIC_PLANS: SubscriptionPlan[] = ['STARTER', 'SMALL_TEAM', 'GROWTH', 'BU
 describe('the marketing site quotes the app price', () => {
   for (const plan of PUBLIC_PLANS) {
     it(`${plan} costs the same in both places`, () => {
-      // "$25/mo" in the app is rendered as "$25" + a separate "/mo" span in the
-      // Astro markup, so the amount is what has to match.
+      // The new page keeps each plan as a line of data (price: '$50') and draws the cards from it, so that is what has to match.
       const amount = seededAmountLabel(plan)
       expect(amount, `${plan} has no seeded amount`).not.toBeNull()
       expect(
-        MARKETING.includes(`>${amount}<`),
+        MARKETING.includes(`price: '${amount}'`),
         `the database seeds ${plan} at ${amount} and the marketing page does not quote that`,
       ).toBe(true)
     })
@@ -97,7 +96,7 @@ describe('the marketing site quotes the app price', () => {
     // Plus $0, the free tier, which has no SubscriptionPlan because nobody
     // subscribes to it - it is what an organisation has before it pays.
     const known = new Set(['$0', ...COACHING_PRICES, ...SERVICE_PRICES, ...PUBLIC_PLANS.map(p => seededAmountLabel(p))])
-    const quoted = [...MARKETING.matchAll(/>(\$\d[\d,]*)</g)].map(m => m[1])
+    const quoted = [...MARKETING.matchAll(/(?:>|price: ')(\$\d[\d,]*)(?:<|')/g)].map(m => m[1])
     expect(quoted.length).toBeGreaterThan(0)
     for (const q of quoted) {
       expect(known.has(q), `marketing quotes ${q}, which is not one of the seeded plan prices`).toBe(true)

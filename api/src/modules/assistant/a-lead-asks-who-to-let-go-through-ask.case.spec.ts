@@ -1,6 +1,7 @@
 import { AssistantService } from './assistant.service';
 import { route } from './the-router-is-deterministic';
 import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * DROP ACCESS, 22 NOVEMBER 2026: THE WHOLE WAY THROUGH ASK. Grace, who leads the freezer team, types the four questions into Ask. None is placed by the
@@ -35,7 +36,7 @@ function anAsk(as: 'grace' | 'mercy', view: any = THE_VIEW) {
   };
   const prisma: any = new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : k.startsWith('$') || k === 'then' ? undefined : { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0, create: async ({ data }: any) => data, createMany: async () => ({ count: 0 }), update: async () => ({}), updateMany: async () => ({ count: 0 }), upsert: async () => ({}), aggregate: async () => ({}), groupBy: async () => [] }) });
   /* CHANGED 1 December 2026 (Halden round 3, group 5): the stand-in says what each message means for the one reading, which now carries it. */
-  const engine: any = theOneReadingAsTheOldFakeMeantIt({
+  const engine: any = aModelWhoseCheckFindsNothing(theOneReadingAsTheOldFakeMeantIt({
     extract: jest.fn(async (_s: string, _h: any[], schema: any) => {
       /* Changed 19 December 2026: whether the question asks for what is not theirs to hear is a call of its own (asking-for-what-is-not-theirs-to-hear.ts). */
       if (schema?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
@@ -45,7 +46,7 @@ function anAsk(as: 'grace' | 'mercy', view: any = THE_VIEW) {
       return null;
     }),
     respond: jest.fn(async () => { throw new Error('the stand-in writes nothing else'); }),
-  });
+  }));
   const service = new AssistantService(prisma, engine, { retrieve: jest.fn(async () => ({ cards: [] })) } as any, { whoNeedsYouThisWeek: jest.fn(async () => ({ buckets: [] })) } as any, {} as any, { pendingFor: async () => [] } as any, {} as any, {} as any, {} as any, {} as any, {} as any, { sessionReport: jest.fn(async () => ({ whatEachPersonSaid: [] })) } as any);
   return { ask: (m: string) => service.respond(ORG, me.id, m), reached };
 }

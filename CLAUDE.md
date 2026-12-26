@@ -22,6 +22,10 @@ Groundwork will never be free of errors, and more rules won't get it there. The 
 
 This principle sits above the detailed rules. Where a detailed rule conflicts with it, this principle wins, except the four safety guards.
 
+## Never the generic board (Hafsah, 17 December 2026)
+
+No check-in ever gets the generic board. Every check-in gets the board that fits what it tracks, by scoring every board against it, and the closest board when none fits exactly. "None" is not an answer the kind read can give or a person can choose. Board fit is a scored row on every test day, and a check-in on the generic board fails it.
+
 ## The goal
 
 Bring the current Groundwork product up to the prototype, without losing anything valuable the product already does.

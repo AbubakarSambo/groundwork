@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * EACH WAIT UNDER WHOEVER HOLDS IT, AND EACH THING ONCE (item 18, the onboarding and project boards,
  * 2 October 2026).
@@ -29,7 +30,7 @@ const theThing = (what: string) => (what ?? '').replace(/[.\s]+$/, '').trim();
  */
 const LITTLE = new Set(('the a an their his her my our your its this that these those of for to and or with especially including '
   + 'all some any more other rest remaining outstanding missing last next new few several each every').split(' '));
-const A_NUMBER_WORD = /^(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|dozen)$/i;
+const A_NUMBER_WORD = new RegExp(String.raw`^(?:${A_NUMBER}(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|dozen)$`, 'i');
 const itsWords = (thing: string): string[] =>
   thing.toLowerCase()
     /* Who it comes from is the holder, not the thing: "the bank statements from the customers". */

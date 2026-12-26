@@ -15,6 +15,7 @@
  * Nothing else is touched: their earlier words stay in the record as what they said.
  */
 import { theSentencesOf } from '../../common/sentences';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export interface ALineOnRecord {
   participantId: string | null;
@@ -31,7 +32,7 @@ export interface ACorrection {
   text: string;
 }
 
-const SAYS_IT_WAS_WRONG = /\b(?:mistakenly|wrongly|accidentally|by mistake|incorrectly)\s+(?:said|told|gave|put|wrote|reported)\b|\bI\s+(?:said|told you|gave|reported)\b[^.?!]*?\b(?:but|when)\b[^.?!]*?\b(?:actually|really|in fact)\b|\bI\s+meant\b|\bcorrection\b|\bthat\s+was\s+wrong\b|\bnot\s+(?:KES|KSh|Ksh|NGN|USD|\$|₦)?\s?\d[\d,]*(?:\.\d+)?\s*,?\s*(?:it['’]s|but|it\s+is)\b/i;
+const SAYS_IT_WAS_WRONG = new RegExp(String.raw`\b(?:mistakenly|wrongly|accidentally|by mistake|incorrectly)\s+(?:said|told|gave|put|wrote|reported)\b|\bI\s+(?:said|told you|gave|reported)\b[^.?!]*?\b(?:but|when)\b[^.?!]*?\b(?:actually|really|in fact)\b|\bI\s+meant\b|\bcorrection\b|\bthat\s+was\s+wrong\b|\bnot\s+(?:KES|KSh|Ksh|NGN|USD|\$|₦)?\s?${A_NUMBER}(?:\.\d+)?\s*,?\s*(?:it['’]s|but|it\s+is)\b`, 'i');
 const THE_TURN = /\b(?:but|actually|really|in fact|I\s+meant|it['’]s|it\s+is|instead)\b/i;
 /** The figures in a stretch of words: "KES 120,000", "120000", "25 units". Only figures of three digits or more, or with a currency. */
 export function theFiguresIn(text: string): number[] {
@@ -72,24 +73,75 @@ const everyText = (v: unknown, acc: string[] = []): string[] => {
   else if (v && typeof v === 'object') Object.values(v as Record<string, unknown>).forEach((x) => everyText(x, acc));
   return acc;
 };
-const namesAFigure = (v: unknown, figures: readonly number[]) => figures.some((f) => everyText(v).some((t) => theFiguresIn(t).includes(f)));
 
-/**
- * Whether a difference is only somebody's correction of themselves: every side is the same person (`whoIs` reads a side's label as
- * their row), they corrected a figure, and the difference names it.
- */
-export function isOnlyACorrection(d: any, corrections: readonly ACorrection[], whoIs: (label: string) => string | null): boolean {
-  const sides: any[] = Array.isArray(d?.positions) ? d.positions : Array.isArray(d?.perspectives) ? d.perspectives : [];
-  if (!sides.length) return false;
-  const who = [...new Set(sides.map((s) => whoIs(String(s?.participantLabel ?? s?.who ?? '').trim())))];
-  if (who.length !== 1 || !who[0]) return false;
-  const theirs = corrections.filter((c) => c.participantId === who[0]);
-  return theirs.some((c) => namesAFigure(d, c.wrong));
+/** Every figure said in a stretch of words, of any size: "58 containers", "KES 120,000", "1.5k". The differences' sides are read with it. */
+export function everyFigureIn(text: string): number[] {
+  const out: number[] = [];
+  for (const m of String(text ?? '').matchAll(/(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(k|m)?\b/gi)) {
+    let n = Number(`${m[1].replace(/,/g, '')}${m[2] ?? ''}`);
+    if (!Number.isFinite(n)) continue;
+    if (m[3]?.toLowerCase() === 'k') n *= 1000;
+    if (m[3]?.toLowerCase() === 'm') n *= 1_000_000;
+    out.push(n);
+  }
+  return out;
 }
 
 /**
- * The report's parts with what a correction settled left out: the differences that are only a correction, the judgement's lines that
- * name a corrected figure, and the question or focus drawn from a difference that went. Returns what it left out, for the log.
+ * Whether a difference stands on a figure somebody has since corrected: one side gives a figure the other sides do not (what the
+ * difference is about), and the person on that side has corrected that figure, in their own words or by a later line that replaced
+ * it. `whoIs` reads a side's label as their row. Mercy's two sides (KES 120,000 then KES 125,000) and Achieng's 58 containers against
+ * Hamid's 60, after her own later line said 60, both stand on a figure that is no longer anybody's word.
+ */
+export function isOnlyACorrection(d: any, corrections: readonly ACorrection[], whoIs: (label: string) => string | null): boolean {
+  const sides: any[] = Array.isArray(d?.positions) ? d.positions : Array.isArray(d?.perspectives) ? d.perspectives : [];
+  if (!sides.length || !corrections.length) return false;
+  const figures = sides.map((s) => everyFigureIn(everyText(s?.view ?? s?.position ?? s?.says ?? s).join(' ')));
+  return sides.some((s, i) => {
+    const who = whoIs(String(s?.participantLabel ?? s?.who ?? '').trim());
+    if (!who) return false;
+    const theirsAlone = figures[i].filter((f) => !figures.some((o, j) => j !== i && o.includes(f)));
+    return corrections.some((c) => c.participantId === who && theirsAlone.some((f) => c.wrong.includes(f)));
+  });
+}
+
+/**
+ * A LINE REPLACED BY THEIR OWN LATER WORD IS A CORRECTION TOO (fix plan 17, W1: D-02-R14-09). Achieng said "Hamid is on 58 containers.",
+ * then "Hamid has hit all 60 containers."; the record's writer marked the first line replaced (replacedAt). The report still set "you
+ * reported 58" against Hamid's 60. Each person's corrected figures are those of their replaced lines that none of their current lines
+ * says. Read with every figure, small ones too, since only a side that gives one of them alone is settled by it.
+ */
+export function theCorrectionsByALaterWord(lines: readonly (ALineOnRecord & { replacedAt?: Date | string | null })[]): ACorrection[] {
+  const out: ACorrection[] = [];
+  for (const participantId of new Set(lines.filter((l) => l.replacedAt && l.participantId).map((l) => l.participantId as string))) {
+    const theirs = lines.filter((l) => l.participantId === participantId);
+    const now = new Set(theirs.filter((l) => !l.replacedAt).flatMap((l) => everyFigureIn(l.text)));
+    const wrong = [...new Set(theirs.filter((l) => l.replacedAt).flatMap((l) => everyFigureIn(l.text)))].filter((f) => !now.has(f));
+    if (wrong.length) out.push({ participantId, wrong, right: [...now], text: '' });
+  }
+  return out;
+}
+
+/**
+ * A sentence that still stands on a figure somebody corrected: it names a figure they said was wrong, either a large one or one with a
+ * currency ("overtime reached 815 dollars"), or one set against the figure that replaced it ("you reported 58 sealed containers and Hamid
+ * Qureshi reported 60"). Small figures alone are left, since "58" by itself could be anything.
+ */
+export function leansOnACorrectedFigure(sentence: string, corrections: readonly ACorrection[]): boolean {
+  const all = everyFigureIn(sentence);
+  if (!all.length) return false;
+  const large = theFiguresIn(sentence);
+  return corrections.some((c) => all.some((f) => c.wrong.includes(f) && (large.includes(f) || all.some((g) => g !== f && c.right.includes(g)))));
+}
+
+/**
+ * THE ONE CLEANER OF A REPORT, OVER THE WHOLE REPORT (fix plan 18, X3: D-02-R14-09). Achieng's 58 went from the differences, while Hamid's
+ * row, the summary, the quick read and the judgement still set it against his 60: the cleaner before this one read only the differences
+ * and two lists of the judgement. Now, wherever the report keeps it:
+ *   - a difference that is only a correction goes, with the question and the focus drawn from it;
+ *   - every other sentence in the report that stands on a corrected figure goes (leansOnACorrectedFigure);
+ *   - an entry of a list whose own words were only that (a judgement line, "Ask Mercy which of the two figures ...") goes whole.
+ * Returns what it left out, for the log. A report written from current lines has none of this; it is for one written before.
  */
 export function withWhatACorrectionSettled<R extends Record<string, any>>(
   report: R,
@@ -99,7 +151,6 @@ export function withWhatACorrectionSettled<R extends Record<string, any>>(
   if (!corrections.length || !report) return { report, leftOut: [] };
   const out: any = { ...report };
   const leftOut: string[] = [];
-  const wrong = [...new Set(corrections.flatMap((c) => c.wrong))];
   if (Array.isArray(out.divergences)) {
     const gone = (out.divergences as any[]).filter((d) => isOnlyACorrection(d, corrections, whoIs));
     if (gone.length) {
@@ -112,17 +163,38 @@ export function withWhatACorrectionSettled<R extends Record<string, any>>(
       }
     }
   }
-  const j = out.theJudgement && typeof out.theJudgement === 'object' ? { ...out.theJudgement } : null;
-  if (j) {
-    for (const k of ['whatToDo', 'whatTheNumbersSay']) {
-      if (!Array.isArray(j[k])) continue;
-      const kept = (j[k] as any[]).filter((x) => !namesAFigure(x, wrong));
-      if (kept.length !== j[k].length) leftOut.push(...(j[k] as any[]).filter((x) => !kept.includes(x)).map((x) => `judgement: ${String(x?.move ?? x?.says ?? '').slice(0, 80)}`));
-      j[k] = kept;
+  /* Each value with its leaning sentences left out; `emptied` where a piece of prose had nothing else in it. */
+  const clean = (v: any): { v: any; emptied: boolean } => {
+    if (typeof v === 'string') {
+      if (!/[A-Za-z]/.test(v) || !/\s/.test(v.trim())) return { v, emptied: false };
+      const sentences = theSentencesOf(v);
+      const kept = sentences.filter((x) => !leansOnACorrectedFigure(x, corrections));
+      if (kept.length === sentences.length) return { v, emptied: false };
+      leftOut.push(...sentences.filter((x) => !kept.includes(x)).map((x) => `sentence: ${x.slice(0, 80)}`));
+      return { v: kept.join(' '), emptied: !kept.length };
     }
-    out.theJudgement = j;
-  }
-  return { report: out as R, leftOut };
+    if (Array.isArray(v)) {
+      const kept: any[] = [];
+      for (const x of v) {
+        const c = clean(x);
+        if (!c.emptied) kept.push(c.v);
+      }
+      return { v: kept, emptied: false };
+    }
+    if (v && typeof v === 'object' && !(v instanceof Date)) {
+      let emptied = false;
+      const o: any = {};
+      for (const [k, x] of Object.entries(v)) {
+        const c = clean(x);
+        o[k] = c.v;
+        emptied = emptied || c.emptied;
+      }
+      return { v: o, emptied };
+    }
+    return { v, emptied: false };
+  };
+  const cleaned = clean(out).v;
+  return { report: cleaned as R, leftOut };
 }
 
 /**
@@ -133,13 +205,17 @@ export function withWhatACorrectionSettled<R extends Record<string, any>>(
 export async function theCorrectionsOnTheCheckIn(prisma: any, groundId: string): Promise<ACorrection[]> {
   const read = <T,>(p: Promise<T> | undefined, fallback: T): Promise<T> => Promise.resolve(p ?? fallback).catch(() => fallback);
   const [lines, turns] = await Promise.all([
-    read(prisma?.recordEntry?.findMany?.({ where: { disputedAt: null, participant: { groundId } }, select: { participantId: true, text: true, createdAt: true } }), [] as any[]),
+    read(prisma?.recordEntry?.findMany?.({ where: { disputedAt: null, participant: { groundId } }, select: { participantId: true, text: true, createdAt: true, replacedAt: true } }), [] as any[]),
     read(prisma?.conversationTurn?.findMany?.({ where: { role: 'PERSON', checkIn: { groundId } }, select: { content: true, createdAt: true, checkIn: { select: { participantId: true } } } }), [] as any[]),
   ]);
-  return theCorrectionsOnRecord([
-    ...((lines ?? []) as any[]).map((l) => ({ participantId: l.participantId ?? null, text: String(l.text ?? ''), createdAt: l.createdAt })),
-    ...((turns ?? []) as any[]).map((t) => ({ participantId: t.checkIn?.participantId ?? null, text: String(t.content ?? ''), createdAt: t.createdAt })),
-  ]);
+  const onRecord = ((lines ?? []) as any[]).map((l) => ({ participantId: l.participantId ?? null, text: String(l.text ?? ''), createdAt: l.createdAt, replacedAt: l.replacedAt ?? null }));
+  return [
+    ...theCorrectionsOnRecord([
+      ...onRecord,
+      ...((turns ?? []) as any[]).map((t) => ({ participantId: t.checkIn?.participantId ?? null, text: String(t.content ?? ''), createdAt: t.createdAt })),
+    ]),
+    ...theCorrectionsByALaterWord(onRecord),
+  ];
 }
 
 /**

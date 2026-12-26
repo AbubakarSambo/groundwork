@@ -5,6 +5,8 @@ import { groundsApi } from '@/api/grounds'
 import { AskGroundwork } from '@/components/gw/AskGroundwork'
 import { Page } from '@/components/gw/ui/Page'
 import { useAskStore } from '@/stores/ask'
+import { useAuthStore } from '@/stores/auth'
+import { theAssistantsTitle } from '@/lib/ask-name'
 
 /**
  * #/chat (D1, ask-on-a-phone.txt): Ask Groundwork as a page of its own, which is how a phone opens
@@ -25,6 +27,7 @@ import { useAskStore } from '@/stores/ask'
  * carries whatever the panel is showing by then.
  */
 export function AskPage() {
+  const firstName = useAuthStore(s => s.user?.firstName)
   const pendingAskMessage = useAskStore(s => s.pendingMessage)
   const consumePendingAskMessage = useAskStore(s => s.consumePendingMessage)
   /* B-210: this page IS the panel, so it must only queue the message, never also open the
@@ -96,8 +99,9 @@ export function AskPage() {
   }, [about, isFetched, foundFetched, groundErrored, ground, found, queueMessage])
 
   return (
-    /* The prototype's #/chat (ask-on-a-phone.jpg): the page title "Chat", then Ask under it, on the design system. */
-    <Page title="Chat">
+    /* Headed with the assistant's own name, "[first name]'s assistant" (Hafsah's standards, 2 November 2026), the name the panel's
+       heading gives, which this page hides so it is said once (recording 18, F4.F1.4: the page was headed only "Chat"). */
+    <Page title={theAssistantsTitle(firstName)}>
       <AskGroundwork
         initialMessage={pendingAskMessage}
         onSentInitialMessage={consumePendingAskMessage}

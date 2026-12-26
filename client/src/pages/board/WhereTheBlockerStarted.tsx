@@ -1,3 +1,4 @@
+import { aFirstName } from '@/lib/a-first-name'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
@@ -8,7 +9,7 @@ import { Page, Panel, Button, CheckInHeader } from '@/components/gw/ui'
 import { theScheduleInWords } from './pictured/ThePicturedSalesBoard'
 import { phaseSpineSentence } from '@/lib/phase-spine-sentence'
 import { plannedSessionsFor } from '@/lib/sessionCount'
-import { REFERENCES_AND_RESOURCES } from '@/lib/the-references-tab'
+import { checkInHeaderTabs } from '@/pages/grounds/ground-tabs'
 import { TheOtherBoardsYouAreIn } from '@/components/gw/TheOtherBoardsYouAreIn'
 import './pictured/pictured-board.css'
 
@@ -26,7 +27,7 @@ type Any = any
 interface AStep { kind: string; checkIn: string; checkInId: string; owner: string | null; text: string }
 interface ATrace { id: string; steps: AStep[]; whereItStarted: string | null; decisionNeeded: string | null; decidedBy: string | null; waitingOn: string | null }
 
-const firstName = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] || ''
+const firstName = (n: string | null | undefined) => aFirstName(n) || ''
 
 export function WhereTheBlockerStarted() {
   const { id } = useParams<{ id: string }>()
@@ -43,16 +44,9 @@ export function WhereTheBlockerStarted() {
   const b: Any = board
   const runsIt = !!user?.id && g?.initiatorId === user.id
   const isAParty = !!(g?.participants ?? []).some((p: Any) => p.userId === user?.id)
-  /* My work is one page for the lead and each person in it (MyWorkPage.tsx, B7), so every tab row sends it to one key. */
-  const myWork = 'record'
   const title = g?.label ?? b?.title ?? 'This check-in'
-  const tabs = [
-    { key: 'board', label: 'Board', to: `/grounds/${id}/board` },
-    ...(runsIt || isAParty ? [{ key: 'chat', label: 'Check-in', to: `/grounds/${id}` }] : []),
-    { key: 'context', label: REFERENCES_AND_RESOURCES, to: `/grounds/${id}?tab=context` },
-    ...(runsIt || isAParty ? [{ key: myWork, label: 'My work', to: `/grounds/${id}?tab=${myWork}` }] : []),
-    { key: 'settings', label: 'People and setup', to: `/grounds/${id}?tab=settings` },
-  ]
+  /* The one list of which tabs this person has (ground-tabs.ts), the same on every page of the check-in (recording 18, F4). */
+  const tabs = checkInHeaderTabs(id!, g, user?.id)
   const schedule = [
     theScheduleInWords(g, b?.phaseSpine?.sessions?.[b.phaseSpine.sessions.length - 1]?.opensOn ?? null),
     phaseSpineSentence(b?.phaseSpine?.currentSession ? { startsAt: null, endsAt: b.phaseSpine.endsAt ?? null, currentSession: b.phaseSpine.currentSession } : null, plannedSessionsFor(g?.timelineDays, g?.cadence, g?.plannedSessions, g?.cadenceDays) ?? null),
@@ -71,7 +65,7 @@ export function WhereTheBlockerStarted() {
       />
       <h2 className="pb-trace-title">Where the blocker started</h2>
       {!data ? null : traces.length === 0 ? (
-        <Panel><p className="gwui-panel-text">Nothing on record follows a blocker here back to another team yet.</p></Panel>
+        <Panel><p className="gwui-panel-text">No blocker here has been traced back to another team yet.</p></Panel>
       ) : traces.map((t) => {
         const asker = t.steps.find((s) => s.owner && s.checkInId === id)?.owner ?? null
         return (

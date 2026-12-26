@@ -1,3 +1,5 @@
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { isASalesKind } from '../board/the-kind-of-work';
 import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { theDealsOnRecord, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
@@ -8,6 +10,8 @@ import { thePromisesCarriedOver } from '../board/a-promise-carried-over';
 import { cleanText } from '../reports/what-the-record-actually-holds';
 import { aLineIsAbout } from '../board/a-deals-value-and-buying-date';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { aWaitIsStillWaitedFor, whenAWaitEnded } from '../account/a-wait-is-open';
 
 /**
  * GRACE'S MORNING SUMMARY ON A SALES CHECK-IN, READ FROM THE DEALS (Hafsah's quality pass of 18 October, section 7, M-1 to M-3; behind
@@ -85,15 +89,17 @@ const thingWords = (t: string) => String(t ?? '').toLowerCase().replace(/[^a-z0-
  * The day a wait was first said: the earliest of the waits from the same person on the same person for the same thing (a word of the
  * thing in common), cleared or not, since a wait said again in a later check-in is the same wait.
  */
-export function theFirstTimeThisWaitWasSaid(w: { fromParticipantId: string | null; onParticipantId: string | null; what: string | null; createdAt: Date | string }, all: { fromParticipantId: string | null; onParticipantId: string | null; what: string | null; createdAt: Date | string; clearedAt?: Date | string | null }[]): Date {
+export function theFirstTimeThisWaitWasSaid(w: { fromParticipantId: string | null; onParticipantId: string | null; what: string | null; createdAt: Date | string; waitingSince?: Date | string | null }, all: { fromParticipantId: string | null; onParticipantId: string | null; what: string | null; createdAt: Date | string; waitingSince?: Date | string | null; clearedAt?: Date | string | null }[]): Date {
   const mine = new Set(thingWords(String(w.what ?? '')));
-  let at = new Date(w.createdAt);
+  /* Each wait's start from the one owner (fix plan 17, W2), so a day they said they asked earlier is kept. */
+  let at = whenAWaitBegan(w) ?? new Date(w.createdAt);
   for (const x of all) {
     if (x.fromParticipantId !== w.fromParticipantId || x.onParticipantId !== w.onParticipantId || !x.onParticipantId) continue;
     if (!thingWords(String(x.what ?? '')).some((k) => mine.has(k))) continue;
     /* A wait for the same thing that ended before this one began is an earlier wait, not this one. */
-    if (x.clearedAt && new Date(x.clearedAt).getTime() <= new Date(w.createdAt).getTime()) continue;
-    const t = new Date(x.createdAt);
+    const ended = whenAWaitEnded(x)?.on;
+    if (ended && ended.getTime() <= new Date(w.createdAt).getTime()) continue;
+    const t = whenAWaitBegan(x) ?? new Date(x.createdAt);
     if (t.getTime() < at.getTime()) at = t;
   }
   return at;
@@ -120,7 +126,7 @@ export async function theSalesMorning(
   const hers = new Set(people.filter((p) => p.userId === leadUserId).map((p) => p.id));
   const deals: ADealOnRecord[] = await theDealsOnRecord(prisma, groundId, { paymentRecord: true }).catch(() => [] as ADealOnRecord[]);
   const waits: any[] = ((await Promise.resolve(prisma.groundDependency?.findMany?.({ where: { groundId } })).catch(() => [])) ?? []) as any[];
-  const open = waits.filter((w) => String(w.status).toUpperCase() !== 'CLEARED' && !w.clearedAt);
+  const open = waits.filter((w) => aWaitIsStillWaitedFor(w));
   const lines: any[] = (((await Promise.resolve(prisma.recordEntry?.findMany?.({
     where: { participant: { groundId }, disputedAt: null }, select: { text: true, type: true, participantId: true, checkInId: true, createdAt: true },
   })).catch(() => [])) ?? []) as any[]).map((l) => ({ ...l, text: cleanText(String(l.text ?? '')) }));
@@ -129,7 +135,7 @@ export async function theSalesMorning(
   /* An answer someone waits on her for, with the deal it decides. */
   const forAWaitOnHer = new Map<string, string>();
   for (const w of open.filter((x) => hers.has(x.onParticipantId) && !hers.has(x.fromParticipantId))) {
-    const amount = (String(w.what ?? '').match(/\d[\d,]*/) ?? [])[0]?.replace(/,/g, '') ?? null;
+    const amount = (String(w.what ?? '').match(new RegExp(String.raw`${A_NUMBER}`)) ?? [])[0]?.replace(/,/g, '') ?? null;
     const priced = amount ? deals.find((d) => d.ownerParticipantId === w.fromParticipantId && field(d, 'Price each').replace(/,/g, '').includes(amount)) : undefined;
     const n = priced ? unitsOf(priced) : null;
     if (!priced || n === null) continue;
@@ -156,7 +162,7 @@ export async function theSalesMorning(
 
   /* What is due today and tomorrow. */
   const due: string[] = [];
-  const checkIns: any[] = ((await Promise.resolve(prisma.checkIn?.findMany?.({ where: { groundId, status: 'COMPLETED', isSetup: false }, select: { id: true, participantId: true, status: true, isSetup: true, completedAt: true } })).catch(() => [])) ?? []) as any[];
+  const checkIns: any[] = ((await Promise.resolve(prisma.checkIn?.findMany?.({ where: { groundId, status: 'COMPLETED', isSetup: false }, select: { id: true, participantId: true, status: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, completedAt: true } })).catch(() => [])) ?? []) as any[];
   const turns: any[] = ((await Promise.resolve(prisma.conversationTurn?.findMany?.({ where: { checkIn: { groundId } }, select: { checkInId: true, role: true, content: true }, orderBy: { createdAt: 'asc' } })).catch(() => [])) ?? []) as any[];
   const carried = thePromisesCarriedOver(open, checkIns, lines, turns, deals.map((d) => d.name));
   const told = new Set<string>();

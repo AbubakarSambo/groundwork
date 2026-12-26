@@ -20,9 +20,9 @@ const LAKEVIEW = 'lakeview';
 type Store = ReturnType<typeof aStore>;
 function aStore(neemaHome: string) {
   const users: any[] = [
-    { id: 'grace', email: 'grace@msingi.test', firstName: 'Grace', lastName: 'Achieng', role: 'ADMIN', organizationId: MSINGI, isActive: true, deletedAt: null, tokenEpoch: 0, isEmailVerified: true, createdAt: new Date('2026-01-01'), awaitingOrgApproval: false },
-    { id: 'neema', email: 'neema@lakeview.test', firstName: 'Neema', lastName: 'Kamau', role: neemaHome === LAKEVIEW ? 'LEAD' : 'MEMBER', organizationId: neemaHome, isActive: true, deletedAt: null, tokenEpoch: 0, isEmailVerified: true, createdAt: new Date('2026-02-01'), awaitingOrgApproval: false },
-    { id: 'juma', email: 'juma@msingi.test', firstName: 'Juma', lastName: 'Otieno', role: 'MEMBER', organizationId: MSINGI, isActive: true, deletedAt: null, tokenEpoch: 0, isEmailVerified: true, createdAt: new Date('2026-03-01'), awaitingOrgApproval: false },
+    { id: 'grace', email: 'grace@msingi.test', firstName: 'Grace', lastName: 'Achieng', role: 'ADMIN', organizationId: MSINGI, isActive: true, deletedAt: null, tokenEpoch: 0, isEmailVerified: true, createdAt: new Date('2026-01-01') },
+    { id: 'neema', email: 'neema@lakeview.test', firstName: 'Neema', lastName: 'Kamau', role: neemaHome === LAKEVIEW ? 'LEAD' : 'MEMBER', organizationId: neemaHome, isActive: true, deletedAt: null, tokenEpoch: 0, isEmailVerified: true, createdAt: new Date('2026-02-01') },
+    { id: 'juma', email: 'juma@msingi.test', firstName: 'Juma', lastName: 'Otieno', role: 'MEMBER', organizationId: MSINGI, isActive: true, deletedAt: null, tokenEpoch: 0, isEmailVerified: true, createdAt: new Date('2026-03-01') },
   ];
   const memberships: any[] = [
     { id: 'm1', userId: 'grace', organizationId: MSINGI, role: 'ADMIN', heldForASeat: false, createdAt: new Date('2026-01-01') },
@@ -205,6 +205,15 @@ describe('somebody whose only organisation is Msingi Foods is removed as before'
     expect(juma.email).toBe('deleted-juma@groundwork.deleted');
     await expect(svc.jwt.validate({ sub: 'juma', epoch: 0 })).rejects.toThrow(UnauthorizedException);
     expect(await peopleOf(svc.users, MSINGI)).not.toContain('Juma Otieno');
+  });
+
+  /* D-06-11: Craig Naidoo, removed, was still offered as a goal owner, because his membership stayed and the lists of people here read it. */
+  it('his membership here goes too, so no list of the people here offers him, and his check-in words stay', async () => {
+    const s = aStore(LAKEVIEW);
+    const svc = services(s);
+    await svc.users.remove('juma', MSINGI, 'grace');
+    expect(s.memberships.filter((m) => m.userId === 'juma')).toEqual([]);
+    expect(s.checkIns.every((c) => c.words)).toBe(true);
   });
 });
 

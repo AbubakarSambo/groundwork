@@ -22,6 +22,8 @@ export function askGroundwork(opts: {
   subjects?: any[];
   /** The check-ins the person has waiting, as the check-in table holds them. */
   checkIns?: any[];
+  /** WhatsApp is on for org-a, so how each invitation goes is read as the sender decides it (howTheInvitationGoes). */
+  whatsAppIsOn?: boolean;
 } = {}) {
   const grounds = opts.grounds ?? [{ id: 'g1', label: 'Sales team, Q3', initiatorId: 'lead-1', organizationId: 'org-a' }];
   const created: any[] = [];
@@ -51,7 +53,7 @@ export function askGroundwork(opts: {
     commitment: { create: jest.fn(async () => ({})), findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
     checkIn: { findMany: jest.fn(async () => opts.checkIns ?? []) },
     organizationMembership: { findUnique: jest.fn(async () => ({ role: opts.role ?? 'MEMBER' })), findMany: jest.fn(async () => []) },
-    organization: { findUnique: jest.fn(async () => ({ name: 'Baridi' })) },
+    organization: { findUnique: jest.fn(async () => ({ name: 'Baridi' })), findMany: jest.fn(async (a: any) => (opts.whatsAppIsOn ? (a?.where?.id?.in ?? []).map((id: string) => ({ id })) : [])) },
     companyPicture: { findUnique: jest.fn(async () => null) },
     subject: { findMany: jest.fn(async () => opts.subjects ?? []), count: jest.fn(async () => 0) },
     detectionQuietPeriod: { findMany: jest.fn(async () => []) },
@@ -69,8 +71,10 @@ export function askGroundwork(opts: {
     truth,
     { read: async () => ({ read: false, because: 'no reading in these tests' }) } as any,
     { sendMeThat: async () => { throw new Error('no mail in these tests'); }, sendRoundDigest: async () => { throw new Error('no mail in these tests'); } } as any,
-    (opts.groundsService ?? { list: async () => [] }) as any,
+    /* Somebody who may open a check-in, unless a spec says otherwise: the one rule on who may open is read before a say-back (D-090). */
+    { list: async () => [], mayOpenHere: async () => ({ may: true, waits: false }), ...(opts.groundsService ?? {}) } as any,
   );
+  if (opts.whatsAppIsOn) (service as any).whatsapp = { isEnabled: async () => true, reaches: async () => true };
   return { service, prisma, created };
 }
 

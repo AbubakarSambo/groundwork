@@ -17,13 +17,19 @@ export class DirectionController {
   @Put() @ApiOperation({ summary: 'An admin sets a new direction; the earlier one stays as a revision' })
   setNew(@CurrentUser() u: CurrentUserData, @Body() body: any) { return this.direction.setNew(this.r(u), body ?? {}); }
 
+  @Get('who-could-agree') @ApiOperation({ summary: 'For an admin: the teams with their heads, the check-ins with their leads, and the people who could be asked to agree' })
+  whoCouldAgree(@CurrentUser() u: CurrentUserData) { return this.direction.whoCouldAgree(this.r(u)); }
+
+  @Put('who-must-agree') @ApiOperation({ summary: 'An admin says who must agree to the direction: heads of teams, leads of check-ins, or people by name' })
+  setWhoMustAgree(@CurrentUser() u: CurrentUserData, @Body() body: any) { return this.direction.setWhoMustAgree(this.r(u), body ?? {}); }
+
   @Get('mine') @ApiOperation({ summary: 'Your own goals in the direction’s teams, and whether each is continued, changed or stopped' })
   mine(@CurrentUser() u: CurrentUserData) { return this.direction.mine(this.r(u)); }
 
   @Post('recommit') @ApiOperation({ summary: 'Continue, change or stop one of your goals under the new direction' })
   recommit(@CurrentUser() u: CurrentUserData, @Body() body: any) { return this.direction.recommit(this.r(u), body ?? {}); }
 
-  @Get('teams/:groundId') @ApiOperation({ summary: 'A team’s brief under the direction' })
+  @Get('teams/:groundId') @ApiOperation({ summary: 'A brief under the direction, by the key of who must agree (a check-in’s id for a check-in)' })
   brief(@CurrentUser() u: CurrentUserData, @Param('groundId') groundId: string) { return this.direction.brief(this.r(u), groundId); }
 
   @Put('teams/:groundId/brief') @ApiOperation({ summary: 'The lead writes the team’s brief' })

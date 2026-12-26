@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { HeadlineAndGap } from './ThePicturedSalesBoard'
 
 /**
- * DROP ACCESS, 17 OCTOBER. Grace's board read "To close the gap, all seven of these" for 55 units still to sell, over seven
+ * BARIDI APPLIANCES, 17 OCTOBER. Grace's board read "To close the gap, all seven of these" for 55 units still to sell, over seven
  * open deals that hold 13 units between them. The server now counts the gap by what each deal holds, and the board reads its
  * heading and its sentence.
  */

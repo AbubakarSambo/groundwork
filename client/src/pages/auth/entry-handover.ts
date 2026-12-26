@@ -27,11 +27,20 @@ const COMMIT_KEY = 'gw_commit_payload'
 const SESSION_KEY = 'gw_entry_session'
 const GOOGLE_KEY = 'gw_entry_pending_commit'
 /**
- * WHICH SETUP THIS IS (U.6 review). One key per setup, kept while it is being set up and saved, so a
- * retried save is known as the same setup; gone once its check-in exists, so the next setup has its
- * own. The server tells a replay from a second check-in by this, never by the name.
+ * WHICH SETUP THIS IS (U.6 review). One key per setup, so a retried save is known as the same setup. The server tells a replay from
+ * a second check-in by this, never by the name.
+ *
+ * KEPT UNTIL A NEW SETUP STARTS, NOT ONLY UNTIL THE SAVE (20-day run, D-154). It was thrown away the moment the check-in existed, so a
+ * second save of the same setup, from a copy still open, took a fresh key and the server made a second check-in, "D2 Tax weekly, from
+ * 13 January", with the team from before Kwabena's correction. A new setup starting (a fresh /start, "Start over", "Start a new one")
+ * is what makes a new key; it also travels in the kept setup, so a copy opened on another device saves under the same key.
  */
 export const SETUP_KEY = 'gw_setup_key'
+/** A kept setup opened here saves under the key it was kept with. */
+export function adoptTheKeptSetupKey(key: unknown) {
+  if (typeof key !== 'string' || !key) return
+  try { localStorage.setItem(SETUP_KEY, key) } catch { /* */ }
+}
 export function theSetupKey(): string {
   try {
     const had = localStorage.getItem(SETUP_KEY)
@@ -103,11 +112,27 @@ function signedIn(): boolean {
   try { return !!useAuthStore.getState?.()?.isAuthenticated } catch { return false }
 }
 
+/**
+ * WHOSE SETUP THIS IS (D-024, 20-day run day 01). A setup belongs to the person who typed it. The copy on this device is marked with
+ * the person signed in when it was first kept, and keeps that mark however often it is kept again; a setup begun before signing in has
+ * no mark until its person signs in. The server keeps a setup only for the person it is marked with, so another person's setup on a
+ * shared browser is never kept as theirs. Signing in as somebody else clears the device first (stores/auth.ts).
+ */
+function whoseSetupThisIs(): string | undefined {
+  try {
+    const before = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')
+    if (typeof before?.owner === 'string') return before.owner
+  } catch { /* nothing readable is nobody's */ }
+  try { return useAuthStore.getState?.()?.user?.id ?? undefined } catch { return undefined }
+}
+
 export function keepTheSetup(record: Record<string, unknown>) {
   timesKept += 1
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify(record)) } catch { /* the server copy still keeps it */ }
+  const owner = whoseSetupThisIs()
+  const kept = { ...record, setupKey: theSetupKey(), ...(owner ? { owner } : {}) }
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(kept)) } catch { /* the server copy still keeps it */ }
   if (!signedIn()) return
-  theServerCopy = theServerCopy.then(() => entryApi.keepUnfinished(record)).catch(() => undefined)
+  theServerCopy = theServerCopy.then(() => entryApi.keepUnfinished(kept)).catch(() => undefined)
 }
 
 /** Settles once every copy sent to the server has landed, so a save never races a copy of the setup it is saving. */
@@ -168,7 +193,7 @@ export const EVERYTHING_YOU_SAID_IS_KEPT = 'Everything you said is kept, and it 
 
 /** Called only once a ground exists. Before that, every one of these is the only copy. */
 export function clearEntryHandover() {
-  for (const k of [COMMIT_KEY, SESSION_KEY, GOOGLE_KEY, 'gw_draft_token', SETUP_KEY]) {
+  for (const k of [COMMIT_KEY, SESSION_KEY, GOOGLE_KEY, 'gw_draft_token']) {
     localStorage.removeItem(k)
   }
   /* The server emptied its copy when the check-in was made; what Today and Check-ins read is read again. */

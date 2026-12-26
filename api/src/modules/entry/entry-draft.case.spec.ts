@@ -116,7 +116,8 @@ describe('commit falls back to the server-side draft (the vanish fix)', () => {
 
     expect(grounds.create).toHaveBeenCalledTimes(1);
     expect(grounds.create.mock.calls[0][2]).toMatchObject({ label: 'Launch checklist ownership' });
-    expect(prisma.organization.update).toHaveBeenCalledWith({ where: { id: 'org1' }, data: { name: 'Acme Ops' } });
+    /* Updated 14 December 2026 (D-008): the name an admin gave is no longer one Groundwork made up, and the write says so. */
+    expect(prisma.organization.update).toHaveBeenCalledWith({ where: { id: 'org1' }, data: { name: 'Acme Ops', nameMadeUp: false } });
     /*
      * The draft's transcript no longer becomes a conversation: setup stopped counting as the lead's
      * own check-in on 15 September 2026, so nothing is written onto session 1 and she answers it
@@ -437,6 +438,15 @@ describe('a second setup is a second check-in, by its key, never by its name (U.
     const again: any = await s.service.commit('org1', 'u1', body('grace') as any);
     expect(s.grounds.create).toHaveBeenCalledTimes(1);
     expect(again.groundId).toBe(first.groundId);
+  });
+
+  /* 20-day run, D-154: one press made "D2 Tax weekly" and, 13 seconds later, a copy with Adwoa back in, from an older copy of the setup. */
+  it('a save from an older copy of the same setup, after it was made, is handed the first check-in, not a second', async () => {
+    const s = withAStatefulDraft(null);
+    const first: any = await s.service.commit('org1', 'u1', { ...body('d2-tax'), groundLabel: 'D2 Tax weekly', cadence: 'WEEKLY', cadenceAnchorDay: 5, contributors: [{ email: 'kojo@mba.test' }] } as any);
+    const stale: any = await s.service.commit('org1', 'u1', { ...body('d2-tax'), groundLabel: 'D2 Tax weekly', contributors: [{ email: 'adwoa@mba.test' }] } as any);
+    expect(s.grounds.create).toHaveBeenCalledTimes(1);
+    expect(stale.groundId).toBe(first.groundId);
   });
 
   it('and with no key, a different check-in soon after is still made, not handed the old one', async () => {

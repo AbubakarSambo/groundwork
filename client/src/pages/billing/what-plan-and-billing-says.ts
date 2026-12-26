@@ -24,9 +24,28 @@ function aMonth(pricing: LivePricing | undefined, plan: SubscriptionPlan | strin
   return cents === null ? null : `${formatDollars(cents)} a month`
 }
 
-function people(count: number, cap: number | null | undefined, includingYou = false): string {
-  if (cap == null) return count === 1 ? '1 person.' : `${count} people.`
-  return `${count} of ${cap} people${includingYou ? ', including you' : ''}.`
+/**
+ * "20 people, and the plan is for up to 100. 13 of them take a seat." People, every Plan and billing line that counts people, and a plan
+ * card that is too small say the number one way (20-day run, D-069), from /billing/status: `people.listed`, who the People page lists
+ * (who-people-lists.ts), and `people.count`, the seats the plan counts (common/seats.ts). Guests from other companies, free up to five
+ * for each paid person, and people on the list who never sign in are people here who take no seat. Where the plan is not named already
+ * (People), it is named here; null is no plan chosen yet.
+ */
+export function thePeopleHere(people: number, seats: number, cap: number | null | undefined, plan?: string | null): string {
+  const them = people === 1 ? '1 person' : `${people} people`
+  const first = cap == null ? `${them}.`
+    : plan === undefined ? `${them}, and the plan is for up to ${cap}.`
+    : plan ? `${them}, on the ${nameOf(plan)} plan, which is for up to ${cap}.`
+    : `${them}, with no plan chosen yet, which covers up to ${cap}.`
+  const second = seats === people ? (people === 1 ? 'They take a seat.' : 'Each of them takes a seat.')
+    : seats === 0 ? 'None of them takes a seat.' : `${seats} of them ${seats === 1 ? 'takes' : 'take'} a seat.`
+  return `${first} ${second}`
+}
+
+/** The sentence above for this organisation, as /billing/status serves the two numbers; null until both are read. */
+export function thePeopleHereFor(status: BillingStatus | undefined, cap: number | null | undefined = status?.people?.cap, plan?: string | null): string | null {
+  const p = status?.people
+  return p?.listed == null || p.count == null ? null : thePeopleHere(p.listed, p.count, cap, plan)
 }
 
 export type WhatCovers = 'paid' | 'paused' | 'on the house' | 'no plan'
@@ -42,17 +61,16 @@ export function whatCoversThem(status: BillingStatus | undefined): WhatCovers {
 
 /** "Growth, $400 a month. 27 of 100 people." */
 export function thePlanLine(status: BillingStatus | undefined, pricing: LivePricing | undefined): string {
-  const count = status?.people?.count ?? 0
-  const cap = status?.people?.cap
+  const said = thePeopleHereFor(status)
   const covers = whatCoversThem(status)
   if (covers === 'paid' || covers === 'paused') {
     const plan = status!.subscription.plan as SubscriptionPlan
     const price = aMonth(pricing, plan)
-    return `${nameOf(plan)}${price ? `, ${price}` : ''}${covers === 'paused' ? ', paused' : ''}. ${people(count, cap)}`
+    return [`${nameOf(plan)}${price ? `, ${price}` : ''}${covers === 'paused' ? ', paused' : ''}.`, said].filter(Boolean).join(' ')
   }
   if (covers === 'on the house') {
     const free = status!.onTheHouse!
-    return `${nameOf(free.plan)}, free until ${whenItWas(free.until, 'full')}. ${people(count, cap)}`
+    return [`${nameOf(free.plan)}, free until ${whenItWas(free.until, 'full')}.`, said].filter(Boolean).join(' ')
   }
   return 'No plan yet. Choose one below to open check-ins and add people.'
 }
@@ -86,14 +104,6 @@ export function theNextPaymentSentence(status: BillingStatus | undefined, pricin
   }
   if (covers === 'paid' || covers === 'paused') return theNextPaymentLine(status, pricing)
   return null
-}
-
-/**
- * "Everyone with a Groundwork account at Baridi Appliances counts. Guests without an account do not." (F2), as
- * the server counts a seat: a guest with an account takes one (U.4 re-review, the prototype's rule).
- */
-export function whoCounts(orgName: string): string {
-  return `Everyone with a Groundwork account at ${orgName || 'your organisation'} counts. Guests without an account do not.`
 }
 
 /** The smallest paid plan that holds this many people, from the table. */

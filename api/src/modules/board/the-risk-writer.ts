@@ -1,18 +1,32 @@
+import { readThePersonsRecord, rebuildThePersonsRecords } from './the-persons-record-store';
+import { theFingerprintsOf, theFingerprintsKept, keepTheFingerprints, theRecordChanged } from '../account/the-record-changed';
+import { whatToCoachThemTowards } from './what-the-lead-reads-about-each-person';
+import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
+import { readThePatternsInAnOfficesItems } from './the-patterns-in-an-offices-items';
+import { whatYouSentThatNoCheckInHeld } from '../assistant/what-somebody-in-no-check-in-sends';
 import { createHash } from 'crypto';
+import { whatTheReportLeavesOpenOnNoItem } from '../reports/what-the-report-leaves-open';
 import { Logger } from '@nestjs/common';
-import { PLAIN_WORDS } from '../conversation/plain-words';
-import { KINDS_THAT_ARE_NOT_WORK } from './the-kind-of-work';
+import { PLAIN_WORDS, A_DAY_IN_A_SENTENCE } from '../conversation/plain-words';
 import { targetsFor, UNLESS_SOMEBODY_SAYS } from './whose-number-is-whose-business';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theDifferencesOf } from '../alignment/the-reconciliation-runs';
+import { whenTheDocumentsBeingReadAreDone } from '../conversation/the-read-is-owed';
 import { stillOpen, theDifferenceSaid } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
+import { whatWasPassedOnInTheCheckIn } from '../conversation/what-was-sent-through-groundwork';
+import { clearTheWaitsTheRecordEnds } from '../conversation/a-wait-is-over-from-what-it-means';
 import { currencyIn, anAmountAsDocumentsWriteIt, type AMoney } from '../principal-work/the-money';
 import { theyMayReadThisRecord, theyMayReadThisName, theCheckInsWallFor, whoseRecordItIs } from './who-may-read-a-record';
-import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
-import { anItemWithItsHistory, whereItStands, whenALineWasSaid } from '../reports/an-item-and-its-history';
+import { THE_LEAD } from '../conversation/who-may-read-a-line';
 import { cleanText } from '../reports/what-the-record-actually-holds';
 import { theStagesKept } from './a-deals-stages-are-kept';
+import { whenTheTeamsNextCheckInOpens } from '../grounds/when-the-teams-next-check-in-opens';
+import { whereEachThingStandsNow, whereEachTargetStandsSaid, whatEachPromiseCameToSaid } from './where-each-thing-stands-now';
+import { theAccountOf, type TheAccount } from '../account/the-account';
+import { theAccountForThisReader, type AnAccountsReader } from '../account/the-account-for-this-reader';
+import { SENTENCES_SCHEMA, SAY_EACH_FACT_AS_THE_RECORD_DOES, theSentencesGiven, isASaid, theCheckLogged, theAccountAndItsFiller, theAccountAsAWriterReadsIt, theFactsFilledIn, type ASentenceKept, type APart, type ASaid, type WhoIsWho } from '../account/the-facts-said';
+import { keepOnTheItem } from './one-thing-kept-on-an-item';
 
 /**
  * THE RISK WRITER (Halden round 3, group 11). One writer of risks, and one store every reader reads.
@@ -48,7 +62,7 @@ import { theStagesKept } from './a-deals-stages-are-kept';
 const logger = new Logger('RiskWriter');
 
 export const RISK_KEPT = '_risk';
-export const RISK_WRITER_VERSION = 'the-risk-writer.ts, group 11, round 10 R9-4 (a stage that reads done is read against the record like any other)';
+export const RISK_WRITER_VERSION = 'the-risk-writer.ts, group 11, 20-day fix plan 13 Q7 (every difference and line the report leaves open about its thing is linked), the 20 December demo re-record F2.6 (each risk also in one short sentence for a list), the one-source plan step 4 (each fact said as a pointer to the account), and recording 9 F4.E4 (a day still to come said as coming), and recording 18 F2.5 and F2.6 (the short sentence once its day has passed, and what the kept risk said was at stake)';
 
 export type ACostPer = 'day' | 'year' | 'once';
 
@@ -59,10 +73,12 @@ export type ACostPer = 'day' | 'year' | 'once';
  * code rewrites either. Neither names anybody, so a risk is still stored without names.
  */
 export interface ToTheLeadAndToTheTeam {
-  toTheLead: string;
+  /** Its sentences, each served to a reader whose cut holds every thing it is about; parts or a string kept before are served as they were. */
+  toTheLead: ASentenceKept;
   /** Null for a risk kept before the model wrote both: it was written for the lead, so only the lead reads it until the writer runs again. */
-  toTheTeam: string | null;
+  toTheTeam: ASentenceKept | null;
 }
+export type { ASentenceKept };
 
 export interface ARiskKept {
   /** Stable for one item and one latest useful date, so the same risk is told once however its words are written again. */
@@ -73,6 +89,20 @@ export interface ARiskKept {
    * sentence about the risk a person in the check-in reads.
    */
   says: ToTheLeadAndToTheTeam;
+  /**
+   * The same risk to the lead in one short sentence, what will be lost or missed and on which day, for a list that has room for one line
+   * each, such as her morning on WhatsApp (the 20 December demo re-record, F2.6: the shipment at risk of demurrage was left out of her list
+   * because every risk was said in full, or by a first sentence that never named the demurrage). The lead's alone, like `says.toTheLead`.
+   * Absent on a risk kept before the writer gave it.
+   */
+  inShort?: string | null;
+  /**
+   * AND THE SAME SHORT SENTENCE ONCE ITS DAY HAS PASSED, with that day (recording 18, F2.5). The model wrote one sentence, tensed against the
+   * day it wrote it, and on a day it could not write again Hajiya Fatima's Wednesday morning said the packaging IDEC "could miss its deadline
+   * on Tuesday 5 January". The model writes both; which is said is read against the day it is read, here, by code (theShortSentenceOn), as
+   * the latest useful day is (theDayToActOn). Absent on a risk kept before it was written.
+   */
+  inShortOncePassed?: { day: string; says: string } | null;
   /** The latest useful date, YYYY-MM-DD. */
   actBy: string;
   /**
@@ -93,16 +123,28 @@ export interface ARiskKept {
    */
   cameFrom: string | null;
   /**
-   * The difference the documents do not agree on that it comes from, where it comes from one (Msingi round 7, the forklift line), so every
-   * reader that says the risks and the differences together says the two as one. Null otherwise.
+   * The differences it is about, by id, where the model read that one is about this same thing: one the documents do not agree on that it
+   * comes from (Msingi round 7, the forklift line), and what the latest report leaves open on no item, such as two people's different
+   * counts of the attendants trained (fix plan 13, Q7: D-12-R12-03). Every reader that says the risks and the differences together says
+   * them as one. Empty otherwise.
    */
-  aboutDifference: string | null;
+  aboutDifferences: string[];
   /**
    * The waits on record it is about, by id, where the model read that a wait is on this item (round 8 review: the Mombasa scanners were said
    * three times on Today, as the risk on the item and as two waits for the same scanners). Every reader that says the risks and the waits
    * together says the item's risk and its waits as one. Empty otherwise.
+   *
+   * AND THE PROMISES (retest 14, D-02-R14-08): Achieng's Today said Powerline's written explanation as the risk on its item and again as each
+   * of her open promises to send it. A promise is the owner of what somebody said they would do, so the risk names it here by its id, as it
+   * names a wait, and every reader says the risk and the promise as one thing.
    */
   aboutWaits: string[];
+  /**
+   * THE OTHER ITEMS THE SAME THING TOUCHES (20-day run, retest 12, D-08-R12-02, D-12-R12-03): Nia's one reshoot was a risk on "sunset photos"
+   * and another on "beach and dhow pages", with two latest days, and D2U2's Friday trips one on each unit. One thing is one risk, kept on the
+   * item it holds up most; the others keep none of their own, and every reader that says it says it once for all of them. Empty otherwise.
+   */
+  alsoOn: string[];
   writtenOn: string;
   writtenWith: string;
 }
@@ -119,48 +161,58 @@ export const THE_RISK_WRITER_PROMPT = `You read the work a check-in keeps on rec
 
 You are given:
 - today's date;
-- the check-in's items, done ones too, each with its id, its stage and the stage before it, its owner, the day it is due, its details as they were said, such as an ETA, an expiry, a cost per day, an amount at stake, who sent it and who it is addressed to, the words it came from with who said them and when, and what is filed on it;
-- what the people in the check-in said, oldest first, each line with who said it and the day they said it;
+- the day the next check-in opens, from the check-in's schedule, or that none is scheduled. Where you name the next check-in, it is on that day: never work a check-in's day out yourself from what people said or from a weekday;
+- the check-in's record, as JSON: its items, done ones too, each with its id, where it stands and what that rests on (\`stands\`: where it stands and what shows it, in one sentence: as somebody said, with what is filed; the file that shows it; or as the lead set it), where it stood before, its owner, the day it is due (\`due\`, said against today), its details as they were said, such as an ETA, an expiry, a cost per day, an amount at stake, who sent it and who it is addressed to, what is filed on it with what each file shows, the waits on it, each still open or ended and when, the words it came from and what was said about it since; the waits on no item; and what the people in the check-in said, oldest first, each line with who said it and the day;
 - the lead's own rules, in the lead's own words, from the brief and the check-in's context, each with an id;
 - the lessons and rules from the organisation's history, where there is one;
-- the documents kept with the check-in, such as a spend sheet, a letter or an invoice kept for the lead, each with the items it is filed on, what it holds and its dates;
+- what the documents kept with the check-in say, such as a spend sheet, a letter or an invoice kept for the lead, each with its id, what it holds and its dates;
 - what the documents do not agree on, worked out line by line, still open, each with an id;
-- what people in the check-in are still waiting on, each with an id;
+- what the latest report leaves open on no item, such as what two people see differently or a line still to settle, each with an id;
+- where each target stands now, and what each promise came to;
+- what the lead told people in the check-in through Groundwork, each with the day it went;
+- what keeps happening across the items, each pattern with the items that show it, and what people in the check-in sent while no check-in of theirs was running, each with its day;
+- for the lead alone, what to coach a person towards where their record keeps falling short on one thing, with one small step;
 - what was just said in a check-in, where something was.
 
-What people said is the record. An item's stage is only a reading of their words, written down when their words were read, and it may lag behind what they said since. So read each item against what was said about it after it was written down. When somebody said a thing is done, live, moved or changed, read the risk from what they said: a thing somebody said is done, with nothing filed to show it, is said and not yet proven, and it is never missed or late; a day somebody moved (a delivery moved to a later week) replaces the day it had before; and an item whose risk is over by what was said has none.
+Where each target stands now is the latest figure anybody gave for it, and what each promise came to is where it stands now: they are the last word, whatever an item or an earlier line said. A figure that is within a limit is within it, and a risk never rests on an earlier figure that a later one replaced. A promise that came to done is never missing or late.
 
-A stage that reads done is only somebody's word that it is done. Where a thing rests on that one person's word, and a day, money or somebody else's work depends on it being true, it still carries a risk: say plainly that it rests only on what was said, with nothing that shows it, and what would show it, such as the count sheet or the signed order. It is still never late or missed. It no longer carries that risk once the record backs it: a document that shows it, or somebody else in the check-in who says they saw, checked or used it themselves. A plan or a day somebody set before it happened, a promise of what will happen, or the same person saying it again backs nothing. Where somebody said later that they are still waiting for what would show it, or asked for it, nothing has shown it yet, and the risk stays.
+What the lead told somebody through Groundwork is the lead's own word on record, like anything said in the check-in: an approval or a go-ahead the lead gave there is given, and is never missing.
 
-What backs a thing can be anywhere on the record, not only filed on its own item: the note or reason a person gave with it in their own words, a supplier's reference, receipt number or job card on a sheet or in an item's details, a document filed on another item, or somebody else in the check-in who says they saw, checked or used it, or who sent what shows it. Read the whole record before you say anything is missing. Where the lead's rule asks for a receipt or a note behind something, a note in the person's own words, or a reference on the sheet, is that note: say something is missing only where nothing on the record gives it.
+What backs a thing can be anywhere on the record, not only filed on its own item: the note or reason a person gave with it in their own words, a supplier's reference, receipt number or job card on a sheet or in an item's details, a document filed on another item, or somebody else in the check-in who says they saw, checked or used it, or who sent what shows it. Read the whole record before you say anything is missing. A plan or a day set before it happened, a promise of what will happen, or the same person saying it again backs nothing. Where the lead's rule asks for a receipt or a note behind something, a note in the person's own words, or a reference on the sheet, is that note: say something is missing only where nothing on the record gives it.
 
 A document kept for the lead can change the risk on an item. Read each one against the items: a licence that renews on a day an item now runs past, a notice that must be sent before a day, an invoice that charges for something the record does not hold. Where it does, the risk is on that item.
 
 What the lead asked each check-in to give is what a full answer holds where there is something of that kind to give. An answer with nothing of a kind to give (no incident report, because nothing went wrong that week) lacks nothing: that is never a risk, and never a rule broken.
 
-Each item also gives the words it came from, as the person said them and the day they said them. Read from those words what was promised and by when. A promise is late only after a day somebody gave it, or the last day anybody moved it to. A day said loosely, such as "next week", is a day given, and so is a day in the item's own details or in a document filed on it, such as a notice date or an expiry date. A promise nobody gave a day has no deadline: it is never late or overdue and nothing is missing from it, so it carries no risk of being late. What a promise waits on is read on its own: where it waits on something another person owes, and what was said shows that thing is held up, the wait can be a risk like any other. Where a promise is tied to something that has to happen first (such as "after each audit" or "once the invoice comes"), it is not due before somebody has said that very thing has happened and the time the work needs after it has passed; never take that thing as happened because another item moved or because of a stage. Never make up a day for a promise, and never give it a day before the day it was made.
+Each item gives the day it is due, from its one owner: the item's own day, or the day of the target it is part of. That is its only due day, whatever its details, the words it came from or a weekday say: never work out, move or add a due day yourself, and never call it due on any other day. An item that says it has no due day has no deadline: it is never late or overdue and nothing is missing from it, so it carries no risk of being late. A notice date or an expiry date in a document filed on an item is that document's own day, never the item's due day. What a promise waits on is read on its own: where it waits on something another person owes, and what was said shows that thing is held up, the wait can be a risk like any other. Where a promise is tied to something that has to happen first (such as "after each audit" or "once the invoice comes"), it is not due before somebody has said that very thing has happened and the time the work needs after it has passed; never take that thing as happened because another item moved or because of a stage. Never make up a day for a promise, and never give it a day before the day it was made.
 
 Read every date and every amount against today's date yourself. A risk is something on one item that will cost money, miss a day that matters, or break one of the lead's own rules, unless somebody acts by a certain day. A difference the documents do not agree on is told to the lead in Groundwork's own words wherever the risks are; write a risk from one only where it is on an item (a sheet's total that is wrong, filed on the budget it counts against). For each risk, give:
-- item: the id of the item it is on.
-- difference: the id of the difference it comes from, where it comes from one, so the two are told as one; otherwise leave it empty.
-- waits: the ids of the waits listed that are about this same item, such as a wait for the very thing the item needs, so the risk and those waits are told as one thing; otherwise an empty list.
-- says_to_the_lead: one or two plain, full sentences to the lead, as "you", that say what the risk is, with the item's name, its days and its money. You may also say what happened before, from the history, with its year and its cost, and what a document kept for the lead says. Name no person: say what will happen and when, never who is at fault. Never a judgement and never a label on anybody. "You" and "your" are the lead alone: never put "your" on work that somebody else on the check-in did, holds or is waiting for, such as their report, their count or their delivery. Write "the Kano visit report is waiting for the shop list", never "your Kano visit report" when somebody else wrote it.
+- item: the id of the item it is on: where one thing touches several items, the item it holds up most.
+- also_items: the ids of the other items that same thing touches, such as one reshoot that two pages wait for, or one week's total that trips on two units push over a limit; otherwise an empty list.
+- differences: the ids of the differences listed, from the documents or from the report, that are about this same thing, such as the difference it comes from, or the report's line about the very thing the item needs or about who must act on it, so the risk and each of them are told as one thing; otherwise an empty list.
+- waits: the ids of the waits and of the promises listed that are about this same thing, every one of them, such as a wait for the very thing the item needs or for what an item in also_items needs, somebody waiting on the lead to answer about it, or a promise to do or send that very thing, so the risk and those waits and promises are told as one thing; otherwise an empty list.
+- says_to_the_lead: one or two plain, full sentences to the lead, as "you", that say what the risk is and what it means for the lead and when, each listing in about the things it is about: the item, and any wait, file, line or person it speaks of. You may also say what happened before, from the history, and what a document kept for the lead shows, by its id. Name no person: say what will happen and when, never who is at fault. Never a judgement and never a label on anybody. "You" and "your" are the lead alone: never put "your" on work that somebody else on the check-in did, holds or is waiting for, such as their report, their count or their delivery. Write "the Kano visit report is waiting for the shop list", never "your Kano visit report" when somebody else wrote it.
 
 How the sentences are written, because people read them as they are, on this day and on the days after:
-- Every day as a day in words, such as Saturday 7 November, never as 2026-11-07.
-- Never the name of a stage Groundwork keeps, such as Logged, In progress or Waiting on someone else: say in plain words where the thing stands, such as "waiting for the supplier to deliver".
-- Never today, tomorrow, yesterday or today's date: Groundwork says the latest useful day beside your sentence, read against the day it is read, so write what will happen and on which day, never how far off that day is.
-- Money always with its currency (USD 4,200). Where an item gives a figure without one, read its currency from the rest of the record, such as the same money said elsewhere or the currency every other figure in the check-in is in, and say it with that currency; never a currency the record does not use. A value at stake, such as goods worth about USD 40,000, is what could be lost: say it that way, never as a cost.
-- Each day once. Once you have said a day, such as Tuesday 3 March, do not say it again in the same risk.
-- latest_useful_date: the last day, as YYYY-MM-DD, on which acting still prevents it. Work it out from the dates on record and the rule or lesson it rests on: for example a set number of days before a delivery where a lesson says so, a week before a permit expires so there is time to renew it, or the very day a letter arrived where the lead's rule says the same day. Where that day has passed and the risk is still open, give the day it passed. Where an item shows the latest useful day its risk was kept with, give that same day: the passing of days never moves it, and a day that has passed stays the day it passed, never today. Move it only where something new on the record changes it, such as a later ETA, a new notice date, a day somebody moved, or a different risk on the item.
+- ${SAY_EACH_FACT_AS_THE_RECORD_DOES}
+- Never today, tomorrow, yesterday or today's date: Groundwork says the latest useful day beside your sentence, read against the day it is read, so never say how far off a day is, and never write the latest useful day into your sentence as a day somebody asked for or gave.
+- A value at stake is what could be lost: say it that way, never as a cost.
+- latest_useful_date: the last day, as YYYY-MM-DD, on which acting still prevents it. Work it out from the dates on record and the rule or lesson it rests on: for example a set number of days before a delivery where a lesson says so, a week before a permit expires so there is time to renew it, or the very day a letter arrived where the lead's rule says the same day. Where that day has passed and the risk is still open, give the day it passed. Where an item shows the latest useful day its risk was kept with, give that same day: the passing of days never moves it, and a day that has passed stays the day it passed, never today. Move it only where something new on the record changes it, such as a later ETA, a new notice date, a day somebody moved, or a different risk on the item. Where an item shows what its risk said was at stake, that is still at stake, and is said, until something new on the record ends it, such as the goods cleared or the fee paid: somebody saying the step before it is done does not end it.
 - day_moved_by: only where you moved a day kept with an item's risk, the new thing on the record that moved it, in a few plain words. Leave it empty otherwise.
 - cost: only where the item's own details, or what is filed on it, give what it would cost or what is at stake, the amount as a plain number, its currency as the record writes it (such as ₦, NGN, KES or USD) or empty where the record gives none, and whether it is per day, per year or once. Never a figure from the history, a document kept for the lead or another item. Never invent a figure and never change a figure's currency into another; give none where the item has none. Groundwork uses it to keep the risk to those who may read the figure; it is never said on its own, so the money is said in your sentence.
+- in_short: ${A_DAY_IN_A_SENTENCE} The same risk to the lead in one short, plain, full sentence of at most fifteen words, that says what will be lost or missed and on which day, such as "Demurrage on the two containers at Apapa Port starts on Friday 8 January." Read that day against today's date: a day still to come is said as coming, and what could be lost as a risk, never as already lost or certain, such as "The Sugar Bill memo could miss its deadline on Friday 8 January.", never "misses its deadline"; a day that has passed is said as passed. It is said where a list has room for one line for each risk, so it names the thing at stake that matters most, never only the step before it. Name no person.
+- in_short_day: the day in_short names, as YYYY-MM-DD.
+- in_short_once_passed: in_short as it reads once that day has passed, in the same words where they still hold, such as "The Sugar Bill memo missed its deadline on Friday 8 January." Where the day has passed already, the same as in_short. Groundwork says one or the other, read against the day the list is read.
 - rests_on: the id of the rule or lesson it rests on, from those given, or "record" where it rests only on the dates and figures on record.
 - rests_on_says_to_the_lead: one plain, full sentence to the lead, as "you", that says that rule or lesson, such as "Your own rule is that no order goes out before its terms are signed." Leave it empty where it rests on the record alone.
-- who_acts: "lead" where it is the lead's to act on, or the id of the person in the check-in who should act.
+- who_acts: the id of the person in the check-in who should act, the person who runs it included.
 - from_what_was_just_said: true only where this risk comes from what was just said or sent, given at the end; false for every other risk.
 
-Only write a risk the record shows. An item that is done and backed, an item that is done and nothing depends on, and an item whose risk is over with nothing more to lose, have none. One risk for one item at most. When there is no risk, give an empty list.
+A person's answers that keep leaving out where their own work stands are a risk too, on the item of theirs the lead can no longer see clearly, where "WHAT TO COACH EACH PERSON TOWARDS" names it: say what happened with its days, and give its small step as what the lead can do, in its words. Never a label or a verdict on the person.
+
+Something that keeps happening and keeps holding work up is a risk too, such as a gate found locked again and again on the days the routes are read: write it as one risk, on the item it holds up now, that names each time it happened with its day and what it cost or held up as people said it. When it happens again, the risk on that item says the new time with the others, and day_moved_by says what moved it; it never becomes a second risk. Work out from what was said whether it is the same thing again; never from one thing that happened once.
+
+Only write a risk the record shows. An item that is done and backed, an item that is done and nothing depends on, and an item whose risk is over with nothing more to lose, have none. One risk for one thing, with one latest useful day: a thing that touches several items, or that somebody is also waiting on the lead about, is one risk, never one for each item or a second one for the wait. One risk for one item at most. When there is no risk, give an empty list.
 
 ${PLAIN_WORDS}`;
 
@@ -175,27 +227,25 @@ export const THE_TEAM_SENTENCE_PROMPT = `You write, for the people in a check-in
 
 You are given:
 - today's date;
-- the check-in's items, done ones too, each with its id, where it stands, its owner, the day it is due, its details as they were said, the words it came from with who said them and when, and what is filed on it;
-- what the people in the check-in said, oldest first, each line with who said it and the day they said it;
+- the day the next check-in opens, from the check-in's schedule, or that none is scheduled. Where you name the next check-in, it is on that day: never work a check-in's day out yourself from what people said or from a weekday;
+- the check-in's record, as JSON: its items, each as the person whose work it is reads it, with its id, where it stands and what that rests on (\`stands\`: where it stands and whether anything filed shows it, in one sentence), its owner, the day it is due, its details as they were said, what is filed on it, its waits, the words it came from and what was said since; and what the people in the check-in said, oldest first;
 - the lead's rules that are shared with everyone in the check-in, each with an id;
 - the risks found, each with the item it is on, its latest useful day, who should act, and the rule it rests on where that rule is shared.
 
-What people said is the record. An item's stage is only a reading of their words, and it may lag behind what they said since. A thing somebody said is done, with nothing filed to show it, is said and not yet proven, and it is never late or missed; a day somebody moved replaces the day it had before.
-A stage that reads done is only somebody's word that it is done: where a day, money or somebody else's work depends on it and nothing backs it, it is still at risk, and you say it rests only on what was said and what would show it.
+The day each item is due is the one given with it: never work out, move or add a due day yourself.
 What backs a thing can be anywhere in what you are given, not only filed on its own item: a person's own note or reason, a reference on a sheet or in an item's details, a document that shows it, or somebody else who says they saw, checked or used it themselves. A plan or a day set before it happened, a promise of what will happen, or the same person saying it again backs nothing. Say something is missing only where nothing you are given holds it.
 
 For each risk you are given, write:
 - item: its id, as given.
-- says_to_the_team: one or two plain, full sentences that say what is at risk on that item, from what you are given here alone: its name, where it stands, its days, its figures and what is filed on it, read against what was said. Whoever runs the check-in is "the lead" ("if the lead signs the order by Friday 4 December"), never "you". Never quote anybody and never say who said what. Name no person.
+- says_to_the_team: one or two plain, full sentences that say what is at risk on that item, from what you are given here alone, each listing in about the things it is about: the item, and any wait, file or line it speaks of. Whoever runs the check-in is "the lead" ("if the lead signs the order by Friday 4 December"), never "you". Never quote anybody and never say who said what. Name no person.
 - rests_on_says_to_the_team: where the risk rests on a shared rule, one plain, full sentence that says it, about the lead as "the lead", such as "The lead's own rule is that no order goes out before its terms are signed." Leave it empty otherwise.
 
 Where what you are given here does not show what is at risk on an item, leave that item out: Groundwork keeps that risk for the lead.
 
 How the sentences are written:
-- Every day as a day in words, such as Saturday 7 November, never as 2026-11-07.
-- Never the name of a stage Groundwork keeps, such as Logged, In progress or Waiting on someone else: say in plain words where the thing stands.
+- ${SAY_EACH_FACT_AS_THE_RECORD_DOES}
 - Never today, tomorrow, yesterday or today's date: Groundwork says the latest useful day beside your sentence.
-- Money with its currency as the record writes it (USD 4,200), or the figure as the record words it where it gives none. A value at stake is what could be lost, never a cost.
+- A value at stake is what could be lost, never a cost.
 
 ${PLAIN_WORDS}`;
 
@@ -211,7 +261,7 @@ export const THE_TEAM_SENTENCE_SCHEMA = {
           type: 'object',
           properties: {
             item: { type: 'string' },
-            says_to_the_team: { type: 'string' },
+            says_to_the_team: SENTENCES_SCHEMA,
             rests_on_says_to_the_team: { type: 'string' },
           },
           required: ['item', 'says_to_the_team'],
@@ -234,7 +284,10 @@ export const THE_RISK_WRITER_SCHEMA = {
           type: 'object',
           properties: {
             item: { type: 'string' },
-            says_to_the_lead: { type: 'string' },
+            says_to_the_lead: SENTENCES_SCHEMA,
+            in_short: { type: 'string' },
+            in_short_day: { type: 'string' },
+            in_short_once_passed: { type: 'string' },
             latest_useful_date: { type: 'string' },
             cost: {
               type: 'object',
@@ -244,8 +297,9 @@ export const THE_RISK_WRITER_SCHEMA = {
             rests_on_says_to_the_lead: { type: 'string' },
             who_acts: { type: 'string' },
             from_what_was_just_said: { type: 'boolean' },
-            difference: { type: 'string' },
+            differences: { type: 'array', items: { type: 'string' } },
             waits: { type: 'array', items: { type: 'string' } },
+            also_items: { type: 'array', items: { type: 'string' } },
             day_moved_by: { type: 'string' },
           },
           required: ['item', 'says_to_the_lead', 'latest_useful_date', 'rests_on', 'who_acts'],
@@ -284,17 +338,18 @@ function aCostKept(c: any): (AMoney & { per: ACostPer }) | null {
   return { minor, currency: typeof c.currency === 'string' && c.currency ? c.currency : null, per: c.per };
 }
 /*
- * A RISK WRITTEN BEFORE ITS ITEM CLOSED IS NOT SERVED (R9-4). The writer reads a done or paid item like any other, and a risk it keeps on
- * one is meant. One written before the item was marked done, paid or dropped, and not yet written again (the model was down), says what
- * stood before it closed ("FN-004 is not paid" on a bill marked Paid): it is served only where the item's kept stages show it closed before
- * the risk was written.
+ * A RISK READ BEFORE WHAT IT IS ABOUT ENDED IS NOT SERVED (R9-4; retest 28, D-02-R28-05). The writer reads a done or paid item, or an ended
+ * wait, like any other, and a risk it keeps on one is meant. One read before the item was marked done, paid or dropped, or before a wait it is
+ * about ended, and not yet written again (a write takes minutes, or the model was down), says what stood before ("FN-004 is not paid" on a
+ * bill marked Paid; Achieng's Today said the plug heads "have not arrived" from a read at 05:00, after the wait for them ended at 05:01): it is
+ * served only where everything it is about ended before it was read. The follower writes it again, as the item's fingerprint moved.
  */
 const CLOSED = /^(?:done|won|lost|dropped|closed|paid|cancelled|canceled)$/i;
-function writtenSinceItClosed(i: { stage?: unknown; fields?: unknown }, r: ARiskKept): boolean {
+function readSinceWhatItIsAboutEnded(i: { stage?: unknown; fields?: unknown }, r: ARiskKept, waitEnded: ReadonlyMap<string, Date | null>): boolean {
   const stage = String(i.stage ?? '').trim();
-  if (!CLOSED.test(stage)) return true;
-  const closedOn = theStagesKept(i.fields).filter((s) => s.stage.trim().toLowerCase() === stage.toLowerCase()).pop()?.on;
-  return !!closedOn && !!r.writtenOn && new Date(r.writtenOn).getTime() >= new Date(closedOn).getTime();
+  const closedOn = CLOSED.test(stage) ? theStagesKept(i.fields).filter((s) => s.stage.trim().toLowerCase() === stage.toLowerCase()).pop()?.on ?? null : undefined;
+  const ended = [...(closedOn === undefined ? [] : [closedOn]), ...r.aboutWaits.filter((w) => waitEnded.has(w)).map((w) => waitEnded.get(w) ?? null)];
+  return ended.every((on) => !!on && !!r.writtenOn && new Date(r.writtenOn).getTime() >= new Date(on).getTime());
 }
 const aKey = (itemId: string, actBy: string) => createHash('sha1').update(`${itemId}|${actBy}`).digest('hex').slice(0, 16);
 
@@ -303,11 +358,12 @@ const aKey = (itemId: string, actBy: string) => createHash('sha1').update(`${ite
  * lead's alone, wrote one; a risk without it, or kept before the sentences were written twice, is the lead's alone.
  */
 function bothKept(v: unknown): ToTheLeadAndToTheTeam | null {
-  if (typeof v === 'string') return v.trim() ? { toTheLead: v, toTheTeam: null } : null;
+  /* Sentences, or parts or a string kept before them (served as they were). */
+  const kept = (x: unknown): ASentenceKept | null => (typeof x === 'string' ? x.trim() || null : !Array.isArray(x) || !x.length ? null : x.some(isASaid) ? theSentencesGiven(x) : (x as APart[]));
+  if (typeof v === 'string' || Array.isArray(v)) { const lead = kept(v); return lead ? { toTheLead: lead, toTheTeam: null } : null; }
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
-  const lead = typeof o?.toTheLead === 'string' ? o.toTheLead.trim() : '';
-  const team = typeof o?.toTheTeam === 'string' ? o.toTheTeam.trim() : '';
-  return lead ? { toTheLead: lead, toTheTeam: team || null } : null;
+  const lead = kept(o?.toTheLead);
+  return lead ? { toTheLead: lead, toTheTeam: kept(o?.toTheTeam) } : null;
 }
 
 /** The risk kept on an item, as every reader reads it. Null where there is none, or what is kept is not whole. */
@@ -317,13 +373,17 @@ export function theRiskKeptOn(fields: unknown): ARiskKept | null {
   if (!r || !says || typeof r.actBy !== 'string' || !isARealDay(r.actBy)) return null;
   return {
     key: String(r.key ?? ''), says, actBy: r.actBy,
+    inShort: typeof r.inShort === 'string' && r.inShort.trim() ? r.inShort.trim() : null,
+    inShortOncePassed: r.inShortOncePassed && typeof r.inShortOncePassed.says === 'string' && r.inShortOncePassed.says.trim() && isARealDay(String(r.inShortOncePassed.day ?? ''))
+      ? { day: String(r.inShortOncePassed.day), says: r.inShortOncePassed.says.trim() } : null,
     cost: aCostKept(r.cost),
     restsOn: bothKept(r.restsOn),
     restsOnShared: r.restsOnShared === true,
     actsParticipantId: typeof r.actsParticipantId === 'string' && r.actsParticipantId ? r.actsParticipantId : null,
     cameFrom: typeof r.cameFrom === 'string' && r.cameFrom ? r.cameFrom : null,
-    aboutDifference: typeof r.aboutDifference === 'string' && r.aboutDifference ? r.aboutDifference : null,
+    aboutDifferences: Array.isArray(r.aboutDifferences) ? r.aboutDifferences.filter((w: unknown): w is string => typeof w === 'string' && !!w) : [],
     aboutWaits: Array.isArray(r.aboutWaits) ? r.aboutWaits.filter((w: unknown): w is string => typeof w === 'string' && !!w) : [],
+    alsoOn: Array.isArray(r.alsoOn) ? r.alsoOn.filter((w: unknown): w is string => typeof w === 'string' && !!w) : [],
     writtenOn: String(r.writtenOn ?? ''), writtenWith: String(r.writtenWith ?? RISK_WRITER_VERSION),
   };
 }
@@ -335,6 +395,8 @@ export interface ARiskReader {
   runsIt: boolean;
   /** The reader's own place in the check-in, where they have one. */
   participantId: string | null;
+  /** An admin reading a check-in they are not in: no risk is theirs to read. */
+  outside?: boolean;
 }
 
 /**
@@ -352,7 +414,7 @@ export interface ARiskReader {
  */
 export function aRiskSaid(
   r: ARiskKept,
-  at: { today: string; reader: ARiskReader; nameOf: (participantId: string) => string | null; theLead: string },
+  at: { today: string; reader: ARiskReader; nameOf: (participantId: string) => string | null; theLead: string; fill?: (s: ASentenceKept) => string },
 ): string {
   const { says, because } = aRiskSaidInParts(r, at);
   return [says, because].filter(Boolean).join(' ');
@@ -361,14 +423,15 @@ export function aRiskSaid(
 /** The same, in two parts: what the risk is, and the facts it rests on (its day, its rule, who should act), for a board row. */
 export function aRiskSaidInParts(
   r: ARiskKept,
-  at: { today: string; reader: ARiskReader; nameOf: (participantId: string) => string | null; theLead: string },
+  at: { today: string; reader: ARiskReader; nameOf: (participantId: string) => string | null; theLead: string; fill?: (s: ASentenceKept) => string },
 ): { says: string; because: string } {
   const you = at.reader.runsIt;
   /*
    * The lead reads what was written to her, and anybody else only what was written for the team: chosen, never rewritten. A risk kept before
-   * both were written has nothing for the team, so nobody but the lead reads it until the writer runs again.
+   * both were written has nothing for the team, so nobody but the lead reads it until the writer runs again. Its facts are filled in from the
+   * account as this reader's cut holds them (at.fill, theFillerFor), and a sentence whose fact the cut does not hold is left out.
    */
-  const theirs = (both: ToTheLeadAndToTheTeam) => sentence(you ? both.toTheLead : both.toTheTeam);
+  const theirs = (both: ToTheLeadAndToTheTeam) => { const s = you ? both.toTheLead : both.toTheTeam; return sentence(typeof s === 'string' || s == null ? s : at.fill?.(s) ?? ''); };
   const when = theDayToActOn(r.actBy, at.today);
   const restsOn = r.restsOn && (you || r.restsOnShared) ? theirs(r.restsOn) || null : null;
   const who = (() => {
@@ -386,6 +449,11 @@ export function aRiskSaidInParts(
  * a risk read on a later day never says an old day was today (R7-9: "Unless you step in today, 13 November 2026" under "Last updated on
  * Thursday 12 November").
  */
+/** A risk's short sentence as it reads on this day: once the day it names has passed, as it reads then. */
+export function theShortSentenceOn(r: Pick<ARiskKept, 'inShort' | 'inShortOncePassed'>, today: string): string | null {
+  return r.inShortOncePassed && r.inShortOncePassed.day < today ? r.inShortOncePassed.says : r.inShort ?? null;
+}
+
 export function theDayToActOn(actBy: string, today: string): string {
   return actBy < today
     ? `The latest useful day to act was ${aDayInWords(actBy)}, so it needs acting on now.`
@@ -426,10 +494,17 @@ export function theRisksThisReaderMayRead<T extends { itemId: string; ownerParti
  * (the board's Risks, Today, the lead's summary), and a risk the model wrote from one says it already, with its day and who should act: so
  * the difference it comes from is not said again beside it (Msingi round 7: the forklift line twice on the spend board).
  */
-export function theDifferencesNotToldAsARisk<D extends { id?: string | null }>(differences: D[], risks: { risk?: { aboutDifference?: string | null } | null }[]): D[] {
-  const told = new Set(risks.map((r) => r.risk?.aboutDifference).filter((x): x is string => !!x));
+export function theDifferencesNotToldAsARisk<D extends { id?: string | null }>(differences: D[], risks: { risk?: { aboutDifferences?: string[] | null } | null }[]): D[] {
+  const told = new Set(risks.flatMap((r) => r.risk?.aboutDifferences ?? []));
   return differences.filter((d) => !d.id || !told.has(String(d.id)));
 }
+
+/**
+ * EVERY RECORD A RISK IS ABOUT, its item first (fix plan 13, Q7): the other items the same thing touches, the waits and the differences the
+ * model read as the same thing. The one list (what-needs-you-said-once.ts) reads each of them as the risk's item, so the risk is said once.
+ */
+export const everythingARiskIsAbout = (itemId: string, risk: Pick<ARiskKept, 'alsoOn' | 'aboutWaits' | 'aboutDifferences'>): string[] =>
+  [itemId, ...risk.alsoOn, ...risk.aboutWaits, ...risk.aboutDifferences];
 
 /* ------------------------------------------------------------------------------------------------------------------ the one read */
 
@@ -449,10 +524,14 @@ export async function theRisksOn(db: any, groundId: string): Promise<ARiskOnReco
   /* A line since disputed is not a record of anybody's: the board leaves its item out, and so does this read. */
   const lines: any[] = sourceIds.length ? (((await Promise.resolve(db?.recordEntry?.findMany?.({ where: { id: { in: sourceIds } }, select: { id: true, participantId: true, disputedAt: true } })).catch(() => [])) ?? []) as any[]) : [];
   const lineOf = new Map(lines.map((l) => [String(l.id), l]));
+  /* When each wait a risk is about ended, by the one wait rule; a wait still open is not in it. */
+  const aboutWaits = [...new Set(items.flatMap((i) => theRiskKeptOn(i.fields)?.aboutWaits ?? []))];
+  const waits = aboutWaits.length ? ((await theAccountOf(db, groundId).catch(() => null))?.waits ?? []) : [];
+  const waitEnded = new Map(waits.filter((w) => aboutWaits.includes(w.id) && w.ended?.on).map((w) => [String(w.id), new Date(w.ended!.on!)] as const));
   return items
     .filter((i) => !i.sourceEntryId || !lineOf.has(String(i.sourceEntryId)) || !lineOf.get(String(i.sourceEntryId)).disputedAt)
     .map((i) => ({ i, itemId: String(i.id), itemName: String(i.name ?? ''), ownerParticipantId: i.ownerParticipantId ?? null, saidByParticipantId: (i.sourceEntryId ? lineOf.get(String(i.sourceEntryId))?.participantId : null) ?? null, risk: theRiskKeptOn(i.fields) }))
-    .filter((x) => !!x.risk && writtenSinceItClosed(x.i, x.risk))
+    .filter((x) => !!x.risk && readSinceWhatItIsAboutEnded(x.i, x.risk, waitEnded))
     .map(({ i: _i, ...x }) => x as ARiskOnRecord)
     .sort((a, b) => a.risk.actBy.localeCompare(b.risk.actBy) || a.itemName.localeCompare(b.itemName));
 }
@@ -487,18 +566,34 @@ export async function theRisksAsThisReaderReadsThem(db: any, groundId: string, r
   const today = theDayIn(now, zone);
   /* A colleague is named only where this reader may read their name: never where people in the check-in do not see each other. */
   const nameOf = (pid: string) => (theyMayReadThisName({ participantId: reader.participantId, isLead: reader.runsIt }, pid, wall) ? firstName(people.find((p) => p.id === pid)) : null);
+  /* Each fact a risk points at is filled in from the account as this reader's cut holds it, when it is read (the one wrapper). */
+  const { account, fill: filler } = await theAccountAndItsFiller(db, groundId, now);
+  const fill = (s: ASentenceKept) => filler(reader as AnAccountsReader, s) ?? '';
+  /* A risk whose own words this reader's cut leaves out is not read at all: its day and who acts never stand alone over the next one (recording 13, F4.E1). */
+  /*
+   * A RISK IS ABOUT EVERY WAIT THE RECORD TIES TO ITS ITEMS NOW, NOT ONLY AT ITS WRITE (recording 18, F4.E4). The write ties them from the
+   * reading it began with, and a write takes minutes: Tunde's wait for the spare parts IDEC was tied to its item while the write ran, and Hajiya
+   * Fatima's Thursday list said the spare parts twice, once as the risk and once as the wait. Read here, every list says it once.
+   */
+  const waitsOn = (r: { itemId: string; risk: ARiskKept }) => account.waits.filter((w) => w.workItemId && (w.workItemId === r.itemId || r.risk.alsoOn.includes(w.workItemId))).map((w) => w.id);
   return rows.map((r) => {
-    const parts = aRiskSaidInParts(r.risk, { today, reader, nameOf, theLead });
-    return { ...r, ...parts, text: [parts.says, parts.because].filter(Boolean).join(' ') };
-  });
+    const parts = aRiskSaidInParts(r.risk, { today, reader, nameOf, theLead, fill });
+    return { ...r, risk: { ...r.risk, aboutWaits: [...new Set([...r.risk.aboutWaits, ...waitsOn(r)])], inShort: theShortSentenceOn(r.risk, today) }, ...parts, text: [parts.says, parts.because].filter(Boolean).join(' ') };
+  }).filter((r) => r.says);
 }
 
 /**
  * THE PROBE IN THE PERSON'S OWN CHECK-IN (Halden round 3, group 11): the risks on their own items, from the one store, said for them, with
  * what to do with them. Empty where they have none. The conversation puts it in front of the model as one block of its instructions.
+ *
+ * ONLY WHAT IS THEIRS TO ACT ON (channels month, run 11, R11-13). Joseph, whose pickup was paid for, was asked "Where does Amani's approval
+ * on that payment stand now?": the risk was on his item, and Amani was the one to act on it. A person is asked about what they do, so the
+ * probe holds the risks whose actor is this reader (for the person who runs the check-in, also those that name nobody, which are theirs).
+ * A risk somebody else acts on is still read where they read their risks; it is never put to them as a question.
  */
 export async function theRisksOnTheirOwnWorkBlock(db: any, groundId: string, reader: ARiskReader, now: Date = new Date()): Promise<string> {
-  const risks = await theRisksAsThisReaderReadsThem(db, groundId, reader, now).catch(() => [] as ARiskForAReader[]);
+  const theirsToActOn = (r: ARiskForAReader) => (r.risk.actsParticipantId ? r.risk.actsParticipantId === reader.participantId : reader.runsIt);
+  const risks = (await theRisksAsThisReaderReadsThem(db, groundId, reader, now).catch(() => [] as ARiskForAReader[])).filter(theirsToActOn);
   if (!risks.length) return '';
   return 'A RISK ON THEIR OWN WORK, READ FROM THE RECORD AGAINST TODAY. Ask about it first, before anything else the check-in needs, in your own words: where it stands now, and what is being done before the day given. Say the day and the figures as they are given here. Never say anybody is at fault, and never put a label on anybody.\n'
     + risks.map((r) => `- On ${r.itemName}: ${r.text}`).join('\n');
@@ -518,6 +613,10 @@ export interface TheRiskWritersDoors {
   anthropic: { extract: <T>(system: string, messages: any[], schema: any) => Promise<T | null> } | null | undefined;
   /** The organisation's history as the lead reads it (history.md, through the Librarian). Absent, the writer reads it itself. */
   history?: (organizationId: string, leadUserId: string) => Promise<string | null>;
+  /** The story written again (the report, then the week), when the record it was written from moved. Given by the event's follower only. */
+  story?: (groundId: string) => Promise<unknown>;
+  /** What is written from the record by code alone (the running week, with what only the lead can settle), once the waits are read. */
+  first?: (groundId: string) => Promise<unknown>;
 }
 
 /** history.md, as the lead may read it, through the Librarian: the same history Ask reads. */
@@ -560,9 +659,9 @@ export interface TheRiskWritersReading {
   /** Each rule or lesson's id, and whether the team may read it. */
   rules: Map<string, { shared: boolean }>;
   items: { id: string; fields: any }[];
-  /** The open differences the documents show, by id, so a risk that comes from one is told with it as one. */
+  /** The open differences the documents show and what the latest report leaves open on no item, by id, so a risk about one is told with it as one. */
   differenceIds?: Set<string>;
-  /** The waits still open, by id, so a risk on the item a wait is for is told with it as one. */
+  /** The waits and the promises still open, by id, so a risk on the item a wait or a promise is for is told with it as one (retest 14, D-02-R14-08). */
   waitIds?: Set<string>;
   /**
    * What everybody in the check-in may read, and nothing else: the items, what people said, the rules shared with everyone, and what a
@@ -570,115 +669,43 @@ export interface TheRiskWritersReading {
    * sentences are written from this alone (THE_TEAM_SENTENCE_PROMPT).
    */
   forTheTeam: string;
+  /** The account the lead's sentences are checked against, each item's cut for the team's, and who each person is called in them. */
+  account: TheAccount;
+  teamCut: (itemId: string) => TheAccount | null;
+  who: WhoIsWho;
 }
 
 /**
  * A DAY AS PEOPLE READ IT, "Saturday 7 November 2026", in everything the model is handed (Msingi round 7, R7-9). It was handed
  * "due 2026-11-07" and "On 2026-11-04", and Baraka's morning, letter and emails read "due tomorrow, 2026-11-07". A day it is never shown in
- * figures it never copies in figures.
+ * figures it never copies in figures. A day in this year has no year, as the shared date rule writes it (theYearIfNotThisOne; D-03-R17-04).
  */
-const aDayForTheModel = (d: string) => `${aDayInWords(d)} ${d.slice(0, 4)}`;
-const theDaysInWords = (t: string) => t.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => (isARealDay(d) ? aDayForTheModel(d) : d));
+const aDayForTheModelIn = (d: string, thisYear: string) => `${aDayInWords(d)}${d.slice(0, 4) === thisYear ? '' : ` ${d.slice(0, 4)}`}`;
+const theDaysInWordsIn = (t: string, thisYear: string) => t.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => (isARealDay(d) ? aDayForTheModelIn(d, thisYear) : d));
 
 /**
- * THE DOCUMENTS KEPT WITH THE CHECK-IN ON NO ITEM (Msingi rounds 5 to 7, R5-10 and R5-6). The Sokoware letter said StockPro renews on 1
- * December for twelve months at KES 1,180,000 unless notice is given by 20 November; Tobi then moved the Mombasa cutover to 4 December, past
- * that day. The letter was kept for Baraka and never read again, so nobody joined the two. Now the writer reads each document kept with the
- * check-in, as the lead may read it, and says what it changes on an item to the lead alone. A person's own document is read only where it
- * was shared with the check-in.
- *
- * FILED ON AN ITEM OR NOT (Msingi round 8, R8-3). A document filed on an item was left out, as its item said "Filed on it" with a few words of
- * it, and an item with nothing of its own said "Nothing is filed on it". Fatuma's week 3 sheet carries each supplier's reference beside the
- * compressor and the reefer standby; filed on the week's spend, it was never read beside those two lines, and Baraka was told about ten
- * times that no receipt or note was filed. Now every document the lead may read is read, with the items it is filed on, and the model judges
- * what backs each line from the whole record.
+ * WHAT THE DOCUMENTS KEPT WITH THE CHECK-IN SAY, as the lead may read them (Msingi rounds 5 to 8: the Sokoware letter kept on no item, and
+ * Fatuma's sheet filed on the week's spend, were never read beside the items they change). By the account's id and one name; a document
+ * taken back is not in the account, so it is not read.
  */
-async function theDocumentsKeptWithTheCheckIn(db: any, ground: { id: string; initiatorId?: string | null; participants?: any[] }, itemName: (id: string) => string | null): Promise<{ id: string; says: string }[]> {
+async function whatTheDocumentsSay(db: any, ground: { id: string; initiatorId?: string | null; participants?: any[] }, account: TheAccount, thisYear: string): Promise<{ id: string; says: string }[]> {
+  const kept = new Map(account.documents.map((d) => [d.id, d]));
+  if (!kept.size) return [];
   const docs: any[] = ((await Promise.resolve(db?.groundDocument?.findMany?.({
-    where: { groundId: ground.id, isConversation: false },
-    select: { id: true, fileName: true, participantId: true, visibility: true, holds: true, synthesis: true, content: true, createdAt: true },
+    where: { groundId: ground.id, isConversation: false, id: { in: [...kept.keys()] } },
+    select: { id: true, participantId: true, visibility: true, holds: true, synthesis: true, content: true },
     orderBy: { createdAt: 'asc' },
   })).catch(() => [])) ?? []) as any[];
-  if (!docs.length) return [];
-  const onAnItem: any[] = ((await Promise.resolve(db?.itemEvidence?.findMany?.({ where: { groundId: ground.id, documentId: { in: docs.map((d) => d.id) }, workItemId: { not: null } }, select: { documentId: true, workItemId: true } })).catch(() => [])) ?? []) as any[];
-  const filedOn = (documentId: string) => [...new Set(onAnItem.filter((e) => String(e.documentId) === documentId).map((e) => itemName(String(e.workItemId))).filter((n): n is string => !!n))];
   const theLeads = new Set(((ground.participants ?? []) as any[]).filter((p) => p.userId && p.userId === ground.initiatorId).map((p) => String(p.id)));
   return docs
-    .filter((d) => String(d.visibility ?? '') === 'OPEN' || theLeads.has(String(d.participantId ?? '')))
+    .filter((d) => kept.has(String(d.id)) && (String(d.visibility ?? '') === 'OPEN' || theLeads.has(String(d.participantId ?? ''))))
     .slice(-20)
     .map((d) => {
       const holds = (d.holds && typeof d.holds === 'object' ? d.holds : {}) as Record<string, any>;
-      const called = String(holds.called ?? d.fileName ?? 'a document').trim();
       const dates = (Array.isArray(holds.dates) ? holds.dates : []).map((x: any) => `${String(x?.what ?? '').trim()} ${String(x?.when ?? '').trim()}`.trim()).filter(Boolean);
       const body = withoutBankDetails(cleanText(String(d.synthesis ?? '').trim() || String(d.content ?? ''))).replace(/\s+/g, ' ').trim().slice(0, 2_500);
-      const on = filedOn(String(d.id));
-      return { id: String(d.id), says: theDaysInWords(`${called}${on.length ? `, filed on ${on.join(' and ')}` : ', filed on no item'}${dates.length ? `. Its dates: ${dates.join('; ')}` : ''}.${body ? ` It says: ${body}` : ''}`) };
+      return { id: String(d.id), says: theDaysInWordsIn(`[${d.id}] ${kept.get(String(d.id))!.name}${dates.length ? `. Its dates: ${dates.join('; ')}` : ''}.${body ? ` It says: ${body}` : ''}`, thisYear) };
     });
-}
-
-/** A line of the record as the risk writer reads it: who said it (their place in the check-in, and their user for the lead), when, and the words. */
-interface ALineSaid { participantId: string; by: string | null; on: Date; words: string }
-
-/** The most lines, and the most characters of them, the writer is given on a big check-in: the newest are kept. */
-const LINES_READ = 200;
-const CHARACTERS_READ = 15_000;
-
-/**
- * WHAT PEOPLE SAID, THE SAME READ THE REPORT IS WRITTEN FROM (reports.service.ts, `theRecordAsItIs`; Msingi round 6, U1, U2, U10). The
- * morning read Kisumu's row, Logged and due 7 November with nothing filed, and called it missed, after Lerato said on 9 November the count
- * was done and loaded and Tobi said Kisumu went live that day; and it kept Mombasa's 23 November after Tobi moved the cutover to 4
- * December. Only a run straight after somebody spoke ever saw their words. Now every run reads them: the lines everybody in the check-in may
- * read (no line about one person, no hidden target), none disputed, nobody who has left, each with the day it was said, oldest first.
- */
-async function whatWasSaid(db: any, ground: { id: string; whoSeesTargets?: string | null; participants?: any[] }): Promise<ALineSaid[]> {
-  const rows: any[] = ((await Promise.resolve(db?.recordEntry?.findMany?.({
-    where: { participant: { groundId: ground.id, leftAt: null }, disputedAt: null },
-    select: { participantId: true, text: true, type: true, aboutParticipantId: true, standing: true, createdAt: true, checkIn: { select: { completedAt: true } } },
-    orderBy: { createdAt: 'desc' },
-    take: LINES_READ,
-  })).catch(() => [])) ?? []) as any[];
-  const userOf = new Map(((ground.participants ?? []) as any[]).map((p) => [String(p.id), p.userId ?? null]));
-  const lines = rows
-    .filter((r) => mayReadTheLine(r, EVERYBODY, ground.whoSeesTargets))
-    .map((r) => ({ participantId: String(r.participantId), by: userOf.get(String(r.participantId)) ?? null, on: whenALineWasSaid(r), words: withoutBankDetails(cleanText(String(r.text ?? ''))).replace(/\s+/g, ' ').trim() }))
-    .filter((l) => l.words)
-    .sort((a, b) => b.on.getTime() - a.on.getTime());
-  const kept: ALineSaid[] = [];
-  let length = 0;
-  for (const l of lines) {
-    length += l.words.length;
-    if (kept.length && length > CHARACTERS_READ) break;
-    kept.push(l);
-  }
-  return kept.reverse();
-}
-
-/**
- * THE WORDS EACH ITEM CAME FROM (Msingi round 7, R7-3). Imani said on 4 November "I built the variance report template. I will run it after
- * each depot count, Nakuru first." Her item was kept as "variance report template, Waiting on someone else" with no day, and that line
- * fell out of the newest lines the writer is given; from 6 to 11 November Baraka was told each morning that her template and the Nakuru
- * report "need you today", on days nobody set. Now each item carries the line that put it on record, in the person's words with their day,
- * so the model reads what was promised and when, and what it waits for. Only a line everybody in the check-in may read, never disputed.
- */
-async function theWordsEachItemCameFrom(db: any, ground: { initiatorId?: string | null; whoSeesTargets?: string | null; participants?: any[] }, items: { id: string; sourceEntryId?: string | null }[], dayOf: (d: Date) => string): Promise<Map<string, string>> {
-  const ids = [...new Set(items.map((i) => i.sourceEntryId).filter((x): x is string => !!x))];
-  if (!ids.length) return new Map();
-  const rows: any[] = ((await Promise.resolve(db?.recordEntry?.findMany?.({
-    where: { id: { in: ids }, disputedAt: null },
-    select: { id: true, participantId: true, text: true, type: true, aboutParticipantId: true, standing: true, createdAt: true, disputedAt: true, checkIn: { select: { completedAt: true } } },
-  })).catch(() => [])) ?? []) as any[];
-  const people = ((ground.participants ?? []) as any[]);
-  const out = new Map<string, string>();
-  for (const i of items) {
-    const r = rows.find((x) => x.id && x.id === i.sourceEntryId);
-    if (!r || r.disputedAt || !mayReadTheLine(r, EVERYBODY, ground.whoSeesTargets)) continue;
-    const p = people.find((x) => x.id === r.participantId);
-    if (!p || p.leftAt) continue;
-    const words = withoutBankDetails(cleanText(String(r.text ?? ''))).replace(/\s+/g, ' ').trim();
-    if (!words) continue;
-    out.set(String(i.id), `It came from what ${p.userId && p.userId === ground.initiatorId ? '[lead]' : `[${p.id}]`} ${firstName(p) ?? 'somebody'} said on ${dayOf(whenALineWasSaid(r))}: "${words}"`);
-  }
-  return out;
 }
 
 /** Everything the model is given, read from the record, and what the code checks its answer against. Null where the check-in is not found. */
@@ -689,60 +716,83 @@ export async function whatTheRiskWriterReads(doors: TheRiskWritersDoors, groundI
     select: { id: true, label: true, organizationId: true, initiatorId: true, brief: true, whatACompleteAnswerHolds: true, whoSeesTargets: true, participants: { select: { id: true, userId: true, nameGiven: true, leftAt: true, managingOnly: true, user: { select: { firstName: true } } } } },
   })).catch(() => null);
   if (!ground) return null;
-  const items: any[] = ((await Promise.resolve(db?.workItem?.findMany?.({
-    where: { groundId, kind: { notIn: KINDS_THAT_ARE_NOT_WORK } },
-    select: { id: true, kind: true, name: true, stage: true, dueAt: true, ownerParticipantId: true, fields: true, sourceEntryId: true },
-    orderBy: { createdAt: 'asc' },
-  })).catch(() => [])) ?? []) as any[];
+  const account = await theAccountOf(db, groundId, now);
   /*
    * EVERY ITEM IS READ, DONE ONES TOO (Msingi round 9, R9-4). A stage is a reading of somebody's words, so "Done" is somebody's word that it
-   * is done. Lerato's "Kisumu stock count done and loaded into Ledgerline on Saturday. Going live today." set the count to Done with no count
-   * sheet, and the writer, which read only items whose stage was not done, never saw it again: Baraka's mornings of 10 and 11 November said
-   * nothing about Kisumu while Imani was still waiting for the count file. Whether a done item still carries a risk is the model's to judge
-   * from the record, like any other item.
+   * is done, and the account says so (`stands`). Whether a done item still carries a risk is the model's to judge from the record.
    */
-  const read = items.slice(-150);
+  const read = account.items.slice(-150);
   const zone = (await theOrganisationsZone(db, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
   const today = theDayIn(now, zone);
+  const thisYear = today.slice(0, 4);
+  const aDay = (d: Date | null | undefined) => (d ? aDayForTheModelIn(theDayIn(new Date(d), zone), thisYear) : null);
+  const theDaysInWords = (t: string) => theDaysInWordsIn(t, thisYear);
   const people = ((ground.participants ?? []) as any[]).filter((p) => !p.leftAt);
   const nameOf = (pid: string | null) => firstName(people.find((p) => p.id === pid)) ?? 'somebody';
-  const proof: any[] = read.length ? (((await Promise.resolve(db?.itemEvidence?.findMany?.({ where: { groundId, workItemId: { in: read.map((i) => i.id) } }, select: { workItemId: true, readAs: true, countsAs: true } })).catch(() => [])) ?? []) as any[]) : [];
+  const leadsPlace = people.find((p) => p.userId === ground.initiatorId)?.id ?? null;
+  const who = (pid: string | null | undefined) => (pid ? `[${pid}] ${nameOf(pid)}` : null);
   const theirRules = await theLeadsOwnRules(db, ground);
   const history = await (doors.history ? doors.history(ground.organizationId, ground.initiatorId) : theHistoryAsTheLeadReadsIt(db, ground.organizationId, ground.initiatorId)).catch(() => null);
   const differences = (await theDifferencesOf(db, groundId).catch(() => [])).filter(stillOpen);
-  const waits: any[] = ((await Promise.resolve(db?.groundDependency?.findMany?.({
-    where: { groundId, status: { not: 'CLEARED' }, clearedAt: null }, select: { id: true, fromParticipantId: true, onParticipantId: true, onLabel: true, what: true },
-  })).catch(() => [])) ?? []) as any[];
-  const said = await whatWasSaid(db, ground);
-  const cameFrom = await theWordsEachItemCameFrom(db, ground, read, (d) => aDayForTheModel(theDayIn(d, zone)));
-  const documents = await theDocumentsKeptWithTheCheckIn(db, ground, (id) => { const i = items.find((x) => String(x.id) === id); return i ? String(i.name ?? '').trim() || null : null; });
+  /* The latest report's differences, each with the id the board serves it with, so a risk says which are its own (Q7). */
+  const leftOpen = whatTheReportLeavesOpenOnNoItem(await Promise.resolve(db?.report?.findUnique?.({ where: { groundId }, select: { divergences: true } })).catch(() => null));
+  /* Where each target stands now and what each promise came to, from the one builder every writer reads (where-each-thing-stands-now.ts;
+     fix plan 13, Q1, D-02-R13-01). */
+  const standsNow = await whereEachThingStandsNow(db, groundId);
+  /* What people in the check-in passed to each other through Groundwork, the lead's decisions among them (R11-13), from the one owner
+     (whatWasPassedOnInTheCheckIn), for the lead's reading only: never in the team's. */
+  const sent = await whatWasPassedOnInTheCheckIn(db, ground);
+  const documents = await whatTheDocumentsSay(db, ground, account, thisYear);
+
+  /*
+   * A PATTERN THAT HOLDS WORK UP IS A RISK (channels month, run 12, R12-18). Juma's estate gate was locked in Bamburi and twice in Mtwapa, and
+   * held up his routes each time, and the lead's morning never said it: the writer read each item alone, never the patterns kept across the
+   * items (the-patterns-in-an-offices-items.ts) nor what people sent while no check-in was running. It reads both now, for the lead alone,
+   * and the risk is kept on the item, one risk to an item, so a repeat rewrites that risk and the morning reads it as it reads every risk.
+   */
+  const names = new Map(people.map((p) => [String(p.id), nameOf(p.id)]));
+  const said = (s: ASentenceKept) => theFactsFilledIn(s, account, names);
+  const patternsKept = [...new Map(read.flatMap((i) => i.patterns).map((p) => [said(p.title), `- ${said(p.title)} ${said(p.says)} The items that show it: ${p.items.map((id) => { const x = read.find((y) => y.id === id); return x ? `[${x.id}] ${x.name}` : null; }).filter(Boolean).join(', ')}.`])).values()];
+  const sentOutside: string[] = [];
+  for (const p of people.filter((x) => x.userId)) {
+    const person: any = await Promise.resolve(db?.person?.findFirst?.({ where: { organizationId: ground.organizationId, linkedUserId: p.userId }, select: { id: true } })).catch(() => null);
+    const said = person?.id ? await whatYouSentThatNoCheckInHeld(db, ground.organizationId, person.id, ground.initiatorId ?? '-').catch(() => null) : null;
+    if (said) sentOutside.push(`From [${p.id}] ${nameOf(p.id)} ("you" here is ${nameOf(p.id)}):`, theDaysInWords(said));
+  }
+
+  /*
+   * WHAT TO COACH EACH PERSON TOWARDS, FOR THE LEAD ALONE (R12-19): the coaching the model wrote from each person's record, the same line the
+   * lead's board and Ask read (whatToCoachThemTowards), so the morning, which reads this store, can carry it. Never in the team's reading.
+   */
+  const coachingLines: string[] = [];
+  if (await thePersonJudgementsAreOn(db, ground.organizationId)) {
+    for (const p of people.filter((x) => x.userId !== ground.initiatorId && !x.managingOnly)) {
+      const stored = await readThePersonsRecord(db, p.id, THE_LEAD);
+      const line = stored && stored.groundId === groundId ? whatToCoachThemTowards(stored, nameOf(p.id), String(ground.label ?? 'this check-in')) : null;
+      if (line) coachingLines.push(`- [${p.id}] ${nameOf(p.id)}: ${line}`);
+    }
+  }
 
   const rules = new Map<string, { shared: boolean }>(theirRules.map((r) => [r.id, { shared: r.shared }]));
   const ruleLines = theirRules.map((r) => `[${r.id}] ${r.says}`);
   if (history) rules.set('history', { shared: false });
 
-  const dayOf = (d: unknown) => aDayForTheModel(new Date(d as any).toISOString().slice(0, 10));
-  const details = (f: unknown) => theDaysInWords(Object.entries((f && typeof f === 'object' ? f : {}) as Record<string, unknown>)
-    .filter(([k, v]) => !k.startsWith('_') && typeof v === 'string' && v.trim()).map(([k, v]) => `${k} ${String(v).trim()}`).join('; '));
-  const opening = [`TODAY: ${today}, ${aDayForTheModel(today)}.`, `THE CHECK-IN: ${ground.label}.`];
-  const theRecord = [
-    'THE PEOPLE IN THE CHECK-IN:',
-    `[lead] ${nameOf(people.find((p) => p.userId === ground.initiatorId)?.id ?? null)}, who runs it`,
-    ...people.filter((p) => p.userId !== ground.initiatorId && !p.managingOnly).map((p) => `[${p.id}] ${nameOf(p.id)}`),
-    '',
-    'WHAT PEOPLE SAID, oldest first, each with who said it and the day they said it. This is the record; a stage below is a reading of it:',
-    ...(said.length ? said.map((l) => `- On ${aDayForTheModel(theDayIn(l.on, zone))}, ${l.by === ground.initiatorId ? '[lead]' : `[${l.participantId}]`} ${nameOf(l.participantId)} said: ${l.words}`) : ['Nothing yet.']),
-    '',
-    'THE ITEMS, done ones too:',
-    ...(read.length ? read.map((i) => {
-      /* Where it stands and where it stood before, with no day: a row's day is when somebody's words were read, never when the thing happened (ec13ab4e4). */
-      const stands = whereItStands(anItemWithItsHistory(i));
-      const kept = theRiskKeptOn(i.fields);
-      const filed = proof.filter((p) => p.workItemId === i.id).map((p) => `${String(p.readAs ?? '').trim()}${p.countsAs ? ` (shows it ${String(p.countsAs).toLowerCase()})` : ''}`).filter(Boolean);
-      return `[${i.id}] ${i.name}, ${i.kind}${stands ? `, at ${stands}` : ''}, owned by ${i.ownerParticipantId ? `[${i.ownerParticipantId}] ${nameOf(i.ownerParticipantId)}` : 'nobody named'}${i.dueAt ? `, due ${dayOf(i.dueAt)}` : ''}${details(i.fields) ? `. ${details(i.fields)}` : ''}.${cameFrom.has(String(i.id)) ? ` ${cameFrom.get(String(i.id))}` : ''} ${filed.length ? `Filed on it: ${filed.join(', ')}.` : ''}${kept ? ` Its risk was kept with the latest useful day ${aDayForTheModel(kept.actBy)}.` : ''}`.replace(/\s+$/, '').replace(/\s{2,}/g, ' ');
-    }) : ['None.']),
+  /* The next check-in's day from the schedule, the rows the board reads (fix plan 17, W4), given as a fact. */
+  const nextOpens = await whenTheTeamsNextCheckInOpens(db, groundId, now);
+  const opening = [
+    `TODAY: ${today}, ${aDayInWords(today)} ${thisYear}.`,
+    `THE CHECK-IN: ${ground.label}.`,
+    nextOpens ? `THE NEXT CHECK-IN OPENS ON: ${aDay(nextOpens)}.` : 'THE NEXT CHECK-IN: none is scheduled.',
   ];
-  const justSaid = heard?.words?.trim() ? ['', `JUST SAID IN A CHECK-IN, on ${dayOf(heard.on)}, by ${heard.participantId ? `[${heard.participantId}] ${nameOf(heard.participantId)}` : 'somebody'}: ${theDaysInWords(heard.words.replace(/\s+/g, ' ').trim())}`] : [];
+  const thePeople = [
+    'THE PEOPLE IN THE CHECK-IN:',
+    ...(leadsPlace ? [`[${leadsPlace}] ${nameOf(leadsPlace)}, who runs it`] : []),
+    ...people.filter((p) => p.userId !== ground.initiatorId && !p.managingOnly).map((p) => `[${p.id}] ${nameOf(p.id)}`),
+  ];
+  const everybodyMay = (t: any) => targetsFor([t as any], null, ground.whoSeesTargets === 'EVERYBODY' ? 'everybody' : 'their own').shown.length > 0;
+  const targetsNow = (mayBeRead?: (t: any) => boolean) => whereEachTargetStandsSaid(standsNow.targets, (t) => t, (pid) => (pid ? `[${pid}] ${nameOf(pid)}` : null), mayBeRead);
+  const promisesNow = whatEachPromiseCameToSaid(standsNow.promises.filter((c) => people.some((p) => p.id === c.participantId)), (pid) => who(pid)!, (d) => aDay(d)!);
+  const justSaid = heard?.words?.trim() ? ['', `JUST SAID IN A CHECK-IN, on ${aDay(heard.on)}, by ${heard.participantId ? `[${heard.participantId}] ${nameOf(heard.participantId)}` : 'somebody'}: ${theDaysInWords(heard.words.replace(/\s+/g, ' ').trim())}`] : [];
   const content = [
     ...opening,
     '',
@@ -752,17 +802,26 @@ export async function whatTheRiskWriterReads(doors: TheRiskWritersDoors, groundI
     'THE ORGANISATION\'S HISTORY, with its lessons and rules agreed, as id [history]:',
     history ? history.slice(0, 12_000) : 'None kept.',
     '',
-    ...theRecord,
-    ...(documents.length ? ['', 'THE DOCUMENTS KEPT WITH THE CHECK-IN, each with the items it is filed on, for the lead alone:', ...documents.map((d) => `- ${d.says}`)] : []),
+    ...thePeople,
+    '',
+    'THE CHECK-IN\'S RECORD, its items, done ones too, and what people said, oldest first:',
+    theAccountAsAWriterReadsIt(account, read, { day: aDay, who, inWords: theDaysInWords, forTheLead: true, also: (i) => { const r = theRiskKeptOn(i.record.fields); return r ? { itsRiskWasKeptWithTheLatestUsefulDay: aDay(new Date(`${r.actBy}T12:00:00Z`)), ...(r.inShort ? { whatItsRiskSaidWasAtStake: theDaysInWords(r.inShort) } : {}) } : {}; } }),
+    ...[targetsNow(), promisesNow].filter((x): x is string => !!x).flatMap((x) => ['', x]),
+    ...(sent.length ? ['', 'WHAT PEOPLE IN THE CHECK-IN TOLD EACH OTHER THROUGH GROUNDWORK, oldest first, each with the day it went. Each is something its sender said in this check-in, and what the lead sent is the lead\'s own decision or instruction:', ...sent.map((s) => `- On ${aDay(s.on)}, ${who(s.byParticipantId)} told ${who(s.toParticipantId)}: ${theDaysInWords(s.words)}`)] : []),
+    ...(documents.length ? ['', 'WHAT THE DOCUMENTS KEPT WITH THE CHECK-IN SAY, for the lead alone, each with its id (the id its item\'s files give, where it is filed on one):', ...documents.map((d) => `- ${d.says}`)] : []),
     ...(differences.length ? ['', 'WHAT THE DOCUMENTS DO NOT AGREE ON, worked out line by line with code, still open, each with its id:', ...differences.map((d) => `- [${d.id}] ${theDaysInWords(theDifferenceSaid(d).title)}`)] : []),
-    ...(waits.length ? ['', 'WHAT PEOPLE ARE STILL WAITING ON, each with its id:', ...waits.map((w) => `- [${w.id}] ${nameOf(w.fromParticipantId)} is waiting${w.onParticipantId ? ` on ${nameOf(w.onParticipantId)}` : w.onLabel ? ` on ${String(w.onLabel).trim()}` : ''} for ${String(w.what ?? '').trim()}`)] : []),
+    ...(leftOpen.length ? ['', 'WHAT THE LATEST REPORT LEAVES OPEN ON NO ITEM, each with its id (the report calls people Participant A, B and so on, and the lead "the initiator"):', ...leftOpen.map((o) => `- [${o.id}] ${theDaysInWords(o.says)}`)] : []),
+    ...(patternsKept.length ? ['', 'WHAT KEEPS HAPPENING ACROSS THE ITEMS, each with the items that show it:', ...patternsKept] : []),
+    ...(sentOutside.length ? ['', 'WHAT PEOPLE IN THE CHECK-IN SENT WHILE NO CHECK-IN OF THEIRS WAS RUNNING, each with its day:', ...sentOutside] : []),
+    ...(coachingLines.length ? ['', 'WHAT TO COACH EACH PERSON TOWARDS, for the lead alone, from their record:', ...coachingLines] : []),
     ...justSaid,
   ].join('\n');
-  /*
-   * WHAT THE TEAM'S SENTENCES ARE WRITTEN FROM: the same opening and record, the rules shared with everyone, and what was just said only
-   * where a person in the check-in other than the lead said it (an email from outside, or the lead's own words, is hers).
-   */
-  const leadsPlace = people.find((p) => p.userId === ground.initiatorId)?.id ?? null;
+  /* WHAT THE TEAM'S SENTENCES ARE WRITTEN FROM: each item as the person whose record it is reads it (the one cut), the shared rules, and what
+     a person in the check-in other than the lead just said. An item that is nobody's or the lead's is read by no one in the team. */
+  const cuts = new Map<string, TheAccount>();
+  const theirCut = (pid: string) => cuts.get(pid) ?? cuts.set(pid, theAccountForThisReader(account, { participantId: pid, runsIt: false })).get(pid)!;
+  const teamCut = (itemId: string): TheAccount | null => { const w = read.find((i) => i.id === itemId)?.whose; return w && w !== leadsPlace ? theirCut(w) : null; };
+  const asTheirs = read.flatMap((i) => teamCut(i.id)?.items.filter((x) => x.id === i.id) ?? []);
   const sharedRules = theirRules.filter((r) => r.shared).map((r) => `[${r.id}] ${r.says}`);
   const forTheTeam = [
     ...opening,
@@ -770,32 +829,45 @@ export async function whatTheRiskWriterReads(doors: TheRiskWritersDoors, groundI
     'THE LEAD\'S RULES SHARED WITH EVERYONE IN THE CHECK-IN:',
     ...(sharedRules.length ? sharedRules : ['None.']),
     '',
-    ...theRecord,
+    ...thePeople,
+    '',
+    'THE CHECK-IN\'S RECORD, each item as the person whose work it is reads it, and what people said, oldest first:',
+    theAccountAsAWriterReadsIt(account, asTheirs, { day: aDay, who, inWords: theDaysInWords, forTheLead: false }),
+    ...[targetsNow(everybodyMay)].filter((x): x is string => !!x).flatMap((x) => ['', x]),
     ...(heard?.participantId && heard.participantId !== leadsPlace ? justSaid : []),
   ].join('\n');
-  return { content, forTheTeam, today, itemIds: new Set(read.map((i) => String(i.id))), people: new Set(people.filter((p) => p.userId !== ground.initiatorId).map((p) => String(p.id))), rules, items: read.map((i) => ({ id: String(i.id), fields: i.fields })), differenceIds: new Set(differences.map((d) => String(d.id ?? '')).filter(Boolean)), waitIds: new Set(waits.map((w) => String(w.id))) };
+  return {
+    content, forTheTeam, today, account, teamCut,
+    who: names,
+    itemIds: new Set(read.map((i) => i.id)),
+    people: new Set(people.filter((p) => p.userId !== ground.initiatorId).map((p) => String(p.id))),
+    rules,
+    items: read.map((i) => ({ id: i.id, fields: i.record.fields })),
+    differenceIds: new Set([...differences.map((d) => String(d.id ?? '')), ...leftOpen.map((o) => o.id)].filter(Boolean)),
+    waitIds: new Set([...account.waits.map((w) => w.id), ...standsNow.promises.filter((c) => c.status === 'UNKNOWN').map((c) => String(c.id))]),
+  };
 }
 
 /** Only what holds: an item that was read, a real day, a real figure in its own currency, a rule that was given, and somebody in the check-in. One for each item. */
 export function onlyTheRisksThatHold(
-  offered: { item?: string; says_to_the_lead?: string; latest_useful_date?: string; cost?: { amount?: number; currency?: string; per?: string } | null; rests_on?: string; rests_on_says_to_the_lead?: string; who_acts?: string; from_what_was_just_said?: boolean; difference?: string; waits?: string[]; day_moved_by?: string }[] | null | undefined,
-  reading: Pick<TheRiskWritersReading, 'itemIds' | 'people' | 'rules' | 'differenceIds' | 'waitIds'> & Partial<Pick<TheRiskWritersReading, 'items'>>,
+  offered: { item?: string; says_to_the_lead?: unknown; in_short?: string; in_short_day?: string; in_short_once_passed?: string; latest_useful_date?: string; cost?: { amount?: number; currency?: string; per?: string } | null; rests_on?: string; rests_on_says_to_the_lead?: string; who_acts?: string; from_what_was_just_said?: boolean; differences?: string[]; waits?: string[]; also_items?: string[]; day_moved_by?: string }[] | null | undefined,
+  reading: Pick<TheRiskWritersReading, 'itemIds' | 'people' | 'rules' | 'differenceIds' | 'waitIds'> & Partial<Pick<TheRiskWritersReading, 'items' | 'account'>>,
   now: Date,
   heard?: WhatJustCameIn | null,
   /** The team's sentences, from the second reading (theTeamsSentences). Absent, every risk is the lead's alone. */
-  forTheTeam?: { item?: string; says_to_the_team?: string; rests_on_says_to_the_team?: string }[] | null,
+  forTheTeam?: { item?: string; says_to_the_team?: unknown; rests_on_says_to_the_team?: string }[] | null,
 ): Map<string, ARiskKept> {
   const out = new Map<string, ARiskKept>();
-  const teams = new Map<string, { says: string; restsOn: string }>();
+  const teams = new Map<string, { says: ASaid[]; restsOn: string }>();
   for (const t of forTheTeam ?? []) {
     const item = String(t?.item ?? '').trim();
-    const says = sentence(t?.says_to_the_team);
+    const says = theSentencesGiven(t?.says_to_the_team, reading.account);
     if (item && says && !teams.has(item)) teams.set(item, { says, restsOn: sentence(t?.rests_on_says_to_the_team) });
   }
   for (const o of offered ?? []) {
     const item = String(o?.item ?? '').trim();
     const team = teams.get(item);
-    const toTheLead = sentence(o?.says_to_the_lead);
+    const toTheLead = theSentencesGiven(o?.says_to_the_lead, reading.account);
     const says: ToTheLeadAndToTheTeam | null = toTheLead ? { toTheLead, toTheTeam: team?.says || null } : null;
     /*
      * A RISK KEEPS THE DAY IT WAS FIRST GIVEN (Msingi round 9, R9-14). The Nakuru cold room's latest useful day was Wednesday 11 November,
@@ -805,7 +877,10 @@ export function onlyTheRisksThatHold(
      */
     const keptDay = theRiskKeptOn(reading.items?.find((i) => i.id === item)?.fields)?.actBy ?? null;
     const actBy = keptDay && !String(o?.day_moved_by ?? '').trim() ? keptDay : String(o?.latest_useful_date ?? '').trim();
-    if (!reading.itemIds.has(item) || !says || !isARealDay(actBy) || out.has(item)) continue;
+    /* One thing, one risk: an item another risk already says it is on has no second one (alsoOn). */
+    const alsoOn = [...new Set((Array.isArray(o?.also_items) ? o.also_items : []).map((x: unknown) => String(x ?? '').trim().replace(/^\[|\]$/g, '')))].filter((x) => x !== item && reading.itemIds.has(x));
+    const told = (id: string) => out.has(id) || [...out.values()].some((r) => r.alsoOn.includes(id));
+    if (!reading.itemIds.has(item) || !says || !isARealDay(actBy) || told(item) || alsoOn.some(told)) continue;
     const restsOnId = String(o?.rests_on ?? '').trim();
     const rule = reading.rules.get(restsOnId);
     const leadsRule = rule ? sentence(o?.rests_on_says_to_the_lead) : '';
@@ -813,16 +888,21 @@ export function onlyTheRisksThatHold(
     const restsOn: ToTheLeadAndToTheTeam | null = leadsRule ? { toTheLead: leadsRule, toTheTeam: rule?.shared && team?.restsOn ? team.restsOn : null } : null;
     const acts = String(o?.who_acts ?? '').trim();
     const cost = aCost(o?.cost);
-    const difference = String(o?.difference ?? '').trim();
+    const ids = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((w: unknown) => String(w ?? '').trim().replace(/^\[|\]$/g, '')))];
     out.set(item, {
       key: aKey(item, actBy), says, actBy,
+      inShort: sentence(o?.in_short) || null,
+      inShortOncePassed: sentence(o?.in_short_once_passed) ? { day: isARealDay(String(o?.in_short_day ?? '')) ? String(o?.in_short_day) : actBy, says: sentence(o?.in_short_once_passed) } : null,
       cost,
       restsOn,
       restsOnShared: restsOn ? !!rule?.shared && !!restsOn.toTheTeam : true,
       actsParticipantId: reading.people.has(acts) ? acts : null,
       cameFrom: o?.from_what_was_just_said === true && heard?.words?.trim() ? heard.on.toISOString() : null,
-      aboutDifference: difference && reading.differenceIds?.has(difference) ? difference : null,
-      aboutWaits: [...new Set((Array.isArray(o?.waits) ? o.waits : []).map((w: unknown) => String(w ?? '').trim().replace(/^\[|\]$/g, '')))].filter((w) => reading.waitIds?.has(w)),
+      aboutDifferences: ids(o?.differences).filter((d) => reading.differenceIds?.has(d)),
+      /* And every wait the record ties to the items it is on (recording 14, F4.E4): Tunde's wait for the spare parts IDEC was said again below
+         its own risk when the writer did not name it. */
+      aboutWaits: [...new Set([...ids(o?.waits).filter((w) => reading.waitIds?.has(w)), ...(reading.account?.waits ?? []).filter((w) => !!w.workItemId && (w.workItemId === item || alsoOn.includes(w.workItemId))).map((w) => w.id)])],
+      alsoOn,
       writtenOn: now.toISOString(), writtenWith: RISK_WRITER_VERSION,
     });
   }
@@ -835,53 +915,53 @@ export function onlyTheRisksThatHold(
  */
 export async function theTeamsSentences(
   doors: Pick<TheRiskWritersDoors, 'anthropic'>,
-  reading: Pick<TheRiskWritersReading, 'forTheTeam' | 'rules'>,
+  reading: Pick<TheRiskWritersReading, 'forTheTeam' | 'rules' | 'today' | 'teamCut' | 'who'>,
   risks: Map<string, ARiskKept>,
   /** The id of the rule each risk rests on, as the lead's reading gave it; only a rule shared with everyone is named. */
   restsOnIdOf: Map<string, string> = new Map(),
-): Promise<{ item?: string; says_to_the_team?: string; rests_on_says_to_the_team?: string }[] | null> {
+): Promise<{ item?: string; says_to_the_team?: unknown; rests_on_says_to_the_team?: string }[] | null> {
   if (!doors.anthropic?.extract || !risks.size) return null;
-  const found = [...risks.entries()].map(([item, r]) => {
+  const found = [...risks.entries()].filter(([item]) => reading.teamCut(item)).map(([item, r]) => {
     const who = r.actsParticipantId ? `[${r.actsParticipantId}] should act` : 'the lead should act';
     const ruleId = restsOnIdOf.get(item) ?? '';
     const rule = ruleId && reading.rules.get(ruleId)?.shared ? `; it rests on the shared rule [${ruleId}]` : '';
-    return `- on [${item}]: the latest useful day to act is ${aDayForTheModel(r.actBy)}; ${who}${rule}.`;
+    return `- on [${item}]: the latest useful day to act is ${aDayForTheModelIn(r.actBy, reading.today.slice(0, 4))}; ${who}${rule}.`;
   });
-  const answer = await doors.anthropic.extract<{ risks?: any[] }>(THE_TEAM_SENTENCE_PROMPT, [{ role: 'user', content: [reading.forTheTeam, '', 'THE RISKS FOUND, each on one item:', ...found].join('\n') }], THE_TEAM_SENTENCE_SCHEMA);
-  return answer && Array.isArray(answer.risks) ? answer.risks : null;
+  if (!found.length) return null;
+  const answer = await doors.anthropic!.extract<{ risks?: any[] }>(THE_TEAM_SENTENCE_PROMPT, [{ role: 'user', content: [reading.forTheTeam, '', 'THE RISKS FOUND, each on one item:', ...found].join('\n') }], THE_TEAM_SENTENCE_SCHEMA);
+  const first = answer && Array.isArray(answer.risks) ? answer.risks : null;
+  const key = (t: any) => String(t?.item ?? '').trim();
+  const offered = first?.filter((t) => reading.teamCut(key(t))) ?? null;
+  if (offered) await theCheckLogged('The team\'s risk sentences', offered.map((t) => ({ cut: reading.teamCut(key(t)), sentences: theSentencesGiven(t?.says_to_the_team) ?? [] })), doors.anthropic!, reading.who);
+  return offered;
 }
 
 /**
  * WRITE THE RISKS FOR ONE CHECK-IN: the model reads, the code checks, and each item read keeps its risk under `_risk`, or loses the one it
  * had. Best effort: where the model gives nothing, what was kept stays as it was. Returns how many risks are kept now, or null.
  */
-export async function writeTheRisks(doors: TheRiskWritersDoors, groundId: string, now: Date = new Date(), heard?: WhatJustCameIn | null): Promise<number | null> {
+export async function writeTheRisks(doors: TheRiskWritersDoors, groundId: string, now: Date = new Date(), heard?: WhatJustCameIn | null, only?: ReadonlySet<string> | null): Promise<number | null> {
   const db = doors.prisma;
   if (!doors.anthropic?.extract) return null;
   try {
     const reading = await whatTheRiskWriterReads(doors, groundId, now, heard);
     if (!reading) return null;
-    const answer = reading.itemIds.size
-      ? await doors.anthropic.extract<{ risks?: any[] }>(THE_RISK_WRITER_PROMPT, [{ role: 'user', content: reading.content }], THE_RISK_WRITER_SCHEMA)
-      : { risks: [] };
-    if (!answer || !Array.isArray(answer.risks)) return null;
-    const forTheLead = onlyTheRisksThatHold(answer.risks, reading, now, heard);
-    const restsOnIdOf = new Map<string, string>(answer.risks.map((o: any) => [String(o?.item ?? '').trim(), String(o?.rests_on ?? '').trim()] as [string, string]));
+    const answer = reading.itemIds.size ? await doors.anthropic!.extract<{ risks?: any[] }>(THE_RISK_WRITER_PROMPT, [{ role: 'user', content: reading.content }], THE_RISK_WRITER_SCHEMA) : { risks: [] };
+    const risks = answer && Array.isArray(answer.risks) ? answer.risks : null;
+    if (!risks) return null;
+    await theCheckLogged('The risk writer', [{ cut: reading.account, sentences: risks.flatMap((o: any) => theSentencesGiven(o?.says_to_the_lead) ?? []) }], doors.anthropic!, reading.who);
+    const forTheLead = onlyTheRisksThatHold(risks, reading, now, heard);
+    const restsOnIdOf = new Map<string, string>(risks.map((o: any) => [String(o?.item ?? '').trim(), String(o?.rests_on ?? '').trim()] as [string, string]));
     const forTheTeam = forTheLead.size ? await theTeamsSentences(doors, reading, forTheLead, restsOnIdOf).catch(() => null) : null;
-    const held = onlyTheRisksThatHold(answer.risks, reading, now, heard, forTheTeam);
-    /* Every item of the check-in keeps the risk read now, or none. */
-    const all: any[] = ((await Promise.resolve(db.workItem.findMany({ where: { groundId }, select: { id: true, stage: true, fields: true } })).catch(() => [])) ?? []) as any[];
+    const held = onlyTheRisksThatHold(risks, reading, now, heard, forTheTeam);
+    /* Every item of the check-in keeps the risk read now, or none; where only some items moved, only theirs is written (the record changed). */
+    const all: any[] = ((await Promise.resolve(db.workItem.findMany({ where: { groundId, ...(only ? { id: { in: [...only] } } : {}) }, select: { id: true, stage: true, fields: true } })).catch(() => [])) ?? []) as any[];
     for (const i of all) {
       const before = theRiskKeptOn(i.fields);
       const risk = held.get(String(i.id)) ?? null;
       if (!before && !risk) continue;
-      if (before && risk && before.key === risk.key && JSON.stringify(before.says) === JSON.stringify(risk.says) && JSON.stringify(before.cost) === JSON.stringify(risk.cost) && JSON.stringify(before.restsOn) === JSON.stringify(risk.restsOn) && before.actsParticipantId === risk.actsParticipantId && before.cameFrom === risk.cameFrom && before.aboutDifference === risk.aboutDifference && JSON.stringify(before.aboutWaits) === JSON.stringify(risk.aboutWaits)) continue;
-      /* Read again just before it is written, so a stage or a detail written meanwhile is never put back. */
-      const fresh: any = await Promise.resolve(db.workItem.findUnique?.({ where: { id: i.id }, select: { fields: true } })).catch(() => null);
-      const fields = { ...((fresh?.fields ?? i.fields) && typeof (fresh?.fields ?? i.fields) === 'object' ? (fresh?.fields ?? i.fields) : {}) } as Record<string, unknown>;
-      if (risk) fields[RISK_KEPT] = risk;
-      else delete fields[RISK_KEPT];
-      await db.workItem.update({ where: { id: i.id }, data: { fields } });
+      if (before && risk && before.key === risk.key && JSON.stringify(before.says) === JSON.stringify(risk.says) && JSON.stringify(before.cost) === JSON.stringify(risk.cost) && JSON.stringify(before.restsOn) === JSON.stringify(risk.restsOn) && before.actsParticipantId === risk.actsParticipantId && before.cameFrom === risk.cameFrom && JSON.stringify(before.aboutDifferences) === JSON.stringify(risk.aboutDifferences) && JSON.stringify(before.aboutWaits) === JSON.stringify(risk.aboutWaits) && JSON.stringify(before.alsoOn) === JSON.stringify(risk.alsoOn)) continue;
+      await keepOnTheItem(db, i.id, RISK_KEPT, risk, i.fields);
     }
     logger.log(`Kept ${held.size} risk(s) on the items of ${groundId}, read against ${reading.today}.`);
     return held.size;
@@ -894,45 +974,70 @@ export async function writeTheRisks(doors: TheRiskWritersDoors, groundId: string
 /* ------------------------------------------------------------------------------------------------------------------ when it runs */
 
 const running = new Map<string, Promise<unknown>>();
-const waiting = new Map<string, WhatJustCameIn | null>();
+/** The longest a model call may take, for the engine of the write under way on each check-in. */
+const theLongestCallOf = new Map<string, number | undefined>();
+const waiting = new Map<string, { heard: WhatJustCameIn | null; everything: boolean }>();
 
 /**
- * THE ONE ENTRY POINT. Called after any change to a check-in's items, documents, differences or history, and by the probe in a person's
- * check-in with what it heard (group 12: a finding about a risk is written here, so it reaches the lead). One run at a time for a check-in;
- * changes that come in while one runs are read together by the next. Never throws.
+ * THE ONE FOLLOWER OF "THE RECORD CHANGED" (one-source plan, step 3; account/the-record-changed.ts). Run by the event alone, one run at a time
+ * for a check-in; changes that come in before a run starts, or while one runs, are read together by the next. A run starts once the
+ * check-in's documents still being read are read (R11-18), then, in order: the waits the record has ended (F2.3: a risk never rests on a wait
+ * the record has ended); each person's record, which writes nothing when nothing moved; the patterns across an office's items, and the
+ * risks of the items whose fingerprint moved, or
+ * of every item where words were heard (a probe's finding, a correction of a risk's own sentence) or what they rest on outside the record
+ * changed; and the story, where its fingerprint moved. Never throws.
  */
-export function afterTheRecordChanged(doors: TheRiskWritersDoors, groundId: string, heard?: WhatJustCameIn | null): Promise<number | null> {
+export function afterTheRecordChanged(doors: TheRiskWritersDoors, groundId: string, heard?: WhatJustCameIn | null, everything = false): Promise<number | null> {
   if (!groundId) return Promise.resolve(null);
+  /* What code alone writes from the record (the running week, each person's record) is written for this change at once, never behind the
+     model writes of a run, which take minutes (recording 14, F2.3), nor behind this run's own read of the waits: Kevin's person block said his
+     wait was still open twelve minutes after it was cleared (retest 29, D-02-R29-09). Written again in the run, once the waits are read. */
+  const theCodeOnlyWrites = () => Promise.all([doors.first?.(groundId), rebuildThePersonsRecords(doors.prisma, groundId)].map((w) => Promise.resolve(w).catch(() => null)));
+  void theCodeOnlyWrites();
   const queued = waiting.has(groundId);
   /* What was heard is kept for the next run; two things heard before it runs are read together. */
-  const before = waiting.get(groundId) ?? null;
-  waiting.set(groundId, heard?.words?.trim()
-    ? (before ? { participantId: heard.participantId, words: `${before.words} ${heard.words}`, on: heard.on } : heard)
-    : before);
+  const before = waiting.get(groundId) ?? { heard: null, everything: false };
+  waiting.set(groundId, {
+    heard: heard?.words?.trim() ? (before.heard ? { participantId: heard.participantId, words: `${before.heard.words} ${heard.words}`, on: heard.on } : heard) : before.heard,
+    everything: before.everything || everything,
+  });
   if (queued) return (running.get(groundId) ?? Promise.resolve(null)) as Promise<number | null>;
   const prior = running.get(groundId) ?? Promise.resolve();
-  const next = prior.catch(() => undefined).then(() => {
-    const said = waiting.get(groundId) ?? null;
+  const engine = { ...doors, anthropic: doors.anthropic ?? theEngine };
+  const next = prior.catch(() => undefined).then(() => whenTheDocumentsBeingReadAreDone(groundId)).then(async () => {
+    const said = waiting.get(groundId) ?? { heard: null, everything: false };
     waiting.delete(groundId);
-    return writeTheRisks(doors, groundId, new Date(), said);
-  }).catch(() => null);
+    const prints = () => theFingerprintsOf(doors.prisma, groundId).catch(() => null);
+    const kept = await theFingerprintsKept(doors.prisma, groundId);
+    let now = await prints();
+    /* The waits are read again only where something moved since the story was written, or words were heard: an hour with nothing new asks nothing. */
+    if (said.heard || said.everything || !now || now.story !== kept?.story) {
+      await clearTheWaitsTheRecordEnds(doors.prisma, engine.anthropic as any, null, groundId).catch(() => null);
+      now = await prints();
+    }
+    /* After the waits are read and before the risks, so What needs you never keeps an ended wait (recordings 10 and 13). */
+    await theCodeOnlyWrites();
+    const moved = now && !said.heard && !said.everything ? new Set(Object.keys(now.items).filter((id) => now.items[id] !== kept?.items?.[id])) : null;
+    /* The patterns across an office's items rest on the same items, so they are read again when an item moved, before the risks, which read them. */
+    if (!moved || moved.size) await readThePatternsInAnOfficesItems({ prisma: doors.prisma, anthropic: engine.anthropic as any }, groundId).catch(() => null);
+    const risks = !moved || moved.size ? await writeTheRisks(engine, groundId, new Date(), said.heard, moved) : null;
+    if (now && (risks !== null || moved?.size === 0)) await keepTheFingerprints(doors.prisma, groundId, { items: now.items });
+    if (doors.story && now && now.story !== kept?.story) await doors.story(groundId).catch(() => null);
+    return risks;
+  }).catch(() => null).finally(() => { if (running.get(groundId) === next) running.delete(groundId); });
   running.set(groundId, next);
+  theLongestCallOf.set(groundId, (engine.anthropic as { theLongestCall?: number } | null | undefined)?.theLongestCall);
   return next as Promise<number | null>;
 }
 
-/**
- * WHEN THE WRITE UNDER WAY ON A CHECK-IN IS DONE (Msingi round 8, R8-9). The "check-in is complete" mail read the risks while the write after
- * the round's last words was still running: Kito read "the first by Thursday 12 November" and Baraka, thirteen minutes later, the day that
- * write set. A reader that says the risks at a moment something just changed waits here first, so it reads the write the change started.
- * Starts no write and never throws; with none under way it is done at once.
- */
-export async function whenTheRisksBeingWrittenAreDone(groundId: string): Promise<void> {
-  for (let seen = running.get(groundId); seen; ) {
-    await seen.catch(() => undefined);
-    const next = running.get(groundId);
-    if (next === seen) return;
-    seen = next;
-  }
+/** Whether a write of this check-in's risks is under way now: a sender that runs again soon sends from what is kept once it is done. */
+export const aRiskWriteIsUnderWay = (groundId: string): boolean => running.has(groundId);
+/** The write under way, waited for at most the longest a model call may take: only for a sender run by an event, never by the clock. */
+export async function whenTheRiskWriteUnderWayIsDone(groundId: string): Promise<void> {
+  const cap = theLongestCallOf.get(groundId) ?? 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (running.has(groundId) && cap > 0) await Promise.race([running.get(groundId)!.catch(() => undefined), new Promise<void>((go) => { timer = setTimeout(go, cap); })]);
+  clearTimeout(timer);
 }
 
 /**
@@ -940,9 +1045,9 @@ export async function whenTheRisksBeingWrittenAreDone(groundId: string): Promise
  * front of them is written through the one entry point, with their words, so the writer reads it against the record and the lead hears what
  * changed through the risk's one store and its same-day message. Fire and forget: the check-in never waits for it.
  */
-export function aProbesFindingIsWritten(doors: TheRiskWritersDoors, groundId: string, participantId: string | null, words: string, on: Date = new Date()): void {
-  if (!groundId || !String(words ?? '').trim() || !doors.anthropic?.extract) return;
-  void afterTheRecordChanged(doors, groundId, { participantId, words: withoutBankDetails(String(words)), on }).catch(() => null);
+export function aProbesFindingIsWritten(groundId: string, participantId: string | null, words: string, on: Date = new Date()): void {
+  if (!groundId || !String(words ?? '').trim()) return;
+  void theRecordChanged(groundId, { participantId, words: withoutBankDetails(String(words)), on });
 }
 
 /*
@@ -958,7 +1063,7 @@ export function theRiskWriterReadsWith(engine: TheRiskWritersDoors['anthropic'])
 export async function afterTheHistoryChanged(prisma: any, organizationId: string): Promise<void> {
   if (!theEngine || !organizationId) return;
   const grounds: any[] = ((await Promise.resolve(prisma?.ground?.findMany?.({ where: { organizationId, closedAt: null, workItems: { some: {} } }, select: { id: true } })).catch(() => [])) ?? []) as any[];
-  for (const g of grounds) void afterTheRecordChanged({ prisma, anthropic: theEngine }, g.id);
+  for (const g of grounds) void theRecordChanged(g.id, null, { everything: true });
 }
 
 /** Once each morning, before the morning summary: every check-in that is running and keeps items. Returns how many check-ins were read. */

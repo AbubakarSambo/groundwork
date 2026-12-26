@@ -1,6 +1,7 @@
 import { aLineNamesTheCustomer } from './one-deal-per-customer';
 import { aPaymentIsAbout, readsAsAPayment, readsAsASignedOrder } from './a-deals-four-criteria';
 import { theContactOf } from './a-deal-that-has-stalled';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * A DEAL'S PROOF IS ABOUT THAT DEAL (Drop Access, Release 1's first ten-day run, 18 October; findings A1 and A4).
@@ -350,7 +351,7 @@ export async function theTurnsBehindTheCodes(prisma: any, lines: readonly ALineT
  * It is the deal as it was sold, for whatever counts or says what was sold. The deal's own details are kept as they were said, so the price
  * Joseph asked about for 5 units is still read as 5 units; only a value the deal never had is added to them (theDealsOnRecord).
  */
-const UNITS_BOUGHT = /\b(?:bought|purchased|paid for|ordered|took|sold)\s+(?:the\s+)?(\d[\d,]*)\s+(?:units?|dispensers?|pieces?)\b/i;
+const UNITS_BOUGHT = new RegExp(String.raw`\b(?:bought|purchased|paid for|ordered|took|sold)\s+(?:the\s+)?(${A_NUMBER})\s+(?:units?|dispensers?|pieces?)\b`, 'i');
 const A_VALUE_FIELD = /^(?:deal\s+)?(?:value|amount|worth|size)$/i;
 
 export function theSaleAsItsPaymentShowsIt(

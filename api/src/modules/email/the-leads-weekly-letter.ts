@@ -1,4 +1,5 @@
 import { theOrganisationsZone, inTheOrganisationsDay } from '../../common/the-organisations-own-day';
+import { whatEachPersonSent } from '../board/did-they-say-anything';
 import { theSessionAndItsCount } from '../grounds/this-sessions-count';
 import { inTheTeamsNumbering } from '../board/which-round-is-open';
 import { theSessionClock } from '../board/one-count-for-the-sessions';
@@ -13,7 +14,7 @@ import { theConfirmedWaits, whatTheyTriedInFull } from '../grounds/a-wait-is-the
 import { theReleaseOneSalesBoardIsOnFor } from '../board/release-one-sales-board';
 import { nameToCall, aNameToList } from '../engagement/a-name-to-call-them';
 import { withoutRepeats, saysTheSame } from '../engagement/a-sentence-said-twice';
-import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { whoHasNotJoinedYet, WHAT_SAYS_SOMEBODY_JOINED } from '../grounds/invited-not-joined-yet';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
@@ -23,7 +24,7 @@ import { WHERE_A_GROUND_IS_THE_ANCHORS, WHERE_A_GROUND_IS_NOT_THE_ANCHORS } from
 import { theNextCheckInFor, theSuggestionSaid } from '../engagement/the-next-check-in-from-what-happened';
 import { everyLineTheFinalCheckPasses } from '../conversation/the-final-check';
 import { whatTheRecordHolds } from '../conversation/what-the-record-holds';
-import { dedupeDependencies, theSameThingInOtherWords } from '../board/reads';
+import { theSameThingInOtherWords } from '../board/reads';
 import { theirClosedSessions } from '../grounds/missed-check-ins';
 import { leaveOfThePeopleOn, type Stretch } from '../suites/who-is-away';
 import { theDirectMorningFor, theStoredRecords } from '../engagement/the-direct-morning';
@@ -31,6 +32,7 @@ import { whatMovedWithProof, whoNeedsYouThisWeek, type AKindOfCheckIn } from '..
 import { isASalesKind, oneOfTheKinds } from '../board/the-kind-of-work';
 import { theCollectionsTypeFor } from '../board/the-collections-record';
 import { theRisksAsThisReaderReadsThem } from '../board/the-risk-writer';
+import { theAccountOf, type AWaitInTheAccount } from '../account/the-account';
 import type { Need } from '../grounds/what-needs-you';
 import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
@@ -251,7 +253,7 @@ export interface TheLetter {
 export const somethingUsefulHappened = (w: AWeekInOneCheckIn): boolean => w.ofHowMany >= 2 && (w.checkedIn > 0 || w.done > 0 || (w.moved?.length ?? 0) > 0 || (w.risks?.length ?? 0) > 0);
 
 /** What the report found and what is at risk, first in each check-in's part (R12). Nothing where the report and the risks hold nothing. */
-export function whatTheReportFoundAndWhatIsAtRisk(w: AWeekInOneCheckIn): string[] {
+export function whatTheReportFoundAndWhatIsAtRisk(w: Pick<AWeekInOneCheckIn, 'findings' | 'risks'>): string[] {
   const out: string[] = [];
   const findings = (w.findings ?? []).map((f) => String(f ?? '').trim()).filter(Boolean).slice(0, 2);
   if (findings.length) out.push(`Here is what the report found. ${findings.join(' ')}`);
@@ -365,17 +367,22 @@ export async function theWeekForTheLead(
 }
 
 /**
- * The first findings of the check-in's report and its open risks, as the lead reads them. The report is read as she opens it, through the one
- * wrapper (reports.service get, which builds nothing and asks no model); the risks from the one store, walled for whoever runs the check-in.
+ * The first findings of the check-in's report and its open risks, as one reader reads them: the lead by default. The report is read as they
+ * open it, through the one wrapper (reports.service get, which builds nothing and asks no model, and gives somebody who does not run the
+ * check-in only their own finding and never the lead's judgement); the risks from the one store, walled for that reader. The close message
+ * to every person in the check-in reads the same (channels month, run 12, R12-7).
  */
 export async function theFindingsAndTheRisksFor(
   prisma: any, g: { id: string; initiatorId: string }, now: Date, report?: { get(groundId: string, userId: string): Promise<any> },
+  reader?: { userId: string | null; participantId: string | null; runsIt: boolean },
 ): Promise<Pick<AWeekInOneCheckIn, 'findings' | 'risks'>> {
-  const served = report ? await report.get(g.id, g.initiatorId).catch(() => null) : null;
+  const userId = reader ? reader.userId : g.initiatorId;
+  const served = report && userId ? await report.get(g.id, userId).catch(() => null) : null;
   const stored = Array.isArray(served?.findings) ? served.findings : Array.isArray(served?.report?.findings) ? served.report.findings : [];
   const findings = (stored as any[]).map((f) => String(typeof f === 'string' ? f : f?.text ?? '').trim()).filter(Boolean).slice(0, 2);
-  const leadsRow: any = await Promise.resolve(prisma.groundParticipant?.findFirst?.({ where: { groundId: g.id, userId: g.initiatorId }, select: { id: true } })).catch(() => null);
-  const risks = (await theRisksAsThisReaderReadsThem(prisma, g.id, { runsIt: true, participantId: leadsRow?.id ?? null }, now).catch(() => [])).map((r) => r.text).slice(0, 3);
+  const leadsRow: any = reader ? null : await Promise.resolve(prisma.groundParticipant?.findFirst?.({ where: { groundId: g.id, userId: g.initiatorId }, select: { id: true } })).catch(() => null);
+  const who = reader ? { runsIt: reader.runsIt, participantId: reader.participantId } : { runsIt: true, participantId: leadsRow?.id ?? null };
+  const risks = (await theRisksAsThisReaderReadsThem(prisma, g.id, who, now).catch(() => [])).map((r) => r.text).slice(0, 3);
   return { ...(findings.length ? { findings } : {}), ...(risks.length ? { risks } : {}) };
 }
 
@@ -406,17 +413,19 @@ const WEEK = 7 * 86_400_000;
  */
 export async function theWeekOf(prisma: any, g: { id: string; label: string; initiatorId: string; cadence?: string | null; organizationId?: string | null }, now: Date): Promise<AWeekInOneCheckIn> {
   const since = new Date(now.getTime() - WEEK);
-  const [people, finished, saidNext, done, waiting, doneRows, waitingRows] = await Promise.all([
-    prisma.groundParticipant.findMany({ where: { groundId: g.id, leftAt: null }, select: { id: true, userId: true, email: true, managingOnly: true, nameGiven: true, lastNudgedAt: true, joinedAt: true, ...WHAT_SAYS_SOMEBODY_JOINED, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } }),
+  const [people, finished, account] = await Promise.all([
+    prisma.groundParticipant.findMany({ where: { groundId: g.id, leftAt: null }, select: { id: true, userId: true, email: true, managingOnly: true, nameGiven: true, lastNudgedAt: true, joinedAt: true, ...WHAT_SAYS_SOMEBODY_JOINED, user: { select: { firstName: true, lastName: true } } } }).then((rows: any[]) => withWhoIsNotLetInMarked(prisma, rows ?? [], g.organizationId)),
     /* A session the clock closed with nothing said is not a check-in made (night quality run 1: "all four people checked in" with Jared missing). */
     prisma.checkIn.findMany({ where: { groundId: g.id, status: CheckInStatus.COMPLETED, completedAt: { gte: since, lte: now }, AND: [NOT_A_QUIET_CLOSE] }, select: { participantId: true } }),
-    prisma.groundCommitment.findMany({ where: { groundId: g.id, participantId: { not: null }, createdAt: { gte: since, lte: now } }, select: { participantId: true } }),
-    prisma.groundCommitment.count({ where: { groundId: g.id, status: 'DONE', settledAt: { gte: since, lte: now } } }),
-    prisma.groundDependency.count({ where: { groundId: g.id, status: { not: 'CLEARED' } } }),
-    /* Who settled what, and whom handoffs wait on: ids only, for the subject. Never what anybody said. */
-    (async () => prisma.groundCommitment.findMany({ where: { groundId: g.id, status: 'DONE', participantId: { not: null }, settledAt: { gte: since, lte: now } }, select: { participantId: true, status: true } }))().catch(() => []),
-    (async () => prisma.groundDependency.findMany({ where: { groundId: g.id, status: { not: 'CLEARED' }, onParticipantId: { not: null } }, select: { id: true, groundId: true, fromParticipantId: true, onParticipantId: true, status: true, what: true, triedSaid: true, createdAt: true } }))().catch(() => []),
+    /* The promises and the waits as the check-in's account holds them (one-source plan, step 4, part 6): never a read of the letter's own. */
+    theAccountOf(prisma, g.id, now),
   ]);
+  const inTheWeek = (d: Date | null) => !!d && d >= since && d <= now;
+  const saidNext = account.promises.filter((p) => p.participantId && inTheWeek(p.createdAt));
+  /* Who settled what, and whom handoffs wait on: ids only, for the subject. Never what anybody said. */
+  const doneRows = account.promises.filter((p) => p.status === 'DONE' && inTheWeek(p.settledAt));
+  const done = doneRows.length;
+  const waiting = account.checkIn.counts.waitsOpen;
   /* Each session that closed in the week, for everybody who owes one (item 17). Read like the missed check-ins are (missed-check-ins.ts). */
   const sessions: any[] = await Promise.resolve(prisma.checkIn?.findMany?.({
     where: { groundId: g.id, isSetup: false },
@@ -433,9 +442,10 @@ export async function theWeekOf(prisma: any, g: { id: string; label: string; ini
    * the board's own. Other rhythms keep the week's count.
    */
   const weekly = String(g.cadence ?? '').toUpperCase() === 'WEEKLY';
+  const sent = weekly ? await whatEachPersonSent(prisma, [g.id]).catch(() => null) : null;
   const theSession = weekly
     ? (() => {
-      const c = theSessionAndItsCount({ participants: (people as any[]).map((p) => (notJoined.has(p.id) ? { ...p, notJoinedYet: true } : p)), checkIns: sessions, cadence: g.cadence ?? null }, { now });
+      const c = theSessionAndItsCount({ participants: (people as any[]).map((p) => (notJoined.has(p.id) ? { ...p, notJoinedYet: true } : p)), checkIns: sessions, sent, cadence: g.cadence ?? null }, { now });
       return c.bySession[c.clock.currentSession] ?? null;
     })()
     : null;
@@ -471,16 +481,16 @@ export async function theWeekOf(prisma: any, g: { id: string; label: string; ini
     return [...by].map(([name, count]) => ({ name, count }));
   };
   /* Only rows that really are what was asked for: the filter is in the query, and checked again here. */
-  const closedBy = tally((doneRows as any[]).filter((r) => r.status === 'DONE').map((r) => r.participantId));
-  const openOnSomebody = (waitingRows as any[]).filter((r) => r.status !== 'CLEARED');
-  const confirmedWaits = await theConfirmedWaits(prisma, openOnSomebody.map((r, i) => ({ ...r, id: r.id ?? `w-${i}`, groundId: r.groundId ?? g.id })));
-  const isConfirmed = (r: any, i: number) => confirmedWaits.has(r.id ?? `w-${i}`);
+  const closedBy = tally(doneRows.flatMap((r) => (r.participantId ? [r.participantId] : [])));
+  const openOnSomebody = account.waits.filter((w) => w.open && w.onParticipantId) as (AWaitInTheAccount & { onParticipantId: string })[];
+  const confirmedWaits = await theConfirmedWaits(prisma, openOnSomebody.map((r) => ({ ...r, groundId: r.groundId ?? g.id })));
+  const isConfirmed = (r: AWaitInTheAccount) => confirmedWaits.has(r.id);
   const waitingOn = tally(openOnSomebody.filter(isConfirmed).map((r) => r.onParticipantId));
   const releaseOne = await theReleaseOneSalesBoardIsOnFor(prisma, g.id).catch(() => false);
   /* The same wait said again in other words is one claim, with the fullest words of what was tried (items 18 and 19), where Release 1's
      switch is on; off, each claim as before. */
-  const unconfirmed = openOnSomebody.filter((r, i) => !isConfirmed(r, i) && String(r.what ?? '').trim());
-  const claims = (releaseOne ? dedupeDependencies(unconfirmed) : unconfirmed)
+  const unconfirmed = openOnSomebody.filter((r) => !isConfirmed(r) && String(r.what ?? '').trim());
+  const claims = (releaseOne ? (unconfirmed) : unconfirmed)
     .map((r) => {
       const from = r.fromParticipantId ? nameOf(r.fromParticipantId) : null;
       const on = nameOf(r.onParticipantId);
@@ -599,8 +609,8 @@ export async function sendTheLeadsWeeklyLetters(
           if (report?.moved.length) w.moved = report.moved;
           if (report?.toDo.length) w.toDo = report.toDo;
           /* One real next check-in, only where it is a different one and the record gives a reason. */
-          const open = await prisma.groundCommitment.count({ where: { groundId: g.id, status: 'UNKNOWN' } }).catch(() => 0);
-          const next = theNextCheckInFor({ scenario: g.scenario ?? null, done: w.done, cleared: 0, waiting: w.waiting, open: open as number });
+          const open = (await theAccountOf(prisma, g.id, now)).checkIn.counts.promisesOpen;
+          const next = theNextCheckInFor({ scenario: g.scenario ?? null, done: w.done, cleared: 0, waiting: w.waiting, open });
           /* The reasons say "since the report", so only where a report has gone out. */
           const reported = await prisma.report?.findFirst?.({ where: { groundId: g.id, releasedAt: { not: null } }, select: { id: true } }).catch(() => null);
           if (next.kind === 'another' && w.checkedIn > 0 && reported) w.next = theSuggestionSaid(next);

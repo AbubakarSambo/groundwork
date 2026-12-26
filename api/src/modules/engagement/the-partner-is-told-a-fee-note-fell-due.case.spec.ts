@@ -41,7 +41,7 @@ const THIRD = {
   },
 };
 
-const member = (id: string, userId: string, first: string, last: string) => ({ id, userId, email: `${first.toLowerCase()}@muchemi.test`, managingOnly: false, nameGiven: null, lastNudgedAt: null, partyType: userId === 'u-wanjiru' ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: first, lastName: last, awaitingOrgApproval: false } });
+const member = (id: string, userId: string, first: string, last: string) => ({ id, userId, email: `${first.toLowerCase()}@muchemi.test`, managingOnly: false, nameGiven: null, lastNudgedAt: null, partyType: userId === 'u-wanjiru' ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: first, lastName: last } });
 const ROSTER = [member(P.wanjiruFees, 'u-wanjiru', 'Wanjiru', 'Muchemi'), member(P.brianFees, 'u-brian', 'Brian', 'Otieno'), member('aisha-fees', 'u-aisha', 'Aisha', 'Kamau'), member('njeri-fees', 'u-njeri', 'Njeri', 'Wambui')];
 
 function theRecord(release2On = true) {

@@ -86,7 +86,8 @@ function baridi(o: { hr?: string | null; admins?: string[] } = {}) {
       { id: 'u-joyce', firstName: 'Joyce', lastName: 'Mwangi', email: 'joyce@baridi.test' },
     ].filter((u) => where.id.in.includes(u.id))) },
     outboxClaim: {
-      create: jest.fn(async ({ data }: any) => { if (claims.has(data.key)) throw Object.assign(new Error('taken'), { code: 'P2002' }); claims.set(data.key, { key: data.key, createdAt: new Date() }); return data; }),
+      /* Updated 15 December 2026 (group C eighth review): a claim is one insert that skips a key already held (ON CONFLICT DO NOTHING), as the database does it. */
+      createMany: jest.fn(async ({ data }: any) => { if (claims.has(data[0].key)) return { count: 0 }; claims.set(data[0].key, { key: data[0].key, createdAt: new Date() }); return { count: 1 }; }),
       findUnique: jest.fn(async ({ where }: any) => claims.get(where.key) ?? null),
       deleteMany: jest.fn(async ({ where }: any) => ({ count: claims.delete(where.key) ? 1 : 0 })),
     },

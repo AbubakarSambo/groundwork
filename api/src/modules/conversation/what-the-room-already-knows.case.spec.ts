@@ -108,9 +108,10 @@ describe('the give-back reaches the conversation', () => {
   it('only on a shared ground, and never from the reader’s own handoffs', () => {
     const fn = src.slice(src.indexOf('private async whatTheRoomAlreadyKnows'));
     expect(fn).toMatch(/ground\?\.mode !== 'SHARED'/);
-    expect(fn).toMatch(/fromParticipantId: \{ not: checkIn\.participantId \}/);
+    /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): the others' waits are read from the account cut for this person, open by the account's one owner. */
+    expect(fn).toMatch(/w\.fromParticipantId !== checkIn\.participantId/);
     /* Cleared handoffs are history, not something anybody is waiting on. */
-    expect(fn).toMatch(/clearedAt: null/);
+    expect(fn).toMatch(/w\.open && /);
   });
 
   it('and never stops somebody getting a reply', () => {

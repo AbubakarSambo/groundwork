@@ -1,3 +1,4 @@
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { aDepositSaid } from '../board/a-deals-proof-is-about-that-deal';
 import { whatWasSold, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { theCriteriaOnRecord, THE_FOUR } from '../board/a-deals-four-criteria';
@@ -10,6 +11,8 @@ import { theCallsNotAnswered, theDaysInWords } from '../board/what-needs-you-and
 import { aDayKey, aDayInWords } from './a-sales-report-read-from-the-deals';
 import { theUnitsOf } from './the-sales-team-report-from-the-record';
 import type { AThingForTheLead } from './the-weekly-report';
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * A SALES WEEK IN WORDS, FROM THE RECORD (Hafsah's quality pass of 18 October, section 6, W-3 to W-8; behind Release 1's switch;
@@ -41,8 +44,9 @@ export interface TheSalesWeekInWords {
   oneEach: string | null;
 }
 
-interface ALine { text: string; type: string | null; participantId: string | null; checkInId: string | null; createdAt: Date; anchoredDocumentId: string | null }
-interface AWait { id: string; fromParticipantId: string | null; onParticipantId: string | null; onLabel?: string | null; what: string | null; then?: string | null; status: string; clearedAt?: Date | null; dueOn?: Date | null; createdAt: Date }
+/** `documentBehind`: the document a proved line rests on, from the one owner of proof (theDocumentBehind). */
+interface ALine { text: string; type: string | null; participantId: string | null; checkInId: string | null; createdAt: Date; documentBehind: string | null }
+interface AWait { id: string; fromParticipantId: string | null; onParticipantId: string | null; onLabel?: string | null; what: string | null; then?: string | null; status: string; clearedAt?: Date | null; dueOn?: Date | null; createdAt: Date; waitingSince?: Date | null }
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const small = (n: number) => (n >= 0 && n <= 10 ? WORDS[n] : String(n));
@@ -50,7 +54,6 @@ const Cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const listed = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 const stop = (s: string) => String(s ?? '').trim().replace(/[.\s]+$/, '');
 const field = (d: { fields?: Record<string, string> | null }, k: string) => String(d.fields?.[k] ?? '').trim();
-const isOpen = (w: AWait) => String(w.status).toUpperCase() !== 'CLEARED' && !w.clearedAt;
 
 export function theSalesWeekInWords(input: {
   people: { id: string; label: string; isTheLead: boolean }[];
@@ -106,7 +109,7 @@ export function theSalesWeekInWords(input: {
     });
     const target = input.targets.find((t) => t.participantId === p.id);
     if (!sold.length && target) sold.push(`${L} has sold none of the ${target.target} units yet.`);
-    const coach = whatToCoachThisWeek(p.id, L, coached, waits.filter(isOpen), lines as any[], labelOf);
+    const coach = whatToCoachThisWeek(p.id, L, coached, waits.filter(aWaitIsStillWaitedFor), lines as any[], labelOf);
     const work = coach ? coach.replace(/^Quoted\b/, `${L} quoted`) : '';
     const says = [sold.join(' '), work].filter(Boolean).join(' ');
     if (says) shows.push({ participantId: p.id, says, ...(work ? { aboutTheWork: true } : {}) });
@@ -133,7 +136,7 @@ export function theSalesWeekInWords(input: {
   /* W-5: prices said this week that nothing written backs: each quote on an open deal, and each deposit a customer said they would pay. */
   const pricesOnlySaid: APriceOnlySaid[] = [];
   for (const d of open) {
-    const deposit = waits.find((w) => isOpen(w) && !w.onParticipantId && w.fromParticipantId === d.ownerParticipantId && inTheWeek(w.createdAt)
+    const deposit = waits.find((w) => aWaitIsStillWaitedFor(w) && !w.onParticipantId && w.fromParticipantId === d.ownerParticipantId && inTheWeek(w.createdAt)
       && String(w.onLabel ?? '').trim().toLowerCase() === field(d, 'Contact').toLowerCase() && /\bdeposit\b/i.test(String(w.what ?? '')));
     const amount = deposit ? (String(deposit.what).match(/KES\s?[\d,]+/i) ?? [])[0] : null;
     if (amount) pricesOnlySaid.push({ ownerParticipantId: d.ownerParticipantId, deal: d.name, amount, kind: 'deposit' });
@@ -161,19 +164,19 @@ export function theSalesWeekInWords(input: {
   /* W-7: for whoever runs it, in this order. */
   const forTheLead: AThingForTheLead[] = [];
   /* a. Answers people wait on from her, with the deal each decides. */
-  for (const w of waits.filter((x) => isOpen(x) && lead && x.onParticipantId === lead.id && x.fromParticipantId !== lead.id)) {
+  for (const w of waits.filter((x) => aWaitIsStillWaitedFor(x) && lead && x.onParticipantId === lead.id && x.fromParticipantId !== lead.id)) {
     const L = labelOf(w.fromParticipantId) ?? 'Somebody';
-    const amount = (String(w.what ?? '').match(/\d[\d,]*/) ?? [])[0]?.replace(/,/g, '') ?? null;
+    const amount = (String(w.what ?? '').match(new RegExp(String.raw`${A_NUMBER}`)) ?? [])[0]?.replace(/,/g, '') ?? null;
     const priced = amount ? deals.find((d) => d.ownerParticipantId === w.fromParticipantId && field(d, 'Price each').replace(/,/g, '').includes(amount)) : undefined;
     const u = priced ? theUnitsOf(priced) : null;
     const contact = priced ? theContactOf(priced.fields) : null;
     forTheLead.push(priced && u !== null
       ? {
         do: `Answer ${L} on ${u} units at ${field(priced, 'Price each')} for ${priced.name}`,
-        why: contact && /\bcall\s+(?:him|her|them)\s+back\b/i.test(String(w.then ?? '')) ? `${contact} is waiting for ${L} to call back.` : `${L} asked you on ${day(w.createdAt)}.`,
+        why: contact && /\bcall\s+(?:him|her|them)\s+back\b/i.test(String(w.then ?? '')) ? `${contact} is waiting for ${L} to call back.` : `${L} asked you on ${day(whenAWaitBegan(w)!)}.`,
         from: 'a blocker',
       }
-      : { do: `Answer ${L} on ${stop(String(w.what ?? 'what they asked')).replace(/^an?\s+answer\s+(?:on|about)\s+/i, '')}`, why: `${L} asked you on ${day(w.createdAt)}.`, from: 'a blocker' });
+      : { do: `Answer ${L} on ${stop(String(w.what ?? 'what they asked')).replace(/^an?\s+answer\s+(?:on|about)\s+/i, '')}`, why: `${L} asked you on ${day(whenAWaitBegan(w)!)}.`, from: 'a blocker' });
   }
   /* b. A decision she said she would make, that a customer is still waiting on (a-decision-the-lead-promised). */
   if (lead) {
@@ -188,11 +191,10 @@ export function theSalesWeekInWords(input: {
   /* c. A promise carried over three check-ins running. */
   for (const c of carried) {
     const w = waits.find((x) => x.id === c.waitId);
-    const thing = c.says.replace(/,\s*promised three check-ins running.*$/, '');
-    const waiter = labelOf(w?.fromParticipantId ?? null);
+    /* The wait's words read after "for", as they were written to (fix round 27, D-08-R26-01). */
     forTheLead.push({
-      do: `Decide what to do about ${thing.charAt(0).toLowerCase()}${thing.slice(1)}`,
-      why: `${labelOf(c.participantId) ?? 'Somebody'} promised it three check-ins running, and ${waiter ?? 'somebody'} is still waiting.`,
+      do: `${labelOf(w?.fromParticipantId ?? null) ?? 'Somebody'} is still waiting for ${String(w?.what ?? 'it').replace(/[.\s]+$/, '')}`,
+      why: `${labelOf(c.participantId) ?? 'Somebody'} promised it three check-ins running.`,
       from: 'a blocker that keeps coming back',
     });
   }
@@ -204,7 +206,7 @@ export function theSalesWeekInWords(input: {
       const keptOn = (d.stagesKept ?? []).filter((s) => String(s.stage).toLowerCase() === input.lastStage.toLowerCase()).map((s) => new Date(s.on)).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
       const saidOn = d.stageSaidOn && (d.stagesKept ?? []).some((s) => String(s.stage).toLowerCase() === input.lastStage.toLowerCase() && s.by === 'check-in') ? new Date(d.stageSaidOn) : null;
       const wonOn = keptOn && saidOn && saidOn.getTime() < keptOn.getTime() ? saidOn : keptOn;
-      const docs = lines.filter((l) => l.anchoredDocumentId && aLineIsAbout(l.text, d)).map((l) => input.documents.find((x) => x.id === l.anchoredDocumentId)?.createdAt).filter((x): x is Date => !!x);
+      const docs = lines.filter((l) => l.documentBehind && aLineIsAbout(l.text, d)).map((l) => input.documents.find((x) => x.id === l.documentBehind)?.createdAt).filter((x): x is Date => !!x);
       const proofOn = [d.paidOn ?? null, ...docs].filter((x): x is Date => !!x).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
       return wonOn && inTheWeek(wonOn) && (!proofOn || aDayKey(proofOn, input.zone) > aDayKey(wonOn, input.zone)) ? { d, wonOn, proofOn: proofOn as Date | null } : null;
     }).filter((x): x is { d: ADealOnRecord; wonOn: Date; proofOn: Date | null } => !!x);
@@ -245,7 +247,7 @@ export function theSalesWeekInWords(input: {
   const waitsOnOne = new Map<string, string[]>();
   const add = (owner: string | null, name: string) => { if (owner) waitsOnOne.set(owner, [...new Set([...(waitsOnOne.get(owner) ?? []), name])]); };
   for (const d of open) {
-    const onSomebody = waits.some((w) => isOpen(w) && w.fromParticipantId === d.ownerParticipantId && w.onParticipantId && w.onParticipantId !== d.ownerParticipantId
+    const onSomebody = waits.some((w) => aWaitIsStillWaitedFor(w) && w.fromParticipantId === d.ownerParticipantId && w.onParticipantId && w.onParticipantId !== d.ownerParticipantId
       && (String(w.what ?? '').toLowerCase().includes(d.name.toLowerCase())
         || (!!field(d, 'Price each') && String(w.what ?? '').replace(/,/g, '').includes(field(d, 'Price each').replace(/[^\d]/g, '')))));
     const onHerDecision = forTheLead.some((t) => t.do.includes(d.name) && /^Decide whether .+ can have/.test(t.do));

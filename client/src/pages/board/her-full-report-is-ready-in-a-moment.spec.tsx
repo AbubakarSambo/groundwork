@@ -64,12 +64,12 @@ beforeEach(() => { vi.clearAllMocks() })
 
 describe('the lead, straight after sending the invitations', () => {
   it('reads that her full report is ready in a moment, and then the board without it once it lands', async () => {
-    ;(boardApi.get as any).mockResolvedValueOnce({ ...board(), fullReportComing: 'Your full report is ready in a moment.' }).mockResolvedValue(board())
+    ;(boardApi.get as any).mockResolvedValueOnce({ ...board(), fullReportComing: 'The report on what you set up will be in My work in a moment.' }).mockResolvedValue(board())
     ;(groundsApi.get as any).mockResolvedValue({ initiatorId: 'u1', participants: [] })
     ;(recommendedCheckInsApi.list as any).mockResolvedValue({ offers: [] })
     renderBoard()
-    expect(await screen.findByText('Your full report is ready in a moment.')).toBeTruthy()
-    await waitFor(() => expect(screen.queryByText('Your full report is ready in a moment.')).toBeNull(), { timeout: 8000 })
+    expect(await screen.findByText('The report on what you set up will be in My work in a moment.')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('The report on what you set up will be in My work in a moment.')).toBeNull(), { timeout: 8000 })
   }, 15000)
 
   it('reads nothing of the sort on a board the server does not say it for', async () => {
@@ -78,6 +78,6 @@ describe('the lead, straight after sending the invitations', () => {
     ;(recommendedCheckInsApi.list as any).mockResolvedValue({ offers: [] })
     renderBoard()
     await screen.findAllByText('Conveyancing, weekly')
-    expect(screen.queryByText('Your full report is ready in a moment.')).toBeNull()
+    expect(screen.queryByText('The report on what you set up will be in My work in a moment.')).toBeNull()
   })
 })

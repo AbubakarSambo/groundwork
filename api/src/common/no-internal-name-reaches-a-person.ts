@@ -42,6 +42,8 @@ export function aNameAPersonGave(name?: string | null): string | null {
 
 /** A key in running text. */
 const A_KEY_IN_TEXT = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g;
+/** A pointer to the account, as it serializes when it was never filled in. Its keys are quoted, so it is cut before the quotations are split. */
+const A_POINTER_LEFT_UNFILLED = /\{[^{}]*"fact"\s*:\s*"[^"]*"[^{}]*\}/g;
 /** Template placeholders: {{2}}, ${name}, <name>, [NAME], TODO, and the names Groundwork makes up. */
 const PLACEHOLDERS: RegExp[] = [
   /\{\{\s*[\w.]*\s*\}\}/g,
@@ -51,6 +53,8 @@ const PLACEHOLDERS: RegExp[] = [
   /\bTODO\b:?/g,
   /\bEntry session\b/g,
   /\bMy first ground\b/g,
+  /* A pointer to the account never filled in (account/the-facts-said.ts), as it serializes: { "fact": "stands", "ref": "..." }. */
+  A_POINTER_LEFT_UNFILLED,
 ];
 
 /** Plain words for keys whose meaning the code knows; a situation's comes from situationInWords. */
@@ -77,8 +81,8 @@ function plainWordsFor(key: string): string | null {
 export function withoutInternalNames(text: string): { text: string; caught: string[] } {
   if (typeof text !== 'string' || !text) return { text, caught: [] };
   const caught: string[] = [];
-  /* Split on quotations: odd pieces are somebody's own words and pass through untouched. */
-  const pieces = text.split(/("[^"\n]*"|“[^”\n]*”)/);
+  /* Split on quotations: odd pieces are somebody's own words and pass through untouched. A pointer is cut first, since its keys are quoted. */
+  const pieces = text.replace(A_POINTER_LEFT_UNFILLED, (m) => { caught.push(m); return ''; }).split(/("[^"\n]*"|“[^”\n]*”)/);
   const out = pieces.map((piece, i) => {
     if (i % 2 === 1) return piece;
     let p = piece;

@@ -32,9 +32,10 @@ export const THE_TWO_KINDS = ['annual_report', 'outstanding_register'];
 
 const monthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 
-/** Makes both jobs for a principal if they are not there. Safe to call every time. */
-export async function ensureThePrincipalsJobs(prisma: any, a: { organizationId: string; principalUserId: string; now: Date }): Promise<void> {
-  const year = a.now.getUTCFullYear();
+/** Makes both jobs for a principal if they are not there, for the year the work was asked for (retest 26, D-17-R26-02: Peninah's 2026 report was
+    made as 2027's from the clock). Safe to call every time. */
+export async function ensureThePrincipalsJobs(prisma: any, a: { organizationId: string; principalUserId: string; now: Date; year?: number | null }): Promise<void> {
+  const year = a.year ?? a.now.getUTCFullYear();
   for (const job of THE_TWO_JOBS(year)) {
     const there = await prisma.persistentJob.findFirst({ where: { organizationId: a.organizationId, principalUserId: a.principalUserId, kind: job.kind } });
     if (there) continue;

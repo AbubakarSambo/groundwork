@@ -2,7 +2,7 @@ import { thePersonJudgementsAreOn, thePersonJudgementsAreOnFor } from '../organi
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { notToldYet, theConversationPointForTheLead } from '../grounds/a-goal-not-told-stays-with-the-lead';
-import { labelsForParties, namesVisibleTo, viewerLabelOf, withNames, displayName } from '../reports/party-labels';
+import { everybodyTheLettersBelongTo, labelsForParties, namesVisibleTo, viewerLabelOf, withNames, displayName } from '../reports/party-labels';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import {
   A_LABEL_ON_A_PERSON,
@@ -73,10 +73,7 @@ export interface ASuggestionFromTheEngine {
   promptVersionId?: string | null;
 }
 
-const PARTY_SELECT = {
-  id: true, userId: true, partyType: true, roleAsDescribed: true, email: true, createdAt: true, managingOnly: true,
-  user: { select: { firstName: true, lastName: true, email: true } },
-} as const;
+const PARTIES = everybodyTheLettersBelongTo({ roleAsDescribed: true, managingOnly: true, user: { select: { firstName: true, lastName: true, email: true } } });
 
 const firstName = (p: any): string | null =>
   p?.user?.firstName?.trim() || displayName(p ?? {}) || null;
@@ -411,7 +408,7 @@ export class SuggestionsService {
       select: {
         id: true, label: true, organizationId: true, initiatorId: true, scenario: true, peersVisibleToEachOther: true,
         createdByUserId: true, status: true, approvedById: true,
-        participants: { select: PARTY_SELECT },
+        participants: PARTIES,
       },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');

@@ -225,9 +225,9 @@ describe('the invitation a person on the team reads', () => {
     expect(read).toContain('There aren’t right answers. The point is to help the team understand one another better and make the work move.');
     expect(read).toContain('Start your first check-in');
     expect(read).not.toContain('→');
-    /* Who reads what they say, in the one owner's sentence (grounds/who-may-read-this-check-in.ts, Batch S), as
-       an-invitation-says-who-sees-what-you-say.spec.ts pins it. */
-    expect(read).toContain('You see your own report straight away. The person who runs it shares a team report when it is ready. Nobody else reads your conversation.');
+    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or
+       screens"): the invitation no longer says who reads what. */
+    expect(read).not.toContain('Nobody else reads your conversation');
     expect(read).not.toMatch(/Say what I am seeing|would like your take on|ten minutes/);
   });
 
@@ -239,7 +239,7 @@ describe('the invitation a person on the team reads', () => {
       expect(sent[0].html).not.toContain('THE BUTTON SAYS WHAT HAPPENS');
     }
     const { svc, sent } = anEmail(null);
-    await svc.sendLeadInvite('lead@sokoni.test', 'Grace', 'Sales', 'https://x.test', { kind: 'LEAD_INVITE' });
+    await svc.sendLeadInvite('lead@sokoni.test', 'Amani', 'Grace', 'Sales', 'https://x.test', { kind: 'LEAD_INVITE' });
     expect(sent[0].html).not.toContain('<!--');
   });
 
@@ -248,7 +248,8 @@ describe('the invitation a person on the team reads', () => {
     for (const [from, on, scenario] of [[null, true, 'NEW_PROJECT'], ['anchor', false, 'HELP_TEAM_UNDERSTAND']] as const) {
       const { svc, sent } = anEmail(from, on, scenario);
       await svc.sendTheInviteThisGroundSends({ ...theCheckIn, scenario }, 'amani@sokoni.test', 'Rukia', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', groundId: 'g1' });
-      expect(plain(sent[0].html)).toContain('would like to know what you are seeing in');
+      /* Changed for D-312A: the invitation mail says the invitation page's own sentence ("X invited you to the Y check-in"), never "what you are seeing ... from where you sit". */
+      expect(plain(sent[0].html)).toContain('invited you to the Help my team understand check-in.');
     }
   });
 

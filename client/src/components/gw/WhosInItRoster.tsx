@@ -1,7 +1,8 @@
 import { useQuery as useWhatsAppQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { TheTeamBox, aLineFor, type APersonOnALine } from '@/components/gw/TheTeamBox'
+import { TheTeamBox, type APersonOnALine } from '@/components/gw/TheTeamBox'
+import { WHO_READS_WHAT_THEY_SEND } from '@/lib/who-reads-what-they-send'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { ThisAddsASeat, useTheNextSeat } from '@/components/gw/this-adds-a-seat'
 import { useState } from 'react'
@@ -12,9 +13,11 @@ import { ShareSection } from '@/pages/grounds/ShareSection'
 import { looksLikeAnAddress } from '@/components/gw/an-address-that-can-receive-mail'
 import { atTheStart, firstNameOrLabel, nameWithoutGuessing } from '@/lib/utils'
 import { initialsOf } from '@/pages/org/people-here'
-import { waitsForItsStart } from '@/lib/the-leads-note'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { PhoneBox } from '@/components/gw/PhoneNumberField'
+import { theCountOf } from '@/lib/the-one-count'
+
+const andListOf = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
 /**
  * "WHO'S IN IT" (docs/prototype/screens/A4-people-roles-and-access/check-in-people-and-setup.txt).
@@ -68,7 +71,7 @@ export function WhosInItRoster({
   showAdd: boolean
   showLink: boolean
   /** The old "Who is in this" pills' own per-person facts, matched here by participant id. */
-  sessionParties?: { id: string; done: boolean; isSelf: boolean }[]
+  sessionParties?: { id: string; done: boolean; started?: boolean; isSelf: boolean; session?: number | null }[]
   peersHidden?: boolean
   notOpenYet?: boolean
   viewerIsParty?: boolean
@@ -88,8 +91,8 @@ export function WhosInItRoster({
 
   return (
     <div>
-      <p className="gwui-panel-text" style={{ fontWeight: 700 }}>
-        {whosInItSays(counted)}
+      <p className="gwui-panel-text" style={{ fontWeight: 600 }}>
+        {whosInItSays(counted, ground, viewerIsTheLead ? ground.initiatorId : null)}
       </p>
 
       {/* WHAT THE PILLS SAID THAT WAS NOT PER-PERSON: whether peers can see each other here, and what
@@ -163,12 +166,17 @@ export function WhosInItRoster({
  * WHAT STOPS ONE PERSON CHECKING IN, the one owner of it. Each row's status tag and the count
  * above the roster both read this, so the count can never say something the rows do not.
  */
-export type WhatStopsThem = 'bounced' | 'seat' | 'notLetIn' | 'admin' | 'notJoined' | null
-export function whatStopsThem(p: any): WhatStopsThem {
+export type WhatStopsThem = 'runsIt' | 'toConfirm' | 'waitsForTheLead' | 'bounced' | 'seat' | 'notLetIn' | 'admin' | 'notJoined' | null
+export function whatStopsThem(p: any, ground?: { status?: string | null; initiatorId?: string | null } | null): WhatStopsThem {
+  /* A check-in set up for somebody to run waits for their yes: they have to confirm it, and nobody else is invited until they do (D-337W). */
+  if (ground?.status === 'AWAITING_LEAD') return p.userId && p.userId === ground.initiatorId ? 'toConfirm' : 'waitsForTheLead'
+  /* The lead, and anybody only reading, checks in only when they choose (decision 133, checksInOnlyWhenTheyChoose on the server): never
+     "Checking in", and never counted among those who are (D-312A: Kevin said only Halima answers and was listed as checking in). */
+  if (p.partyType === 'INITIATOR' || p.managingOnly === true) return 'runsIt'
   if (!p.userId && p.inviteDeliveryStatus === 'BOUNCED') return 'bounced'
   if (p.awaitingSeat) return 'seat'
   if (p.notLetIn) return 'notLetIn'
-  if (p.userId && p.user?.awaitingOrgApproval) return 'admin'
+  if (p.userId && p.notLetInYet) return 'admin'
   if (!p.userId || p.notJoinedYet) return 'notJoined'
   return null
 }
@@ -178,14 +186,41 @@ export function whatStopsThem(p: any): WhatStopsThem {
  * impatient lead in round 1 could not tell what they needed (Hafsah, 30 October 2026), so each
  * reason is said as its own sentence, counted from the same `whatStopsThem` the rows read.
  */
-export function whosInItSays(counted: any[]): string {
-  const by = (r: WhatStopsThem) => counted.filter((p) => whatStopsThem(p) === r).length
+export function whosInItSays(counted: any[], ground?: { status?: string | null; initiatorId?: string | null } | null, viewerUserId?: string | null): string {
+  const by = (r: WhatStopsThem) => counted.filter((p) => whatStopsThem(p, ground) === r).length
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`
-  const checkingIn = by(null)
+  /* Waiting for the person who will run it: nobody is checking in yet, and the page says whose yes it waits for (D-337W). */
+  if (ground?.status === 'AWAITING_LEAD') {
+    const lead = counted.find((p) => whatStopsThem(p, ground) === 'toConfirm')
+    const who = lead && viewerUserId && lead.userId === viewerUserId ? 'you have' : `${lead ? nameWithoutGuessing(lead).name : 'the person who will run it'} has`
+    return `${n(counted.length, 'person', 'people')}. Nobody has been invited yet, because ${who} not confirmed it yet.`
+  }
+  /* WHO IS CHECKING IN IS THE ROUND'S OWN LIST (D-02-R17-06): the people the clock's session counts, as the server counted them
+     (theCount, the round owner), so this line, the count and Who checked in say the same people. The lead is in it only where the
+     round counts her (she answered it); otherwise she is said by name, so every person on the list is accounted for. */
+  const served = (ground as { theCount?: { session?: number } } | null | undefined)?.theCount
+  const round = served ? theCountOf(ground, served.session) : null
+  const inTheRound = round ? new Set(round.onTheCheckIn) : null
+  const isCheckingIn = (p: any) => (inTheRound ? inTheRound.has(p.id) && (whatStopsThem(p, ground) === null || whatStopsThem(p, ground) === 'runsIt') : whatStopsThem(p, ground) === null)
+  const checkingIn = counted.filter(isCheckingIn).length
+  const nameOf = (p: any) => (viewerUserId && p.userId === viewerUserId ? 'you' : nameWithoutGuessing(p).name)
+  const runsItOutside = counted.filter((p) => whatStopsThem(p, ground) === 'runsIt' && !isCheckingIn(p))
+  const outsideTheRound = inTheRound ? counted.filter((p) => whatStopsThem(p, ground) === null && !inTheRound.has(p.id)) : []
   const lines = [
     `${n(counted.length, 'person', 'people')}.`,
-    `${n(checkingIn, 'is', 'are')} checking in.`,
+    checkingIn ? `${n(checkingIn, 'is', 'are')} checking in.` : 'Nobody is checking in yet.',
   ]
+  for (const p of runsItOutside) {
+    const who = nameOf(p)
+    const reads = p.partyType === 'INITIATOR' ? 'run' : 'read'
+    /* Each check-in counts them only if they checked in to it, so the line is true before and after they have (retest 20: "counted only after
+       you check in yourself" was read by a lead who had checked in, to an earlier check-in). */
+    lines.push(who === 'you' ? `You ${reads} it, so you are counted in a check-in only when you check in to it yourself.` : `${who} ${reads}s it, and is counted in a check-in only after checking in to it.`)
+  }
+  if (outsideTheRound.length) {
+    const names = outsideTheRound.map(nameOf)
+    lines.push(`${atTheStart(andListOf(names))} ${names.length === 1 && names[0] !== 'you' ? 'is' : 'are'} not counted in this check-in.`)
+  }
   const notJoined = by('notJoined'); if (notJoined) lines.push(`${n(notJoined, 'has', 'have')} not joined yet.`)
   const admin = by('admin'); if (admin) lines.push(`${n(admin, 'is', 'are')} waiting for an admin to let them in.`)
   const seat = by('seat'); if (seat) lines.push(`${n(seat, 'is', 'are')} waiting for a seat on your plan.`)
@@ -204,7 +239,7 @@ export function whereThisPersonIs(p: any, c: {
   isInitiator: boolean
   isOrgAdmin: boolean
   isNotCounted: (p: any) => boolean
-  sessionParties?: { id: string; done: boolean; isSelf: boolean }[]
+  sessionParties?: { id: string; done: boolean; started?: boolean; isSelf: boolean; session?: number | null }[]
   notOpenYet?: boolean
   fixingEmailId: string | null
   setFixingEmailId: (id: string | null) => void
@@ -215,7 +250,7 @@ export function whereThisPersonIs(p: any, c: {
 }): { name: string; when: string; statusText: string; tone: TagTone; sessionLine: string | null; help?: { tone: 'look' | 'concern'; text: string; action?: React.ReactNode } } {
   const { ground, isInitiator, isOrgAdmin, isNotCounted, sessionParties, notOpenYet, fixingEmailId, setFixingEmailId, fixingEmailValue, setFixingEmailValue, fixEmail, resendInvite } = c
   const { name, inASentence, nameless } = nameWithoutGuessing(p)
-  const stopsThem = whatStopsThem(p)
+  const stopsThem = whatStopsThem(p, ground)
   const bounced = stopsThem === 'bounced'
   const waitingForSeat = stopsThem === 'seat'
   const notLetIn = stopsThem === 'notLetIn'
@@ -239,24 +274,33 @@ export function whereThisPersonIs(p: any, c: {
    * Peter, in that exact state, reads "Invited 22 September". `waitingForAdmin` now holds
    * that row out of "Joined" too, same as `notLetIn` and `waitingForSeat`.
    */
-  const inItAlready = !!p.userId && !(p as any).notJoinedYet && !notLetIn && !waitingForSeat && !waitingForAdmin
+  const inItAlready = !!p.userId && !(p as any).notJoinedYet && !notLetIn && !waitingForSeat && !waitingForAdmin && stopsThem !== 'toConfirm'
   const when = inItAlready
     ? (p.invitedAt
         ? `Joined ${whenItWas(p.invitedAt, 'dayAndMonthLong')}`
         : `In it since ${whenItWas(ground.createdAt, 'dayAndMonthLong')}`)
-    : waitingForSeat
+    /* Its status already says it ("Has to confirm it", "Invited once it is confirmed"); a second line was two statuses, and "Set up for
+       them to run" was said to Thabo about himself (D-337W, D-351W). */
+    : stopsThem === 'toConfirm' || stopsThem === 'waitsForTheLead'
+      ? ''
+      : waitingForSeat
       ? 'Not invited yet, because there is no seat for them.'
-      : (p.invitedAt ? `Invited ${whenItWas(p.invitedAt, 'dayAndMonthLong')}` : 'Invited')
+      /* Invited only when an invitation went out: `invitedAt` is the one state, the same the approval box reads (D-075). */
+      /* Not invited yet is their status, said once in the tag, never beside "Not joined yet" (D-337W, retest 10). */
+      : (p.invitedAt ? `Invited ${whenItWas(p.invitedAt, 'dayAndMonthLong')}` : '')
 
   const stops = isNotCounted(p) ? null : stopsThem
   let statusText = 'Checking in'
   let tone: TagTone = 'proven'
   if (isNotCounted(p)) { statusText = 'Runs it'; tone = 'plain' }
+  else if (stops === 'runsIt') { statusText = p.partyType === 'INITIATOR' ? 'Runs it' : 'Reads what comes back'; tone = 'plain' }
+  else if (stops === 'toConfirm') { statusText = 'Has to confirm it'; tone = 'attention' }
+  else if (stops === 'waitsForTheLead') { statusText = 'Invited once it is confirmed'; tone = 'plain' }
   else if (stops === 'bounced') { statusText = 'The email bounced'; tone = 'concern' }
   else if (stops === 'seat') { statusText = 'Waiting for a seat'; tone = 'attention' }
   else if (stops === 'notLetIn') { statusText = 'Not let in'; tone = 'concern' }
   else if (stops === 'admin') { statusText = 'Waiting for an admin'; tone = 'attention' }
-  else if (stops === 'notJoined') { statusText = waitsForItsStart(p) ? 'Invited' : 'Not joined yet'; tone = 'plain' }
+  else if (stops === 'notJoined') { statusText = p.invitedAt || p.userId ? 'Not joined yet' : 'Not invited yet'; tone = 'plain' }
 
   /* WHETHER THEY HAVE CHECKED IN FOR THIS SESSION - what the old "Who is in this" pills said
      and this roster did not. Silent, exactly as the pills were, while the next session has
@@ -269,9 +313,13 @@ export function whereThisPersonIs(p: any, c: {
   /* Invited, not joined yet (Hafsah, 13 October): never said to be late for a session. */
   const sessionLine = notOpenYet || !session || notLetIn || !!(p as any).notJoinedYet
     ? null
+    /* The session by its number (the 19 December demo run, F2.9): "has not checked in for this check-in yet" read as never having checked in at all,
+       about Tunde, who had answered every check-in before the one just opened. */
     : session.done
-      ? `${session.isSelf ? 'You have' : `${atTheStart(name)} has`} checked in for this check-in.`
-      : `${session.isSelf ? 'You have' : `${atTheStart(name)} has`} not checked in for this check-in yet.`
+      ? `${session.isSelf ? 'You have' : `${atTheStart(name)} has`} checked in for ${session.session ? `check-in ${session.session}` : 'this check-in'}.`
+      : session.started
+        ? `${session.isSelf ? 'You have' : `${atTheStart(name)} has`} started ${session.session ? `check-in ${session.session}` : 'this check-in'} and not finished yet.`
+        : `${session.isSelf ? 'You have' : `${atTheStart(name)} has`} not checked in for ${session.session ? `check-in ${session.session}` : 'this check-in'} yet.`
 
   let help: { tone: 'look' | 'concern'; text: string; action?: React.ReactNode } | undefined
   if (bounced) {
@@ -363,8 +411,10 @@ export function whereThisPersonIs(p: any, c: {
       tone: 'look',
       text: justSent
         ? (resendInvite.data?.sent === false ? 'Their invitation already went today, so it was not sent a second time. Their link still works.' : 'Their invitation was sent again just now.')
-        : waitsForItsStart(p) ? 'Their invitation goes out on the morning the check-in starts.' : 'They have not joined yet.',
-      action: !waitsForItsStart(p)
+        : p.invitedAt ? 'They have not joined yet.' : 'Their invitation has not gone out yet.',
+      /* Sent again only once it has gone out: invitedAt is the one state, set by the server when an invitation goes. An invitation the
+         server is holding (until the start day, an admin's approval or an address) is not the lead's to send (round 4 review, D-075). */
+      action: p.invitedAt
         ? <button type="button" className="gw-link t-small" disabled={resendInvite.isPending} onClick={() => resendInvite.mutate(p.id)}>
             {resendInvite.isPending && resendInvite.variables === p.id ? 'Sending…' : 'Resend invite'}
           </button>
@@ -465,13 +515,12 @@ export function AddPeopleForm({ isOrgAdmin, colleagues, participants, seats, sea
             <Link className="gwui-open-link" to="/billing">View plans</Link>
           </div>
         )}
-        {/* FAULT 5 (live walk, 6 October 2026): plain sentences, not jargon or a dash join. */}
-        <p className="gwui-note">
-          They give their own version of the same work. You cannot see what they write until you
-          share the report.
-        </p>
+        {/* The setup's own sentence about who reads what they send (D-035): "You cannot see what they write" was untrue. */}
+        <p className="gwui-note">{WHO_READS_WHAT_THEY_SEND}</p>
+        {/* The box opens empty, and the people in the organisation are suggested as the lead types (D-036): it opened filled with
+            everybody not on the check-in, so one press added them all. */}
         <TheTeamBox
-          heading="Add people to this check-in" prefilled={notOnItYet.map((c) => aLineFor({ name: c.name, email: c.email }))} onAdd={onAdd} adding={adding}
+          heading="Add people to this check-in" prefilled={[]} onAdd={onAdd} adding={adding}
           colleagues={notOnItYet} onPick={onPick}
         />
         <p className="gwui-note">

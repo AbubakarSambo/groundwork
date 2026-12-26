@@ -26,13 +26,17 @@ import { whereAConversationLives } from '@/pages/grounds/ground-tabs'
  */
 export function UntilTheNextOne({ groundId, myCheckIns, theLeadChecksInWhenSheChooses = false }: {
   groundId: string
-  myCheckIns: { id: string; sessionNumber: number; status: string; availableFrom?: string | null }[] | null | undefined
+  myCheckIns: { id: string; sessionNumber: number; status: string; availableFrom?: string | null; opensLater?: boolean }[] | null | undefined
   theLeadChecksInWhenSheChooses?: boolean
 }) {
   const [draft, setDraft] = useState('')
+  /* ONE CHAT, NOT TWO (Hafsah, 23 December): a box that is always here reads as a second Ask. It only ever kept a note for the next
+     check-in, so it is one link, and the box comes when it is pressed. */
+  const [writing, setWriting] = useState(false)
   const qc = useQueryClient()
   const navigate = useNavigate()
   const next = theNextOne(myCheckIns, null)
+  const checkedInBefore = (myCheckIns ?? []).some((c) => c.status === 'COMPLETED')
   const { data: notes = [] } = useQuery({ queryKey: ['my-notes', groundId], queryFn: () => groundsApi.myNotes(groundId) })
   const waiting = (notes ?? []).filter(n => !n.carriedIntoCheckInId)
 
@@ -40,6 +44,7 @@ export function UntilTheNextOne({ groundId, myCheckIns, theLeadChecksInWhenSheCh
     mutationFn: (t: string) => groundsApi.addMyNote(groundId, t),
     onSuccess: () => {
       setDraft('')
+      setWriting(false)
       qc.invalidateQueries({ queryKey: ['my-notes', groundId] })
       toast.success('Noted. Your next check-in will ask you about it.')
     },
@@ -65,7 +70,16 @@ export function UntilTheNextOne({ groundId, myCheckIns, theLeadChecksInWhenSheCh
     /* Under the finished conversation, in the card's footer (journey 2): the line about the next one, the box, and what was kept. */
     <InTheDesignSystem.Provider value={true}>
     <div className="ds-pair" data-testid="until-the-next-one">
+      {/* The one thing to do here comes first, then the box for a note. */}
+      {theLeadChecksInWhenSheChooses && (
+        <div className="nl-start">
+          {!checkedInBefore && <p className="ds-text-secondary">You have not checked in here yet, and you check in when you choose. </p>}
+          <button type="button" className="ds-btn ds-btn-main" onClick={() => checkIn.mutate()} disabled={busy}>{checkedInBefore ? 'Check in again' : 'Check in now'}</button>
+        </div>
+      )}
       {!theLeadChecksInWhenSheChooses && !next.openId && next.says && <p className="ds-text-secondary">{next.says}</p>}
+      {!writing && <button type="button" className="ds-btn ds-btn-link nl-note" onClick={() => setWriting(true)}>Leave a note for next time</button>}
+      {writing && <>
       <Composer
         value={draft}
         onChange={setDraft}
@@ -73,10 +87,13 @@ export function UntilTheNextOne({ groundId, myCheckIns, theLeadChecksInWhenSheCh
         onSend={send}
         disabled={busy}
         sendDisabled={!draft.trim() || busy}
+        autoFocus
         placeholder={WRITE_ANYTHING_YOU_WANT_ME_TO_REMEMBER}
         ariaLabel={WRITE_ANYTHING_YOU_WANT_ME_TO_REMEMBER}
         sendLabel="Send"
       />
+      <button type="button" className="ds-btn ds-btn-link nl-note" onClick={() => { setWriting(false); setDraft('') }}>Cancel</button>
+      </>}
       {waiting.length > 0 && (
         <div className="ds-pair" data-testid="kept-for-next-time">
           <p className="ds-text-secondary">
@@ -87,11 +104,7 @@ export function UntilTheNextOne({ groundId, myCheckIns, theLeadChecksInWhenSheCh
           {waiting.map(n => <p key={n.id} className="ds-text-secondary">“{n.text}”</p>)}
         </div>
       )}
-      {theLeadChecksInWhenSheChooses && (
-        <p className="ds-text-secondary">
-          <button type="button" className="ds-link" onClick={() => checkIn.mutate()} disabled={busy}>Check in again</button>
-        </p>
-      )}
+      {/* "Again" only after a first: Thabo, who had never checked in on Durban, read "Check in again" (D-367W). */}
     </div>
     </InTheDesignSystem.Provider>
   )

@@ -118,23 +118,23 @@ export function whatItCanSay(f: CoverageFacts): { rows: Row[]; headline: string 
       can: f.iHaveCheckedIn,
       short: 'what you said',
       says: 'What you said happened',
-      because: 'Not until you have checked in',
+      because: 'This shows once you have checked in.',
     },
     {
       can: partiesKnown ? (others! > 0 && f.answered > 1) : true,
       short: 'differences',
       says: others === 1 ? 'Where the two of you see it differently' : 'Where people see it differently',
       because: others === 0
-        ? 'Nobody else is on this check-in yet'
-        : haveAnswered,
+        ? 'Nobody else is on this check-in yet.'
+        : partiesKnown ? `${haveAnswered}.` : haveAnswered,
     },
     {
       can: (f.corroborated?.checked ?? 0) > 0,
       short: 'what lines up',
       says: 'Which parts line up with what someone else said',
       because: f.corroborated?.total
-        ? `${f.corroborated.checked} of ${f.corroborated.total} so far`
-        : 'Needs a second answer to line yours up against',
+        ? `${f.corroborated.checked} of ${f.corroborated.total} line up so far.`
+        : 'It needs one more person to answer, so yours can be compared.',
     },
     {
       can: (f.documentBackedPct ?? 0) > 0,
@@ -142,14 +142,14 @@ export function whatItCanSay(f: CoverageFacts): { rows: Row[]; headline: string 
       says: 'Which parts have a document behind them',
       /* Night quality run 1: Amina sent a photo and a pin on WhatsApp and read "Nothing attached yet". Said truly now. */
       because: (f.filesAttached ?? 0) > 0
-        ? `You have attached ${f.filesAttached === 1 ? 'one file' : `${f.filesAttached} files`}, but nothing you said is linked to ${f.filesAttached === 1 ? 'it' : 'one'} yet`
-        : 'Nothing attached yet',
+        ? `You have attached ${f.filesAttached === 1 ? 'one file' : `${f.filesAttached} files`}, but nothing you said is linked to ${f.filesAttached === 1 ? 'it' : 'one'} yet.`
+        : 'Nothing is attached yet.',
     },
     {
       can: f.roundsFinished >= 2,
       short: "what's changed",
       says: 'How this has changed since last time',
-      because: 'Needs a second check-in',
+      because: 'It needs one more check-in.',
     },
   ]
 
@@ -181,54 +181,24 @@ export function WhatTheReportCanSayYet({ facts }: { facts: CoverageFacts }) {
       */}
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
         {/* REVIEW ROUND 3, ITEM 5: NOT SHOUTED IN CAPITALS. */}
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-text)' }}>
-          How much the report has to go on
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-text)' }}>
+          What your report has so far
         </div>
         <div style={{ fontSize: 12, color: 'var(--gw-sub)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
           {have} of {rows.length}
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+      {/* One line each, ticked when the report has it, with what it waits for beside it (23 December): five narrow columns could not be read on a phone. */}
+      <ul className="nl-has">
         {rows.map((r, i) => (
-          <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-            <div
-              title={r.can ? r.says : `${r.says} - ${r.because ?? 'not yet'}`}
-              style={{
-                width: '100%', height: 22, borderRadius: 3, position: 'relative', overflow: 'hidden',
-                background: r.can ? 'var(--gw-paper-2)' : 'transparent',
-                border: r.can ? 'none' : '1px dashed var(--gw-border)',
-              }}
-            >
-              {r.can && (
-                <div style={{ position: 'absolute', inset: 0, background: 'var(--gw-navy)' }} />
-              )}
-            </div>
-            {/*
-              RE-REVIEW: A CAPTION, NOT A CLIPPED FRAGMENT. `r.short` is still the field the tests
-              (and the code above) key rows by - "differences", "what lines up" - but a lower-case
-              fragment with no punctuation is exactly what plain-wording rejects. Capitalised here,
-              on render only, so it reads as a short caption under its bar rather than a piece of a
-              sentence that got cut off.
-            */}
-            <div className="ds-text-meta">
-              {r.short.charAt(0).toUpperCase() + r.short.slice(1)}
-            </div>
-            {/*
-              GROUP 3'S REVIEW, BATCH A FAULT 6: "HOVER ONE TO SEE WHAT IT IS WAITING FOR" ASKED FOR
-              AN INTERACTION A PHONE DOES NOT HAVE. The reason a dashed bar cannot say yet now reads
-              on the page itself, under its own label, for everyone - not only somebody with a mouse.
-              `title` stays too, so a reader with a pointer still sees it on hover, but the words no
-              longer depend on it.
-            */}
-            {!r.can && r.because && (
-              <div className="ds-text-meta">
-                {r.because}
-              </div>
-            )}
-          </div>
+          <li key={i} title={r.can ? r.says : `${r.says} - ${r.because ?? 'not yet'}`}>
+            <span className={`nl-check${r.can ? ' on' : ''}`} aria-hidden>{r.can ? '✓' : ''}</span>
+            <span className="ds-text-meta">{r.short.charAt(0).toUpperCase() + r.short.slice(1)}</span>
+            {!r.can && r.because && <span className="ds-text-meta">{r.because}</span>}
+          </li>
         ))}
-      </div>
+      </ul>
 
       {/*
         AND THE SENTENCE LISTING ALL FIVE HAS GONE WITH THE NUMBERS.
@@ -239,7 +209,7 @@ export function WhatTheReportCanSayYet({ facts }: { facts: CoverageFacts }) {
         say yet, not a thing it failed at.
       */}
       <div style={{ fontSize: 12, color: 'var(--gw-sub)', marginTop: 8, lineHeight: 1.5 }}>
-        Dashed ones it cannot say yet. What each one is waiting for is written under it.
+        The ones with no tick are still waiting for something.
       </div>
     </div>
   )

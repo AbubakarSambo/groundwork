@@ -1,6 +1,7 @@
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { recordTheStrategy } from '../subjects/the-strategy-over-time';
-import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
+import { AnthropicService } from '../conversation/anthropic.service';
 import { DraftParticipantState } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -10,7 +11,7 @@ import {
   type MissingPiece,
 } from './a-number-nobody-argued-for';
 import {
-  isContested, canFinish, sayContention, CONTESTABLE_FIELDS, ContestableField, Position,
+  doTheyAgree, canFinish, sayContention, onePositionEach, whatWasSettled, CONTESTABLE_FIELDS, ContestableField, Position,
 } from './it-does-not-average-and-it-does-not-defer';
 
 /**
@@ -29,7 +30,7 @@ import {
 export class DraftsService {
   private readonly logger = new Logger(DraftsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly model?: AnthropicService) {}
 
   /**
    * START ONE, GROUNDED IN WHAT ACTUALLY HAPPENED.
@@ -93,7 +94,7 @@ export class DraftsService {
    * anything but an obstacle.
    */
   async contribute(organizationId: string, draftId: string, personExternalId: string, field: string, body: string) {
-    const draft = await this.mine(organizationId, draftId, personExternalId);
+    await this.mine(organizationId, draftId, personExternalId);
     if (!body?.trim()) throw new BadRequestException('Say what you think it should be.');
     const f = (CONTESTABLE_FIELDS as readonly string[]).includes(field) ? (field as ContestableField) : 'general';
 
@@ -106,7 +107,16 @@ export class DraftsService {
     });
 
     if (f === 'general') return { recorded: true, contention: null };
+    return { recorded: true, contention: await this.heldIfTheyDisagree(draftId, f) };
+  }
 
+  /**
+   * WHETHER THE PEOPLE ON ONE FIELD AGREE, READ AFTER EVERY ANSWER TO IT, from a contribution or from answering the draft's own question, so
+   * the order people answer in cannot hide a disagreement (D-100). The model reads it (doTheyAgree); a disagreement is held open until the
+   * people settle it.
+   */
+  private async heldIfTheyDisagree(draftId: string, f: ContestableField) {
+    const draft = await this.prisma.objectiveDraft.findUniqueOrThrow({ where: { id: draftId } });
     /*
      * The initiator's own proposal is a position like any other. Leaving it out would be exactly
      * the deference this design exists to refuse - their version would never be the one contested.
@@ -118,29 +128,37 @@ export class DraftsService {
       : (draft.proposedDueDate ? aDaySaidInFull(draft.proposedDueDate) : null);
     if (proposed) positions.push({ personExternalId: draft.initiatorExternalId, body: proposed });
 
+    /* Only what was said since the field was last settled: a settled disagreement is not opened again by the answers it settled. */
+    const settled = await this.prisma.draftContention.findFirst({
+      where: { draftId, field: f, resolvedAt: { not: null } },
+      orderBy: { resolvedAt: 'desc' },
+      select: { resolvedAt: true },
+    });
     const others = await this.prisma.draftContribution.findMany({
-      where: { draftId, field: f },
-      orderBy: { createdAt: 'desc' },
+      where: { draftId, field: f, ...(settled?.resolvedAt ? { createdAt: { gt: settled.resolvedAt } } : {}) },
+      orderBy: { createdAt: 'asc' },
     });
     for (const o of others) positions.push({ personExternalId: o.personExternalId, body: o.body });
+    /* Each person once, with the latest thing they said: the initiator's answer is both the draft's proposal and a contribution (D-133). */
+    const each = onePositionEach(positions);
 
-    if (!isContested(positions)) return { recorded: true, contention: null };
+    if (await doTheyAgree(this.model, f, each)) return null;
 
     const existing = await this.prisma.draftContention.findFirst({
       where: { draftId, field: f, resolvedAt: null },
     });
-    const saysIt = sayContention(f, positions);
+    const saysIt = sayContention(f, each);
     if (existing) {
-      await this.prisma.draftContention.update({ where: { id: existing.id }, data: { positions: positions as any } });
-      return { recorded: true, contention: { id: existing.id, field: f, says: saysIt } };
+      await this.prisma.draftContention.update({ where: { id: existing.id }, data: { positions: each as any } });
+      return { id: existing.id, field: f, says: saysIt };
     }
 
     const opened = await this.prisma.draftContention.create({
-      data: { draftId, field: f, positions: positions as any },
+      data: { draftId, field: f, positions: each as any },
     });
     await this.prisma.objectiveDraft.update({ where: { id: draftId }, data: { state: 'CONTESTED' } });
     this.logger.log(`Draft ${draftId} contested on ${f}.`);
-    return { recorded: true, contention: { id: opened.id, field: f, says: saysIt } };
+    return { id: opened.id, field: f, says: saysIt };
   }
 
   /**
@@ -184,16 +202,21 @@ export class DraftsService {
 
     /* Recorded as a contribution too, so who said what survives the draft. The
        objective that lands says why; this says who said why. */
+    const aField = piece === 'measure' || piece === 'target';
     await this.prisma.draftContribution.create({
       data: {
         draftId,
         personExternalId,
-        field: piece === 'measure' || piece === 'target' ? piece : 'general',
-        body: `${piece}: ${body.trim()}`,
+        field: aField ? piece : 'general',
+        body: aField ? body.trim() : `${piece}: ${body.trim()}`,
       },
     });
 
-    return { recorded: true, askNext: whatToAskForNext(updated) };
+    return {
+      recorded: true,
+      askNext: whatToAskForNext(updated),
+      contention: aField ? await this.heldIfTheyDisagree(draftId, piece) : null,
+    };
   }
 
   /**
@@ -209,16 +232,20 @@ export class DraftsService {
     const c = await this.prisma.draftContention.findFirst({ where: { id: contentionId, draftId, resolvedAt: null } });
     if (!c) throw new NotFoundException('No open disagreement under that id.');
 
+    /* The settled answer, read out of what they said, is the field's value; a reason written for the answer they did not settle on is dropped,
+       so the draft asks for the reason again (D-133). */
+    const field = c.field as ContestableField;
+    const { value, reasonStillHolds } = await whatWasSettled(this.model, field, (c.positions ?? []) as unknown as Position[], resolution, draft.proposedJustification);
+
     await this.prisma.draftContention.update({
       where: { id: c.id },
-      data: { resolvedAt: new Date(), resolution: resolution.trim() },
+      data: { resolvedAt: new Date(), resolution: value },
     });
 
-    const field = c.field as ContestableField;
-    const patch = field === 'measure' ? { proposedMeasure: resolution.trim() }
-      : field === 'target' ? { proposedTarget: resolution.trim() }
-      : field === 'title' ? { workingTitle: resolution.trim() }
-      : {};
+    const patch = {
+      ...(field === 'measure' ? { proposedMeasure: value } : field === 'target' ? { proposedTarget: value } : field === 'title' ? { workingTitle: value } : {}),
+      ...(reasonStillHolds ? {} : { proposedJustification: null }),
+    };
 
     const stillOpen = await this.prisma.draftContention.count({ where: { draftId, resolvedAt: null } });
     await this.prisma.objectiveDraft.update({

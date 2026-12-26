@@ -45,7 +45,7 @@ export function aNameSaidTwiceInARow(text: string, names: Iterable<string>): str
  *    progress since then." Not where somebody else is named before it, who the clause could then be about.
  *  - The same person's name again as an owner ("Grace's business") is "their own", once, and "the" after that:
  *    "Grace Oyelaran took a loan to get a freezer for their own business." No pronoun that says a man or a woman
- *    is ever guessed.
+ *    is ever guessed. Not where any other name stands before it, so "their own" can only be theirs.
  *
  * Everything else is left as it was. Never inside a quotation: the caller runs outside quotes.
  */
@@ -106,10 +106,13 @@ export function aNameSaidAgainInOneSentence(text: string, names: Iterable<string
         (m: string, joint: string, offset: number) => (offset > opens[0].length && !somebodyElseBefore(offset) ? joint : m),
       );
       let owned = 0;
+      /* Any other name before the owner, on the check-in or not, keeps the owner's name: "Mercy Jeptoo has been waiting for a reminder to Janet
+         about their own leave form" read as Janet's form (S3-12; Hafsah, 22 December: a person waiting may be named to the others in it). */
+      const aNameBefore = (upTo: number) => somebodyElseBefore(upTo) || /\s\p{Lu}/u.test(out.slice(opens[0].length, upTo));
       out = out.replace(
         new RegExp(`(?<=\\s)(?:${forms})['’]s\\s+(?=\\p{Ll})`, 'gu'),
         (m: string, offset: number) => {
-          if (offset <= opens[0].length || somebodyElseBefore(offset)) return m;
+          if (offset <= opens[0].length || aNameBefore(offset)) return m;
           owned += 1;
           return owned === 1 ? 'their own ' : 'the ';
         },

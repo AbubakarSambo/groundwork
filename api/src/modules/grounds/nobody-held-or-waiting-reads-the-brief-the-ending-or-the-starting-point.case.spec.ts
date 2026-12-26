@@ -2,8 +2,8 @@ import { ForbiddenException } from '@nestjs/common';
 import { GroundsService } from './grounds.service';
 import { ResolutionService } from '../resolution/resolution.service';
 import { OnlySomebodyInTheCheckInReadsIt } from '../alignment/only-somebody-in-the-check-in-reads-it.guard';
-import { HELD_FOR_A_SEAT } from '../participants/held-for-a-seat';
-import { CANNOT_CHECK_IN_YET } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
+import { HELD_FOR_A_SEAT, WAITING_FOR_AN_ADMINS_YES } from '../participants/held-for-a-seat';
+
 
 /**
  * THE RELEASE CHECK, 7 OCTOBER 2026, READ ON THE SERVER AS EACH READER.
@@ -16,11 +16,11 @@ import { CANNOT_CHECK_IN_YET } from '../participants/nobody-joins-your-company-b
  */
 const G = 'g-sales';
 const ORG = 'org-msingi';
-const people: Record<string, { role: string; awaitingOrgApproval: boolean }> = {
-  wairimu: { role: 'LEAD', awaitingOrgApproval: false },
-  amani: { role: 'MEMBER', awaitingOrgApproval: false },
-  neema: { role: 'MEMBER', awaitingOrgApproval: false },
-  tomas: { role: 'MEMBER', awaitingOrgApproval: true },
+const people: Record<string, { role: string; waiting?: boolean }> = {
+  wairimu: { role: 'LEAD' },
+  amani: { role: 'MEMBER' },
+  neema: { role: 'MEMBER' },
+  tomas: { role: 'MEMBER', waiting: true },
 };
 const rows = [
   { id: 'p-w', groundId: G, userId: 'wairimu', email: 'wairimu@msingi.test', partyType: 'INITIATOR', awaitingSeat: false },
@@ -44,6 +44,10 @@ function fake(releasedAt: Date | null) {
       findMany: jest.fn(async () => rows),
     },
     user: { findUnique: jest.fn(async ({ where }: any) => user(where.id)), findFirst: jest.fn(async ({ where }: any) => user(where.id)) },
+    /* Updated 15 December 2026 (group C third review): Tomas waits by the one fact of waiting, his place at Msingi held with a request for
+       an admin's yes. Still refused every read here, now in a sentence that is true of him (he can do his own check-in meanwhile). */
+    organizationMembership: { findUnique: jest.fn(async ({ where }: any) => (people[where.userId_organizationId.userId] ? { role: people[where.userId_organizationId.userId].role, heldForASeat: people[where.userId_organizationId.userId].waiting } : null)) },
+    membershipRequest: { findFirst: jest.fn(async ({ where }: any) => (where.status === 'PENDING' && people[where.userId]?.waiting ? { id: 'r-tomas' } : null)) },
     groundBaselineEntry: { findMany: jest.fn(async () => [{ text: 'We sell to 120 shops a week.', capturedAtSession: 1, createdAt: new Date() }]) },
     groundBaseline: { findMany: jest.fn(async () => [{ version: 1, successLooksLike: '160 shops a week', conditions: null, changeReason: null, effectiveFrom: new Date(), confirmedByAdminNote: null }]) },
     checkIn: { aggregate: jest.fn(async () => ({ _max: { sessionNumber: 2 } })) },
@@ -76,10 +80,10 @@ describe('nobody held for a seat or waiting for the organisation reads the brief
     await expect(alignment(prisma, 'neema')).rejects.toThrow(new ForbiddenException(HELD_FOR_A_SEAT));
   });
   it('Tomas, waiting for the organisation, is refused each of them', async () => {
-    await expect(grounds(prisma).getMediatorBrief(G, 'tomas')).rejects.toThrow(new ForbiddenException(CANNOT_CHECK_IN_YET));
-    await expect(grounds(prisma).baselineEntries(G, 'tomas')).rejects.toThrow(new ForbiddenException(CANNOT_CHECK_IN_YET));
-    await expect(grounds(prisma).baselineHistory(G, 'tomas')).rejects.toThrow(new ForbiddenException(CANNOT_CHECK_IN_YET));
-    await expect(new ResolutionService(prisma, {} as any, {} as any, {} as any, {} as any).get(G, 'tomas')).rejects.toThrow(new ForbiddenException(CANNOT_CHECK_IN_YET));
+    await expect(grounds(prisma).getMediatorBrief(G, 'tomas')).rejects.toThrow(new ForbiddenException(WAITING_FOR_AN_ADMINS_YES));
+    await expect(grounds(prisma).baselineEntries(G, 'tomas')).rejects.toThrow(new ForbiddenException(WAITING_FOR_AN_ADMINS_YES));
+    await expect(grounds(prisma).baselineHistory(G, 'tomas')).rejects.toThrow(new ForbiddenException(WAITING_FOR_AN_ADMINS_YES));
+    await expect(new ResolutionService(prisma, {} as any, {} as any, {} as any, {} as any).get(G, 'tomas')).rejects.toThrow(new ForbiddenException(WAITING_FOR_AN_ADMINS_YES));
   });
   it('Amani, in the check-in with a seat, still reads the brief and the starting point', async () => {
     await expect(grounds(prisma).getMediatorBrief(G, 'amani')).resolves.toMatchObject({ groundLabel: 'Sales team, Q4' });

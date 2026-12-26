@@ -77,8 +77,11 @@ describe('seeding informs, it never forecloses', () => {
   it('and a seeded objective is authored by their system, not by the acting user', () => {
     /* `authoredBy` answers "who set this". For a seeded agreement the honest answer is the
        customer's system, which is what lets the interview say "your organisation records this"
-       rather than "the lead said this". */
-    expect(SVC).toMatch(/authoredBy: 'lovedida'/);
+       rather than "the lead said this". The system is the key that sent it, never one integration's
+       name written in (20-day run, D-084: every key's objectives said "lovedida";
+       an-objective-sent-with-a-date-keeps-it.spec.ts reads what is stored). */
+    expect(SVC).toMatch(/authoredBy: author/);
+    expect(SVC).not.toMatch(/'lovedida'/);
     expect(SVC).not.toMatch(/authoredBy: acting\.id|authoredBy: user\.id/);
   });
 

@@ -106,6 +106,8 @@ export const READ_THE_FRAME = [
   '',
   'NEVER INVENT ONE. Only what this brief asks about. A field nobody asked for becomes a question a hundred people are made to answer and a column in a report nobody ordered.',
   '',
+  'ONLY WHAT EVERY ANSWER HOLDS, EVERY TIME. Something to be done once, such as sending the papers they already have, is not a field: a field is asked again in every check-in, and a question about papers sent, asked every morning, makes any "we sent" sound like papers sent here.',
+  '',
   'WHERE THE BRIEF SINGLES OUT A KIND OF RESPONDENT - "for those working in research and development" - put that phrase in `askedOf`, in the brief\'s own words, and leave `askedOf` empty for everything asked of everybody.',
   '',
   'FOR EACH FIELD:',

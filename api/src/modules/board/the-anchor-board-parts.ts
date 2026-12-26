@@ -1,3 +1,4 @@
+import { howManyHaveAnswered } from '../reports/how-many-have-answered';
 import { theAnchorScenarioIsOn } from '../admin/what-is-hidden-at-release';
 import { STARTED_FROM_THE_ANCHOR } from '../conversation/the-anchor-weekly-check-in';
 import { theActiveLineFor } from './the-anchor-active-line';
@@ -51,7 +52,8 @@ async function theAnchorPartsOnly(args: {
     const record = await readTheMonthRecord(prisma, ground.id, args.openRound);
     const mine = (record.doneByPerson ?? []).find((d) => d.participantId === args.readerParticipantId);
     /* In the app, the same nudge the email carries (piece 30), to them alone, while their check-in for the open round is not done. */
-    const answered = ((await prisma.checkIn?.findFirst?.({ where: { groundId: ground.id, participantId: args.readerParticipantId, sessionNumber: args.openRound, status: 'COMPLETED' }, select: { id: true } })?.catch?.(() => null)) ?? null);
+    /* Whether they have answered the open round, by the one count of the round, in the team's numbering (one-source audit, R4). */
+    const answered = (await howManyHaveAnswered(prisma, ground.id, args.openRound).catch(() => null))?.answeredIds.includes(args.readerParticipantId) ?? false;
     const nudge = answered ? null : theAnchorNudgeLine(await theirOwnLastOpenPromise(prisma, ground.id, args.readerParticipantId));
     /* Ideas from the team, to everyone in the check-in, each with who raised it (piece 19; decision 96 item 10). */
     const ideas = theIdeasFromYourTeam(record.ideas ?? [], args.readerParticipantId, (pid) => (record.ideas ?? []).find((i) => i.ownerParticipantId === pid)?.raisedBy ?? null);

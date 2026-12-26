@@ -22,11 +22,12 @@
  * never throws and never returns something smaller than session 1.
  */
 
+import { THE_TIME_IT_OPENS } from '../grounds/the-check-ins-own-schedule';
 import { thePeriodOf, type AScheduledCheckIn } from '../grounds/the-session-for-a-day';
 
 /** What a reader selects of a check-in to say which period a session is in: the schedule, the one source. */
 export const THE_SCHEDULE_FOR_A_PERIOD = {
-  cadence: true, cadenceDays: true, cadenceAnchorDay: true, workingDays: true,
+  cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, workingDays: true,
   startsAt: true, createdAt: true, endsAt: true, runsUntilEnded: true, timelineDays: true,
 } as const;
 

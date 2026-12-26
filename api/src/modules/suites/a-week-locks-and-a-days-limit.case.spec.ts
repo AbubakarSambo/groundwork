@@ -9,7 +9,7 @@ describe('a week locks, and a day has a limit', () => {
     expect(rules).toEqual({ mostHoursADay: 9, weekLocksOn: 'monday' });
     const said = theTimeRulesSaid(rules, null, () => null);
     expect(said).toContain('No more than 9 hours a day on any project without approval.');
-    expect(said).toContain('A week locks on Monday. Whoever approves time sheets can reopen it.');
+    expect(said).toContain('A week locks on Monday. An admin or whoever looks after finance can reopen it.');
   });
 
   it('locks the week of 19 October on Monday 26 October, and a reopened week takes hours again', () => {

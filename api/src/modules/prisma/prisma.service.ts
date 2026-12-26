@@ -2,7 +2,9 @@ import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/commo
 import { PrismaClient } from '@prisma/client';
 import { aNameHasNoSpaceAtItsEnds } from './a-name-has-no-space-at-its-ends';
 import { aHiddenCheckInIsOnNoList } from './a-hidden-check-in-is-on-no-list';
-import { aFoldedItemIsOnNoList } from './a-folded-item-is-on-no-list';
+import { aFoldedItemIsOnNoList, aFoldedItemIsReadAsTheOneItWentInto } from './a-folded-item-is-on-no-list';
+import { aWaitingStepCarriesItsDoor, aWaitingStepIsReadOnItsDoor } from './a-waiting-step-stays-on-its-door';
+import { aTeamTargetNamesNobody, theNamesInTheCheckIn } from './a-team-target-names-nobody';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -38,6 +40,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.$use(async (params, next) => next(aNameHasNoSpaceAtItsEnds(params)));
     this.$use(async (params, next) => next(aHiddenCheckInIsOnNoList(params)));
     this.$use(async (params, next) => next(aFoldedItemIsOnNoList(params)));
+    this.$use(async (params, next) => aFoldedItemIsReadAsTheOneItWentInto(params, next));
+    this.$use(async (params, next) => next(aWaitingStepCarriesItsDoor(params)));
+    this.$use(async (params, next) => aWaitingStepIsReadOnItsDoor(params, next));
+    /* A team target's name names nobody, whichever door writes it (D-344M): each person's share lives only in their own target. */
+    this.$use(async (params, next) => next(await aTeamTargetNamesNobody(
+      params,
+      async (groundId) => theNamesInTheCheckIn(await this.groundParticipant.findMany({ where: { groundId }, select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } })),
+      (id) => this.groundObjective.findUnique({ where: { id }, select: { groundId: true, ownerParticipantId: true } }),
+    ) as any));
   }
 
   async onModuleInit() {

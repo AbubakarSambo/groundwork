@@ -74,7 +74,7 @@ describe("the lead's own Check-in tab", () => {
     ;(groundsApi.get as any).mockResolvedValue(ground({ userId: 'u-amani' }, { initiatorId: 'u-amani' }))
     renderTab()
     expect((await screen.findByTestId('the-conversation')).getAttribute('data-check-in')).toBe('c1')
-    expect(screen.getByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Check in yourself' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add context' })).toBeNull()
   })
@@ -82,7 +82,7 @@ describe("the lead's own Check-in tab", () => {
   it('gives a lead who chose "only the team" the same way back in, with a line that is true now', async () => {
     ;(groundsApi.get as any).mockResolvedValue(ground({ userId: 'u-amani', managingOnly: true }, { initiatorId: 'u-amani' }))
     renderTab()
-    expect(await screen.findByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
     expect(screen.queryByText('You check in when you choose. Use Check in yourself any time.')).toBeNull()
     expect(screen.queryByText(/You do not answer this check-in yourself/)).toBeNull()
   })
@@ -97,7 +97,7 @@ describe("the lead's own Check-in tab", () => {
         ],
       }))
       const { unmount } = renderTab(tab)
-      if (tab === 'chat') expect(await screen.findByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+      if (tab === 'chat') expect(await screen.findByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
       else await screen.findAllByText(/Sales team, Q3/)
       expect(openSpy).not.toHaveBeenCalled()
       expect(screen.queryByText('Getting your first question.')).toBeNull()
@@ -115,7 +115,7 @@ describe("the lead's own Check-in tab", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change how often' }))
     await waitFor(() => expect(screen.queryByTestId('the-leads-first-closing')).toBeNull())
     expect(screen.queryByRole('button', { name: 'Check in yourself' })).toBeNull()
-    expect(screen.getByRole('tab', { name: 'People and setup', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'People', selected: true })).toBeTruthy()
   })
 
   it('offers neither to an admin who runs it for Rukia, the lead (only the lead checks in as the lead)', async () => {

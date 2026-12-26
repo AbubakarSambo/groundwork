@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EveryDealDayByDay } from './ThePicturedSalesBoard'
 
 /**
- * A DEAL ROW READS ITS VALUE AND ITS STEP (Drop Access, 16 October; board-as-lead.txt "Westgate Deli / Miriam, KES 95,000 /
+ * A DEAL ROW READS ITS VALUE AND ITS STEP (Baridi Appliances, 16 October; board-as-lead.txt "Westgate Deli / Miriam, KES 95,000 /
  * Quoted / 7 days ago / Nothing booked", and "Eastside Foods ... Send the quote, with a photo"). Grace's grid read "Kevin, Paul"
  * and "Mercy, 30": with no value said, the first detail kept with the deal stood in for one. And the Next step column read
  * a whole sentence, "Kevin said the next step is ...", where the picture shows the step.

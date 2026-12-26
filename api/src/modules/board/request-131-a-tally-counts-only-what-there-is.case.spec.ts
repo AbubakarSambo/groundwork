@@ -7,8 +7,9 @@ describe('the tally of a person\'s own commitments', () => {
     [0, 0, 1, 'None is done yet, and 1 is still open.'],
     [1, 0, 0, '1 is done.'],
     [1, 0, 0 + 2, '1 is done, and 2 are still open.'],
-    [2, 1, 0, '2 are done, and 1 is not done or dropped.'],
-    [0, 1, 1, 'None is done yet, 1 is not done or dropped, and 1 is still open.'],
+    /* Changed 23 December (retest 23, D-12-R23-04): a promise not done is said apart from one called off, which nobody failed. */
+    [2, 1, 0, '2 are done, and 1 was not done.'],
+    [0, 1, 1, 'None is done yet, 1 was not done, and 1 is still open.'],
   ])('%i done, %i not done, %i open', (d, n, o, says) => {
     expect(theTallySaid(d, n, o)).toBe(says);
   });

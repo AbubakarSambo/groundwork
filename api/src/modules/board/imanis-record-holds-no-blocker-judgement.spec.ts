@@ -47,12 +47,12 @@ const LINES: Record<number, string[]> = {
 function herInputs(upTo: number, now: Date): ThePersonsInputs {
   const done = SESSIONS.filter((s) => s.n <= upTo);
   return {
-    participantId: IMANI, now, zone: ZONE, sales: false,
+    participantId: IMANI, now, zone: ZONE, sales: false, beingRead: new Set<string>(),
     checkIns: done.map((s) => ({ id: `c${s.n}`, sessionNumber: s.n, status: 'COMPLETED', availableFrom: at(s.opened), createdAt: at(s.opened), completedAt: at(s.answered), specificityLevel: 'specific', _count: { turns: 1 } })),
     lines: done.flatMap((s) => LINES[s.n].map((text, i) => ({ id: `l${s.n}-${i}`, checkInId: `c${s.n}`, sessionNumber: s.n, type: 'PROGRESS', text, createdAt: at(s.answered), mark: 'said' as const }))),
     items: [],
     commitments: [{ id: 'c-variance', text: 'I will run it after each depot count, Nakuru first.', whenSaid: null, status: 'UNKNOWN', explicit: true, createdAt: at('2026-11-04T13:00:59Z') }],
-    saidDone: {},
+   
     blockers: [
       { id: 'd-count-file', what: 'the Kisumu stock count file', triedSaid: null, status: 'WAITING', createdAt: at('2026-11-11T12:10:06Z'), onParticipantId: LERATO, fromParticipantId: IMANI },
       { id: 'd-chiller', what: 'the missing Kisumu chiller and juice stock counts', triedSaid: null, status: 'WAITING', createdAt: at('2026-11-18T11:00:06Z'), onParticipantId: null, fromParticipantId: IMANI },
@@ -99,8 +99,8 @@ describe('Imani, waiting on a colleague\'s count file, as Baraka and Imani read 
     expect(baraka.parts.find((p) => p.key === 'blockers')).toEqual({
       key: 'blockers', heading: 'Blockers', says: 'Imani raised two blockers.', toChange: null,
       evidence: [
-        'On Wednesday 11 November Imani raised a blocker, waiting for the Kisumu stock count file.',
-        'On Wednesday 18 November Imani raised a blocker, waiting for the missing Kisumu chiller and juice stock counts.',
+        'Imani is waiting for the Kisumu stock count file. Imani raised it on Wednesday 11 November, and it is still open.',
+        'Imani is waiting for the missing Kisumu chiller and juice stock counts. Imani raised it on Wednesday 18 November, and it is still open.',
       ],
     });
     expect(baraka.coachingEmpty).toBe('Groundwork has not coached Imani on anything yet.');
@@ -110,13 +110,13 @@ describe('Imani, waiting on a colleague\'s count file, as Baraka and Imani read 
 
   it('Imani reads the same, as "you"', () => {
     expect(imani.parts.find((p) => p.key === 'blockers')?.says).toBe('You raised two blockers.');
-    expect(imani.parts.find((p) => p.key === 'blockers')?.evidence[0]).toBe('On Wednesday 11 November you raised a blocker, waiting for the Kisumu stock count file.');
+    expect(imani.parts.find((p) => p.key === 'blockers')?.evidence[0]).toBe('You are waiting for the Kisumu stock count file. You raised it on Wednesday 11 November, and it is still open.');
     expect(JSON.stringify(imani)).not.toMatch(/tried first|Try one thing|Trying one thing/i);
   });
 
   it('the blocker coaching round 8 kept for her is not kept on the next rebuild', () => {
     const r8: ACoaching = {
-      about: 'blockers' as any, said: 'Try one thing before you raise a blocker, and say what you tried.', afterSession: 2, givenOn: 'Wednesday 11 November',
+      about: 'blockers' as any, said: 'When you are stuck, try one thing first, then say what you tried.', afterSession: 2, givenOn: 'Wednesday 11 November',
       givenAt: '2026-11-11T18:00:00.000Z', before: { good: 0, of: 1 }, since: { good: 0, of: 1, sessions: [3, 4] }, outcome: 'the same', done: false,
     };
     expect(theCoachingTheRecordStillHolds([r8], record)).toEqual([]);
@@ -133,10 +133,12 @@ describe('a payment layer 2 says the record backs is never "nothing on file" in 
   const FATUMA = 'p-fatuma';
   const LINE = 'The settlement agreed on the 12th was paid today.';
   const inputs = (settled: { checkInId: string; words: string }[]): ThePersonsInputs => ({
-    participantId: FATUMA, now: at('2026-11-20T18:00:00Z'), zone: ZONE, sales: false,
+    participantId: FATUMA, now: at('2026-11-20T18:00:00Z'), zone: ZONE, sales: false, beingRead: new Set<string>(),
     checkIns: [{ id: 'cs3', sessionNumber: 3, status: 'COMPLETED', availableFrom: at('2026-11-20T05:00:00Z'), createdAt: at('2026-11-20T05:00:00Z'), completedAt: at('2026-11-20T13:20:00Z'), specificityLevel: 'specific', _count: { turns: 1 } }],
     lines: [{ id: 'ls3', checkInId: 'cs3', sessionNumber: 3, type: 'PROGRESS', text: LINE, createdAt: at('2026-11-20T13:20:00Z'), mark: 'said' }],
-    items: [], commitments: [], saidDone: {}, blockers: [], codes: [], ourTurns: [], theirTurns: [], settled,
+    items: [], commitments: [], blockers: [], codes: [], ourTurns: [], theirTurns: [], settled,
+    /* The read holds the line as a payment of her own (retest 26, cause P). */
+    theirOwnWorkDone: [{ checkInId: 'cs3', words: LINE }],
   });
   const said = (settled: { checkInId: string; words: string }[], self: boolean) =>
     theRecordInWords(thePersonsRecord(inputs(settled)), [], { self, firstName: 'Fatuma' }, 'Depot spend').parts.find((p) => p.key === 'claims')?.evidence;

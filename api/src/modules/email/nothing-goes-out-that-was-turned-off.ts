@@ -171,6 +171,9 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendUserInvite: 'the way back in',
   /* Added to another organisation, by an admin there (Hafsah, 12 October): an invitation, like sendUserInvite. */
   sendAddedToAnotherOrganisation: 'the way back in',
+  /* The one welcome to an organisation, which sendUserInvite sends and somebody handed check-ins to run is sent once (the 20 December demo run,
+     F5.D2): an invitation, like sendUserInvite. */
+  sendTheWelcome: 'the way back in',
   sendParticipantInvite: 'the way back in',
   /* It is one of the two invites, picked by the situation. Classified as the invite it delegates to. */
   sendTheInviteThisGroundSends: 'the way back in',
@@ -311,6 +314,8 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendTheIntroduction: 'asked for',
   /* A short note that there is new coverage, a gap or a decision: Groundwork decides to send it, so it is the day's routine message. */
   sendTheYearEndProgress: 'we decided to send it',
+  /* The year-end offer and the welcome back to leads and admins (engagement/the-new-year.ts): nobody asked, so the stop link stops them. */
+  sendTheNewYearMessage: 'we decided to send it',
 };
 
 export function whatThisMailIs(sender: string): WhatKindOfMail {

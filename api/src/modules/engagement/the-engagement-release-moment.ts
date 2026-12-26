@@ -1,4 +1,4 @@
-import { theMomentIn } from '../grounds/the-release-moment';
+import { aMomentWrittenOnce } from '../grounds/the-release-moment';
 
 /**
  * THE MOMENT THE ENGAGEMENT MESSAGES BEGAN (decision 109), ITS OWN.
@@ -10,16 +10,6 @@ import { theMomentIn } from '../grounds/the-release-moment';
  */
 export const ENGAGEMENT_MOMENT_KEY = 'release.engagement_from';
 
-export async function theEngagementMoment(prisma: any, now: Date = new Date()): Promise<Date> {
-  const row = await prisma.platformSetting.findUnique({ where: { key: ENGAGEMENT_MOMENT_KEY } });
-  const stored = theMomentIn(row);
-  if (stored) return stored;
-  try {
-    await prisma.platformSetting.create({ data: { key: ENGAGEMENT_MOMENT_KEY, value: { at: now.toISOString() }, updatedBy: 'the first start of the engagement messages' } });
-    return now;
-  } catch {
-    const again = theMomentIn(await prisma.platformSetting.findUnique({ where: { key: ENGAGEMENT_MOMENT_KEY } }));
-    if (again) return again;
-    throw new Error('The moment the engagement messages began could not be read or written.');
-  }
+export function theEngagementMoment(prisma: any, now: Date = new Date()): Promise<Date> {
+  return aMomentWrittenOnce(prisma, ENGAGEMENT_MOMENT_KEY, 'the first start of the engagement messages', now);
 }

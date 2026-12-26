@@ -1,10 +1,11 @@
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { GroundworkEvents, CheckInCompletedEvent, CommitmentsSettledEvent } from '../../common';
 import { SuggestionsService } from './suggestions.service';
 import { OneAtATime } from '../reports/one-warm-up-at-a-time';
-import { labelsForParties } from '../reports/party-labels';
+import { everybodyTheLettersBelongTo, labelsForParties } from '../reports/party-labels';
 import { commitmentsKeptInTheLastFourWeeks } from '../grounds/your-board';
 import { theirApprovedLeave } from '../suites/who-is-away';
 
@@ -77,12 +78,7 @@ export class SuggestionsListener {
       where: { id: groundId },
       select: {
         initiatorId: true,
-        participants: {
-          select: {
-            id: true, userId: true, partyType: true, roleAsDescribed: true, email: true, createdAt: true, nameGiven: true, managingOnly: true,
-            user: { select: { firstName: true, lastName: true, email: true } },
-          },
-        },
+        participants: everybodyTheLettersBelongTo({ roleAsDescribed: true, managingOnly: true, user: { select: { firstName: true, lastName: true, email: true } } }),
       },
     });
     if (!ground) return;
@@ -98,8 +94,7 @@ export class SuggestionsListener {
       if (lead && p.id === lead.id) continue;
       try {
         const [commitments, lastDecided] = await Promise.all([
-          this.prisma.groundCommitment.findMany({
-            where: { participantId: p.id, groundId, status: { in: ['DONE', 'NOT_DONE'] } },
+          thePromisesNow(this.prisma, { participantId: p.id, groundId, status: { in: ['DONE', 'NOT_DONE'] } }, {
             select: { status: true, createdAt: true, settledAt: true },
           }),
           this.prisma.suggestion.findFirst({

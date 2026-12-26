@@ -1,9 +1,11 @@
+import { whenItWasSaid } from '../grounds/when-it-was-said';
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { theDifferenceSaid, type ADifferenceKept } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { theDifferencesNotToldAsARisk } from './the-risk-writer';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { theDayZone } from '../../common/the-organisations-own-day';
-import { wasAQuietClose } from '../grounds/an-answer-includes-a-refusal';
-import { aQuietSessionOnADayTheyCheckedIn } from './a-day-they-checked-in';
+import { wasAQuietClose, isAnAccountGiven, isAnAnswer } from '../grounds/an-answer-includes-a-refusal';
+import { aQuietSessionOnADayTheyCheckedIn, whenTheyAnswered } from './a-day-they-checked-in';
 import { THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
 import { theWaitSaid, aHolderThatIsOnlyTheThing, PLAIN_WORDS } from './a-wait-said-in-full';
@@ -13,6 +15,7 @@ import { aCommitmentSaid, looksLikeATimeOrADate, inOurVoice } from '../reports/w
 import { aNumberPeopleCanRead } from './an-aim-is-a-sentence-about-somebody';
 import { aPartyOutside, theSameThing } from './a-thing-is-not-somebody';
 import { inASentence } from './a-phrase-inside-a-sentence';
+import { aWaitIsStillWaitedFor, whenAWaitEnded } from '../account/a-wait-is-open';
 
 /**
  * THE SWITCHBOARD'S OWN SECTIONS: THE ONES NO OTHER FIELD OF THE BOARD CARRIES (request 70).
@@ -41,6 +44,11 @@ import { inASentence } from './a-phrase-inside-a-sentence';
 export interface WhoIsReading {
   /** The reader's own participant row, when they are a party. */
   meId: string | null;
+  /**
+   * Whether this reader reads people's exact words. An admin outside the check-in does not, and the served board takes out every sentence
+   * holding them, so a row that quoted a promise was left as "Nobody has said yet whether it happened." alone (D-216). Absent is yes.
+   */
+  readsExactWords?: boolean;
   /** The reader's own full name, first name and last name, so their name inside words about somebody else is said as "you". */
   myNames?: string[];
   /** Whether the reader runs this check-in, in the sense of the pattern rule (who-reads-a-pattern.ts). */
@@ -79,21 +87,32 @@ export interface ACommitment {
   id: string;
   participantId: string | null;
   text: string;
+  /** The promise as a clear action, where the record holds one (GroundCommitment.action). */
+  action?: string | null;
   whenSaid: string | null;
-  explicit: boolean;
+  /** False only where the lead set it for them, as the account reads it (the-account.ts). */
+  theySaidIt: boolean;
   status: string;
   source: string;
   statedInSession: number | null;
+  /** When it was said, as a person reads it: "In check-in 2", or the day for a check-in that is not one of the team's sessions (when-it-was-said.ts). */
+  saidIn?: string | null;
   saidAgainIn: number[];
   settledBy: string | null;
   settledAt: Date | string | null;
+  /** Their words that settled it, where their own word did (GroundCommitment.settledWords). */
+  settledWords?: string | null;
+  /** When those words were said, the settling line's day (the account's settledWordsOn); settledAt is the day it was done. */
+  settledWordsOn?: Date | string | null;
+  /** Who said the words that settled it, by their place in the check-in (GroundCommitment.settledByParticipantId). */
+  settledByParticipantId?: string | null;
   /** The check-in it was settled in, where it was settled in one. */
   settledInCheckInId?: string | null;
   saidWordForWord: boolean;
   whenSaidWordForWord: boolean;
   createdAt: Date | string;
   /** Somebody else in the check-in said, after it was made, that it happened (somebody-said-it-happened.ts). Open all the same. */
-  saidHappened?: { participantId: string | null; text: string; createdAt?: Date | string | null } | null;
+  saidHappened?: { participantId: string | null; text: string; createdAt?: Date | string | null; saidWordForWord?: boolean } | null;
 }
 
 export interface AHandoff {
@@ -137,15 +156,22 @@ export interface ASession {
   availableFrom?: Date | string | null;
   createdAt?: Date | string | null;
   isSetup?: boolean;
+  /** Whether it is one of the team's sessions (the-sessions-done.ts), so a citation of it is its number or its day (when-it-was-said.ts). */
+  optional?: boolean;
+  isSelfCorrection?: boolean;
+  isClarification?: boolean;
+  isPostSignOff?: boolean;
   /** With `turns` (their first word, if any): a session the clock closed with nothing said was MISSED, never answered. */
   closedReason?: string | null;
   turns?: unknown[] | null;
 }
 
 /** Answered: finished, and not a session the clock closed with nothing said (decision 8, night run 3). */
-const answered = (s: ASession) => String(s.status).toUpperCase() === 'COMPLETED' && !wasAQuietClose(s);
+/* By the round's owner, never the status: Peter's S3-12 check-in 1 was finished and opened again for his checklists (IN_PROGRESS with
+   completedAt), and the timeline and his history left him out (D-12-R16-08). */
+const answered = (s: ASession) => isAnAccountGiven(s);
 /** Missed: the clock closed it and they had said nothing. */
-const missed = (s: ASession) => String(s.status).toUpperCase() === 'COMPLETED' && wasAQuietClose(s);
+const missed = (s: ASession) => isAnAnswer(s) && wasAQuietClose(s);
 
 const day = (d: Date | string | null | undefined): string | null => {
   if (!d) return null;
@@ -181,12 +207,15 @@ const theirSentencesQuoted = (them: string[]): string => {
  */
 /**
  * THE TALLY AS A SENTENCE, NO ZERO COUNTED (request 131 item 4). "0 are done, 0 are not done or dropped, and 1 is still open."
- * counted what is not there. Only what there is gets a number, and none done is said as none done yet.
+ * counted what is not there. Only what there is gets a number, and none done is said as none done yet. A promise called off (DROPPED) is
+ * said apart from one not done: nobody failed it (retest 23, D-12-R23-04: Grace's promise to forward a quote she had taken back read "1 is
+ * not done or dropped").
  */
-export function theTallySaid(done: number, notDone: number, open: number): string {
+export function theTallySaid(done: number, notDone: number, open: number, calledOff = 0): string {
   const parts: string[] = [];
   parts.push(done > 0 ? `${done} ${done === 1 ? 'is' : 'are'} done` : 'None is done yet');
-  if (notDone > 0) parts.push(`${notDone} ${notDone === 1 ? 'is' : 'are'} not done or dropped`);
+  if (notDone > 0) parts.push(`${notDone} ${notDone === 1 ? 'was' : 'were'} not done`);
+  if (calledOff > 0) parts.push(`${calledOff} ${calledOff === 1 ? 'was' : 'were'} called off`);
   if (open > 0) parts.push(`${open} ${open === 1 ? 'is' : 'are'} still open`);
   if (parts.length === 1) return `${parts[0]}.`;
   return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}.`;
@@ -250,18 +279,13 @@ export function thatWaitsOn(d: { what: string; onLabel?: string | null; onPartic
   return ` That waits on ${inASentence(on)}.`;
 }
 
-/*
- * THE SESSIONS SO FAR ARE THE ONES SOMEBODY FINISHED, as the report counts them (request 111 d). The board
- * counted every session row, opened or not, so a session opened early made the work plan say "open for 2
- * sessions" where the report said "open for 1 session" about the same commitment.
- */
-const theSessionsSoFar = (sessions: ASession[], commitments: ACommitment[]): number =>
-  Math.max(1, ...sessions.filter((s) => !s.isSetup && answered(s)).map((s) => s.sessionNumber), ...commitments.map((c) => c.statedInSession ?? 0));
-
 /** What a person committed to, as the end of a sentence, or null when it cannot be said in our voice. */
 const clauseOf = (c: ACommitment, r?: WhoIsReading): string | null => {
   /* "me" in a promise about themselves is "you" to the person and "them" to anybody else (request 123, item 9). */
-  const clause = inOurVoice(c.text, r?.meId && c.participantId === r.meId ? 'you' : 'them');
+  /* The promise as the clear action the record keeps, where it keeps one: George Omondi's row kept "Within a week of receiving it." as its
+     words and "Pay the Mto Mawe pump supplier within a week of finance receiving the invoice" as its action, and the board said "George
+     Omondi committed to within a week of receiving it." (D-17-R2-01). */
+  const clause = inOurVoice(String(c.action ?? '').trim() || c.text, r?.meId && c.participantId === r.meId ? 'you' : 'them');
   return clause && r ? theReaderSaidAsYou(clause, r.myNames) : clause;
 };
 
@@ -269,8 +293,8 @@ const clauseOf = (c: ACommitment, r?: WhoIsReading): string | null => {
  * A promise as the end of "<who> committed to ...", for a reader: "send a photo of the delivery sheets on
  * Friday". The same rule the work plan says it by (request 123 item 9), for "Who owns what" (request 130 b).
  */
-export function whatTheyCommittedTo(text: string, participantId: string | null, meId: string | null, myNames?: string[]): string | null {
-  return clauseOf({ text, participantId } as ACommitment, { meId, myNames } as WhoIsReading);
+export function whatTheyCommittedTo(text: string, participantId: string | null, meId: string | null, myNames?: string[], action?: string | null): string | null {
+  return clauseOf({ text, action, participantId } as ACommitment, { meId, myNames } as WhoIsReading);
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -294,30 +318,48 @@ const stateOf = (status: string): AWorkPlanRow['state'] => {
   return s === 'DONE' ? 'done' : s === 'NOT_DONE' ? 'not done' : s === 'DROPPED' ? 'dropped' : 'open';
 };
 
+/**
+ * `theSession` is the team's session, the one clock (grounds/this-sessions-count.ts, theSessionAndItsCount) the board's header, the gates
+ * and the report read, so a promise is open for the team's sessions since it was made. Counted from every session row anybody had, the
+ * lead's included, Hamid's promise of minutes before read "open for 15 check-ins" because the lead had checked in sixteen times on her own
+ * (D-02-R13-03).
+ */
 export function theWorkPlan(
   commitments: ACommitment[],
-  sessions: ASession[],
+  theSession: number,
   r: WhoIsReading,
 ): AWorkPlanRow[] {
-  const so = theSessionsSoFar(sessions, commitments);
   const leadLabel = r.theLeadsId ? whoIs(r, r.theLeadsId) : 'The person running this check-in';
   return commitments
-    .filter((c) => r.personMayBeRead(c.participantId) && r.commitmentMayBeRead(c))
+    /* A row with no words of a promise is not a promise: "Musa Kiprono. Nobody has said yet whether it happened." said nothing (D-216). */
+    .filter((c) => r.personMayBeRead(c.participantId) && r.commitmentMayBeRead(c) && !!String(c.text ?? '').trim())
     .map((c) => {
       const who = c.participantId ? whoIs(r, c.participantId) : null;
       const says = aCommitmentSaid({
         who: who ?? 'Somebody',
+        /* Without their words, the row says what was promised in Groundwork's own words, from the promise as a clear action ("committed to
+           check the papers for the two vessels ..."), never in quotation marks: Hafsah's decision of 22 November, an admin outside reads a
+           summary (D-216). */
         what: c.text,
+        action: c.action ?? null,
         when: c.whenSaid,
         statedInSession: c.statedInSession,
+        saidIn: c.saidIn ?? null,
+        /* "on Monday" with its date, from the day it was said, as the report says it (D-216). */
+        statedAt: c.createdAt ?? null,
         restatedIn: [...(c.saidAgainIn ?? [])].sort((a, b) => a - b),
         status: c.status,
-        theySaidIt: !!c.explicit,
+        theySaidIt: c.theySaidIt,
         settledBy: c.settledBy,
+        /* What settled it, in their words, to a reader who may read that person's words (day 2, retest 8). */
+        settledWords: r.readsExactWords !== false && (r.mayReadEveryone || c.participantId === r.meId) ? c.settledWords ?? null : null,
+        settledAt: c.settledAt,
+        settledWordsOn: c.settledWordsOn ?? null,
+        settledByWho: c.settledByParticipantId && r.personMayBeRead(c.settledByParticipantId) ? whoIs(r, c.settledByParticipantId) : null,
         fromAPaste: c.source === 'PASTE',
         leadLabel,
-        saidWordForWord: c.saidWordForWord === true,
-        whenSaidWordForWord: c.whenSaidWordForWord === true,
+        saidWordForWord: r.readsExactWords !== false && c.saidWordForWord === true,
+        whenSaidWordForWord: r.readsExactWords !== false && c.whenSaidWordForWord === true,
         /* Who said where it stands, never "nobody has said" (messages test, 19 October, finding 4; Msingi U7). Their words to a reader who reads
            everyone's, and to the person who said them. */
         saidHappened: c.saidHappened?.participantId && r.personMayBeRead(c.saidHappened.participantId)
@@ -325,9 +367,10 @@ export function theWorkPlan(
             who: whoIs(r, c.saidHappened.participantId),
             day: c.saidHappened.createdAt ? whenItWas(c.saidHappened.createdAt, 'dayAndMonthLong', theDayZone()) : null,
             words: r.mayReadEveryone || c.saidHappened.participantId === r.meId ? c.saidHappened.text : null,
+            saidWordForWord: c.saidHappened.saidWordForWord === true,
           }
           : null,
-      }, so);
+      }, theSession);
       /* Only words that read as a time, quoted or not (messages test, 19 October, finding 11). */
       const when = c.whenSaid && looksLikeATimeOrADate(c.whenSaid) ? c.whenSaid.trim() : null;
       return { id: c.id, participantId: c.participantId, who, says, when, state: stateOf(c.status), statedInSession: c.statedInSession ?? null };
@@ -350,17 +393,16 @@ export interface ARisk {
 
 const MOST_RISKS = 10;
 
-/** When a wait was first said, what was tried, and the time given, in full sentences. */
+/** When a wait began (the one owner, fix plan 17, W2), what was tried, and the time given, in full sentences. */
 function theFactsOfAWait(d: AHandoff, who: string): string {
-  const since = day(d.createdAt);
+  const since = day(whenAWaitBegan(d as any));
   const facts: string[] = [];
-  if (since) facts.push(`It was first said on ${saidAsDate(since)}.`);
+  if (since) facts.push(`This wait began on ${saidAsDate(since)}.`);
   facts.push(whatWasTriedSaid(d, who) ?? 'Nobody has said what has been tried.');
   facts.push(theTimeGivenSaid(d, who) ?? 'No time has been given for it.');
   return facts.join(' ');
 }
 
-const isOpen = (d: AHandoff) => String(d.status).toUpperCase() !== 'CLEARED' && !d.clearedAt;
 
 /**
  * RISKS, FROM THE ONE STORE (Halden round 3, group 11, rule 3). The switchboard's "Risks" were built here from waits and commitments by a
@@ -369,7 +411,7 @@ const isOpen = (d: AHandoff) => String(d.status).toUpperCase() !== 'CLEARED' && 
  * theRisksAsThisReaderReadsThem: what the risk is, and the facts it rests on (its latest useful day, its rule, who should act).
  * The waits stay under Blockers and who waits on whom, and the commitments under the work plan; they are not risks.
  */
-export function theRisks(stored: { itemId: string; says: string; because: string; risk?: { aboutDifference?: string | null } | null }[], differences: (ADifferenceKept & { id?: string })[] = []): ARisk[] {
+export function theRisks(stored: { itemId: string; says: string; because: string; risk?: { aboutDifferences?: string[] | null } | null }[], differences: (ADifferenceKept & { id?: string })[] = []): ARisk[] {
   /* And what a document's own figures or the reconciliation found does not hold, from the Difference rows, in their one set of words (rule 3, round 3b), once: not beside a risk written from it. */
   const found = theDifferencesNotToldAsARisk(differences, stored).map((d, i) => { const s = theDifferenceSaid(d); return { id: `difference-${d.id ?? i}`, says: s.title, because: s.says }; });
   return [...stored.filter((r) => r.says).map((r) => ({ id: `risk-${r.itemId}`, says: r.says, because: r.because })), ...found].slice(0, MOST_RISKS);
@@ -406,9 +448,12 @@ export function theTimeline(
 
   const firstAnswer = new Map<number, Date | string>();
   for (const s of sessions) {
-    if (s.isSetup || !s.completedAt || !answered(s)) continue;
+    /* On the day of the first answer (whenTheyAnswered), as the round is held: Peter answered check-in 1 on 15 January and finished it again
+       on the 17th, and the timeline said its first answers came in on the 17th. */
+    const when = !s.isSetup && answered(s) ? whenTheyAnswered({ ...s, firstAnsweredAt: Array.isArray(s.turns) ? (s.turns[0] as any)?.createdAt ?? null : null } as any) : null;
+    if (!when) continue;
     const at = firstAnswer.get(s.sessionNumber);
-    if (!at || new Date(s.completedAt) < new Date(at)) firstAnswer.set(s.sessionNumber, s.completedAt);
+    if (!at || when < new Date(at)) firstAnswer.set(s.sessionNumber, when);
   }
   for (const [n, at] of firstAnswer) push(at, `The first answers for check-in ${n} came in.`);
 
@@ -416,7 +461,12 @@ export function theTimeline(
     if (!r.personMayBeRead(c.participantId) || !r.commitmentMayBeRead(c)) continue;
     const who = c.participantId ? whoIs(r, c.participantId) : 'Somebody';
     const clause = clauseOf(c, r);
-    push(c.createdAt, clause ? `${who} committed to ${clause}.` : `${who} made a commitment, which is in the record.`);
+    /* Where it cannot be said in our voice, their words as they said them, to a reader who may read them; never "made a commitment, which
+       is in the record", which says nothing (20-day run, retest 13, D-08-R13-02: Otieno's "I expect both pages done by Tuesday 26 January if
+       I get those."). A promise neither way is left to the work plan. */
+    const theirWords = !clause && r.readsExactWords !== false && c.saidWordForWord === true ? String(c.text ?? '').trim() : '';
+    if (clause) push(c.createdAt, `${who} committed to ${clause}.`);
+    else if (theirWords) push(c.createdAt, `${who} said, "${theirWords.replace(/\s+/g, ' ')}"`);
     const state = stateOf(c.status);
     if (state !== 'open' && c.settledAt) {
       push(c.settledAt, clause ? `${possessive(who)} commitment to ${clause} was marked ${state}.` : `${possessive(who)} commitment was marked ${state}.`);
@@ -429,7 +479,8 @@ export function theTimeline(
     const on = whoIsWaitedOn(r, d);
     const what = inASentence(on ? aThingWithoutItsHolder(d.what, d.onLabel) : d.what);
     push(d.createdAt, `${on ? `${who} said the work was waiting on ${on} for ${what}.` : `${who} said the work was waiting for ${what}.`}${thatWaitsOn(d)}${on && aClaimOnlyTheSpeakerMakes(d) ? theNoteHere(d, r, who) : ''}`);
-    if (d.clearedAt) push(d.clearedAt, `The wait for ${inASentence(d.what)} was cleared.`);
+    const ended = whenAWaitEnded(d)?.on;
+    if (ended) push(ended, `The wait for ${inASentence(d.what)} was cleared.`);
   }
   if (closedAt) push(closedAt, 'The check-in was closed.');
 
@@ -480,31 +531,40 @@ export function thePersonHistory(
     if (!done.length && !gone.length) continue;
     const theirCommitments = commitments.filter((c) => c.participantId === p.id);
     const theirWaits = handoffs.filter((d) => d.fromParticipantId === p.id);
-    const perSession = [...done, ...gone].sort((a, b) => a.sessionNumber - b.sessionNumber).map((s) => {
-      if (missed(s)) return { n: s.sessionNumber, on: day(s.completedAt), says: `In check-in ${s.sessionNumber}, ${midSentence(who)} did not check in before it closed.` };
+    /* One line for each of the team's check-ins (the rows are in the team's numbering): two answers in one check-in, such as Neema's two on
+       17 January in R9-08's check-in 1, are that check-in, never a line each (retest 20, D-08-R18-02). */
+    const inEach = new Map<number, ASession[]>();
+    for (const s of [...done, ...gone].sort((a, b) => a.sessionNumber - b.sessionNumber)) inEach.set(s.sessionNumber, [...(inEach.get(s.sessionNumber) ?? []), s]);
+    const theirRounds = [...inEach.values()].map((rows) => rows.find(answered) ?? rows[0]);
+    const answeredIn = theirRounds.filter(answered).length;
+    const missedIn = theirRounds.length - answeredIn;
+    const perSession = theirRounds.map((s) => {
+      if (missed(s)) return { n: s.sessionNumber, on: day(s.completedAt), says: `${whenItWasSaid(s.sessionNumber, p.id, sessions)}, ${midSentence(who)} did not check in before it closed.` };
       const made = theirCommitments.filter((c) => c.statedInSession === s.sessionNumber).length;
-      const raised = theirWaits.filter((d) => !!s.id && d.sourceCheckInId === s.id).length;
+      const ids = new Set(inEach.get(s.sessionNumber)!.map((x) => x.id).filter(Boolean));
+      const raised = theirWaits.filter((d) => !!d.sourceCheckInId && ids.has(d.sourceCheckInId)).length;
       const bits: string[] = [];
       if (made) bits.push(`made ${plural(made, 'commitment', 'commitments')}`);
       if (raised) bits.push(`named ${plural(raised, 'thing', 'things')} the work was waiting on`);
       const says = bits.length
-        ? `In check-in ${s.sessionNumber}, ${midSentence(who)} ${bits.join(' and ')}.`
-        : `In check-in ${s.sessionNumber}, ${midSentence(who)} answered, and the record holds no new commitment or wait from it.`;
+        ? `${whenItWasSaid(s.sessionNumber, p.id, sessions)}, ${midSentence(who)} ${bits.join(' and ')}.`
+        : `${whenItWasSaid(s.sessionNumber, p.id, sessions)}, ${midSentence(who)} checked in. Nothing new was promised, and nothing new is in the way.`;
       return { n: s.sessionNumber, on: day(s.completedAt), says };
     });
     const total = theirCommitments.length;
     const doneCount = theirCommitments.filter((c) => stateOf(c.status) === 'done').length;
-    const notDone = theirCommitments.filter((c) => stateOf(c.status) === 'not done' || stateOf(c.status) === 'dropped').length;
-    const open = total - doneCount - notDone;
+    const notDone = theirCommitments.filter((c) => stateOf(c.status) === 'not done').length;
+    const calledOff = theirCommitments.filter((c) => stateOf(c.status) === 'dropped').length;
+    const open = total - doneCount - notDone - calledOff;
     /* How many were kept is the person's own (decision 24): only they are told the tally, never whoever runs the check-in. */
     const theirOwn = !!r.meId && p.id === r.meId;
     const summary = total
-      ? `${who} ${who === 'You' ? 'have' : 'has'} answered ${plural(done.length, 'check-in', 'check-ins')} and made ${plural(total, 'commitment', 'commitments')}.${theirOwn ? ` ${theTallySaid(doneCount, notDone, open)}` : ''}`
+      ? `${who} ${who === 'You' ? 'have' : 'has'} answered ${plural(answeredIn, 'check-in', 'check-ins')} and made ${plural(total, 'commitment', 'commitments')}.${theirOwn ? ` ${theTallySaid(doneCount, notDone, open, calledOff)}` : ''}`
       /* The name once (run-25): "Kwame Mensah has answered 1 session, and the record holds no commitment from Kwame Mensah yet." */
-      : `${who} ${who === 'You' ? 'have' : 'has'} answered ${plural(done.length, 'check-in', 'check-ins')}, and ${who === 'You' ? 'have' : 'has'} made no commitment on record yet.`;
+      : `${who} ${who === 'You' ? 'have' : 'has'} checked in ${answeredIn === 1 ? 'once' : `${answeredIn} times`}, and ${who === 'You' ? 'have' : 'has'} not promised to do anything yet.`;
     const has = who === 'You' ? 'have' : 'has';
-    const missedToo = gone.length ? ` ${who} ${who === 'You' ? 'have' : 'has'} missed ${plural(gone.length, 'check-in', 'check-ins')}.` : '';
-    const says = done.length ? `${summary}${missedToo}` : `${who} ${has} not answered a check-in yet, and ${has} missed ${plural(gone.length, 'check-in', 'check-ins')}.`;
+    const missedToo = missedIn ? ` ${who} ${who === 'You' ? 'have' : 'has'} missed ${plural(missedIn, 'check-in', 'check-ins')}.` : '';
+    const says = answeredIn ? `${summary}${missedToo}` : `${who} ${has} not answered a check-in yet, and ${has} missed ${plural(missedIn, 'check-in', 'check-ins')}.`;
     out.push({ participantId: p.id, who, says, sessions: perSession });
   }
   return out;
@@ -532,7 +592,7 @@ export interface ABlockerCheck {
 export function theBlockerCheck(handoffs: AHandoff[], r: WhoIsReading): ABlockerCheck[] {
   const out: ABlockerCheck[] = [];
   for (const d of handoffs) {
-    if (String(d.status).toUpperCase() === 'CLEARED' || d.clearedAt) continue;
+    if (!aWaitIsStillWaitedFor(d)) continue;
     if (!r.handoffMayBeRead(d)) continue;
     const who = whoIs(r, d.fromParticipantId);
     const on = whoIsWaitedOn(r, d);
@@ -664,7 +724,7 @@ const MOST_LEAD_ACTIONS = 10;
 export function theLeadActions(
   commitments: ACommitment[],
   handoffs: AHandoff[],
-  sessions: ASession[],
+  theSession: number,
   untoldGoals: { participantId: string }[],
   r: WhoIsReading,
 ): ALeadAction[] {
@@ -674,21 +734,29 @@ export function theLeadActions(
   const leadInASentence = midSentence(lead);
   const out: ALeadAction[] = [];
 
-  /* 1. Somebody is waiting on the lead. */
-  for (const d of handoffs) {
-    if (!isOpen(d) || d.onParticipantId !== r.theLeadsId || d.fromParticipantId === r.theLeadsId) continue;
-    if (!r.handoffMayBeRead(d)) continue;
-    const who = whoIs(r, d.fromParticipantId);
+  /*
+   * 1. Somebody is waiting on the lead: one row for each thing, however many wait for it (retest 14, D-08-R14-01). The waits writer names a
+   * thing once, so Kamau's and Neema's waits on Amani for the dhow details carry the same words: one row says both people, under the first
+   * wait's id, which is the one the thing's risk is about, so What needs you says it once.
+   */
+  const onTheLead = handoffs
+    .filter((d) => aWaitIsStillWaitedFor(d) && d.onParticipantId === r.theLeadsId && d.fromParticipantId !== r.theLeadsId && r.handoffMayBeRead(d))
+    .sort((a, b) => new Date(a.createdAt as any).getTime() - new Date(b.createdAt as any).getTime());
+  const theThing = (d: AHandoff) => String(d.what ?? '').trim().toLowerCase();
+  for (const d of onTheLead) {
+    if (onTheLead.find((e) => theThing(e) === theThing(d)) !== d) continue;
+    const names = [...new Set(onTheLead.filter((e) => theThing(e) === theThing(d)).map((e) => midSentence(whoIs(r, e.fromParticipantId))))];
+    const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : whoIs(r, d.fromParticipantId);
     out.push({
       id: `waiting-on-the-lead-${d.id}`,
-      says: `${needs} to get back to ${midSentence(who)}, who ${isAre(who)} waiting on ${leadInASentence} for ${inASentence(d.what)}.`,
-      because: theFactsOfAWait(d, who),
+      says: `${needs} to get back to ${names.length > 1 ? who : midSentence(who)}, who ${names.length > 1 ? 'are' : isAre(who)} waiting on ${leadInASentence} for ${inASentence(d.what)}.`,
+      because: theFactsOfAWait(d, names.length > 1 ? names[0] : who),
     });
   }
 
   /* 2. Somebody is waiting and nobody has been named to provide it. */
   for (const d of handoffs) {
-    if (!isOpen(d) || d.onParticipantId || aPartyOutside(d)) continue;
+    if (!aWaitIsStillWaitedFor(d) || d.onParticipantId || aPartyOutside(d)) continue;
     if (!r.handoffMayBeRead(d)) continue;
     const who = whoIs(r, d.fromParticipantId);
     const what = inASentence(d.what);
@@ -720,7 +788,7 @@ export function theLeadActions(
   }
 
   /* 4. What the lead committed to and nobody has said happened, in the sentence the work plan and the report write for it. */
-  for (const row of theWorkPlan(commitments.filter((c) => c.participantId === r.theLeadsId), sessions, r)) {
+  for (const row of theWorkPlan(commitments.filter((c) => c.participantId === r.theLeadsId), theSession, r)) {
     if (row.state !== 'open') continue;
     out.push({ id: `own-${row.id}`, says: row.says, because: null });
   }
@@ -751,11 +819,11 @@ export function theObligations(
   people: { id: string; managingOnly: boolean }[],
   commitments: ACommitment[],
   handoffs: AHandoff[],
-  sessions: ASession[],
+  theSession: number,
   r: WhoIsReading,
 ): AnObligationSide[] {
-  const plan = theWorkPlan(commitments, sessions, r);
-  const open = handoffs.filter((d) => isOpen(d) && r.handoffMayBeRead(d) && d.onParticipantId !== d.fromParticipantId);
+  const plan = theWorkPlan(commitments, theSession, r);
+  const open = handoffs.filter((d) => aWaitIsStillWaitedFor(d) && r.handoffMayBeRead(d) && d.onParticipantId !== d.fromParticipantId);
   const waitSaid = (d: AHandoff) => {
     const who = whoIs(r, d.fromParticipantId);
     const on = whoIsWaitedOn(r, d);
@@ -883,9 +951,11 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
       const on = whoIsWaitedOn(r, d);
       /* The holder once, as every other wait in this file says it (21 November: "waiting on the Quickmart buyer for a reply from the buyer at Quickmart"). */
       const what = inASentence(on ? aThingWithoutItsHolder(d.what, d.onLabel) : d.what);
-      const since = day(d.createdAt);
-      const clearedOn = d.clearedAt ? day(d.clearedAt) : null;
-      const cleared = !isOpen(d);
+      /* From the day it started, as they said it, where the record keeps it (waitingSince, D-315A). */
+      const since = day(whenAWaitBegan(d as any) ?? d.createdAt);
+      const ended = whenAWaitEnded(d);
+      const clearedOn = ended?.on ? day(ended.on) : null;
+      const cleared = !!ended;
       const days = since && clearedOn ? Math.round((Date.parse(clearedOn) - Date.parse(since)) / 86_400_000) : null;
       const onWhom = on ? ` on ${on}` : '';
       if (d.onParticipantId && d.confirmed === false) {
@@ -1028,13 +1098,13 @@ export function theQuestionsForTheLead(
 
   /* 3. A wait on somebody in the check-in, other than the lead, that nobody has gone back about. */
   for (const d of handoffs) {
-    if (!isOpen(d) || d.triedSaid?.trim() || !d.onParticipantId || d.onParticipantId === r.theLeadsId || d.onParticipantId === d.fromParticipantId) continue;
+    if (!aWaitIsStillWaitedFor(d) || d.triedSaid?.trim() || !d.onParticipantId || d.onParticipantId === r.theLeadsId || d.onParticipantId === d.fromParticipantId) continue;
     if (!r.handoffMayBeRead(d)) continue;
     const who = whoIs(r, d.fromParticipantId);
     const on = whoIsWaitedOn(r, d);
     /* The reader's own wait is asked of them as theirs (item 21, the MarketView Q4 board). */
     out.push(who === 'You'
-      ? { id: `went-back-${d.id}`, question: `Have you gone back to ${on} about ${inASentence(d.what)}?`, because: 'Nothing on record says you have. If you raised it outside the check-in, say so in your check-in.' }
+      ? { id: `went-back-${d.id}`, question: `Have you gone back to ${on} about ${inASentence(d.what)}?`, because: 'You have not said that you have. If you raised it outside the check-in, say so in your check-in.' }
       : {
         id: `went-back-${d.id}`,
         question: `Has anybody gone back to ${on} about ${inASentence(d.what)}, which ${midSentence(who)} ${isAre(who)} waiting for?`,
@@ -1044,7 +1114,7 @@ export function theQuestionsForTheLead(
 
   /* 4. A wait on somebody outside the check-in that nobody has chased. */
   for (const d of handoffs) {
-    if (!isOpen(d) || d.triedSaid?.trim() || d.onParticipantId || !aPartyOutside(d)) continue;
+    if (!aWaitIsStillWaitedFor(d) || d.triedSaid?.trim() || d.onParticipantId || !aPartyOutside(d)) continue;
     if (!r.handoffMayBeRead(d)) continue;
     const who = whoIs(r, d.fromParticipantId);
     /* Omar read "What has been tried to get the full, detailed breakdowns ... from Marketing and Product Development, which
@@ -1053,7 +1123,7 @@ export function theQuestionsForTheLead(
     const theThing = inASentence(String(d.what ?? '').trim().replace(/^["\u201c](.*)["\u201d]$/, '$1'));
     const fromWhom = aHolderThatIsOnlyTheThing(d.onLabel, d.what) ? '' : ` from ${(d.onLabel ?? '').trim()}`;
     out.push(who === 'You'
-      ? { id: `chased-${d.id}`, question: `What have you tried to get ${theThing}${fromWhom}?`, because: 'Nothing on record says you have chased it. If you did, outside the check-in, say so in your check-in.' }
+      ? { id: `chased-${d.id}`, question: `What have you tried to get ${theThing}${fromWhom}?`, because: 'You have not said that you have chased it. If you did, outside the check-in, say so in your check-in.' }
       : {
         id: `chased-${d.id}`,
         question: `What has been tried to get ${theThing}${fromWhom}, which ${midSentence(who)} ${isAre(who)} waiting for?`,

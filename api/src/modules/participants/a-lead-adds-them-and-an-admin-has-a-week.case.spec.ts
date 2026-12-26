@@ -1,5 +1,6 @@
 import { theirPlaceHereOnceAdded, letThemIn, pauseThoseNotLetInWithinAWeek, theWeekSays, theWeeksSay, A_WEEK_TO_SAY_YES_MS } from './a-guest-is-a-guest-from-the-moment-they-are-added';
 import { waitingForAnAdminsYes, refuseSomeoneHeldForASeat, theHeldPersonWhoHasAnswered, WAITING_FOR_AN_ADMINS_YES } from './held-for-a-seat';
+import { anOrganisationInMemory } from './a-place-in-an-organisation-for-specs';
 import { whatApprovingSays } from '../billing/what-a-month-costs';
 
 /**
@@ -8,46 +9,7 @@ import { whatApprovingSays } from '../billing/what-a-month-costs';
  * checks in at once, the admin gets the list and has a week to let them in and give them a seat, or their check-ins pause. Their week
  * is their own check-in only: the board and the reports open once they are let in (privacy row 5, kept).
  */
-function aDb() {
-  const users: any[] = []; const memberships: any[] = []; const requests: any[] = []; const rows: any[] = []; const grounds = [{ id: 'g1', organizationId: 'rhea' }];
-  const match = (o: any, where: any): boolean => Object.entries(where ?? {}).every(([k, v]: [string, any]) => {
-    if (k === 'ground') return match(grounds.find((g) => g.id === o.groundId), v);
-    if (v && typeof v === 'object' && 'not' in v) return o[k] !== v.not;
-    if (v && typeof v === 'object' && 'lte' in v) return new Date(o[k]).getTime() <= new Date(v.lte).getTime();
-    return o[k] === v;
-  });
-  const key = (w: any) => w.userId_organizationId ?? w.organizationId_userId;
-  const db: any = {
-    users, memberships, requests, rows,
-    ground: { findUnique: async ({ where }: any) => grounds.find((g) => g.id === where.id) ?? null },
-    user: {
-      findUnique: async ({ where }: any) => users.find((u) => (where.email ? u.email === where.email : u.id === where.id)) ?? null,
-      create: async ({ data }: any) => { const u = { id: `u${users.length + 1}`, isActive: true, deletedAt: null, ...data }; users.push(u); return u; },
-    },
-    organizationMembership: {
-      findUnique: async ({ where }: any) => memberships.find((m) => m.userId === key(where).userId && m.organizationId === key(where).organizationId) ?? null,
-      create: async ({ data }: any) => { const m = { id: `m${memberships.length + 1}`, heldForASeat: false, ...data }; memberships.push(m); return m; },
-      upsert: async ({ where, create, update }: any) => {
-        const m = memberships.find((x) => x.userId === key(where).userId && x.organizationId === key(where).organizationId);
-        if (m) { Object.assign(m, update); return m; }
-        const n = { id: `m${memberships.length + 1}`, heldForASeat: false, ...create }; memberships.push(n); return n;
-      },
-      update: async ({ where, data }: any) => Object.assign(memberships.find((m) => m.id === where.id), data),
-      updateMany: async ({ where, data }: any) => { const hit = memberships.filter((m) => match(m, where)); hit.forEach((m) => Object.assign(m, data)); return { count: hit.length }; },
-    },
-    membershipRequest: {
-      upsert: async ({ where, create }: any) => { const r = requests.find((x) => x.userId === key(where).userId && x.organizationId === key(where).organizationId); if (r) return r; const n = { id: `r${requests.length + 1}`, status: 'PENDING', createdAt: new Date(), ...create }; requests.push(n); return n; },
-      updateMany: async ({ where, data }: any) => { const hit = requests.filter((r) => match(r, where)); hit.forEach((r) => Object.assign(r, data)); return { count: hit.length }; },
-      findFirst: async ({ where }: any) => requests.find((r) => match(r, where)) ?? null,
-      findMany: async ({ where }: any) => requests.filter((r) => match(r, where)),
-    },
-    groundParticipant: {
-      findFirst: async ({ where }: any) => rows.find((r) => match(r, where)) ?? null,
-      updateMany: async ({ where, data }: any) => { const hit = rows.filter((r) => match(r, where)); hit.forEach((r) => Object.assign(r, data)); return { count: hit.length }; },
-    },
-  };
-  return db;
-}
+const aDb = () => anOrganisationInMemory();
 
 describe('a lead adds somebody new: they check in at once, with no seat, and an admin has a week', () => {
   it('makes their account here, holding no seat, with a request for an admin', async () => {
@@ -77,21 +39,21 @@ describe('a lead adds somebody new: they check in at once, with no seat, and an 
 describe('an admin adding them, or letting them in, is the yes that gives the seat', () => {
   it('an admin adding somebody new gives them a seat at once, and no request', async () => {
     const db = aDb();
-    expect(await theirPlaceHereOnceAdded(db, 'rhea', 'dan@out.test', { byAnAdmin: true, addedBy: 'grace', groundId: 'g1' })).toBe('a seat');
+    expect(await theirPlaceHereOnceAdded(db, 'rhea', 'dan@out.test', { byAnAdmin: true, seatsIncluded: null, addedBy: 'grace', groundId: 'g1' })).toBe('a seat');
     expect(db.memberships[0].heldForASeat).toBe(false);
     expect(db.requests).toHaveLength(0);
   });
 
   it('with no room, an admin adding them holds them for a seat', async () => {
     const db = aDb();
-    expect(await theirPlaceHereOnceAdded(db, 'rhea', 'dan@out.test', { byAnAdmin: true, held: true, addedBy: 'grace', groundId: 'g1' })).toBe('held for a seat');
+    expect(await theirPlaceHereOnceAdded(db, 'rhea', 'dan@out.test', { byAnAdmin: true, seatsIncluded: 0, addedBy: 'grace', groundId: 'g1' })).toBe('held for a seat');
     expect(db.memberships[0].heldForASeat).toBe(true);
   });
 
   it('an admin adding somebody who was waiting lets them in', async () => {
     const db = aDb();
     await theirPlaceHereOnceAdded(db, 'rhea', 'ada@out.test', { byAnAdmin: false, addedBy: 'clinton', groundId: 'g1' });
-    expect(await theirPlaceHereOnceAdded(db, 'rhea', 'ada@out.test', { byAnAdmin: true, addedBy: 'grace', groundId: 'g1' })).toBe('a seat');
+    expect(await theirPlaceHereOnceAdded(db, 'rhea', 'ada@out.test', { byAnAdmin: true, seatsIncluded: null, addedBy: 'grace', groundId: 'g1' })).toBe('a seat');
     expect(db.memberships[0].heldForASeat).toBe(false);
     expect(db.requests[0]).toMatchObject({ status: 'APPROVED', decidedByUserId: 'grace' });
   });
@@ -144,5 +106,38 @@ describe('what approving a check-in gives, said before Approve', () => {
   });
   it('in the free month, nothing is charged', () => {
     expect(whatApprovingSays({ ...base, charged: false, whyFree: 'free trial', names: ['Ada Obi'] })).toBe('Approving it gives a seat to Ada Obi, who is new here. Nothing is charged during your free trial.');
+  });
+});
+
+/*
+ * A REQUEST REOPENED SAYS HOW THEY CAME THIS TIME (group C seventh review, item 2). Pia was invited to check-in B by Baraka, an admin
+ * declined, and she then came through a check-in's join link. The reopened request kept Baraka, the invitation and check-in B, so the
+ * admins read that Baraka had invited her, which was untrue.
+ */
+describe('a request declined and then asked again', () => {
+  it('a declined invitation, then a join link: the request says the link, from that check-in, and nobody invited her', async () => {
+    const db = aDb();
+    await theirPlaceHereOnceAdded(db, 'rhea', 'pia@out.test', { byAnAdmin: false, addedBy: 'baraka', groundId: 'gB' });
+    Object.assign(db.requests[0], { status: 'DECLINED', decidedByUserId: 'grace', decidedAt: new Date() });
+    /* A join link's addedBy is who runs that check-in; nobody invited her. */
+    await theirPlaceHereOnceAdded(db, 'rhea', 'pia@out.test', { byAnAdmin: false, addedBy: 'chidi', groundId: 'gC', byALink: true });
+    expect(db.requests).toHaveLength(1);
+    expect(db.requests[0]).toMatchObject({ status: 'PENDING', requestedByUserId: 'chidi', groundId: 'gC', viaInvitation: false, decidedByUserId: null, decidedAt: null });
+  });
+
+  it('declined, then the organisation\'s own link: no check-in and no inviter is kept', async () => {
+    const db = aDb();
+    await theirPlaceHereOnceAdded(db, 'rhea', 'pia@out.test', { byAnAdmin: false, addedBy: 'baraka', groundId: 'gB' });
+    Object.assign(db.requests[0], { status: 'DECLINED' });
+    await theirPlaceHereOnceAdded(db, 'rhea', 'pia@out.test', { byAnAdmin: false, addedBy: null, groundId: null, byALink: true });
+    expect(db.requests[0]).toMatchObject({ status: 'PENDING', requestedByUserId: null, groundId: null, viaInvitation: false });
+  });
+
+  it('still waiting and added again: the first way in stands, and the wait is not restarted', async () => {
+    const db = aDb();
+    await theirPlaceHereOnceAdded(db, 'rhea', 'pia@out.test', { byAnAdmin: false, addedBy: 'baraka', groundId: 'gB' });
+    const asked = db.requests[0].createdAt;
+    await theirPlaceHereOnceAdded(db, 'rhea', 'pia@out.test', { byAnAdmin: false, addedBy: 'chidi', groundId: 'gC', byALink: true });
+    expect(db.requests[0]).toMatchObject({ status: 'PENDING', requestedByUserId: 'baraka', groundId: 'gB', viaInvitation: true, createdAt: asked });
   });
 });

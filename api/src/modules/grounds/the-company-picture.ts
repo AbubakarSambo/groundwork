@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { aFinalCheckCut } from '../conversation/a-final-check-cut-is-logged';
 
 /**
  * THE COMPANY-WIDE PICTURE (request 17, D2 company.txt): how each priority is moving, where the
@@ -109,6 +110,8 @@ export interface PriorityFacts {
   feedingGroundIds: string[];
   /** Completed, real (not setup) check-ins in the last 30 days, in the check-ins that feed it. */
   finishedLast30: number;
+  /** How many of them have opened a session yet, from each one's account. Left out means all have. */
+  opened?: number;
   blocked: number;
   waiting: number;
   teams: string[];
@@ -206,19 +209,23 @@ function thePriorities(numbers: number[]): string {
 /* (a) How each priority is moving                                                             */
 /* ------------------------------------------------------------------------------------------ */
 
-/** The tags, fixed here. Each one is about the priority and never about anybody. */
+/**
+ * The tags, fixed here. Each one is about the priority and never about anybody, and each is a different condition in the
+ * record, read in tagFor's order. They are short, so the card's badge never pushes "Priority 1" onto two lines (screenshot
+ * audit, 17 December 2026: "Nothing is moving it yet" on all ten cards said the same thing as the line under it).
+ */
 export const TAGS = {
   nobodyOwnsIt: 'Nobody owns it yet',
-  nothingMovesIt: 'Nothing is moving it yet',
+  nothingMovesIt: 'No updates yet',
   atRisk: 'At risk',
-  quiet: 'Quiet for a month',
-  notEnough: 'Moving, but not enough of it',
+  quiet: 'Stalled',
+  notEnough: 'Slow',
   moving: 'Moving',
 } as const;
 
 export function tagFor(f: PriorityFacts): string {
   if (!f.ownerExternalId) return TAGS.nobodyOwnsIt;
-  if (f.feedingGroundIds.length === 0) return TAGS.nothingMovesIt;
+  if (f.feedingGroundIds.length === 0 || f.opened === 0) return TAGS.nothingMovesIt;
   if (f.overdue || f.blocked > 0) return TAGS.atRisk;
   if (f.finishedLast30 === 0) return TAGS.quiet;
   if (f.waiting > 0 || f.finishedLast30 < 2) return TAGS.notEnough;
@@ -234,8 +241,10 @@ export function plainReading(f: PriorityFacts, tag: string): string {
     parts.push(feeding === 0 ? 'and no check-in feeds it.' : `and ${plural(feeding, 'check-in feeds', 'check-ins feed')} it.`);
     return parts.join(' ');
   }
-  /* One short line from the record, as the prototype's card gives (Hafsah, 21 November: the Desk read the same long sentence four times). */
-  if (feeding === 0) return 'No check-in reports against it yet.';
+  /* One short line from the record, as the prototype's card gives (Hafsah, 21 November: the Desk read the same long sentence four times).
+     It covers the teams too, so the card does not add a second line saying no team feeds it (screenshot audit, 17 December). */
+  if (feeding === 0) return 'No team or check-in reports to it yet.';
+  if (f.opened === 0) return `${plural(feeding, 'check-in feeds', 'check-ins feed')} this priority, and ${feeding === 1 ? 'it has not' : 'none of them has'} opened yet.`;
   parts.push(`${plural(feeding, 'check-in feeds', 'check-ins feed')} this priority, and ${plural(f.finishedLast30, 'was', 'were')} finished in the last 30 days.`);
   /* Plain words on the Desk, never "handoff" (the coordinator's wording, 22 November 2026, as the mails say it). */
   if (f.blocked > 0) parts.push(`${plural(f.blocked, 'thing people are waiting on is', 'things people are waiting on are')} stopping work on it.`);
@@ -284,7 +293,7 @@ export function notReachingText(kind: NotReachingKind, f: { number?: number; tit
         question: `Who should own priority ${f.number}, ${name}?`,
       };
     case 'nothing-under':
-      return { observation: `Priority ${f.number} has an owner, but nothing is underneath it and no check-in feeds it.`, question: `Which team should take on priority ${f.number}, ${name}?` };
+      return { observation: `Priority ${f.number} has an owner, but nothing is underneath it and no check-in feeds it.`, question: `Which team should work on ${name}?` };
     case 'orphan':
       return { observation: `${name} sits under no current priority.`, question: `Which priority does ${name} serve?` };
     case 'overdue':
@@ -445,7 +454,7 @@ function levelsFrom(input: PictureInput, model: TheModelsPicture | null | undefi
  * (plainReading's one short line) changed nothing in the record, so every stored picture kept the old words until the record
  * itself moved. Raise this whenever a writer here changes, and each picture is written again the next time it is looked at.
  */
-export const HOW_THE_PICTURE_IS_WRITTEN = 2;
+export const HOW_THE_PICTURE_IS_WRITTEN = 3;
 
 export function theInputKey(input: PictureInput): string {
   const rows = [
@@ -468,7 +477,7 @@ export function theRecordForTheModel(input: PictureInput): string {
       const tag = tagFor(p);
       return {
         id: p.id, number: p.number, title: p.title, tag,
-        counts: { checkInsThatFeedIt: p.feedingGroundIds.length, finishedInTheLast30Days: p.finishedLast30, handoffsStoppingWork: p.blocked, handoffsWaiting: p.waiting, teams: p.teams },
+        counts: { checkInsThatFeedIt: p.feedingGroundIds.length, openedSoFar: p.opened ?? p.feedingGroundIds.length, finishedInTheLast30Days: p.finishedLast30, handoffsStoppingWork: p.blocked, handoffsWaiting: p.waiting, teams: p.teams },
         shownCounts: showCountsFor(p, input) ? { thisOne: p.finishedLast30, allCheckInsOnPrioritiesFinishedInTheLast30Days: input.finishedOnPriorities } : undefined,
       };
     }),
@@ -522,21 +531,26 @@ const namesSomebody = (t: string, names: string[]) => {
 /**
  * A SENTENCE FROM THE MODEL THAT THE RECORD SUPPORTS. Every number in it is one of `allowed`, it names
  * nobody, it judges and ranks nobody, it has no quotation marks, and it does not copy the record.
+ *
+ * KEPT, AND EACH CUT LOGGED (one-source plan, step 4, 24 December 2026). The Company picture is written from counts across the whole
+ * organisation, not one check-in's account, so the one sentence shape and its check do not reach it yet. Each sentence this refuses is one
+ * `[final-check-cut]` line naming what refused it, so the runs count what it still stops before step 5 judges it.
  */
 export function aSentenceTheRecordSupports(
   text: string | null | undefined,
   o: { allowedNumbers: number[]; names: string[]; sources: string[]; max?: number; min?: number; needsANumber?: boolean },
 ): string | null {
   const t = (text ?? '').trim().replace(/\s+/g, ' ');
-  if (t.length < (o.min ?? 12) || t.length > (o.max ?? 320)) return null;
-  if (QUOTES.test(t) || JUDGING.test(t) || RANKING.test(t) || namesSomebody(t, o.names)) return null;
-  if (/[:→]|->|\s—\s/.test(t)) return null; // pieces joined with colons or arrows
+  if (!t) return null;
   const numbers = (t.match(/\d+/g) ?? []).map(Number);
   /* A number spelled out is still a number. "One" is left alone: it is too often "no one" or "one of the". */
   for (const [word, value] of Object.entries(NUMBER_WORDS)) if (new RegExp(`\\b${word}\\b`, 'i').test(t)) numbers.push(value);
-  if (numbers.some((x) => !o.allowedNumbers.includes(x))) return null;
-  if (o.needsANumber && numbers.length === 0) return null;
-  if (copiesTheRecord(t, o.sources)) return null;
+  const cut = t.length < (o.min ?? 12) || t.length > (o.max ?? 320) ? 'its length'
+    : QUOTES.test(t) ? 'QUOTES' : JUDGING.test(t) ? 'JUDGING' : RANKING.test(t) ? 'RANKING' : namesSomebody(t, o.names) ? 'namesSomebody'
+      : /[:→]|->|\s—\s/.test(t) ? 'pieces joined with colons or arrows'
+        : numbers.some((x) => !o.allowedNumbers.includes(x)) || (o.needsANumber && numbers.length === 0) ? 'allowedNumbers'
+          : copiesTheRecord(t, o.sources) ? 'copiesTheRecord' : null;
+  if (cut) { aFinalCheckCut('the Company picture', cut, t); return null; }
   return sentence(t);
 }
 

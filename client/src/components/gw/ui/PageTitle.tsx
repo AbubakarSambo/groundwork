@@ -1,5 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
+import { useWhereTheReaderIs } from '@/lib/where-the-reader-is'
 import { Avatar } from './Avatar'
 import { useTheDesignPass } from '../../../lib/the-design-pass'
 import './gw-ui.css'
@@ -62,6 +63,8 @@ export function PageTitle({ eyebrow, crumbs, title, avatarInitials, subtitle: gi
   updated?: string
 }) {
   const designPass = useTheDesignPass()
+  /* Only on a page inside the product: on a link that did not work, the sentence is the page. */
+  const at = useWhereTheReaderIs().pathname
   const subtitle = explains && designPass ? undefined : givenSubtitle
   /* The prototype's page head: the crumb (.crumb), then the title (.t-title) with its lines under it and the page's
      actions at the right, as on the reports and the board. */
@@ -85,11 +88,9 @@ export function PageTitle({ eyebrow, crumbs, title, avatarInitials, subtitle: gi
             {title && (updated
               ? <div className="gw-pt-titleline"><h1 className="t-title">{title}</h1><p className="gw-pt-updated">{updated}</p></div>
               : <h1 className="t-title">{title}</h1>)}
-            {subtitle && (
-              <p className={subtitleTone === 'ink' ? 't-body gw-pt-sub' : 't-body mut gw-pt-sub'} role={subtitleRole}>
-                {subtitle}
-              </p>
-            )}
+            {subtitle && (typeof subtitle === 'string' && subtitle.length > 64 && !subtitleRole && /^\/(suite|settings|templates|policies|direction|grounds|org\/|you|company)/.test(at)
+              ? <details className="nl-i nl-i-title"><summary aria-label="About this page">?</summary><p className="t-body mut gw-pt-sub">{subtitle}</p></details>
+              : <p className={subtitleTone === 'ink' ? 't-body gw-pt-sub' : 't-body mut gw-pt-sub'} role={subtitleRole}>{subtitle}</p>)}
             {meta && <p className="t-small mut gw-pt-meta gw-line">{meta}</p>}
           </div>
         </div>

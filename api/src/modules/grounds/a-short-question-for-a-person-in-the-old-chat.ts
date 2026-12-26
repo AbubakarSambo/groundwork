@@ -19,13 +19,13 @@ export function aShortQuestionForAPerson(message: string | null | undefined): { 
   return parseAskAPerson(raw);
 }
 
-/** The sentence said back, in the same words Ask Groundwork uses. */
+/** The sentence said back, in the same words Ask uses, as itself (the 21 December demo run, F2.9). */
 export const askedBackToTheLead = (who: string, exactQuestion: string) =>
-  `Groundwork will ask ${who}, word for word, "${exactQuestion}" in ${who.split(/\s+/)[0]}'s next check-in. Shall I keep it for then?`;
+  `I will ask ${who}, word for word, "${exactQuestion}" in ${who.split(/\s+/)[0]}'s next check-in. Shall I keep it for then?`;
 
 /** The exact question the lead was just shown, taken back out of the last thing said to them, so a yes keeps what they read. */
 export function theQuestionTheyWereShown(history: { role: string; content: string }[] | undefined, who: string): string | null {
   const last = [...(history ?? [])].reverse().find((h) => h.role === 'assistant')?.content ?? '';
-  const m = new RegExp(`^Groundwork will ask ${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, word for word, "([\\s\\S]{3,400})" in .{1,60}'s next check-in\\. Shall I (?:send it|keep it for then)\\?$`).exec(last.trim());
+  const m = new RegExp(`^I will ask ${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, word for word, "([\\s\\S]{3,400})" in .{1,60}'s next check-in\\. Shall I (?:send it|keep it for then)\\?$`).exec(last.trim());
   return m ? m[1] : null;
 }

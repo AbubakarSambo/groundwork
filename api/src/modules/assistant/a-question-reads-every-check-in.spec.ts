@@ -1,5 +1,6 @@
 import { answerFromTheDocuments, NOT_OPENED, WHICH_TO_OPEN_PROMPT } from './a-question-is-answered-from-the-documents';
 import { ONE_READ } from '../documents/what-a-document-says';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * HALDEN ROUND 3, GROUP 5. Ask read one 60,000-character slice chosen by word overlap, so "What is costing the Group money?" left out the
@@ -31,17 +32,18 @@ describe('a question reads every check-in', () => {
   it('where each check-in stands is read, the model opens what it picks, and the answer cites all four', async () => {
     const asked: any[] = [];
     const extract = jest.fn(async (system: string, history: any[], tool: any) => {
-      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       asked.push({ system, content: history[0].content, tool: tool.name });
       if (tool.name === 'which_to_open') return { open: [2] };
       return {
         found: true,
         lead: 'Four things are costing the Group money now.',
-        points: ['The ₦105m demurrage on the Kribi Star is due on 12 December.', 'The ₦174m levy arrears in Ogun are due on 20 December.', 'The ₦12m import permit renewal is due on 5 January.', 'Bank charges of ₦41,265.64 sit on the cash book.'],
+        /* Each office item's amount and day said as a pointer to its check-in's account, as Ask now writes them (one-source plan, step 4, part 5). */
+        /* Changed again (the correction of direction): each point is the writer's whole sentence, in the record's words, listing its item. */
+        points: OFFICES.map((o) => [{ about: [{ fact: 'detail', ref: `w-${o.id}`, label: 'Amount' }, { fact: 'detail', ref: `w-${o.id}`, label: 'Due' }], says: `For ${o.item.name}, the amount is ${o.item.Amount} and the due is ${o.item.Due}, and that money is at stake until then.` }]),
         offer: 'I can go through each one.',
       };
     });
-    const said = await answerFromTheDocuments({ prisma: anOrganisation(), engine: { extract } }, { organizationId: 'o', userId: 'u-ebele', question: 'What is costing the Group money?' });
+    const said = await answerFromTheDocuments({ prisma: anOrganisation(), engine: aModelWhoseCheckFindsNothing({ extract }) }, { organizationId: 'o', userId: 'u-ebele', question: 'What is costing the Group money?' });
     console.log(`EBELE READS\n${said}`);
 
     const pick = asked.find((a) => a.tool === 'which_to_open');
@@ -66,9 +68,9 @@ describe('a question reads every check-in', () => {
   it('when all of it fits one read, all of it is read whole and nothing is picked', async () => {
     const small = anOrganisation();
     small.groundDocument.findMany = jest.fn(async () => []);
-    const extract = jest.fn(async (_s: string, _h: any[], tool: any) => (tool.name === 'is_it_theirs_to_hear' ? { notTheirs: false } : tool.name === 'which_to_open' ? { open: [] } : { found: true, lead: 'The ₦105m demurrage costs the most.' }));
-    await answerFromTheDocuments({ prisma: small, engine: { extract } }, { organizationId: 'o', userId: 'u-ebele', question: 'What is costing the Group money?' });
-    expect(extract.mock.calls.map((c: any[]) => c[2].name).filter((n: string) => n !== 'is_it_theirs_to_hear')).toEqual(['answer_from_the_documents']);
+    const extract = jest.fn(async (_s: string, _h: any[], tool: any) => (tool.name === 'which_to_open' ? { open: [] } : { found: true, lead: 'The ₦105m demurrage costs the most.' }));
+    await answerFromTheDocuments({ prisma: small, engine: aModelWhoseCheckFindsNothing({ extract }) }, { organizationId: 'o', userId: 'u-ebele', question: 'What is costing the Group money?' });
+    expect(extract.mock.calls.map((c: any[]) => c[2].name)).toEqual(['answer_from_the_documents']);
   });
 });
 
@@ -78,8 +80,8 @@ describe('what the asker may not read is said, with nothing of what is in it', (
     prisma.ground.findMany = jest.fn(async ({ where }: any) => (where?.NOT
       ? [{ initiator: { firstName: 'Hajiya', lastName: 'Bello' } }]
       : [{ id: 'g-fin', label: 'Finance', initiatorId: 'u-ebele' }]));
-    const extract = jest.fn(async (_s: string, _h: any[], tool: any) => (tool.name === 'is_it_theirs_to_hear' ? { notTheirs: false } : tool.name === 'which_to_open' ? { open: [] } : { found: false, lead: '', whyNot: "I can't share that with you. Ask Hajiya." }));
-    const said = await answerFromTheDocuments({ prisma, engine: { extract } }, { organizationId: 'o', userId: 'u-baraka', question: 'Where does the Kano permit stand?' });
+    const extract = jest.fn(async (_s: string, _h: any[], tool: any) => (tool.name === 'which_to_open' ? { open: [] } : { found: false, lead: '', whyNot: "I can't share that with you. Ask Hajiya." }));
+    const said = await answerFromTheDocuments({ prisma, engine: aModelWhoseCheckFindsNothing({ extract }) }, { organizationId: 'o', userId: 'u-baraka', question: 'Where does the Kano permit stand?' });
     console.log(`BARAKA READS\n${said}`);
     const content = (extract.mock.calls.find((c: any[]) => c[2].name === 'answer_from_the_documents') as any[])[1][0].content;
     expect(content).toContain('WHAT YOU MAY NOT READ');

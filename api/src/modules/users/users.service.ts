@@ -1,10 +1,15 @@
-import { organisationsThatTurnedWhatsAppOn, whatsAppIsOnFor } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { whoAnInvitationIsFrom } from '../email/who-an-invitation-is-from';
+import { theirWayInEnds } from './their-way-in-ends';
+import { whoIsNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
+import { whoHasNotJoinedYet } from '../grounds/invited-not-joined-yet';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { canTheyCheckInOnWhatsApp, theirPhoneLine, itAsksOnWhatsApp } from '../whatsapp/can-they-check-in-on-whatsapp';
 import { theWordForTheBill, aWordForTheBillMayBe } from '../grounds/collect-whats-owed';
-import { theOpeningsGoToANumberJustSaved } from '../grounds/the-lead-adds-a-whatsapp-number';
+import { theOpeningsGoToANumberJustSaved, theWelcomeHereGoesToTheirNumber } from '../grounds/the-lead-adds-a-whatsapp-number';
 import { whereTheyAreOnWhatsApp, WHERE_ON_WHATSAPP_SAYS, type WhereOnWhatsApp } from '../whatsapp/where-they-are-on-whatsapp';
 import { aNameTypedInLowerCase } from '../../common/a-name-typed-in-lower-case';
-import { theOrganisationsZone, isAZone, forgetTheOrganisationsZone } from '../../common/the-organisations-own-day';
+import { theOrganisationsZone, forgetTheOrganisationsZone } from '../../common/the-organisations-own-day';
+import { theZoneNamed, theTimeZoneSays, NOT_A_ZONE } from '../../common/a-time-zone-said-in-words';
 import { hashed } from '../auth/a-token-is-stored-as-its-hash';
 import { Injectable, Logger, Inject, forwardRef, NotFoundException, ConflictException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
 import { alreadyOpen, Subject } from './what-a-call-is-about';
@@ -22,16 +27,17 @@ import { AuthService } from '../auth/auth.service';
 import { addressesIn, namesIn, planFor, summarise, MOST_IN_ONE_PASTE, Row } from './putting-a-whole-company-on';
 import { RolloutFacts } from './where-a-rollout-has-got-to';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
-import { tidyANumberFor } from '../whatsapp/the-organisations-country';
+import { theCountryCodeOf, tidyANumberFor } from '../whatsapp/the-organisations-country';
 import { aSignInsNumberChanged, aRosterNumberChanged, aSignInWithNoNumberTakesTheRosters, theSignInOf } from '../whatsapp/one-number-for-a-person';
 import { theDomainOf, mayBeJoinedBy, effectiveJoinDomain } from '../../common/an-email-domain';
 import { isCovered, WHAT_COVER_READS } from '../../common/subscription';
 import { theGraceInForce } from '../billing/the-trial-grace';
-import { HOW_A_NEW_ORG_WORKS } from '../grounds/who-may-open-a-check-in';
+import { howThisOrgWorks } from '../grounds/who-may-open-a-check-in';
 import { mayChange, mayHandOver } from './the-person-who-set-this-up';
 import { colleaguesOf, A_COLLEAGUE_WITH_NO_NAME } from '../../common/colleagues';
 import { theNumberEachPersonIsReachedOn } from '../../common/the-number-each-person-is-reached-on';
-import { theInvitationsWaiting, keepThemWaiting, stopWaiting, type AnInvitationWaiting } from './invitations-waiting-for-a-seat';
+import { theInvitationsWaiting, keepThemWaiting, stopWaiting } from './invitations-waiting-for-a-seat';
+import { theRowsWithNoMembership, type AHeldRow } from './who-people-lists';
 import { theRoleThisPersonMayGive, theRolesTheyMayGive, howPeopleJoinHere, type AnInvitedRole } from './the-role-an-invitation-gives';
 import { aLineOrNothing, NOT_IN_THIS_ORGANISATION } from './where-they-sit';
 import { theTeamsFrom, theSpellingToKeep } from './the-teams-here';
@@ -40,6 +46,18 @@ import { thePeopleHere } from '../suites/the-people-and-their-lines';
 import { groundsAViewerMayList } from '../grounds/who-may-read-this-check-in';
 import { fullNameToCall } from '../engagement/a-name-to-call-them';
 import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS } from '../whatsapp/a-connection-that-works';
+import { leaveGroundwork } from './leaving-groundwork';
+
+/**
+ * WHERE SOMEBODY ON PEOPLE GOT TO, FROM THEIR ROWS IN THIS ORGANISATION'S CHECK-INS (the 21 December demo run, F1.6). On check-ins and joined
+ * none of them: "invited" when an invitation went to at least one, "not invited" while every one is still held. On none: an account that
+ * was never opened was invited to the organisation. Otherwise whether they have answered one.
+ */
+export function whereTheyGotTo(u: { isEmailVerified: boolean }, on: number, notOpened: number, notInvited: number, answered: boolean): 'invited' | 'not invited' | 'signed in' | 'checked in' {
+  if (on > 0 && notOpened + notInvited >= on) return notOpened > 0 ? 'invited' : 'not invited';
+  if (on === 0 && !u.isEmailVerified) return 'invited';
+  return answered ? 'checked in' : 'signed in';
+}
 
 @Injectable()
 export class UsersService {
@@ -107,7 +125,8 @@ export class UsersService {
   /** The zone an admin named, and the zone in use now (named, else from where people's numbers are, else the product's own). */
   async theTimeZone(organizationId: string) {
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { timeZone: true } });
-    return { timeZone: org?.timeZone ?? null, inUse: await theOrganisationsZone(this.prisma as any, organizationId) };
+    const inUse = await theOrganisationsZone(this.prisma as any, organizationId);
+    return { timeZone: org?.timeZone ?? null, inUse, says: theTimeZoneSays(org?.timeZone ?? null, inUse) };
   }
 
   /**
@@ -128,9 +147,11 @@ export class UsersService {
   }
 
   async setTheTimeZone(organizationId: string, timeZone: string | null) {
-    const zone = typeof timeZone === 'string' ? timeZone.trim() : '';
-    if (zone && !isAZone(zone)) throw new BadRequestException('That is not a time zone I know. A time zone is written like Africa/Nairobi.');
-    await this.prisma.organization.update({ where: { id: organizationId }, data: { timeZone: zone || null } });
+    /* Said as people say it, "Nairobi" or "Africa/Nairobi" (D-020): the Settings row and Ask name it through the one reader. */
+    const said = typeof timeZone === 'string' ? timeZone.trim() : '';
+    const zone = said ? theZoneNamed(said) : null;
+    if (said && !zone) throw new BadRequestException(NOT_A_ZONE);
+    await this.prisma.organization.update({ where: { id: organizationId }, data: { timeZone: zone } });
     forgetTheOrganisationsZone(organizationId);
     return this.theTimeZone(organizationId);
   }
@@ -298,12 +319,15 @@ export class UsersService {
    * only when they may; changed by an admin only.
    */
   async howPeopleAreAdded(organizationId: string, readerId: string) {
-    const [org, membership] = await Promise.all([
+    const [org, membership, countryCode] = await Promise.all([
       this.prisma.organization.findUnique({ where: { id: organizationId }, select: { guestsMayJoin: true, whoMayAddPeople: true } }),
       this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId: readerId, organizationId } }, select: { role: true } }),
+      /* The organisation's calling code, from the one owner every kept number reads (the-organisations-country.ts), so the invite box's
+         example number is in the organisation's own country (recording 18, F4.D1: +254 numbers for an office in Abuja). */
+      theCountryCodeOf(this.prisma as any, organizationId).catch(() => null),
     ]);
     const how = howPeopleJoinHere(org);
-    return { ...how, rolesYouMayGive: theRolesTheyMayGive(membership?.role ?? null, how) };
+    return { ...how, rolesYouMayGive: theRolesTheyMayGive(membership?.role ?? null, how), countryCode };
   }
 
   async setHowPeopleAreAdded(organizationId: string, adminId: string, body: { guestsMayJoin?: boolean; whoMayAddPeople?: string }) {
@@ -338,10 +362,7 @@ export class UsersService {
       where: { id: organizationId },
       select: { whoMayOpenCheckIns: true, checkInsNeedApproval: true },
     });
-    return {
-      whoMayOpen: org?.whoMayOpenCheckIns ?? HOW_A_NEW_ORG_WORKS.whoMayOpen,
-      needsApproval: org?.checkInsNeedApproval ?? HOW_A_NEW_ORG_WORKS.needsApproval,
-    };
+    return howThisOrgWorks(org);
   }
 
   /**
@@ -438,7 +459,17 @@ export class UsersService {
     return org?.name ?? 'your team';
   }
 
-  async inviteMany(organizationId: string, orgName: string, pasted: string, preview: boolean, role: AnInvitedRole = 'MEMBER', team: string | null = null, byAnAdmin = true) {
+  async inviteMany(organizationId: string, orgName: string, pasted: string, preview: boolean, role: AnInvitedRole = 'MEMBER', team: string | null = null, byAnAdmin = true,
+    /* Somebody already on a check-in whose invitation is held is somebody to invite: inviting them sends that check-in's invitation (GroundsService). */
+    held?: { who: (emails: string[]) => Promise<Set<string>>; send: (emails: string[]) => Promise<number> },
+    /**
+     * WHO IS INVITING, AND THE CHECK-INS THE PEOPLE JOIN (the 19 December demo run, F1.6): Patience invited the team from People and every
+     * invitation named the organisation, and there was no way to say which check-in each person belongs to. The invitation is signed by her;
+     * people put on check-ins are welcomed by each check-in's own invitation (the one welcome, by email and on WhatsApp), and anybody on none
+     * is welcomed to the organisation, by email and, where a number was given, on WhatsApp.
+     */
+    /* `welcomedByTheirLists`: the addresses of people given a list to keep as they are invited, whose list's welcome on WhatsApp is their welcome (the 21 December demo run, F4.D3). */
+    by: { userId?: string | null; checkIns?: string[]; addTo?: (groundId: string, person: { email: string; name: string | null; phone: string | null }) => Promise<unknown>; welcomedByTheirLists?: string[] } = {}) {
     const addresses = addressesIn(pasted);
     if (addresses.length > MOST_IN_ONE_PASTE) {
       throw new BadRequestException(
@@ -461,7 +492,8 @@ export class UsersService {
       where: { organizationId, heldForASeat: false, user: { email: { in: addresses }, deletedAt: null } },
       select: { user: { select: { email: true } } },
     });
-    const here = new Set(existing.map((e) => e.user.email.toLowerCase()));
+    const heldHere = held ? await held.who(addresses).catch(() => new Set<string>()) : new Set<string>();
+    const here = new Set(existing.map((e) => e.user.email.toLowerCase()).filter((e) => !heldHere.has(e)));
 
     const seats = await this.billing.seatsLeft(organizationId);
     const rows = planFor(pasted, (e) => here.has(e), seats);
@@ -481,11 +513,14 @@ export class UsersService {
     const sent: Row[] = [];
     for (const row of rows) {
       if (row.result !== 'invited') { sent.push(row); continue; }
+      /* Already a member, on a check-in with the invitation held: that check-in's own invitation goes, once, below. */
+      if (heldHere.has(row.email)) { sent.push(row); continue; }
       /* A new paid seat is an admin's yes (Hafsah, 21 November 2026): somebody else's invitation that would add one waits for a seat, for an admin to send. */
       if (!byAnAdmin && (await this.billing.theNextSeat(organizationId)).needsAYes) { sent.push({ email: row.email, result: 'no seat' }); continue; }
       try {
         /* The role chosen on the page, and the name typed beside the address (U.4). */
-        await this.auth.teamInvite(orgName, row.email, organizationId, { role, name: names.get(row.email) ?? null });
+        const onCheckIns = !!(by.checkIns?.length && by.addTo);
+        await this.auth.teamInvite(orgName, row.email, organizationId, { role, name: names.get(row.email) ?? null, by: by.userId ?? null, welcomedByTheirCheckIns: onCheckIns });
         if (theTeam) await this.prisma.organizationMembership.updateMany({ where: { organizationId, user: { email: row.email } }, data: { team: theTeam } });
         /* Their phone number, typed on the same line, saved the one way a number is saved on People (Hafsah, 30 October 2026). A
            number that does not save leaves the invitation as it went, and says so on the row. */
@@ -493,10 +528,23 @@ export class UsersService {
           const who = await this.prisma.user.findFirst({ where: { email: row.email, deletedAt: null }, select: { id: true } });
           if (who) await this.update(who.id, organizationId, { phoneNumber: row.phone } as any, '').catch((e: any) => { row.phoneNotSaved = String(e?.response?.message ?? e?.message ?? 'That number did not save.'); });
         }
+        if (onCheckIns) {
+          for (const groundId of by.checkIns!) await by.addTo!(groundId, { email: row.email, name: names.get(row.email) ?? null, phone: row.phone && !row.phoneNotSaved ? row.phone : null }).catch(() => undefined);
+        } else if (row.phone && !row.phoneNotSaved && this.whatsapp && !(by.welcomedByTheirLists ?? []).some((e) => e.toLowerCase() === row.email.toLowerCase())) {
+          /* Kept on the row, so whatever says what was sent says it from the send (the 21 December demo run, F4.D1). */
+          row.welcomedOnWhatsApp = await theWelcomeHereGoesToTheirNumber(this.prisma, this.whatsapp as any, { organizationId, email: row.email, phone: row.phone, by: by.userId ?? null }).catch(() => false);
+        }
         sent.push(row);
       } catch {
         /* Almost always the seat gate closing mid-run. Named as what the admin has to act on. */
         sent.push({ email: row.email, result: 'no seat' });
+      }
+    }
+    if (held && heldHere.size) await held.send([...heldHere]).catch(() => 0);
+    /* Somebody already here, put on the check-ins chosen: each check-in's invitation is their welcome to it. */
+    if (by.checkIns?.length && by.addTo) {
+      for (const row of sent.filter((r) => r.result === 'already here')) {
+        for (const groundId of by.checkIns) await by.addTo(groundId, { email: row.email, name: names.get(row.email) ?? null, phone: row.phone ?? null }).catch(() => undefined);
       }
     }
     /* The people with no seat are kept, so the admin can see who they were and let them in when there is room (B-129). */
@@ -569,13 +617,12 @@ export class UsersService {
         take: limit,
         orderBy: { user: { createdAt: 'desc' } },
         /* phoneNumber so the members list can show who can be reached on WhatsApp and who cannot.
-           It is the org's own roster, read by an admin of it. awaitingOrgApproval so the list can
-           say "Waiting to be let in" beside them. */
+           It is the org's own roster, read by an admin of it. */
         select: {
           role: true,
           /* A guest added with no seat for them reads "No seat on your plan" (U.4 re-review). */
           heldForASeat: true,
-          user: { select: { id: true, email: true, firstName: true, lastName: true, isActive: true, isEmailVerified: true, createdAt: true, phoneNumber: true, awaitingOrgApproval: true } },
+          user: { select: { id: true, email: true, firstName: true, lastName: true, isActive: true, isEmailVerified: true, createdAt: true, phoneNumber: true } },
         },
       }),
       this.prisma.organizationMembership.count({ where: inThisOrganisation }),
@@ -584,11 +631,12 @@ export class UsersService {
     const overThePlan = typeof (this.billing as any)?.whoIsOverThePlan === 'function'
       ? await this.billing.whoIsOverThePlan(organizationId).catch(() => ({ over: 0, held: new Set<string>(), saying: null as string | null }))
       : { over: 0, held: new Set<string>(), saying: null as string | null };
-    /* Somebody a lead added, in their week for an admin's yes, reads "Waiting to be let in", not "No seat on your plan": nobody ran out of seats (26 November 2026). */
-    const askedFor = new Set(((await Promise.resolve((this.prisma as any).membershipRequest?.findMany?.({ where: { organizationId, status: { in: ['PENDING', 'DECLINED'] }, groundId: { not: null }, userId: { in: rows.filter((r) => r.heldForASeat).map((r) => r.user.id) } }, select: { userId: true } })).catch(() => [])) ?? []).map((r: any) => r.userId));
+    /* Somebody whose place is held with a request for an admin reads "Waiting to be let in" (or "Not let in" once declined), not "No seat on
+       your plan": nobody ran out of seats (26 November 2026). The same fact every reader of waiting reads (third review, item 6). */
+    const askedFor = await whoIsNotLetInYet(this.prisma, rows.map((r) => ({ id: r.user.id, userId: r.user.id })), organizationId);
     const users = rows.map((r) => askedFor.has(r.user.id)
-      ? { ...r.user, role: r.role as string, awaitingOrgApproval: true, heldForASeat: false }
-      : { ...r.user, role: r.role as string, heldForASeat: !!r.heldForASeat || overThePlan.held.has(r.user.id) });
+      ? { ...r.user, role: r.role as string, waitingToBeLetIn: true, heldForASeat: false }
+      : { ...r.user, role: r.role as string, waitingToBeLetIn: false, heldForASeat: !!r.heldForASeat || overThePlan.held.has(r.user.id) });
 
     /*
      * WHERE EACH PERSON ACTUALLY GOT TO, which is the only question an admin has at any scale
@@ -627,26 +675,37 @@ export class UsersService {
      * it - without writing anything: accepting stays the step that links the row, so clicking the
      * invitation still signs them straight in.
      */
+    /*
+     * THE SAME MEMBERSHIP RULE THE CHECK-IN READS (the 21 December demo run, F1.6). Somebody whose place in a check-in ended (`leftAt`: a
+     * hand-over, a removal) is not in it, so Abubakar read "Checking in" on two check-ins he had handed over. Whether they joined is the
+     * check-in's own rule (invited-not-joined-yet.ts), and whether an invitation went is the row's `invitedAt`, its one owner: Tunde and
+     * Ngozi read "Invited, not opened" while the lead still held their invitations, where their check-in said "Not invited yet".
+     */
     const idByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u.id]));
     const memberships = ids.length
       ? await this.prisma.groundParticipant.findMany({
         where: {
           ground: { organizationId },
+          leftAt: null,
           OR: [
             { userId: { in: ids } },
             { userId: null, email: { in: [...idByEmail.keys()] } },
           ],
         },
         select: {
-          userId: true, email: true, createdAt: true, partyType: true,
+          id: true, userId: true, email: true, createdAt: true, partyType: true, invitedAt: true, cameThroughTheLink: true, acceptedAt: true,
           ground: { select: { id: true, label: true, status: true, overWhatsApp: true } },
           checkIns: { where: { status: 'COMPLETED' }, select: { id: true }, take: 1 },
         },
       })
       : [];
+    const notJoined = await whoHasNotJoinedYet(this.prisma, memberships.map((m) => ({ id: m.id, userId: m.userId, partyType: m.partyType, cameThroughTheLink: m.cameThroughTheLink, acceptedAt: m.acceptedAt })))
+      .catch(() => new Set<string>());
     const onCount = new Map<string, number>();
     const answeredCount = new Map<string, number>();
+    /* Invited and not joined yet, and not joined because nothing has been sent yet. */
     const notOpenedCount = new Map<string, number>();
+    const notInvitedCount = new Map<string, number>();
     const theirCheckIns = new Map<string, { id: string; label: string | null; runsIt: boolean }[]>();
     /* The check-ins that ask on WhatsApp, for the WhatsApp line (can-they-check-in-on-whatsapp.ts). The line names them out of the
        same list the Check-ins column shows (namedFor, below), so the two never disagree. */
@@ -655,7 +714,8 @@ export class UsersService {
       const who = m.userId ?? idByEmail.get((m.email ?? '').toLowerCase());
       if (!who) continue;
       onCount.set(who, (onCount.get(who) ?? 0) + 1);
-      if (!m.userId) notOpenedCount.set(who, (notOpenedCount.get(who) ?? 0) + 1);
+      const joined = !notJoined.has(m.id) || m.checkIns.length > 0;
+      if (!joined) (m.invitedAt ? notOpenedCount : notInvitedCount).set(who, ((m.invitedAt ? notOpenedCount : notInvitedCount).get(who) ?? 0) + 1);
       if (m.checkIns.length) answeredCount.set(who, (answeredCount.get(who) ?? 0) + 1);
       const list = theirCheckIns.get(who) ?? [];
       if (!list.some((c) => c.id === m.ground.id)) list.push({ id: m.ground.id, label: m.ground.label, runsIt: m.partyType === 'INITIATOR' });
@@ -665,13 +725,11 @@ export class UsersService {
     /*
      * "WAITING TO BE LET IN" READS UNTRUE ONCE AN ADMIN HAS SAID NO.
      *
-     * decline() (who-is-waiting-at-the-door.service.ts) deliberately leaves `awaitingOrgApproval`
-     * set - the account keeps working for a company that did let them in, so the flag cannot simply
-     * be cleared. What changed is this organisation's own answer, so it is read here, from this
-     * organisation's own requests, not from the flag alone. Their latest request to THIS
-     * organisation decides it: declined reads "Not let in"; anything else still reads "waiting".
+     * Everybody held here with a request (askedFor, above) is marked waiting on the list. Their latest
+     * request to THIS organisation decides what the row says: declined reads "Not let in"; anything
+     * else still reads "waiting".
      */
-    const awaitingIds = users.filter((u) => u.awaitingOrgApproval).map((u) => u.id);
+    const awaitingIds = users.filter((u) => u.waitingToBeLetIn).map((u) => u.id);
     const notLetInIds = new Set<string>();
     /** Who declined them, and when - so "Not let in" can say who decided (U.4, request 84). */
     const notLetInDecidedBy = new Map<string, { userId: string; decidedAt: Date | null }>();
@@ -743,32 +801,8 @@ export class UsersService {
      * already names their email and who added them, so a row here says nothing new. Only page 1,
      * so an admin paging through a large roster is never shown the same held email twice.
      */
-    const held = page === 1
-      ? await this.prisma.groundParticipant.findMany({
-        /* Also somebody invited by address who has no account yet and has not left (run 8, Ruth: on the check-in's People and its setup, not on this page). They hold no seat-wait; they are invited. */
-        where: { OR: [{ awaitingSeat: true }, { userId: null, leftAt: null, partyType: { not: 'INITIATOR' as any } }], ground: { organizationId } },
-        orderBy: { createdAt: 'asc' },
-        /* The name the lead typed beside the address (journey test, 12 October): the row read "Somebody invited by email" when a name was given. */
-        select: { id: true, email: true, createdAt: true, nameGiven: true, awaitingSeat: true, ground: { select: { id: true, label: true } } },
-      })
-      : [];
-    const heldByEmail = new Map<string, { id: string; email: string; createdAt: Date; name?: string | null; seat?: boolean; checkIns: { id: string; label: string | null; runsIt: boolean }[] }>();
-    for (const h of held) {
-      const key = (h.email ?? '').toLowerCase();
-      if (!key || idByEmail.has(key)) continue; // already a real row (an account exists after all)
-      const row = heldByEmail.get(key) ?? { id: h.id, email: h.email!, createdAt: h.createdAt, name: h.nameGiven ?? null, seat: !!h.awaitingSeat, checkIns: [] };
-      if (h.awaitingSeat) row.seat = true;
-      if (!row.name?.trim() && h.nameGiven?.trim()) row.name = h.nameGiven;
-      if (!row.checkIns.some((c) => c.id === h.ground.id)) row.checkIns.push({ id: h.ground.id, label: h.ground.label, runsIt: false });
-      heldByEmail.set(key, row);
-    }
-    /* And the people a paste invited who had no seat, kept until there is room (B-129). Only page 1, like the others. */
-    const keptInvitations: AnInvitationWaiting[] = page === 1 ? await theInvitationsWaiting(this.prisma, organizationId) : [];
-    for (const w of keptInvitations) {
-      const key = w.email.toLowerCase();
-      if (idByEmail.has(key) || heldByEmail.has(key)) continue;
-      heldByEmail.set(key, { id: `invite-${key}`, email: w.email, createdAt: new Date(w.at), name: w.name, seat: true, checkIns: [] });
-    }
+    /* Who is listed with no membership here, the one reader Plan and billing's number also reads (who-people-lists.ts, D-069). Only page 1. */
+    const { held: heldByEmail, rosterOnly } = page === 1 ? await theRowsWithNoMembership(this.prisma, organizationId) : { held: new Map<string, AHeldRow>(), rosterOnly: [] as any[] };
     const heldRows = [...heldByEmail.values()].map((h) => ({
       id: `held:${h.id}`,
       email: h.email,
@@ -780,10 +814,11 @@ export class UsersService {
       isEmailVerified: false,
       createdAt: h.createdAt,
       phoneNumber: null,
-      state: 'invited' as const,
+      /* Invited only where an invitation went (invitedAt); one the lead still holds is not invited yet (F1.6). */
+      state: whereTheyGotTo({ isEmailVerified: false }, h.checkIns.length, h.invitedTo, h.checkIns.length - h.invitedTo, false),
       checkInsOn: h.checkIns.length,
       checkInsAnswered: 0,
-      checkInsNotOpened: h.checkIns.length,
+      checkInsNotOpened: h.invitedTo,
       arrivedThroughACheckIn: true,
       notLetIn: false,
       notLetInBy: null,
@@ -796,6 +831,45 @@ export class UsersService {
       reportsTo: null,
       checkIns: h.checkIns,
     }));
+
+    /*
+     * AND EVERYBODY ON THE ROSTER WHO NEVER SIGNS IN (20-day run day 01, D-009). Daniel Kariuki, on Kodi Labs' roster with his number, and
+     * Margaret Wairimu, whom Ask itself put on Tausi Pottery's roster, were missing from People: this list read sign-ins only, while the
+     * Desk's directory and everything that sends (people/who-this-is.ts) read the roster too. The roster-only people are read by the one
+     * reader the Desk's directory and its count use (common/the-directory.ts, theRosterOnlyPeople), so People, the Desk and Ask list the
+     * same people. Their number is shown and can be changed here, like anybody's (PATCH /users/person:<id>). Only page 1, like the rows above.
+     */
+    const rosterRows = rosterOnly.map((p) => ({
+      id: `person:${p.id}`,
+      email: p.email ?? '',
+      displayName: String(p.displayName || [p.givenName, p.familyName].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim() || A_COLLEAGUE_WITH_NO_NAME,
+      firstName: p.givenName ?? null,
+      lastName: p.familyName ?? null,
+      role: null as string | null,
+      isActive: true,
+      isEmailVerified: false,
+      createdAt: new Date(0),
+      phoneNumber: p.phone ?? null,
+      /* On the roster, reached by email or WhatsApp, never asked to sign in. */
+      onTheRosterOnly: true,
+      doesNotSignIn: true,
+      checkInsOn: 0,
+      checkInsAnswered: 0,
+      checkInsNotOpened: 0,
+      arrivedThroughACheckIn: false,
+      notLetIn: false,
+      notLetInBy: null,
+      notLetInAt: null,
+      heldForASeat: false,
+      /* Nothing has been written for them as a sign-in, so there is no person's page to open; their number is still theirs to change here. */
+      noAccountYet: true,
+      level: p.title?.trim() || null,
+      team: null,
+      reportsTo: null,
+      checkIns: [] as { id: string; label: string | null; runsIt: boolean }[],
+    }));
+    const rosterOnWhatsApp = new Map<string, WhereOnWhatsApp>();
+    await Promise.all(rosterRows.map(async (r) => rosterOnWhatsApp.set(r.id, await whereTheyAreOnWhatsApp(this.prisma, r.phoneNumber).catch(() => (r.phoneNumber ? 'not-connected' : 'no-number') as WhereOnWhatsApp))));
 
     /*
      * ONLY THE CHECK-INS THE READER MAY OPEN ARE NAMED (request 179). This named every check-in a person is on, including a performance plan or a
@@ -841,14 +915,27 @@ export class UsersService {
     const onWhatsApp = new Map<string, WhereOnWhatsApp>();
     await Promise.all(users.map(async (u) => onWhatsApp.set(u.id, await whereTheyAreOnWhatsApp(this.prisma, u.phoneNumber).catch(() => (u.phoneNumber ? 'not-connected' : 'no-number') as WhereOnWhatsApp))));
 
-    const theOrg = await Promise.resolve().then(() => this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true, whatsappAddOnOn: true, whatsappFreeUntil: true } })).catch(() => null);
-    const theRecordFor = (u: any) => ({
-      organisationName: theOrg?.name ?? 'your organisation',
-      whatsappIsOn: whatsAppIsOnFor(theOrg as any),
-      phone: u.phoneNumber ?? null,
-      where: onWhatsApp.get(u.id) ?? 'no-number',
-      checkInsOnWhatsApp: namedFor(theirCheckIns.get(u.id) ?? []).checkIns.filter((c) => asksOnWhatsApp.has(c.id) && c.label).map((c) => c.label!),
-    });
+    /*
+     * WHO WAS ADDED AS SOMEBODY WHO DOES NOT SIGN IN (20-day run day 01, D-025). A senior person an admin adds by email and WhatsApp has a record
+     * so that what she sends is hers, but she never signs in; People read "Signed in, not on a check-in" for Grace and Faith. Her setup row is
+     * the record of what kind of person she is, so it decides what People says, the same "Does not sign in" as anybody on the roster only.
+     */
+    const doesNotSignIn = new Set<string>(ids.length
+      ? (((await Promise.resolve().then(() => (this.prisma as any).principalSetup?.findMany?.({ where: { organizationId, principalUserId: { in: ids } }, select: { principalUserId: true } })).catch(() => [])) ?? []) as any[]).map((r) => r.principalUserId)
+      : []);
+    const theOrg = await Promise.resolve().then(() => this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } })).catch(() => null);
+    /* A check-in they only run asks them nothing: the line names the ones they take part in, from the same list as "Runs 2 check-ins" (recording 17, F1.6). */
+    const theRecordFor = (u: any) => {
+      const theirs = namedFor(theirCheckIns.get(u.id) ?? []).checkIns;
+      return {
+        organisationName: theOrg?.name ?? 'your organisation',
+        phone: u.phoneNumber ?? null,
+        where: onWhatsApp.get(u.id) ?? 'no-number',
+        checkInsOnWhatsApp: theirs.filter((c) => !c.runsIt && asksOnWhatsApp.has(c.id) && c.label).map((c) => c.label!),
+        onlyRuns: theirs.length > 0 && theirs.every((c) => c.runsIt),
+        onNone: theirs.length === 0,
+      };
+    };
     return {
       data: [...users.map((u) => ({
         ...u,
@@ -863,9 +950,9 @@ export class UsersService {
          * Named for what is true, not for what is missing. "Never checked in" on somebody who
          * joined yesterday is a fact about the calendar; the page decides how to say it.
          */
-        state: !u.isEmailVerified ? 'invited'
-          : hasFinished.has(u.id) ? 'checked in'
-            : 'signed in',
+        state: whereTheyGotTo(u, onCount.get(u.id) ?? 0, notOpenedCount.get(u.id) ?? 0, notInvitedCount.get(u.id) ?? 0, hasFinished.has(u.id)),
+        /** Added to be reached by email and WhatsApp, never to sign in (D-025). */
+        doesNotSignIn: doesNotSignIn.has(u.id),
         /** How many check-ins they are on, and how many of those they have answered on. */
         checkInsOn: onCount.get(u.id) ?? 0,
         checkInsAnswered: answeredCount.get(u.id) ?? 0,
@@ -883,8 +970,11 @@ export class UsersService {
         ...namedFor(theirCheckIns.get(u.id) ?? []),
         /** The other organisations they belong to, by name. Removing them here leaves those untouched. */
         alsoIn: alsoIn.get(u.id) ?? [],
-      })), ...heldRows.map(({ checkIns, ...h }) => ({ ...h, ...namedFor(checkIns) }))],
-      meta: { page, limit, total: total + heldRows.length, totalPages: Math.ceil((total + heldRows.length) / limit) },
+      })), ...heldRows.map(({ checkIns, ...h }) => ({ ...h, ...namedFor(checkIns) })), ...rosterRows.map((r) => {
+        const record = { organisationName: theOrg?.name ?? 'your organisation', phone: r.phoneNumber, where: rosterOnWhatsApp.get(r.id) ?? 'no-number', checkInsOnWhatsApp: [] as string[] };
+        return { ...r, phoneLine: theirPhoneLine(record), whatsapp: record.where, whatsappSays: WHERE_ON_WHATSAPP_SAYS[record.where] };
+      })],
+      meta: { page, limit, total: total + heldRows.length + rosterRows.length, totalPages: Math.ceil((total + heldRows.length + rosterRows.length) / limit) },
       /* One sentence, the same one Plan and billing says; null when nobody is over the plan. */
       overThePlanSays: overThePlan.saying,
     };
@@ -961,7 +1051,7 @@ export class UsersService {
     return (await this.whereTheySit(organizationId, [userId])).get(userId) ?? { level: null, team: null, reportsTo: null };
   }
 
-  async create(organizationId: string, dto: CreateUserDto) {
+  async create(organizationId: string, dto: CreateUserDto, byUserId: string | null = null) {
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
     const organization = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
     if (!organization) throw new NotFoundException('We could not find that organisation, so sign in again and try once more.');
@@ -972,7 +1062,7 @@ export class UsersService {
         where: { userId_organizationId: { userId: existing.id, organizationId } }, select: { id: true },
       }));
       if (here || existing.deletedAt) throw new ConflictException('Someone with that email address is already here, so use a different address.');
-      await this.auth.teamInvite(organization.name, existing.email, organizationId, { role: (dto.role as any) ?? 'MEMBER' } as any);
+      await this.auth.teamInvite(organization.name, existing.email, organizationId, { role: (dto.role as any) ?? 'MEMBER', by: byUserId } as any);
       return { id: existing.id, email: existing.email, message: 'Invite sent' };
     }
 
@@ -998,11 +1088,13 @@ export class UsersService {
       return { user, token };
     });
 
-    await this.emailService.sendUserInvite(user.email, user.firstName, token, organization.name);
+    await this.emailService.sendUserInvite(user.email, user.firstName, token, organization.name, await whoAnInvitationIsFrom(this.prisma, organizationId, byUserId, user.id));
     return { id: user.id, email: user.email, message: 'Invite sent' };
   }
 
   async update(id: string, organizationId: string, dto: UpdateUserDto, _actingUserId: string) {
+    /* Somebody on the roster who never signs in: People lists them as person:<id>, and their number is changed here the same way (D-009). */
+    if (id.startsWith('person:')) return this.aRosterPersonsNumber(id.slice('person:'.length), organizationId, dto);
     /*
      * SOMEBODY WHO BELONGS HERE, WHICHEVER ORGANISATION THEY LAST LOOKED AT (Drop Access, 21 October). This read `User.organizationId`,
      * the organisation a person last switched to, so an admin saving the number of somebody listed on People, who was looking at another
@@ -1099,7 +1191,22 @@ export class UsersService {
     return done;
   }
 
-  async resendInvite(id: string, organizationId: string) {
+  /**
+   * THE NUMBER OF SOMEBODY ON THE ROSTER WHO NEVER SIGNS IN, CHANGED FROM PEOPLE (20-day run day 01, D-009). Their roster entry is the one
+   * place their number lives, so it is written there, tidied the one way every number is, and any sign-in with their address follows
+   * (aRosterNumberChanged). Only their number changes here: they have no sign-in for a role, a name or an address to belong to.
+   */
+  private async aRosterPersonsNumber(personId: string, organizationId: string, dto: UpdateUserDto) {
+    const person: any = await this.prisma.person.findFirst({ where: { id: personId, organizationId, active: true }, select: { id: true, displayName: true, phone: true } });
+    if (!person) throw new NotFoundException(NOT_IN_THIS_ORGANISATION);
+    if (dto.phoneNumber === undefined) throw new BadRequestException('Only the phone number can be changed for somebody who does not sign in.');
+    const phone = dto.phoneNumber?.trim() ? await tidyANumberFor(this.prisma as any, organizationId, dto.phoneNumber) : null;
+    await this.prisma.person.update({ where: { id: person.id }, data: { phone } });
+    await aRosterNumberChanged(this.prisma, person.id, phone);
+    return { id: `person:${person.id}`, phoneNumber: phone };
+  }
+
+  async resendInvite(id: string, organizationId: string, byUserId: string | null = null) {
     const user = await this.prisma.user.findFirst({ where: { id, organizationId }, include: { organization: { select: { name: true } } } });
     if (!user) throw new NotFoundException('I could not find that sign-in, so sign in again and try once more.');
     if (user.isEmailVerified && user.passwordHash) throw new BadRequestException('That person has already joined, so there is nothing to activate.');
@@ -1114,19 +1221,15 @@ export class UsersService {
       data: { userId: user.id, token: hashed(token), type: TokenType.PASSWORD_SETUP, expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000) },
     });
 
-    await this.emailService.sendUserInvite(user.email, user.firstName, token, user.organization.name);
+    await this.emailService.sendUserInvite(user.email, user.firstName, token, user.organization.name, await whoAnInvitationIsFrom(this.prisma, organizationId, byUserId, user.id));
     return { message: 'Invite resent' };
   }
 
   async leaveOrg(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('I could not find that sign-in, so sign in again and try once more.');
-
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { isActive: false },
-    });
-    return { left: true as const };
+    /* The one action, shared with leaving by asking (leaving-groundwork.ts). */
+    return leaveGroundwork(this.prisma as any, userId);
   }
 
   /**
@@ -1191,57 +1294,23 @@ export class UsersService {
       }
     }
 
-    /*
-     * REMOVED MEANS OFF THE TEAM, WHEREVER THE TEAM IS READ (fix plan 17 November, group C). Nineteen places already ask whether a person
-     * has left a check-in (`GroundParticipant.leftAt`: the mail that opens a round, the lead's morning, the board's missed rounds, the
-     * count of who is on the team), and nothing ever wrote it. Mary was removed on day 28 and for sixty more days was mailed "Your next
-     * check-in is open", counted as missing, and named in the lead's lines. Stamped here, once, in this organisation's check-ins only,
-     * so each of those readers is right without being changed; the rows and what she said stay (delete the way in, not the record).
-     */
-    await this.prisma.groundParticipant.updateMany({
-      where: { userId: id, leftAt: null, ground: { organizationId } },
-      data: { leftAt: new Date() },
-    });
-
-    const elsewhere = await this.prisma.organizationMembership.findMany({
-      where: { userId: id, organizationId: { not: organizationId } },
-      orderBy: { createdAt: 'asc' },
-      select: { organizationId: true, role: true, heldForASeat: true },
-    });
-
-    if (elsewhere.length === 0) {
-      // Their only organisation. Soft-delete: stamp deletedAt, anonymise email, deactivate.
-      await this.prisma.user.update({
-        where: { id },
-        data: {
-          isActive: false,
-          deletedAt: new Date(),
-          email: `deleted-${id}@groundwork.deleted`,
-        },
-      });
-      return { message: 'User deactivated' };
-    }
-
-    /* Their next organisation: one they have been told about before one held for a seat. */
-    const next = elsewhere.find((m) => !m.heldForASeat) ?? elsewhere[0];
-    await this.prisma.$transaction(async (tx) => {
-      await tx.organizationMembership.deleteMany({ where: { userId: id, organizationId } });
-      if (user.organizationId === organizationId) {
-        await tx.user.update({ where: { id }, data: { organizationId: next.organizationId, role: next.role } });
-      }
-    });
-    return { message: 'Removed from this organisation', keptElsewhere: true };
+    return theirWayInEnds(this.prisma, user, organizationId);
   }
 
   /**
    * GW-03 - GDPR Article 15 data export. Returns all personal data held for
    * the requesting user: profile, record entries, check-in summaries, and
    * grounds they are a party to. Never includes other parties' data.
+   *
+   * EVERYTHING GROUNDWORK HOLDS ABOUT THEM (20-day run, D-17-06). Collins's file had no phone number, no job title, none of what he sent on
+   * WhatsApp and none of his questions to Ask, because it read a short list of tables. It now carries his profile as held, every word he
+   * wrote in his check-ins whatever the channel (WhatsApp and email answers are turns of his check-ins), the people records that carry his
+   * number, and his own questions to Ask, which are private to him and so are his to take.
    */
   async exportData(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, firstName: true, lastName: true },
+      select: { id: true, email: true, firstName: true, lastName: true, phoneNumber: true, jobTitle: true },
     });
     if (!user) throw new NotFoundException('I could not find that sign-in, so sign in again and try once more.');
 
@@ -1279,6 +1348,27 @@ export class UsersService {
       select: { id: true, label: true, scenario: true, status: true },
     });
 
+    /* What they said in their check-ins, on any channel, with the channel it came by. Only their own turns, never ours or anybody else's. */
+    const yourWords = participantIds.length
+      ? ((await Promise.resolve(this.prisma.conversationTurn?.findMany?.({
+          where: { role: 'PERSON' as any, checkIn: { participantId: { in: participantIds } } },
+          select: { content: true, door: true, createdAt: true, checkIn: { select: { sessionNumber: true, ground: { select: { label: true } } } } },
+          orderBy: { createdAt: 'asc' },
+        })).catch(() => [])) ?? []) as any[]
+      : [];
+    /* How each organisation's people list holds them (their number, title and department), and their own questions to Ask. */
+    const people = ((await Promise.resolve(this.prisma.person?.findMany?.({
+      where: { linkedUserId: userId },
+      select: { organizationId: true, externalId: true, displayName: true, email: true, phone: true, title: true, department: true, timezone: true, language: true },
+    })).catch(() => [])) ?? []) as any[];
+    const yourQuestionsToAsk = people.length
+      ? ((await Promise.resolve(this.prisma.assistantTurn?.findMany?.({
+          where: { role: 'person', OR: people.map((p) => ({ organizationId: p.organizationId, personExternalId: p.externalId })) },
+          select: { content: true, createdAt: true },
+          orderBy: { createdAt: 'asc' },
+        })).catch(() => [])) ?? []) as any[]
+      : [];
+
     /**
      * WHAT YOU WROTE BACK TO A SUGGESTION ABOUT YOU (C3, U.13): your side and your appeal, in your
      * own words. Only what you wrote: never the suggestion's verdict, and nothing the lead wrote.
@@ -1296,7 +1386,12 @@ export class UsersService {
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
+      phoneNumber: (user as any).phoneNumber ?? null,
+      jobTitle: (user as any).jobTitle ?? null,
+      howEachPeopleListHoldsYou: people.map(({ organizationId: _o, externalId: _e, ...held }) => held),
       recordEntries,
+      yourWords: yourWords.map((t) => ({ checkIn: t.checkIn?.ground?.label ?? null, sessionNumber: t.checkIn?.sessionNumber ?? null, cameBy: t.door ?? null, said: t.content, at: t.createdAt })),
+      yourQuestionsToAsk: yourQuestionsToAsk.map((t) => ({ asked: t.content, at: t.createdAt })),
       checkIns: checkIns.map((c) => ({
         id: c.id,
         status: c.status,
@@ -1384,6 +1479,8 @@ export class UsersService {
       where: { id: organizationId },
       data: {
         name: trimmed,
+        /* A person gave this name, so nobody is asked for the real one again (D-008). */
+        nameMadeUp: false,
         /* An empty billing email leaves the one it has: it is optional, and "You can add it later". */
         ...(billingEmail ? { email: billingEmail } : {}),
         ...(more.teamSize ? { teamSizeSaid: more.teamSize.said, teamSizeLine: more.teamSize.line } : {}),
@@ -1391,12 +1488,11 @@ export class UsersService {
       },
       select: { id: true, name: true },
     });
-    /* Billing hears the answer, for the free trial (U.19). Best-effort: a rename never fails on it. */
-    if (more.teamSize) {
-      try {
-        this.events.emit(GroundworkEvents.ORG_SIZE_SAID, { organizationId: org.id, said: more.teamSize.said, line: more.teamSize.line } satisfies OrgSizeSaidEvent);
-      } catch { /* the trial is granted by a listener that logs its own failures */ }
-    }
+    /* The free month starts for every team, whatever its size and whether or not the screen said one (Hafsah, 24 December 2026). Billing gives it
+       once only, and never over a paid plan or a free run. Best-effort: a rename never fails on it. */
+    try {
+      this.events.emit(GroundworkEvents.ORG_SIZE_SAID, { organizationId: org.id, ...(more.teamSize ?? {}) } satisfies OrgSizeSaidEvent);
+    } catch { /* the trial is granted by a listener that logs its own failures */ }
     return org;
   }
 

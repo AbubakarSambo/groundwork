@@ -1,5 +1,6 @@
-import type { Effort } from '../conversation/a-blocker-is-not-a-blocker-until-you-have-tried';
+import { whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
 import { subjectFor } from './where-each-person-is-against-their-number';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * THE SAME THING, STILL OPEN, FOR THREE CHECK-INS (week 12, screens requests 3c and 11).
@@ -55,7 +56,10 @@ export interface AThingInTheWay {
   firstSaidIn: number | null;
   /** The session of their check-in in which they last said it. */
   lastSaidIn: number | null;
-  tried: Effort;
+  /** What they said they tried, as the record keeps it, said only through whatTheyTriedInFull (N4: D-02-R11-02). */
+  triedSaid?: string | null;
+  triedSaidAt?: Date | string | null;
+  createdAt?: Date | string | null;
   /** What they wait on is with the reader. */
   onTheReader?: boolean;
 }
@@ -133,7 +137,7 @@ function aPromise(p: ThePerson, c: APromiseKept): ToLookAt | null {
 }
 
 function aThingInTheWay(p: ThePerson, d: AThingInTheWay): ToLookAt | null {
-  if (String(d.status).toUpperCase() === 'CLEARED' || d.tried === 'went-around') return null;
+  if (!aWaitIsStillWaitedFor(d)) return null;
   if (d.firstSaidIn == null || d.lastSaidIn == null || d.lastSaidIn <= d.firstSaidIn) return null;
   /* Still said: their latest check-in is where they last said it. Nobody mentioning it since is not
      "still in the way" (see a-blocker-nobody-raised-again). */
@@ -144,13 +148,14 @@ function aThingInTheWay(p: ThePerson, d: AThingInTheWay): ToLookAt | null {
   const start = subjectFor(p, true);
   const what = inside(d.what);
   const first = `${them(p, true)} first said in check-in ${d.firstSaidIn} that ${what} was in the way, and said so again in check-in ${d.lastSaidIn}.`;
+  /* What they tried is their words with the day (whatTheyTriedInFull), never a tier read from them: one phone call read "It has been
+     taken above the person it was with" (N4: D-02-R11-02). */
+  const tried = whatTheyTriedInFull(d, them(p, true));
   const next = d.onTheReader
     ? `It is waiting on you. Giving ${them(p, false)} an answer, or saying when you will, would move it.`
-    : d.tried === 'escalated'
-      ? `It has been taken above the person it was with. Asking ${them(p, false)} what came back would show whether it is moving.`
-      : d.tried === 'nothing'
-        ? 'Nobody has said yet what was tried to clear it. Finding out who could clear it, and asking them, would move it.'
-        : 'So far it has only been asked about. Chasing it, or asking someone else, would move it.';
+    : tried
+      ? `${tried} Asking ${them(p, false)} what has happened since would show whether it is moving.`
+      : 'Nobody has said yet what was tried to clear it. Finding out who could clear it, and asking them, would move it.';
   return {
     says: `${start} has had the same thing in the way for ${n} check-ins.`,
     detail: `${first} ${next}`,

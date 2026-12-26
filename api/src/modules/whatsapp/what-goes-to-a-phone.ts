@@ -1,10 +1,14 @@
 import { Cadence } from '@prisma/client';
+import { theNameAfterAsk } from '../assistant/ask-name';
 import { whenTheRoundCloses } from '../grounds/the-check-ins-own-schedule';
 import { TEMPLATES, fill } from './a-message-outside-the-window';
 import { theReminderBody } from '../grounds/what-is-sent-in-simpler-words';
 import { whatToDoToday, type ChasingPolicy } from '../conversation/chasing-belongs-to-the-lead';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { anHourInTheirZone } from './the-persons-own-time-zone';
+import { theInvitationSaid, THE_WHATSAPP_REPLY_LINE, theWelcomeHere, theDutySaid, type WhatTheyHold } from '../email/the-direct-words';
+import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
+import { WELCOME_KIND } from './a-message-outside-the-window';
 
 /**
  * THE MESSAGES GROUNDWORK STARTS ON WHATSAPP, IN THE WORDS A PERSON READS (survey item 7,
@@ -14,7 +18,11 @@ import { anHourInTheirZone } from './the-persons-own-time-zone';
  * same sentence whether it goes as free text inside the 24 hours or as the approved template outside
  * them. The bodies are Hafsah's (a-message-outside-the-window.ts, docs/whatsapp-templates.md).
  */
-export interface ANotice { kind: string; text: string; params: string[] }
+export interface ANotice {
+  kind: string; text: string; params: string[];
+  /** Words of its own that the template outside the 24 hours carries, by template name (the opening's own question, in the first contact). */
+  paramsFor?: Record<string, string[]>;
+}
 
 export interface WhoAndWhat {
   /** The person's first name; "there" when nobody knows it, so the greeting still reads. */
@@ -29,6 +37,40 @@ const notice = (kind: string, params: string[], simplerWords?: boolean | null): 
 
 /** checkin_open: a session has opened, the first or a later one. */
 export const theCheckInIsOpen = (w: WhoAndWhat, simplerWords?: boolean | null) => notice('checkin-open', [first(w), w.label], simplerWords);
+/**
+ * THE WELCOME, THE INVITATION'S WHATSAPP HALF (the 19 December demo run, issue 5). Somebody added to a check-in got either "your check-in for Federal
+ * liaison is open" or nothing at all when its first round was still to come, and nobody was told what they would be asked, when, or that a
+ * photo or a voice note works. Now the one message they get on WhatsApp when they are invited says who invited them to which check-in, what
+ * it is for, when it asks, and how to answer, in the invitation's own sentences (email/the-direct-words.ts), so the email and WhatsApp agree.
+ * With the check-in open now it is that round's opening (kind checkin-open, so it is never sent twice); with it still to come it is its own
+ * kind, and the round's opening still goes on its day. Outside the 24 hours it goes as Groundwork's first contact, carrying these words.
+ */
+export function theWelcome(w: WhoAndWhat & { from: string; organisation: string; forWhat?: string | null; schedule?: string | null; openNow: boolean }): ANotice {
+  const text = [
+    `Hi ${first(w)}. ${theInvitationSaid(w.from, w.label)} at ${w.organisation}.`,
+    String(w.forWhat ?? '').trim(),
+    String(w.schedule ?? '').trim() || `It takes ${ABOUT_HOW_LONG}.`,
+    THE_WHATSAPP_REPLY_LINE,
+    w.openNow ? 'Your first check-in is open now, so reply here whenever you are ready.' : 'I will write to you here when your first check-in opens.',
+  ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  return w.openNow ? { kind: 'checkin-open', text, params: [first(w), w.label] } : { kind: WELCOME_KIND, text, params: [theNameAfterAsk(w.organisation), text] };
+}
+
+/**
+ * THE WELCOME TO SOMEBODY INVITED TO THE ORGANISATION WITH NO CHECK-IN (the 19 December demo run, F4.D2): Comfort was added with her number and
+ * got nothing on WhatsApp, so her "YES" had nothing to answer. The same words as her email (theWelcomeHere), with how to answer here.
+ */
+/* What they will be asked about is read from the record when it goes (whatTheyHoldHere): the check-ins they run and the lists they keep (F4.D3). */
+/*
+ * `list`: a list they were just asked to keep, and what its keeper is asked first (tellTheKeeper). Said in place of the invitation, and with it when
+ * no welcome went to them before (`invitedNow`), so somebody invited to keep a list is welcomed once, with both (the 21 December demo run, F4.D3).
+ */
+export function theWelcomeToTheOrganisation(w: { firstName?: string | null; from: string | null; organisation: string; holds?: WhatTheyHold | null; list?: { duty: string; asked: string } | null; invitedNow?: boolean }): ANotice {
+  const opening = w.list ? `${theDutySaid(w.from, w.list.duty, w.organisation, { invitedToo: !!w.invitedNow })}. ${w.list.asked}` : theWelcomeHere(w.from, w.organisation, w.holds);
+  const text = `Hi ${String(w.firstName ?? '').trim() || 'there'}. ${opening} ${THE_WHATSAPP_REPLY_LINE}`;
+  return { kind: WELCOME_KIND, text, params: [theNameAfterAsk(w.organisation), text] };
+}
+
 /** checkin_open again, to somebody the opening notice never reached: the same words, as its own kind so it is the day's routine message and not a second opening. */
 export const theCheckInIsStillOpen = (w: WhoAndWhat, simplerWords?: boolean | null) => notice('checkin-catch-up', [first(w), w.label], simplerWords);
 /** checkin_due_tomorrow, with the day it is due ("Thursday 8 October"). */
@@ -82,6 +124,7 @@ export function whenItIsDue(
     const closes = whenTheRoundCloses({
       cadence: ground.cadence as Cadence,
       anchorDay: ground.cadenceAnchorDay ?? null,
+      opensAt: (ground as any).opensAt ?? null,
       days: (ground as any).cadenceDays ?? null,
       workingDays: ground.workingDays ?? [],
       startedAt: new Date(ground.startsAt ?? ground.createdAt ?? openedAt),

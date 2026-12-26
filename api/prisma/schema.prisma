@@ -273,6 +273,9 @@ enum RecordEntryType {
   /// here. A hidden read on somebody's understanding would be a management dossier, which this
   /// product does not keep.
   OPERATING_DIFFERENCE
+  /// AN OFFER OR A TERM A PERSON SETS OUT AS THEIRS TO GIVE OR ASK (D-307A): a quote, how they are paid, a start date or a fee they
+  /// propose. The model decides the kind when it reads the conversation. It is their word on their own terms, never a memory of an event.
+  TERM
 }
 
 // Three-period rule: CANDIDATE until observed in 3 consecutive periods.
@@ -529,6 +532,7 @@ model Organization {
   customerStandings  CustomerStanding[]
   /// Equipment: who has which laptop, phone or demo freezer, and how it is (E10, U.17).
   equipmentItems     EquipmentItem[]
+  stockItems         StockItem[]
   /// One record of who did what on a suite's request, and each change of a suite's rules (decision 85, build step 5).
   suiteEvents        SuiteEvent[]
   suiteQuestions     SuiteQuestion[]
@@ -540,6 +544,10 @@ model Organization {
   productMetrics     ProductMetric[]
   id                 String                @id @default(uuid())
   name               String
+  /// Whether Groundwork made the name up rather than a person giving it: "Wanjiru's workspace", or the name suggested from an
+  /// email address and left as it was (D-008, 14 December 2026). The one fact every place reads when it asks an admin for the real
+  /// name, written true only where an organisation is made with such a name, and false by every place a person names it.
+  nameMadeUp         Boolean               @default(false) @map("name_made_up")
   slug               String                @unique
   email              String
 
@@ -689,6 +697,10 @@ model Organization {
   /// while the trial is on. Nothing grants a trial from it yet (U.19); it is kept so billing can.
   teamSizeSaid String? @map("team_size_said")
   teamSizeLine Int?    @map("team_size_line")
+  /// THE NUMBER OF PEOPLE THE BACK OFFICE GAVE IT (the 19 December demo run, issue 13). Set on the back office's form for a new
+  /// organisation; where set, it is how many people it holds (billing.service.ts, theSeatCap), whatever plan covers it. Null for one made
+  /// any other way, which keeps its plan's seats.
+  seatsGiven   Int?    @map("seats_given")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1143,6 +1155,9 @@ model Ground {
   /// "Reports share themselves at their set time unless the lead holds them"). Null means the product's default, 18:30, for a check-in that
   /// repeats; a one-time check-in shares when everyone has checked in, as before. See reports/a-report-shares-itself.ts.
   reportSharesAt   String? @map("report_shares_at") @db.VarChar(5)
+  /// THE TIME OF DAY THE CHECK-IN ASKS ITS QUESTION, "HH:MM" in the organisation's own day (the 19 December demo recording, issue 3). Null means
+  /// the product's default, 8 in the morning. The one owner of when a session opens: grounds/the-check-ins-own-schedule.ts reads it.
+  opensAt          String? @map("opens_at") @db.VarChar(5)
 
   /// WHICH DAYS THE CHECK-IN WORKS. 0 = Sunday .. 6 = Saturday, as `Date.getDay`. ONE CALENDAR FOR EACH CHECK-IN (Hafsah, 29 October
   /// 2026): set at setup to the lead's days, Monday to Friday unless she says otherwise, for every rhythm, and never empty. Sessions,
@@ -1339,6 +1354,7 @@ model Ground {
   participants      GroundParticipant[]
   checkIns          CheckIn[]
   reportRounds      ReportRound[]
+  reportShares ReportShare[]
   reportNotices     ReportNotice[]
   report            Report?
   weeklyReports     WeeklyReport[]
@@ -1996,6 +2012,10 @@ model RecordEntry {
   participantId String          @map("participant_id")
   checkInId     String?         @map("check_in_id")
   type          RecordEntryType
+  /// GROUNDWORK'S SHORT SUMMARY OF THE LINE, written by the same read that stores it (D-238): what a reader who may not read the
+  /// person's words reads instead ("Musa Kiprono has reported progress. It is about the clearance of the two vessels."). Null on lines
+  /// stored before it was written.
+  summary       String?         @db.Text
 
   /// HOW CHECKABLE THIS LINE IS. A COLUMN, BECAUSE IT WAS LIVING IN THE TEXT.
   ///
@@ -2041,6 +2061,10 @@ model RecordEntry {
   /// HOW WHAT WAS SAID STANDS (theStandingOf, the assessment's one reading): "proved", "said" or "cannot be true". Null on lines written
   /// before it, read as "said". A line that cannot be true as said is read by the lead only, worded as what was said.
   standing                 String?   @db.VarChar(16)
+  /// REPLACED BY A LATER WORD OF THEIR OWN (fix plan 14, T5). Set by the record's one writer when a later check-in of the same person corrects
+  /// this line or brings it up to date, as the read of that check-in says. The line stays on the record; every reader of lines takes
+  /// conversation/who-may-read-a-line.ts, which leaves it out, so it is never read as now. Null until then.
+  replacedAt               DateTime? @map("replaced_at")
 
   participant GroundParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
   checkIn     CheckIn?          @relation(fields: [checkInId], references: [id], onDelete: SetNull)
@@ -2399,6 +2423,9 @@ model GroundDependency {
   /// refused. Their sentence, kept as they said it; the tiering is read off it at the point of use
   /// so the words stay the record and the judgement stays out of the column.
   triedSaid       String?          @map("tried_said") @db.Text
+  /// WHEN THOSE WORDS WERE SAID (fix round 28, BE: D-02-R28-06): the moment of the message they came from, written with them, so what was
+  /// tried is said with its own day and never the day the wait was first raised. Null on a row from before; readers then use createdAt.
+  triedSaidAt     DateTime?        @map("tried_said_at")
   /// TAKEN ABOVE THE PERSON IT WAS WITH, OR ROUND THEM, by their own account (F2, 2 November 2026): the assessment's reading of
   /// their words (`takenFurther` on the wait), never a word list and never the product's own stamp. Null where it was never read.
   takenFurther    Boolean?         @map("taken_further")
@@ -2420,6 +2447,12 @@ model GroundDependency {
   /// The calendar day those words meant, read in code from `dueSaid` and the day it was said. Null
   /// when the words do not name a day ("soon", "after the audit"): a date is never guessed.
   dueOn             DateTime?      @map("due_on") @db.Date
+  /// THE DAY THE WAIT STARTED, as the person said it (the assessment's sinceDay), never the day they said it (D-315A): Pieter said on 13
+  /// January that the evaluation went to Harriet on 4 January. "Waiting since" reads this where it is known; "raised on" reads createdAt.
+  waitingSince      DateTime?      @map("waiting_since") @db.Date
+  /// THE ITEM THE WAIT IS ABOUT (the 21 December demo run, F2.3): the item the same read put the line the wait was raised in on, linked
+  /// once both are written (conversation/a-wait-is-about-its-item.ts). Where it is set, what needs the lead reads the item's stage.
+  workItemId        String?        @map("work_item_id")
   clearedAt       DateTime?        @map("cleared_at")
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
@@ -2427,6 +2460,7 @@ model GroundDependency {
   ground          Ground             @relation(fields: [groundId], references: [id], onDelete: Cascade)
   fromParticipant GroundParticipant  @relation("DependencyFrom", fields: [fromParticipantId], references: [id], onDelete: Cascade)
   onParticipant   GroundParticipant? @relation("DependencyOn", fields: [onParticipantId], references: [id], onDelete: SetNull)
+  workItem        WorkItem?          @relation(fields: [workItemId], references: [id], onDelete: SetNull)
 
   @@index([groundId])
   /// The escalation sweep asks for open handoffs not yet escalated, oldest first. Declared here as
@@ -2435,6 +2469,7 @@ model GroundDependency {
   @@index([status, escalatedAt, createdAt])
   /// "Asked of this check-in by other teams" reads by the check-in being waited on.
   @@index([waitingOnGroundId])
+  @@index([workItemId])
   @@map("ground_dependencies")
 }
 
@@ -2564,6 +2599,10 @@ model Report {
   id              String    @id @default(uuid())
   groundId        String    @unique @map("ground_id")
   sharedPicture   String    @map("shared_picture") @db.Text
+  /// THE SHARED PICTURE AS PARTS (one-source plan, step 4, part 6): the writer's own words and pointers to the check-in's account, filled for
+  /// each reader when it is served (account/the-facts-said.ts). Null on a picture written before this, or one the checks changed after it
+  /// was written: that one is served as `sharedPicture` holds it.
+  sharedPictureParts Json?  @map("shared_picture_parts")
   /// THE OPENING, ON ITS OWN, BECAUSE THE BOARD USED TO TAKE THE FIRST THREE SENTENCES.
   ///
   /// `how-a-check-in-is-going` built the board's summary by slicing `sharedPicture` - so every
@@ -2575,9 +2614,6 @@ model Report {
   theOpening      String?   @map("the_opening") @db.Text
   agreements      Json // where both accounts agree
   divergences     Json // the gap — never framed as one side being right
-  /// WHAT IS STILL OPEN WITHOUT A DISAGREEMENT (Msingi Foods round 2, L8): a target nobody has taken on, something nobody has said,
-  /// each as { says, settledBy? } in its own sentence. A difference needs two people on it; this holds the rest. Null before it existed.
-  stillOpen       Json?     @map("still_open")
   centralQuestion String    @map("central_question") @db.Text
   engagement      Json? // engagement-quality + confidence header: per-party session counts, % document-backed, coverage band (B4)
   inferences      Json? // array of { id, text, participantId, sessionNumber } — items the AI inferred rather than directly quoted
@@ -2618,8 +2654,9 @@ model Report {
   /// built a newsletter.
   theTable        String?   @map("the_table") @db.Text
 
-  /// HOW THE ORGANISER CHOSE TO SHARE IT: 'NAMED' or 'ANONYMOUS'. Null until it is sent to anybody.
-  /// The product never decides this - see whatTheRespondentsGet.
+  /// WHAT A PAGE THAT READS SEVERAL REPORTS TOGETHER GOES BY: 'ANONYMOUS' if any report of this check-in was shared without names, else
+  /// 'NAMED'. Null until one is sent. Each report's own choice is on its share (ReportShare.sharedAs), and this is worked out from those,
+  /// in reports/how-each-report-was-shared.ts and nowhere else.
   sharedAs        String?   @map("shared_as") @db.VarChar(16)
 
   /// A discovery session's direction, read once at release and kept. It was computed on every read
@@ -2863,6 +2900,10 @@ model RoleInterviewAnswer {
   /// themselves and by their own conversations. The role map never shows these two.
   doingWell        String?  @map("doing_well") @db.Text
   inTheWay         String?  @map("in_the_way") @db.Text
+  /// Each message in which they changed an earlier answer of the interview before their yes, oldest first: which answers it changed
+  /// (`changed`), what each said before (`before`), their words (`said`) and when (`on`). Kept with the four answers as one record, which
+  /// the role map and Ask read, so a changed answer is never read as something they did not say (D-16-R8-02).
+  corrections      Json?
   /// 'interview' (an admin sent it and the person said yes), 'first_check_in' (read from the person's first
   /// check-in) or 'correction' (the person corrected it, in Ask or by the route).
   source           String   @default("interview") @db.VarChar(40)
@@ -2953,6 +2994,9 @@ model SpendRequest {
   paidById       String?   @map("paid_by_id")
   /// The evidence finance has had: "receipt", "quote". Only that it was given; no file is kept.
   evidenceGiven  String[]  @default([]) @map("evidence_given")
+  /// The receipt, invoice or transfer number finance gave when it marked it paid, as they wrote it ("4471"). Empty when none was given
+  /// (20-day run, D-055: "receipt number 4471" was said and kept nowhere).
+  paymentReference String? @map("payment_reference") @db.VarChar(120)
   /// WHAT THE PERSON ATTACHED WHEN THEY ASKED (polish round 1, 25 October): a receipt, or a proforma or quote. Its name, which it is,
   /// and its words where it is a PDF or a text file (bank details taken out, as every document here). No file is kept.
   attachedName   String?   @map("attached_name") @db.VarChar(200)
@@ -3002,17 +3046,24 @@ model CustomerStanding {
   @@map("customer_standings")
 }
 
-/// ONE PIECE OF EQUIPMENT (E10, the equipment suite, U.17): its name, such as "Laptop 07", who has it
-/// (a person in the staff directory, or nobody), and how it is, in their own words, such as "Broken
-/// screen." An admin adds and changes it; people will also update it by telling Groundwork, said back
-/// and confirmed first (docs/requests-to-engine.md, request 29). Admins only
-/// (suites/the-equipment.service.ts). Never evidence about how anybody works.
+/// ONE PIECE OF EQUIPMENT OR ONE OFFICE SUPPLY (E10, the equipment suite, U.17): its name, such as
+/// "Laptop 07" or "A4 printer paper", who has it (a person in the staff directory, or nobody), how it
+/// is, in their own words, and for supplies how many there are, what they are counted in, where they
+/// are kept, and the count at which it is running low. Kept by whoever the admin named as its keeper,
+/// and by the admins (suites/the-equipment.service.ts), on the web or by telling Groundwork on
+/// WhatsApp, by email or in Ask (suites/the-stock-said.ts). `count` is the one count: every move in
+/// or out is a StockMove, and Ask reads the count from here. Never evidence about how anybody works.
 model EquipmentItem {
   id               String   @id @default(uuid())
   organizationId   String   @map("organization_id")
   name             String   @db.VarChar(120)
   holderExternalId String?  @map("holder_external_id")
   condition        String?  @db.VarChar(300)
+  /// Left from when supplies were counted here (migration 20261221090000). Supplies are the stock list now (StockItem); nothing reads these.
+  count            Int?
+  unit             String?  @db.VarChar(40)
+  place            String?  @db.VarChar(120)
+  lowAt            Int?     @map("low_at")
   updatedById      String   @map("updated_by_id")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
@@ -3021,6 +3072,53 @@ model EquipmentItem {
 
   @@unique([organizationId, name])
   @@map("equipment_items")
+}
+
+/// ONE ITEM ON THE OFFICE STOCK LIST (the 19 December demo run, issue 12): a supply counted by how many there are and where it is kept,
+/// such as printer paper, toner, soap and mops. Its own list, apart from equipment, kept by the stock list's keeper, who chooses what
+/// each item records (the suite's answers, `records`); the details of her own are kept in `details`, by the name she gave each.
+/// The count has one writer (suites/the-stock.service.ts, applyStock), which keeps every move with who and when.
+model StockItem {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  name           String   @db.VarChar(120)
+  count          Int?
+  unit           String?  @db.VarChar(40)
+  place          String?  @db.VarChar(120)
+  lowAt          Int?     @map("low_at")
+  details        Json     @default("{}")
+  updatedById    String   @map("updated_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  moves        StockMove[]
+
+  @@unique([organizationId, name])
+  @@map("stock_items")
+}
+
+/// ONE MOVE OF STOCK: items in, items out, or a count set from a list or a correction. Who did it and
+/// when, and the count after it, so the stock list says who took what and Ask reads the count as it
+/// stands. Written only with the item's own count, in one transaction (suites/the-stock.service.ts).
+model StockMove {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  itemId         String   @map("item_id")
+  /// in, out, or count (a count set from a list, a correction or the web).
+  kind           String   @db.VarChar(8)
+  /// How many came in or went out; for a count, the new count less the old one.
+  change         Int
+  countAfter     Int      @map("count_after")
+  /// Where it went or came from, in their words, such as "to the front desk".
+  note           String?  @db.VarChar(200)
+  byUserId       String?  @map("by_user_id")
+  at             DateTime @default(now())
+
+  item StockItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, at])
+  @@map("stock_moves")
 }
 
 /// ONE PERFORMANCE REVIEW (E4, the reviews suite, U.17), started for a review that falls due
@@ -3865,9 +3963,9 @@ model ApiCredential {
   /// single-team customer wants. A non-empty list is a fence: only these people's records, and only
   /// check-ins they are on.
   boundToPersonExternalIds String[]  @default([]) @map("bound_to_person_external_ids")
-  /// Last authenticated use, for the console. Written on token issue rather than on every call:
-  /// the question it answers is "is this integration alive", and per-request writes would put a
-  /// write on the hot path of every read.
+  /// When this key last sent something that was taken, for Connect's "sends something" step and the
+  /// key's own line. Written by MachineTokenGuard once a call other than a read is answered as
+  /// taken: never at the token swap, and never on a read, so the hot path of reads has no write.
   lastUsedAt               DateTime? @map("last_used_at")
   revokedAt                DateTime? @map("revoked_at")
   createdByUserId          String?   @map("created_by_user_id")
@@ -4688,6 +4786,8 @@ model AssistantTurn {
   /// Which lane answered and which spoke, so a strange reply can be traced without keeping prompts.
   lane             String?
   composedBy       String?  @map("composed_by")
+  /// The turn this one answers, when it was said later than that turn: a report said when it is ready answers the "I am writing it now" line.
+  answersTurnId    String?  @map("answers_turn_id")
   createdAt        DateTime @default(now()) @map("created_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -4944,6 +5044,9 @@ model Person {
   /// The number they message from, E.164, from SCIM phoneNumbers[] or the people route. Matched
   /// before any number a person typed into Settings, because the roster is the customer's truth.
   phone                 String?
+  /// THE LANGUAGE THEY WRITE IN, ISO 639-1 (sw, en), written by the one reading of their messages each time a message shows its language,
+  /// and read for a message too short to show one ("shanzu done"), so they are answered in their language (channels month, run 11, R11-12).
+  language              String?   @db.VarChar(8)
   /// STOP means stop, by the means the channel offers (whatsapp/a-message-outside-the-window.ts).
   whatsappStoppedAt     DateTime? @map("whatsapp_stopped_at")
   whatsappConsentAt     DateTime? @map("whatsapp_consent_at")
@@ -5697,8 +5800,8 @@ model ReportedFigure {
 
   /// What it is a figure OF, in the words the person used: "revenue", "VAT declared".
   says       String
-  /// Minor units. Integer, always.
-  minorUnits Int    @map("minor_units")
+  /// Minor units. Integer, always, and 64-bit: ₦92,500,000 is 9,250,000,000 kobo, past what a 32-bit column holds.
+  minorUnits BigInt @map("minor_units")
   currency   String
 
   /// Inclusive calendar dates. A period is not a timestamp.
@@ -5742,7 +5845,8 @@ model Difference {
 
   /// What was compared, in the words a person reads.
   between    String
-  minorUnits Int      @map("minor_units")
+  /// Minor units, 64-bit like a figure's.
+  minorUnits BigInt   @map("minor_units")
   currency   String
   periodFrom DateTime @map("period_from") @db.Date
   periodTo   DateTime @map("period_to") @db.Date
@@ -5827,6 +5931,8 @@ model GroundDocument {
   /// when the file's own reply reads that it replaces one the same person sent before (conversation.service documentReceived). Null
   /// on everything else.
   replacesId       String? @map("replaces_id")
+  /// THE FILE AS IT CAME (month run 9, R9-31): its bytes, kept once in KeptFile, so it can be sent back to whoever may read it.
+  keptFileId       String? @map("kept_file_id")
 
   // WHO CAN SEE THIS. Nobody decided the current behaviour: documents.list
   // filters on participantId, so every document is private to whoever uploaded
@@ -6156,10 +6262,20 @@ model GroundCommitment {
   /// colleague who received it. Proof never settles NOT_DONE. Null while it is open. See
   /// conversation/settled-by-proof.ts.
   settledBy           String?   @map("settled_by")
+  /// THE WORDS OF THEIRS THAT SETTLED IT, as the reading that settled it copied them (day 2, retest 8): "640 is the full week". The work plan
+  /// and the report's What to do both say what settled it from here, so neither has to guess. Null when it was settled by hand or by proof.
+  settledWords        String?   @map("settled_words") @db.Text
+  /// WHO SAID THE WORDS THAT SETTLED IT, where somebody's words did (fix round 27, Y: D-02-R26-01). A correction in Ask may be made by its
+  /// maker or by the lead, so the maker is never assumed. Null where it was settled by proof, or before this column existed.
+  settledByParticipantId String? @map("settled_by_participant_id")
   /// THE LATEST LINE, SAID AFTER IT, THAT SAYS WHERE IT STANDS (Msingi U7; board/what-was-said-of-a-promise.ts): by its maker or by
   /// anybody in the check-in, as the model read it. It settles nothing, since only its maker settles a promise; it is what the board
   /// says in place of "nobody has said whether it happened". Null where nobody has said.
   saidSinceEntryId    String?   @map("said_since_entry_id")
+  /// THE RECORD LINE IT WAS WRITTEN FROM (fix plan 18, X3: D-02-R18-02): the check-in's line of the same promise. When a later word of
+  /// theirs replaces that line, the promise goes with it (conversation/a-promise-goes-with-its-line.ts). Null on a paste, a lead's promise
+  /// and a yes to an offer, which have no line of their own.
+  recordEntryId       String?   @map("record_entry_id")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -6169,6 +6285,7 @@ model GroundCommitment {
 
   @@index([groundId])
   @@index([participantId])
+  @@index([recordEntryId])
   @@map("ground_commitments")
 }
 
@@ -6219,6 +6336,8 @@ model ReportRound {
 
   /// The report as it stood, in the same shape the live one holds.
   sharedPicture   String @map("shared_picture") @db.Text
+  /// Its parts, filled with the account as it stood when the round was taken (Report.sharedPictureParts).
+  sharedPictureParts Json? @map("shared_picture_parts")
   agreements      Json
   divergences     Json
   centralQuestion String @map("central_question") @db.Text
@@ -6271,6 +6390,29 @@ model ReportNotice {
 
   @@unique([groundId, participantId, sessionNumber])
   @@map("report_notices")
+}
+
+/// SHARING A REPORT, AS A JOB (25 December 2026): one row for each check-in number somebody pressed Share on. The server finishes it whoever
+/// is looking, a second press while it is being shared starts nothing, and the page reads whether it is being shared, shared or failed.
+/// `workingAt` is when the server working on it last said so. See reports/a-share-is-a-job.ts.
+model ReportShare {
+  id            String    @id @default(uuid())
+  groundId      String    @map("ground_id")
+  sessionNumber Int       @map("session_number")
+  /// THIS REPORT'S OWN CHOICE OF NAMES, the lead's: 'NAMED' or 'ANONYMOUS'. Null where nobody chose for it (it shared itself at its time).
+  sharedAs      String?   @map("shared_as") @db.VarChar(16)
+  askedByUserId String    @map("asked_by_user_id")
+  askedAt       DateTime  @default(now()) @map("asked_at")
+  workingAt     DateTime? @map("working_at")
+  finishedAt    DateTime? @map("finished_at")
+  failedAt      DateTime? @map("failed_at")
+  /// How many were told, by the press: { sent, failed, alreadyTold, notAsked }.
+  told          Json?
+
+  ground Ground @relation(fields: [groundId], references: [id], onDelete: Cascade)
+
+  @@unique([groundId, sessionNumber])
+  @@map("report_shares")
 }
 
 model ReportActivation {
@@ -8943,6 +9085,8 @@ model WorkItem {
 
   ground Ground @relation(fields: [groundId], references: [id], onDelete: Cascade)
 
+  waits  GroundDependency[]
+
   @@index([groundId, kind])
   @@map("work_items")
 }
@@ -9193,8 +9337,10 @@ model DirectionVersion {
   now            Json
   /// What changed, in five steps: what we assumed, what showed it was not true, what we learned, what we decided, the new direction.
   whatChanged    Json     @map("what_changed")
-  /// Each team: its check-in, what the direction means for it, who approved it and when, and the lead's brief.
+  /// Who must agree, as the setter chose them: the head of a team, the lead of a check-in, or a person; what it means for each, who agreed and when, and the brief.
   teams          Json
+  /// When the person who set it said who must agree (D-07-05). Null: nobody has said, so she is asked, and nobody is counted.
+  whoMustAgreeSetAt DateTime? @map("who_must_agree_set_at")
   createdAt      DateTime @default(now()) @map("created_at")
 
   @@unique([organizationId, version])
@@ -9726,6 +9872,11 @@ model ReportOnRequest {
   asked           String    @db.Text
   /// The kinds of file they asked for: pdf, pptx, docx, xlsx. Empty means the usual Word and Excel files. A revision changes only this.
   formats         String[]  @default([])
+  /// The time the report covers, when they named one ("January", "last quarter", "2026"): their words, in full with the year, and its first
+  /// and last day. Read from their words by the same reading that gives `formats`. Every source is held to it; none named means no limit.
+  periodSaid      String?   @map("period_said")
+  periodFrom      DateTime? @map("period_from") @db.Date
+  periodTo        DateTime? @map("period_to") @db.Date
   /// Where the report goes back: the number or the email address they asked from, and the subject of the mail, so the reply is in that thread.
   replyTo         Json?     @map("reply_to")
   /// The outline they are checking: sections, each with the ids of the sources it would use.
@@ -9738,6 +9889,8 @@ model ReportOnRequest {
   written         Json?
   /// The stored prompt version that wrote the report, when one ran.
   promptVersionId String?   @map("prompt_version_id")
+  /// The Ask turn that said "I am writing the report now", so the report is said under it when it is ready.
+  writingTurnId   String?   @map("writing_turn_id")
   builtAt         DateTime? @map("built_at")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at")
@@ -9748,6 +9901,24 @@ model ReportOnRequest {
 
 /// WHAT A PERSON ADDED FOR ONE REPORT THEY ASKED FOR: a file uploaded in Ask, an email forwarded to the assistant, a document sent on WhatsApp.
 /// Read once (one row per thing, by its hash), kept as text, and private to them.
+/// A FILE AS IT CAME, KEPT ONCE (channels month, run 9, R9-31). Zawadi asked for the spending sheet she emailed and was told "I kept what it
+/// says, but not the file itself". Every door (the app, WhatsApp, email) keeps a file's bytes here, through documents/a-file-as-it-came.ts,
+/// once for each organisation and hash, as PrincipalMaterial keeps an original: the same bytes sent twice are one row. A document points to
+/// it (GroundDocument.keptFileId); a mail with no check-in to hold it points to it from its attachments (InboundForward.attachments[].keptFileId).
+/// Served only to the person who sent it.
+model KeptFile {
+  id             String   @id @default(uuid())
+  organizationId String   @map("organization_id")
+  hash           String
+  mimeType       String   @map("mime_type")
+  size           Int
+  bytes          Bytes
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([organizationId, hash])
+  @@map("kept_files")
+}
+
 model ReportMaterial {
   id             String   @id @default(uuid())
   requestId      String   @map("request_id")
@@ -9839,4 +10010,23 @@ model ReportRow {
   @@unique([materialId, tableName, row])
   @@index([principalUserId, rowKey])
   @@map("report_rows")
+}
+
+/// A FIRST CONVERSATION (chat is king, step 2; the channels evaluation, 11 December 2026). Somebody nobody knows wrote on WhatsApp or by
+/// email. What was said both ways is kept here, by the number or address, until they choose to start; then it names the organisation
+/// made for them. Nothing in it ever reaches an organisation that already exists.
+model FirstConversation {
+  id                    String   @id @default(uuid())
+  /// "whatsapp" or "email".
+  channel               String
+  /// The number (as WhatsApp gives it) or the address, lower case.
+  address               String
+  /// [{ role: "user" | "assistant", content, at }]
+  turns                 Json     @default("[]")
+  startedOrganizationId String?  @map("started_organization_id")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@unique([channel, address])
+  @@map("first_conversations")
 }

@@ -79,6 +79,7 @@ const SALES: any = {
 
 const ADAEZE = person('p-adaeze', 'u-adaeze', 'Adaeze', 'Obi', true);
 const FRANK = person('p-frank', 'u-frank', 'Frank', 'Mbeki');
+const CONTRACT_LABEL = labelsForParties([ADAEZE, FRANK] as any);
 const CONTRACT: any = {
   id: 'g-contract', scenario: GroundScenario.OKR_ALIGNMENT, mode: GroundMode.SHARED,
   initiatorId: 'u-adaeze', createdByUserId: 'u-adaeze', organizationId: 'org-1',
@@ -98,7 +99,16 @@ const CONTRACT: any = {
       "Both see the supplier's performance against the contract as the central issue.",
       'Both accounts reference a four-hour service level as a key term of the agreement.',
     ],
-    divergences: [],
+    /* The difference the opening names, in the report's list, as its writer keeps it (EVERY_DISAGREEMENT_IS_IN_THE_LIST). The run's report
+       had an empty list, which the quick read patched from the opening's words until fix plan 16 (V3) deleted that patch. */
+    divergences: [{
+      topic: 'what the service agreement means',
+      positions: [
+        { participantLabel: CONTRACT_LABEL.get('p-adaeze'), view: 'You say it is for resolving critical issues within four hours.' },
+        { participantLabel: CONTRACT_LABEL.get('p-frank'), view: `${CONTRACT_LABEL.get('p-frank')} says it is for acknowledging all tickets within four hours.` },
+      ],
+      settledBy: 'Reading what the contract text says the four hours apply to.',
+    }],
     centralQuestion: "When the contract specifies a 'four-hour' service level, what does the text say this applies to: acknowledging a ticket, or resolving the issue?",
     findings: [],
   },
@@ -126,6 +136,8 @@ export function prismaFor(which: 'sales' | 'contract', viewerRole = 'MEMBER') {
   });
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => structuredClone(ground)) }),
+    /* The waits are their own table, read by the check-in's account (one-source plan, step 1). */
+    groundDependency: model({ findMany: jest.fn(async () => structuredClone(ground.dependencies ?? [])) }),
     user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
     checkIn: model({ findMany: jest.fn(async () => structuredClone(ground.checkIns)) }),
     /* Where the target stood when the first round closed. */

@@ -6,6 +6,7 @@ import { readDuties } from './who-holds-each-duty';
 import { recordIt, saidAsADate } from './a-request-is-recorded';
 import { spendInWords } from './a-request-in-words';
 import { theirRosterEntries } from './a-roster-entry-and-its-sign-in';
+import { theQuietHoursNow } from '../../common/the-clock';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 import { xlsxOf, XLSX_TYPE } from '../files/one-builder-per-format';
 
@@ -68,6 +69,8 @@ export interface ForFinance {
   checked: { by: string; on: string } | null;
   code: string | null;
   paidOn: string | null;
+  /** The receipt, invoice or transfer number finance gave when it marked it paid, as written (D-055). */
+  paymentReference: string | null;
   /** The request, in full sentences, with "you" for the reader. */
   said: string[];
 }
@@ -114,13 +117,15 @@ export interface TheFinanceView {
   paid: ForFinance[];
   /** Budget lines finance may choose from: the spending rules' categories and the teams with a budget. Finance may also write its own. */
   lines: string[];
+  /** Today, on the server's one clock, YYYY-MM-DD: the latest day a payment can be dated (fix round 27, AF). */
+  today: string;
 }
 
 type Row = {
   id: string; organizationId: string; userId: string; amount: unknown; what: string; team: string | null; status: string; createdAt: Date;
   decidedById?: string | null; decidedAt?: Date | null; approvedByIds?: string[] | null;
   category?: string | null; evidenceNeeded?: string[] | null; evidenceGiven?: string[] | null; attachedName?: string | null; attachedKind?: string | null; attachedText?: string | null;
-  verifiedById?: string | null; verifiedAt?: Date | null; code?: string | null; paidOn?: Date | null; paidById?: string | null;
+  verifiedById?: string | null; verifiedAt?: Date | null; code?: string | null; paidOn?: Date | null; paidById?: string | null; paymentReference?: string | null;
 };
 
 const n = (x: unknown) => Number(x ?? 0);
@@ -154,7 +159,7 @@ export class SpendingForFinanceService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** What waits for finance, and what finance paid lately. */
-  async view(reader: Reader, today = new Date()): Promise<TheFinanceView> {
+  async view(reader: Reader, today = theQuietHoursNow()): Promise<TheFinanceView> {
     const { currency, role } = await this.mayAct(reader);
     const rows = (await this.prisma.spendRequest.findMany({
       where: { organizationId: reader.organizationId, status: 'approved' },
@@ -172,6 +177,7 @@ export class SpendingForFinanceService {
       toPay: toPay.map((r) => said.get(r.id)!),
       paid: paid.map((r) => said.get(r.id)!),
       lines: [...new Set([...rules, ...(budgets ?? []).map((b: any) => b.team as string)])].filter(Boolean).sort(),
+      today: today.toISOString().slice(0, 10),
     };
   }
 
@@ -182,7 +188,7 @@ export class SpendingForFinanceService {
    * team is the one on the request, or else the person's department. Money is in the organisation's currency, and says so.
    * Nothing here is about a person: no name, and no request is listed.
    */
-  async totals(reader: Reader, monthGiven?: unknown, today = new Date()): Promise<TheMonthsTotals> {
+  async totals(reader: Reader, monthGiven?: unknown, today = theQuietHoursNow()): Promise<TheMonthsTotals> {
     const { currency, role } = await this.mayAct(reader);
     const month = monthGiven == null || monthGiven === '' ? today.toISOString().slice(0, 7) : String(monthGiven);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException(FINANCE_REFUSED.badMonth);
@@ -219,7 +225,7 @@ export class SpendingForFinanceService {
   }
 
   /** Finance checks an approved request. */
-  async verify(reader: Reader, id: string, today = new Date()): Promise<TheFinanceView> {
+  async verify(reader: Reader, id: string, today = theQuietHoursNow()): Promise<TheFinanceView> {
     const r = await this.anApproved(reader, id);
     if (r.verifiedById) throw new BadRequestException(FINANCE_REFUSED.alreadyChecked);
     await this.prisma.spendRequest.update({ where: { id }, data: { verifiedById: reader.userId, verifiedAt: new Date() } });
@@ -228,7 +234,7 @@ export class SpendingForFinanceService {
   }
 
   /** Finance records the budget line or category it is paid from. It can be changed until it is paid. */
-  async code(reader: Reader, id: string, codeGiven: unknown, today = new Date()): Promise<TheFinanceView> {
+  async code(reader: Reader, id: string, codeGiven: unknown, today = theQuietHoursNow()): Promise<TheFinanceView> {
     const code = typeof codeGiven === 'string' ? codeGiven.trim().replace(/\s+/g, ' ') : '';
     if (!code || code.length > 80) throw new BadRequestException(FINANCE_REFUSED.badCode);
     const r = await this.anApproved(reader, id);
@@ -239,7 +245,7 @@ export class SpendingForFinanceService {
   }
 
   /** Finance has had the receipt or the quote the rules asked for. Only that it was given; no file is kept. */
-  async evidenceGiven(reader: Reader, id: string, what: unknown, today = new Date()): Promise<TheFinanceView> {
+  async evidenceGiven(reader: Reader, id: string, what: unknown, today = theQuietHoursNow()): Promise<TheFinanceView> {
     const r = await this.anApproved(reader, id);
     if (typeof what !== 'string' || !(r.evidenceNeeded ?? []).includes(what)) throw new BadRequestException(FINANCE_REFUSED.notNeeded);
     const given = [...new Set([...(r.evidenceGiven ?? []), what])];
@@ -248,15 +254,16 @@ export class SpendingForFinanceService {
     return this.view(reader, today);
   }
 
-  /** Finance marks a checked request paid, with the day it was paid. */
-  async paid(reader: Reader, id: string, onGiven: unknown, today = new Date()): Promise<TheFinanceView> {
+  /** Finance marks a checked request paid, with the day it was paid, and the receipt or payment number when one is given (D-055). */
+  async paid(reader: Reader, id: string, onGiven: unknown, today = theQuietHoursNow(), referenceGiven?: unknown): Promise<TheFinanceView> {
     const r = await this.anApproved(reader, id);
     if (r.paidOn) throw new BadRequestException(FINANCE_REFUSED.alreadyPaid);
     if (!r.verifiedById) throw new BadRequestException(FINANCE_REFUSED.checkFirst);
     const on = typeof onGiven === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(onGiven) ? new Date(`${onGiven}T00:00:00.000Z`) : null;
     if (!on || Number.isNaN(on.getTime()) || dayOf(on) > dayOf(today) || dayOf(on) < dayOf(r.createdAt)) throw new BadRequestException(FINANCE_REFUSED.badDay);
-    await this.prisma.spendRequest.update({ where: { id }, data: { paidOn: on, paidById: reader.userId } });
-    await recordIt(this.prisma, { organizationId: r.organizationId, suite: 'spend', ref: id, kind: 'paid', byUserId: reader.userId, basis: { row: 'spend_requests', id, paidOn: dayOf(on) } });
+    const paymentReference = typeof referenceGiven === 'string' && referenceGiven.trim() ? referenceGiven.trim().replace(/\s+/g, ' ').slice(0, 120) : null;
+    await this.prisma.spendRequest.update({ where: { id }, data: { paidOn: on, paidById: reader.userId, ...(paymentReference ? { paymentReference } : {}) } });
+    await recordIt(this.prisma, { organizationId: r.organizationId, suite: 'spend', ref: id, kind: 'paid', byUserId: reader.userId, basis: { row: 'spend_requests', id, paidOn: dayOf(on), ...(paymentReference ? { paymentReference } : {}) } });
     return this.view(reader, today);
   }
 
@@ -264,7 +271,7 @@ export class SpendingForFinanceService {
    * The approved requests not yet paid, as a file finance takes away: CSV, or Excel (the `xlsx` library
    * the product already uses to read spreadsheets). Each request in it is recorded as exported.
    */
-  async export(reader: Reader, format: unknown, today = new Date()): Promise<{ fileName: string; contentType: string; body: Buffer }> {
+  async export(reader: Reader, format: unknown, today = theQuietHoursNow()): Promise<{ fileName: string; contentType: string; body: Buffer }> {
     if (format !== 'csv' && format !== 'xlsx') throw new BadRequestException(FINANCE_REFUSED.badFormat);
     const v = await this.view(reader, today);
     const header = ['Request', 'Asked on', 'Asked by', 'Team', 'What it is for', 'Category', 'Amount', 'Currency', 'Approved by', 'Approved on', 'Checked by finance', 'Budget line', 'Receipt or quote needed', 'Receipt or quote given'];
@@ -380,6 +387,7 @@ export class SpendingForFinanceService {
       } else said.push('Nobody in finance has checked it yet.');
       if (r.code) said.push(`It is paid from ${r.code}.`);
       said.push(r.paidOn ? `It was paid on ${saidAsADate(r.paidOn)}.` : 'It has not been paid yet.');
+      if (r.paymentReference) said.push(`Its receipt or payment number is ${r.paymentReference}.`);
       out.set(r.id, {
         id: r.id, name, team, amount: n(r.amount), what: r.what, category: r.category ?? null,
         askedOn: dayOf(r.createdAt),
@@ -390,6 +398,7 @@ export class SpendingForFinanceService {
         checked: r.verifiedById && r.verifiedAt ? { by: who(r.verifiedById), on: dayOf(r.verifiedAt) } : null,
         code: r.code ?? null,
         paidOn: r.paidOn ? dayOf(r.paidOn) : null,
+        paymentReference: r.paymentReference ?? null,
         said,
       });
     }

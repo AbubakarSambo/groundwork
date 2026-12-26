@@ -44,9 +44,17 @@ export interface AnUnclearPhrase {
   heard: string;
 }
 
+/**
+ * A failure is one of two things, and they are kept apart (one-source plan, step 3, recording 8 cause B). Nothing heard (`{ ok: false }`) is
+ * read: there was no speech. Not read yet (`notReadYet`) is the model not answering: the note came, and nothing is known of what it says.
+ * In the 5 January outage of recording 8 both were kept as an empty transcript, so Ngozi's voice note read as silence everywhere.
+ */
 export type ATranscription =
   | { ok: true; text: string; unclear: AnUnclearPhrase[] }
-  | { ok: false };
+  | { ok: false; notReadYet?: true };
+
+/** What the voice note keeps (VoiceNote.transcript): its words; '' where nothing was heard; null while it is not read yet, which is read again. */
+export const theTranscriptKept = (heard: ATranscription): string | null => (heard.ok ? heard.text : heard.notReadYet ? null : '');
 
 export interface Transcriber {
   /** Never throws: a failure is `{ ok: false }`, so the caller can say so plainly. */
@@ -76,7 +84,7 @@ export function readATranscription(raw: string): ATranscription {
       .map((u: string) => ({ heard: u.trim() }));
     return { ok: true, text, unclear };
   } catch {
-    return { ok: false };
+    return { ok: false, notReadYet: true };
   }
 }
 
@@ -89,7 +97,7 @@ export class GeminiTranscriber implements Transcriber {
       const raw = await this.anthropic.respondWithMedia(whatToDoWith(audio.names), 'Write down this voice note.', { mimeType: audio.mimeType.split(';')[0], base64: audio.buffer.toString('base64') });
       return readATranscription(raw);
     } catch {
-      return { ok: false };
+      return { ok: false, notReadYet: true };
     }
   }
 }
@@ -104,6 +112,7 @@ export function isAudio(mimeType: string | null | undefined, fileName?: string |
 
 export const COULD_NOT_FETCH_THE_VOICE_NOTE = 'I could not fetch that voice note from WhatsApp. Please send it again, or type what you wanted to say.';
 export const COULD_NOT_HEAR_THE_VOICE_NOTE = 'I could not make out that voice note. Please send it again, or type what you wanted to say.';
+export const THE_VOICE_NOTE_IS_READ_LATER = 'I have your voice note, but I cannot read it just now. I will read it as soon as I can, so you do not need to send it again.';
 
 /** One short question, never a guess put into their record. */
 export function isThisWhatYouSaid(unclear: AnUnclearPhrase[]): string {

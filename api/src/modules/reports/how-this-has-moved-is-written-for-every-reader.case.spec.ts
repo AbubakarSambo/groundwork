@@ -30,7 +30,7 @@ function serviceFor(role: string) {
   s.anthropic = { respond };
   s.logger = { warn: jest.fn() };
   s.prisma = {
-    user: { findUnique: async () => ({ role, organizationId: 'org-1', awaitingOrgApproval: false }) },
+    user: { findUnique: async () => ({ role, organizationId: 'org-1' }) },
     ground: { findUnique: async () => JSON.parse(JSON.stringify(ground)) },
     reportRound: { findMany: async () => [{ sessionNumber: 1, round: 1, sharedPicture: picture, divergences: [], takenAt: new Date('2026-09-22') }] },
     groundDocument: { findMany: async () => [] },

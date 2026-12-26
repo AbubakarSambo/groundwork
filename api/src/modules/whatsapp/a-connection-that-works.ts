@@ -78,7 +78,7 @@ export function inASentence(parts: string[]): string {
 
 /** The one sentence that says what this page is for, and where a team member's number goes instead. */
 export const THIS_IS_FOR_YOUR_OWN_NUMBER =
-  "This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup.";
+  "This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, send me their name and number in Ask, and I will add them.";
 
 export const NOTHING_WAS_SAVED_BECAUSE = (missing: string[]) =>
   `Nothing was saved, because ${inASentence(missing)} ${missing.length === 1 ? 'is' : 'are'} missing. ${THIS_IS_FOR_YOUR_OWN_NUMBER}`;

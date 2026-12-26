@@ -12,7 +12,7 @@ import { ENGAGEMENT_MOMENT_KEY as RELEASE_MOMENT_KEY } from './the-engagement-re
  */
 const RELEASE = new Date('2026-10-01T00:00:00Z');
 const NOW = new Date('2026-10-02T08:00:00Z');
-const row = (first: string, status: string, userId = `u-${first}`) => ({ status, sessionNumber: 3, participant: { userId, managingOnly: false, nameGiven: null, user: { firstName: first, awaitingOrgApproval: false } } });
+const row = (first: string, status: string, userId = `u-${first}`) => ({ status, sessionNumber: 3, participant: { userId, managingOnly: false, nameGiven: null, user: { firstName: first } } });
 
 function world(opts: { grounds?: any[]; had?: boolean; inactive?: boolean } = {}) {
   const asked: any[] = [];
@@ -61,6 +61,12 @@ describe('what Wairimu reads', () => {
     const w = theWhatIsNewWords('Wairimu', [{ label: 'A', ofHowMany: 4, answered: 4, notYet: [], says: 'All 4 have checked in.' }, { label: 'B', ofHowMany: 3, answered: 0, notYet: [], says: 'Nobody has checked in yet; Omar, Bisi and Femi haven’t started yet.' }]);
     expect(w!.subject).toBe('Here is where your two check-ins stand, and what is new');
     expect(w!.lines.slice(1, 3)).toEqual(['In "A", all 4 have checked in.', 'In "B", nobody has checked in yet; Omar, Bisi and Femi haven’t started yet.']);
+  });
+
+  it('the subject never says nobody has checked in while somebody has answers of their own in it (D-01-R5-01: the one count\'s started)', () => {
+    const w = theWhatIsNewWords('Kevin', [{ label: 'R5-01 Office printer lease', ofHowMany: 1, answered: 0, started: 1, notYet: [], moreToCome: true, says: 'The one person in it has started and not finished yet.' }]);
+    expect(w!.subject).toBe('The one person in it has started and not finished yet on "R5-01 Office printer lease", and here is what is new');
+    expect(w!.subject).not.toContain('Nobody has checked in yet');
   });
 
   it('says the one count\'s sentence, with who is missing named once', () => {

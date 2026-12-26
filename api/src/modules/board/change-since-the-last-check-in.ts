@@ -1,6 +1,7 @@
 import { whoIs, whoIsWaitedOn, type ACommitment, type AHandoff, type ASession, type WhoIsReading } from './the-switchboards-own-sections';
 import { theDayNumber, type AnAgreedGoal } from './what-was-agreed-at-the-start';
 import { notToldYet } from '../grounds/a-goal-not-told-stays-with-the-lead';
+import { aWaitIsStillWaitedFor, whenAWaitEnded } from '../account/a-wait-is-open';
 
 /**
  * CHANGE SINCE LAST CHECK-IN (request 123, the onboarding board).
@@ -112,12 +113,13 @@ export function changeSinceTheLastCheckIn(a: {
     const who = whoIs(r, d.fromParticipantId);
     const on = whoIsWaitedOn(r, d);
     const what = asWait(d.what);
-    const open = !d.clearedAt && String(d.status).toUpperCase() !== 'CLEARED';
+    const open = aWaitIsStillWaitedFor(d);
     const raisedNow = inWindow(d.createdAt);
-    const clearedNow = inWindow(d.clearedAt);
+    const ended = whenAWaitEnded(d)?.on ?? null;
+    const clearedNow = inWindow(ended);
     const started = t(d.createdAt);
     const wait = `${who} ${who === 'You' ? 'are' : 'is'} waiting ${on ? `on ${on} ` : ''}for ${what}`;
-    if (clearedNow) { waitSays.push(`The wait for ${what} was cleared on ${dateSaid(d.clearedAt!)}.`); waitMoved = true; }
+    if (clearedNow) { waitSays.push(`The wait for ${what} was cleared on ${dateSaid(ended!)}.`); waitMoved = true; }
     else if (raisedNow) { waitSays.push(`${wait}, and said so for the first time on ${dateSaid(d.createdAt)}.`); waitMoved = true; }
     else if (open && started !== null && started <= from) { waitSays.push(`${wait}, and has been since ${dateSaid(d.createdAt)}.`); waitLate = true; }
   }

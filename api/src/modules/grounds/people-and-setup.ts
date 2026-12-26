@@ -1,16 +1,23 @@
+import { THE_SCENARIO_TABLE } from '../conversation/the-scenario-table';
+import { whatEachPersonSent } from '../board/did-they-say-anything';
+import { whoIsNotLetInYet } from './who-an-admin-did-not-let-in';
 import { thePlannedSessionsOf, theSessionAndItsCount } from './this-sessions-count';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
-import { howOftenItRuns } from './the-check-ins-own-schedule';
+import { howOftenItRuns, THE_TIME_IT_OPENS } from './the-check-ins-own-schedule';
 import { aDayInItsZone } from '../board/a-day-said-in-full';
 import { whoAnswersThisCheckIn } from '../reports/how-many-have-answered';
 import { NotFoundException } from '@nestjs/common';
 import { readsAsAnAdmin } from './who-may-read-this-check-in';
 import { theLastDayOf } from './when-the-clock-starts';
+import { whenTheTeamsNextCheckInOpens } from './when-the-teams-next-check-in-opens';
+import { theNextCheckInSaid } from '../assistant/what-was-done';
 import { theSessionRowsOf, theRoundsDone, theSessionsDoneBy } from './the-sessions-done';
 import { leaveOfThePeopleOn } from '../suites/who-is-away';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { theBoardKindsOffered } from '../admin/what-is-hidden-at-release';
+import { hasABoardOfItsOwn, itsOwnBoardMayBeGiven } from '../entry/which-situation-this-is';
+import { familyFor } from '../board/board-families';
 import { TYPES_A_SCENARIO_OFFERS, CHECK_IN_TYPE_LABEL, theTypeToOffer, whatTheSwitchboardServes } from '../board/the-switchboard';
 import { oneOfTheKinds } from '../board/the-kind-of-work';
 
@@ -72,11 +79,16 @@ export type PeopleAndSetup =
       joinedWithTheLink: string;
       kindOfWork: string | null;
       kindsOffered: string[];
+      /** For a check-in whose board is drawn for what it is for (an agreement, a new hire's, an evaluation) and holds no kind: that, said. */
+      itsOwnBoard: string | null;
+      /** The situation's own board, chosen by fit by the read, in a sentence; a kind of work can still be chosen. */
+      itsSituationsBoard: string | null;
       othersWithAccess: string;
       runsIt: string | null;
       organisationName: string;
       /** Whether each person's role here has been described: yes or no only, never the words, which are the lead's. */
-      roleDescribed: Record<string, boolean>;
+      /** Each person's role as it is on record, and where it came from: their job title, and whether the lead wrote a note on it (D-328W). */
+      roleOnRecord: Record<string, { jobTitle: string | null }>;
       /** Release 2 only, and only for a scenario with types of its own: the type to confirm in "What it is". Absent otherwise. */
       checkInType?: TheTypeInWhatItIs;
       /** Nobody but the lead has answered any session, so it can still be deleted as a test (whoElseHasAnswered, the rule the delete asks). */
@@ -137,7 +149,11 @@ interface Row {
   awaitingSeat: boolean;
   cameThroughTheLink: boolean;
   createdAt?: Date | null;
-  user: { firstName: string | null; lastName: string | null; jobTitle: string | null; awaitingOrgApproval: boolean | null; phoneNumber: string | null } | null;
+  user: { firstName: string | null; lastName: string | null; jobTitle: string | null; phoneNumber: string | null } | null;
+  /** Waiting for an admin's yes here, by the one reader of waiting (held-for-a-seat.ts). */
+  waiting?: boolean;
+  /** Their job title on the organisation's people list, for somebody not signed in yet (D-197). */
+  titleOnRecord?: string | null;
 }
 
 /** A person's name as this reader may read it: their name, else the address (only to whoever may read it), never a guess. */
@@ -145,6 +161,40 @@ function nameOf(p: Row, mayReadTheAddress: boolean): string {
   const full = [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || (p.nameGiven ?? '').trim();
   if (full) return full;
   return mayReadTheAddress && p.email ? p.email : 'Somebody invited by email';
+}
+
+/**
+ * THE ROLE ON RECORD, READ FROM WHERE IT IS HELD (D-197): their job title on their record first, then what the lead wrote about them here,
+ * the same order the board's team list reads (board/your-team-person-by-person.ts). A fresh set-up said "Three people have no role
+ * described yet." about three people whose records held their job titles.
+ */
+export function theRoleOnRecord(p: { roleAsDescribed?: string | null; user?: { jobTitle?: string | null } | null; titleOnRecord?: string | null }): string | null {
+  return theJobTitleOnRecord(p) || String(p.roleAsDescribed ?? '').trim() || null;
+}
+
+/** Their job title, from their own record or the organisation's people list: where a role came from, said truly (D-328W). */
+export function theJobTitleOnRecord(p: { user?: { jobTitle?: string | null } | null; titleOnRecord?: string | null }): string | null {
+  return String(p.user?.jobTitle ?? '').trim() || String(p.titleOnRecord ?? '').trim() || null;
+}
+
+/**
+ * THE JOB TITLES ON THE ORGANISATION'S PEOPLE LIST, for the people on a check-in, by participant id (D-197): somebody invited from the
+ * list has their title there before they ever sign in, and a fresh set-up said nobody had a role.
+ */
+export async function theTitlesOnRecord(prisma: any, organizationId: string, people: { id: string; userId?: string | null; email?: string | null }[]): Promise<Map<string, string>> {
+  const emails = people.map((p) => (p.email ?? '').trim().toLowerCase()).filter(Boolean);
+  const users = people.map((p) => p.userId).filter(Boolean) as string[];
+  if (!emails.length && !users.length) return new Map();
+  const entries: any[] = (await Promise.resolve(prisma.person?.findMany?.({
+    where: { organizationId, title: { not: null }, OR: [...(emails.length ? [{ email: { in: emails, mode: 'insensitive' } }] : []), ...(users.length ? [{ linkedUserId: { in: users } }] : [])] },
+    select: { email: true, linkedUserId: true, title: true },
+  })).catch(() => [])) ?? [];
+  const out = new Map<string, string>();
+  for (const p of people) {
+    const hit = entries.find((e) => (p.userId && e.linkedUserId === p.userId) || (p.email && String(e.email ?? '').toLowerCase() === p.email.toLowerCase()));
+    if (hit?.title?.trim()) out.set(p.id, hit.title.trim());
+  }
+  return out;
 }
 
 /** The setup problems under "How this check-in runs", each with the one fix this reader may use. */
@@ -157,6 +207,8 @@ export function theSetupProblems(a: {
   /** Each participant's WhatsApp number, by participant id. */
   phones: Map<string, string | null>;
   mayReadTheAddress: boolean;
+  /** The people the lead gave questions of their own, word for word or not: they are asked those, never the general ones (D-333A). */
+  askedTheirOwn?: Set<string>;
 }): ASetupProblem[] {
   const out: ASetupProblem[] = [];
   const isLead = a.reader === 'lead';
@@ -173,14 +225,14 @@ export function theSetupProblems(a: {
       out.push({ participantId: p.id, says: `${name} is waiting for a seat on your plan, so ${first} has not been invited yet.`, fix: isLead ? null : 'view-plans' });
       continue;
     }
-    if (p.userId && p.user?.awaitingOrgApproval) {
-      out.push({ participantId: p.id, says: `${name} is from outside ${a.organisationName}, so an admin has to let ${first} in.`, fix: isLead ? null : 'let-them-in' });
+    if (p.userId && p.waiting) {
+      out.push({ participantId: p.id, says: `${name} is waiting for an admin to let ${first} into ${a.organisationName}. ${first} can do their own check-in in the meantime.`, fix: isLead ? null : 'let-them-in' });
       continue;
     }
     if (a.askedOnWhatsApp && !a.phones.get(p.id)) {
       out.push({ participantId: p.id, says: `${name} has no WhatsApp number, so ${first} answers here.`, fix: 'add-a-number' });
     }
-    if (!(p.roleAsDescribed ?? '').trim()) {
+    if (!theRoleOnRecord(p) && !a.askedTheirOwn?.has(p.id)) {
       out.push({ participantId: p.id, says: `Nobody has described ${name}'s role here, so ${first} gets the general questions.`, fix: isLead ? 'add-their-role' : null });
     }
   }
@@ -209,32 +261,36 @@ export async function readPeopleAndSetup(
   prisma: any,
   input: { groundId: string; organizationId: string; userId: string },
   now: Date = new Date(),
+  whatsapp?: { isEnabled(): Promise<boolean> } | null,
 ): Promise<PeopleAndSetup> {
   const ground = await prisma.ground.findFirst({
     /* By id alone: who may read it was asked first (assertMaySeeGround), and a guest from another organisation is a reader too. */
     where: { id: input.groundId },
     select: {
       id: true, organizationId: true, initiatorId: true, createdByUserId: true, scenario: true, status: true, approvedById: true,
-      cadence: true, cadenceDays: true, workingDays: true, cadenceAnchorDay: true, timelineDays: true, runsUntilEnded: true, startsAt: true, endsAt: true,
-      createdAt: true, overWhatsApp: true, kindOfWork: true, peersVisibleToEachOther: true, restrictExternalVisibility: true,
+      cadence: true, cadenceDays: true, workingDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, timelineDays: true, runsUntilEnded: true, startsAt: true, endsAt: true,
+      createdAt: true, overWhatsApp: true, kindOfWork: true, peersVisibleToEachOther: true, restrictExternalVisibility: true, mode: true,
       /* The type, for "What it is" where Release 2 is on (the-switchboard.ts). The words are read here and never served. */
       kindOfWorkSetBy: true, checkInType: true, checkInTypeConfirmedAt: true, label: true, brief: true,
       initiator: { select: { firstName: true, lastName: true } },
-      organization: { select: { name: true, timeZone: true, billWord: true, release2CollectionsOn: true, whatsappConnection: { select: { enabled: true } } } },
+      organization: { select: { name: true, timeZone: true, billWord: true, release2CollectionsOn: true } },
       participants: {
         select: {
           id: true, userId: true, email: true, nameGiven: true, partyType: true, managingOnly: true, roleAsDescribed: true,
           inviteDeliveryStatus: true, awaitingSeat: true, cameThroughTheLink: true, createdAt: true,
-          user: { select: { firstName: true, lastName: true, jobTitle: true, awaitingOrgApproval: true, phoneNumber: true } },
+          user: { select: { firstName: true, lastName: true, jobTitle: true, phoneNumber: true } },
         },
       },
-      checkIns: { select: { participantId: true, status: true, isSetup: true, sessionNumber: true, closedReason: true, availableFrom: true, createdAt: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } } },
+      checkIns: { select: { participantId: true, status: true, completedAt: true, isSetup: true, optional: true, isSelfCorrection: true, isClarification: true, isPostSignOff: true, sessionNumber: true, closedReason: true, availableFrom: true, createdAt: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } } },
     },
   });
   if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
   const viewer = await prisma.user.findUnique({ where: { id: input.userId }, select: { role: true, organizationId: true, email: true } });
-  const rows: Row[] = (ground.participants ?? []) as Row[];
+  /* Who waits for an admin's yes, by the one reader of who is at the door (third review, item 6); a decline is not waiting. */
+  const atTheDoor = await whoIsNotLetInYet(prisma, (ground.participants ?? []) as any[], ground.organizationId).catch(() => new Map());
+  const titles = await theTitlesOnRecord(prisma, ground.organizationId, (ground.participants ?? []) as any[]);
+  const rows: Row[] = ((ground.participants ?? []) as Row[]).map((p) => ({ ...p, waiting: atTheDoor.get((p as any).id)?.declined === false, titleOnRecord: titles.get((p as any).id) ?? null }));
   const isLead = ground.initiatorId === input.userId;
   const isAdmin = !isLead && readsAsAnAdmin({ ...viewer, userId: input.userId }, ground);
   const mine = rows.find((p) => p.userId === input.userId) ?? null;
@@ -242,16 +298,20 @@ export async function readPeopleAndSetup(
   /* The organisation's own zone, from the one owner (common/the-organisations-own-day), never a fixed fallback beside it (run 9). */
   const timeZone = ground.organization?.timeZone || (await theOrganisationsZone(prisma, ground.organizationId).catch(() => null)) || 'Africa/Lagos';
   const leadName = [ground.initiator?.firstName, ground.initiator?.lastName].filter(Boolean).join(' ').trim() || null;
-  const orgHasWhatsApp = !!ground.organization?.whatsappConnection?.enabled;
+  /* By the rule the invitations go by (howTheInvitationGoes): the platform's switch, as WhatsApp is part of every plan, on Groundwork's
+     number or its own. An own number alone said "Here, in Groundwork only" while the invitation offered WhatsApp (D-333A). */
+  const orgHasWhatsApp = !!whatsapp && (await whatsapp.isEnabled().catch(() => false));
   const askedOnWhatsApp = orgHasWhatsApp && ground.overWhatsApp !== false;
   const noEnd = !!ground.runsUntilEnded || !ground.timelineDays;
   const endsOn = noEnd ? null : theLastDayOf(ground);
   /* The people a session waits on, by the round's own rule (reports/how-many-have-answered.ts), so this and Today's "1 of 5" count the same people. */
   const answering = whoAnswersThisCheckIn(rows as any[], ground.scenario).length;
-  const howItRuns = howThisCheckInRuns({
+  /* And when the next one opens, from the one owner Ask says it from: the page never said it (recording 15, F2.9). */
+  const next = await whenTheTeamsNextCheckInOpens(prisma, ground.id, now).catch(() => null);
+  const howItRuns = [howThisCheckInRuns({
     answering, cadence: ground.cadence, workingDays: ground.workingDays, cadenceAnchorDay: ground.cadenceAnchorDay, cadenceDays: (ground as any).cadenceDays,
     endsOn, noEnd, onWhatsApp: askedOnWhatsApp, endedBy: isLead ? 'you' : (ground.initiator?.firstName || 'the person who runs it'), timeZone,
-  });
+  }), next ? theNextCheckInSaid({ at: next, zone: timeZone }) : null].filter(Boolean).join(' ');
   const planned = noEnd ? null : thePlannedSessionsOf(ground as any);
 
   if (!isLead && !isAdmin && mine) {
@@ -263,9 +323,11 @@ export async function readPeopleAndSetup(
       on: true,
       view: 'member',
       howItRuns,
-      yourRole: (mine.user?.jobTitle ?? '').trim() || 'You have not described your role yet. You can add your job title on your profile.',
+      yourRole: (mine.user?.jobTitle ?? '').trim() || 'You have not said what you do yet. Add your job title in your settings.',
       status: ground.status,
-      yourSessionsDone: planned != null ? Math.min(done, planned) : done,
+      /* How many times they checked in, never capped at the team's planned sessions: a lead's own extra check-ins are hers, and Achieng's
+         fifteen read "You have checked in 11 times so far." beside fifteen listed (D-02-R14-04). */
+      yourSessionsDone: done,
       sessionsPlanned: planned,
       runsIt: leadName,
       whoSeesWhat: `${leadFirst} knows who is here. You see the team's report once it's shared, ${named ? 'with names' : 'without names'}.`,
@@ -286,18 +348,23 @@ export async function readPeopleAndSetup(
     }
   }
   const mayReadTheAddress = isLead || !ground.restrictExternalVisibility;
-  const problems = theSetupProblems({ rows, leadUserId: ground.initiatorId, reader: isLead ? 'lead' : 'admin', organisationName: ground.organization?.name ?? 'your organisation', askedOnWhatsApp, phones, mayReadTheAddress });
+  const theirOwn: any[] = await Promise.resolve(prisma.groundContextItem?.findMany?.({ where: { groundId: ground.id, kind: 'QUESTION_FOR_PERSON', closedAt: null, aboutParticipantId: { not: null } }, select: { aboutParticipantId: true } }) ?? []).catch(() => []);
+  const askedTheirOwn = new Set<string>(theirOwn.map((q) => q.aboutParticipantId));
+  const problems = theSetupProblems({ rows, leadUserId: ground.initiatorId, reader: isLead ? 'lead' : 'admin', organisationName: ground.organization?.name ?? 'your organisation', askedOnWhatsApp, phones, mayReadTheAddress, askedTheirOwn });
 
   const leave = await leaveOfThePeopleOn(prisma, [ground.id]).catch(() => undefined);
   /* Done by the same clock the board's header reads (theSessionAndItsCount), so "N of 12 sessions done" and "Check-in M of 12" agree. */
-  const theClock = theSessionAndItsCount({ participants: rows as any[], checkIns: ground.checkIns ?? [], scenario: ground.scenario, timelineDays: ground.timelineDays, cadence: ground.cadence, cadenceDays: (ground as any).cadenceDays, runsUntilEnded: ground.runsUntilEnded }, { now, leave }).clock.currentSession;
+  const theClock = theSessionAndItsCount({ participants: rows as any[], checkIns: ground.checkIns ?? [], sent: await whatEachPersonSent(prisma, [ground.id]).catch(() => null), scenario: ground.scenario, timelineDays: ground.timelineDays, cadence: ground.cadence, cadenceDays: (ground as any).cadenceDays, runsUntilEnded: ground.runsUntilEnded }, { now, leave }).clock.currentSession;
   const rounds = theRoundsDone(theSessionRowsOf(ground.checkIns ?? [], rows), leave, now, theClock);
+  /* So far is every check-in that has opened, by the same clock, the numbered check-ins each row shows: "3 sessions so far" counted only
+     the rounds done, beside four numbered check-ins (recording 18, F2.9). How long it runs is said once, by the page's own line before it. */
+  const opened = new Set(theSessionRowsOf(ground.checkIns ?? [], rows).filter((ci: any) => ci.sessionNumber <= (theClock ?? Infinity) && (!ci.availableFrom || new Date(ci.availableFrom) <= now)).map((ci: any) => ci.sessionNumber)).size;
   /* The same function the member's page and the board read; a lead who is a party reads her own count here too. */
   const yourSessionsDone = mine ? theSessionsDoneBy(ground.checkIns ?? [], mine.id) : 0;
   const sessions = ground.cadence === 'ONE_TIME'
     ? (OPEN_STATUSES.has(ground.status) ? 'Open now. The report comes when it closes, or when everyone has answered.' : 'It has closed. The report is made from the answers given.')
     : planned == null
-      ? `${rounds} ${rounds === 1 ? 'session' : 'sessions'} so far. It runs until ${isLead ? 'you end' : `${ground.initiator?.firstName || 'the person who runs it'} ends`} it.`
+      ? (opened === 0 ? 'No check-in has opened yet.' : `${opened} ${opened === 1 ? 'check-in' : 'check-ins'} so far.`)
       : `${Math.min(rounds, planned)} of ${planned} sessions done.`;
 
   const throughTheLink = rows.filter((p) => p.cameThroughTheLink).length;
@@ -311,11 +378,25 @@ export async function readPeopleAndSetup(
   const theKind = oneOfTheKinds(drawnAs?.drawnAs) ?? oneOfTheKinds(ground.kindOfWork);
   const offered = await theBoardKindsOffered(prisma, (ground as any).organizationId ?? null).catch(() => [] as string[]);
   const kindsOffered = theKind && !offered.includes(theKind) ? [...offered, theKind] : [...offered];
+  /* An agreement's, a new hire's and an evaluation's boards are drawn for what they are for, and hold no kind by design: that is the
+     record's answer, said as it is, never "Groundwork is choosing the kind" for hours over a kind that will never come (D-324A). */
+  const OWN_BOARD: Record<string, string> = { AGREEMENT: 'an agreement', ONBOARDING: 'somebody starting', EVALUATION: 'an evaluation' };
+  const itsOwnBoard = !theKind && hasABoardOfItsOwn(ground.scenario)
+    ? `Its board is drawn for ${OWN_BOARD[familyFor(ground.scenario as any)] ?? 'what it is for'}, so it has no kind of work to choose.`
+    : null;
+  /* The read chose the situation's own board by fit, as the say-back told her (entry/what-setup-knows.ts theBoardSaidBack, fix round 3): said
+     beside the kind she can still choose, never "Groundwork is choosing the kind" over a board already chosen. */
+  const itsSituationsBoard = !theKind && !itsOwnBoard && (ground as any).kindOfWorkSetBy === 'read' && itsOwnBoardMayBeGiven(ground.scenario)
+    ? `Its board is drawn for "${THE_SCENARIO_TABLE[ground.scenario as keyof typeof THE_SCENARIO_TABLE]?.name ?? 'what it is for'}", because that fits what it tracks better than any kind of work.`
+    : null;
 
   const orgName = ground.organization?.name ?? 'your organisation';
   const othersWithAccess = isEvaluationCheckIn(ground.scenario)
     ? 'Only the people above can see it. An admin reads it only if they set it up or approved it.'
-    : `The people above and the admins of ${orgName} can see it. So can a lead in the same department, once the team's report is shared.`;
+    /* A private check-in makes no shared team report, so nobody else reads one: told the same way the check-in tells its people (D-10-R2-01). */
+    : (ground as any).mode === 'SHARED'
+      ? `The people above and the admins of ${orgName} can see it. So can a lead in the same department, once the team's report is shared.`
+      : `The people above and the admins of ${orgName} can see it. No shared team report is made from it, so nobody else reads one.`;
 
   const checkInType = await theTypeInWhatItIs(prisma, ground, isLead);
 
@@ -326,15 +407,17 @@ export async function readPeopleAndSetup(
     problems,
     sessions,
     teamSessionsDone: planned != null ? Math.min(rounds, planned) : rounds,
-    yourSessionsDone: planned != null ? Math.min(yourSessionsDone, planned) : yourSessionsDone,
+    yourSessionsDone,
     sessionsPlanned: planned,
     joinedWithTheLink,
     kindOfWork: theKind,
     kindsOffered,
+    itsOwnBoard,
+    itsSituationsBoard,
     othersWithAccess,
     runsIt: leadName,
     organisationName: orgName,
-    roleDescribed: Object.fromEntries(rows.map((p) => [p.id, !!(p.roleAsDescribed ?? '').trim()])),
+    roleOnRecord: Object.fromEntries(rows.map((p) => [p.id, { jobTitle: theJobTitleOnRecord(p) }])),
     ...(checkInType ? { checkInType } : {}),
     stillATest: whoElseHasAnswered(rows, ground.checkIns ?? [], ground.initiatorId).length === 0,
   };

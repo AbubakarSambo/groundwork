@@ -22,7 +22,7 @@ describe('nobody has started yet (to Grace)', () => {
   const w = { label: 'Sales team, Q4', invited: ['Kevin', 'Joseph', 'Peter', 'Mercy'], invitedOn: MON, reminded: ['Kevin'], remindingAgainOn: [TUE] };
   it('on: who, who has had a reminder, and when the next goes', () => {
     const said = theWaitingWords('Grace', w);
-    expect(said.subject).toBe('Nobody has started "Sales team, Q4" yet');
+    expect(said.subject).toBe('None of the people you invited has started "Sales team, Q4" yet');
     expect(said.lines).toEqual([
       /* Changed 6 December 2026 (Msingi round 8, group E): full days with their weekday and plain sentences, never "12 Oct 2026". */
       'Hello Grace. Kevin, Joseph, Peter and Mercy were invited to "Sales team, Q4" on Monday 12 October, and none of them has started yet.',
@@ -97,7 +97,7 @@ describe('"here is what is new" (to Wanjiru)', () => {
       platformSetting: { findUnique: async () => ({ value: { at: '2026-10-01T00:00:00Z' } }) },
       organization: { findUnique: async () => ({ directMorningOn: on }) },
       ground: { findMany: async () => [{ id: 'g1', label: 'Litigation team daily', initiatorId: 'u-w', runsUntilEnded: true }] },
-      checkIn: { findMany: async () => [{ status: 'COMPLETED', sessionNumber: 3, participant: { userId: 'u-d', managingOnly: false, nameGiven: null, user: { firstName: 'David', awaitingOrgApproval: false } } }, { status: 'NOT_STARTED', sessionNumber: 3, participant: { userId: 'u-b', managingOnly: false, nameGiven: null, user: { firstName: 'Brian', awaitingOrgApproval: false } } }] },
+      checkIn: { findMany: async () => [{ status: 'COMPLETED', sessionNumber: 3, participant: { userId: 'u-d', managingOnly: false, nameGiven: null, user: { firstName: 'David' } } }, { status: 'NOT_STARTED', sessionNumber: 3, participant: { userId: 'u-b', managingOnly: false, nameGiven: null, user: { firstName: 'Brian' } } }] },
       user: { findUnique: async () => ({ email: 'wanjiru@muchemi.test', firstName: 'Wanjiru', deletedAt: null, isActive: true, organizationId: 'org-m' }) },
       notification: { findFirst: async () => null },
     };

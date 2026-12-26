@@ -47,10 +47,11 @@ export function makeService(ground: any, opts: { userRole?: string; awaitingSeat
   ];
   const checkIns = ground.participants.map((p: any, i: number) => ({ id: `c${i}`, participantId: p.id, sessionNumber: 1, status: 'COMPLETED' }));
   const prisma: any = new Proxy({
-    ground: { findUnique: jest.fn(async () => clone()) },
+    /* The check-in's rows on the check-in, as the one count of the round reads who answered (theRoundOn; retest 20, D-08-R20-01). */
+    ground: { findUnique: jest.fn(async () => ({ ...clone(), checkIns: checkIns.map((c: any) => ({ ...c, isSetup: false, availableFrom: new Date('2026-09-21T06:00:00Z'), createdAt: new Date('2026-09-20T06:00:00Z'), completedAt: new Date('2026-09-22T09:00:00Z'), turns: [{ id: `t-${c.id}`, createdAt: new Date('2026-09-22T08:00:00Z') }] })) })) },
     user: {
       findUnique: jest.fn(async ({ select }: any) => {
-        if (select && ('awaitingOrgApproval' in select || 'awaitingSeat' in select)) return { awaitingOrgApproval: false, awaitingSeat: !!opts.awaitingSeat };
+        if (select && ('awaitingSeat' in select)) return { awaitingSeat: !!opts.awaitingSeat };
         return { role: opts.userRole ?? 'MEMBER', organizationId: 'org-1' };
       }),
     },

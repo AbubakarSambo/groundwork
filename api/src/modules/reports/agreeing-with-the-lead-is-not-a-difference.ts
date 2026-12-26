@@ -1,5 +1,6 @@
 import { aDealsFigure } from '../board/a-deals-units-are-not-a-target';
 import { theNumbersIn } from './a-number-written-as-a-word-is-a-number';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * SAYING THE SAME TARGET AS SOMEBODY ELSE IS NOT A DIFFERENCE WITH THEM (engine test, second run, Drop Access, Tuesday to Thursday).
@@ -20,7 +21,7 @@ import { theNumbersIn } from './a-number-written-as-a-word-is-a-number';
 
 export interface ASide { label: string; view: string }
 
-const FIGURES_IN_A_VIEW = (t: string): number[] => [...String(t ?? '').matchAll(/(?<![\d.,])\d[\d,]*(?:\.\d+)?(?![\d])/g)]
+const FIGURES_IN_A_VIEW = (t: string): number[] => [...String(t ?? '').matchAll(new RegExp(String.raw`(?<![\d.,])${A_NUMBER}(?:\.\d+)?(?![\d])`, 'g'))]
   .map((m) => Number(m[0].replace(/,/g, '')))
   .filter((n) => Number.isFinite(n) && !(n >= 1900 && n <= 2100));
 

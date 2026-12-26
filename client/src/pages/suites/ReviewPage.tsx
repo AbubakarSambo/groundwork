@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { reviewsApi, type AReview, type ReviewForTheWriter, type YourAppeal, type AppealForAnotherReader, type ReviewForThePerson, type TheRecord, type ABriefing, type RecogniseForTheWriter, type RecogniseForThePerson, type AReviewAsPictured } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
-import { Page, PageTitle, Section, Panel, Button, Note, ProofMark, FieldLabel, TextArea, TextField, RowList, Row, FoldedLine, EdgeList, EdgeRow, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Panel, Button, Note, ProofMark, FieldLabel, TextArea, TextField, RowList, Row, FoldedLine, EdgeList, EdgeRow, Skeleton, Placed } from '@/components/gw/ui'
 
 /**
  * ONE PERFORMANCE REVIEW (E4, #/suite/reviews/:id, group 2 piece 4). The wording is copied from the
@@ -134,7 +134,8 @@ function TheReview({ r, myUserId }: { r: AReview; myUserId: string | null }) {
       <div className="gwui-cards-3">
         <Section heading="What Groundwork noticed" note="Proof first. Anything only said is marked.">
           {r.noticed.length === 0
-            ? <p className="gwui-panel-text-muted">Groundwork has not written this part yet.</p>
+            /* Written once, when the review starts, and never again: an empty one is not a part still to come (D-16-04). */
+            ? <p className="gwui-panel-text-muted">Groundwork has nothing from the record to point out here.</p>
             : (
               <RowList label="What Groundwork noticed">
                 {r.noticed.map((n, i) => (
@@ -659,6 +660,7 @@ const EDGE = { rec: 'ready', act: 'decide', att: 'look', con: 'concern' } as con
 function TheReviewAsPictured({ p }: { p: AReviewAsPictured }) {
   return (
     <>
+      <Placed as="About this review, in three questions">
       <div className="g3">
         {p.readings.map((r) => (
           <div key={r.label} className="panel pad gw-col-6">
@@ -668,8 +670,10 @@ function TheReviewAsPictured({ p }: { p: AReviewAsPictured }) {
             {/* What it rests on, from the record (Hafsah, 25 October: each reading with its evidence, never a combined score). */}
             {(r.evidence ?? []).length > 0 && <ul className="gw-evidence">{(r.evidence ?? []).map((e) => <li key={e} className="t-tiny mut">{e}</li>)}</ul>}
           </div>
+
         ))}
       </div>
+      </Placed>
       {p.committed.length > 0 && (
         <Section heading={p.committedHeading}>
           <EdgeList label={p.committedHeading}>{p.committed.map((c) => <EdgeRow key={c.title} kind={EDGE[c.tone]} reason={null} title={c.title} detail={c.says} />)}</EdgeList>

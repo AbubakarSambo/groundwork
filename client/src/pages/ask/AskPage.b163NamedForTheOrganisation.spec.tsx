@@ -33,10 +33,12 @@ function renderAsk() {
  * second heading. This spec used to pin the page heading to the organisation's name (B-163) and "Chat" as an eyebrow (B-229).
  */
 describe('the Ask page is the prototype\'s #/chat: "Chat", then the panel named for the organisation', () => {
-  it('is titled "Chat", the word the bottom bar that opens it uses', () => {
-    useAuthStore.setState({ user: { id: 'u1', organization: { name: 'Kijani Foods' } } as any })
+  /* CHANGED (recording 18, F4.F1.4): the page was headed only "Chat". The standard names it "[first name]'s assistant". */
+  it('is titled with her assistant\'s name, "[first name]\'s assistant"', () => {
+    useAuthStore.setState({ user: { id: 'u1', firstName: 'Abubakar', organization: { name: 'Kijani Foods' } } as any })
     renderAsk()
-    expect(screen.getByRole('heading', { level: 1, name: 'Chat' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Abubakar\u2019s assistant' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Chat' })).toBeNull()
     expect(screen.getByTestId('ask-box')).toBeTruthy()
   })
 

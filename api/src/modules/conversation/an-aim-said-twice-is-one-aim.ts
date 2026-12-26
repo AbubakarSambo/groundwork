@@ -1,4 +1,6 @@
+import { theyCountTheSameThing } from '../board/a-target-said-again-is-that-target';
 import { theDatesIn } from './a-day-is-not-a-target';
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * "UNITS OF TEA SOLD IN ABUJA (10,000)" AND "10,000 UNITS (10,000)", ON THE SAME BOARD.
  *
@@ -28,7 +30,7 @@ const WHAT_IS_LEFT = (name: string): string =>
        sat on a sales board because "n180m" survived the strip as a word (adversarial run, 20 Sep 2026). */
     .replace(/[₦$£€]/g, ' ')
     .replace(/\b(ngn|naira|usd|gbp|eur|n)(?=\s*\d)/g, ' ')
-    .replace(/\b\d[\d,.]*\s*(k|m|bn|million|thousand)?\b/g, ' ')
+    .replace(new RegExp(String.raw`\b${A_NUMBER}(?:\.\d+)?\s*(k|m|bn|million|thousand)?\b`, 'g'), ' ')
     .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand|million)\b/g, ' ')
     .replace(/\b(units?|items?|things?|pieces?|bags?|boxes?|cases?|sales?|total|in total|overall|target|goal|objective|of|the|a|an|for|this|our|team|company|year|month|week|quarter|q[1-4]|period)\b/g, ' ')
     /*
@@ -140,6 +142,23 @@ export function isAnExistingAimRestatedWithoutItsNumber(fresh: AnAim, existing: 
     const theirs = wordsOf(e.name);
     return theirs.size > 0 && [...mine].every((w) => theirs.has(w));
   });
+}
+
+/**
+ * ONE HOLDER AND ONE FIGURE IS ONE AIM (20-day run, D-02-R4-02 and D-03-R4-02). Hamid's board held "Containers stuffed and sealed at
+ * Kitengela" (60) from set-up and "Seal 60 containers" (60) from a later chat, and the board read 39 on one and 47 on the other: the
+ * wording match above could not see that "seal" and "sealed" are one thing. Achieng's "aiming to keep overtime under 900 dollars a week"
+ * was written as hers beside the team's "Yard overtime a week" (900). Nobody holds two aims of the same figure, so a figure already held
+ * by the same person (or by the team, given the team's aims) is that aim, however it is worded. An aim with no figure is the same aim
+ * only by the same name. The figure has to count the same thing too: "2 hires" and "2 reports" for one person are two aims.
+ *
+ * @param held the aims of ONE holder: one person's own, or the team's. Never a mix of holders.
+ */
+export function theAimItIs<T extends AnAim & { unit?: string | null }>(aim: AnAim & { unit?: string | null }, held: readonly T[]): T | undefined {
+  const name = (aim.name ?? '').trim().toLowerCase();
+  /* And the same thing counted (whatItCounts, the one reading of it, over the name and its unit): "2 hires" and "2 reports" are two aims. */
+  const counted = (a: AnAim & { unit?: string | null }) => `${a.name ?? ''} ${a.unit ?? ''}`;
+  return held.find((o) => (aim.target != null && o.target === aim.target && theyCountTheSameThing(counted(aim), counted(o))) || (o.name ?? '').trim().toLowerCase() === name);
 }
 
 /** The fresh aims worth writing, with any restatement of an existing one left out. */

@@ -56,15 +56,15 @@ describe('what the check-in still needs', () => {
     expect(BLOCK).toContain('When does this start?')
     expect(BLOCK).toContain('How long does it run?')
     /* Both send you to the one control that already exists rather than growing a second one here. */
-    expect(BLOCK).toContain('Set a start date on People and setup')
+    expect(BLOCK).toContain('Set a start date on People &rarr;')
   })
 
   it('says the rhythm is a default rather than a decision', () => {
     expect(BLOCK).toContain('Nobody has set this, so it is every two weeks by default')
   })
 
-  it('and gets the name of the People and setup tab onto a screen that never said it', () => {
-    expect(BLOCK).toContain('Set it on People and setup')
+  it('and gets the name of the People tab onto a screen that never said it', () => {
+    expect(BLOCK).toContain('Set it on People →')
   })
 
   it('and is a slot on the end screen, not markup inside it', () => {
@@ -81,7 +81,7 @@ describe('and the flag it runs on', () => {
   })
 
   /* U.6 review: on the entry path the unchosen rhythm is now said once, in the setup (TheSetup's
-     "Not set yet. This will run every 2 weeks unless you pick one."), rather than again in this
+     "We’ll use every 2 weeks unless you pick another."), rather than again in this
      block on the report. Same flag, one place. */
   it('is used on the entry path, where the page already tracked it and acted on nothing', () => {
     expect(ENTRY).toContain('cadenceChosen={cadenceChosen}')

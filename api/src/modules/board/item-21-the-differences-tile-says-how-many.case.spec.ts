@@ -23,7 +23,7 @@ describe('the Differences tile, as each reader reads it', () => {
     expect(t).toEqual(expect.objectContaining({ value: '2', sub: 'None of them has been settled yet.' }));
   });
   it('one difference that cannot be named reads as before', () => {
-    const t = atAGlanceTiles({ agreed: 0, stillOpen: 1, movedOnTargets: null, blocked: 0, waiting: 0, backedPct: null, numberWasSaid: false }).find((x) => x.label === 'Differences');
+    const t = atAGlanceTiles({ agreed: 0, stillOpen: 1, movedOnTargets: null, blocked: 0, waiting: 0, proof: null, numberWasSaid: false }).find((x) => x.label === 'Differences');
     expect(t!.sub).toBe('It has not been settled yet.');
   });
 });

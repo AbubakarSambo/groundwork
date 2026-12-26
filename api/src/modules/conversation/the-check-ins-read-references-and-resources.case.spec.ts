@@ -179,7 +179,9 @@ describe('the check-ins read References and resources', () => {
     const { service, handed } = aServiceFor(NGOZI);
     await service.sendMessage('ci1', 'u-ngozi', 'The invoice is still waiting for Abena to approve it.');
     const all = allOf(handed);
-    for (const t of [REFERENCES_HEADING, STAGE, COACH, RISK, NOTE_ON_NGOZI, HELP_NGOZI, 'IMG_2231.jpg was read as a signed order, filed as evidence on Harbor Foods. It counts as proof.']) expect(all).toContain(t);
+    for (const t of [REFERENCES_HEADING, STAGE, COACH, RISK, NOTE_ON_NGOZI, HELP_NGOZI, 'The signed order was filed as evidence on Harbor Foods. It counts as proof.']) expect(all).toContain(t);
+    /* Changed 25 December: a file has one name since 23 December, what it is and never what its sender's phone called it. */
+    expect(all).not.toContain('IMG_2231');
     expect(all).not.toContain(NOTE_ON_FEMI);
     /* The rules still arrive once, as how this team works, as they did before. */
     expect(all.split('Samuel checks data before market reports go to the client.').length - 1).toBeGreaterThan(0);
@@ -197,10 +199,10 @@ describe('the check-ins read References and resources', () => {
 describe('the block, as the model reads it', () => {
   it('knowledge in plain sentences, never a script, and empty when there is nothing on record', () => {
     expect(theReferencesBlock({ stageNeeds: [], coaching: [], risks: [], theirNote: [], proofAddedToday: [], firstName: 'Ngozi' })).toBe('');
-    const block = theReferencesBlock({ stageNeeds: [], coaching: [COACH], risks: [], theirNote: [HELP_NGOZI], proofAddedToday: [{ fileName: 'IMG_2228.jpg', readAs: 'A photo', itemName: 'Mama Mboga Mart', countsAsProof: false, shows: null }], firstName: 'Mercy' });
+    const block = theReferencesBlock({ stageNeeds: [], coaching: [COACH], risks: [], theirNote: [HELP_NGOZI], proofAddedToday: [{ name: 'The photo', itemName: 'Mama Mboga Mart', countsAsProof: false, shows: null }], firstName: 'Mercy' });
     expect(block).toContain('Never read them out as a list.');
     expect(block).toContain('WHAT THE LEAD WANTS YOU TO HELP MERCY WITH');
     expect(block).toContain('Never say it, never quote it, and never say or hint that anything was written about them.');
-    expect(block).toContain('- IMG_2228.jpg was read as a photo, filed as evidence on Mama Mboga Mart. It does not count as proof.');
+    expect(block).toContain('- The photo was filed as evidence on Mama Mboga Mart. It does not count as proof.');
   });
 });

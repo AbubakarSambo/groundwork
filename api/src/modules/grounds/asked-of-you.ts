@@ -1,5 +1,5 @@
 import { DependencyStatus } from '@prisma/client';
-import { blockerHasSubstance, dedupeDependencies, type ReadDependency } from '../board/reads';
+import { blockerHasSubstance, type ReadDependency } from '../board/reads';
 import { peersAreNamedOn, theReaderBySignIn } from '../reports/peers-are-named';
 import { theDueFields } from './when-a-handoff-is-due';
 
@@ -99,7 +99,7 @@ export function askedOfYou(
     && (r.fromParticipant?.userId ?? null) !== reader.userId);
 
   /* The same rules the board uses for what counts as one real handoff. */
-  const kept = dedupeDependencies(onYou as (AskedOfYouRow & ReadDependency)[])
+  const kept = (onYou as (AskedOfYouRow & ReadDependency)[])
     .filter(blockerHasSubstance)
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   if (kept.length === 0) return null;

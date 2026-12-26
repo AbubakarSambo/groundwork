@@ -155,14 +155,24 @@ function AskForAFreshLink({ kind, title, sub, button }: { kind: 'sign-in' | 'res
  * What is actually true for this reader is that the link itself has already been used, and that
  * being signed in already means there is nothing left to do but carry on.
  */
+/*
+ * 20-DAY RUN, D-059: AMA'S USED LINK, OPENED WHILE ACHIENG WAS SIGNED IN. She read only "This link has already been used. You're signed in,
+ * so you can carry on." The page cannot tell whose link it was, so it says who is signed in and what to do either way, with the same two
+ * ways on as an invitation that is for somebody else (InvitePage): Go to Today, or sign out.
+ */
 export function LinkAlreadyUsedConfirmed({ sentence }: { sentence: string }) {
   const navigate = useNavigate()
   const signedIn = useAuthStore(s => !!s.isAuthenticated)
+  const who = useAuthStore(s => [s.user?.firstName, s.user?.lastName].filter(Boolean).join(' ').trim() || s.user?.email || '')
   if (signedIn) {
     return (
-      <AuthCard title="This link has already been used" sub="You're signed in, so you can carry on.">
+      <AuthCard
+        title="This link has already been used"
+        sub={`${who ? `You are signed in as ${who}.` : 'You are already signed in.'} If the link was sent to you, you can carry on from Today. If it was sent to somebody else, sign out here, and they can ask for a new sign-in link on the sign-in page with their own address.`}
+      >
         <Stack gap={10}>
           <Button wide onClick={() => navigate('/today')}>Go to Today</Button>
+          <Button kind="quiet" wide to="/signout">Sign out</Button>
         </Stack>
       </AuthCard>
     )

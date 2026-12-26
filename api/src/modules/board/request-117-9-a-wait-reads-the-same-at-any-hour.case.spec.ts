@@ -77,7 +77,6 @@ describe('request 117 (9): the coaching and the probes say the day, at any hour'
     expect(c.yours.beforeNextTime[0]).toBe('Baraka Mwangi and Amani Wekesa are waiting on you for the discount and the price list. The first of these waits began on 24 September. Either do them, or give a date you can do them by.');
     const g: any = await svc().coachingForTheBoard('g1', 'u-grace');
     expect(g.eachPerson.find((p: any) => p.who === 'Amani Wekesa').probe[0])
-      /* Since 12 October a wait on a colleague is said as Amani's own account, with the note beside it (248e81b38). The day stays. */
-      .toBe('Amani Wekesa says the work has been waiting on Rukia Otieno for the price list since 29 September.');
+      .toBe('Amani Wekesa has been waiting on Rukia Otieno for the price list since 29 September.');
   });
 });

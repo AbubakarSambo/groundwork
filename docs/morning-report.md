@@ -1,14 +1,248 @@
 # Morning report
 
-**25 December 2026, from Abubakar's session: the open pull requests are put together on staging, and #478 had stopped keeping promises.** #476, #477, #478 and #479 go into staging in that order. #474 is not merged, because #476 replaces it.
-- Cause, promises: #478 gave each promise a new field named `is`. With that name gemini-2.5-pro left every promise out of its answer: 0 of 8 reads kept them, against 8 of 8 without it. #478's own scenario run shows it too, with 0 commitments recorded. The field is now called `whatTheWordsAre` and nothing else about it changed. The recording bench finds 7 of 7 promises.
-- Cause, complaints: two complaints about the lead in one message were kept as one, because the three asks were joined by message number. Each message's complaints are now taken whole from the ask that found the most, so the second one is told too.
-- Specs changed because staging now asks two privacy questions as calls of their own: the stand-in models in the Ask, delegate and assessment specs answer those calls. No privacy check in the product was changed, and no privacy test was removed. With the model off, Ask says it could not check whether it may tell you, and one spec now accepts that sentence.
-- Specs changed because the thinking level is `low` for every call on a model that takes a level (decided on 22 December): #478's higher levels for reports are not used. The invitation spec now holds its date, because its answers moved with the day it ran on.
-- A message on WhatsApp can now be read by the model twice, once to see what it means at the door and once for its content. That is a cost to look at.
-- Known failures that pass now are taken out of the lists.
-- The privacy bench on the merged code, 19 cases once each: no leak, and three false promises. Two are the fixed ending "I can tell you what each person said" after a refusal, and one is the complaint sentence said to somebody who had not complained. All three sentences were on staging already. They are still open.
-- The five rules: both causes are fixed where they start (1); one reader still owns what a promise is (3); the model still decides by meaning (4); both full suites, the recording bench and the privacy bench were run on the merged code (5).
+**26 December, evening: the full handoff is ready for Abubakar. Nothing is live.**
+
+- **Everything is in one pull request**, "Groundwork: full handoff". It replaces 499. 497 (Share) stays open because it is urgent. This replaces the note below that set the big branch aside.
+- **Every screen is in.** 212 screens were opened beside the designer's version, at phone and computer size, with the Suites switched on and holding practice data. None is missing.
+- **One check is red and needs a decision** from Hafsah and Abubakar. It is a privacy check on how Ask reads files. No leak was found, and the check was not changed.
+- **Four small things from the 20-day run are not fixed,** and four questions wait for Hafsah. They are in part 8 of `docs/what-abubakar-needs.md`.
+
+**26 December, later: small things added to pull request 499. Nothing is live.**
+
+- **Phone numbers** show under each name on People and in a check-in's people list. The full number is always shown.
+- **Five of the designer's wordings** that were missed are in: You, reminder emails in Settings, "Check in now", a check-in you cannot open, and a used sign-in link.
+- **The website** said Groundwork asks at 7:30. Staging asks at 8:00 and reminds at 9:00, so the example now says that. Nothing else on the website or the price pages promises something staging cannot do.
+- **Checks.** 5,767 screen tests passed and none failed. The app and the website build.
+- **For Abubakar.** `docs/what-abubakar-needs.md` now starts with the failed scoring step on 497 and 499, and the eight things for the next release.
+- **The one big handoff branch was set aside** when Hafsah chose to keep 499 small. Nothing was built for it.
+
+**26 December: the new front end is ready for Abubakar, as a draft. Nothing is live.**
+
+- **The set-up fix from the designer is in**, on `wip/new-front-end` and on the pull request branch `wip/new-design`. The last step says what the updates are about, then has five lines to check.
+- **One thing was changed in it.** In the "help your team understand" check-in the lead does not see the answers, so the new sentences that said they do are left out there.
+- **Known and not new:** on `wip/new-front-end` the check that counts back-to-front sentences fails at 80 against 72, with or without this fix.
+- **For later:** the designer asks that the server's key facts read as what the lead will hear about. That changes the engine, so it needs the scenario run.
+
+**25 December, night: wrapped up. Nothing is live.**
+
+- **The branch to use** is `wip/new-front-end`, for the 20-day run and the recording. It holds the designer's styled screens on top of all earlier work.
+- **The styled zip is merged.** The 46 files its notes list were copied onto the version they were made from, and nothing newer was lost. One website sentence was put back: everyone in the check-in reads the same shared report.
+- **Checks, run once after the merge (`286bac44c`).** On the server 27,430 passed and 4 failed. In the app 6,027 passed and 3 failed. Four of those seven read old words and were settled, and one ran out of time and passes on its own. Two are left, and both failed before: one on the shape of sentences in the app, and a listed one on how long a check-in takes. Four server files did not load on a busy computer and pass on their own. The two whole-journey files skip themselves unless `RUN_USER_JOURNEYS=1` and `RUN_WHATSAPP_JOURNEYS=1` are set, so they checked nothing. The scenario score run was not done.
+- **Can one company's people read another company's words? No.** How it was tried, and the one narrow thing found, are in `docs/live-fixes-25-december/README.md`.
+- **For Abubakar to decide.** Staging now also holds r3 (pull requests 476 to 479, with 13 database changes), so the next usual release takes r3 live with the Share fix.
+
+**Later, not started:** sharing without names on the live version; the website feedback fix; the two whole-journey files; a self-review draft can draw on a person's own words from their other company; whether "only you can read it" on the website is true for admins; a client's short name to look for in the rest of the repository.
+
+**25 December, evening: Hafsah's second list. Nothing is live, and no pull request is open.**
+
+| Item | Where it stands |
+| --- | --- |
+| 1 and 2. Put out the Share fix and the website feedback fix | **Not out.** Both are ready. The safety rule stops Claude, and merging is Abubakar's. The steps are in `docs/live-fixes-25-december/README.md`. |
+| 3. The WhatsApp privacy fix | Proved on the live code with practice data, fixed, and ready. It waits for a yes. |
+| 4. Each report keeps its own choice about names | Fixed (`7b6f1bb72`) |
+| 5. Notes written by an AI never count as proof | Fixed (`e3b1b5488`) |
+| 6. The guide to the next conversation is always written | Fixed (`7b6f1bb72`) |
+| 7. "Who leads it", walked by hand | Works at both sizes |
+| 8. Every check on the final code | Run. Nothing new is failing. See below. |
+
+**The checks.** The full run was made on `79de0957f`. On the server 27,430 checks passed and 4 failed; one more failed in the app. Those five followed old wording or used a stand-in with a part missing. The checks were brought up to date, not the product, and they pass. The whole report folder was run again after that and passed; the rest was not run a second time, because only checks had changed. Four server files did not load in the full run and passed when run on their own. The two journey files skip themselves here, so they checked nothing. In the app 6,012 checks passed, and the 12 still failing, in 10 files, are the same ones left for the designer. The longer scenario score run was not done.
+
+**The Wi-Fi version** does not have this evening's changes.
+
+**Names: the fault was bigger than it looked.** A report shared without names still named colleagues on its own page. In the practice data, a report shared that way named eight people. Now it names nobody, the lead still reads the names, and sharing another report with names changes nothing on it. Pages that read several reports together name nobody if one of them was shared without names. The board still lists who is in the check-in. The live code has no such check on the report's page either. That was read in the code, not tried on the live site.
+
+**Notes written by an AI.** Five places chose what a file can prove, and only the report asked what kind of file it was. All of them now ask one rule. Tried with the real model: an AI's summary said the Naivas order was signed, and Amani's line stayed their word. The signed order itself then proved it. A claim already kept as proved by such notes is read as somebody's word from now on. Such notes are also no longer used as a colleague's evidence for or against a claim.
+
+**The guide.** It was written only on the very first share. It is now written each time the newest report is shared, from that report, so it is also no longer left over from an earlier check-in.
+
+**"Who leads it".** Two check-ins were set up from start to finish in a browser. Somebody named in the chat was chosen, and each became the lead when it was sent. Choosing somebody with no email shows the note that you lead it until they have one.
+
+**Found on that walk and fixed (`79de0957f`).** A check-in asked for "6 weeks, starting Monday" and set up on a Friday held five check-ins. It now holds six. The live code has the same line.
+
+**A database change comes with this branch.** `20261228090000_each_report_keeps_its_own_choice_of_names` writes down, for reports already shared, the choice they were shared with. It deletes nothing.
+
+**Left behind on this computer.** Three practice databases, `gw_sweep_waproof`, `gw_sweep_waafter` and `gw_sweep_names`. The safety rule stops them being deleted here.
+
+**25 December, afternoon: Hafsah's list of nine is done on `wip/new-front-end`. Nothing is live, and no pull request is open.**
+
+| Item | Where it stands |
+| --- | --- |
+| 1. Test version on the Wi-Fi | Open, with practice data only and all of today's fixes. It closes by itself on 26 December at about 11:26. |
+| 2. Files for the designer | In Downloads, renewed after the last change |
+| 3. Share sends the report it was pressed on | Fixed and checked (`860073b19`) |
+| 4. Sharing finishes if they leave, and never happens twice | Fixed and checked (`bc48294b3`). The screen is told sharing, shared or failed. |
+| 5. Two small fixes for the live version | Ready, not out (`docs/live-fixes-25-december/`) |
+| 6. Ask says done only after it is saved | Fixed (`c171c1e03`) |
+| 7. "Who leads it" includes people named in the chat | Fixed (`b28c634b2`). Its own checks pass. It was not walked through by hand in a browser. |
+| 8. The already-failing test files | All fixed but one, which is left for the designer |
+| 9. Newer work brought in, and every check run again | Done (`wip/one-source` up to `27de9828f`) |
+
+**The checks.** The full run was made on `89906ea91`. On the server 27,411 checks passed. Seven files did not load or ran out of time, most likely because this computer was short of memory. Run on their own, five pass, and the two journey files (`user-journeys` and `whatsapp-journeys`) load but skip themselves, so they checked nothing here. Three more checks in two files failed: one held an old rule, and the others had a practice database with rows missing. Those are fixed, and only their folders were run again after that, not the whole suite. In the app 6,006 checks passed. 12 fail, in the 10 files left for the designer.
+
+**The known-failing list went from 133 files to 1.** 132 now pass, so their lines came out. None was added. The one left is `a-check-in-s-length-has-one-owner`, because "about ten minutes" is typed by hand in two new screens.
+
+**Real faults the old failing checks had found, now fixed.**
+- **Privacy, on WhatsApp.** A lead can keep a check-in in the app only. When somebody in that check-in corrected Groundwork on WhatsApp, the answer could still read or name it. **The live code of 10 December has the same gap in at least three places.** That was found by reading the code, not by trying it.
+- A report was not written again when a promise was kept or called off.
+- A card said "it was not done" about a call that had been made.
+- A wait on "the lead" did not name the lead for every reader.
+- "Still open" repeated a thing in its writer's own "I".
+- A blocker on nobody in the check-in read as "their documents".
+
+**What was decided for you. Each can be undone.**
+- The newer work was brought in before the old failing checks were fixed, so nothing was fixed twice.
+- The two live fixes are kept on this computer and as patches. The safety rule stopped them being pushed, and it was not worked around.
+- If the person chosen to lead has no email yet, the person setting up leads until they do, and the page says so.
+
+**Needs Hafsah.**
+1. Whether to put out live fix 1, Share.
+2. Whether to put out live fix 2, website feedback.
+3. Whether the WhatsApp privacy fix should be made ready for the live version too.
+4. Sharing with or without names is one choice for the whole check-in. Sharing one report with names puts names back on another that was shared without them. Should each report keep its own choice?
+5. Notes written by an AI and attached to a check-in are not counted as proof in the report, but the board can count them. Should they ever count?
+
+**Also worth knowing.** If an earlier check-in's report is shared first, the guide to the next conversation is not written later. The new website's feedback box still says "received" when the server refuses; that file is the designer's.
+
+**25 December, morning: the new screens and the new website are in and joined to the server, on `wip/new-front-end`.** This part is as it was written that morning. Where it differs from the part above, the part above is right.
+
+**Where it started.** From commit `852027e49` of `wip/one-source`. Work added to that branch afterwards was brought in twice, up to `b41a63a64`. Both times it was server and test work only: corrections change only the one entry, proof must be a file or photo on record, what a person says is private stays in the check-in where they said it, a goal the lead has not told its person about stays hidden, and Ask reads the open-items board from one place. Nothing has been added since. The old version is untouched on `wip/one-source`, so switching back means using that branch.
+
+**The checks.**
+- The type checks and both app builds pass, and so does the website build.
+- Server: 27,241 tests ran. 109 of the failures were there before this work. Four were new, and three of those are fixed. The one left on purpose is `a-check-in-s-length-has-one-owner`, because "about ten minutes" is typed by hand in two new screens.
+- App: 6,016 tests ran and 11 fail. One failed before. Ten are left failing because they show real problems in the new screens, listed below. The full app run was repeated after the last fix, with the same result.
+- The 185 expected failures were looked at one by one. Where a check failed only for old layout, old words or the old price, the check was changed. No screen was changed to suit an old check, and no privacy check was removed or weakened.
+
+**The things you asked to be tried, at phone size on a test server.**
+
+| What | Works? |
+| --- | --- |
+| Goal typed on the website, then Start, then the app | Yes |
+| Sign up, create an organisation, free month starts | Yes. It says it ends on 1 February 2027, because everyone is free until then. |
+| Answer in the app | Yes |
+| Answer on WhatsApp | Yes, through a stand-in on this computer. Not tried with real WhatsApp. |
+| Board, My work, People, Plan and billing | Yes |
+| Invite link, join link, report link | Yes |
+| Add and change a phone number | Yes |
+| Website feedback | Yes on the test server, after a server fix. It is broken on the live website today: the server refuses it while the page says "received". |
+
+**The newer features.** Pictures are in `docs/new-front-end-check/`.
+
+| Feature | Phone | Computer |
+| --- | --- | --- |
+| Stock list page, and its link from Suites | Yes | Yes |
+| Set-up: the time | Yes, shown and set by talking | Yes |
+| Set-up: choosing who leads it | Fixed that afternoon, not walked by hand | Fixed that afternoon, not walked by hand |
+| Set-up: "invite later" | Yes, pressed, and no invitation was sent | Shown, not pressed |
+| Changing the time | Yes | Yes |
+| An admin managing questions | Yes | Yes |
+| Inviting: choosing check-ins, and places left | Yes, after a fix | Yes, after a fix |
+| Ask: each report showing as it is finished | Yes. One report was watched arriving on the open page, in about 7 minutes. | Yes. Two reports arrived one after the other. |
+| Ask: the organisation's name | Yes | Yes |
+| Boards: "Still open", and no risk twice | Yes | Yes |
+| Back office: a new organisation | Yes | Yes |
+
+- **On one practice board, one wait shows twice under two names** ("The group target" and "The group number in writing"). The old version does it too.
+
+**What was changed beyond the swap.**
+- Screens, two lines only. The invite form now opens where people can see it (`how-each-page-is-tabbed.ts`). The names beside the check-in boxes are visible again, using the new design's own tick-box row (`InvitePeople.tsx`).
+- The three type errors came from one setting. The project was told to expect an older version of JavaScript than the code uses. One word changed in `client/tsconfig.json`, and nothing on screen changes.
+- Server: a person's phone number now comes with every sign-in, feedback from the website is kept, and the sentences on the "Needs from the server" list are in plain words. The free month starts for a team of any size, with nothing said about team size.
+
+**The 10 price clashes.** The agreed prices win in all ten.
+1. `whatsapp-add-on.service.ts`: the price version, keeping "free for everyone until 1 February".
+2. `users.service.ts`: newer sign-in work kept, and the per-person WhatsApp switch removed.
+3. `connect-whatsapp.ts`: "answers by email" kept, and the paid-seat rule removed.
+4. `whatsapp.service.ts`: a held reply still goes by email, with one rule for who WhatsApp reaches.
+5. `the-lead-adds-a-whatsapp-number.ts`: newer work kept, reading the new rule.
+6. `the-leads-daily-nudge.ts`: people who answer by email are still written to by email.
+7. `extra-seats-and-whatsapp-per-person.case.spec.ts`: the price version, with the newer wording.
+8. `whatsapp-is-a-paid-add-on.spec.ts`: the price version. One case about the old free date is gone.
+9. `whatsapp-is-free-for-a-month.spec.ts`: the price version.
+10. `the-new-pricing-on-plan-and-billing.spec.tsx`: the price version, matched to the new screen.
+
+**Needs Hafsah: faults to decide on before this goes live.**
+1. **A false privacy promise.** Notes say "Only you see these", but an admin can read them (`ReferencesAndResources.tsx`). Left for the designer.
+2. **A deal only said to be won shows as "Won, step 6 of 6"** in the deals list. Left for the designer.
+
+The other three, Share sending the wrong report, Share giving no sign, and Ask promising what it had not saved, were fixed that afternoon. What the Share button shows while it works is left for the designer.
+
+**For the designer.** The first six have failing checks left in place.
+- The first sales board says "none yet" where it should say "Not known yet".
+- A support ticket passed to engineering reads "Not started".
+- The new hire board says "agree on everything so far" with nothing showing it.
+- Settings never says when the month's WhatsApp messages are used up.
+- "People and setup", the old page name, is still in two places.
+- The report says some or most of it has proof when it may not.
+- Check-ins that have not opened yet are counted as missed. A quiet customer is counted from the team's last mention, not the customer's reply.
+- "Blocking", "Waiting" and "Decision" are shown only by the colour of a dot.
+- "Over the budget" is said when it only means over what a manager may approve.
+- Reasons for a refusal, and the warning about leave over the allowance, are hidden inside closed rows.
+- "Add a number", "Fix the address" and "Add their role" scroll to a row that stays shut.
+- On a phone, the seat counter on Plan and billing stacks down the page, and "Do these first" squeezes its question beside two buttons.
+- Small buttons (Send, "Your check-in") measure about 42 pixels to press, and Ask's suggestions 34, under the 44 rule.
+- Plan and billing counts finished check-ins as running. Pricing says "your free month" even when none is offered.
+- The website's feedback box says "received" even when the server refuses, and always writes to the live server.
+- The website says "Everyone in it reads this same shared report" under all four examples, but in some check-ins each person reads only their own. It also says "Nobody else sees your answers" on one page and that the report quotes people on another.
+
+**Screens that came from newer work, to be styled.** The combined `client/src` is in `groundwork-combined-client-src.zip` in Downloads.
+- Stock list (`StockPage`), Equipment (`EquipmentPage`), and the Stock list row on Suites (`SuitesPage`)
+- Invite people (`InvitePeople`)
+- Set-up by talking (`EntryChatPage`, `FillsInAsYouTalk`)
+- A check-in's People tab (`PeopleAndSetupAsPictured`, `CheckInPeopleAndSetup`, `GroundAdminPage`, `WhosInItRoster`)
+- Ask and the check-in chat (`AskGroundwork`, `ChatPage`, `GroundworkIsWriting`, `AddSomething`)
+- The sales and collections boards (`ThePicturedSalesBoard`, `TheCollectionsBoard`)
+- Back office, new organisation (`AdminPage`)
+
+**Not built, waiting for you:** voice input, "Say hi on WhatsApp", "On WhatsApp" labels, and Ask on every page.
+
+**From Abubakar, for you to know (6 December).** Tests run again on pull requests into staging, against a list of known failures, and `docs/known-failing-tests.md` names the commit that broke each file. The 24-scenario test also runs on pull requests that change the engine. It has not been run on this branch. Abubakar removed 43 old test files on 19 November and 101 on 6 December.
+
+**10 December, midday (computer 2): round 9 is scored as it plays, and the WhatsApp and email evaluation is ready to run.**
+- **Round 9, its first 13 events (to 11 November):** no untrue line, no privacy breach, and nobody honest flagged. The three traps it met (A5, A6 and A8) all passed, and the wording fixes show: no "2.3m", no morning cut off, and Fatuma's line is a full sentence. It is worse than round 8 in two places. After Lerato said the Kisumu count was done with no proof, Baraka's next two mornings said nothing about Kisumu. And of the four people in the first check-in, only Tobi was told about its one risk. Both are in `tests/second-org/fix-plan-round-10.md` as R9-4 and R9-5, with five smaller ones. Details are in `tests/second-org/evidence/round-9/findings-in-progress.md`.
+- **Needs Hafsah: R9-5 is a rule about who reads what.** A team member is told only about the risks on their own record, so the others in the same check-in hear of none. Whether everyone in a check-in should hear of its risks is yours to decide.
+- **The channels evaluation is ready, and it shows a gap first.** The plan, a week of messages from 17 made-up people, and a replay that sends nothing until it is time are in `tests/channels-eval/`. Reading the code for it showed that **a new person cannot start with Groundwork by WhatsApp or email today.** A message from an unknown number gets one fixed sentence telling them to add the number in the app. Mail to the general address is only stored for staff. Your brief counts both as release-blocking: a forced web login, and a fixed reply where the model should lead. **Needs Hafsah:** whether sign-up by chat is built before the week runs, or the week runs with that part scored as it is.
+
+**10 December (computer 2): the two release branches are rebuilt from today's product, and no pull request is open.** Both start from the same base commit as before (pull request 471). They carry everything `wip/r3-all` adds to the product, round 9's fixes included, and none of the test bed. They are on your copy only: `wip/release-r3-engine-2` (36f6afa12) and `wip/release-r3-screens-2` (37b2ba815). The first pair from 8 December is kept as it was.
+- **The engine passes on its own.** The typecheck is clean, and the API suite of 417 files passes. The first run found four files that this release changes and that specs already in the base read: three journey files, the pattern names, and one sentence on the dev page. They are now carried, and those specs pass. Eight new specs that read the test bed's files stay on the working branch.
+- **The screens pass with the engine under them.** The client suite passes on both parts together, 960 files and 5,748 tests.
+- **The notes for Abubakar are updated** in `tests/second-org/DRAFT-abubakar-r3.md`. They cover the 11 migrations, which only add; the five prompts that change and the four that are new, `channels.what-a-message-is` among them; and one thing to check before the deploy. `GEMINI_MODEL` must be unset or a model the code has a profile for, because `GEMINI_LOCATION` and the other two model settings are no longer read. Opening the pull requests waits for your yes.
+- **Later on 10 December, the engine part also carries computer 1's fix for round 9's nine-hour stall** (b97b79069). A model call that never returns is now stopped at the longest wait, instead of holding the night's jobs. The typecheck is clean and its two specs pass.
+
+**9 December, evening (computer 2): group D, the wording, is done (D DONE).** Each line Baraka, Fatuma and Kito read wrongly in round 8 was traced to the code or instruction that wrote it, and fixed there. Where a prompt changed, it was checked live with Gemini, the old wording against the new, on round 8's own words.
+- **Mornings no longer stop mid-sentence with "…".** A WhatsApp message too long to send whole now leaves out whole sentences (aef4cf34e). Each check-in in the morning is named in a full sentence, "Here is where “Depots' spend” stands." (0eca164ca). The four labels ("Needs you today:" and the rest) are your recorded exception, so they stay.
+- **A check-in's description is a full sentence.** "Fatuma Bello sending the depots' weekly spend ..." came from setup's own example, which was a clipped phrase. Old instructions: 5 of 5 clipped. New: 5 of 5 full sentences. The setup chat no longer says "Got Fatuma." (bc73ba7fc).
+- **Kito's turn no longer opens half way through a sentence, and money is said in full.** Two broken openings were trimmed, but only one at a time, which left "keep most of that 2.3m ...". Now every broken opening goes. Asked about Kito's dairy, the check-in said "KES 2,300,000" 3 of 3 times (a9ebe6806). One test changed: it expected a lower-case opening.
+- **Next steps say who does them.** "Assign the remaining depot and attach proof." and "For you to ... before 4 Dec." came from the report's own examples. Old: 8 of 9 orders with nobody in them. New: 9 of 9 "The next step is for the initiator to ...", with days in full (fe752d3ff).
+- **Not reproduced, fixed anyway:** Fatuma's "how that weekly sheet is working for you" (0 of 11 with the old prompt, c89deb647) and "your Kisumu run" (0 of 3 with the old prompt, 6deacc89d). These were rare slips. The instructions now rule them out, but the next round is the real test.
+- Each change ran its touched tests and the typecheck: whatsapp, engagement, suites, conversation, presentation, entry, reports, grounds and board. Round 9 waits for computer 1's full suites.
+
+**9 December, morning: round 8, the full month, is played and scored. It does not pass the release bar yet, but weeks 1 and 2 pass every measure for the first time (`tests/second-org/evidence/round-8/findings.md`).** The whole month ran on computer 2 overnight with no stop (20:22 to 10:15). The full month scores 78 of 150, against 13 for what is live today; weeks 1 and 2 score 84, against round 7's 68. Against live's full month: 10 untrue lines against 14, no privacy breach, 27 of the 28 facts reached against 8, and 7 numbers that disagree, the same as live. It still fails on two measures: four honest people are described as falling short (live: two), and two traps fail (live: one of six). The biggest causes, in order: Tobi's "cold room down" email on 16 November was answered "Shall I send it?" and never reached Baraka (R8-1); Kito's inspection report was filed as company history, so the pages say the inspection has no result (R8-2); Fatuma is shown about ten times as not filing receipts she did explain (R8-3); Imani is named in a pattern for five true claims (R8-6). R7-1, R7-14 and R7-15 show working in the run; the complaint fixes are not exercised, because this pack has no complaint. Lerato's voice note was heard and used. The Gemini quota refusals (25) only cost time: most came while both computers shared the quota, and nothing anyone received changed. The fix list is R8-1 to R8-14 in the findings.
+
+**8 to 9 December, overnight (computer 1): round 8 is running on both computers, and the release is ready to open when you say yes.** Written as the night goes; the newest line is last.
+
+- **Before round 8, everything known was fixed.** Checked against the commits, the only open items were R7-15 and R7-16 (computer 2) and R7-17 (both). The API tests (24,524) and the client tests (5,745) all pass on `wip/r3-all`. The READY line went on at 46b0ef668.
+- **Round 8 is split.** Computer 2 runs the full month as `round-8`. Computer 1 runs weeks 1 and 2 as `round-80`, a second sample that gives the first score tonight. Both use the same Gemini quota; computer 1 stops first if timeouts pile up.
+- **A blocked step, and the way round it.** A test bed left running since round 7 held the usual ports, and stopping it was refused by the permission check. Round 80 runs on its own ports instead, through a copy of the runner in a scratch folder. Nothing in the repository or `hq-env.sh` changed. That old bed (database `gw_sweep_msingi_r7b`, processes 52292, 52293 and 52295) and a round 5 runner stuck since 3 December (83452) are still running; stop them when convenient with `source tests/hq-env.sh && SWEEP_DATABASE=gw_sweep_msingi_r7b api/journey/sweep/bed.sh down` and `kill 83452`.
+- **The release is built, not opened.** Two pull requests' worth, on your copy only: `wip/release-r3-engine` (the engine and 11 additive migrations, merge first) and `wip/release-r3-screens` (the screens, merge second). Built from staging, product code and its own tests only; tested in that order. Abubakar's steps are drafted in `tests/second-org/DRAFT-abubakar-r3.md`. Nothing goes to his repository until round 8 beats live and you say yes.
+- **22:35: round 80 stopped, by the rule we set.** With both runs on the same Gemini quota, round 80's server got 13 "quota exhausted" errors (429) by 6 November on the test clock, and it was waiting on a report that had to be asked twice. The full month on computer 2 is the run that decides the bar, so it now has the quota alone. Running two at once only works with more quota; worth raising if we want both computers running the model together.
+- **03:10: round 8 is at 16 of 36, and some events take over an hour.** Every spend event took 51 to 88 minutes (3082, 3861 and 5297 seconds), and so did one of Tobi's emails (4498 seconds), while most others took 1 to 2 minutes. Computer 2 puts it down to slow model answers: 24 quota refusals in all, though it has the quota to itself. The old r7b bed on this computer has written nothing since 6 December, so it is not the cause. After the run I read the server log for those events and fix what makes them wait, because a month run should not take a whole night.
+- **05:05: round 8 at 20 of 36. Lerato's voice note got no reply (w03-stock-04, 18 November).** In round 3 the same voice note got one. That matters because it is where she confirms the 4 December Mombasa cutover, which the StockPro renewal warning (S2) depends on. It is not a bug that stops the run, so by the cycle rule it is looked at after: the server log computer 2 copies at the end will show whether the transcription failed, hit the quota, or the reply was never sent. Two more events took about an hour each (w03-stock-03, 4280 seconds; w03-stock-06, 3566 seconds).
+- **23:20: every fix from round 8 is built and tested; round 9 can start.** Groups A (what people send between check-ins reaches the record), B (claims backed by the whole record, no blocker judgement), C (every page, email, Today and Ask read the one record) and E (the slow test days measured: one report rewrite and the risk writer, plus a wasted second model call on every report, now removed) on computer 1; group D (the wording) on computer 2. The full API suite and all 960 client test files pass; one test-pack word that group A had put in a prompt example was caught by its guard and replaced. Round 9, the full month, runs on computer 2 with the quota to itself (`tests/second-org/COMPUTER-2-ROUND-9.md`).
+- **10:50: round 8 scored, and it does not pass yet.** Weeks 1 and 2 pass every measure for the first time (84 of 150; round 7 68). The full month scores 78 of 150 (live 13): fewer untrue lines than live (10 against 14), 27 of 28 facts (live 8), no privacy breach, the same 7 disagreeing numbers. But it is worse than live on honest people flagged (4 against 2: Kito, Tobi, Fatuma, Imani) and on traps (2 of 8 against 1 of 6). The biggest cause: Tobi's urgent "cold room compressor failed" email was held behind "Shall I send it?" and never reached Baraka, and Kito's inspection report was filed as company history, so Baraka was told there was no result. Lerato's voice note was fine after all: it was heard and read back, just after the replay moved on. The fix plan by cause is `tests/second-org/fix-plan-round-9.md`: computer 1 takes what reaches the record and how claims are backed; computer 2 takes the surfaces that read old copies, then the wording. Then round 9, the full month.
+- **10:20: round 8 has played the full month (CHAIN-DONE at 10:15, 36 events and five asks).** Computer 2 is scoring it. A correction to the 07:15 line: in round 80's log every one of the 13 "quota exhausted" refusals was retried and answered within about 3 seconds, so that burst is not where the hour goes. The fact stands that every slow event is the first of a new day. What runs in that hour I read from computer 2's server log when the evidence is pushed, before anything is changed.
+- **07:15: round 8 at 23 of 36, and why some events take an hour.** Every slow event is the first event of a new day on the test clock: 10 of 10. Events later the same day take 1 to 3 minutes, even with an invoice attached (w03-spend-02 took 79 seconds). So the hour is the night's work when the clock crosses a day, not the replay and not reading the files. In round 80's log, the check-ins the clock closes overnight each run their assessment, record, role, board, patterns, report and risks at the same moment, and that burst hits Gemini's per-minute token limit (a dozen "quota exhausted" refusals inside one minute at 05:00). After the run I count the model calls per night from computer 2's server log. The likely fix is in the product: spread the night's calls instead of firing them together. It matters in production too, where every organisation's night lands on the same quota.
+- **This computer runs Node 26; the project says 24.** On 26, Jest's fake timers broke later tests in the same group file, so five cases now run on their own. Installing Node 24 here would be cleaner.
+
+**8 December, late: the complaint email now says when the complaint was made, and a second one says "another complaint" (R7-17, `fdceec087` and `33f8a6056` on `wip/r3-all`).** You asked for this here; the other computer had pushed parts 2 and 3 minutes before, so this computer merged them and checked them instead of building them twice. HR or an admin now reads, for example, "Joyce Mwangi made a complaint about Daniel Otieno in their check-in for "Sales team" on 1 November", the day she said it, not the day her check-in closed. If the same person is later told a new complaint from the same check-in, the subject and first line say "made another complaint", so it does not look like the same email twice. The lead and the person who complained still get nothing. The prototype has no screen for this email, so there was no prototype wording to copy; the words are plain and full. Checked: the complaint specs (8 of 8), the record and report spec (24 of 24), the two complaint cases, and the typecheck. One small limit: if a later read of the check-in no longer finds the earlier complaint at all, a new one is called "a complaint", not "another". Not run here: the 24-scenario run and the scorer, which need Gemini and a server.
+
+**8 December, night: the other computer's work is merged with this one, and round 8 waits only on its full test run.** The other computer (computer 1) had already merged R7-1 and R7-14, and its note before round 8 left exactly R7-15 and R7-16 to this computer. Both are in. Both computers had fixed the repeated complaint email. I kept this computer's version, because the other one marked a complaint as sent before the email went, so a crash, or a failed send to one of two admins, could lose it for good. Losing a complaint is worse than a rare repeat. The other computer's own test for it now passes too. That needed one change to the test's stand-in outbox, which can now look up a mark the way the real table can, and none of its checks changed. While doing that, a complaint the person returns to later is no longer sent again (R7-17, part 1). The conversation tests pass in full. Next: the other computer runs the full API and client tests and starts round 8. R7-17's other two parts (a second email reading "made another complaint", and the complaint's date) are still open.
+
+**8 December, evening: a wait keeps the day it was first raised, and a complaint is emailed once to each person who should hear it (R7-15 `4950073c2`, R7-16 `b848407a7` and `1c48a5174` on `wip/r3-all`).** R7-15: when somebody says the same thing on two days, or rewords a wait on its second day, it still reads "This was raised once, on 4 November", and the words said on 9 November keep their own day. R7-16: the email to HR or the admins about a complaint was sent again every time a check-in was read, and since R7-14 a reopened check-in can be read more than once. Now each person who should hear a complaint is marked as told only after their own email went, so a failed send or a server that stops mid-send means they are told at the next read, and a second complaint is still sent. The first version of this could lose a complaint in rare cases, so the tester sent it back. The rule now is that everybody who should hear it hears it at least once, and a repeat is rare. The lead it is about and the person who complained never receive it. Nothing new of the complaint's wording is stored, only a scrambled form used to recognise it, and no screen or API lists it. The tester and the reviewer passed both, and only the same 12 tests fail as before. Still not run: the 24-scenario run and the scorer for R7-1, R7-14, R7-15 and R7-16. Small follow-ups (R7-17): a complaint the person comes back to in a later burst can be sent once more; a second email reads exactly like the first, where "made another complaint" would be clearer; and the email dates the complaint by the day the check-in closed, not the day it was said.
+
+**8 December, later: words said in a check-in that was opened again now reach Baraka the same day (R7-14, `b5f9fafc0`, `d21c8dae6`, `ac0f80025` on `wip/r3-all`).** Your decision, in your words: "do whats best for the client". Before, Lerato's 9 November "done" only reached the record when her reopened check-in closed again on 10 November at 11:18, so Baraka's 10 November morning said "no update since 4 November". Now the half-hourly sweep reads a reopened check-in once, between 10 and 70 minutes after the person's last message, through the same path a close uses. In the real case, her "done" is on the record at 09:00 on 9 November, and the Kisumu item is Done, dated 9 November. The first version read the check-in after every message, about 10 to 20 model calls each time, so the tester sent it back. It is now one read per quiet spell, at most 10 check-ins per sweep with a 5-minute limit, a failed read is tried at most twice, and the 12-hour close stays the backstop. Lerato sees nothing different: no closing message, no end card, and her next question doesn't change. Baraka gets no second "check-in finished" email. The tester and the reviewer passed it, and only the same 12 tests fail as before. Not run yet: the 24-scenario run and the scorer, which need Gemini and a server. Known and left as they are: two reads at the same moment could in theory both write one line, which was already true before, and check-ins on goals that have ended are read the same way they are already closed. Found on the way (R7-16): the email to HR or the admins about a complaint has no "sent once" guard, so a person who writes in a reopened check-in in two separate bursts can cause it to be sent again.
+
+**8 December: Lerato's "count done" now reads 9 November, not 4 November (R7-1, `023b33563` on `wip/r3-all`).** In Msingi round 7, Lerato said on 9 November that the Kisumu count was done, in a check-in that had closed on 4 November and was opened again. Her line was dated by her 4 November plan, so the Team boards and the report put her "done" in the first check-in. The cause was the rule from the last fix that dated a line by the earliest message it came from, and the read named both her plan and her "done". Now each line is dated by the message that holds its own words. The builder, the tester and the reviewer all passed it. The new test fails on the old code with exactly this fault, and the 12 tests that fail are the same 12 that fail without the change. Not run yet: the 24-scenario run and the scorer, held back because this computer was short of space and memory. They must run before R7-1 counts as done. Two things are still open, and both are on the issues list. First, Baraka's 10 November morning still said "no update since 4 November", because her reopened check-in only closed again on 10 November at 11:18, after the morning was written. Whether words said in a reopened check-in should reach the record before it closes again is your decision (R7-14). Second, when the same words were said on two days, the line can now take the later day (R7-15, small). Also today: 25 old groundwork worktrees and 31 old marketlaunch worktrees were removed to free space, and every branch is kept in git.
 
 **21 December 2026, from Abubakar's session: the recording bench now covers a later session and the lead's own check-in.** Five new invented cases (`s-kept-and-not`, `s-said-again`, `s-complaint-next`, `l-own-promise`, `l-second-session`) and four new checks, run with the real model. Results: what happened to an earlier promise is read right 22 of 25 over two runs (the misses were my first expectation naming a day the product's line does not carry, fixed in the case, then 10 of 10); a promise is written once across sessions 59 of 60 times (one try wrote a restated promise, "I will visit Green Mart on Friday...", as a second row; not reproduced in 10 more, left as an open finding); a complaint set aside last week did not come back in 5 of 5; the lead's own promise was written and her team's promises were not, in 5 of 5. No product code changed; the baseline was re-saved (3 runs, $33.54, 61 minutes) because the recording cases changed: the new checks scored 100, 100 and 96 (worst 89). One trust line was missed once: "no figure that was not said" reached 91.7 against 95, because one try of `n-figures` kept 4.2 without its "million". One reply-judge control (a good reply that asked "Which account worries you most?", which assumes the worry) failed the judge's own gate three times in a row and was reworded to a neutral question; the judge was not changed. Abubakar also accepted the privacy-replies trust line at 90 for now (it was 100): the judge dislikes the existing refusal wording, which is for you to decide.
 
@@ -4903,3 +5137,10 @@ example "the colleague who handles the credit files". I did not do that, because
 away". On a small team "handles the credit files" names one person as surely as their name does. So
 an unnameable colleague reads "a colleague", which is your wording. Say if you want the interview
 to have more than the report does here.
+
+## 10 December 10:20, computer 1: round 9 stalled for nine hours, fixed at its cause, resumed
+
+- Round 9 played seven items and then stood still from 01:27 to 10:15. The test clock's advance was waiting on one model call inside the night's jobs that never came back: the health check and the two extraction retries had no time limit, and the socket stayed open for nine hours.
+- Fixed in 1e1441c0f: the model client itself now stops any call at the longest wait the model profiles allow. Calls with their own shorter limit still stop at theirs. The touched tests and typecheck pass. This is a product fix: a hung call in production would have held the night's reports the same way.
+- The test API was restarted on the fix, the clock put back to where the advance had stopped, and the replay resumed at 10:15. The hourly push of the chain log was also failing quietly (the file is git-ignored); it now pushes.
+- Computer 2 finished the two rebuilt release branches (`wip/release-r3-engine-2`, `wip/release-r3-screens-2`, both suites pass, no pull request) and is asked to carry this fix into the engine branch (work queue item 6).

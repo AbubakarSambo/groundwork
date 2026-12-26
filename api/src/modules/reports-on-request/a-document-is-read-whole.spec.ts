@@ -7,7 +7,7 @@
 import { theWorkbookAsFiles, theSizeSaid, aReadingMadeSafe, aReadingForTheModel } from './reading-a-document';
 import { shortIdsFor, theSourcesNamed, anOutlineMadeSafe, theOutlineAsked, type ASource } from './the-report-on-request';
 import { aWrittenReportFromTheReadings } from './writing-the-report';
-import { theReportAsBlocks, theRegisterAsAWorkbook, beforeTheFinal } from './the-report-files';
+import { theReportAsBlocks, theReportAsSlides, theRegisterAsAWorkbook, beforeTheFinal } from './the-report-files';
 
 const XLSX = require('xlsx') as typeof import('xlsx');
 
@@ -24,7 +24,7 @@ function aWorkbook(): Buffer {
 }
 
 const doc = (n: number): ASource => ({ id: `material:0f3c${n}a9e-6fa0-4750-a905-c80c3bc7bedd`, kind: 'material', label: `the document Report ${n}.docx you uploaded`, name: `Report ${n}.docx`, text: `Week ${n}.` });
-const checkIn: ASource = { id: 'checkin:g-dispatch', kind: 'check_in', label: 'the report on "Dispatch weekly"', name: '"Dispatch weekly"', text: 'The van is late.' };
+const checkIn: ASource = { id: 'checkin:g-dispatch', kind: 'check_in', label: 'the check-in "Dispatch weekly"', name: '"Dispatch weekly"', text: 'The van is late.' };
 
 describe('a workbook goes to the model as data its code can check', () => {
   it('every sheet as a CSV with its row numbers, and every formula and every number stored as text by sheet and cell', async () => {
@@ -95,6 +95,15 @@ describe('the report, laid out from one record', () => {
     expect(blocks.map((b) => b.text)).toContain('From Report 2.docx.');
     expect(blocks.map((b) => b.text)).toContain('I could not find this in any of the documents, so treat it as unverified.');
     expect(written.sources.map((s) => s.name)).toEqual(['Report 1.docx', 'Report 2.docx']);
+  });
+
+  /* The 21 December demo run, F5.E7: the Word file's first line read "Written by Groundwork". The assistant is Ask and the organisation's
+     name, never Groundwork, so every file says when it was written and from what, and by nobody. */
+  it('no file of the report says it was written by Groundwork', () => {
+    const on = new Date('2027-01-11T09:00:00Z');
+    const said = [...theReportAsBlocks(written, on).map((b) => b.text), ...theReportAsSlides(written, on).flatMap((x) => x.lines)];
+    expect(said.join(' ')).not.toMatch(/Groundwork/);
+    expect(theReportAsBlocks(written, on)[1].text).toMatch(/^Written on 11 January 2027 from /);
   });
 
   /* Changed 30 November 2026 (Halden round 2, change C): every table of the report is its own sheet first, so an Excel file asked for on its own carries the report's figures. */

@@ -15,6 +15,8 @@ at "check your email" and everything downstream is untestable.
     GET  /latest?to=tom@x.test     the newest message for one recipient
     GET  /link?to=tom@x.test       the first URL in the newest message (the invite link)
     GET  /link?to=tom@x.test&match=invite   first URL containing "invite"
+    GET  /attachment?id=12&i=0     the bytes of attachment i of message 12 (each message lists its
+                                   attachments as {index, filename, content_type, size})
     POST /clear                    wipe (call between agents)
 
 Decodes quoted-printable and base64, which is where invite links normally get mangled
@@ -25,6 +27,7 @@ import asyncio
 import email
 import email.policy
 import json
+import os
 import re
 import threading
 from datetime import datetime, timezone
@@ -34,10 +37,11 @@ from urllib.parse import urlparse, parse_qs
 
 from aiosmtpd.controller import Controller
 
-SMTP_PORT = 1025
-HTTP_PORT = 1080
+SMTP_PORT = int(os.environ.get("MAILCATCHER_SMTP_PORT", "1025"))
+HTTP_PORT = int(os.environ.get("MAILCATCHER_HTTP_PORT", "1080"))
 
 MESSAGES = []
+ATTACHMENTS = {}  # (message id, index) -> (filename, content type, bytes); kept apart so /messages stays light
 LOCK = threading.Lock()
 
 URL_RE = re.compile(r'https?://[^\s"\'<>)\]]+')
@@ -89,6 +93,26 @@ def _bodies(msg):
     return text, html
 
 
+def _attachments(msg):
+    """Every attached file: (filename, content type, bytes). Inline parts with a filename count too."""
+    out = []
+    if not msg.is_multipart():
+        return out
+    for part in msg.walk():
+        if part.get_content_maintype() == "multipart":
+            continue
+        disp = str(part.get("Content-Disposition") or "").lower()
+        name = part.get_filename()
+        if "attachment" not in disp and not name:
+            continue
+        try:
+            data = part.get_payload(decode=True) or b""
+        except Exception:
+            data = b""
+        out.append((_decode_hdr(name) or f"attachment-{len(out) + 1}", part.get_content_type(), data))
+    return out
+
+
 def _links(text, html):
     found = list(URL_RE.findall(text))
     # href="..." is more reliable than a bare regex over HTML
@@ -108,6 +132,7 @@ class Handler:
         raw = envelope.content.decode("utf8", errors="replace")
         msg = email.message_from_string(raw, policy=email.policy.default)
         text, html = _bodies(msg)
+        files = _attachments(msg)
         rec = {
             "id": len(MESSAGES) + 1,
             "received": datetime.now(timezone.utc).isoformat(),
@@ -118,9 +143,16 @@ class Handler:
             "text": text.strip(),
             "html": html.strip(),
             "links": _links(text, html),
+            "attachments": [
+                {"index": i, "filename": f, "content_type": t, "size": len(b)}
+                for i, (f, t, b) in enumerate(files)
+            ],
         }
         with LOCK:
+            rec["id"] = len(MESSAGES) + 1
             MESSAGES.append(rec)
+            for i, f in enumerate(files):
+                ATTACHMENTS[(rec["id"], i)] = f
         print(
             f"[mail] -> {rec['to']}  {rec['subject'][:60]!r}  "
             f"({len(rec['links'])} link{'s' if len(rec['links']) != 1 else ''})",
@@ -219,17 +251,36 @@ class API(BaseHTTPRequestHandler):
                 )
             return self._send(200, {"link": links[0], "subject": m[0]["subject"], "all_links": links})
 
+        if u.path == "/attachment":
+            try:
+                key = (int((q.get("id") or ["0"])[0]), int((q.get("i") or ["0"])[0]))
+            except ValueError:
+                return self._send(400, {"error": "id and i are numbers"})
+            with LOCK:
+                f = ATTACHMENTS.get(key)
+            if not f:
+                return self._send(404, {"error": "no such attachment", "id": key[0], "i": key[1]})
+            name, ctype, data = f
+            self.send_response(200)
+            self.send_header("Content-Type", ctype or "application/octet-stream")
+            self.send_header("Content-Disposition", 'inline; filename="%s"' % name.replace('"', ""))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
         if u.path == "/health":
             with LOCK:
                 return self._send(200, {"ok": True, "count": len(MESSAGES)})
 
-        return self._send(404, {"error": "GET /messages /latest /link /health"})
+        return self._send(404, {"error": "GET /messages /latest /link /attachment /health"})
 
     def do_POST(self):
         if urlparse(self.path).path == "/clear":
             with LOCK:
                 n = len(MESSAGES)
                 MESSAGES.clear()
+                ATTACHMENTS.clear()
             return self._send(200, {"cleared": n})
         return self._send(404, {"error": "POST /clear"})
 

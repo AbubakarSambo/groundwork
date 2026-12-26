@@ -141,7 +141,7 @@ export function SaveCard({ mode, variant = 'admin', onClear, email: initialEmail
   if (variant === 'participant') {
     return (
       <Panel pad={false}>
-        <Callout tone="success" title="Check-in 1 is on record.">
+        <Callout tone="success" title="Your first check-in is saved.">
           <Steps>
             <Step done>Your check-in is saved. The report shows where people agree, where they differ, and what to do next.</Step>
             <Step>Everyone else checks in independently. What they say is compared with what you said, to show where there is alignment and where there are gaps.</Step>
@@ -180,7 +180,7 @@ export function SaveCard({ mode, variant = 'admin', onClear, email: initialEmail
 
   return (
     <Panel pad={false}>
-      <Callout tone="info" title="Your first check-in is on record.">
+      <Callout tone="info" title="Your first check-in is saved.">
         {mode ? `${MODE_LABEL[mode]}. ` : ''}Enter your email to save it. The report builds as people check in - you will see alignment and gaps emerge over time.
       </Callout>
 

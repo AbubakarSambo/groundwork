@@ -1,10 +1,19 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { tidyANumberFor } from '../whatsapp/the-organisations-country';
-import { theCheckInIsOpen } from '../whatsapp/what-goes-to-a-phone';
+import { theCheckInIsOpen, theWelcome, theWelcomeToTheOrganisation } from '../whatsapp/what-goes-to-a-phone';
+import { TEMPLATES, WELCOME_KIND } from '../whatsapp/a-message-outside-the-window';
+import { FIRST_CONTACT } from '../whatsapp/the-first-message-to-a-number';
+import { theScheduleOfACheckIn } from '../participants/when-it-asks';
+import { unlessItIsAboutTheReader } from './what-someone-who-does-not-run-it-reads';
 import { whereTheyAreOnWhatsApp, WHERE_ON_WHATSAPP_SAYS, type WhereOnWhatsApp } from '../whatsapp/where-they-are-on-whatsapp';
 import { aSignInsNumberChanged, everyRosterEntryTakesTheNumber, theNumberOnRecord, theSignInFor } from '../whatsapp/one-number-for-a-person';
 import { formsOfTheSameNumber, WRITE_THE_FULL_NUMBER } from '../whatsapp/a-number-whatsapp-can-reach';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { isHeldForTheNight, heldUntilTheMorning } from '../whatsapp/quiet-hours-are-the-organisations';
+import { AN_UNCLAIMED_ADDRESS } from '../entry/an-unclaimed-address';
+import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
+import { suiteOf } from '../suites/the-ten-suites';
+import type { WhatTheyHold } from '../email/the-direct-words';
 import { FIRST_CONTACT_NOT_APPROVED } from '../whatsapp/the-first-message-to-a-number';
 import { OUTSIDE_THE_WINDOW } from '../whatsapp/a-message-outside-the-window';
 import { onceAcrossCopies } from '../prisma/once-across-copies';
@@ -18,7 +27,7 @@ import { onceAcrossCopies } from '../prisma/once-across-copies';
  * matched, and on their sign-in when they have one and gave no number of their own. A number somebody already has is
  * never replaced from here: it is theirs, changed by them in Settings or by an administrator on People.
  */
-export const A_NUMBER_IS_THEIRS = (name: string) => `${name} already has a WhatsApp number. Only they, in Settings, or an administrator, on People, can change it.`;
+export const A_NUMBER_IS_THEIRS = (name: string) => `${name} already has a WhatsApp number. Only they or an administrator can change it, by sending the new number in chat.`;
 export const THE_NUMBER_IS_KEPT = (name: string) => `${name}'s WhatsApp number is kept. Groundwork will write to them there as well as by email.`;
 export const THE_NUMBER_IS_REMOVED = (name: string) => `${name}'s WhatsApp number is removed. Groundwork will write to them by email only.`;
 export const NOT_A_NUMBER = 'That does not look like a phone number. Write it with the country code, for example +254 712 345 678.';
@@ -126,6 +135,7 @@ export async function whereEachPersonIsOnWhatsApp(
  * company adds your number"). When a lead or an admin adds a number for somebody with a session open and nothing ever sent to
  * or received from that number, that session's opening goes there at once, by the approved opening template. Never twice,
  * never for a check-in kept in the app, and only where WhatsApp is on for the organisation.
+ * The invitation's WhatsApp half is this message too, to any number (20-day run, D-094). True only when it went or waits for the morning.
  */
 export async function theOpeningGoesToTheNumberJustAdded(
   prisma: any,
@@ -133,41 +143,181 @@ export async function theOpeningGoesToTheNumberJustAdded(
   input: { groundId: string; participantId: string; organizationId: string; phone: string },
   whatsAppIsOnHere: boolean,
   now: Date = new Date(),
+  /** Why it goes: a number just added, the invitation, or the invitation sent again on the lead's ask (channels month, run 6, R6-20), which goes whatever went before. */
+  why: 'a number just added' | 'the invitation' | 'sent again' = 'a number just added',
 ): Promise<boolean> {
-  const o = await theOpeningThatWouldGo(prisma, input, whatsAppIsOnHere, now);
+  const o = await theOpeningThatWouldGo(prisma, input, whatsAppIsOnHere, now, why);
   if (!o) return false;
-  /* Two saves of the same number a moment apart both read no try; only the one that claims this try sends it. */
-  return onceAcrossCopies(prisma, `opening-to-a-saved-number.${o.checkInId}.${input.phone.replace(/\D/g, '')}`, `try ${o.tries + 1}`, () =>
-    send.sendFor(input.organizationId, input.phone, o.said.text, { checkInId: o.checkInId, kind: o.said.kind, params: o.said.params }));
+  let went: any = null;
+  const goes = async () => { went = await send.sendFor(input.organizationId, input.phone, o.said.text, o.ctx); };
+  /* Two saves of the same number a moment apart both read no try; only the one that claims this try sends it. One sent again was asked for, so it goes. */
+  if (why === 'sent again') await goes();
+  else await onceAcrossCopies(prisma, `opening-to-a-saved-number.${o.checkInId ?? input.participantId}.${input.phone.replace(/\D/g, '')}`, `try ${o.tries + 1}`, goes);
+  return went?.sent === true || isHeldForTheNight(went?.error);
 }
 
-/** The opening that would go to the number just saved, and how many times it was tried there; null when none would. Reads only. */
+/** The welcome or opening that would go to this number, and how many times it was tried there; null when none would. Reads only. */
 export async function theOpeningThatWouldGo(
   prisma: any,
-  input: { participantId: string; phone: string },
+  input: { groundId: string; participantId: string; phone: string },
   whatsAppIsOnHere: boolean,
   now: Date = new Date(),
-): Promise<{ checkInId: string; said: ReturnType<typeof theCheckInIsOpen>; tries: number } | null> {
+  why: 'a number just added' | 'the invitation' | 'sent again' = 'a number just added',
+): Promise<{ checkInId: string | null; said: { text: string }; ctx: any; tries: number } | null> {
   if (!whatsAppIsOnHere || !input.phone) return null;
-  if ((await whereTheyAreOnWhatsApp(prisma, input.phone)) !== 'not-connected') return null;
-  const ci = await prisma.checkIn.findFirst({
-    where: { participantId: input.participantId, status: 'NOT_STARTED', OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] },
-    orderBy: { sessionNumber: 'desc' },
-    select: { id: true, participant: { select: { user: { select: { firstName: true } }, nameGiven: true, ground: { select: { label: true, overWhatsApp: true, simplerWords: true } } } } },
+  const p: any = await prisma.groundParticipant.findFirst({
+    where: { id: input.participantId },
+    select: { userId: true, nameGiven: true, addedByUserId: true, user: { select: { firstName: true } }, ground: { select: { label: true, overWhatsApp: true, simplerWords: true, toldToParticipants: true, initiator: { select: { firstName: true } }, organization: { select: { name: true } } } } },
   });
-  if (!ci || ci.participant?.ground?.overWhatsApp === false) return null;
-  /* Told once per number (Drop Access, 21 October; findings 1.4 E): an opening that went to the old number, or failed there, never stops the one to the number just added.
-     On this number, an opening that went, or waits for the morning (quiet hours), was told. One refused for a reason that will not change (Meta's own refusal, such
-     as a number not on WhatsApp) is never sent again. Only a refusal that changes once a template is approved goes again, at most TRIES_AT_MOST times (a pilot
-     client, 10 December 2026: openings refused while groundwork_first_contact was not approved stayed refused for good). */
-  const tries: { sentAt: Date | null; kind: string | null; error: string | null }[] = (await prisma.whatsAppSend?.findMany?.({
-    where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' }, phone: { in: formsOfTheSameNumber(input.phone) } },
+  if (!p || p.ground?.overWhatsApp === false) return null;
+  /*
+   * SOMEBODY NOT JOINED YET IS WELCOMED, ONCE (the 19 December demo run, issue 5; theWelcome): who invited them, what it is for, when it asks and how to
+   * answer, whether or not its first round is open yet. Somebody who has joined is told a round is open, as before.
+   */
+  const isNew = !p.userId;
+  if (!isNew && why === 'a number just added' && (await whereTheyAreOnWhatsApp(prisma, input.phone)) !== 'not-connected') return null;
+  /* The invitation, and one sent again, go at once on both doors, as the say-back tells the lead (D-08-R4-01: "by email and on WhatsApp", and
+     nothing reached WhatsApp because the first check-in opens on its own day). An early answer fills the first check-in, so they are for that
+     one whatever its day. A number just added, for somebody who has joined, waits for a check-in that is open. */
+  const anyDay = isNew || why !== 'a number just added';
+  const ci = await prisma.checkIn.findFirst({
+    where: { participantId: input.participantId, status: 'NOT_STARTED', ...(anyDay ? {} : { OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] }) },
+    orderBy: { sessionNumber: anyDay ? 'asc' : 'desc' },
+    select: { id: true, availableFrom: true },
+  });
+  if (!ci && !isNew) return null;
+  const openNow = !!ci && (!ci.availableFrom || new Date(ci.availableFrom).getTime() <= now.getTime());
+  /*
+   * Told once per number (Drop Access, 21 October; findings 1.4 E): an opening that went to the old number, or failed there, never stops the one
+   * to the number just added. On this number, one that went, or waits for the morning, was told. One refused for a reason that will not change
+   * (Meta's own refusal, or STOP) is never sent again. Only a refusal that changes once a template is approved goes again, at most TRIES_AT_MOST
+   * times (a pilot client, 10 December 2026: openings refused while groundwork_first_contact was not approved stayed refused for good).
+   */
+  const theirRounds = isNew ? ((await Promise.resolve(prisma.checkIn.findMany?.({ where: { participantId: input.participantId }, select: { id: true } })).catch(() => [])) ?? []).map((c: any) => c.id) : [];
+  const which = isNew
+    ? { checkInId: { in: theirRounds }, OR: [{ kind: { startsWith: WELCOME_KIND } }, { kind: { startsWith: 'checkin-open' } }] }
+    : { checkInId: ci!.id, kind: { startsWith: 'checkin-open' } };
+  const tries: { sentAt: Date | null; kind: string | null; error: string | null }[] = why === 'sent again' ? [] : (await prisma.whatsAppSend?.findMany?.({
+    where: { ...which, phone: { in: formsOfTheSameNumber(input.phone) } },
     select: { sentAt: true, kind: true, error: true },
   })) ?? [];
   if (tries.some((t) => t.sentAt || /:quiet-hours$/.test(t.kind ?? '') || !REFUSED_UNTIL_A_TEMPLATE_IS_APPROVED.has(t.error ?? ''))) return null;
   if (tries.length >= TRIES_AT_MOST) return null;
-  const said = theCheckInIsOpen({ firstName: ci.participant?.user?.firstName ?? ci.participant?.nameGiven ?? null, label: ci.participant.ground.label }, ci.participant.ground.simplerWords);
-  return { checkInId: ci.id, said, tries: tries.length };
+  const firstName = theFirstNameOfAParticipant(p);
+  const said = isNew
+    ? theWelcome({
+      firstName, label: p.ground.label, openNow,
+      from: (await theInviterOf(prisma, p)) || 'Your team',
+      organisation: p.ground.organization?.name?.trim() || 'your organisation',
+      forWhat: unlessItIsAboutTheReader(p.ground.toldToParticipants, { firstName }),
+      schedule: await theScheduleOfACheckIn(prisma, input.groundId).catch(() => null),
+    })
+    : theCheckInIsOpen({ firstName, label: p.ground.label }, p.ground.simplerWords);
+  /* The invitation, and one sent again, were asked for now: nothing retries them, so they are never held back by the day's count (D-289M:
+     Funke and Tolu had had two openings that day, and their invitation was dropped without a word). A number just added is the day's own. */
+  return {
+    checkInId: ci?.id ?? null, said, tries: tries.length,
+    ctx: {
+      ...(ci ? { checkInId: ci.id } : {}), kind: said.kind, params: said.params,
+      ...(isNew ? { paramsFor: { [TEMPLATES[FIRST_CONTACT].name]: [said.text] } } : {}),
+      ...(why === 'a number just added' && !isNew ? {} : { askedFor: true }),
+    },
+  };
+}
+
+/**
+ * THE WELCOME TO THE ORGANISATION, ON WHATSAPP, FOR SOMEBODY INVITED WITH A NUMBER AND ON NO CHECK-IN (the 19 December demo run, F4.D2). Once
+ * per number in an organisation, on the first-contact template outside the window, asked for by whoever invited them. Somebody on a check-in
+ * here is welcomed by that check-in's invitation instead (theOpeningGoesToTheNumberJustAdded), so nobody is welcomed twice. A welcome sent on
+ * the template is written down as "welcome:template", so "went before" reads every form of the kind (the 20 December demo run, F4.D2: Hajiya
+ * Fatima was sent two welcomes 70 milliseconds apart, because the first was never found).
+ */
+export async function theWelcomeHereGoesToTheirNumber(
+  prisma: any,
+  send: { sendFor: (organizationId: string, phone: string, text: string, ctx: any) => Promise<any>; isEnabled(): Promise<boolean> },
+  /* `list`: a list they were just asked to keep and what its keeper is asked first (tellTheKeeper), said once when it is given, whatever went before; with no welcome before it, it is their welcome too. */
+  input: { organizationId: string; email: string; phone: string; by: string | null; list?: { duty: string; asked: string } | null },
+): Promise<boolean> {
+  if (!(await organisationsWhereWhatsAppIsOn(send as any, [input.organizationId])).has(input.organizationId)) return false;
+  /* Somebody answering a check-in here is welcomed by its invitation; whoever runs one is not, so a lead is welcomed here (F4.D3: Hajiya got nothing). */
+  const onACheckIn = await prisma.groundParticipant.findFirst({ where: { leftAt: null, partyType: { not: 'INITIATOR' }, ground: { organizationId: input.organizationId }, OR: [{ email: input.email }, { user: { email: input.email } }] }, select: { id: true } });
+  if (onACheckIn && !input.list) return false;
+  const before = await prisma.whatsAppSend?.findFirst?.({ where: { organizationId: input.organizationId, kind: { startsWith: WELCOME_KIND }, phone: { in: formsOfTheSameNumber(input.phone) } }, select: { id: true } });
+  if (before && !input.list) return false;
+  const [who, by, org]: any[] = await Promise.all([
+    prisma.user.findFirst({ where: { email: input.email }, select: { id: true, firstName: true } }),
+    input.by ? prisma.user.findUnique({ where: { id: input.by }, select: { firstName: true } }) : null,
+    prisma.organization.findUnique({ where: { id: input.organizationId }, select: { name: true } }),
+  ]);
+  const holds = await whatTheyHoldHere(prisma, input.organizationId, who?.id ?? null);
+  const said = theWelcomeToTheOrganisation({ firstName: who?.firstName, from: by?.firstName ?? null, organisation: org?.name?.trim() || 'your organisation', holds, list: input.list ?? null, invitedNow: !before && !onACheckIn });
+  const went = await send.sendFor(input.organizationId, input.phone, said.text, { kind: said.kind, params: said.params, paramsFor: { [TEMPLATES[FIRST_CONTACT].name]: [said.text] }, askedFor: true });
+  const sent = went?.sent === true || isHeldForTheNight(went?.error);
+  /*
+   * WHAT IT ASKED THEM IS KEPT AS WHAT ASK SAID TO THEM (the 21 December demo run, F3.3). The welcome is Ask speaking, and the stock list's keeper is
+   * asked for her list in it, but it was kept nowhere Ask reads: Comfort's "Hi" two minutes later was told only that no check-in was waiting.
+   * Kept as theirs alone, as any of Ask's answers is, so their next words are read against it.
+   */
+  if (sent) {
+    const me: any = await Promise.resolve(prisma.person?.findFirst?.({ where: { organizationId: input.organizationId, OR: [...(who?.id ? [{ linkedUserId: who.id }] : []), { phone: { in: formsOfTheSameNumber(input.phone) } }] }, select: { externalId: true } })).catch(() => null);
+    if (me?.externalId) await Promise.resolve(prisma.assistantTurn?.create?.({ data: { organizationId: input.organizationId, personExternalId: me.externalId, role: 'assistant', content: said.text, lane: said.kind, composedBy: 'rules' } })).catch(() => undefined);
+  }
+  return sent;
+}
+
+/**
+ * WHAT SOMEBODY HOLDS HERE, READ WHEN THEIR WELCOME GOES (the 19 December demo run, F1.8, F4.D3, F5.D3): the check-ins they run, by name, and the
+ * lists they keep, by the suite's own name ("the stock list"). The one reader the WhatsApp and email welcomes both say it from.
+ */
+export async function whatTheyHoldHere(prisma: any, organizationId: string, userId: string | null | undefined): Promise<WhatTheyHold> {
+  if (!userId) return { leads: [], keeps: [] };
+  const [grounds, suites]: any[][] = await Promise.all([
+    Promise.resolve(prisma.ground?.findMany?.({ where: { organizationId, initiatorId: userId, status: { notIn: ['RESOLVED', 'STALLED'] } }, orderBy: { createdAt: 'asc' }, select: { label: true } })).catch(() => []),
+    Promise.resolve(prisma.organizationSuite?.findMany?.({ where: { organizationId, isOn: true }, select: { suite: true, answers: true } })).catch(() => []),
+  ]);
+  return {
+    leads: [...new Set(((grounds ?? []) as any[]).map((g) => String(g?.label ?? '').trim()).filter(Boolean))],
+    keeps: ((suites ?? []) as any[]).filter((r) => (r?.answers as any)?.keeper === userId).map((r) => suiteOf(String(r.suite))?.name).filter((n): n is string => !!n).map((n) => `the ${n.toLowerCase()}`),
+  };
+}
+
+/**
+ * WHO INVITED THEM, BY FIRST NAME: whoever added them, else whoever runs the check-in. The email and the WhatsApp welcome both read it, so they
+ * name the same person (the 19 December demo run, issue 5: Patience invited the team, and every invitation named Abubakar, who runs the check-ins).
+ */
+export async function theInviterOf(prisma: any, p: { addedByUserId?: string | null; ground?: { initiator?: { firstName?: string | null } | null } | null }): Promise<string | null> {
+  const adder: any = p.addedByUserId ? await Promise.resolve(prisma.user?.findUnique?.({ where: { id: p.addedByUserId }, select: { firstName: true } })).catch(() => null) : null;
+  return adder?.firstName?.trim() || p.ground?.initiator?.firstName?.trim() || null;
+}
+
+/**
+ * HOW AN INVITATION GOES, DECIDED ONCE (20-day run, D-094): by email to a real address, on WhatsApp to a number where it is on and the
+ * check-in is not kept in the app, and whether that WhatsApp message waits for seven in the morning (D-138). The sender acts on it and whatever tells a lead how somebody will be invited reads it.
+ */
+export async function howTheInvitationGoes(
+  prisma: any,
+  whatsapp: { isEnabled(): Promise<boolean>; reaches(organizationId: string, phone: string | null | undefined): Promise<boolean> } | null | undefined,
+  input: { organizationId: string; email?: string | null; phone?: string | null; overWhatsApp?: boolean | null },
+): Promise<{ byEmail: boolean; onWhatsApp: boolean; whatsAppWaits: boolean }> {
+  const byEmail = !!input.email && !input.email.endsWith(AN_UNCLAIMED_ADDRESS);
+  const onWhatsApp = !!input.phone && input.overWhatsApp !== false && !!whatsapp && await (whatsapp as any).reaches(input.organizationId, input.phone);
+  /* In the organisation's night the sender holds the WhatsApp message until seven in the morning, so what the lead reads says so (D-138). */
+  const whatsAppWaits = onWhatsApp && !!(await heldUntilTheMorning(prisma, input.organizationId).catch(() => null));
+  return { byEmail, onWhatsApp, whatsAppWaits };
+}
+
+/**
+ * HOW THIS PERSON'S INVITATION GOES, FROM THE NUMBER ON RECORD (D-289M). Funke and Tolu were told "by email and on WhatsApp" from the
+ * number said at set-up, while the sender read the number on record and found none. Whatever says how somebody is invited and the
+ * sender both read this, after the number is kept, so the two cannot disagree.
+ */
+export async function howThisPersonIsInvited(
+  prisma: any,
+  whatsapp: { isEnabled(): Promise<boolean>; reaches(organizationId: string, phone: string | null | undefined): Promise<boolean> } | null | undefined,
+  input: { organizationId: string; email: string; overWhatsApp?: boolean | null },
+): Promise<{ byEmail: boolean; onWhatsApp: boolean; whatsAppWaits: boolean; phone: string | null }> {
+  const phone = whatsapp ? await theNumberOnRecord(prisma, input.organizationId, { userId: null, email: input.email }).catch(() => null) : null;
+  return { ...(await howTheInvitationGoes(prisma, whatsapp, { ...input, phone })), phone };
 }
 
 /** The refusals Groundwork writes itself while the template a message needs is not approved: they change once it is. Every other refusal stands. */
@@ -187,11 +337,16 @@ export async function theOpeningsGoToANumberJustSaved(
   /* Only count what would go, sending and claiming nothing: a dry run. */
   onlyLook = false,
 ): Promise<number> {
-  const on = (await organisationsThatTurnedWhatsAppOn(prisma, whatsapp as any, [input.organizationId])).has(input.organizationId);
+  const on = (await organisationsWhereWhatsAppIsOn(whatsapp as any, [input.organizationId])).has(input.organizationId);
   if (!on) return 0;
   const or = [...(input.userId ? [{ userId: input.userId }] : []), ...((input.participantIds ?? []).length ? [{ id: { in: input.participantIds } }] : [])];
   if (!or.length) return 0;
-  const theirs: any[] = (await prisma.groundParticipant.findMany({ where: { OR: or, leftAt: null, ground: { organizationId: input.organizationId } }, select: { id: true, groundId: true } })) ?? [];
+  /*
+   * NEVER BEFORE THEIR INVITATION (the 19 December demo run, issue 1). Abubakar chose "Check in on your own first, invite later", and Tunde and Ngozi
+   * were each sent "your check-in is open" the moment their number was saved with the check-in. Somebody whose invitation is still to go (held by
+   * the lead, waiting for the start date, an admin's yes or a seat) hears first from the invitation itself, which carries the WhatsApp message.
+   */
+  const theirs: any[] = (await prisma.groundParticipant.findMany({ where: { OR: or, leftAt: null, ground: { organizationId: input.organizationId }, NOT: { invitedAt: null, inviteToken: { not: null } } }, select: { id: true, groundId: true } })) ?? [];
   let went = 0;
   for (const p of theirs) {
     const one = { groundId: p.groundId, participantId: p.id, organizationId: input.organizationId, phone: input.phone };

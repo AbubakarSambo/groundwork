@@ -1,4 +1,5 @@
 import { runsItForAPattern } from '../patterns/who-reads-a-pattern';
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 import { whatEachPersonSaidInOurWords, theSectionsInOurWords } from './colleagues-exact-words-stay-with-the-manager';
 import { THEIR_OWN_WORDS_ON_THE_BOARD, THEIR_OWN_WORDS_IN_A_REPORT, type APath } from '../board/their-own-words-stay';
 import { theRecordAQuoteMayComeFromByParticipant } from './a-quote-built-at-the-read';
@@ -93,7 +94,8 @@ function withoutSentencesHolding(value: any, lines: readonly string[]): any {
     if (typeof v === 'string') {
       const said = withoutQuotations(v);
       if (!lines.some((l) => asWords(said).includes(l))) return said;
-      return (said.match(/[^.!?]+[.!?]*\s*/g) ?? [said]).filter((s) => !lines.some((l) => asWords(s).includes(l))).join('').trim();
+      /* Whole sentences, by the one splitter, so a sentence is never cut at a question mark inside a quotation (N2: D-02-R11-01). */
+      return theSentencesWithTheSpaceAfter(said).filter((s) => !lines.some((l) => asWords(s).includes(l))).join('').trim();
     }
     if (v === null || v === undefined || v instanceof Date) return v;
     /* A line of a list that was nothing but their words goes with them: the list is not left holding an empty line. */
@@ -116,10 +118,23 @@ export function inOurWords<T>(served: T, theirLines: readonly string[] = []): T 
   for (const k of ABOUT_ONE_PERSON) delete out[k];
   for (const path of THEIR_OWN_WORDS) if (path[0] !== 'whoOwnsWhat') out = withoutThe(out, path);
   /* Each line under "Who owns what" says what kind of thing the person said, in Groundwork's words (saidWithoutTheirWords), once each:
-     a line of theirs is never served with its words gone and nothing in their place. */
+     a line of theirs is never served with its words gone and nothing in their place. The line says its kind, so the board does not say it
+     again under it (`itsKindIsSaid`, as what-each-person-said-is-in-their-name.ts marks it): "Musa Kiprono has reported progress." once,
+     never with "This is progress Musa Kiprono reported." under it (D-238). */
   if (Array.isArray(out.whoOwnsWhat)) out.whoOwnsWhat = out.whoOwnsWhat.map((row: any) => (row && Array.isArray(row.items) ? {
     ...row,
-    items: row.items.map((it: any) => (it && typeof it === 'object' ? { ...it, text: saidWithoutTheirWords(String(row.name ?? '').trim() || 'A colleague', it.type) } : it))
+    /* With what it was about, in Groundwork's words, where the record keeps a summary of it (D-238): never their words. */
+    /* A line with no summary is said only where it is all the record holds of that kind for them: beside a line of the same kind that says
+       what it was about, a bare "Musa Kiprono has reported progress." tells the reader nothing more (D-238, D-354W, retest 10). */
+    items: row.items.filter((it: any) => !it || typeof it !== 'object' || String(it.summary ?? '').trim()
+      || !row.items.some((x: any) => x && x !== it && x.type === it.type && String(x.summary ?? '').trim())).map((it: any) => {
+      if (!it || typeof it !== 'object') return it;
+      const { summary, ...line } = it;
+      const about = String(summary ?? '').trim().replace(/[.\s]+$/, '');
+      /* The read writes the summary as one whole sentence (the assessment's `areas.item`), so it is said as written, after the kind
+         (D-354W, retest 9): putting "It is about" in front of it broke names ("mV Simba", "johannesburg") and clauses. */
+      return { ...line, text: `${saidWithoutTheirWords(String(row.name ?? '').trim() || 'A colleague', it.type)}${about ? ` ${about.charAt(0).toUpperCase()}${about.slice(1)}.` : ''}`, itsKindIsSaid: true };
+    })
       .filter((it: any, i: number, all: any[]) => !it || typeof it !== 'object' || all.findIndex((x: any) => x?.text === it.text) === i),
   } : row));
   /* The session report's "What each person said" and its themed sections, the same way the session report always said them. */

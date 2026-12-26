@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * WHEN SOMEBODY SAYS THE QUESTIONS ARE WRONG, ASKING THE SAME ONE AGAIN IS THE WORST ANSWER.
  *
@@ -215,7 +216,11 @@ The first sentence of the new reply must carry something they do not already hav
 
 Two or three words of acknowledgement are fine ("Understood." "That is a lot."). A sentence that
 summarises their message is not, however different the words are. Their content in your phrasing is
-still their content.`;
+still their content.
+
+When they brought news (something moved, was approved, was sent, or has a new date), a bare "Got it"
+and a question about something else leaves them not knowing you took it in. Then the first sentence
+says what the news changes: what now happens next, or what it puts at stake, or by when.`;
 }
 
 /** Kept for the callers that have no access to what was said - the standing form of the same rule. */
@@ -276,17 +281,20 @@ function theQuestionsIn(t: string): string[] {
     .filter((x) => x && x.split(' ').length >= 5);
 }
 
+/**
+ * A QUESTION ASKED A THIRD TIME: the same as the last ask word for word, or sharing its subject with two earlier asks. Shared words are a
+ * suspicion, not a finding, so this only decides whether a second try is kept (sendMessage); what the person has said in this
+ * conversation is handed to the model every turn beside the thing it names (the account's saidSince, where-the-check-ins-work-stands.ts).
+ */
 export function alreadyAskedTwice(reply: string, earlierAsks: string[]): boolean {
   const asked = (earlierAsks ?? []).filter((a) => (a ?? '').trim());
   if (repeatsTheLastAskWordForWord(reply, asked[asked.length - 1])) return true;
-  if (asked.length < 2) return false;
   /*
    * ANY TWO EARLIER TURNS, NOT THE LAST TWO. This read only the two most recent asks, so "what is
    * stopping you" at turns 9, 11 and 13 with another question in between never counted, and the
    * convener of a discovery session got it three times (adversarial run, 20 Sep 2026). A thing
    * asked twice anywhere in the session, and now a third time, is the fault whatever sat between.
-   */
-  /*
+   *
    * TWO EARLIER ASKS NEED LESS OVERLAP EACH. "What specific numbers are you now tracking for how the
    * asset is working" went to Ibrahim four times in one session, reworded each time, and no pair
    * reached half (run 7, 21 Sep 2026). Two earlier turns sharing two fifths of a question's subject is
@@ -366,10 +374,6 @@ function asksMuchTheSameThing(earlier: string, now: string): boolean {
   return shared / Math.min(a.size, b.size) >= 0.4;
 }
 
-export const ASKED_IT_TWICE_ALREADY = `You have now asked this same thing three turns running. They have answered each time, just not with what you were looking for, and asking again is what makes a check-in feel like it is going nowhere.
-
-Let it go and ask about something else that matters here. Do not rephrase it and do not explain why you wanted it. If it genuinely matters and nobody has answered it, it belongs in the report as still open, not in a fourth question.`;
-
 /**
  * THE OPENING SENTENCE, REMOVED, WHEN ASKING TWICE HAS NOT WORKED.
  *
@@ -438,7 +442,7 @@ export function withoutTheSentenceThatSaysItBack(theySaid: string, reply: string
    * still ask for a better reply; this stops the surgery.
    */
   const theirs = (theySaid ?? '').toLowerCase();
-  const newFigures = (sentences[0].match(/\b\d[\d,.]*\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b/gi) ?? [])
+  const newFigures = (sentences[0].match(new RegExp(String.raw`\b${A_NUMBER}(?:\.\d+)?\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b`, 'gi')) ?? [])
     .filter((f) => !theirs.includes(f.toLowerCase().replace(/[.,]$/, '')));
   if (newFigures.length) return null;
 
@@ -489,13 +493,10 @@ export function withoutTheQuestionAskedAgain(reply: string, earlierAsks: string[
 /**
  * THEY CORRECTED US (Hafsah, 13 October 2026: "AI is always going to make mistakes; what matters is people can go in their
  * chat and clarify"). David wrote "I told you, the title search came back yesterday. It is not blocked." and was asked
- * "What is the date you will have an answer by?" about the same title search. A correction is read in code: "I told you",
- * "I said", "as I said", "that is wrong", "it was David, not Otieno", "it is not blocked". What they say is the record from
- * here (the newest account is what the record keeps when the check-in closes), and the thing they corrected is not asked
- * about again in this check-in.
+ * "What is the date you will have an answer by?" about the same title search. Whether a message is a correction is read by
+ * the model, which marks its reply (THEY_CORRECTED_ME_MARKER in prompt-library); a list of phrases missed "It wasn't the 21st,
+ * that's next week" (D-02-R7-01). What they say is the record from here, and the thing they corrected is not asked about again.
  */
-const A_CORRECTION = /\b(?:i (?:already )?(?:told|said to) you|i (?:already )?said (?:that|it|so)|i said it already|as i (?:said|told you)|like i said|that(?:'s| is) (?:wrong|not right|not true|not what i said)|you(?:'ve| have)? got (?:it|that) wrong|it(?:'s| is) not blocked|(?:it|that) was \w+,? not \w+|not \w+,? (?:it was|but) \w+)\b/i;
-export const theyCorrectedUs = (said: string): boolean => A_CORRECTION.test(said ?? '');
 
 /** The subject a correction is about, so a reply asking about it again can be told from one that moved on. */
 export function asksAboutWhatTheyCorrected(correction: string, reply: string, lastAsk?: string | null): boolean {

@@ -208,7 +208,7 @@ export class TeamLoopService {
 
   /** Her words that are a standing instruction, or her answer to one that is waiting. Null when they are neither. */
   hearAnInstruction(a: { organizationId: string; userId: string | null; message: string; now?: Date; principalUserId?: string; readAsAnInstruction?: boolean }): Promise<string | null> {
-    return hearAStandingInstruction(this.db, this.mind, { organizationId: a.organizationId, userId: a.userId, message: a.message, now: a.now ?? theQuietHoursNow(), principalUserId: a.principalUserId, readAsAnInstruction: a.readAsAnInstruction });
+    return hearAStandingInstruction(this.db, this.mind, { organizationId: a.organizationId, userId: a.userId, message: a.message, now: a.now ?? theQuietHoursNow(), principalUserId: a.principalUserId, readAsAnInstruction: a.readAsAnInstruction, ports: this.ports() });
   }
 
   /** Her words that are a standing instruction, her yes to one, or a correction of what her team told Groundwork. Null when they are none of those. */

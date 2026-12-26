@@ -30,7 +30,7 @@
 /* The selected item in the side menu: a soft tint and darker text, no box (rule 6). */
 .gw-rl-nav.on, .nav.on { background: var(--gw-blue-bg); box-shadow: none; color: var(--gw-navy-d); }
 /* The organisation switcher is a row of the menu, not a boxed widget. */
-.gw-rl-org { border: 0; background: transparent; border-radius: 8px; min-height: 44px; padding: 0 10px; margin: 4px 10px 8px; }
+.gw-rl-org { border: 0; background: transparent; border-radius: 8px; min-height: 44px; padding: var(--ds-space-8) 10px; margin: 4px 10px 8px; }
 .gw-rl-org:hover { background: var(--gw-card); }
 
 /* The focus ring, soft and still there (rules 6 and 10). */

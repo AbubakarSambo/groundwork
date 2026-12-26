@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { GroundsService } from './grounds.service';
 import { theDayIn } from './when-a-handoff-is-due';
 import { checkInLinks, type CheckInLinks, type OpenableCheckIn } from './check-in-links';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 /**
  * THE ONE READ OF LINKS BETWEEN CHECK-INS (D3, U.16). See check-in-links.ts for what each reader gets.
@@ -30,14 +31,12 @@ export class CheckInLinksService {
     if (!here) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
     const rows = await this.prisma.groundDependency.findMany({
-      where: {
-        status: { in: ['WAITING', 'BLOCKING'] as any },
-        clearedAt: null,
+      where: theOpenWaits({
         OR: [
           { groundId, waitingOnGroundId: { not: null } },
           { waitingOnGroundId: groundId },
         ],
-      },
+      }) as any,
       select: {
         id: true, groundId: true, waitingOnGroundId: true, fromParticipantId: true, onParticipantId: true,
         onLabel: true, what: true, status: true, namedTheThing: true, createdAt: true, dueSaid: true, dueOn: true, blockerKind: true,

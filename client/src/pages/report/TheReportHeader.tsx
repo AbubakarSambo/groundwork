@@ -16,7 +16,7 @@ import type { GroundCadence } from '@/api/grounds'
  * who only reads) has no Check-in or My work tab (read-only-view.txt).
  */
 export function TheReportHeader({
-  id, title, cadence, cadenceDays, workingDays, cadenceAnchorDay, plannedSessions, canRunThisCheckIn, isAParty, active,
+  id, ground, me, title, cadence, cadenceDays, workingDays, cadenceAnchorDay, plannedSessions, canRunThisCheckIn, active,
 }: {
   id: string
   title: string
@@ -25,8 +25,10 @@ export function TheReportHeader({
   workingDays?: number[] | null
   cadenceAnchorDay?: number | null
   plannedSessions?: number | null
+  /** The check-in and who is reading, from which the one owner of the tabs reads which tabs they have (checkInHeaderTabs). */
+  ground: unknown
+  me: string | null | undefined
   canRunThisCheckIn: boolean
-  isAParty: boolean
   active: string
 }) {
   const showAsk = useAskStore((s) => s.show)
@@ -44,7 +46,7 @@ export function TheReportHeader({
         </div>
       )}
       active={active}
-      tabs={checkInHeaderTabs({ id, canRunThisCheckIn, isAParty })}
+      tabs={[...checkInHeaderTabs(id, ground, me), { key: 'report', label: 'Report', to: `/grounds/${id}?tab=report` }]}
     />
   )
 }

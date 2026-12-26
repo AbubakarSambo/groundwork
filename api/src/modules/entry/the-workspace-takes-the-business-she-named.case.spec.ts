@@ -24,12 +24,17 @@ describe('the business she named', () => {
   });
 });
 
-function aService(name: string) {
+/*
+ * UPDATED 14 December 2026 (20-day run, D-008 and D-015). These called renameAMadeUpWorkspaceFromTheirWords, which read whether the name
+ * was made up from its letters and was run for anybody who saved a setup. The setup now names the organisation only for an admin
+ * (anAdminNamesTheOrganisation), and whether the name was made up is the record's own fact (`nameMadeUp`). Same cases, read that way.
+ */
+function aService(name: string, nameMadeUp: boolean) {
   const updates: any[] = [];
   const service: any = Object.create(EntryService.prototype);
   service.prisma = {
     organization: {
-      findUnique: async () => ({ name }),
+      findUnique: async () => ({ name, nameMadeUp }),
       update: async (a: any) => { updates.push(a); return a; },
     },
   };
@@ -38,15 +43,21 @@ function aService(name: string) {
 }
 
 describe('the organisation takes that name only in place of one Groundwork made up', () => {
-  it('"Naomi\'s workspace" becomes "Ridge Bakery"', async () => {
-    const { service, updates } = aService("Naomi's workspace");
-    await service.renameAMadeUpWorkspaceFromTheirWords('org-1', [naomi], team);
-    expect(updates).toEqual([{ where: { id: 'org-1' }, data: { name: 'Ridge Bakery' } }]);
+  it('"Naomi\'s workspace" becomes "Ridge Bakery", and is no longer made up', async () => {
+    const { service, updates } = aService("Naomi's workspace", true);
+    await service.anAdminNamesTheOrganisation('org-1', { leadsOwnWords: [naomi], contributors: team.map((displayName) => ({ displayName })) });
+    expect(updates).toEqual([{ where: { id: 'org-1' }, data: { name: 'Ridge Bakery', nameMadeUp: false } }]);
   });
 
   it('a name she chose herself is never overwritten', async () => {
-    const { service, updates } = aService('Ridge Bakers Ltd');
-    await service.renameAMadeUpWorkspaceFromTheirWords('org-1', [naomi], team);
+    const { service, updates } = aService('Ridge Bakers Ltd', false);
+    await service.anAdminNamesTheOrganisation('org-1', { leadsOwnWords: [naomi], contributors: team.map((displayName) => ({ displayName })) });
     expect(updates).toEqual([]);
+  });
+
+  it('a name only suggested from the address, made up, is replaced by the business she named', async () => {
+    const { service, updates } = aService('Ridgebakery', true);
+    await service.anAdminNamesTheOrganisation('org-1', { leadsOwnWords: [naomi] });
+    expect(updates).toEqual([{ where: { id: 'org-1' }, data: { name: 'Ridge Bakery', nameMadeUp: false } }]);
   });
 });

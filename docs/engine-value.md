@@ -27,7 +27,7 @@ Making the product sound better must never make it know less. Each item below is
 | **The one question to answer** | `centralQuestion` | "central question present (reports)" |
 | **A judgement for the lead** | `theJudgement` | "judgement present (reports)". This must go UP to all 24 |
 | **Commitments** | commitments on the record | "commitments recorded" |
-| **49 kinds of pattern**, shown after three periods, whether or not in a row; positive patterns shown at once; a pattern is never named to the person | `patterns/pattern-library.ts`, `THREE_PERIOD_RULE = 3` | "patterns found" |
+| **49 kinds of pattern**, shown after three periods, whether or not in a row; positive patterns shown at once; a pattern is never named to anybody else, and never as a label (Hafsah's D4, 1 December 2026: one coaching step may name one pattern to the person, in their own check-in, privately, with two or more dated instances, after they have answered first) | `patterns/pattern-library.ts`, `THREE_PERIOD_RULE = 3` | "patterns found" |
 | **Never blames the person who is only chasing** someone else | `a-chaser-is-not-the-blocker.ts` | Existing tests |
 | **Handover, including what the person leaving knew** | handover module | Existing tests |
 | **Organisation memory**, with proposals to confirm | knowledge proposals | Existing tests |

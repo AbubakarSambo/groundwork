@@ -1,5 +1,5 @@
 import {
-  splitTheTotal, runRateOf, headroomFor, sayingWhatTheSplitDoes, HEADROOM, type Person,
+  splitTheTotal, runRateOf, timeInTheJob, headroomFor, sayingWhatTheSplitDoes, HEADROOM, thePeriodOf, type Person,
 } from './a-total-splits-by-what-people-did';
 
 /** The ten from the live session, with their real figures. */
@@ -48,9 +48,22 @@ describe('a total splits by what people did', () => {
 
   it('states the reason in facts, not adjectives', () => {
     const chidi = splitTheTotal(TEN, 270).find((s) => s.key === 'Chidi')!;
-    expect(chidi.because).toContain('Closed 6 in 6 months');
+    expect(chidi.because).toContain('6 in the last year, after 6 months in the job. They were in the job for only part of that year');
     expect(chidi.because).toContain('about 12 a year at that rate');
     expect(chidi.because).not.toMatch(/strong|weak|good|poor|underperform/i);
+  });
+
+  /* Changed in retest 3: the last period is one round of the check-in's rhythm, so Achieng's weekly loads are said as a week's,
+     with no "if that period was a whole year" and no yearly rate made up from them (D-224). */
+  it('says the last period as one round of the check-in, and the time in the job in years, in no sales word (D-224)', () => {
+    const out = splitTheTotal([{ key: 'Thabo', lastPeriod: 44, months: 72 }, { key: 'Hamid', lastPeriod: 25, months: 8 }], 100, thePeriodOf('WEEKLY'));
+    const thabo = out.find((s) => s.key === 'Thabo')!.because;
+    const hamid = out.find((s) => s.key === 'Hamid')!.because;
+    expect(thabo.startsWith('44 in the last week, after 6 years in the job. ')).toBe(true);
+    expect(hamid.startsWith('25 in the last week, after 8 months in the job. ')).toBe(true);
+    expect(hamid).not.toMatch(/\bif\b|a year at that rate/i);
+    expect(`${thabo} ${hamid}`).not.toMatch(/Closed|72 months/);
+    expect(timeInTheJob(15)).toBe('1 year and 3 months');
   });
 
   it('puts the bands where a person can read and disagree with them', () => {

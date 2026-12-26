@@ -1,3 +1,4 @@
+import { theTargetsNow, theCountsEachRoundRead } from '../board/where-each-thing-stands-now';
 import { theSentencesOf } from '../../common/sentences';
 import { inWords } from '../../common/how-long-a-check-in-takes';
 import { mayReadTheLine, theReader } from '../conversation/who-may-read-a-line';
@@ -6,14 +7,17 @@ import { notJoinedSaid } from './the-session-report';
 import { withoutWhatTheLeadHasNotToldThemAbout } from '../board/an-untold-goal-is-not-a-board-objective';
 import { withoutTheLeadsSetUpForAMember } from '../grounds/the-leads-set-up-is-the-leads-in-the-anchor';
 import { targetsFor } from '../board/whose-number-is-whose-business';
-import { aWaitOnOneself } from '../board/a-thing-is-not-somebody';
-import { labelsForParties, namesVisibleTo } from './party-labels';
-import { peopleSaidDifferentThingsAbout } from './what-people-said-differently-about';
+import { aWaitOnOneself, thePeopleWaiting } from '../board/a-thing-is-not-somebody';
+import { theThingsWithProof } from './the-weekly-report';
+import { everybodyTheLettersBelongTo, labelsForParties, namesVisibleTo } from './party-labels';
+import { peopleSaidDifferentThingsAbout, type ASide } from './what-people-said-differently-about';
 import { cleanText } from './what-the-record-actually-holds';
 import { PrismaService } from '../prisma/prisma.service';
+import { theFactsOnRecord, type AFact, type TheReader } from '../conversation/the-facts-on-record';
 import { quotesBuiltAtTheRead, theRecordAQuoteMayComeFrom } from './a-quote-built-at-the-read';
 import { anArticleSaidMidSentence } from '../board/a-holder-in-their-own-words';
 import { inASentence } from '../board/a-phrase-inside-a-sentence';
+import { theAccountOf } from '../account/the-account';
 
 /*
  * A TILE SHOWS A WHOLE SENTENCE, OR NONE.
@@ -115,6 +119,8 @@ export interface AGlanceRead {
    * compare yet is neither.
    */
   tone: 'good' | 'warn' | 'bad' | 'flat';
+  /** The tile said whole, where the server says it in one sentence (the proof tile: theThingsWithProof). */
+  says?: string | null;
 }
 
 export interface WhatThisSessionHolds {
@@ -149,6 +155,12 @@ export interface WhatThisSessionHolds {
    */
   waitsFromEarlier?: number;
   /**
+   * HOW MANY PEOPLE ARE WAITING ON SOMEBODY, ONE EACH, across this session's waits and the earlier ones still open (fix plan 16, V2:
+   * D-02-R16-05). The tile read "Five people are waiting on somebody else" on D2U2 where four were: it added this session's people to the
+   * earlier waits' rows.
+   */
+  peopleWaiting?: number;
+  /**
    * HOW MANY TARGETS EXIST AT ALL, which is a different fact from whether any moved.
    *
    * Read live, 22 September 2026, on a check-in whose lead had just pasted the quarter's six numbers
@@ -165,6 +177,11 @@ export interface WhatThisSessionHolds {
    * Two targets counted in two different things are said as how many moved, never added together.
    */
   targetsMoved?: number;
+  /**
+   * THE FIGURES PEOPLE GAVE THIS CHECK-IN, FROM THEIR ASSESSMENTS (20-day run, day 01, D-068): 14, 16, 6 and 11 loads, 18 shipments. With no
+   * target set, the tile read "Nothing has moved yet." beside eight progress lines. How many figures this reader may read, through the one reader.
+   */
+  figuresGiven?: number;
 }
 
 /** Who is reading, so the Movement tile counts only the targets they may read. */
@@ -208,8 +225,8 @@ export async function whatMovedInTheRound(
   const out = new Map<string, { from: number; to: number }>();
   if (!objectives.length || sessionNumber < 2) return out;
   const [now, before] = await Promise.all([
-    prisma.groundObjectiveSnapshot?.findMany?.({ where: { groundId, sessionNumber }, select: { objectiveId: true, count: true } })?.catch?.(() => []) ?? [],
-    prisma.groundObjectiveSnapshot?.findMany?.({ where: { groundId, sessionNumber: sessionNumber - 1 }, select: { objectiveId: true, count: true } })?.catch?.(() => []) ?? [],
+    theCountsEachRoundRead(prisma, { groundId, sessionNumber }),
+    theCountsEachRoundRead(prisma, { groundId, sessionNumber: sessionNumber - 1 }),
   ]) as [{ objectiveId: string; count: number }[], { objectiveId: string; count: number }[]];
   const prev = new Map((before ?? []).map((b) => [b.objectiveId, b.count]));
   const current = new Map((now ?? []).map((n) => [n.objectiveId, n.count]));
@@ -224,42 +241,31 @@ export async function whatMovedInTheRound(
 export async function whatThisSessionHolds(prisma: PrismaService, groundId: string, sessionNumber: number, reader: WhoReadsTheMovement): Promise<WhatThisSessionHolds> {
   /* A dependency knows which check-in raised it (sourceCheckInId); the check-in knows its session. */
   const raisedIn = await prisma.checkIn.findMany({ where: { groundId, sessionNumber }, select: { id: true } });
-  const [deps, everyObjective, theGround, worried, earlierDeps] = await Promise.all([
-    raisedIn.length
-      ? prisma.groundDependency.findMany({
-          where: { groundId, clearedAt: null, status: { in: ['WAITING', 'BLOCKING'] as any }, sourceCheckInId: { in: raisedIn.map((c) => c.id) } },
-          select: { status: true, fromParticipantId: true, onParticipantId: true, what: true, onLabel: true },
-        })
-      : Promise.resolve([] as { status: string; fromParticipantId: string; onParticipantId: string | null; what: string; onLabel: string | null }[]),
+  const raised = new Set(raisedIn.map((c) => c.id));
+  const [account, everyObjective, theGround, worried] = await Promise.all([
+    /* The waits open now, as the check-in's account holds them (one-source plan, step 4, part 6). A session nobody has answered yet says nothing about waits. */
+    raisedIn.length ? theAccountOf(prisma, groundId, new Date()) : null,
     /* Every count, as Since the last round reads them; `targetsSet` counts the ones with a number. */
-    prisma.groundObjective.findMany({ where: { groundId }, select: { id: true, name: true, count: true, target: true, ownerParticipantId: true, isADecisionAboutAPerson: true } }),
+    theTargetsNow<{ id: string; name: string; count: number; target: number | null; ownerParticipantId: string | null; isADecisionAboutAPerson: boolean }>(prisma, { groundId }, { select: { id: true, name: true, count: true, target: true, ownerParticipantId: true, isADecisionAboutAPerson: true } }),
     (prisma as any).ground?.findUnique?.({
       where: { id: groundId },
       select: {
         whoSeesTargets: true, peersVisibleToEachOther: true, startedFrom: true, scenario: true,
-        participants: { select: { id: true, userId: true, partyType: true, email: true, createdAt: true, roleAsDescribed: true, nameGiven: true, organisationGiven: true, user: { select: { firstName: true, lastName: true } } } },
+        participants: everybodyTheLettersBelongTo({ roleAsDescribed: true }),
       },
     })?.catch?.(() => null) ?? null,
     raisedIn.length
       ? prisma.recordEntry.findMany({
           where: { disputedAt: null, checkInId: { in: raisedIn.map((c) => c.id) }, type: { in: ['WORRY', 'TENSION'] as any } },
-          select: { text: true, participantId: true, saidWordForWord: true, aboutParticipantId: true, standing: true },
+          select: { text: true, participantId: true, saidWordForWord: true, aboutParticipantId: true, standing: true, replacedAt: true },
           orderBy: { createdAt: 'asc' },
         }).then((rows: any[]) => (rows ?? []).filter((r) => mayReadTheLine(r, theReader(reader.runsIt ?? reader.isLead, reader.participantId))))
       : Promise.resolve([] as { text: string; participantId: string | null; saidWordForWord: boolean | null }[]),
-    /* Still open, and raised before this session (or with no session on record). A session nobody has
-       answered yet says nothing about waits, so the table is not asked. */
-    raisedIn.length
-      ? (prisma.groundDependency.findMany({
-          where: {
-            groundId, clearedAt: null, status: { in: ['WAITING', 'BLOCKING'] as any },
-            OR: [{ sourceCheckInId: null }, { sourceCheckInId: { notIn: raisedIn.map((c) => c.id) } }],
-          },
-          select: { status: true, fromParticipantId: true, onParticipantId: true, what: true, onLabel: true },
-        }) as Promise<{ status: string; fromParticipantId: string; onParticipantId: string | null; what: string; onLabel: string | null }[]>)
-          .then((r) => r ?? []).catch(() => [])
-      : Promise.resolve([] as { status: string; fromParticipantId: string; onParticipantId: string | null; what: string; onLabel: string | null }[]),
   ]);
+  /* Raised in this session, and still open from before it (or with no session on record). */
+  const open = account?.waits.filter((w) => w.open) ?? [];
+  const deps = open.filter((w) => w.sourceCheckInId && raised.has(w.sourceCheckInId));
+  const earlierDeps = open.filter((w) => !w.sourceCheckInId || !raised.has(w.sourceCheckInId));
   const worries = worried.length;
   /*
    * ONLY THE TARGETS THIS READER MAY READ (review of 1 October 2026). The tile added up every target on
@@ -299,7 +305,7 @@ export async function whatThisSessionHolds(prisma: PrismaService, groundId: stri
    * a line the record did not keep word for word: only what somebody said in those words is put in
    * quotation marks (a-quote-built-at-the-read), and the tile then gives the count instead.
    */
-  const quotable = worried.length ? await theRecordAQuoteMayComeFrom(prisma as any, groundId) : [];
+  const quotable = worried.length ? await theRecordAQuoteMayComeFrom(prisma as any, groundId, theReader(reader.runsIt ?? reader.isLead, reader.participantId)) : [];
   const parties = (((theGround as any)?.participants ?? []) as any[]);
   const labels = labelsForParties(parties as any);
   const visible = namesVisibleTo(reader.participantId, parties as any, (theGround as any)?.peersVisibleToEachOther ?? undefined);
@@ -324,7 +330,9 @@ export async function whatThisSessionHolds(prisma: PrismaService, groundId: stri
     /* What they wait on, or what waits on them, and nobody else's (ownWaitsOnly). */
     .filter((d) => !reader.ownWaitsOnly || (!!reader.participantId && (d.fromParticipantId === reader.participantId || d.onParticipantId === reader.participantId)));
   const real = theseMayBeRead(deps);
-  const waitsFromEarlier = theseMayBeRead(earlierDeps).length;
+  const earlierWaits = theseMayBeRead(earlierDeps);
+  const waitsFromEarlier = earlierWaits.length;
+  const peopleWaiting = thePeopleWaiting([...real, ...earlierWaits]).size;
   const blocked = real.filter((d) => d.status === 'BLOCKING').length;
   /* PEOPLE, NOT ROWS (B-103): the tile is read as "N people are waiting on somebody else", and Halima, the only one who had answered, had two waits, so it said "Two people". */
   const waiting = new Set(real.filter((d) => d.status === 'WAITING').map((d) => d.fromParticipantId)).size;
@@ -355,7 +363,12 @@ export async function whatThisSessionHolds(prisma: PrismaService, groundId: stri
    * EVERY TARGET THIS READER IS LISTED, and how many of them have a number (request 109 c). The tile read "1
    * target is set" above a list of three, because it counted only the ones with a number. Both are said.
    */
-  return { movedOnTargets, blocked, waiting, theFirstBlocker, worries, theFirstWorry, waitsFromEarlier, targetsSet: objectives.length, targetsWithANumber: objectives.filter((o) => o.target != null).length, targetsMoved };
+  /* The figures they gave this check-in, as this reader may read them (theFactsOnRecord, the one reader). */
+  const asRead: TheReader = reader.runsIt ?? reader.isLead ? { kind: 'the lead', judgements: false }
+    : reader.participantId && (reader.colleaguesWordsWalled || reader.ownWaitsOnly) ? { kind: 'the person', participantId: reader.participantId } : { kind: 'everybody in the check-in' };
+  const figuresGiven = (await theFactsOnRecord(prisma as any, { groundId, reader: asRead }).catch(() => [] as AFact[]))
+    .filter((f) => (f.heldIn ?? [f.section]).includes('numbers') && f.sessionNumber === sessionNumber && !f.inSetup).length;
+  return { movedOnTargets, blocked, waiting, theFirstBlocker, worries, theFirstWorry, waitsFromEarlier, peopleWaiting, targetsSet: objectives.length, targetsWithANumber: objectives.filter((o) => o.target != null).length, targetsMoved, figuresGiven };
 }
 
 /** The four tiles, from the counts. The one builder both the report and the board call. */
@@ -373,7 +386,13 @@ export function atAGlanceTiles(a: {
    * (request 107 d). Where a caller does not pass it, a total that moved is read as one target.
    */
   targetsMoved?: number;
-  backedPct: number | null; numberWasSaid: boolean;
+  /**
+   * The lines said and the things proved among them, from the one count (the-lines-said.ts; fix plan 16, V2: D-12-R16-04), null before
+   * anything is said. It was a share of 100 counted its own way, so S3-12's quick read said one share beside the judgement's count.
+   */
+  proof: { said: number; proved: number } | null; numberWasSaid: boolean;
+  /** How many figures people gave this check-in that this reader may read (WhatThisSessionHolds.figuresGiven). */
+  figuresGiven?: number;
   /**
    * FILES, PHOTOS AND LOCATION PINS SENT WITH THIS SESSION'S CHECK-INS THAT THIS READER MAY SEE (B-103).
    * Her report said "Nothing said this session has a document behind it." after she sent a PDF and
@@ -395,6 +414,8 @@ export function atAGlanceTiles(a: {
    */
   stillToAnswer?: number;
   notJoinedYet?: number;
+  /** The check-in is waiting for an admin to accept it (the ground's own status, AWAITING_APPROVAL), so nobody has been asked anything. */
+  notAcceptedYet?: boolean;
   /**
    * AND THE THING ITSELF, WHERE THERE IS ONE. Hafsah, 19 September 2026: "the quick read is too
    * generic." Four tiles read "Differences 1 - still open, as the written report reads it" and
@@ -402,6 +423,8 @@ export function atAGlanceTiles(a: {
    * the blocker two screens further down. The count says how much; these say what.
    */
   theDifference?: string | null;
+  /** Who said what on that difference, so a difference whose topic says nothing still names who sees what (fix plan 16, V3). */
+  theDifferenceSides?: ASide[];
   theBlocker?: string | null;
   /** Worries said this round, for when nothing is blocked: the tile says so instead of "None". */
   worries?: number;
@@ -409,6 +432,8 @@ export function atAGlanceTiles(a: {
   /** Why no worry is named, from whatThisSessionHolds. Left out, the tile says none was kept in the words it was said. */
   /** Waits raised before this session and still open, so the tile never says nobody waits while somebody does. */
   waitsFromEarlier?: number;
+  /** How many people are waiting on somebody, one each, from whatThisSessionHolds. */
+  peopleWaiting?: number;
   /**
    * HOW MANY CONVERSATIONS HAVE NOT BEEN READ YET (the-read-is-owed.ts). A tile that found nothing says "None" or "Nothing to compare yet",
    * and while a read is still to come that is not a finding, it is the read missing. Those tiles say so instead.
@@ -435,10 +460,10 @@ export function atAGlanceTiles(a: {
     return /[.!?]["'”’)\]]*$/.test(first) ? first : `${first}.`;
   })();
   const earlier = a.waitsFromEarlier ?? 0;
-  /* Nobody waits, said only where it is true; otherwise how many waits from earlier sessions are still open. */
-  const andTheWaits = earlier > 0
-    ? `. Nobody named a new wait this check-in, and ${earlier === 1 ? '1 wait from an earlier check-in is' : `${earlier} waits from earlier check-ins are`} still open.`
-    : ', and no wait has been recorded against a named person.';
+  /* People, one each (whatThisSessionHolds.peopleWaiting); a caller that does not pass it has only this session's people. */
+  const waitsOpen = a.peopleWaiting ?? a.waiting ?? 0;
+  /* A worry is said only where no wait is open, so nobody waits is true wherever it is said. */
+  const andTheWaits = ', and no one has named a person they are waiting for.';
   const theRestOfTheWorries = (n: number): string => (n <= 0
     ? `It is the only worry on record${andTheWaits}`
     : `There ${n === 1 ? 'is 1 more worry' : `are ${n} more worries`} on record${andTheWaits}`);
@@ -455,12 +480,13 @@ export function atAGlanceTiles(a: {
        */
       sub: a.stillOpen
         ? (theDifference
-          ? `${peopleSaidDifferentThingsAbout(theDifference)}${a.stillOpen > 1 ? ` ${a.stillOpen - 1} more ${a.stillOpen === 2 ? 'difference is' : 'differences are'} still open.` : ''}`
+          ? `${peopleSaidDifferentThingsAbout(theDifference, 'People', a.theDifferenceSides ?? [])}${a.stillOpen > 1 ? ` ${a.stillOpen - 1} more ${a.stillOpen === 2 ? 'difference is' : 'differences are'} still open.` : ''}`
           /* Said plainly after "People see one thing differently." (page audit, 24 November): "The written report reads this as still
              open." named the report rather than the people, and "this" pointed at nothing once the tile stopped naming the difference,
              which is said once, under where things stand. */
           : a.stillOpen > 1 ? 'None of them has been settled yet.' : 'It has not been settled yet.')
         : a.agreed ? 'The written report finds no disagreement.'
+          : a.notAcceptedYet ? 'Nobody has been asked anything yet, because an admin has not accepted this check-in.'
           : a.stillToAnswer === 0 ? (a.notJoinedYet ? `Everybody who has joined has answered. ${notJoinedSaid(a.notJoinedYet)}` : 'Everybody has answered, and the written report names no agreement and no gap yet.')
             /* And where nobody passed a count, say what is true of the report rather than guess at the
                roster: "not everybody has answered yet" went out on boards where everybody had. */
@@ -487,13 +513,16 @@ export function atAGlanceTiles(a: {
          here is that nothing is being tracked. */
       value: a.movedOnTargets == null
         ? (a.targetsSet ?? 0) > 0 ? 'Nothing yet'
-          : a.numberWasSaid ? 'Not tracked' : 'No target set'
+          : (a.figuresGiven ?? 0) > 0 ? `${a.figuresGiven} ${a.figuresGiven === 1 ? 'figure' : 'figures'}`
+            : a.numberWasSaid ? 'Not tracked' : 'No target set'
         : moved > 0 ? `${moved} ${moved === 1 ? 'target' : 'targets'}` : 'None',
       sub: a.movedOnTargets == null
         ? (a.targetsSet ?? 0) > 0
           /* Set, and nothing to subtract from yet: a round has to close before movement exists. */
           ? theTargetsThatAreSet(a.targetsSet ?? 0, a.targetsWithANumber ?? a.targetsSet ?? 0)
-          : a.numberWasSaid
+          : (a.figuresGiven ?? 0) > 0
+            ? `${a.figuresGiven === 1 ? 'One figure was' : `${a.figuresGiven} figures were`} given this check-in, and no target is set to measure ${a.figuresGiven === 1 ? 'it' : 'them'} against.`
+            : a.numberWasSaid
             ? 'Somebody named a number, and nothing is tracking it.'
             : 'Nobody has set anything to measure this against.'
         /* "changed", not "moved" (decision 75, item 33): a target that went down changed too. */
@@ -507,46 +536,49 @@ export function atAGlanceTiles(a: {
       /* BLOCKING rows are blockers. WAITING rows are not, but a tile saying "None" over a finding that
          says two people are waiting on a third for five things read as the report contradicting
          itself in consecutive lines. Both are counted, in the template's own grammar. */
-      value: a.blocked ? `${a.blocked}` : (a.waiting ?? 0) > 0 ? `${a.waiting} waiting` : worries ? `${worries} worr${worries === 1 ? 'y' : 'ies'}` : 'None',
+      /* A wait from an earlier check-in is still a wait: the tile counts every wait still open, the same as the Blockers section, so it
+         never reads "Nothing is blocking work" over a wait the section shows (D-261A). */
+      value: a.blocked ? `${a.blocked}` : waitsOpen > 0 ? `${waitsOpen} waiting` : worries ? `${worries} worr${worries === 1 ? 'y' : 'ies'}` : 'None',
       sub: a.blocked
         ? (theBlocker
           ? `${blockerAsASentence(theBlocker)}${a.blocked > 1 ? ` ${a.blocked - 1} more ${a.blocked === 2 ? 'is' : 'are'} holding work up.` : ''}`
           : a.blocked === 1 ? 'Something is named as holding work up.' : `${a.blocked} things are named as holding work up.`)
         : (a.waiting ?? 0) > 0
           ? (theBlocker ? `${blockerAsASentence(theBlocker)} ${NOTHING_STOPPED}` : 'Work is waiting on someone else, and nothing has stopped it completely.')
-          : worries
-            ? (theWorry
-              ? `${theWorry} ${theRestOfTheWorries(worries - 1)}`
-              /*
-               * A COUNT IS NEVER LEFT WITH NOTHING BEHIND IT (request 127 item 7), AND NEVER WITH A REASON IT IS WITHHELD (second review of
-               * round 8: "They are other people's words, so they are not shown to you." is a privacy note on a screen, which the standards
-               * rule out). Where no worry can be named for this reader, the count is said as the plain fact it is, the same for everybody.
-               */
-              : `${worries === 1 ? 'One worry is on record.' : `${atTheStartOfASentence(inWords(worries))} worries are on record.`} ${earlier > 0
-                ? `Nobody named a new wait this check-in, and ${earlier === 1 ? '1 wait from an earlier check-in is' : `${earlier} waits from earlier check-ins are`} still open.`
-                : 'No wait has been recorded against a named person.'}`)
-            : earlier > 0
-              ? `Nobody named anything new holding work up this check-in, and ${earlier === 1 ? '1 wait from an earlier check-in is' : `${earlier} waits from earlier check-ins are`} still open.`
+          : earlier > 0
+            ? `Nobody named anything new holding work up this check-in, and ${earlier === 1 ? '1 wait from an earlier check-in is' : `${earlier} waits from earlier check-ins are`} still open.`
+            : worries
+              ? (theWorry
+                ? `${theWorry} ${theRestOfTheWorries(worries - 1)}`
+                /*
+                 * A COUNT IS NEVER LEFT WITH NOTHING BEHIND IT (request 127 item 7), AND NEVER WITH A REASON IT IS WITHHELD (second review of
+                 * round 8: "They are other people's words, so they are not shown to you." is a privacy note on a screen, which the standards
+                 * rule out). Where no worry can be named for this reader, the count is said as the plain fact it is, the same for everybody.
+                 */
+                : `People raised ${worries === 1 ? 'one worry' : `${inWords(worries)} worries`}. No one has named a person they are waiting for.`)
               : 'Nobody named anything holding work up.',
-      tone: a.blocked ? 'bad' : (a.waiting ?? 0) > 0 || worries ? 'warn' : 'good',
+      tone: a.blocked ? 'bad' : waitsOpen > 0 || worries ? 'warn' : 'good',
     },
     {
       /* "Solid - 0% evidence backed" put a positive label over a zero. This counts one thing and
          says which. */
       label: 'How much was said',
-      value: a.backedPct == null
-        ? 'Nothing on record yet'
-        : a.backedPct > 0 ? `${a.backedPct}% documented` : (a.filesSent ?? 0) > 0 ? (a.filesSent === 1 ? '1 file sent' : `${a.filesSent} files sent`) : 'All from memory',
-      /* One whole sentence, never a fragment that only reads once joined to the figure by eye
-         (request 67). The value stays the short figure the screens compose from. */
-      sub: a.backedPct == null
+      value: !a.proof || a.proof.said <= 0
+        ? 'Nothing here yet'
+        : a.proof.proved > 0 ? `${a.proof.proved} of ${a.proof.said} documented` : (a.filesSent ?? 0) > 0 ? (a.filesSent === 1 ? '1 file sent' : `${a.filesSent} files sent`) : 'All from memory',
+      /* One whole sentence, never a fragment that only reads once joined to the figure by eye (request 67), said the one way the week and
+         the counts behind the judgement say it (theThingsWithProof). */
+      sub: !a.proof || a.proof.said <= 0
         ? 'There are no answers to read yet.'
-        : a.backedPct > 0
-          ? `${a.backedPct} of every 100 things people said ${a.backedPct === 1 ? 'has' : 'have'} a document behind ${a.backedPct === 1 ? 'it' : 'them'}.`
-          : (a.filesSent ?? 0) > 0
-            ? `${a.filesSent === 1 ? 'One file was' : `${a.filesSent} files were`} sent with this check-in's check-ins. Nothing said has been matched to ${a.filesSent === 1 ? 'it' : 'one of them'} yet.`
-            : 'Nothing said this check-in has a document behind it.',
-      tone: a.backedPct == null ? 'flat' : a.backedPct > 0 ? 'good' : (a.filesSent ?? 0) > 0 ? 'flat' : 'warn',
+        : a.proof.proved === 0 && (a.filesSent ?? 0) > 0
+          ? `${a.filesSent === 1 ? 'One file was' : `${a.filesSent} files were`} sent with this check-in's check-ins. Nothing said has been matched to ${a.filesSent === 1 ? 'it' : 'one of them'} yet.`
+          : theThingsWithProof(a.proof.said, a.proof.proved, false, '')!.says,
+      tone: !a.proof || a.proof.said <= 0 ? 'flat' : a.proof.proved > 0 ? 'good' : (a.filesSent ?? 0) > 0 ? 'flat' : 'warn',
+      /* Said whole, the one way the judgement says it: the page made its own "8 of every 100" from a share beside the judgement's
+         "4 of the 54" (fix plan 17, W3: D-12-R17-01). */
+      says: !a.proof || a.proof.said <= 0 ? null : a.proof.proved === 0 && (a.filesSent ?? 0) > 0
+        ? `${a.filesSent === 1 ? 'One file was' : `${a.filesSent} files were`} sent with this check-in's check-ins. Nothing said has been matched to ${a.filesSent === 1 ? 'it' : 'one of them'} yet.`
+        : theThingsWithProof(a.proof.said, a.proof.proved, false, '')!.says,
     },
   ];
   /* A tile that found nothing while a read is still to come says the read is missing, in one sentence, and never "None" (the-read-is-owed.ts). */
@@ -556,39 +588,7 @@ export function atAGlanceTiles(a: {
     if (t.label === 'Differences' && !a.stillOpen) return notYet(t);
     if (t.label === 'Movement' && a.movedOnTargets == null && (a.targetsSet ?? 0) === 0) return notYet(t);
     if (t.label === 'Blockers' && !a.blocked && !(a.waiting ?? 0) && !worries) return notYet(t);
-    if (t.label === 'How much was said' && a.backedPct == null) return notYet(t);
-    return t;
-  });
-}
-
-/**
- * THE TOP LINE AND THE QUICK READ NAME THE SAME BLOCKER (screens request 88).
- *
- * On the government programme the top line said "the approval for Machakos's second tranche" while
- * the quick read, on the same board, said "the fuel allowance for October". The top line takes the
- * longest-standing blocker anybody named (`atAGlance`, in how-a-check-in-is-going); the tile took the
- * first one raised in the open round. Two picks for one thing. The board now gives the tile the
- * top line's blocker, from that one place, and keeps the tile's own count beside it.
- *
- * Only a Blockers tile that already names something is changed: one that says nobody named anything,
- * or that counts worries, is left as it is.
- */
-/*
- * AND A COUNT OF HARD BLOCKERS NAMES A HARD BLOCKER (item 21, the government programme board). Stephen read "Blockers 1.
- * Work is held up by an update on a fix.": the top line's oldest wait was one nobody called blocking, while the one thing
- * blocking was "a fix for the printer connection". Where the caller says the top line's wait is not a hard one, a tile
- * counting hard blockers keeps its own.
- */
-export function theBlockersTileNamesThis(tiles: AGlanceRead[], blocker: string | null | undefined, opts: { itIsHard?: boolean } = {}): AGlanceRead[] {
-  const named = theFirstSentenceThatFits(blocker ?? null);
-  const name = named ? named.replace(/[.?!]+$/, '') : '';
-  if (!name) return tiles;
-  return tiles.map((t) => {
-    if (t.label !== 'Blockers') return t;
-    const hard = /^(\d+)$/.exec(String(t.value));
-    if (hard && opts.itIsHard === false) return t;
-    if (hard) return { ...t, sub: `${blockerAsASentence(name)}${Number(hard[1]) > 1 ? ` ${Number(hard[1]) - 1} more ${Number(hard[1]) === 2 ? 'is' : 'are'} holding work up.` : ''}` };
-    if (/^\d+ waiting$/.test(String(t.value))) return { ...t, sub: `${blockerAsASentence(name)} ${NOTHING_STOPPED}` };
+    if (t.label === 'How much was said' && (!a.proof || a.proof.said <= 0)) return notYet(t);
     return t;
   });
 }

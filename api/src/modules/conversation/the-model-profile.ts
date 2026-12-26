@@ -20,6 +20,8 @@ export interface TheModelProfile {
   thinking: ThinkingForm;
   /** The thinking budget, in tokens, for a turn a person is waiting on. */
   thinksOnATurn: number;
+  /** The most thinking, in tokens, the model takes: a bigger budget is refused. */
+  thinksAtMost: number;
   /** Room to answer, in tokens. Thinking is drawn from the same room. */
   room: {
     /** A conversation reply. */
@@ -55,10 +57,10 @@ const ROOM = { aTurn: 8192, aReading: 8192, aRead: 32768, aLongRead: 65536 };
 const GEMINI_2_WAITS = { aTurn: 20_000, aReading: 20_000, anAnswer: 60_000, aBackgroundRead: 180_000, aWorkbook: 480_000 };
 
 export const THE_MODEL_PROFILES: Readonly<Record<string, TheModelProfile>> = {
-  'gemini-2.5-pro': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 256, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.5-flash' },
+  'gemini-2.5-pro': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 256, thinksAtMost: 32768, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.5-flash' },
   /* Flash answers fastest with no thinking at all: 0.65s to the first word against 2.3s with a 256 budget (10 September 2026). */
-  'gemini-2.5-flash': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 0, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.5-flash' },
-  'gemini-2.0-flash': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 0, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.0-flash' },
+  'gemini-2.5-flash': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 0, thinksAtMost: 24576, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.5-flash' },
+  'gemini-2.0-flash': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 0, thinksAtMost: 0, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.0-flash' },
   /*
    * gemini-4-neon (27 November 2026). It answers on the "global" endpoint only, takes a thinking level, and has no explicit context
    * cache ("does not support explicit context caching", 76 times in round 2's log, R77). It thinks and writes more slowly than 2.5:
@@ -66,12 +68,20 @@ export const THE_MODEL_PROFILES: Readonly<Record<string, TheModelProfile>> = {
    * small read 107 times, and a background read at 180 seconds 227 times. Nobody waits on a background read, so its ceiling is
    * generous; a live turn is waited for long enough to land, and a stream that has not opened is still asked again.
    */
+  /*
+   * Its thinking is a level, not a budget, so extract() cannot cap it (theThinkingThatLeavesRoom only reaches a budget). At HIGH it thought
+   * all 32,768 tokens of a read's room twice on a check-in of 31 items and wrote nothing (the 20-day rebuild-39, 24 December 2026). Its
+   * reads have the long room, and the background wait the long room needs, so the answer always has room after the thinking. A small read
+   * has a read's room for the same reason: Ask's answer to Fatima's "Give me a snapshot of where things stand right now" thought all 8,192
+   * tokens six times in a row and wrote nothing, so it came only after the report she had asked for before it (recording 14, F2.8).
+   */
   'gemini-4-neon': {
     region: 'global',
     thinking: 'level',
     thinksOnATurn: 256,
-    room: ROOM,
-    waits: { aTurn: 45_000, aReading: 45_000, anAnswer: 90_000, aBackgroundRead: 300_000, aWorkbook: 600_000 },
+    thinksAtMost: 32768,
+    room: { ...ROOM, aReading: ROOM.aRead, aRead: ROOM.aLongRead },
+    waits: { aTurn: 45_000, aReading: 45_000, anAnswer: 90_000, aBackgroundRead: 600_000, aWorkbook: 600_000 },
     caches: false,
     aPersonTalksTo: 'gemini-4-neon',
   },

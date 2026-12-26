@@ -1,3 +1,5 @@
+import { thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
+/* A quote is anything somebody said, so a promise later dropped is still their words: every state is asked for. */
 /**
  * A QUOTE IN A LINE BUILT AT THE READ IS THE RECORD'S WORDS TOO.
  *
@@ -37,6 +39,7 @@
  * Nothing is rebuilt and no model is called.
  */
 import { everyQuoteFromTheRecord, theLinesAQuoteMayComeFrom } from './a-quote-is-what-they-said';
+import { theLinesThisReaderMayRead, type ALineReader } from '../conversation/who-may-read-a-line';
 
 /** Only what this reads. Optional-chained, like every read the report makes on a client a test may double. */
 interface TheRecordsReader {
@@ -50,13 +53,14 @@ interface TheRecordsReader {
  * same way. A read that fails gives no lines, and then no quote is kept, because a quote that cannot
  * be checked against the record is not known to be anybody's words.
  */
-export async function theRecordAQuoteMayComeFrom(prisma: TheRecordsReader, groundId: string): Promise<string[]> {
+export async function theRecordAQuoteMayComeFrom(prisma: TheRecordsReader, groundId: string, reader: ALineReader): Promise<string[]> {
   const read = <T,>(f: () => Promise<T> | undefined, fallback: T): Promise<T> =>
     Promise.resolve().then(() => f() ?? fallback).catch(() => fallback);
-  const [lines, promises, ground] = await Promise.all([
-    read(() => prisma.recordEntry?.findMany?.({ where: { participant: { groundId } }, select: { text: true, saidWordForWord: true } }), [] as any[]),
-    read(() => prisma.groundCommitment?.findMany?.({ where: { groundId }, select: { text: true, whenSaid: true, saidWordForWord: true, whenSaidWordForWord: true } }), [] as any[]),
-    read(() => prisma.ground?.findUnique?.({ where: { id: groundId }, select: { brief: true, participants: { select: { remitAsGiven: true, roleAsDescribed: true } } } }), null as any),
+  const ground = await read(() => prisma.ground?.findUnique?.({ where: { id: groundId }, select: { brief: true, whoSeesTargets: true, participants: { select: { remitAsGiven: true, roleAsDescribed: true } } } }), null as any);
+  /* Only the lines this reader may read (who-may-read-a-line.ts): a quote is never given back in the words of a line they may not read. */
+  const [lines, promises] = await Promise.all([
+    read(() => prisma.recordEntry?.findMany?.({ where: { participant: { groundId }, ...theLinesThisReaderMayRead(reader, ground?.whoSeesTargets) }, select: { text: true, saidWordForWord: true } }), [] as any[]),
+    thePromisesNow(prisma, { groundId, status: { in: EVERY_STATE_A_PROMISE_IS_IN } }, { select: { text: true, whenSaid: true, saidWordForWord: true, whenSaidWordForWord: true } }),
   ]);
   return theLinesAQuoteMayComeFrom(
     [
@@ -80,6 +84,9 @@ export async function theRecordAQuoteMayComeFrom(prisma: TheRecordsReader, groun
  * over everybody - so `theRecordsWordsFor(quote, recordByParticipant.get(subjectId))` answers
  * "is this the subject's own words" with the same matching rule the quote pass already uses.
  *
+ * Every line of the check-in, whoever reads the page: it is read only to tell whose words a quote is, so a colleague's words are known
+ * and walled (inOurWords, divergenceForTheSubject). Nothing read here is given back to a reader who may not read it.
+ *
  * The lead's own words at set-up (the brief, each role as given) are deliberately left out here:
  * they belong to nobody a subject could be confused with a colleague's account of, and the lead is
  * never the subject of their own evaluation check-in.
@@ -92,7 +99,7 @@ export async function theRecordAQuoteMayComeFromByParticipant(
     Promise.resolve().then(() => f() ?? fallback).catch(() => fallback);
   const [lines, promises] = await Promise.all([
     read(() => prisma.recordEntry?.findMany?.({ where: { participant: { groundId } }, select: { text: true, saidWordForWord: true, participantId: true } }), [] as any[]),
-    read(() => prisma.groundCommitment?.findMany?.({ where: { groundId } , select: { text: true, whenSaid: true, saidWordForWord: true, whenSaidWordForWord: true, participantId: true } }), [] as any[]),
+    thePromisesNow(prisma, { groundId, status: { in: EVERY_STATE_A_PROMISE_IS_IN } }, { select: { text: true, whenSaid: true, saidWordForWord: true, whenSaidWordForWord: true, participantId: true } }),
   ]);
   const byParticipant = new Map<string, { text: string; saidWordForWord?: boolean | null }[]>();
   const add = (pid: string | null | undefined, row: { text: string | null | undefined; saidWordForWord?: boolean | null }) => {

@@ -540,3 +540,17 @@ Real model, kept awake, at low priority. Kevin, Joseph, Faith and Aisha on Whats
   - The opening says "It takes about ten minutes" twice.
   - Kevin also said he had not missed two check-ins, which was not true (he answered Wednesday, not Thursday or Friday), and Groundwork agreed without checking.
   - One question showed a typed backslash: "Mwangi & Sons\' second office".
+
+## Demo-office round of 21 December 2026 (from the 21 December recording)
+
+Grouped by cause. Each group is one owner and one change; no new guards or word lists.
+
+1. **One membership record.** The People list reads who is in a check-in, and whether their invitation went, from the same rows and the same "still in" rule the check-in uses (leftAt, inviteHeldAt). F1.6.
+2. **"Done" answers the question it was asked.** The item a sent question names is kept with the question; a short answer settles that item, and every reader (Ask, board, reminders) reads the settled item. F2.3, F2.7, F4.E3, F5.E4.
+3. **A read-back is a waiting question.** Every read-back (voice note, file, claim) is recorded as the question waiting, so "1", "2" or "yes" answers it. F1.10, F4.D5, F5.D5.
+4. **What people give is kept.** A value or date someone gives becomes part of the item, and later questions read it from the record. F4.E1, F5.E3, F5.E1.
+5. **Setting up by message says what happened.** The say-back counts what was actually sent; the set-up asks who to invite; everyone is asked for their records; each welcome names what they will be asked about from the record. F4.D1, F4.D3, F4.D4, F5.D1, F5.D3.
+6. **Stock is read like any other record.** Reports and answers read the stock list; a question asked while a file is still being read is told it is being read. F3.7, F5.I5, F5.I3.
+7. **Findings name their source.** Report findings cite the message they came from, and the product's own bookkeeping is never a finding. F4.E6, F5.E7, plus the "being read now" endings and "Groundwork no longer asks".
+
+Reports by email as a separate setting (F1.8) stays as decided on 11 December.

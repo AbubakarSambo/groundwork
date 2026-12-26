@@ -1,4 +1,5 @@
 import { theActivationFunnel } from '../engagement/the-activation-funnel';
+import { whatHappenedSaid, type WhatHappened } from './what-happened-on-the-platform';
 import { Injectable, NotFoundException, BadRequestException, Logger, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AnthropicService, ChatTurn } from '../conversation/anthropic.service';
@@ -61,7 +62,10 @@ export class PromptsService implements OnModuleInit {
    */
   async onModuleInit() {
     /* Read here, not at the top of the file: the seeds include prompts whose code imports this service, and a top-level import would make the two wait for each other. */
-    const { SEED_PROMPTS } = require('../conversation/prompt-library') as typeof import('../conversation/prompt-library');
+    const { SEED_PROMPTS: THE_LIBRARYS } = require('../conversation/prompt-library') as typeof import('../conversation/prompt-library');
+    /* And every other prompt read through getActive, read now for the same reason (D-042; see the-prompts-read-through-get-active.ts). */
+    const { thePromptsReadThroughGetActive } = require('./the-prompts-read-through-get-active') as typeof import('./the-prompts-read-through-get-active');
+    const SEED_PROMPTS = [...THE_LIBRARYS, ...thePromptsReadThroughGetActive()];
     let kept = 0;
     for (const seed of SEED_PROMPTS) {
       const active = await this.prisma.promptVersion.findFirst({ where: { key: seed.key, isActive: true } });
@@ -327,7 +331,7 @@ export class PromptsService implements OnModuleInit {
         select: {
           completedAt: true,
           sessionNumber: true,
-          ground: { select: { label: true, organization: { select: { slug: true } } } },
+          ground: { select: { label: true, organization: { select: { slug: true, name: true } } } },
         },
       }),
       this.prisma.ground.findMany({
@@ -338,7 +342,7 @@ export class PromptsService implements OnModuleInit {
           createdAt: true,
           label: true,
           scenario: true,
-          organization: { select: { slug: true } },
+          organization: { select: { slug: true, name: true } },
         },
       }),
       this.prisma.ground.findMany({
@@ -348,7 +352,7 @@ export class PromptsService implements OnModuleInit {
         select: {
           resolvedAt: true,
           label: true,
-          organization: { select: { slug: true } },
+          organization: { select: { slug: true, name: true } },
         },
       }),
     ]);
@@ -389,14 +393,15 @@ export class PromptsService implements OnModuleInit {
       };
     });
 
-    // Merge and sort recent activity
-    const activity: { type: string; at: Date; orgSlug: string; groundLabel: string; detail?: string }[] = [
+    // Merge and sort recent activity. Each event carries the sentence the console shows (whatHappenedSaid, D-028).
+    const activity: { type: WhatHappened; at: Date; orgSlug: string; groundLabel: string; detail?: string; said: string }[] = [
       ...recentCheckIns.map((c) => ({
         type: 'checkin_completed' as const,
         at: c.completedAt!,
         orgSlug: c.ground.organization.slug,
         groundLabel: c.ground.label,
         detail: `Session ${c.sessionNumber}`,
+        said: whatHappenedSaid('checkin_completed', c.ground.label, c.ground.organization.name ?? c.ground.organization.slug),
       })),
       ...recentGrounds.map((g) => ({
         type: 'ground_created' as const,
@@ -404,12 +409,14 @@ export class PromptsService implements OnModuleInit {
         orgSlug: g.organization.slug,
         groundLabel: g.label,
         detail: g.scenario,
+        said: whatHappenedSaid('ground_created', g.label, g.organization.name ?? g.organization.slug),
       })),
       ...recentResolutions.map((g) => ({
         type: 'ground_resolved' as const,
         at: g.resolvedAt!,
         orgSlug: g.organization.slug,
         groundLabel: g.label,
+        said: whatHappenedSaid('ground_resolved', g.label, g.organization.name ?? g.organization.slug),
       })),
     ]
       .filter((a) => a.at instanceof Date)
@@ -522,6 +529,7 @@ export class PromptsService implements OnModuleInit {
         isInternal: true,
         release1SalesBoardOn: true,
         release2CollectionsOn: true,
+        seatsGiven: true,
         _count: { select: { grounds: true } },
       },
     });
@@ -560,6 +568,8 @@ export class PromptsService implements OnModuleInit {
       release2CollectionsOn: (org as any).release2CollectionsOn === true,
       groundCount: org._count.grounds,
       userCount: seats.get(org.id) ?? 0,
+      /* The number of people the back office gave it, where it did (the 19 December demo run, issue 13). */
+      seatsGiven: (org as any).seatsGiven ?? null,
       lastActivity: lastActivityMap[org.id] ?? null,
       createdAt: org.createdAt,
     }));

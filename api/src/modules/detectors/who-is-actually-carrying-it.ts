@@ -104,7 +104,7 @@ export function sayUnrecognised(u: Unrecognised, name: string, title: string): s
     ? `${u.referencedBy} other people have described them doing it`
     : `they have described doing it ${u.statedTimes} times`;
   return `${name} is not listed on ${title}, but ${how}. `
-    + `If that is right, the record is missing them - which matters most at the point somebody is looking back at who did what.`;
+    + `If that is right, the record is missing them. That matters most when somebody later looks back at who did what.`;
 }
 
 export function sayNominal(n: NominalOnly, name: string, titles: string[]): string {

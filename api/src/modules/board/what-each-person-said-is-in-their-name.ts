@@ -1,5 +1,3 @@
-import { theirWordsItCameFrom } from './the-handoff-words-the-person-typed';
-
 /**
  * WHAT EACH PERSON SAID IS SERVED AS THEIR WORDS, IN QUOTATION MARKS, WITH THEIR NAME (review of
  * 1 October 2026, run re-d, sales, session 1).
@@ -16,14 +14,12 @@ import { theirWordsItCameFrom } from './the-handoff-words-the-person-typed';
  * A piece that is not a sentence ("22 approved facilities", "to disburse N120m") is what they said
  * success is, so it reads "Femi Okonkwo said success would be "to disburse N120m"."
  *
- * ONLY WORDS THEY SAID GO INSIDE THE MARKS (review of 1 October 2026). A record line is the record
- * reader's version, sometimes tidied ("I've had follow-up conversations with all 22 of my
- * applications." for Kwame's "I've also had follow-up conversations with all 22 of my applications.").
- * As the board's risks and blocker check do (the-handoff-words-the-person-typed), each line is checked
- * against what the person typed in that check-in when the board is built: found whole, it is quoted;
- * drawn from sentences of theirs, those sentences are quoted instead; drawn from nothing they typed,
- * the line is a plain sentence that carries none of their words ("Kwame Mensah has made a commitment
- * here."). No verb is changed and no pronoun is guessed.
+ * ONLY WORDS THEY SAID GO INSIDE THE MARKS (review of 1 October 2026). A line they typed word for word
+ * (mayBeQuoted, the one owner) is quoted. Any other line is the record's own words, said plainly with no
+ * marks. Both are the line as it stands now: on 21 January Neema corrected "we finished it yesterday
+ * afternoon" to Thursday morning, and the board, which picked the sentences a line came from out of
+ * everything she had typed, still quoted the words she had corrected (D-20-R25-01). No verb is changed
+ * and no pronoun is guessed.
  *
  * RUN LAST, ON WHAT IS ALREADY WALLED. The name is the row's name as this reader may read it, after
  * every rule about names has run, so this adds no name the reader could not already read above the
@@ -56,20 +52,7 @@ export function oneLineInTheirName(words: string, who: string, type?: string | n
 }
 
 /** How a line may be said: its own words quoted, the sentences it came from quoted, or none of its words. */
-export type SaidAs = 'their-words' | 'their-sentences' | 'not-their-words' | 'what-they-committed-to';
-
-/**
- * The line's text and how it may be said, from what the person typed in the check-in it came from. The
- * text is what will go inside the marks, so every rule the board runs over a person's words (names, a
- * private file's name) runs over exactly these words.
- */
-export function inTheirOwnWords(line: string, typed: string[] | undefined): { text: string; saidAs: SaidAs } {
-  const them = theirWordsItCameFrom(line, typed);
-  if (!them?.length) return { text: line, saidAs: 'not-their-words' };
-  const same = (a: string, b: string) => a.trim().replace(/[.!?]+$/, '').toLowerCase() === b.trim().replace(/[.!?]+$/, '').toLowerCase();
-  if (them.length === 1 && same(them[0], line)) return { text: line, saidAs: 'their-words' };
-  return { text: them.join(' '), saidAs: 'their-sentences' };
-}
+export type SaidAs = 'their-words' | 'the-records-words' | 'not-their-words' | 'what-they-committed-to';
 
 /** A line drawn from nothing they typed: what kind of thing they said, with none of their words. */
 export function saidWithoutTheirWords(who: string, type?: string | null): string {
@@ -80,6 +63,7 @@ export function saidWithoutTheirWords(who: string, type?: string | null): string
     case 'SUCCESS_DEFINITION': return `${who} ${has} said what success looks like.`;
     case 'INTENT': return `${who} ${has} said what ${they} intend to do.`;
     case 'PROGRESS': return `${who} ${has} reported progress.`;
+    case 'TERM': return `${who} ${has} set out a term.`;
     default: return `${who} ${has} said what ${they} own here.`;
   }
 }
@@ -126,7 +110,7 @@ export function eachLineInTheirName<T extends AWhoOwnsWhatRow>(
          * only where the quote is still exactly the words it was read from, so no wall above is undone. Their words in the
          * marks are never changed.
          */
-        const withTheName = (saidAs === 'their-words' || saidAs === 'their-sentences') && theNameForHim && theNameForHim.wordsWithHim?.trim() === text
+        const withTheName = saidAs === 'their-words' && theNameForHim && theNameForHim.wordsWithHim?.trim() === text
           ? { withTheName: String(theNameForHim.withTheName) }
           : {};
         /* Already said as theirs (this ran once before on it): left as it is. */
@@ -137,10 +121,11 @@ export function eachLineInTheirName<T extends AWhoOwnsWhatRow>(
         if (saidAs === 'not-their-words') return { ...rest, text: saidWithoutTheirWords(who, rest.type), itsKindIsSaid: true };
         /* A promise not kept word for word, said in our voice (request 130 b): "Neema Achieng committed to send a photo
            of the delivery sheets on Friday." The text is the end of that sentence, so every wall ran over it already. */
+        /* The record's own words, not typed word for word: said plainly, with no marks (their-words-as-said). */
+        if (saidAs === 'the-records-words') return { ...rest, text };
         if (saidAs === 'what-they-committed-to') return { ...rest, text: `${who} committed to ${text.replace(/[.!?]+$/, '')}.`, itsKindIsSaid: true };
         /* Their own marks inside a quote become single ones, so one quote is never closed by another. */
         const words = text.replace(/["“”]/g, "'");
-        if (saidAs === 'their-sentences') return { ...rest, ...withTheName, text: `${who} said, "${/[.!?]$/.test(words) ? words : `${words}.`}"` };
         return { ...rest, ...withTheName, text: oneLineInTheirName(words, who, rest.type) };
       }),
     };

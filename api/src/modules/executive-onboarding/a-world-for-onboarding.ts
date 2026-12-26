@@ -39,12 +39,21 @@ export function aWorldForOnboarding(now: Date = new Date('2026-11-10T09:00:00Z')
   t.emailPreference = aTable([], 'ep');
   t.yearEndLog = aTable([], 'yl');
   t.persistentJob = aTable([], 'pj');
+  /* A step the database runs as one, and the organisation's lock, as a placement takes it (theirPlaceHereOnceAdded). */
+  t.$transaction = async (fn: any) => (typeof fn === 'function' ? fn(o.prisma) : Promise.all(fn));
+  t.$executeRaw = async () => 1;
   /* Ebele is not on the roster or in the user table until an admin adds her. The work she runs (her check-ins) is already there, as it would be for an office whose brief was loaded. */
   t.user.rows.splice(t.user.rows.findIndex((u: any) => u.id === 'u-ebele'), 1);
   t.person.rows.splice(t.person.rows.findIndex((p: any) => p.linkedUserId === 'u-ebele'), 1);
   t.organizationMembership.rows.splice(t.organizationMembership.rows.findIndex((m: any) => m.userId === 'u-ebele'), 1);
   const userCreate = t.user.create;
-  t.user.create = async ({ data }: any) => userCreate({ data: { ...data, id: data.email === 'ebeledagogo@example.com' ? 'u-ebele' : `u-${String(data.email).split('@')[0]}` } });
+  /* A place nested in the create is made with the person, as the database makes it (group C third review: the one owner of a place nests it). */
+  t.user.create = async ({ data }: any) => {
+    const { memberships, ...rest } = data;
+    const u = await userCreate({ data: { ...rest, id: data.email === 'ebeledagogo@example.com' ? 'u-ebele' : `u-${String(data.email).split('@')[0]}` } });
+    if (memberships?.create) await t.organizationMembership.create({ data: { heldForASeat: false, userId: u.id, ...memberships.create } });
+    return u;
+  };
 
   const sent: TheSent[] = [];
   const settings = { whatsapp: 'refuse' as 'refuse' | 'accept' | 'night' | 'stopped', mail: 'sent' as 'sent' | 'held' | 'suppressed' };
@@ -74,5 +83,9 @@ export const ADMIN = 'u-grace';
 export const addEbele = (w: ReturnType<typeof aWorldForOnboarding>, over: Record<string, unknown> = {}) => ({
   organizationId: ORG, byUserId: ADMIN, firstName: 'Ebele', lastName: 'Dagogo Tamuno', email: 'ebeledagogo@example.com', whatsappNumber: '+2348031112222',
   officeName: 'Abuja office', brief: 'Bring together the Abuja office’s work, government engagements, outstanding commitments and the year-end report.',
-  permissions: { dataHandling: true, teamOutreach: true, confidentialInformation: true, messaging: true }, now: w.now, ...over,
+  /* Her administrator asked for the year-end work; since D-025 nothing is started without that ask. */
+  yearEndWork: true,
+  permissions: { dataHandling: true, teamOutreach: true, confidentialInformation: true, messaging: true }, now: w.now,
+  /* What billing says the plan includes, as the service reads it: no limit here. Not given, she would be held for a seat (group C third review). */
+  seatsIncluded: null, ...over,
 });

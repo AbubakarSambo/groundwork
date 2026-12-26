@@ -112,7 +112,7 @@ describe('the onboarding board’s own order (day-30-and-60.txt)', () => {
     expect(screen.queryByText('Where people differ')).toBeNull()
 
     const body = document.body.textContent ?? ''
-    const needsYou = body.indexOf('What needs you in this check-in')
+    const needsYou = body.indexOf('Do these first')
     const startingState = body.indexOf('What was agreed at the start')
     const history = body.indexOf('Tobi’s history')
     const divergence = body.indexOf('Where you both see it differently')

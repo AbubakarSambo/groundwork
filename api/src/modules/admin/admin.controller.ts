@@ -1,7 +1,7 @@
 import { Controller, Get, Patch, Post, Put, Param, Body, Headers, UseGuards, Logger, ForbiddenException, BadRequestException, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { IsEmail, IsInt, IsOptional, IsString, MaxLength, Max, Min } from 'class-validator';
+import { IsArray, IsObject, IsEmail, IsInt, IsOptional, IsString, MaxLength, MinLength, Max, Min } from 'class-validator';
 import { AdminService } from './admin.service';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
 import { CurrentUser } from '../../common';
@@ -10,6 +10,9 @@ import { PricingService } from '../billing/pricing.service';
 import { StripeService } from '../billing/stripe.service';
 import { ThreeMonthsOnTheHouseService } from '../billing/three-months-on-the-house.service';
 import { ApiAccessService } from '../public-api/api-access.service';
+import { AuthService } from '../auth/auth.service';
+import { SUITES } from '../suites/the-ten-suites';
+import { SuitesService } from '../suites/suites.service';
 /**
  * Stripe's own USD floor is 50 cents; the ceiling is a typo guard rather than a policy, set well
  * above any plan we would plausibly sell.
@@ -59,6 +62,30 @@ export class OtpGuard implements CanActivate {
 // Controller
 // ---------------------------------------------------------------------------
 
+/** The back office's form for a new organisation: its name, how many people it holds, and the suites switched on (the 19 December demo run, issue 13). */
+class ANewOrganisationDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  name: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  seats?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  suites?: string[];
+
+  /** The answers a suite needs that only the operator can give (leave days, the clients hours go to, the spending limit), by suite. */
+  @IsOptional()
+  @IsObject()
+  answers?: Record<string, Record<string, unknown>>;
+}
+
 class GrantFreeRunDto {
   @IsEmail()
   email: string;
@@ -93,7 +120,45 @@ export class AdminController {
     private readonly stripe: StripeService,
     private readonly apiAccess: ApiAccessService,
     private readonly onTheHouse: ThreeMonthsOnTheHouseService,
+    private readonly auth: AuthService,
+    private readonly suites: SuitesService,
   ) {}
+
+  /** The suites the form offers, by the names the Suites page uses, with the questions only the operator can answer. */
+  @Get('organisations/suites')
+  @ApiOperation({ summary: 'The suites a new organisation can start with' })
+  theSuitesOffered() {
+    return SUITES.map((s) => ({ key: s.key, name: s.name, line: s.line, asks: s.questions.filter((q) => q.kind === 'number' || q.kind === 'lines') }));
+  }
+
+  /**
+   * A NEW ORGANISATION, MADE FROM THE BACK OFFICE (the 19 December demo run, issue 13). Made by the one maker of an organisation, with the
+   * operator as its first admin, so the operator is moved into it, as on "Create an organisation", and sets it up next; the answer carries
+   * their new sign-in. Its seats are kept on it, and each suite chosen is switched on through the one writer for a suite, as its first admin
+   * would on Suites, with the operator holding each duty and each choice at its first option until somebody changes it there. A suite whose
+   * answers were not given stays off, and is named, so it is answered on Suites. A self-made organisation still starts with every suite off.
+   */
+  @Post('organisations')
+  @ApiOperation({ summary: 'Make a new organisation with its name, its seats and its suites, with the caller as its first admin' })
+  async makeAnOrganisation(@Body() dto: ANewOrganisationDto, @CurrentUser('id') callerId: string) {
+    const made: any = await this.auth.startMyOwnWorkspace(callerId, { name: dto.name });
+    const organizationId = made?.organization?.id ?? made?.user?.organizationId;
+    if (!organizationId) throw new BadRequestException('The organisation could not be made, so nothing was set up. Try again.');
+    if (dto.seats) await this.adminService.giveItSeats(organizationId, dto.seats);
+    const reader = { userId: callerId, organizationId };
+    const suitesOn: string[] = [];
+    const waitForAnswers: string[] = [];
+    for (const suite of SUITES.filter((x) => (dto.suites ?? SUITES.map((y) => y.key)).includes(x.key))) {
+      const answers: Record<string, unknown> = { ...(dto.answers?.[suite.key] ?? {}) };
+      for (const q of suite.questions) {
+        if (q.kind === 'person' && answers[q.id] === undefined) answers[q.id] = callerId;
+        if (q.kind === 'choice' && answers[q.id] === undefined) answers[q.id] = q.options[0];
+      }
+      await this.suites.switch(reader, suite.key, { on: true, answers })
+        .then(() => suitesOn.push(suite.key), () => waitForAnswers.push(suite.name));
+    }
+    return { ...made, seats: dto.seats ?? null, suitesOn, waitForAnswers };
+  }
 
   // ── Pricing (System -> Pricing) ──────────────────────────────────────────
   // Subscription prices for checkout AND for plan changes come from here, not
@@ -127,7 +192,7 @@ export class AdminController {
 
   @Patch('pricing/trial-grace')
   @ApiOperation({ summary: 'Change the weeks after a free trial, the timing of their emails, or their words' })
-  async setTrialGrace(@CurrentUser('id') userId: string, @Body() body: { weeks?: number; dailyForTheLastDays?: number; fromHour?: number; words?: Record<string, string> }) {
+  async setTrialGrace(@CurrentUser('id') userId: string, @Body() body: { weeks?: number; dailyForTheLastDays?: number; fromHour?: number; words?: Record<string, string>; everyoneFreeUntil?: string | null }) {
     return this.pricing.setTrialGrace(body as any, userId);
   }
 
@@ -148,7 +213,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Update the monthly price (in cents) for a subscription plan' })
   async setPricing(
     @Param('plan') plan: string,
-    @Body() body: { amountCents?: number; memberCap?: number | null; whatsappAddOnCents?: number | null; whatsappMonthlyLimit?: number | null; extraSeatCents?: number | null; whatsappPersonCents?: number | null },
+    @Body() body: { amountCents?: number; memberCap?: number | null; whatsappMonthlyLimit?: number | null; extraSeatCents?: number | null },
   ) {
     if (!Object.values(SubscriptionPlan).includes(plan as SubscriptionPlan)) {
       throw new BadRequestException('That plan does not exist, so choose one from the list.');
@@ -172,33 +237,17 @@ export class AdminController {
       await this.pricing.setMemberCap(plan as SubscriptionPlan, cap);
     }
 
-    /**
-     * WHATSAPP, THE PAID ADD-ON, AND ITS MONTHLY LIMIT (decision 78). Edited here the way the plan
-     * price is, so neither lives in code. The add-on price is bounded like a plan price, because it
-     * bills the same cards; null takes it off sale on this plan. The limit is a count of messages a
-     * month; null means no limit.
-     */
-    if (body?.whatsappAddOnCents !== undefined) {
-      const c = body.whatsappAddOnCents;
-      if (c !== null && (!Number.isInteger(c) || c < MIN_PLAN_AMOUNT_CENTS || c > MAX_PLAN_AMOUNT_CENTS)) {
-        throw new BadRequestException(`The WhatsApp price must be empty, or a whole number of cents between ${MIN_PLAN_AMOUNT_CENTS} and ${MAX_PLAN_AMOUNT_CENTS}.`);
-      }
-      await this.pricing.setWhatsAppAddOnCents(plan as SubscriptionPlan, c);
-    }
     /*
-     * THE EXTRA SEAT AND WHATSAPP PER PERSON (fix list item 6): edited here like the plan price, so neither lives in code.
-     * A whole number of cents from 50 (Stripe refuses less) to $1,000; empty takes it off sale on this plan.
+     * THE EXTRA SEAT (fix list item 6): edited here like the plan price, so it never lives in code. A whole number of cents
+     * from 50 (Stripe refuses less) to $1,000; empty takes it off sale on this plan. WhatsApp is in the plan's price
+     * (Hafsah, 10 December 2026), so only its monthly limit is edited here: a count of messages a month, null for no limit.
      */
-    for (const [field, what, set] of [
-      ['extraSeatCents', 'An extra seat', (c: number | null) => this.pricing.setExtraSeatCents(plan as SubscriptionPlan, c)],
-      ['whatsappPersonCents', 'WhatsApp for each person', (c: number | null) => this.pricing.setWhatsAppPersonCents(plan as SubscriptionPlan, c)],
-    ] as const) {
-      const c = (body as any)?.[field];
-      if (c === undefined) continue;
+    if (body?.extraSeatCents !== undefined) {
+      const c = body.extraSeatCents;
       if (c !== null && (!Number.isInteger(c) || c < MIN_PLAN_AMOUNT_CENTS || c > 100_000)) {
-        throw new BadRequestException(`${what} must be empty, or a whole number of cents between ${MIN_PLAN_AMOUNT_CENTS} and 100000.`);
+        throw new BadRequestException(`An extra seat must be empty, or a whole number of cents between ${MIN_PLAN_AMOUNT_CENTS} and 100000.`);
       }
-      await set(c);
+      await this.pricing.setExtraSeatCents(plan as SubscriptionPlan, c);
     }
     if (body?.whatsappMonthlyLimit !== undefined) {
       const l = body.whatsappMonthlyLimit;
@@ -210,8 +259,8 @@ export class AdminController {
 
     /** Enterprise has no self-serve price, but it does have a cap, so it reaches this method. */
     if (body?.amountCents === undefined) {
-      if (body?.memberCap === undefined && body?.whatsappAddOnCents === undefined && body?.whatsappMonthlyLimit === undefined && body?.extraSeatCents === undefined && body?.whatsappPersonCents === undefined) {
-        throw new BadRequestException('Nothing to change. Send amountCents, memberCap, extraSeatCents, whatsappPersonCents, whatsappAddOnCents or whatsappMonthlyLimit.');
+      if (body?.memberCap === undefined && body?.whatsappMonthlyLimit === undefined && body?.extraSeatCents === undefined) {
+        throw new BadRequestException('Nothing to change. Send amountCents, memberCap, extraSeatCents or whatsappMonthlyLimit.');
       }
       return this.pricing.listPlans();
     }

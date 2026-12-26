@@ -29,6 +29,13 @@ describe('the opener instruction', () => {
     expect(THE_OPENER_IS_ONE_MESSAGE).toMatch(/OPEN ON SOMETHING ONLY THIS SITUATION HAS/);
   });
 
+  /* The 19 December demo run, F4.D4 and F1.8: nobody was asked for the records they already had, nor told a photo or a voice note works. */
+  it('in a first session on work with papers, the one question asks for the records they have and says how they can send them', () => {
+    expect(THE_OPENER_IS_ONE_MESSAGE).toContain('IN THEIR FIRST SESSION, ON WORK THAT HAS PAPERS');
+    expect(THE_OPENER_IS_ONE_MESSAGE).toContain('ASKS FOR THE RECORDS THEY ALREADY HAVE');
+    expect(THE_OPENER_IS_ONE_MESSAGE).toContain('a photo, a file, a voice note or a forwarded message all work');
+  });
+
   /* Short is the whole mechanism: it works because it is read, and it is read because it is last
      and small. The three-lines-last block is held to the same discipline for the same reason. */
   it('stays short enough to be read as an instruction', () => {

@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CALLS_PER_MINUTE } from './the-api-is-watched';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { heldBy } from './scopes';
+import { holdsScope } from './scopes';
 
 export const REQUIRED_SCOPE = 'required_scope';
 /** Declares what a public route needs. A route with none is a mistake, and the guard says so. */
@@ -108,15 +108,9 @@ export class MachineTokenGuard implements CanActivate {
       throw new ForbiddenException('This endpoint has no declared scope and cannot be called.');
     }
     const scopes: string[] = claims.scopes ?? [];
-    /* `heldBy`, not `includes`: a caller holding graph:write may read the graph. See scopes.ts. */
-    const held = heldBy(scopes, required);
-    if (!held) {
-      throw new ForbiddenException(`This token does not hold the ${required} scope.`);
-    }
-    /* The grace period's evidence: which credentials are relying on an implied scope, so the
-       IMPLIED entry can be deleted when nobody is. */
-    if (held.how === 'implied' && held.by !== 'graph:write') {
-      this.logger.warn(`Credential ${clientId} called a ${required} route holding only ${held.by}; that grace ends next release.`);
+    /* `holdsScope`, not `includes`: a caller holding graph:write may read the graph. See scopes.ts. */
+    if (!holdsScope(scopes, required)) {
+      throw new ForbiddenException(`This key does not hold the ${required} scope, which this call needs.`);
     }
 
     req.machine = {
@@ -129,6 +123,21 @@ export class MachineTokenGuard implements CanActivate {
       scopes,
       boundToPersonExternalIds: Array.isArray(claims.fence) ? claims.fence : [],
     } satisfies MachineCaller;
+
+    /*
+     * WHEN THE KEY LAST SENT SOMETHING, written by the send itself once it has been answered as
+     * taken. It used to be written at the token swap, so Connect's "sends something" step ticked on
+     * signing in alone, before anything was sent (D-086). A read sends nothing, and a refused call
+     * was not taken, so neither writes it.
+     */
+    if (req.method !== 'GET') {
+      req.res?.once('finish', () => {
+        if (req.res.statusCode < 400) {
+          this.prisma.apiCredential.update({ where: { clientId }, data: { lastUsedAt: new Date() } })
+            .catch((err: any) => this.logger.warn(`Last send not recorded for ${clientId}: ${err?.message}`));
+        }
+      });
+    }
 
     return true;
   }

@@ -26,7 +26,7 @@ const DEALS = { rows: [{ kind: 'deal', ownerParticipantId: 'p-a', contactHistory
 
 it('Wairimu reads each person’s tag about the work, as pictured', () => {
   render(<MemoryRouter><TheTeamToday b={B} deals={DEALS} today={TODAY} groundId="g1" /></MemoryRouter>)
-  const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+  const rowOf = (name: string) => screen.getByText(name).closest('[role="listitem"]') as HTMLElement
   expect(rowOf('Aisha').textContent).toContain('Deals moving')
   expect(rowOf('Brian').textContent).toContain('Many visits, few moves')
   expect(rowOf('David').textContent).toContain('Visits without names')
@@ -35,6 +35,6 @@ it('Wairimu reads each person’s tag about the work, as pictured', () => {
 })
 
 it('with no tag from the server, the row reads as before', () => {
-  expect(aTagForTheWork('nothing to do', [], TODAY)).toEqual({ word: 'Nothing needs you', tone: 'proven' })
+  expect(aTagForTheWork('nothing to do', [], TODAY)).toEqual({ word: 'Nothing to do', tone: 'proven' })
   expect(aTagForTheWork('nothing to do', [], TODAY, 'Visits without names')).toEqual({ word: 'Visits without names', tone: 'attention' })
 })

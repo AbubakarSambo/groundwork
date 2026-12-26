@@ -1,8 +1,10 @@
 import { whatWasSold, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
+import { howTheLineWasProved, theDocumentBehind, HOW_IT_WAS_PROVED_IN_WORDS, type ALineToProve } from '../board/the-proof-on-each-item';
 import { aLineIsAbout } from '../board/a-deals-value-and-buying-date';
 import { aPromiseSomebodyElseMade } from '../conversation/a-promise-somebody-else-made';
 import { aDayKey, aDayInWords } from './a-sales-report-read-from-the-deals';
 import { theUnitsOf, whatTheyPay, type ADayMove, type AWaitOnTheDay } from './the-sales-team-report-from-the-record';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * A PERSON'S OWN REPORT ON A SALES CHECK-IN, READ FROM THE RECORD (Hafsah's quality pass of 18 October, section 5, O-1 to O-6; behind
@@ -17,7 +19,7 @@ import { theUnitsOf, whatTheyPay, type ADayMove, type AWaitOnTheDay } from './th
 export interface AnOwnLine { text: string; how: string | null; mark: 'proven' | 'said' }
 export interface YourOwnReport { didWell: AnOwnLine[]; story: string | null; toldUs: AnOwnLine[] }
 
-interface ALine { id: string; text: string; raw: string; type: string | null; createdAt: Date; anchoredDocumentId: string | null }
+interface ALine extends ALineToProve { id: string; text: string; raw: string; type: string | null; createdAt: Date }
 
 const field = (d: { fields?: Record<string, string> | null }, k: string) => String(d.fields?.[k] ?? '').trim();
 const units = (n: number | null) => (n === null ? '' : `${n} ${n === 1 ? 'unit' : 'units'}`);
@@ -62,8 +64,8 @@ export function yourOwnReport(input: {
 
   /* What you did well (O-1): a sale with a document you added behind it, said once, in the second person. */
   for (const d of theirWon) {
-    const backing = input.lines.filter((l) => !!l.anchoredDocumentId && (aLineIsAbout(l.raw, d) || l.raw.toLowerCase().includes(d.name.split(/\s+/)[0].toLowerCase())));
-    const docId = backing.map((l) => l.anchoredDocumentId).find((id) => input.documents.some((x) => x.id === id));
+    const backing = input.lines.filter((l) => !!theDocumentBehind(l) && (aLineIsAbout(l.raw, d) || l.raw.toLowerCase().includes(d.name.split(/\s+/)[0].toLowerCase())));
+    const docId = backing.map(theDocumentBehind).find((id) => input.documents.some((x) => x.id === id));
     if (!docId || !(d.signed || d.paid)) continue;
     const doc = input.documents.find((x) => x.id === docId)!;
     const n = theUnitsOf(d);
@@ -127,7 +129,9 @@ export function yourOwnReport(input: {
   /* Anything else you said that happened, in your own words, so nothing is lost. */
   for (const l of input.lines) {
     if (used.has(l.id) || String(l.type ?? '').toUpperCase() !== 'PROGRESS') continue;
-    toldUs.push({ text: /[.!?]$/.test(l.text.trim()) ? l.text.trim() : `${l.text.trim()}.`, how: l.anchoredDocumentId ? 'A document you added backs this.' : 'You said this.', mark: l.anchoredDocumentId ? 'proven' : 'said' });
+    /* How it was proved, as the one owner of proof says it: "a document" only where a document proved it (one-source audit, R2). */
+    const proved = howTheLineWasProved(l);
+    toldUs.push({ text: /[.!?]$/.test(l.text.trim()) ? l.text.trim() : `${l.text.trim()}.`, how: proved ? `You said this, ${HOW_IT_WAS_PROVED_IN_WORDS[proved]}.` : 'You said this.', mark: proved ? 'proven' : 'said' });
     used.add(l.id);
   }
 
@@ -140,7 +144,7 @@ export function yourOwnReport(input: {
     sentences.push(`${latest.name} is your ${ORDINALS[first.length - 1] ?? `number ${first.length}`} sale, ${sold} of your ${input.target.amount} ${input.target.unit}.`);
   }
   for (const d of input.deals.filter((x) => !won(x, input.lastStage) && !x.dropped)) {
-    const w = input.waits.find((x) => x.fromParticipantId === input.me && x.onParticipantId && x.onParticipantId !== input.me && !x.clearedAt
+    const w = input.waits.find((x) => x.fromParticipantId === input.me && x.onParticipantId && x.onParticipantId !== input.me && aWaitIsStillWaitedFor(x)
       && String(x.what ?? '').toLowerCase().includes(d.name.toLowerCase()));
     if (!w) continue;
     const thing = stop(String(w.what ?? '')).replace(/^(?:the|a|an|some)\s+/i, '').replace(new RegExp(`\\s+for\\s+${d.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '');

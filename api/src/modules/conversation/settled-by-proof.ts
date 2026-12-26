@@ -1,4 +1,4 @@
-import { COUNTS_AS_A_SOURCE } from '../documents/what-kind-of-thing-a-document-is';
+import { mayBeProof } from '../documents/what-kind-of-thing-a-document-is';
 
 /**
  * PROOF CAN SETTLE A COMMITMENT (week 9 of docs/weekly-plan.md, decision 12: "systems first, then
@@ -70,7 +70,7 @@ export function whatThisLineProves(line: ALineThatMayProveIt, whoAdded: Map<stri
   if (line.disputedAt) return null;
   const doc = line.anchoredDocumentId ?? null;
   const theirOwnDocument = !!doc && whoAdded.has(doc) && whoAdded.get(doc) === line.participantId;
-  const aSource = line.anchoredOrigin == null || COUNTS_AS_A_SOURCE.has(line.anchoredOrigin);
+  const aSource = mayBeProof(line.anchoredOrigin);
   if (line.recallBased === false && theirOwnDocument && aSource && String(line.type) === 'PROGRESS') return 'PROVEN';
   if (line.confirmedAt) return 'CONFIRMED';
   return null;

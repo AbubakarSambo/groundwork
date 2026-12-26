@@ -1,6 +1,7 @@
 import { STAGE_DONE } from './an-offices-open-items';
 import { theStagesKept } from './a-deals-stages-are-kept';
 import { inWords } from '../../common/how-long-a-check-in-takes';
+import { whatItCounts } from './a-target-said-again-is-that-target';
 
 /**
  * AN AIM THAT COUNTS THINGS ON RECORD IS COUNTED FROM THOSE THINGS, AND EACH IS HELD BY WHOEVER THE LEAD GAVE IT TO (Msingi rounds 5 to 7,
@@ -36,18 +37,34 @@ export interface AnAimOnAnItem {
   one?: string | null;
 }
 
-export interface ATargetToCount { id: string; name: string; target: number | null; ownerParticipantId?: string | null }
+export interface ATargetToCount { id: string; name: string; target: number | null; ownerParticipantId?: string | null; direction?: string | null; unit?: string | null }
+
+/**
+ * A TARGET ITEMS CAN COUNT IS ONE WHOSE NUMBER IS HOW MANY THINGS ARE DONE (fix plan 14, T1: D-02-R14-01). D2U2's "Yard overtime a week"
+ * is a limit of 900 dollars, and "Reefer plug-in downtime a week" a limit of 4 hours. The reading linked the items "Overtime" and "Reefer
+ * downtime" to them, the counter counted those items said done (none), and the stored figure read "0 dollars so far" beside Joy's 730.
+ * A limit, a share, a date or a count kept at zero is not a count of things done, as the lead set it; nor is an amount of money. Such a
+ * target is never put to the reading, so no item is ever linked to it, and it is never counted from items: its figure is the one people
+ * gave. Whether any other amount (hours, kilos) is a count of things is the reading's to say; it is given each target's unit.
+ */
+export function aTargetItemsCanCount(t: Pick<ATargetToCount, 'name' | 'target' | 'direction' | 'unit'>): boolean {
+  if (typeof t.target !== 'number' || !(t.target > 0)) return false;
+  if (t.direction && t.direction !== 'AIM') return false;
+  return whatItCounts(`${t.name ?? ''} ${t.unit ?? ''}`).kind !== 'money';
+}
 export interface AnItemToCount { id: string; name: string; stage: string | null; ownerParticipantId?: string | null; fields?: unknown }
 export interface APersonWithTheirWork { id: string; name: string; work: string | null }
 
 export const WHICH_ITEMS_AN_AIM_COUNTS_PROMPT = `You are reading a team's check-in record to say which of the things on record each target counts, and who the lead gave each one to.
 
-You will be given the targets, each with its id, its name and its number; the items on record, each with its id, its name and its stage; and the people in the check-in, each with the work the lead gave them when the check-in was set up, in the lead's own words.
+You will be given the targets, each with its id, its name and its number with its unit where it has one; the items on record, each with its id, its name and its stage; and the people in the check-in, each with the work the lead gave them when the check-in was set up, in the lead's own words.
 
 For each item, say:
 - the target it is one of the things counted by, where it is. "Fit out 3 classrooms (Room A, Room B and the library) for the new term" counts the classrooms: the item "Room A" is one of them, and so is "Library fit-out", which is the library's fitting out. An item about something else, such as an order, a report, a form or a repair, is not one of the things the target counts, even where it names a classroom. Leave it with no target.
 - what the thing is called, in the words the target and the lead's setup use for it: the item "Library fit-out" is "the library", and "Room A" is "Room A".
 - who the lead gave that thing to at setup, read from the work the lead described for each person: "site lead for Room A" was given Room A; "facilities officer for Room B and the library" was given Room B and the library. Who said it, or who is doing the work now, is not who it was given to. Where the lead gave it to nobody, leave it empty.
+
+A target whose number is an amount measured, such as hours, kilometres or kilos, rather than how many things are done, counts no items. Leave every item off it.
 
 For each target that counts items, also say what it counts, as one plural word or short phrase from the record ("classrooms"), the same word for one of them ("classroom"), and the word for one that is counted ("finished", "signed", "delivered"). Where nothing says, use "done".
 
@@ -94,7 +111,7 @@ export const WHICH_ITEMS_AN_AIM_COUNTS_SCHEMA = {
 export function theQuestionAboutWhichItems(targets: ATargetToCount[], items: AnItemToCount[], people: APersonWithTheirWork[]): string {
   return [
     'TARGETS',
-    ...targets.map((t) => `- id ${t.id}: "${t.name}"${t.target != null ? `, ${t.target}` : ''}`),
+    ...targets.map((t) => `- id ${t.id}: "${t.name}"${t.target != null ? `, ${t.target}${t.unit ? ` ${t.unit}` : ''}` : ''}`),
     '',
     'ITEMS ON RECORD',
     ...items.map((i) => `- id ${i.id}: "${i.name}"${i.stage ? `, at ${i.stage}` : ''}`),
@@ -120,7 +137,7 @@ export function onlyWhatIsOnRecord(
   people: APersonWithTheirWork[],
 ): Map<string, AnAimOnAnItem> {
   const out = new Map<string, AnAimOnAnItem>();
-  const counted = new Set(targets.filter((t) => typeof t.target === 'number' && t.target > 0).map((t) => t.id));
+  const counted = new Set(targets.filter(aTargetItemsCanCount).map((t) => t.id));
   const words = new Map<string, { thing: string | null; one: string | null; done: string | null }>();
   for (const t of answer?.targets ?? []) if (t?.targetId && counted.has(t.targetId)) words.set(t.targetId, { thing: aWord(t.thing), one: aWord(t.one), done: aWord(t.done) });
   for (const r of answer?.items ?? []) {
@@ -181,6 +198,7 @@ export function theCountFromTheItems(
   target: ATargetToCount,
   items: (AnItemToCount & { proven: boolean })[],
 ): ACountFromTheItems | null {
+  if (!aTargetItemsCanCount(target)) return null;
   const mine = items.filter((i) => theAimOnAnItem(i.fields)?.objectiveId === target.id);
   if (!mine.length || typeof target.target !== 'number') return null;
   const words = mine.map((i) => theAimOnAnItem(i.fields)!).find((a) => a.thing) ?? null;
@@ -205,11 +223,15 @@ export function theCountFromTheItems(
   };
 }
 
-/** The count in a sentence, with the things said done named in brackets where `names` holds them. */
+/**
+ * The count in a sentence, with the things said done named in brackets where `names` holds them. Where no item is said done there is no
+ * sentence: whether anybody reported against the target, and what they said ("Brian Okello says 5 of the 14 so far"), is the card's own
+ * line, read from the figures people gave. "None of the 14 solar vaccine fridges is said to be installed yet" stood above it (D-03-R5-03).
+ */
 function theCountSaid(c: { count: number; proven: number; of: number; thing: string; done: string }, names: string[]): string {
   const { count: n, proven, thing, done } = c;
   const of = inWords(c.of);
-  if (n === 0) return `None of the ${of} ${thing} is said to be ${done} yet.`;
+  if (n === 0) return '';
   const which = names.length ? ` (${listed(names)})` : '';
   const proof = proven === 0 ? `Proof is in for none of ${n === 1 ? 'it' : 'them'} yet.` : proven === n ? (n === 1 ? 'Proof is in for it.' : `Proof is in for all ${inWords(n)} of them.`) : `Proof is in for ${inWords(proven)} of them.`;
   return `${AtTheStart(n)} of the ${of} ${thing} ${n === 1 ? 'is' : 'are'} said to be ${done}${which}. ${proof}`;

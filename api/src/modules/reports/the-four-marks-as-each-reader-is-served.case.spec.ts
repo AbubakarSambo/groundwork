@@ -33,6 +33,8 @@ const DOCS = [
 const line = (id: string, text: string, more: Record<string, any> = {}) => ({
   id, participantId: 'p-aisha', type: 'PROGRESS', text, checkInId: 'c1', createdAt: new Date('2026-09-22T16:00:00Z'),
   disputedAt: null, documentSays: null, recallBased: true, anchoredOrigin: null, anchoredDocumentId: null, confirmedAt: null,
+  /* Each is what Aisha typed, word for word (her turn below), and the record says so: the board quotes by this flag (D-20-R25-01). */
+  saidWordForWord: true,
   checkIn: { id: 'c1', sessionNumber: 1 }, ...more,
 });
 const LINES = [
@@ -84,7 +86,7 @@ function prismaFor(viewerRole: string, ground: any = GROUND) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own, create: jest.fn(async () => ({})), update: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})), upsert: jest.fn(async () => ({})) });
   return new Proxy({
     ground: model({ findUnique: jest.fn(async () => copy(ground)) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1', awaitingOrgApproval: false })) }),
+    user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
     checkIn: model({ findMany: jest.fn(async () => copy(CHECK_INS)) }),
     groundDocument: model({ findMany: jest.fn(async (q: any) => copy(q?.where?.id?.in ? DOCS.filter((d) => q.where.id.in.includes(d.id)) : DOCS)) }),
     recordEntry: model({

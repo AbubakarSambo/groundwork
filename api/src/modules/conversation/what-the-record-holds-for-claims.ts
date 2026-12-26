@@ -13,8 +13,6 @@ import { TAKEN_FURTHER_MEANS } from './the-assessment';
  *   an escalation     a wait in this check-in was taken above the person it was with, or round them, as the assessment read the
  *                     person's words (`takenFurther`). Never the product's own overnight stamp (`escalatedAt`). Inside a live check-in,
  *                     where what was just said is not on a wait yet, the model reads their words here with the same meaning.
- *   a target          the texts a target may be read from: the check-in's target rows, the organisation's objectives and targets, the
- *                     lead's setup (the brief, each person's role and remit as given, the lead's notes), and what people said.
  *
  * Nothing read here is shown to anybody; it is only what a sentence is checked against. A kind that could not be read is left out, so the
  * check never cuts on a lookup that failed.
@@ -37,10 +35,6 @@ export async function whatTheRecordHoldsForClaims(
   const said = (input.wordsSaidHere ?? []).map((w) => String(w ?? '')).filter(Boolean);
   const held: WhatTheRecordHoldsForClaims = {};
   if (!groundId || !kinds.size) return held;
-
-  const theLinesOfTheRecord = async (): Promise<string[]> =>
-    ((await prisma.recordEntry?.findMany?.({ where: { participant: { groundId } }, select: { text: true }, take: 2000 })) ?? [])
-      .map((r: any) => String(r?.text ?? '')).filter(Boolean);
 
   if (kinds.has('a reminder sent')) {
     try {
@@ -66,40 +60,5 @@ export async function whatTheRecordHoldsForClaims(
     } catch { /* not read, so not checked */ }
   }
 
-  if (kinds.has('a target')) {
-    try {
-      const ground = await prisma.ground?.findUnique?.({
-        where: { id: groundId },
-        select: {
-          brief: true, organizationId: true,
-          participants: { select: { roleAsDescribed: true, remitAsGiven: true } },
-          leadContextNotes: { select: { text: true } },
-        },
-      });
-      const rows = (await prisma.groundObjective?.findMany?.({ where: { groundId }, select: { name: true, target: true } })) ?? [];
-      const subjects = ground?.organizationId
-        ? ((await prisma.subject?.findMany?.({ where: { organizationId: ground.organizationId }, select: { title: true, measure: true, target: true }, take: 500 }).catch?.(() => [])) ?? [])
-        : [];
-      held.targetsMayComeFrom = [
-        ...rows.map((o: any) => `${o?.target ?? ''} ${o?.name ?? ''}`),
-        ...subjects.map((s: any) => [s?.target, s?.measure, s?.title].filter(Boolean).join(' ')),
-        ground?.brief ?? '',
-        ...((ground?.participants ?? []) as any[]).flatMap((p) => [p?.roleAsDescribed ?? '', p?.remitAsGiven ?? '']),
-        ...((ground?.leadContextNotes ?? []) as any[]).map((n) => n?.text ?? ''),
-        ...(await theLinesOfTheRecord()),
-        ...said,
-      ].map((t) => String(t ?? '').trim()).filter(Boolean);
-    } catch { /* not read, so not checked */ }
-  }
-  if (kinds.has('a status the record does not hold')) {
-    try {
-      /* Only lines a document backs or a colleague confirmed: somebody's word, or the conversation, is never proof. */
-      const rows = (await prisma.recordEntry?.findMany?.({
-        where: { participant: { groundId }, disputedAt: null, OR: [{ anchoredDocumentId: { not: null } }, { confirmedAt: { not: null } }] },
-        select: { text: true, documentSays: true }, take: 2000,
-      })) ?? [];
-      held.shownOrConfirmed = rows.flatMap((r: any) => [r?.text ?? '', r?.documentSays ?? '']).map((t: string) => String(t).trim()).filter(Boolean);
-    } catch { /* not read, so not checked */ }
-  }
   return held;
 }

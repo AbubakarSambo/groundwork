@@ -101,12 +101,16 @@ describe('the offer is on, and can be switched off (request 165)', () => {
 });
 
 describe('what the form is filled in with: only what the person said, never a guess (request 165)', () => {
+  /* The test sets its own clock: "12 December" is read as the next 12 December from today, so on 13 December it stopped being filled in
+     and the test failed on the date alone. Today is fixed at 1 December 2026, before the days she asks for. */
+  beforeEach(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(new Date('2026-12-01T09:00:00Z')); });
+  afterEach(() => { jest.useRealTimers(); });
   it('leave: the days she gave, from her own words, and nothing for days that cannot be read without guessing', async () => {
     const w = world({ leaveOn: true });
     await w.turn('Can I take leave from 12 December to 14 December?');
     const asked = (await w.turn('Yes')).openTheRequest?.prefill;
-    expect(asked?.startsOn).toMatch(/^\d{4}-12-12$/);
-    expect(asked?.endsOn).toMatch(/^\d{4}-12-14$/);
+    expect(asked?.startsOn).toBe('2026-12-12');
+    expect(asked?.endsOn).toBe('2026-12-14');
     const vague = world({ leaveOn: true });
     await vague.turn('I need Monday and Wednesday off next week.');
     expect((await vague.turn('Yes')).openTheRequest?.prefill).toBeUndefined();

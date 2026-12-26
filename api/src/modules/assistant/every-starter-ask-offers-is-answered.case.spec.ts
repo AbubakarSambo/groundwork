@@ -1,7 +1,10 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { askStartersFor } from './ask-name';
-import { whoReadsWhatAMemberSays } from './about-your-check-ins-and-the-company';
 import { EVALUATION_SCENARIOS } from '../reports/is-this-an-evaluation-check-in';
 import { askGroundwork, textOf } from './request-92-harness';
+/* Retest 26, D-20-R26-01: each promise now starts with the day it was said ("On Monday 25 January, in ..."); the rest is unchanged. */
+const withoutTheDay = (t: string) => t.replace(/(^|\n- )On [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+, in /g, '$1In ');
+
 
 /**
  * EVERY QUESTION ASK SUGGESTS CAN BE ANSWERED (requests 179 and 180 item 1, 7 October 2026).
@@ -80,10 +83,14 @@ describe('what each reader reads in answer', () => {
     expect(textOf(reply)).toMatch(/^Your next check-in in "Sales team, Q4" opens on [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+ at \d{1,2}(:\d{2})?[ap]m\.$/);
   });
 
-  /* Changed 22 November 2026 (release test of 21 November, Ask #28; the standards: no privacy notes in messages): "Your questions to Ask stay private" is not part of who reads a check-in. */
-  it('Amina is told what it is for, and who can see what she says in it (privacy sweep, 7 October)', async () => {
+  /* Changed 22 November 2026 (release test of 21 November, Ask #28; the standards: no privacy notes in messages): "Your questions to Ask stay private" is not part of who reads a check-in.
+     Changed 13 December 2026 (channels month, run 12, R12-11): the answer is written by the model from the record; where it is not reached
+     (as here), the facts are said once each, and the fixed lines about who reads what are no longer said in a message. Who may read what is
+     unchanged and still tested by the access tests. */
+  it('Amina is told what it is for, once, with no note about who reads it', async () => {
     const reply: any = await as('u-amina').service.respond('org-a', 'p1', 'What is my check-in for, and who reads it?');
-    expect(textOf(reply)).toBe('This is what "Sales team, Q4" is for. This check-in is about how the Q4 sales target is going. You see your own report straight away. Wanjiku shares a team report when it is ready. Nobody else reads your conversation. Admins can read its board and reports.');
+    expect(textOf(reply)).toBe('You are in "Sales team, Q4". This check-in is about how the Q4 sales target is going.');
+    expect(textOf(reply)).not.toMatch(/Nobody else reads your conversation|Admins can read/);
   });
 
   it('Amina never reads what the lead wrote as a brief', async () => {
@@ -91,9 +98,10 @@ describe('what each reader reads in answer', () => {
     expect(textOf(reply)).not.toContain('back on track');
   });
 
-  it('Wanjiku, who runs it, reads her own brief and that she reads the report', async () => {
+  /* Changed 13 December 2026 (R12-11): as above, no fixed line about who reads it. */
+  it('Wanjiku, who runs it, reads her own brief', async () => {
     const reply: any = await as('lead-1').service.respond('org-a', 'p1', 'What is my check-in for, and who reads it?');
-    expect(textOf(reply)).toBe('This is what "Sales team, Q4" is for. Get the Q4 target back on track. You run it, so you read its report.');
+    expect(textOf(reply)).toBe('You are in "Sales team, Q4". Get the Q4 target back on track.');
   });
 
   it('the person a check-in is about reads "your first weeks", not her own name, and nobody else is changed (read on the server, 7 October)', async () => {
@@ -174,7 +182,7 @@ describe('"What did I say I would do?"', () => {
 
   it('Baraka reads both promises, in plain words, and never "open actions"', async () => {
     const reply: any = await asBaraka('u-baraka').service.respond('org-a', 'p1', 'What did I say I would do?');
-    expect(textOf(reply)).toContain('You said you would do 2 things that are still waiting.\n- In "Sales team, Q3", you said you would send the Kisumu price list by Friday.\n- In "Sales team, Q3", you said you would ask Juma about the discount.');
+    expect(withoutTheDay(textOf(reply))).toContain('You said you would do 2 things that are still waiting.\n- In "Sales team, Q3", you said you would send the Kisumu price list by Friday.\n- In "Sales team, Q3", you said you would ask Juma about the discount.');
     expect(textOf(reply)).not.toMatch(/open actions|You have no/i);
   });
 
@@ -204,7 +212,9 @@ describe('"What did I say I would do?" for a promise written down while setting 
 
   it('Wairimu reads her own promise, once, in the same words her You page holds', async () => {
     const reply: any = await asWairimu('u-wairimu').service.respond('org-a', 'p1', 'What did I say I would do?');
-    expect(textOf(reply)).toContain('You said you would do one thing that is still waiting.');
+    /* CHANGED (channels month, run 14, R14-6): one promise is one plain sentence, with no heading over a list of one. */
+    expect(textOf(reply)).toContain('It is still waiting.');
+    expect(textOf(reply)).not.toContain('one thing that is still waiting');
     expect(textOf(reply)).toContain('settle the 21 day credit rule with finance by the end of October');
     expect(textOf(reply)).not.toContain('You have not said you will do anything');
   });
@@ -229,8 +239,8 @@ describe('"What did I say I would do?" says each promise whole, once', () => {
     ]) };
     const t = textOf(await h.service.respond('org-a', 'p1', 'What did I say I would do?'));
     /* Each promise once, in the second person, as a full sentence (privacy sweep, 7 October, item 4). */
-    expect(t).toContain('- In "Sales team, Q3", you said you would send it by Friday now that you have the new name.');
-    expect(t).toContain('- In "Sales team, Q3", you said you would send the Kisumu list by Friday.');
+    expect(withoutTheDay(t)).toContain('- In "Sales team, Q3", you said you would send it by Friday now that you have the new name.');
+    expect(withoutTheDay(t)).toContain('- In "Sales team, Q3", you said you would send the Kisumu list by Friday.');
     expect(t).not.toMatch(/\(you said|\bI will\b/);
   });
 
@@ -243,7 +253,7 @@ describe('"What did I say I would do?" says each promise whole, once', () => {
     h.prisma.groundParticipant.findMany = jest.fn(async () => [{ id: 'pp-c', ground: { label: 'Sales team, Q4' } }]);
     h.prisma.personObjective = { findMany: jest.fn(async () => [{ text: 'I will call him on the 15th.', dueSaid: 'on the 15th', participantId: 'pp-c' }]) };
     const t = textOf(await h.service.respond('org-a', 'p1', 'What did I say I would do?'));
-    expect(t).toContain('You said you would do one thing that is still waiting.');
+    expect(withoutTheDay(t)).toBe('In "Sales team, Q4", you said you would call him on the 15th. It is still waiting.');
     expect(t.split('you said you would call him on the 15th').length - 1).toBe(1);
   });
 });
@@ -259,7 +269,7 @@ describe('"What did I say about ...?" finds what she said in her own check-ins',
   const asAmani = (userId: string) => {
     const engine = {
       respond: jest.fn(async () => { throw new Error('no composing here'); }),
-      extract: jest.fn(async (_p: string, h: any[], tool: any) => (tool?.name === 'is_it_theirs_to_hear' ? { notTheirs: false } : tool?.name === 'what_they_mean' ? { kind: 'question' }
+      extract: jest.fn(async (_p: string, h: any[], tool: any) => (tool?.name === 'what_they_mean' ? { kind: 'question' } : isTheCheck(tool) ? NOTHING_FOUND
         : tool?.name === 'answer_from_the_documents' ? { found: true, lead: String(h[0].content).includes(WORDS) ? `On the record, you said in "Sales team, Q3": ${WORDS}` : 'You have not mentioned the Green Mart proposal in your check-ins.' }
           : null)),
     };

@@ -102,11 +102,14 @@ describe('B-208: signed in already, "the link is already used and confirmed" off
    * has already been used, and being signed in already means there is nothing left to do but carry
    * on.
    */
-  it('signed in: "This link has already been used", "You\'re signed in, so you can carry on.", Go to Today, and never "Sign in"', () => {
-    useAuthStore.setState({ isAuthenticated: true, user: { id: 'grace-1', email: 'grace@msingi.test' }, token: 't' } as any)
+  /* Changed 14 December 2026 (20-day run, D-059): Achieng opened Ama's used link and read only "You're signed in, so you can carry on." It
+     now says who is signed in and what to do whether the link was hers or somebody else's, with Sign out beside Go to Today. */
+  it('signed in: "This link has already been used", who is signed in and what to do either way, Go to Today and Sign out, and never "Sign in"', () => {
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'achieng-1', email: 'achieng@mawefarms.test', firstName: 'Achieng', lastName: 'Oduya' }, token: 't' } as any)
     renderIt(<LinkAlreadyUsedConfirmed sentence="This link has already been used, so your address is confirmed. Sign in from the sign-in page." />)
     expect(screen.getByRole('heading', { name: 'This link has already been used' })).toBeTruthy()
-    expect(screen.getByText("You're signed in, so you can carry on.")).toBeTruthy()
+    expect(screen.getByText('You are signed in as Achieng Oduya. If the link was sent to you, you can carry on from Today. If it was sent to somebody else, sign out here, and they can ask for a new sign-in link on the sign-in page with their own address.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Sign out' })).toBeTruthy()
     expect(screen.queryByText(/Your email/i)).toBeNull()
     expect(screen.queryByText(/Sign in from the sign-in page/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Go to Today' })).toBeTruthy()

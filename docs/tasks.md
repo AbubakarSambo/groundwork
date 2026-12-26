@@ -87,3 +87,14 @@ For each module, in this order: read its section in `docs/modules.md`, its pictu
 - [ ] **3.22** I The engine: the 15 additions in `docs/modules.md` section I, with its seven limits
 
 F3, the public site, is a separate project. Leave it.
+
+## The year-end plan (Hafsah, 11 December 2026)
+
+People are closing the year and writing their 2027 plans, so the free period moves and Groundwork helps with exactly that work. Nudges over the holidays stay exactly as they are; Hafsah said changing them would cause issues.
+
+- [ ] **Y.1 Free until 1 February for everyone.** Organisations in their free period, organisations whose free period has ended, and new sign-ups, who get one month or until 1 February, whichever is later. Set by one date in the admin console. Abubakar runs the one-off change for organisations already signed up.
+- [ ] **Y.2 No payment messages before 1 February.** The "free period ends" and "Groundwork pauses" emails follow the new end date, and nothing else about them changes. The four weeks after it start on 1 February.
+- [ ] **Y.3 Offer the year-end report.** One message to each lead, by email and WhatsApp: Groundwork can write their year-end report from what their team said this year, as Word, PDF or PowerPoint.
+- [ ] **Y.4 Set January up in December.** The same message asks for their three priorities for the first quarter, or their 2027 plan, and Groundwork turns the answer into check-ins that open on the first working day of January.
+- [ ] **Y.5 Welcome back on 5 January.** One message to each lead: what came in over the break, and one step to set up their first quarter.
+- [ ] **Y.6 Look at how many messages people get.** List every message each kind of person can get in a normal week (lead, team member, admin, WhatsApp-only), and show which could become one summary and which must stay on their own. Hafsah decides from the list; nothing changes before then.

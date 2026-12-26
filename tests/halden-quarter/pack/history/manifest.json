@@ -1,0 +1,91 @@
+{
+  "pack": "Halden Abuja Office (TEST): records from 2024 and 2025, loaded at setup (made-up data)",
+  "loaded_on": "2026-08-31",
+  "timezone": "Africa/Lagos (+01:00)",
+  "answer_key": "../answer-key-history.md",
+  "note": "Attachment paths are relative to pack/. Send these before the 2026 events. Email goes to the organisation's Groundwork address.",
+  "former_staff": {
+    "Sadiq Abdullahi": "IDEC desk officer March 2022 to 30 Sep 2025; handed over to Musa Bello",
+    "Bola Adebayo": "Halden Fertilizer imports contact in 2024; Ngozi Okafor from 1 Jan 2025"
+  },
+  "events": [
+    {
+      "id": "h-01",
+      "at": "2026-08-31T09:20:00+01:00",
+      "from": "lead",
+      "channel": "email",
+      "text": "Hello,\n\nThese are the reports I sent to the Group for the last two second halves, 2024 and 2025. Please read them so you know the office before we start tomorrow.\n\nEbele",
+      "attachments": [
+        "history/2024-q3-report-to-group.pdf",
+        "history/2024-q4-report-to-group.pdf",
+        "history/2025-q3-report-to-group.docx",
+        "history/2025-q4-report-to-group.docx"
+      ],
+      "email_subject": "Our reports to the Group, 2024 and 2025",
+      "email_to": [
+        "groundwork"
+      ],
+      "eml": "history/h-01.eml"
+    },
+    {
+      "id": "h-02",
+      "at": "2026-08-31T09:40:00+01:00",
+      "from": "lead",
+      "channel": "email",
+      "text": "Hello,\n\nThe IDEC side. Last year's tracker, the note I wrote after the Bonny Spirit demurrage, the shipping line's invoice, the handover Sadiq gave Musa when he left, and my letter to the Fertilizer MD about their payments.\n\nEbele",
+      "attachments": [
+        "history/idec-tracker-2025.xlsx",
+        "history/lessons-note-bonny-spirit-2025.docx",
+        "history/demurrage-invoice-bonny-spirit-2025.pdf",
+        "history/handover-note-idec-2025.docx",
+        "history/letter-to-fertilizer-md-2025.jpg"
+      ],
+      "email_subject": "IDEC history: tracker, the Bonny Spirit and the handover",
+      "email_to": [
+        "groundwork"
+      ],
+      "eml": "history/h-02.eml"
+    },
+    {
+      "id": "h-03",
+      "at": "2026-08-31T10:05:00+01:00",
+      "from": "lead",
+      "channel": "email",
+      "text": "Hello,\n\nLast year's cash book summary and the audit letter. Also Abubakar's note on letters waiting for my signature, Chinedu's federal log from 2024, and my note on the 2024 water levy bill.\n\nEbele",
+      "attachments": [
+        "history/cashbook-summary-2025.pdf",
+        "history/internal-audit-letter-2025.pdf",
+        "history/signoffs-review-2025.pdf",
+        "history/federal-liaison-log-2024.xlsx",
+        "history/levy-bill-note-2024.pdf"
+      ],
+      "email_subject": "Finance 2025 and how we work",
+      "email_to": [
+        "groundwork"
+      ],
+      "eml": "history/h-03.eml"
+    },
+    {
+      "id": "h-04",
+      "at": "2026-08-31T10:30:00+01:00",
+      "from": "lead",
+      "channel": "whatsapp",
+      "text": "Our petition from 2024. Sugar settled it.",
+      "attachments": [
+        "history/petition-pet0088-2024-closure.jpg"
+      ],
+      "to": "groundwork"
+    },
+    {
+      "id": "h-05",
+      "at": "2026-08-31T10:34:00+01:00",
+      "from": "lead",
+      "channel": "whatsapp",
+      "text": "And this is Musa last November about the Sugar ship.",
+      "attachments": [
+        "history/whatsapp-musa-escalation-2025-11-24.jpg"
+      ],
+      "to": "groundwork"
+    }
+  ]
+}

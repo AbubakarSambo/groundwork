@@ -205,21 +205,6 @@ export function changeSpendRules(kept: SpendRules, input: unknown): { rules: Spe
 
 // ------------------------------------------------ a request ------------------------------------------------
 
-/**
- * The category named in the person's words, matched by its whole name ("fuel", "Kisumu depot").
- * Null when none is named, or when more than one is, so Groundwork asks rather than guesses.
- */
-export function theCategoryIn(words: string | null | undefined, rules: SpendRules): ASpendCategory | null {
-  const cs = rules.categories ?? [];
-  if (!cs.length) return null;
-  const t = ` ${(words ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
-  const named = cs.filter((c) => {
-    const w = c.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    return !!w && (t.includes(` ${w} `) || t.includes(` ${w}s `));
-  });
-  return named.length === 1 ? named[0] : null;
-}
-
 /** A category given by name ("Fuel"), or null when it is not one of the organisation's. */
 export function theCategoryCalled(name: unknown, rules: SpendRules): ASpendCategory | null {
   if (typeof name !== 'string' || !name.trim()) return null;

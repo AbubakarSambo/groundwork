@@ -1,4 +1,6 @@
-import { NOT_A_QUIET_CLOSE } from '../grounds/an-answer-includes-a-refusal';
+import { theTargetsNow } from '../board/where-each-thing-stands-now';
+import { theRoundOn, theAccountsGiven } from '../grounds/this-sessions-count';
+import { howTheLineWasProved, WHAT_PROOF_READS } from '../board/the-proof-on-each-item';
 import { isASalesKind } from '../board/the-kind-of-work';
 import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
@@ -21,6 +23,9 @@ import {
   aDayKey, aDayInWords, aDayWithItsWeekday, theMovesOnTheDays, theFirstMoveOnRecord, inShortFromTheMoves, whyTheNumbersDontMatch,
   oneThingToThinkAbout, theDocumentsDateOverWhatWasSaid, aCustomersPromiseOnTheirDeal, whatAMoveSays,
 } from './a-sales-report-read-from-the-deals';
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { theLinesThisReaderMayRead, theReader, thePerson, type ALineReader } from '../conversation/who-may-read-a-line';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * THE SALES READINGS, ADDED TO A REPORT AS IT IS SERVED (Hafsah's points 15, 16, 18, 19, 20, 21 and 22, 18 October 2026),
@@ -39,7 +44,7 @@ import {
 type Prisma = any;
 
 interface Ground {
-  id: string; organizationId: string | null; initiatorId: string | null; createdByUserId?: string | null; kindOfWork: string | null; workStages: unknown;
+  id: string; organizationId: string | null; initiatorId: string | null; createdByUserId?: string | null; kindOfWork: string | null; workStages: unknown; whoSeesTargets?: string | null;
   participants: { id: string; userId: string | null; partyType?: string | null; nameGiven?: string | null; user?: { firstName?: string | null; lastName?: string | null } | null }[];
 }
 
@@ -47,7 +52,7 @@ async function theGround(prisma: Prisma, groundId: string): Promise<Ground | nul
   return (prisma.ground?.findUnique?.({
     where: { id: groundId },
     select: {
-      id: true, organizationId: true, initiatorId: true, createdByUserId: true, kindOfWork: true, workStages: true,
+      id: true, organizationId: true, initiatorId: true, createdByUserId: true, kindOfWork: true, workStages: true, whoSeesTargets: true,
       participants: { select: { id: true, userId: true, partyType: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } },
     },
   }) ?? Promise.resolve(null)).catch(() => null);
@@ -63,10 +68,11 @@ const stop = (x: string) => String(x ?? '').trim().replace(/[.\s]+$/, '');
 const firstName = (p: Ground['participants'][number] | undefined) => String(p?.user?.firstName ?? p?.nameGiven ?? '').trim().split(/\s+/)[0] || null;
 const fullName = (p: Ground['participants'][number]) => [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || String(p.nameGiven ?? '').trim();
 
-async function everyLine(prisma: Prisma, groundId: string): Promise<{ id: string; text: string; raw: string; type: string | null; participantId: string | null; checkInId: string | null; createdAt: Date; anchoredDocumentId: string | null }[]> {
+/** Every line of the check-in this reader may read (who-may-read-a-line.ts). */
+async function everyLine(prisma: Prisma, ground: Pick<Ground, 'id' | 'whoSeesTargets'>, reader: ALineReader): Promise<{ id: string; text: string; raw: string; type: string | null; participantId: string | null; checkInId: string | null; createdAt: Date; standing?: string | null; anchoredDocumentId?: string | null; confirmedAt?: Date | null }[]> {
   const rows = ((await (prisma.recordEntry?.findMany?.({
-    where: { participant: { groundId }, disputedAt: null },
-    select: { id: true, text: true, type: true, participantId: true, checkInId: true, createdAt: true, anchoredDocumentId: true },
+    where: { participant: { groundId: ground.id }, disputedAt: null, ...theLinesThisReaderMayRead(reader, ground.whoSeesTargets) },
+    select: { id: true, text: true, type: true, participantId: true, checkInId: true, createdAt: true, ...WHAT_PROOF_READS },
     orderBy: { createdAt: 'asc' },
   }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
   return rows.map((r) => ({ ...r, raw: String(r.text ?? ''), text: cleanText(String(r.text ?? '')), createdAt: new Date(r.createdAt) }));
@@ -97,12 +103,10 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
   const isTheLead = ground.initiatorId === requestingUserId;
   const runsIt = isTheLead || (!me && theyRunThisCheckIn(requestingUserId, ground as any));
 
-  const checkIns = ((await (prisma.checkIn?.findMany?.({
-    /* A session the clock closed with nothing said is not a check-in made, as the board and the count read it (staging S20: "Last updated
-       ... when Associate checked in" beside a board that said nobody had). */
-    where: { groundId, sessionNumber, status: 'COMPLETED', isSetup: false, AND: [NOT_A_QUIET_CLOSE] },
-    select: { id: true, participantId: true, completedAt: true, optional: true },
-  }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
+  /* The accounts given, from the one count of the round (R4), in the team's numbering: a set-up, a decline or a session the clock closed with
+     nothing said is not a check-in made (staging S20: "Last updated ... when Associate checked in" beside a board that said nobody had). */
+  const accounts = theAccountsGiven(await theRoundOn(prisma, groundId).catch(() => null));
+  const checkIns = accounts.filter((c) => c.sessionNumber === sessionNumber);
   const done = checkIns.filter((c) => c.completedAt).sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
   /*
    * THE SESSION'S OWN DAY: the first check-in the team made in it, as the board and the list of check-ins date a session (the lead's own
@@ -115,16 +119,14 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
 
   const deals: ADealOnRecord[] = await theDealsOnRecord(prisma, groundId, { paymentRecord: true }).catch(() => [] as ADealOnRecord[]);
   const stages = theSalesStages(ground.workStages);
-  const lines = await everyLine(prisma, groundId);
+  const lines = await everyLine(prisma, ground, theReader(runsIt, me?.id));
   const buyingDateOf = (d: ADealOnRecord) => theBuyingDateOf(d.fields) ?? theBuyingDateTheySaid(d, lines);
 
   const waits = ((await (prisma.groundDependency?.findMany?.({ where: { groundId } }) ?? Promise.resolve([])).catch(() => [])) ?? []) as AWaitOnTheDay[];
   const turns = ((await (prisma.conversationTurn?.findMany?.({
     where: { checkIn: { groundId } }, select: { checkInId: true, role: true, content: true }, orderBy: { createdAt: 'asc' },
   }) ?? Promise.resolve([])).catch(() => [])) ?? []) as { checkInId: string; role: string; content: string }[];
-  const everyCheckIn = ((await (prisma.checkIn?.findMany?.({
-    where: { groundId, status: 'COMPLETED', isSetup: false }, select: { id: true, participantId: true, status: true, isSetup: true, completedAt: true },
-  }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
+  const everyCheckIn = accounts;
   const ourSide = await theNamesOnOurSide(prisma, ground.organizationId, ground.participants as any[]).catch(() => [] as string[]);
   const documents = ((await (prisma.groundDocument?.findMany?.({ where: { groundId }, select: { id: true, fileName: true, content: true, participantId: true, createdAt: true } }) ?? Promise.resolve([])).catch(() => [])) ?? []) as { id: string; fileName: string | null; content: string | null; participantId: string | null; createdAt: Date | string }[];
   const people = ground.participants.flatMap((x) => [fullName(x), firstName(x) ?? '']).filter((n) => n.length >= 2).sort((a, b) => b.length - a.length);
@@ -213,9 +215,9 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
         const thing = c.says.replace(/,\s*promised three check-ins running.*$/, '');
         news.push(`${first} has still not ${/\b(?:sample|unit|stock|order)s?\b/i.test(thing) ? 'brought' : 'done'} ${thing.charAt(0).toLowerCase()}${thing.slice(1)}, promised three check-ins running.`);
       }
-      const onTheLead = waits.find((w) => w.fromParticipantId === p.id && w.onParticipantId === leadPid && !w.clearedAt && String(w.status).toUpperCase() !== 'CLEARED');
+      const onTheLead = waits.find((w) => w.fromParticipantId === p.id && w.onParticipantId === leadPid && aWaitIsStillWaitedFor(w));
       if (onTheLead) {
-        const amount = (String(onTheLead.what ?? '').match(/\d[\d,]*/) ?? [])[0]?.replace(/,/g, '') ?? null;
+        const amount = (String(onTheLead.what ?? '').match(new RegExp(String.raw`${A_NUMBER}`)) ?? [])[0]?.replace(/,/g, '') ?? null;
         const priced = amount ? deals.find((d) => d.ownerParticipantId === p.id && String(d.fields?.['Price each'] ?? '').replace(/,/g, '').includes(amount)) : undefined;
         const n = priced ? theUnitsOf(priced) : null;
         news.push(priced && n !== null
@@ -230,7 +232,8 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
       checkedIn: done.length,
       of: Math.max(done.length, counted.length),
       said: theDaysLines.length,
-      documented: theDaysLines.filter((l) => l.anchoredDocumentId).length,
+      /* Proved by a document, as the one owner of proof reads it, since the sentence says "a document behind it". */
+      documented: theDaysLines.filter((l) => howTheLineWasProved(l) === 'by a document').length,
       withNoDay: noDay.map((l) => ({ who: owner(l.participantId) ?? 'Somebody', words: named(l) })),
     });
     out.confidence = { ...(out.confidence ?? {}), band: reliance.band, saying: reliance.saying, reasons: reliance.reasons };
@@ -261,7 +264,7 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
       )?.says ?? null,
       /* Where people see it differently (T-8): the lead's target for each person against a number a person says is their own. */
       whereTheySeeItDifferently: await (async () => {
-        const objectives = ((await (prisma.groundObjective?.findMany?.({ where: { groundId } }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
+        const objectives: any[] = await theTargetsNow(prisma, { groundId }, { select: { id: true, name: true, target: true, ownerParticipantId: true, setByParticipantId: true } });
         const targets = objectives
           .filter((o) => o.ownerParticipantId && o.ownerParticipantId !== leadPid && !o.setByParticipantId && Number(o.target) > 0 && /\bunits?\b/i.test(String(o.name ?? '')))
           .map((o) => ({ participantId: o.ownerParticipantId as string, target: Number(o.target), unit: 'units' }));
@@ -339,7 +342,7 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
       const myDeals = deals.filter((d) => d.ownerParticipantId === me.id);
       /* Their open deals that wait only on a colleague, from their own waits (O-7). */
       const waitsOnAColleague = myDeals.filter((d) => !d.dropped).flatMap((d) => {
-        const ws = waits.filter((w) => w.fromParticipantId === me.id && w.onParticipantId && w.onParticipantId !== me.id && !w.clearedAt && String(w.status).toUpperCase() !== 'CLEARED');
+        const ws = waits.filter((w) => w.fromParticipantId === me.id && w.onParticipantId && w.onParticipantId !== me.id && aWaitIsStillWaitedFor(w));
         const about = ws.find((w) => String(w.what ?? '').toLowerCase().includes(d.name.toLowerCase()));
         if (!about) return [];
         const first = ws.filter((w) => w.onParticipantId === about.onParticipantId).map((w) => new Date(w.createdAt)).sort((x, y) => x.getTime() - y.getTime())[0];
@@ -358,7 +361,7 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
       const lastStage = stages.length ? stages[stages.length - 1] : 'Won';
       const myDay = new Set([aDayKey(new Date(mine.completedAt), zone)]);
       const myMoves = theMovesOnTheDays(myDeals, stages, myDay, zone);
-      const objectives = ((await (prisma.groundObjective?.findMany?.({ where: { groundId, ownerParticipantId: me.id } }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
+      const objectives: any[] = await theTargetsNow(prisma, { groundId, ownerParticipantId: me.id }, { select: { id: true, name: true, target: true, ownerParticipantId: true, setByParticipantId: true } });
       const target = objectives.find((o) => o.ownerParticipantId === me.id && !o.setByParticipantId && Number(o.target) > 0 && /\bunits?\b/i.test(String(o.name ?? '')));
       out.yourOwnReport = yourOwnReport({
         lines: lines.filter((l) => l.checkInId === mine.id && l.participantId === me.id),
@@ -393,7 +396,7 @@ export async function theirOwnLinesReadRight<R extends { id: string; type: strin
   if (!ground || !(await aReleaseOneSalesCheckIn(prisma, ground))) return rows;
   const zone = (await theOrganisationsZone(prisma, ground.organizationId as string).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
   const deals = await theDealsOnRecord(prisma, ground.id, { paymentRecord: true }).catch(() => [] as ADealOnRecord[]);
-  const lines = await everyLine(prisma, ground.id);
+  const lines = await everyLine(prisma, ground, thePerson(participantId));
   const dealsWithDates = deals.map((d) => ({ name: d.name, fields: d.fields, buyingDate: theBuyingDateOf(d.fields) ?? theBuyingDateTheySaid(d, lines) }));
   /* The people in this check-in, by full name and by first name: a promise is only ever named as somebody on record's. */
   const people = ground.participants.flatMap((x) => [fullName(x), firstName(x) ?? '']).filter((n) => n.length >= 2).sort((a, b) => b.length - a.length);

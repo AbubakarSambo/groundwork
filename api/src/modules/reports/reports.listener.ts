@@ -1,21 +1,25 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
+import { leaveOutTheDifferencesTheRecordMovedPast } from './a-difference-the-record-moved-past';
 import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
 import { theFactsOnRecord } from '../conversation/the-facts-on-record';
 import { nameToCall } from '../engagement/a-name-to-call-them';
-import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { whoIsLeftToCheckIn } from '../email/who-has-not-checked-in-yet';
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
+import { afterTheRecordChanged } from '../board/the-risk-writer';
+import { theRecordChangedIsToldBy } from '../account/the-record-changed';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { GroundsService } from '../grounds';
 import { ReportsService } from './reports.service';
 import { TheWeeklyReportService } from './the-weekly-report.service';
 import { EmailService } from '../email/email.service';
-import { GroundworkEvents, CheckInCompletedEvent, GroundActivatedEvent, AssessmentReadyEvent } from '../../common';
+import { GroundworkEvents, CheckInCompletedEvent, GroundActivatedEvent, AssessmentReadyEvent, type RecordChangedEvent } from '../../common';
 import { GroundStatus, PartyType, ReportActivationStatus, CheckInStatus } from '@prisma/client';
 import { hasEnded, isHeld, hasStalled, isShut } from '../grounds/a-ground-that-has-ended';
 import { theTimeItSharesItself } from './a-report-shares-itself';
-import { isThisSessionReleased } from './each-sessions-picture-is-released-on-its-own';
+import { isThisSessionReleased, theSessionTheReportHolds } from './each-sessions-picture-is-released-on-its-own';
 
 /**
  * Bridges domain events to report generation. Lives in the reports module so
@@ -40,7 +44,10 @@ export class ReportsListener {
     private email: EmailService,
     private config: ConfigService,
     @Optional() private weekly?: TheWeeklyReportService,
-  ) {}
+    @Optional() events?: EventEmitter2,
+  ) {
+    theRecordChangedIsToldBy(events as any);
+  }
 
   /**
    * FOUND IN THE ANCHOR WALK (8 October). A lead who set the anchor up in the entry chat has her set-up saved as finished, and her words are hers
@@ -50,7 +57,7 @@ export class ReportsListener {
    */
   private async thereIsNothingToWriteAReportFrom(event: CheckInCompletedEvent): Promise<boolean> {
     try {
-      const row = await this.prisma.checkIn.findUnique({ where: { id: event.checkInId }, select: { isSetup: true } });
+      const row = await this.prisma.checkIn.findUnique({ where: { id: event.checkInId }, select: { ...THE_FIELDS_A_SESSION_IS_TOLD_BY } });
       if (!row?.isSetup) return false;
       /* Nothing on the record is no line and nothing in anybody's assessment (the one reader, 1 November 2026). */
       if ((await this.prisma.recordEntry.count({ where: { participant: { groundId: event.groundId } } })) > 0) return false;
@@ -88,7 +95,37 @@ export class ReportsListener {
   @OnEvent(GroundworkEvents.ASSESSMENT_READY)
   async onTheAssessmentReady(event: AssessmentReadyEvent) {
     if (event.howItEnded === 'declined') return;
+    /* A round read while it is still open feeds the record, the board and Ask; the report is written when the session ends, as before. */
+    if (event.howItEnded === 'still open') return;
     await this.writeAndRelease({ checkInId: event.checkInId, groundId: event.groundId, participantId: event.participantId, sessionNumber: event.sessionNumber });
+  }
+
+  /**
+   * THE RECORD CHANGED (one-source plan, step 3), or promises were settled after a check-in: its one follower writes again what moved. The
+   * story is the report and the week, which reads the figures as they are now (fix plan 15, U1); the week never waits behind the report's
+   * rewrite, which can take minutes and fail (fix plan 16, V1).
+   */
+  @OnEvent(GroundworkEvents.RECORD_CHANGED)
+  @OnEvent(GroundworkEvents.COMMITMENTS_SETTLED)
+  async onTheRecordChanged(e: RecordChangedEvent) {
+    /* A difference the record has moved past is left out first, so the week and every reader read the stored report without it (retest 28, D-02-R28-03). */
+    const weeks = (groundId: string) => leaveOutTheDifferencesTheRecordMovedPast(this.prisma, groundId).then(() => this.weekly?.buildEveryWeek(groundId)).catch((err: any) => this.logger.warn(`The weekly reports for ${groundId} could not be built after the record changed: ${err?.message}`));
+    await afterTheRecordChanged({
+      prisma: this.prisma, anthropic: null,
+      /* The weeks are code only: built first, and again once the waits and risks are read, every week kept (fix round 26, K). */
+      first: weeks,
+      /* The story is started, never waited for (fix round 26, K: D-02-R25-05, D-03-R25-01). A report's write takes up to half an hour, and
+         the next change waited behind it: after Moses's correction his risk and morning said seven tanks for twenty minutes, and the D2U2
+         report written 28 minutes after Achieng's correction was the write that had started before it. */
+      /* And the board's fit is read again with the record as it is now, whichever lane changed it (fix round 30, DJ: D-10-R26-01, S3-10 kept
+         "engineering release" because nothing read its board again). A kind the lead chose is never touched (readTheKindOfWork). */
+      story: (groundId) => { this.writeTheStory(groundId); void Promise.resolve().then(() => this.grounds.readTheKindOfWork(groundId)).catch(() => undefined); return weeks(groundId); },
+    }, e.groundId, e.heard ?? null, !!e.everything);
+  }
+
+  /** The story is written from the record as it is now: a write under way for an older record stops and the newest runs (writeTheStoryAgain). */
+  private writeTheStory(groundId: string): void {
+    void Promise.resolve().then(() => this.reports.writeTheStoryAgain(groundId)).catch((err: any) => this.logger.warn(`The report for ${groundId} could not be written again after the record changed: ${err?.message}`));
   }
 
   /** The report built, and released once everybody is through: exactly what the completion did, moved here unchanged. */
@@ -99,16 +136,30 @@ export class ReportsListener {
     try {
       const sessionNumber = event.sessionNumber;
 
+      /*
+       * WHETHER EVERYBODY IS THROUGH IS ASKED FIRST, AND A REPORT THAT SHARES NOW IS NOT WRITTEN HERE FIRST (Halden Abuja recording, 26 December
+       * 2026). Session 2 of both check-ins shared a day late: every finish waited for a whole report write of its own, queued behind the write
+       * already running, before it even asked whether the session was ready, and the share then waited on it. The share writes the report again
+       * itself where the record moved since it was written, waiting no longer than a model call (ReportsService.release), and holds until the
+       * report has every answer of the session. So a report that shares now is written once, by the share; the forming picture, and one the
+       * lead reads before its set time, are written here as before.
+       */
+      const allDone = await this.grounds.isSessionReadyForReport(event.groundId, sessionNumber);
+      const g = allDone ? await this.prisma.ground.findUnique({ where: { id: event.groundId }, select: { organizationId: true, status: true, cadence: true, cadenceDays: true, reportSharesAt: true } as any }) as any : null;
+      const sharesNow = !!g && !theTimeItSharesItself(g);
+      /* A share needs a report to share: where none is written yet, this finish writes it first, as before. */
+      const theShareWritesIt = sharesNow && !!(await this.prisma.report.findUnique({ where: { groundId: event.groundId }, select: { groundId: true } as any }));
+
       // Build/update the picture as soon as ANYONE checks in - it forms
       // progressively rather than waiting for every party. The synthesis
       // rules already forbid attributing positions to parties who haven't
       // contributed yet (rule 3), so a partial picture never fabricates
       // agreement that isn't there - it just shows what's known so far.
-      await this.reports.synthesize(event.groundId);
+      if (!theShareWritesIt) await this.reports.synthesize(event.groundId, sessionNumber);
 
       /* THE WEEKLY REPORT AGAIN, NOW THAT THE SESSION'S REPORT IS IN, so what it keeps (what only the lead
-         can settle, where people said different things) reads the newest report. Never on opening. */
-      await this.weekly?.build(event.groundId).catch((err: any) =>
+         can settle, where people said different things) reads the newest report. Never on opening. The week is the check-in's own (D-070). */
+      await this.weekly?.buildTheWeekOf(event.groundId, event.checkInId).catch((err: any) =>
         this.logger.warn(`The weekly report for ${event.groundId} could not be built after the report: ${err?.message}`),
       );
 
@@ -128,7 +179,6 @@ export class ReportsListener {
         this.logger.warn(`Warming the reads for ${event.groundId} failed: ${err?.message}`),
       );
 
-      const allDone = await this.grounds.isSessionReadyForReport(event.groundId, sessionNumber);
       /*
        * SOMEBODY WHO ANSWERS AFTER THE REPORT HAS RELEASED STILL GETS THEIR LINK. An open link releases
        * at the first answers that make a round; the forty-eight who answer afterwards were told nothing.
@@ -154,7 +204,6 @@ export class ReportsListener {
       // Once everyone is through, this is the real moment: mutual reveal,
       // billing activation, "your report is ready" notifications.
       this.logger.log(`All parties through session ${sessionNumber}. Releasing report and activating ground ${event.groundId}.`);
-      const g = await this.prisma.ground.findUnique({ where: { id: event.groundId }, select: { organizationId: true, status: true, cadence: true, cadenceDays: true, reportSharesAt: true } as any }) as any;
       if (g) {
         /*
          * A REPORT SHARES ITSELF AT ITS SET TIME, NOT THE MOMENT EVERYONE IS IN (Hafsah's answers 1 and 5, 16 October 2026).
@@ -162,14 +211,9 @@ export class ReportsListener {
          * hold it; the job that shares it is ReportsService.shareTheReportsWhoseTimeHasCome. A one-time check-in has no set
          * time and shares now, as it always did.
          */
-        if (!theTimeItSharesItself(g)) {
-          await this.reports.release(event.groundId, g.organizationId);
-          /* release() now releases this session's picture on its own and tells people itself (decision 76, item 4);
-             this stays as the backstop for anybody it missed. Once per person per round, so nobody is told twice. */
-          await this.reports.tellThemTheReportIsReady(event.groundId, sessionNumber).catch((err: any) =>
-            this.logger.warn(`Telling the round on ${event.groundId} failed: ${err?.message}`),
-          );
-        }
+        /* This session's share, through the one job a press uses (shareItself): it shares once the report holds every answer of the
+           session, and tells each person then, never before (recording 15). */
+        if (sharesNow) await this.reports.shareItself(event.groundId, sessionNumber);
         /*
          * THE REPORT OF THE LAST SESSION MUST NOT REOPEN THE GROUND. Releasing normally means the
          * ground is live, and for the closing session it is the opposite: the report lands after
@@ -237,7 +281,7 @@ export class ReportsListener {
       if (!existing || !existing.releasedAt) {
         await this.reports.synthesize(event.groundId);
       }
-      await this.reports.release(event.groundId, g.organizationId);
+      await this.reports.shareItself(event.groundId, await theSessionTheReportHolds(this.prisma, event.groundId));
     } catch (err: any) {
       this.logger.error(`Report release on ground.activated failed for ground ${event.groundId}: ${err.message}`);
     }
@@ -261,12 +305,12 @@ export class ReportsListener {
     const ground = await this.prisma.ground.findUnique({
       where: { id: event.groundId },
       select: {
-        label: true,
+        label: true, organizationId: true,
         initiator: { select: { email: true } },
         participants: {
           select: {
-            id: true, managingOnly: true, partyType: true,
-            user: { select: { email: true, firstName: true, lastName: true, isActive: true, deletedAt: true, awaitingOrgApproval: true } },
+            id: true, managingOnly: true, partyType: true, userId: true,
+            user: { select: { email: true, firstName: true, lastName: true, isActive: true, deletedAt: true } },
             /* Somebody the clock closed, who never said anything, has not checked in (B-132). */
             checkIns: { where: { sessionNumber: event.sessionNumber, status: CheckInStatus.COMPLETED, turns: { some: { role: 'PERSON' as any } } }, select: { id: true } },
           },
@@ -275,6 +319,8 @@ export class ReportsListener {
     });
     if (!ground?.initiator?.email) return;
     if (!ground.participants.find((p) => p.id === event.participantId)?.checkIns.length) return;
+    /* Who is not let in yet, marked by the one reader at the door (group C third review), so the count and the "last one" line leave them out. */
+    (ground as any).participants = await withWhoIsNotLetInMarked(this.prisma, ground.participants as any[], (ground as any).organizationId);
     /*
      * A CHECK-IN THE CLOCK CLOSED IS NOT "<NAME> HAS CHECKED IN" (Drop Access run 1, item 12). Joseph's day 5 check-in was closed by the
      * clock at 23:30 after he had said only "I do not know", and Grace was emailed "Joseph Kariuki has checked in ... Everyone has now

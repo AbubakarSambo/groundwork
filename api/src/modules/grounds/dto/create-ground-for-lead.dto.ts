@@ -13,6 +13,19 @@ export class PreAddedParticipantDto {
   @IsString()
   @MaxLength(300)
   roleAsDescribed?: string;
+
+  /** The name the lead gives this person, and the company they answer for when it is not this organisation (D-258A). */
+  @ApiPropertyOptional({ example: 'Halima Said' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  displayName?: string;
+
+  @ApiPropertyOptional({ example: 'Safi Cleaners' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  organisationGiven?: string;
 }
 
 /** Admin-initiated ground creation: the admin sets it up, a Lead is invited to
@@ -58,6 +71,12 @@ export class CreateGroundForLeadDto {
   @IsEnum(GroundMode)
   mode?: GroundMode;
 
+  /** What the person setting it up typed. Read only for whether they asked for the answers to be kept apart, which makes it private (D-10-01). */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  leadsOwnWords?: string[];
+
   @ApiPropertyOptional({ example: 90 })
   @IsOptional()
   @IsInt()
@@ -101,6 +120,13 @@ export class CreateGroundForLeadDto {
   @IsString()
   @MaxLength(4000)
   brief?: string;
+
+  /* The kind the set-up read, kept in the save when it is one of the kinds (theKindReadAtTheSetUp; D-356W). */
+  @ApiPropertyOptional({ description: 'The kind of work the set-up read; kept only where it is one of the kinds' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  kindOfWork?: string;
 
   @ApiPropertyOptional({ description: 'Start date: when the first scheduled check-in opens (ISO)' })
   @IsOptional()

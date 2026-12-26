@@ -54,7 +54,7 @@ describe("a team member's number typed into the organisation's own-number setup"
   it('Kevin\'s number alone, typed as the phone number ID: nothing is saved, and Grace reads why and where it goes', async () => {
     const { wa, rows } = anOrganisation();
     await expect(wa.connect('org-drop', { phoneNumberId: '0712345678' })).rejects.toThrow(
-      "Nothing was saved, because the WhatsApp Business account ID, the number as people will see it, the access token and the app secret are missing. This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup.",
+      "Nothing was saved, because the WhatsApp Business account ID, the number as people will see it, the access token and the app secret are missing. This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, send me their name and number in Ask, and I will add them.",
     );
     expect(rows).toEqual([]);
   });
@@ -64,7 +64,7 @@ describe("a team member's number typed into the organisation's own-number setup"
     const all = { phoneNumberId: '254712345678', businessAccountId: '254712345678', displayNumber: '+254 712 345 678', accessToken: '+254 712 345 678', appSecret: '+254 712 345 678' };
     await expect(wa.connect('org-drop', all)).rejects.toThrow(THAT_IS_A_TEAM_MEMBERS_NUMBER('Kevin Omondi'));
     expect(THAT_IS_A_TEAM_MEMBERS_NUMBER('Kevin Omondi')).toBe(
-      "Nothing was saved, because that is Kevin Omondi's number, not a WhatsApp Business number. This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup.",
+      "Nothing was saved, because that is Kevin Omondi's number, not a WhatsApp Business number. This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, send me their name and number in Ask, and I will add them.",
     );
     expect(rows).toEqual([]);
   });

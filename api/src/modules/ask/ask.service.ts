@@ -1,4 +1,5 @@
 import type { TheReading } from '../assistant/who-a-message-is-for';
+import { whichOneDidTheySay } from '../email/a-forward-from-a-team-member';
 import { askName, askNameOf, askFirstWelcome, ASK_CAPTION, theAssistantsTitle, theAssistantsCaption, ASK_ADD_LINE, ASK_ADMIN_ADD_LINE, askStartersFor } from '../assistant/ask-name';
 import { readDuties, whoHolds } from '../suites/who-holds-each-duty';
 import { contextIsInAskGroundwork, theOldContextChatIsOpen } from '../admin/what-is-hidden-at-release';
@@ -9,6 +10,7 @@ import { NOT_YOURS_TO_ADD, aTitleFor } from '../assistant/a-document-for-the-who
 import { mayAddToTheDesk } from '../knowledge/the-desk';
 import { PrismaService } from '../prisma/prisma.service';
 import { ownAskTurns } from '../assistant/a-persons-own-ask-turns';
+import { theYesAndNoWaitingFor } from '../assistant/a-check-in-set-up-by-talking';
 import { AssistantService } from '../assistant/assistant.service';
 import { theCheckInsHeldForASeat } from '../participants/held-for-a-seat';
 import { A_GROUND_IS_OVER } from '../grounds/a-ground-that-has-ended';
@@ -18,7 +20,7 @@ import { aGuestsOwnKey, isAGuestsKey } from '../assistant/a-guests-questions-are
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { runsIt } from '../grounds/who-may-read-this-check-in';
 import {
-  A_GUEST_IN_MORE_THAN_ONE, A_GUEST_WITH_NO_CHECK_IN, NEEDS_THE_REPORT, TheReportAsServed, TheirOwnCommitment,
+  aGuestInMoreThanOne, A_GUEST_WITH_NO_CHECK_IN, NEEDS_THE_REPORT, TheReportAsServed, TheirOwnCommitment,
   NOTHING_OF_THEIRS_TO_CHANGE, answerAGuest, fromTheServedReport, readAGuestsTick, whatTheCheckInIsFor, whatTheySaid,
   whatTheyShouldDoNext, whichQuestion, whoReadsWhatTheySay,
 } from './a-guest-asks-only-about-their-own-check-in';
@@ -80,13 +82,19 @@ export interface Asker {
 
 /** One question or answer, as the person who asked reads it back. Nothing else is served. */
 export interface AskTurn {
+  id: string;
   from: 'you' | 'groundwork';
   says: string;
   at: Date;
+  /** The turn this one answers, when it was said later: a report said when it was ready answers its "I am writing it now" line, and sits under it. */
+  answers?: string;
 }
 
 /** How many earlier questions and answers the panel opens on. */
 const TURNS_SHOWN = 40;
+
+/** The lane of the guest's "which check-in?" question, so their next message can be read as its answer. */
+const GUEST_WHICH_CHECK_IN = 'guest_which_check_in';
 
 @Injectable()
 export class AskService {
@@ -362,7 +370,9 @@ export class AskService {
     const me = standing.person;
     /* An entry whose external id is a guest's key reads nothing under it. See a-guests-questions-are-kept-apart. */
     if (isAGuestsKey(me.externalId)) return { canAsk: true as const, about, turns: [] as AskTurn[] };
-    return { canAsk: true as const, about, turns: await this.turnsKeptUnder(asker.organizationId, me.externalId) };
+    /* A say-back still waiting for their yes is served with the turns, so its Yes and No are drawn again after they come back (D-16-R8-03, D-07-R10-07). */
+    const sayBack = await theYesAndNoWaitingFor(this.prisma, asker.organizationId, me.externalId).catch(() => null);
+    return { canAsk: true as const, about, turns: await this.turnsKeptUnder(asker.organizationId, me.externalId), sayBack };
   }
 
   /**
@@ -379,12 +389,12 @@ export class AskService {
    * about any column the database can order by.
    */
   private async turnsKeptUnder(organizationId: string, key: string): Promise<AskTurn[]> {
-    const rows = await ownAskTurns(this.prisma, organizationId, key, { take: TURNS_SHOWN, select: { role: true, content: true, createdAt: true } });
+    const rows = await ownAskTurns(this.prisma, organizationId, key, { take: TURNS_SHOWN, select: { id: true, role: true, content: true, createdAt: true, answersTurnId: true } });
     const askedFirst = (r: { role: string }) => (r.role === 'person' ? 0 : 1);
     return rows
       .filter((r) => (r.content ?? '').trim())
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || askedFirst(a) - askedFirst(b))
-      .map((r) => ({ from: r.role === 'person' ? 'you' : 'groundwork', says: r.content, at: r.createdAt }));
+      .map((r) => ({ id: r.id, from: r.role === 'person' ? 'you' : 'groundwork', says: r.content, at: r.createdAt, ...(r.answersTurnId ? { answers: r.answersTurnId } : {}) }));
   }
 
   private async isAGuest(asker: Asker): Promise<boolean> {
@@ -405,13 +415,23 @@ export class AskService {
    * claimed or made, nothing is written to the host but the guest's own question and answer, and
    * those are kept under their own key, where only they read them back.
    */
-  private async answerTheGuest(asker: Asker, input: { message: string; groundId?: string }) {
+  private async answerTheGuest(asker: Asker, input: { message: string; groundId?: string; byEmail?: { reading?: TheReading | null } }) {
     const message = withoutBankDetails(input.message);
     const theirs = await this.whatItMayBeAbout(asker);
+    /*
+     * WHICH CHECK-IN, WITHOUT A PICKER (the 19 December demo recording, Flow 5). The one chosen under About; else the one they are in; else the one the
+     * reading of their message names (by email it reads the thread too: a reply to a check-in's mail is about that check-in); else the one
+     * their reply names, when the last thing said to them was "which one?", and then the question they asked before it is the one answered.
+     */
+    const key = aGuestsOwnKey(asker.userId);
+    const asked = theirs.length > 1 && !input.groundId ? await this.theQuestionWaitingOnWhichCheckIn(asker.organizationId, key) : null;
     const ground = input.groundId
       ? theirs.find((g) => g.id === input.groundId)
-      : theirs.length === 1 ? theirs[0] : undefined;
-    const question = whichQuestion(message);
+      : theirs.length === 1 ? theirs[0]
+        : (await this.theCheckInTheReadingNames(input.byEmail?.reading ?? null, theirs)) ?? (asked !== null ? whichOneDidTheySay(message, theirs) ?? undefined : undefined);
+    const own = whichQuestion(message);
+    const question = ground && asked && own === 'help' ? whichQuestion(asked) : own;
+    const theQuestion = ground && asked && own === 'help' ? asked : message;
     /* Whatever was waiting for a yes is over once something else is asked: a stale yes can never fire. */
     await this.prisma.assistantProposal.updateMany({
       where: { organizationId: asker.organizationId, personExternalId: aGuestsOwnKey(asker.userId), state: 'PARKED' },
@@ -420,9 +440,9 @@ export class AskService {
 
     let reply: any;
     if (!ground) {
-      reply = { blocks: [{ type: 'text' as const, body: theirs.length ? A_GUEST_IN_MORE_THAN_ONE : A_GUEST_WITH_NO_CHECK_IN(await askNameOf(this.prisma, asker.organizationId)) }], composedBy: 'rules' as const, lane: 'guest_which_check_in' };
+      reply = { blocks: [{ type: 'text' as const, body: theirs.length ? aGuestInMoreThanOne(theirs.map((g) => g.label)) : A_GUEST_WITH_NO_CHECK_IN(await askNameOf(this.prisma, asker.organizationId)) }], composedBy: 'rules' as const, lane: theirs.length ? GUEST_WHICH_CHECK_IN : 'guest_no_check_in' };
     } else if (['said', 'purpose', 'who_reads', 'next_step', 'done', 'move'].includes(question)) {
-      reply = await this.answerWithinTheirOwnWork(asker, ground, question, message);
+      reply = await this.answerWithinTheirOwnWork(asker, ground, question, theQuestion);
     } else if (question === 'next') {
       const mine = await this.grounds.getMyCheckinStatus(ground.id, asker.userId).catch(() => null);
       if (!mine) throw new ForbiddenException(NOT_IN_IT);
@@ -440,10 +460,20 @@ export class AskService {
       }
       reply = answerAGuest(question, ground.label, { report }, new Date(), await askNameOf(this.prisma, asker.organizationId));
     } else {
-      reply = answerAGuest(question, ground.label, {}, new Date(), await askNameOf(this.prisma, asker.organizationId));
+      /* How her own work stands now, such as a promise called off, goes through the one correction lane every member's words go through, which
+         reads only her own record and writes through each thing's owner (D-12-R24-07: Ruth's "please call that off" was refused as a request). */
+      const checked = question === 'outside' ? null : await this.assistant.aCorrectionChecked(asker.organizationId, asker.userId, message, aGuestsOwnKey(asker.userId)).catch(() => null);
+      /* A question the router cannot place, or reads as a request, is read by the model from her own record, through her own cut (fix round 27,
+         AC; fix round 28, BH: D-12-R28-03, Ruth's "Does the record show that?" about her own photo was refused as a request). The list of what
+         can be asked, or what a guest cannot ask for, is said only where the model gives no reply. */
+      const answered = checked?.written.length || (question !== 'help' && question !== 'a_request') ? null : await this.assistant.aGuestsQuestionAnswered(asker.organizationId, asker.userId, message, key).catch(() => null);
+      reply = checked?.written.length
+        ? { blocks: [aTextBlock(checked.reply)], composedBy: 'model' as const, lane: 'guest_correction' }
+        : answered
+          ? { blocks: [aTextBlock(answered)], composedBy: 'model' as const, lane: 'guest_own_record' }
+          : answerAGuest(question, ground.label, {}, new Date(), await askNameOf(this.prisma, asker.organizationId));
     }
 
-    const key = aGuestsOwnKey(asker.userId);
     await this.prisma.assistantTurn.createMany({
       data: [
         { organizationId: asker.organizationId, personExternalId: key, role: 'person', content: message },
@@ -451,6 +481,25 @@ export class AskService {
       ],
     }).catch(() => undefined);
     return reply;
+  }
+
+  /** The question a guest asked when they were last asked which check-in it was about, or null when that was not the last thing said to them. */
+  private async theQuestionWaitingOnWhichCheckIn(organizationId: string, key: string): Promise<string | null> {
+    /* Their own last two turns, through the one reader of Ask questions, which only ever reads one named person's. */
+    const rows: any[] = await Promise.resolve(ownAskTurns(this.prisma as any, organizationId, key, { select: { role: true, content: true, lane: true }, take: 2 })).catch(() => []) ?? [];
+    const answer = rows.find((r) => r.role === 'assistant');
+    const question = rows.find((r) => r.role === 'person');
+    return answer?.lane === GUEST_WHICH_CHECK_IN && question?.content?.trim() ? question.content : null;
+  }
+
+  /** The check-in, among theirs, that the one reading of their message named, by its own id or by one of its sessions. */
+  private async theCheckInTheReadingNames(reading: TheReading | null, theirs: { id: string; label: string }[]): Promise<{ id: string; label: string } | undefined> {
+    const named = reading && 'checkInId' in reading ? reading.checkInId : null;
+    if (!named) return undefined;
+    const direct = theirs.find((g) => g.id === named);
+    if (direct) return direct;
+    const session: any = await Promise.resolve(this.prisma.checkIn.findUnique({ where: { id: named }, select: { groundId: true } })).catch(() => null);
+    return session?.groundId ? theirs.find((g) => g.id === session.groundId) : undefined;
   }
 
   /**
@@ -634,7 +683,7 @@ export class AskService {
    * guest, a participant, or the lead's own message with no `groundId`, is answered exactly as
    * before: `openedFrom` is read, found not to apply, and quietly ignored - never refused.
    */
-  async ask(asker: Asker, input: { message: string; groundId?: string; openedFrom?: 'check_in_setup'; byEmail?: { thread?: string | null; reading?: TheReading | null } }) {
+  async ask(asker: Asker, input: { message: string; groundId?: string; openedFrom?: 'check_in_setup'; byEmail?: { thread?: string | null; reading?: TheReading | null; answers?: string | null } }) {
     await this.checkTheCheckIn(asker, input.groundId);
     if (await this.isAGuest(asker)) return this.answerTheGuest(asker, input);
     const me = await this.whoIsAsking(asker);
@@ -643,7 +692,7 @@ export class AskService {
       if (may) return this.assistant.respond(asker.organizationId, me.id, input.message, input.groundId, true);
     }
     /* By email, the one road WhatsApp takes, written for email (Halden quarter test, round 2, change B). */
-    if (input.byEmail) return this.assistant.respondByEmail(asker.organizationId, me.id, input.message, input.byEmail.thread, input.byEmail.reading ?? null);
+    if (input.byEmail) return this.assistant.respondByEmail(asker.organizationId, me.id, input.message, input.byEmail.thread, input.byEmail.reading ?? null, input.byEmail.answers ?? null);
     /* `groundId` is read only by the `add_context` lane - see AssistantService.respond. */
     return this.assistant.respond(asker.organizationId, me.id, input.message, input.groundId);
   }

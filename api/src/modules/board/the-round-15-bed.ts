@@ -1,5 +1,5 @@
 import * as RUN from './__fixtures__/round-15-drop-access.json';
-import { dated, matches, table, withNothing, asItStoodAt, aPersonRecordTable } from './the-persons-record-bed';
+import { dated, matches, table, withNothing, asItStoodAt, aPersonRecordTable, aLineAsWrittenToday, aCheckInAsReadToday } from './the-persons-record-bed';
 
 /**
  * POLISH ROUND 15, AS A DATABASE (test data only; read on 26 October 2026).
@@ -32,13 +32,16 @@ export function theRound15AsADatabase(opts: { personRecord?: ReturnType<typeof a
   return withNothing({
     organization: { findUnique: jest.fn(async () => structuredClone(org)), findMany: jest.fn(async () => [structuredClone(org)]) },
     ground: {
-      findUnique: jest.fn(async () => structuredClone(ground)),
+      /* With its check-ins, each with its turns, where they are asked for, as the database gives them (the round's one count reads them so). */
+      findUnique: jest.fn(async (args: any = {}) => structuredClone(args?.select?.checkIns
+        ? { ...ground, checkIns: R.checkIns.map((c: any) => ({ ...c, turns: R.turns.filter((x: any) => x.checkInId === c.id && x.role === 'PERSON').slice(0, 1) })) }
+        : ground)),
       findFirst: jest.fn(async () => structuredClone(ground)),
       findMany: jest.fn(async ({ where }: any = {}) => (matches(R.ground, where) ? [structuredClone({ ...R.ground })] : [])),
     },
     groundParticipant: table(R.participants),
-    checkIn: table(R.checkIns.map((c: any) => ({ ...c, turns: R.turns.filter((x: any) => x.checkInId === c.id) }))),
-    recordEntry: table(R.lines.map((l: any) => ({ ...l, participant: { groundId: R.ground.id } }))),
+    checkIn: table(R.checkIns.map((c: any) => ({ ...aCheckInAsReadToday(c, R.lines), turns: R.turns.filter((x: any) => x.checkInId === c.id) }))),
+    recordEntry: table(R.lines.map((l: any) => ({ ...aLineAsWrittenToday(l), participant: { groundId: R.ground.id } }))),
     groundCommitment: table(R.commitments),
     groundDependency: table(R.waits),
     conversationTurn: table(R.turns.map((x: any) => ({ ...x, checkIn: { participantId: whose.get(x.checkInId) ?? null, groundId: R.ground.id } }))),

@@ -1,3 +1,4 @@
+import { withTheDoorMarkedOn } from './who-has-gone-quiet';
 import { CheckInStatus, GroundStatus } from '@prisma/client';
 import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
@@ -107,10 +108,11 @@ export async function sendTheTestCheckInMessages(
   for (const g of grounds) {
     if (seen.has(g.initiatorId)) continue;
     try {
-      const rows: any[] = await prisma.checkIn.findMany({
+      /* Marked by the one reader at the door (group C third review). */
+      const rows: any[] = await withTheDoorMarkedOn(prisma, await prisma.checkIn.findMany({
         where: { groundId: g.id, status: { not: CheckInStatus.NOT_STARTED } },
-        select: { participantId: true, participant: { select: { userId: true, managingOnly: true, user: { select: { awaitingOrgApproval: true } } } } },
-      });
+        select: { participantId: true, participant: { select: { userId: true, managingOnly: true } } },
+      }));
       const tookPart = rows
         .filter((r) => !r.participant?.managingOnly && !isNotLetInYet(r.participant))
         .map((r) => ({ participantId: r.participantId as string, userId: (r.participant?.userId ?? null) as string | null }));

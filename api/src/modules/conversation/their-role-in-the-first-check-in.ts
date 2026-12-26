@@ -1,5 +1,7 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { CheckInStatus, TurnRole } from '@prisma/client';
-import { THE_PARTS_OF_A_JOB, type TheAssessment } from './the-assessment';
+import type { TheAssessment } from './the-assessment';
+import { THE_PARTS_OF_A_JOB } from './the-parts-of-a-job';
 import { NOT_NAMED_YET } from '../suites/correct-their-job';
 import { aRoleOrNothing } from '../../common/a-role-or-nothing';
 import { theyDeclined, type AThingToCover } from './what-this-session-has-covered';
@@ -137,7 +139,7 @@ export async function isTheirFirstCheckIn(deps: Deps, checkIn: { id: string; par
   if (!userId || !organizationId) return null;
   if (NOT_FOR_THE_ROLE.has(String(participant?.ground?.scenario ?? ''))) return null;
   /* A set-up conversation, a clarification and a correction are not a person's first check-in. */
-  const thisOne = await attempt(() => deps.prisma.checkIn?.findUnique?.({ where: { id: checkIn.id }, select: { isSetup: true, isClarification: true, isSelfCorrection: true } }), null);
+  const thisOne = await attempt(() => deps.prisma.checkIn?.findUnique?.({ where: { id: checkIn.id }, select: { ...THE_FIELDS_A_SESSION_IS_TOLD_BY, isClarification: true, isSelfCorrection: true } }), null);
   if (thisOne && (thisOne.isSetup || thisOne.isClarification || thisOne.isSelfCorrection)) return null;
   const finishedBefore = await attempt(() => deps.prisma.checkIn?.count?.({
     where: { id: { not: checkIn.id }, status: CheckInStatus.COMPLETED, isSetup: false, participant: { userId } },

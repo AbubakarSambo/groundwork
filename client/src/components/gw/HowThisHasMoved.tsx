@@ -69,7 +69,7 @@ export function HowThisHasMoved({ groundId, viewerRunsThisCheckIn }: { groundId:
             className="gwui-rule gwui-pt-11 gwui-pr-14 gwui-pb-11 gwui-pl-14"
             style={{ borderRadius: 10, background: 'white' }}
           >
-            <div className="gwui-fs-14 gwui-ink-navy gwui-mb-3" style={{ fontWeight: 700 }}>
+            <div className="gwui-fs-14 gwui-ink-navy gwui-mb-3" style={{ fontWeight: 600 }}>
               {sawDifferently}
             </div>
             {/*

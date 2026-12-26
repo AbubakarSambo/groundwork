@@ -101,12 +101,15 @@ export async function whatEachPersonSent(prisma: any, groundIds: readonly string
   return out;
 }
 
-/** Sessions read across these check-ins (each with its `participantId`), each marked from what its person sent. The one way sessions are read for "missed". */
-export async function withWhatEachPersonSent<T extends ASessionWithAWindow & { participantId?: string | null; groundId?: string | null }>(
-  prisma: any, groundIds: readonly string[], rows: readonly T[], now: Date = new Date(),
-): Promise<T[]> {
-  const sent = await whatEachPersonSent(prisma, groundIds).catch(() => new Map<string, Date[]>());
-  if (!sent.size) return [...rows];
+/**
+ * Sessions read across these check-ins (each with its `participantId`), each marked from what its person sent (`whatEachPersonSent`). The
+ * one way sessions are marked for "did they answer": the session's one count (grounds/this-sessions-count.ts) marks its rows here, and so
+ * does every reader of "missed" through `withWhatEachPersonSent`.
+ */
+export function markedWithWhatEachSent<T extends ASessionWithAWindow & { participantId?: string | null }>(
+  rows: readonly T[], sent: ReadonlyMap<string, readonly (Date | string)[]> | null | undefined, now: Date = new Date(),
+): T[] {
+  if (!sent?.size) return [...rows];
   /* A participant id belongs to one check-in, so one person's rows here are their sessions of one check-in. */
   const byPerson = new Map<string, T[]>();
   for (const r of rows) byPerson.set(String(r.participantId ?? ''), [...(byPerson.get(String(r.participantId ?? '')) ?? []), r]);
@@ -116,4 +119,11 @@ export async function withWhatEachPersonSent<T extends ASessionWithAWindow & { p
     theirs.forEach((r, i) => marked.set(r, out[i]));
   }
   return rows.map((r) => marked.get(r) ?? r);
+}
+
+/** The same, reading what each person sent from the database. */
+export async function withWhatEachPersonSent<T extends ASessionWithAWindow & { participantId?: string | null; groundId?: string | null }>(
+  prisma: any, groundIds: readonly string[], rows: readonly T[], now: Date = new Date(),
+): Promise<T[]> {
+  return markedWithWhatEachSent(rows, await whatEachPersonSent(prisma, groundIds).catch(() => new Map<string, Date[]>()), now);
 }

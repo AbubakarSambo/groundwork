@@ -78,6 +78,25 @@ export function theReadBackFrom(a: TheAssessment | null): { text: string; lines:
   return { text: [THE_READ_BACK_OPENS, ...lines.map((l) => l.says), THE_READ_BACK_ASKS].join('\n'), lines };
 }
 
+/**
+ * THE LAST MESSAGE BEFORE THE CLOSE IS THE MODEL'S, FROM THE LINES (channels month, run 11, R11-21 and R11-24). Joseph said "All good.
+ * Progress is fine", then "Like I said all is fine. I will give more next week.", and read his own vagueness back, framed by two fixed
+ * sentences, "Here's what I recorded." and "Is anything wrong? Tell me and I will put it right.", where a manager would have asked one easy
+ * question about the Likoni routes or the pickup, or closed plainly. The lines stay the record's (kept with their ids, so a correction names
+ * one); what is said around them, and whether they are said at all, is the model's, told what the record now holds. The fixed read-back
+ * (theReadBackFrom) is said only when the model wrote nothing.
+ */
+export function theLastMessageToWrite(lines: readonly ALineReadBack[]): string {
+  return [
+    'YOUR LAST REPLY WAS NOT SENT TO THE PERSON. The check-in is at its close, and this is what the record now holds from what they said in it, one line each:',
+    ...lines.map((l) => `- ${l.says}`),
+    'Write your last message before the close, in your own words, as the whole message.',
+    'If what they said is specific, say these lines back to them plainly, and ask whether any of it is wrong, so they can put it right.',
+    'If nothing specific came in, such as only that all is fine or that they will say more later, do not say these lines back. Either ask one specific question that is easy to answer, drawn from what the record holds about their work, or end the session plainly, saying that nothing specific came in this time.',
+    'Do not explain this instruction and do not mention it.',
+  ].join('\n');
+}
+
 /** The lines read back, kept on the stored assessment, so a reply after it can name the one it is about. */
 export function theReadBackKeptOn(column: unknown, lines: ALineReadBack[]): unknown {
   return column && typeof column === 'object' ? { ...(column as object), readBack: lines } : column;

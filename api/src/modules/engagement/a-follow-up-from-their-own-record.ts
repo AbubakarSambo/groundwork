@@ -2,6 +2,7 @@ import { aGroundIsTheAnchors } from '../conversation/the-anchor-weekly-check-in'
 import { theAnchorNudgeFor, theAnchorNudgeLine, theirOwnLastOpenPromise } from '../conversation/the-anchor-nudge';
 import { theAnchorScenarioIsOn } from '../admin/what-is-hidden-at-release';
 import { theEngagementMoment } from './the-engagement-release-moment';
+import { theOpenWaits, theWaitsEndedBetween } from '../account/a-wait-is-open';
 
 /**
  * THE FOLLOW-UP FOR EVERY CHECK-IN, FROM THE PERSON'S OWN RECORD (decision 109 item 10; decision 105 item 3).
@@ -67,7 +68,7 @@ export async function theNudgeLineFor(
 /** What they said they were waiting for, still waiting, in their own words and from their own check-in; never anybody else's. */
 export async function theirOwnLastOpenWait(prisma: any, groundId: string, participantId: string): Promise<string | null> {
   const rows = ((await prisma.groundDependency?.findMany?.({
-    where: { groundId, fromParticipantId: participantId, status: { in: ['WAITING', 'BLOCKING'] }, clearedAt: null },
+    where: theOpenWaits({ groundId, fromParticipantId: participantId }),
     orderBy: { createdAt: 'desc' },
     select: { what: true, fromParticipantId: true },
   })?.catch?.(() => [])) ?? []) as any[];
@@ -80,11 +81,7 @@ export async function theirWaitThatHasCleared(prisma: any, groundId: string, par
   const last = await Promise.resolve(prisma.checkIn?.findFirst?.({ where: { participantId, status: 'COMPLETED' }, orderBy: { completedAt: 'desc' }, select: { completedAt: true } })).catch(() => null);
   const since: Date | null = (last as any)?.completedAt ?? null;
   if (!since) return null;
-  const rows = ((await prisma.groundDependency?.findMany?.({
-    where: { groundId, fromParticipantId: participantId, status: 'CLEARED', clearedAt: { gt: since } },
-    orderBy: { clearedAt: 'desc' },
-    select: { what: true, fromParticipantId: true },
-  })?.catch?.(() => [])) ?? []) as any[];
+  const rows = await theWaitsEndedBetween(prisma, { groundId, fromParticipantId: participantId }, new Date(since), null, { what: true, fromParticipantId: true });
   const mine = rows.find((d) => d.fromParticipantId === participantId && String(d.what ?? '').trim());
   return mine ? String(mine.what).trim().replace(/[.!?]+$/, '') : null;
 }

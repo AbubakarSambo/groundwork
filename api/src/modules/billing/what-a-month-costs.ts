@@ -4,8 +4,9 @@ import { SubscriptionPlan } from '@prisma/client';
  * WHAT A MONTH COSTS (fix list item 6, Hafsah, 15 October 2026; the light prototype's s73).
  *
  *   A plan's price, for the seats it includes.
- *   + each seat past those, at the plan's extra-seat price ($5).
- *   + WhatsApp, for each person who used it that month, at the plan's price per person ($4), never more than the seats.
+ *   + each seat past those, at the plan's extra-seat price.
+ *
+ * WhatsApp is part of every plan (Hafsah, 10 December 2026), so it is in the plan's price and the extra seat's, never a line of its own.
  *
  * Every number comes from the plan's row in `pricing_plans`, so the back office changes it with no code. Nothing here
  * holds a price of its own. The same arithmetic decides what Stripe is told and what Plan and billing says.
@@ -16,7 +17,6 @@ export interface APlansPrices {
   amountCents: number | null;
   memberCap: number | null;
   extraSeatCents: number | null;
-  whatsappPersonCents: number | null;
 }
 
 /** The seats past what the plan includes. Zero for a plan with no limit. */
@@ -36,11 +36,6 @@ export function seatsCost(p: APlansPrices, people: number): number | null {
   return p.amountCents + extra * (p.extraSeatCents ?? 0);
 }
 
-/** The people WhatsApp is charged for: those who used it, never more than the seats. */
-export function whatsappPeopleCharged(usedIt: number, seats: number): number {
-  return Math.max(0, Math.min(usedIt, seats));
-}
-
 export interface AMonth {
   plan: SubscriptionPlan;
   planCents: number;
@@ -49,31 +44,14 @@ export interface AMonth {
   extraSeats: number;
   extraSeatCents: number;
   extraSeatsCents: number;
-  whatsappOn: boolean;
-  whatsappPeople: number;
-  whatsappPersonCents: number;
-  whatsappCents: number;
-  /** Set only for an organisation that keeps the old flat WhatsApp line: what that line costs. */
-  whatsappFlatCents: number | null;
   totalCents: number;
 }
 
-/**
- * THIS MONTH, LINE BY LINE. `whatsappFlatCents` is the old flat line, for the organisations that keep it; otherwise WhatsApp
- * is the people who used it times the price per person. `whatsappFree` is the free month: on, and nothing charged.
- */
-export function thisMonth(
-  p: APlansPrices,
-  people: number,
-  whatsapp: { on: boolean; usedIt: number; free?: boolean; flatCents?: number | null },
-): AMonth | null {
+/** THIS MONTH, LINE BY LINE: the plan, and the seats past it. */
+export function thisMonth(p: APlansPrices, people: number): AMonth | null {
   if (p.amountCents === null || p.amountCents === undefined) return null;
   const extraSeats = extraSeatsOn(p, people);
   const extraSeatCents = p.extraSeatCents ?? 0;
-  const whatsappPersonCents = p.whatsappPersonCents ?? 0;
-  const whatsappPeople = whatsapp.on ? whatsappPeopleCharged(whatsapp.usedIt, people) : 0;
-  const flat = whatsapp.on && whatsapp.flatCents != null ? whatsapp.flatCents : null;
-  const whatsappCents = !whatsapp.on || whatsapp.free ? 0 : flat !== null ? flat : whatsappPeople * whatsappPersonCents;
   const extraSeatsCents = extraSeats * extraSeatCents;
   return {
     plan: p.plan,
@@ -83,18 +61,13 @@ export function thisMonth(
     extraSeats,
     extraSeatCents,
     extraSeatsCents,
-    whatsappOn: whatsapp.on,
-    whatsappPeople,
-    whatsappPersonCents,
-    whatsappCents,
-    whatsappFlatCents: flat,
-    totalCents: p.amountCents + extraSeatsCents + whatsappCents,
+    totalCents: p.amountCents + extraSeatsCents,
   };
 }
 
 /**
  * THE CHEAPER PLAN, WHEN THERE IS ONE (s73: "Groundwork suggests a cheaper plan when there is one, a suggestion, never
- * automatic"). Compares the plan and its seats only, since WhatsApp costs the same on every plan. Null when the current
+ * automatic"). Compares the plan and its seats. Null when the current
  * plan is already the cheapest for this many people.
  */
 export function aCheaperPlan(plans: APlansPrices[], current: SubscriptionPlan, people: number): { plan: SubscriptionPlan; cents: number; extraSeats: number; insteadOf: number } | null {
@@ -143,8 +116,6 @@ export interface WhatAddingIsAsked {
   extraSeatCents: number | null;
   /** The person being added, by first name, when the screen knows it. */
   name?: string | null;
-  /** WhatsApp, where the person may check in on it: the price per person who used it this month, and whether they are already counted. */
-  whatsapp?: { personCents: number | null; alreadyCounted: boolean } | null;
 }
 
 /**
@@ -157,7 +128,7 @@ export interface WhatAddingIsAsked {
  * needed"). Everybody named on a check-in an admin approves takes a seat at that yes, so the approval says who, and what it adds
  * to the bill, from the same figures as the line beside an invitation. Null when nobody on it needs a new seat.
  */
-export function whatApprovingSays(a: Omit<WhatAddingIsAsked, 'name' | 'whatsapp'> & { names: string[] }): string | null {
+export function whatApprovingSays(a: Omit<WhatAddingIsAsked, 'name'> & { names: string[] }): string | null {
   const n = a.names.length;
   if (!n) return null;
   const who = n === 1 ? a.names[0] : `${a.names.slice(0, -1).join(', ')} and ${a.names[n - 1]}`;
@@ -172,16 +143,13 @@ export function whatApprovingSays(a: Omit<WhatAddingIsAsked, 'name' | 'whatsapp'
   return `${gives} ${fits} The other ${over === 1 ? 'person needs a new seat' : `${over} need new seats`}, which adds ${dollarsOf(a.extraSeatCents * over)} a month from today.`;
 }
 
-export function whatAddingSomebodySays(a: WhatAddingIsAsked): { line: string; needsAYes: boolean; whatsappLine: string | null } {
+export function whatAddingSomebodySays(a: WhatAddingIsAsked): { line: string; needsAYes: boolean } {
   if (!a.charged) {
-    return { line: a.whyFree === 'not paying' ? 'Nothing is charged, because your organisation is not on a paid plan.' : 'Nothing is charged during your free trial.', needsAYes: false, whatsappLine: null };
+    return { line: a.whyFree === 'not paying' ? 'Nothing is charged, because your organisation is not on a paid plan.' : 'Nothing is charged during your free trial.', needsAYes: false };
   }
   const who = a.name?.trim() || null;
-  const whatsappLine = a.whatsapp?.personCents && !a.whatsapp.alreadyCounted
-    ? `If ${who ?? 'they'} ${who ? 'checks' : 'check'} in on WhatsApp this month, it adds ${dollarsOf(a.whatsapp.personCents)} to this month’s bill.`
-    : null;
-  if (a.included === null) return { line: 'This does not change your bill.', needsAYes: false, whatsappLine };
-  if (a.taken < a.included) return { line: `This is your ${anOrdinal(a.taken + 1)} of ${a.included} seats, so your bill doesn’t change.`, needsAYes: false, whatsappLine };
-  if (a.extraSeatCents === null) return { line: 'Your plan has no room for anyone else.', needsAYes: false, whatsappLine: null };
-  return { line: `This needs a new seat. It adds ${dollarsOf(a.extraSeatCents)} a month from today.${who ? ` Add ${who}?` : ''}`, needsAYes: true, whatsappLine };
+  if (a.included === null) return { line: 'This does not change your bill.', needsAYes: false };
+  if (a.taken < a.included) return { line: `This is your ${anOrdinal(a.taken + 1)} of ${a.included} seats, so your bill doesn’t change.`, needsAYes: false };
+  if (a.extraSeatCents === null) return { line: 'Your plan has no room for anyone else.', needsAYes: false };
+  return { line: `This needs a new seat. It adds ${dollarsOf(a.extraSeatCents)} a month from today.${who ? ` Add ${who}?` : ''}`, needsAYes: true };
 }

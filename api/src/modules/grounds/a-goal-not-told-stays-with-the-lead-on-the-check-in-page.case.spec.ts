@@ -1,3 +1,4 @@
+import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { GroundsService } from './grounds.service';
 import { PartyType } from '@prisma/client';
 
@@ -43,6 +44,8 @@ function pageFor(userId: string, role: string, goals: any[] = GOALS) {
     personObjective: { findMany: jest.fn(async () => JSON.parse(JSON.stringify(goals))) },
     wordedLine: { findUnique: async () => ({ text: 'the renewals' }), findFirst: async () => ({ text: 'the renewals' }) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
+    /* The targets are read from where each thing stands, beside the check-in (R3). */
+    groundObjective: { findMany: async () => ground.objectives ?? [] },
     user: { findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })) },
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
@@ -86,6 +89,8 @@ describe('a goal not told stays with the lead, on the check-in page', () => {
 import { ReportsService } from '../reports/reports.service';
 import { YourBoardService } from './your-board.service';
 import { sinceLastFrom } from '../reports/what-today-reads-from-the-record';
+/* Today reads each target through where-each-thing-stands-now.ts once, in its loader (one-source audit R3, 20 December), so the record
+   handed to it carries its targets as `theTargets`. */
 import { AssistantService } from '../assistant/assistant.service';
 
 const SAID_IN_THE_REPORT = `${UNTOLD} Both have answered.`;
@@ -142,7 +147,7 @@ describe('Today, "Since the last round"', () => {
   const checkIns = [{ id: 'c1', participantId: 'p-tobi', sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2026-09-10'), isSetup: false }, { id: 'c2', participantId: 'p-tobi', sessionNumber: 2, status: 'COMPLETED', completedAt: new Date('2026-09-17'), isSetup: false }];
   const readAs = async (userId: string, isAdmin: boolean) => {
     const g = ground();
-    return JSON.stringify(await sinceLastFrom(prisma, 'g1', { ground: g, participants: g.participants, checkIns, nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Amina') } as any, { userId, isAdmin }));
+    return JSON.stringify(await sinceLastFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((g as any).dependencies ?? []), ground: g, theTargets: g.objectives ?? [], participants: g.participants, checkIns, nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Amina') } as any, { userId, isAdmin }));
   };
 
   it('Amina and an admin of the organisation read the count that moved on it; Tobi does not', async () => {

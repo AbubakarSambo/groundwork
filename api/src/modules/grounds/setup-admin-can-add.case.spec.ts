@@ -44,17 +44,23 @@ describe('who may add a participant', () => {
   it('also admits the admin recorded as createdByUserId', () => {
     // The regression this file exists for.
     expect(GUARD).toMatch(/const isSetupAdmin = !!ground\.createdByUserId && ground\.createdByUserId === initiatorId;/);
-    expect(GUARD).toMatch(/if \(!isInitiator && !isSetupAdmin\)/);
+    /* Changed with the the 19 December demo run, issue 5: an admin of the organisation may add people too (an exception to decision 63 approved for
+       the batch on 19 December: adding people, and the day and time, and nothing else), so the guard reads three ways in. */
+    expect(GUARD).toMatch(/if \(!isInitiator && !isSetupAdmin && !anAdminHere\)/);
+  });
+
+  it('admits an admin of the organisation, read from where they stand in it', () => {
+    expect(GUARD).toMatch(/const anAdminHere = !isInitiator && !isSetupAdmin && isAnAdminOf\(organizationId, await howTheyStandIn\(this\.prisma, initiatorId, organizationId\)\);/);
   });
 
   it('refuses everyone else', () => {
     expect(GUARD).toMatch(/throw new ForbiddenException/);
   });
 
-  it('names both permitted roles in the error, so a refusal is diagnosable', () => {
+  it('names every permitted role in the error, so a refusal is diagnosable', () => {
     // "Only the initiator can add a participant" told an admin nothing about why
     // she, the creator, was being refused.
-    expect(GUARD).toMatch(/Only the person who runs this check-in, or the admin who set it up/);
+    expect(GUARD).toMatch(/Only the person who runs this check-in, the admin who set it up, or an admin of the organisation can add someone/);
   });
 
   it('keeps the organisation scope that does the real security work', () => {

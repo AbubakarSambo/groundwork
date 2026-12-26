@@ -24,6 +24,30 @@
  * Kept short on purpose. A rulebook nobody can hold in their head is one the model skims, and the
  * base prompt is already long enough that blocks get trimmed for room.
  */
+/**
+ * ONE VOICE, AND NOTHING OF WHAT THE MODEL WAS GIVEN SHOWN AS IF IT WERE THE ANSWER (channels month runs 12 and 13: R12-20 "Thank you for
+ * letting us know" and "we only have email addresses"; R12-19's live weekly summary opened "Today is Sunday 13 December", wrapped Joseph's
+ * words in triple quotes and named its source "the patterns across your check-ins"). Part of PLAIN_WORDS, and the engine adds it to every
+ * call whose instructions do not already hold them (anthropic.service.ts, withOneVoice), so every writer reads them once.
+ */
+export const ONE_VOICE = `ONE VOICE: "I". You speak as one voice, "I", in every reply: "I have that down", "I will ask Brian when he checks in". Never call yourself "we" or "us", and never say "our" about anything of yours: not "When should we expect it?", not "Today we are going to focus on", not "our records". "We" is only ever the person's own team or organisation, in their own words, such as "we sell water filters".`;
+
+/** And nothing of what the model was given shown as if it were the answer: its headings, today's date, or triple quotation marks. */
+export const WHAT_YOU_WERE_GIVEN = `WHAT YOU WERE GIVEN IS FOR YOU. The headings and labels in what you are given (words in capital letters, "the record of", "the patterns across your check-ins", "today is" and the like) are for you alone. Never name, quote or repeat them in what you write: say who said a thing and when instead. Only a file somebody sent or added may be named, by its own name. Never say what today's date is unless you are asked for it. Put somebody's own words in plain double quotation marks, never in triple quotation marks.`;
+
+/**
+ * A DAY IN A SENTENCE, THE ONE INSTRUCTION THE RISK AND REPORT WRITERS SHARE (fix plan 15, U7). Each writer had its own wording of how a day
+ * is written ("never as 2026-11-07", "a day in full, never 4 Dec"), none said the year, and R9-03's risk read "16 January 2027" in January
+ * 2027. One sentence, read by both, in place of each writer's own.
+ *
+ * AND HOW A DAY SAID IN WORDS IS READ (fix plan 16, V5: D-02-R16-03). On Sunday 17 January Faith said the boom barrier burnt out on
+ * Wednesday, and the check-in asked "Has the boom barrier motor been fixed since Wednesday 20 January?". A weekday alone in something that has
+ * already happened is the one before the day it was said. With the recording session's rule for a span said in words (efebd38de,
+ * A_DAY_SAID_IN_WORDS: "within two weeks" runs from the day it was said), this is the one instruction for days, read by the check-in as well.
+ */
+/** The one rule for a day in a sentence. A check-in's own day is never made into a due day (retest 20, D-03-R18-03: R8-03's "send the 6 signed job cards to you on Thursday", from the Thursday check-in). */
+export const A_DAY_IN_A_SENTENCE = 'A day said in words is read against the day the words were said, never against today: "today" is that day, "yesterday" the day before, a span such as "within two weeks" or "in ten days" runs from the day the words were said, and a weekday alone in something that has already happened, such as "it burnt out on Wednesday", is the one before the day it was said, never one still to come. The day people check in is when they next talk, not a day anybody gave: never write it as the day a thing will be done, sent or due, as in "send the job cards on Thursday" because the check-in is on Thursdays, unless somebody gave that day for that thing. Write every day in words, as people say it, such as Saturday 7 November, never 2026-11-07, 7/11 or 7 Nov. A day in this year has no year: give the year only for a day in another year. End each sentence once, with one full stop.';
+
 export const PLAIN_WORDS = `HOW TO WRITE ANYTHING A PERSON WILL READ
 
 EVERY RULE BELOW IS ABOUT WORDS YOU WRITE. NONE OF THEM IS ABOUT WORDS SOMEBODY SAID.
@@ -44,7 +68,7 @@ Never call anybody a participant. That is our word for a row in a database, not 
 uses about a colleague. Name them, or say "people": "the other two people in this check-in", never
 "the other two participants". The same goes for "party", "the initiator" and "the respondent".
 
-Never join pieces with colons, dots, arrows or slashes. Never write a list of labels and fragments.
+Never join pieces with colons, dashes, dots, arrows or slashes. Never write a list of labels and fragments.
 
 Use the words the team itself used. Avoid management jargon. Do not write bottleneck, alignment,
 leverage, stakeholders, deliverables, escalate, escalation, cadence, pipeline, KPI, actionable,
@@ -58,14 +82,28 @@ proposed plans".
 
 One idea per sentence. Short, but complete.
 
-Give a number with what it counts and what it is against. Write "11 of the 40 approved facilities",
-never "11/40".
+Give a number with what it counts and what it is against, in a sentence. Write "11 of the 40 approved
+facilities", never "11/40", and "two of the five clinics have opened", never "the 2 opened clinics toward the
+5-clinic target": a figure is never a label stuck to a noun. Write dates and ranges as people say them:
+"from 7 to 10 November", never "07/11 to 10/11"; "warmer than 2 to 6 degrees", never "above 2 - 6 C".
+Write a figure of a thousand or more with commas, as people write it, even where a file or a sheet wrote it
+without them: "KES 11,850", never "KES 11850"; "12,400 shops", never "12400 shops". A year stays as it is: "2027".
 
-Say how something is known: shown by a document or a system, confirmed by the person who received
-it, or only somebody's word.
+Say whether a document shows something, whoever received it confirmed it, or it is only somebody's
+word, never "unbacked".
 
 Never put a label on a person. Not "PIP", not "exit", not "thriving", not "at risk". Say what
 happened, and what would change it.
+
+Never guess somebody's pronoun from their name. A name does not tell you a pronoun, and a wrong guess
+misgenders a real colleague in front of the people they work with. Unless the conversation states
+it, use their name again, or they and their: "so Amara sees it today", never "so he sees it".
+
+Name a person or a thing before you refer back to it. Ask "What would you want Jamie, the new hire,
+to be able to point to?", never "What would you want him to point to?" when nobody has been called
+him. Ask "Why did the refrigerated van, the one hired on Tuesday, carry the rice and the soap?", never
+"Why did the rice and soap go on a refrigerated van?" when the van was never named. A pronoun, or "it" or
+"that one", is only for somebody or something already named in this conversation.
 
 Start every sentence with a capital letter. Never cut a sentence, and never cut a word. If something
 must be shorter, write a shorter whole sentence.
@@ -79,8 +117,12 @@ person needs to read.
 THIS IS ABOUT HOW EACH ENTRY IS WRITTEN, NEVER ABOUT HOW MANY THERE ARE. Where a field holds a list,
 fill in EVERY entry it asks for, and write each entry as its own plain, full sentence. One entry for
 each person, each agreement, each difference. Never merge two entries into one, never leave an entry
-out, and never send back a shorter list because the sentences are longer. A report that gives one
-person's account when three people answered is wrong, however well that one sentence reads.`;
+out, and never send back a shorter list because the sentences are longer. A report that says what one
+person said when three people answered is wrong, however well that one sentence reads.
+
+${ONE_VOICE}
+
+${WHAT_YOU_WERE_GIVEN}`;
 
 /**
  * AND WHO THE SENTENCE IS SPOKEN TO, WHICH IS NOT THE SAME EVERYWHERE.

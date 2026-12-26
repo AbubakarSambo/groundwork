@@ -37,8 +37,11 @@ describe('what yesterday\'s morning said', () => {
   });
 
   it('says how many from yesterday are still open, in one plain sentence', () => {
-    expect(stillOpenFromYesterday(0, aNumberInWords)).toBeNull();
-    expect(stillOpenFromYesterday(1, aNumberInWords)).toBe('One thing from yesterday is still open, and your board has it.');
-    expect(stillOpenFromYesterday(3, aNumberInWords)).toBe('Three things from yesterday are still open, and your board has them all.');
+    /* Changed 22 December (the 21 December demo run, F4.E4): the count alone did not say which thing; each is named in its short form. */
+    expect(stillOpenFromYesterday([], aNumberInWords)).toBeNull();
+    expect(stillOpenFromYesterday([{ text: 'The memo on the sugar bill is due on Friday 8 January. Nothing shows it was sent.', short: 'The sugar bill memo is due on Friday 8 January' }], aNumberInWords))
+      .toBe('One thing from yesterday is still open, and your board has it. The sugar bill memo is due on Friday 8 January.');
+    expect(stillOpenFromYesterday([{ text: 'Tunde owes the boiler letter. He said so on Monday.' }, { text: 'Ngozi has not checked in.' }, { text: 'The demurrage starts on Friday.' }], aNumberInWords))
+      .toBe('Three things from yesterday are still open, and your board has them all. Tunde owes the boiler letter. Ngozi has not checked in. The demurrage starts on Friday.');
   });
 });

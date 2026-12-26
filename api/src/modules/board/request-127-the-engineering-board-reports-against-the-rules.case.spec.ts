@@ -11,7 +11,7 @@ describe('the engineering board, stage by stage', () => {
       '2 tasks were reported at Merged, and none of them has a document behind it.',
       '1 task was reported at Deployed, and it has a document behind it.',
     ]);
-    expect(r.why).toBe('Nothing on record says what each piece of work must show at each stage. The board counts what people reported, and how much of it has a document behind it. It cannot count how many meet the rules.');
+    expect(r.why).toBe('Nobody has said what each piece of work must show at each stage. The board counts what people reported, and how much of it has a document behind it. It cannot count how many meet the rules.');
   });
   it('says so once when nothing is at any stage', () => {
     const r: any = reportedAgainstTheRules('engineering release', [{ section: 'Deal grid', holds: 'x', state: 'filled', stages: ['Merged'], rows: [{ ...row('a', 'task', 'x'), stage: null }] }] as any);

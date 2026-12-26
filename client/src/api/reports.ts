@@ -1,6 +1,32 @@
 import { apiClient } from './client'
 import type { Report } from '@/types'
 
+/** How sharing one check-in's report is going. The server owns it and its sentence (api/src/modules/reports/a-share-is-a-job.ts). */
+export type HowTheShareIsGoing = {
+  sessionNumber: number
+  state: 'NOT_SHARED' | 'SHARING' | 'SHARED' | 'FAILED'
+  says: string
+  sent: number
+  failed: number
+  alreadyTold: number
+  notAsked: number
+  sharedAs: 'NAMED' | 'ANONYMOUS'
+}
+
+/**
+ * The server shares the report whether or not this page stays open. While it is open, the press waits here until the server says the report
+ * is shared, so no page says "Shared" before it is, and a share that failed is an error with the server's own sentence.
+ */
+async function untilItIsShared(groundId: string, asked: HowTheShareIsGoing): Promise<HowTheShareIsGoing> {
+  let now = asked
+  while (now.state === 'SHARING') {
+    await new Promise((r) => setTimeout(r, 2000))
+    now = await reportsApi.share(groundId, now.sessionNumber).catch(() => now)
+  }
+  if (now.state === 'FAILED') throw Object.assign(new Error(now.says), { response: { data: { message: now.says } } })
+  return now
+}
+
 export const reportsApi = {
   get: (groundId: string) =>
     /* The 404 now carries the reason there is no report yet, and the page renders it. A toast
@@ -60,16 +86,22 @@ export const reportsApi = {
 
   /** When today's team report is shared, as this reader is told it: the lead's words, or a team member's. */
   sharing: (groundId: string) =>
-    apiClient.get<{ sessionNumber: number; shared: boolean; held: boolean; at: string | null; says: string }>(`/grounds/${groundId}/report/sharing`, { skipNotFoundToast: true } as any).then(r => r.data),
+    apiClient.get<{ sessionNumber: number; shared: boolean; held: boolean; at: string | null; says: string; ready?: boolean }>(`/grounds/${groundId}/report/sharing`, { skipNotFoundToast: true } as any).then(r => r.data),
 
+  /** "Share now": the newest check-in's report. Finishes when the server has shared it (untilItIsShared). */
   release: (groundId: string) =>
-    apiClient.post<{ groundId: string; releasedAt: string }>(`/grounds/${groundId}/report/release`).then(r => r.data),
+    apiClient.post<HowTheShareIsGoing>(`/grounds/${groundId}/report/release`).then(r => untilItIsShared(groundId, r.data)),
+
+  /** Whether a check-in's report is being shared, is shared, or could not be, with a sentence that says so. For whoever may share it. */
+  share: (groundId: string, sessionNumber: number) =>
+    apiClient.get<HowTheShareIsGoing>(`/grounds/${groundId}/report/share`, { params: { session: sessionNumber }, skipNotFoundToast: true } as any).then(r => r.data),
 
   /** The lead's button: this round's report to everyone who answered and asked for it, once each. */
   /* `as` is the organiser's choice of what the respondents receive, made at the moment of sending.
      See what-the-respondents-get.ts on the API for what anonymised does and does not remove. */
-  sendToEveryone: (groundId: string, as: 'NAMED' | 'ANONYMOUS' = 'NAMED') =>
-    apiClient.post<{ sessionNumber: number; sent: number; failed: number; alreadyTold: number; notAsked: number; sharedAs: 'NAMED' | 'ANONYMOUS' }>(`/grounds/${groundId}/report/send-to-everyone`, { as }).then(r => r.data),
+  /* `sessionNumber` is the check-in whose report the lead is reading: that one is shared. Left out, the newest one is. */
+  sendToEveryone: (groundId: string, as: 'NAMED' | 'ANONYMOUS' = 'NAMED', sessionNumber?: number) =>
+    apiClient.post<HowTheShareIsGoing>(`/grounds/${groundId}/report/send-to-everyone`, { as, sessionNumber }).then(r => untilItIsShared(groundId, r.data)),
 
   /* `activate` is gone with the reveal it belonged to. Nothing withholds a released report from
      the person it is for any more, so there is nothing to activate - see there-is-no-reveal.spec.

@@ -19,3 +19,7 @@ export function whenTheConversationCannotBeReached(reader: { isTheLead: boolean;
   const lead = (reader.leadFirstName ?? '').trim();
   return `${start} Please try again shortly, and if it keeps happening tell ${lead || 'the person who set this check-in up'}, because it is a problem on my side and not anything you did.`;
 }
+
+/** Said when the first question is still being written after the open's wait (D-359W, D-12-08). The open keeps working; "Try again" picks it up. */
+export const THE_OPENER_IS_SLOW =
+  'Your first question is taking longer than usual to write. Press Try again in a minute and it will be here. Nothing is lost.';

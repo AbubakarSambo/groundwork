@@ -122,7 +122,7 @@ export function SessionSummary({ checkInId, groundId, sessionNumber }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <button
           onClick={() => setOpen(o => !o)}
-          style={{ fontSize: 12, color: 'var(--gw-navy)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontWeight: 700 }}
+          style={{ fontSize: 12, color: 'var(--gw-navy)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontWeight: 600 }}
         >
           {open ? 'Hide what you told me' : 'What you told me'}
         </button>
@@ -141,7 +141,7 @@ export function SessionSummary({ checkInId, groundId, sessionNumber }: {
             <>
               <div style={{ fontSize: 12, color: 'var(--gw-text)', lineHeight: '19px' }}>{data.artifact.summary}</div>
               {data.artifact.whatToCarry && (
-                <div style={{ fontSize: 12, color: 'var(--gw-navy)', fontWeight: 700, borderTop: '1px solid var(--gw-border)', paddingTop: 8, marginTop: 8 }}>
+                <div style={{ fontSize: 12, color: 'var(--gw-navy)', fontWeight: 600, borderTop: '1px solid var(--gw-border)', paddingTop: 8, marginTop: 8 }}>
                   <div>Carry forward</div>
                   <div style={{ fontWeight: 400 }}>{data.artifact.whatToCarry}</div>
                 </div>

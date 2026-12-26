@@ -41,10 +41,12 @@ describe('the role an invitation gives', () => {
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   it('reaches the account an invitation makes, and the membership of somebody who has one elsewhere', () => {
     const auth = strip(readFileSync(join(__dirname, '..', 'auth', 'auth.service.ts'), 'utf8'));
-    expect(auth).toMatch(/data: \{ organizationId, email: lower, firstName, lastName, role: inviterOrganizationId \? role : 'MEMBER', isEmailVerified: false \}/);
-    expect(auth).toMatch(/data: \{ userId: user\.id, organizationId: inviterOrganizationId, role \},/);
+    /* Updated 15 December 2026 (group C third review): both are placed by the one owner of a place, which is handed the role. */
+    expect(auth).toMatch(/theirPlaceHereOnceAdded\(tx as any, organizationId, lower, \{[^}]*seatsIncluded, role \}\)/);
+    expect(auth).toMatch(/theirPlaceHereOnceAdded\(tx as any, inviterOrganizationId, lower, \{[^}]*seatsIncluded, role \}\)/);
     const users = strip(readFileSync(join(__dirname, 'users.service.ts'), 'utf8'));
-    expect(users).toMatch(/this\.auth\.teamInvite\(orgName, row\.email, organizationId, \{ role, name: names\.get\(row\.email\) \?\? null \}\)/);
+    /* Changed 19 December 2026 (the 19 December demo run, F1.6): it also carries who is inviting, and whether a check-in's invitation welcomes them. */
+    expect(users).toMatch(/this\.auth\.teamInvite\(orgName, row\.email, organizationId, \{ role, name: names\.get\(row\.email\) \?\? null, by: /);
   });
 });
 

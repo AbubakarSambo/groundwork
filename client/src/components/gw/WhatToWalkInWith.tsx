@@ -47,7 +47,7 @@ export function WhatToWalkInWith({ guide }: { guide: { openingLine?: string; que
       <Section heading="Before you talk to them" />
       {rows.map((r, i) => (
         <div key={i} className={i === rows.length - 1 ? 'gwui-mb-0' : 'gwui-mb-11'}>
-          <div className="gwui-fs-13 gwui-ink-text gwui-mb-3" style={{ fontWeight: 700 }}>{r.h}</div>
+          <div className="gwui-fs-13 gwui-ink-text gwui-mb-3" style={{ fontWeight: 600 }}>{r.h}</div>
           <div className="gwui-fs-13-5 gwui-ink-text" style={{ lineHeight: '23px' }}>{r.text}</div>
         </div>
       ))}

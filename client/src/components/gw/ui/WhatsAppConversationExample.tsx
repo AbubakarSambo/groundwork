@@ -25,7 +25,7 @@ export function WhatsAppConversationExample() {
         <span className="gwui-wa-avatar" aria-hidden>B</span>
         <span>
           <p className="gwui-wa-org">Baridi Appliances</p>
-          <p className="gwui-wa-sub">Business account</p>
+          <p className="gwui-wa-sub">Business</p>
         </span>
       </div>
       <div className="gwui-wa-body">

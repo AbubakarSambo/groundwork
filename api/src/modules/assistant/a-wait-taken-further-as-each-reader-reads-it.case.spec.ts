@@ -1,3 +1,4 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { AssistantService } from './assistant.service';
 import { WhatIsTrueService } from './what-is-true.service';
 import { BoardService } from '../board/board.service';
@@ -48,6 +49,7 @@ const PEOPLE: Record<string, any> = {
   miriam: { id: 'pe-miriam', externalId: 'x-miriam', email: 'miriam@baridi.test', linkedUserId: 'u-miriam', role: 'MEMBER' },
   tom: { id: 'pe-tom', externalId: 'x-tom', email: 'tom@baridi.test', linkedUserId: 'u-tom', role: 'MEMBER' },
   grace: { id: 'pe-grace', externalId: 'x-grace', email: 'grace@baridi.test', linkedUserId: 'u-grace', role: 'ADMIN' },
+  george: { id: 'pe-george', externalId: 'x-george', email: 'george@baridi.test', linkedUserId: 'u-george', role: 'MEMBER' },
   juma: { id: 'pe-juma', externalId: 'x-juma', email: 'juma@baridi.test', displayName: 'Juma Otieno', linkedUserId: null, role: null },
 };
 
@@ -71,6 +73,13 @@ const GROUNDS: Record<string, any> = {
       row('gp-wairimu', 'wairimu@baridi.test', 'INITIATOR', '01', { userId: 'u-wairimu' }),
       row('gp-tom', 'tom@baridi.test', 'PARTICIPANT', '02', { userId: 'u-tom' }),
       row('gp-miriam', 'miriam@baridi.test', 'PARTICIPANT', '04', { userId: 'u-miriam' }),
+    ],
+  },
+  /* George's only check-in, run by somebody else, with nothing waiting in it (retest 24, D-12-R24-02). */
+  'g-pump': {
+    id: 'g-pump', organizationId: ORG, label: 'Mto Mawe pump', overWhatsApp: null, scenario: null, initiatorId: 'u-lilian', peersVisibleToEachOther: true,
+    participants: [
+      row('gq-george', 'george@baridi.test', 'PARTICIPANT', '02', { userId: 'u-george' }),
     ],
   },
   'g-kept': {
@@ -157,7 +166,7 @@ function aBaridi() {
   const given: string[] = [];
   const engine: any = {
     extract: jest.fn(async (system: string, messages: any[], tool: any) => {
-      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
+      if (isTheCheck(tool)) return NOTHING_FOUND;
       prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`);
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'which_to_open') return { open: [] };
@@ -293,7 +302,9 @@ describe('Tom, the person a performance plan is about', () => {
       ].join('\n'));
       expect(week).toContain(HEADING_FOR_OTHERS);
       expect(week).toContain(`- Somebody in ${SALES} says they cannot go on without the signed delivery schedule for Westgate, and has been waiting for it since 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`);
-      expect(week).toContain(`- Somebody in ${SALES} has been waiting on the finance office for the approved budget for the Karen shop since 12 September. They have said they took it higher.`);
+      /* CHANGED 23 December 2026 (D-12-R24-02): this pinned Juma's wait, which only Juma says he took higher, as read by Tom, who is not in
+         the sales check-in. Decision 93, row 2, opened what Groundwork raised; a wait only the person raised stays with its check-in. */
+      expect(all).not.toMatch(/Karen shop|finance office/);
       expect(said).toContain(`Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`);
       /* Nobody's name, anywhere he reads or the model is given. */
       expect(all).not.toMatch(/Miriam|Njeri|Femi|Juma/);
@@ -306,8 +317,8 @@ describe('Femi, whose own waits were taken further', () => {
     for (const door of DOORS) {
       const { week, said } = await theWeek(door, 'femi');
       expect(week).toBe([HEADING_FOR_OTHERS, JUMA_RAISED].join('\n'));
-      /* The lead of an answer is one sentence; the stand-in's lead is the block's first line. */
-      expect(said).toBe(`Juma Otieno has been waiting on the finance office for the approved budget for the Karen shop since 12 September, in the check-in ${SALES}.`);
+      /* The stand-in's lead is the block's first line, kept whole, every sentence of it (D-047: the lead was cut to its first sentence). */
+      expect(said).toBe(`Juma Otieno has been waiting on the finance office for the approved budget for the Karen shop since 12 September, in the check-in ${SALES}. They have said they took it higher.`);
       expect(week).not.toMatch(/Westgate margin|signed delivery|Gigiri/);
     }
   });
@@ -319,9 +330,24 @@ describe('Grace, an admin who runs none of these check-ins', () => {
       const { week, all } = await theWeek(door, 'grace');
       expect(week).toContain(HEADING_FOR_OTHERS);
       expect(week).toContain(FEMI_RAISED);
-      expect(week).toContain(JUMA_RAISED);
+      /* CHANGED 23 December 2026 (D-12-R24-02): this pinned JUMA_RAISED here. Grace is in none of these check-ins, and only Juma says he took
+         his wait higher; Groundwork did not raise it. */
+      expect(all).not.toMatch(/Karen shop|finance office/);
       expect(all).not.toMatch(/Gigiri|Tom Mwangi/);
       expect(all.includes('Westgate margin')).toBe(door === 'app');
+    }
+  });
+});
+
+describe('George, a member who is only in another check-in (retest 24, D-12-R24-02)', () => {
+  it('is never told a wait somebody says they took higher in a check-in he is not in, nor whom it is on, and reads what Groundwork raised without a name', async () => {
+    for (const door of DOORS) {
+      const { week, all } = await theWeek(door, 'george');
+      /* Juma's wait on the finance office: said in the sales check-in, raised only by Juma's own words. */
+      expect(all).not.toMatch(/Karen shop|finance office|Juma/);
+      /* What Groundwork raised reaches everybody who asks (decision 93, row 2), with nobody in it named to him. */
+      expect(week).toContain(`- Somebody in ${SALES} says they cannot go on without the signed delivery schedule for Westgate, and has been waiting for it since 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`);
+      expect(all).not.toMatch(/Femi|Miriam|Njeri|Gigiri/);
     }
   });
 });

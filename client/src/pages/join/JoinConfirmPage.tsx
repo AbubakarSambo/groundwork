@@ -6,6 +6,7 @@ import { LinkProblem } from '@/components/gw/LinkProblem'
 import { Page, Mark } from '@/components/gw/ui'
 import { useAuthStore } from '@/stores/auth'
 import { GETTING_YOUR_FIRST_QUESTION_READY } from '@/lib/opening-is-slow'
+import { toast } from 'sonner'
 
 /**
  * THE ADDRESS ANSWERED.
@@ -64,6 +65,8 @@ export function JoinConfirmPage() {
            message about something else, is the failure the register calls P4-B03. They are told here. */
         /* "Almost in" (U.3), a page of its own that can be opened again. */
         if (res.queuedForApproval) { navigate('/join/waiting', { replace: true }); return }
+        /* Waiting for an admin to let them into the organisation: they check in meanwhile, and are told what opens once they do. */
+        if (res.saying) toast.info(res.saying)
         navigate(`/checkin/${res.checkInId}`, {
           state: { groundId: res.groundId, sessionNumber: 1 },
           replace: true,

@@ -52,6 +52,8 @@ export interface AdminTrialGrace {
   fromHour: number
   words: Record<string, string>
   onSince?: string
+  /** Every free month runs to at least this day (YYYY-MM-DD), one that already ended included. */
+  everyoneFreeUntil?: string | null
 }
 
 export interface AdminFreeTrial {
@@ -88,9 +90,10 @@ export interface PricingPlanRow {
   /** Null means unlimited. Editable here, because a cap only reachable by SQL is a cap that drifts. */
   memberCap: number | null
   hasStripePrice: boolean
-  /** Fix list item 6: an extra seat a month, and WhatsApp a month for each person who used it. Null where not sold by itself. */
+  /** An extra seat a month. Null where not sold by itself. WhatsApp is part of the plan's price (10 December 2026). */
   extraSeatCents?: number | null
-  whatsappPersonCents?: number | null
+  /** The WhatsApp messages the organisation may send in a month on this plan, the cost ceiling. Null means no limit. */
+  whatsappMonthlyLimit?: number | null
   updatedAt: string
 }
 
@@ -208,6 +211,14 @@ export const adminApi = {
   setFreeTrial: (on: boolean) =>
     apiClient.patch<AdminFreeTrial>('/admin/pricing/free-trial', { on }).then(r => r.data),
 
+  /** The suites a new organisation can start with (the back office's form, the 19 December demo run, issue 13). */
+  theSuitesOffered: () =>
+    apiClient.get<{ key: string; name: string; line: string; asks: { id: string; kind: 'number' | 'lines'; ask: string; min?: number; max?: number }[] }[]>('/admin/organisations/suites').then(r => r.data),
+
+  /** A new organisation with its name, how many people it holds and its suites; the caller is its first admin and is moved into it. */
+  makeAnOrganisation: (what: { name: string; seats?: number; suites: string[]; answers: Record<string, Record<string, unknown>> }) =>
+    apiClient.post<{ accessToken: string; user: any; organization: { id: string; name: string; slug: string }; seats: number | null; suitesOn: string[]; waitForAnswers: string[] }>('/admin/organisations', what).then(r => r.data),
+
   /** Every switch of one organisation (Groundwork staff only; the server refuses anyone else). */
   theSwitchesOf: (organizationId: string) =>
     apiClient.get<{ id: string; name: string; switches: { key: string; name: string; on: boolean }[] }>(`/admin/organisations/${organizationId}/switches`).then(r => r.data),
@@ -229,7 +240,7 @@ export const adminApi = {
     apiClient.patch<AdminAnchorTrial>('/admin/pricing/anchor-trial', { on }).then(r => r.data),
 
   /** Either field alone, or both. `memberCap: null` means unlimited, which is a value not an absence. */
-  setPlanLimits: (plan: SubscriptionPlan, body: { amountCents?: number; memberCap?: number | null; extraSeatCents?: number | null; whatsappPersonCents?: number | null }) =>
+  setPlanLimits: (plan: SubscriptionPlan, body: { amountCents?: number; memberCap?: number | null; extraSeatCents?: number | null; whatsappMonthlyLimit?: number | null }) =>
     apiClient.patch<PricingPlanRow[]>(`/admin/pricing/${plan}`, body).then(r => (Array.isArray(r.data) ? r.data : [])),
 
   /**

@@ -1,3 +1,4 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { AssistantService } from './assistant.service';
 import { WhatIsTrueService } from './what-is-true.service';
 import { BoardService } from '../board/board.service';
@@ -108,7 +109,7 @@ function aBaridi() {
   const blockOf = (content: string, name: string) => (content.split(`DOCUMENT "${name}"`)[1] ?? '').split('DOCUMENT "')[0];
   const engine: any = {
     extract: jest.fn(async (system: string, messages: any[], tool: any) => {
-      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
+      if (isTheCheck(tool)) return NOTHING_FOUND;
       prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`);
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'which_to_open') return { open: [] };

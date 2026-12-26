@@ -1,4 +1,6 @@
 import { AuthService } from './auth.service';
+import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
+
 import { theMembershipFollowsTheUser } from '../prisma/prisma.service';
 
 /**
@@ -54,11 +56,11 @@ function aDatabaseWithTheHook(opts: { pending: any; linkOrg?: boolean; domainOrg
     },
     organizationMembership: { count: jest.fn(async () => 0) },
     emailVerificationToken: { create: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})) },
-    $transaction: jest.fn(async (fn: any) => fn(tx)),
+    $transaction: jest.fn(async (fn: any) => fn(whatTheOwnerOfAPlaceNeeds(tx))),
   };
   const svc = new AuthService(
     prisma, { sign: () => 'a-session' } as any, { get: () => undefined } as any, {} as any, {} as any,
-    { canInviteMember: async () => ({ allowed: true }) } as any, { emit: () => undefined } as any,
+    { theSeatsThePlanIncludes: async () => null } as any, { emit: () => undefined } as any,
   );
   return { svc, memberships, users };
 }
@@ -74,13 +76,15 @@ describe('joining on confirm, through the real hook', () => {
     const { svc, memberships } = aDatabaseWithTheHook({ pending: waiting({ next: '/j/coamana-6rr7' }), linkOrg: true });
     const res: any = await svc.verifyEmail({ token: 'link' } as any);
     expect(res.accessToken).toBe('a-session');
-    expect(memberships).toEqual([{ userId: 'u-new', organizationId: COAMANA.id, role: 'MEMBER', joinedHow: 'link' }]);
+    /* Updated 15 December 2026 (group C third review): the one owner of a place also records that it holds a seat (not held). */
+    expect(memberships).toEqual([{ userId: 'u-new', organizationId: COAMANA.id, role: 'MEMBER', joinedHow: 'link', heldForASeat: false }]);
   });
 
   it('from "Where do you work?" then "Join": one membership, joined by domain', async () => {
     const { svc, memberships } = aDatabaseWithTheHook({ pending: waiting(), domainOrgs: [COAMANA] });
     await svc.verifyEmail({ token: 'link', joinOrganizationId: COAMANA.id } as any);
-    expect(memberships).toEqual([{ userId: 'u-new', organizationId: COAMANA.id, role: 'MEMBER', joinedHow: 'domain' }]);
+    /* Updated 15 December 2026 (group C third review): the one owner of a place also records that it holds a seat (not held). */
+    expect(memberships).toEqual([{ userId: 'u-new', organizationId: COAMANA.id, role: 'MEMBER', joinedHow: 'domain', heldForASeat: false }]);
   });
 
   it('after Google, from the invite link: one membership, with the Google id on the account', async () => {

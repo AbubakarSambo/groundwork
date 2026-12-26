@@ -113,6 +113,16 @@ describe('claims rarely proved counts only claims that needed proof, whose proof
     }));
     expect(holds(xs).map((p) => p.key)).toEqual(['claims-rarely-proved']);
   });
+  it('a file the read said shows one claim proves that claim, not the count said beside it (Wairimu, round 4 review)', () => {
+    const xs = [1, 2, 3].map((n) => seen(n, (a) => {
+      a.claims = [
+        claim('r1.claims.0', { words: `Kenya cleared ${20 + n} shipments.`, isWork: true, from: [3] }),
+        claim('r1.claims.1', { words: 'The customs system was down on Tuesday.', proof: 'proved', isWork: false, from: [3] }),
+      ];
+      a.documents = [item('r1.documents.0', "The revenue authority's notice is attached.", { from: [3], proves: 'The customs system was down.' })];
+    }));
+    expect(record(xs).patterns.map((p) => p.saying).join(' ')).not.toMatch(/shown proof for/);
+  });
 });
 
 describe('strengths, load, role and focus', () => {

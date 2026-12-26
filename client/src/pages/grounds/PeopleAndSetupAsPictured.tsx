@@ -2,12 +2,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { groundsApi, type GroundCadence, type PeopleAndSetup, type ASetupProblem } from '@/api/grounds'
+import { groundsApi, type GroundCadence, type PeopleAndSetup, type ASetupProblem, type AQuestionForAPerson } from '@/api/grounds'
 import { conversationApi } from '@/api/conversation'
 import { participantRequestsApi, type ParticipantRequest } from '@/api/participantRequests'
 import {
-  Section, Panel, FieldRows, FieldRow, SwitchRow, FieldLabel, TextField, Select, Button, Note, Stack, FlexRow, Text, Folded, SmallMenu,
-} from '@/components/gw/ui'
+  Section, Panel, FieldRows, FieldRow, SwitchRow, FieldLabel, TextField, Select, Button, Note, Stack, FlexRow, Text, Folded, SmallMenu, OpenRow } from '@/components/gw/ui'
 import { AddPeopleForm, whereThisPersonIs, whosInItSays } from '@/components/gw/WhosInItRoster'
 import { useTheNextSeat } from '@/components/gw/this-adds-a-seat'
 import { TheStartingPoint } from '@/components/gw/StartingPointPanel'
@@ -17,6 +16,8 @@ import { workingDaysOf } from '@/components/gw/when-the-check-ins-land'
 import { SoloReportBody } from '@/components/gw/SoloReportBody'
 import { copy } from '@/components/gw/copying-can-fail'
 import { theLeadsNote } from '@/lib/the-leads-note'
+import { whereTheyStandIn } from '@/lib/the-one-count'
+import { aTimeSaid } from '@/pages/enter/FillsInAsYouTalk'
 import { scenarioLabel } from '@/lib/scenario-catalog'
 import { scrollToId } from '@/lib/scroll-to'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
@@ -25,6 +26,7 @@ import { sessionsFor, SELECTABLE_CADENCES, cadenceLabel } from '@/lib/cadence'
 import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { KIND_OF_WORK_OPTION_LABEL } from '@/pages/board/WorkRecords'
 import { SHARE_A_LINK } from './ShareSection'
+import { useALinksQrCode } from '@/lib/a-links-qr-code'
 import {
   type PeopleAndSetupProps, chasingSentence, settingsChangeSentence, theEndOnTheField, theTimeframeToSave, sessionsUpToTheEnd,
   anchorDaySentence, yourSessionsSentence,
@@ -58,16 +60,43 @@ const HOW_OFTEN: { key: string; label: string }[] = SELECTABLE_CADENCES.map((c) 
   .flatMap((c) => (c.key === 'DAILY' ? [{ key: 'weekday', label: 'Every weekday' }, { key: 'day', label: c.label }] : [c]))
 
 const weekdaysOnly = (days: number[]) => { const d = workingDaysOf(days); return d.length === 5 && WEEKDAYS.every((x) => d.includes(x)) }
+/**
+ * The key to the numbered check-ins, read from how each one stands for them, as its tag is coloured (recording 15, F2.9: green and orange
+ * numbers with no key). Where they all stand the same way there is no colour to tell apart, so it says what is true of them: a lone grey
+ * "1" with "Grey is one that has not started" beside it read as a riddle (recording 16, F1.4); it reads "Check-in 1 has not started."
+ */
+/**
+ * A CHECK-IN'S STATE FOR ONE PERSON, WITH ITS COLOUR AND ITS WORDS, IN ONE PLACE (recording 18, F2.9). The header's dots, the numbered
+ * check-ins and the key each chose their own colours: a missed check-in was grey, the key's colour for one not started, and the open one was
+ * grey in the header and orange in the row. Each state has one colour, read by all three, and missed is a state of its own, in the key.
+ */
+export type ACheckInsState = 'answered' | 'started' | 'missed' | 'not yet'
+export const A_CHECK_INS_STATE: Record<ACheckInsState, { tone: 'rec' | 'att' | 'con' | 'plain'; inTheKey: string; aria: string; alone: (which: string, one: boolean) => string }> = {
+  answered: { tone: 'rec', inTheKey: 'green is a check-in they finished', aria: 'completed', alone: (which) => `They finished ${which}.` },
+  started: { tone: 'att', inTheKey: 'orange is one open now', aria: 'in progress', alone: (which, one) => `${which} ${one ? 'is' : 'are'} open now.` },
+  missed: { tone: 'con', inTheKey: 'red is one that closed without their answer', aria: 'missed', alone: (which, one) => `${which} closed without ${one ? 'an answer' : 'answers'} from them.` },
+  'not yet': { tone: 'plain', inTheKey: 'grey is one that has not started', aria: 'not started', alone: (which, one) => `${which} ${one ? 'has' : 'have'} not started.` },
+}
+const THE_ORDER: ACheckInsState[] = ['answered', 'started', 'missed', 'not yet']
+const stateOf = (stands: string): ACheckInsState => (THE_ORDER.includes(stands as ACheckInsState) ? stands as ACheckInsState : 'not yet')
+
+export function whatTheColoursMean(checkIns: { n: number; stands: string }[]): string {
+  const kinds = THE_ORDER.filter((k) => checkIns.some((c) => stateOf(c.stands) === k))
+  if (kinds.length === 1) {
+    const ns = checkIns.map((c) => c.n)
+    const one = ns.length === 1
+    const which = `check-in${one ? '' : 's'} ${ns.length < 2 ? ns.join('') : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`}`
+    const said = A_CHECK_INS_STATE[kinds[0]].alone(which, one)
+    return `${said.charAt(0).toUpperCase()}${said.slice(1)}`
+  }
+  const parts = kinds.map((k) => A_CHECK_INS_STATE[k].inTheKey)
+  const said = parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+  return said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.` : ''
+}
+
 export function howOftenKey(cadence: string, workingDays: number[]): string {
   if (cadence === 'DAILY') return weekdaysOnly(workingDays) ? 'weekday' : 'day'
   return cadence
-}
-
-/** "+254 7·· ··· 112": the number as the pictures show it, the last three figures only. */
-export function aNumberAsShown(phone: string): string {
-  const digits = phone.replace(/[^\d+]/g, '')
-  if (digits.length < 7) return phone
-  return `${digits.slice(0, 4)} ${digits.charAt(4)}·· ··· ${digits.slice(-3)}`
 }
 
 const REMIND_CHOICES = [
@@ -79,6 +108,16 @@ const REMIND_CHOICES = [
 const remindKeyOf = (stopped: boolean, days: number[]) => stopped ? 'never' : days.length === 1 && ['1', '2', '3', '7'].includes(String(days[0])) ? String(days[0]) : 'other'
 
 /** "Six people have no role described yet.": the missing roles said once, for the whole list. */
+/** What the person named to run a check-in reads before they confirm it, and after (D-271W). */
+export const WAITING_FOR_YOUR_YES = 'This check-in was set up for you to run. Read who is in it and how it runs below. Nobody in it is invited until you confirm it.'
+export const QUESTIONS_WAIT_FOR_YOU = 'These questions are not asked until you keep them. Your assistant asks each one you keep word for word.'
+/* The questions already kept stay on the page, said as kept (D-320W): keeping one made it disappear, as if it had been dropped. */
+export const QUESTIONS_YOU_KEPT = 'You kept these questions. Your assistant asks each one word for word.'
+/* Said by the assistant, which is who asks them, as the cards under them say (the 21 December demo run, F1.8). */
+/* An admin who does not run it keeps them right too (the 19 December demo run, issue 8), so she reads them said as they are, not as hers. */
+export const QUESTIONS_KEPT = 'These questions are kept. Your assistant asks each one word for word.'
+export const YOU_CONFIRMED_IT = 'You have confirmed it. Everybody in it is invited now.'
+
 export function noRoleYetSentence(n: number): string {
   const count = numberUpToTenInWords(n)
   return `${count.charAt(0).toUpperCase()}${count.slice(1)} ${n === 1 ? 'person has' : 'people have'} no role described yet.`
@@ -93,7 +132,8 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
   const qc = useQueryClient()
   const canEditRunOrAdmin = typeof g?.mayChangeSetup === 'boolean' ? g.mayChangeSetup === true : (isInitiator || isOrgAdmin)
   const canEditLeadOnly = isInitiator
-  const leadFirst = (props.whoIsInThisLeadName ?? '').split(/\s+/)[0] || 'the person who runs it'
+  /* Who sees whose answers and numbers stays the lead's own, and an admin's only once the lead has left (who-may-confirm-setup.ts, theLeadsOwn). */
+  const theLeadsOwnSetting = isInitiator || (canEditRunOrAdmin && g?.leadHasLeft === true)
 
   const { data: served, isError: servedFailed } = useQuery({
     queryKey: ['people-and-setup', id],
@@ -124,7 +164,9 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
     workTogether: g?.peopleWorkTogether == null ? '' : g.peopleWorkTogether ? 'yes' : 'no',
     numbersShared: props.numbersShared,
     sharesAt: g?.reportSharesAt ? 'self' : 'you',
-  }), [g?.label, page?.kindOfWork, g?.chasingStopped, recordReminderDays.join(','), g?.tellTheLead, g?.overWhatsApp, g?.simplerWords, props.expectsUnblocking, props.peersVisible, props.contactHidden, g?.peopleWorkTogether, props.numbersShared, g?.reportSharesAt])
+    /* The time its question goes out; none is 8 in the morning (the 19 December demo run, issue 8). */
+    opensAt: (g?.opensAt as string | null | undefined) ?? '08:00',
+  }), [g?.opensAt, g?.label, page?.kindOfWork, g?.chasingStopped, recordReminderDays.join(','), g?.tellTheLead, g?.overWhatsApp, g?.simplerWords, props.expectsUnblocking, props.peersVisible, props.contactHidden, g?.peopleWorkTogether, props.numbersShared, g?.reportSharesAt])
   const [draft, setDraft] = useState(onRecord)
   useEffect(() => { setDraft(onRecord) }, [onRecord])
   const [roles, setRoles] = useState<Record<string, string>>({})
@@ -156,7 +198,7 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
   const anyChange = changedKeys.length > 0 || rolesChanged.length > 0 || props.theTimeframeChanged || startChanged || typeToConfirm
 
   const setKind = useMutation({
-    mutationFn: (kind: string | null) => groundsApi.setKindOfWork(id, { kind }),
+    mutationFn: (kind: string) => groundsApi.setKindOfWork(id, { kind }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['ground', id] }); qc.invalidateQueries({ queryKey: ['people-and-setup', id] }); qc.invalidateQueries({ queryKey: ['board', id] }) },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'The kind of work did not change. Try again in a moment.'),
   })
@@ -233,8 +275,9 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
     if (changedKeys.includes('label') && draft.label.trim()) patch.label = draft.label.trim()
     if (props.theTimeframeChanged) Object.assign(patch, theTimeframeToSave(props))
     if (startChanged) patch.startsAt = props.startsAtDraft || undefined
+    if (changedKeys.includes('opensAt') && /^([01]\d|2[0-3]):[0-5]\d$/.test(draft.opensAt)) patch.opensAt = draft.opensAt
     if (Object.keys(patch).length) props.saveSetup.mutate(patch)
-    if (changedKeys.includes('kindOfWork')) setKind.mutate(draft.kindOfWork || null)
+    if (changedKeys.includes('kindOfWork') && draft.kindOfWork) setKind.mutate(draft.kindOfWork)
     if (typeToConfirm) confirmType.mutate(typeDraft)
     if (changedKeys.includes('remind') || changedKeys.includes('remindOther')) {
       if (draft.remind === 'never') props.setChasing.mutate({ stopped: true })
@@ -279,6 +322,19 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
   const scrollToRow = (pid: string) => scrollToId(`person-${pid}`)
 
   const problems = page?.problems ?? []
+  const confirmIt = useMutation({
+    mutationFn: () => groundsApi.confirmLead(id),
+    onSuccess: () => { toast.success(YOU_CONFIRMED_IT); void qc.invalidateQueries() },
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That did not go through. Try again in a moment.'),
+  })
+  /* THE QUESTIONS FOR PEOPLE, WORD FOR WORD, FOR WHOEVER RUNS IT TO KEEP OR LEAVE OUT (D-320W): set-up questions nobody had said yes to
+     were shown nowhere, so none was ever asked. Read before Confirm it, too. */
+  const { data: questions = [] } = useQuery({ queryKey: ['questions-for-people', id], queryFn: () => groundsApi.questionsForPeople(id), enabled: !!id && canEditRunOrAdmin, retry: false })
+  const onAQuestion = (say?: string) => { if (say) toast.success(say); void qc.invalidateQueries({ queryKey: ['questions-for-people', id] }) }
+  const keepAQuestion = useMutation({ mutationFn: (itemId: string) => groundsApi.keepAQuestion(id, itemId), onSuccess: (r) => onAQuestion(r?.say), onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That did not go through. Try again in a moment.') })
+  const leaveAQuestionOut = useMutation({ mutationFn: (itemId: string) => groundsApi.leaveAQuestionOut(id, itemId), onSuccess: (r) => onAQuestion(r?.say), onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That did not go through. Try again in a moment.') })
+  const waitingQuestions = (questions as AQuestionForAPerson[]).filter((q) => q.status === 'waiting')
+  const keptQuestions = (questions as AQuestionForAPerson[]).filter((q) => q.status === 'confirmed')
   const noRole = problems.filter((pr) => pr.fix === 'add-their-role')
   const otherProblems = problems.filter((pr) => pr.fix !== 'add-their-role')
   const fixIt = (pr: ASetupProblem) => {
@@ -313,19 +369,21 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
   const howOftenSays = `${often}.${anchorDaySentence(g?.cadence, g?.cadenceAnchorDay, g?.cadenceDays)}`
   const from = whenItWas((g?.startsAt ?? g?.createdAt) as string, 'dayAndMonthLong')
   const howLongSays = [
-    g?.runsUntilItIsEnded ? `From ${from}, until you end it.` : g?.endsOn ? `${from} to ${whenItWas(g.endsOn, 'dayAndMonthLong')}.` : null,
+    g?.untilItIsEnded ? `From ${from}, ${g.untilItIsEnded}.` : g?.endsOn ? `${from} to ${whenItWas(g.endsOn, 'dayAndMonthLong')}.` : null,
     page?.sessions ?? null,
     typeof g?.daysLeft === 'number' && g?.endsOn ? `${g.daysLeft} day${g.daysLeft === 1 ? '' : 's'} left.` : null,
   ].filter(Boolean).join(' ')
   const remindersSays = g?.chasingStopped
     ? 'Off. Nobody is reminded.'
-    : `${chasingSentence(recordReminderDays)} Never more than one a day.${g?.tellTheLead && isInitiator ? ' You are told who never started.' : ''}`
+    : recordReminderDays.length === 0
+      ? chasingSentence(recordReminderDays)
+      : `${chasingSentence(recordReminderDays)} Never more than one a day.${g?.tellTheLead && isInitiator ? ' You are told who never started.' : ''}`
   const kindLabel = (k: string | null | undefined) => (k ? ((KIND_OF_WORK_OPTION_LABEL as Record<string, string>)[k] ?? k) : 'Not known yet.')
   const templateName = templatesQ.data?.templates.find((t) => t.id === g?.templateId)?.name ?? 'None.'
   const peersOptions = [{ key: 'named', label: 'Seen once the team’s report is shared, with names.' }, { key: 'unnamed', label: 'Seen once the team’s report is shared, without names.' }]
   const contactOptions = [{ key: 'hidden', label: 'Hidden from each other.' }, { key: 'visible', label: 'Visible, so people can contact each other.' }]
   const togetherOptions = [
-    ...(draft.workTogether === '' ? [{ key: '', label: 'Not said yet, so it is assumed from the kind of check-in.' }] : []),
+    ...(draft.workTogether === '' ? [{ key: '', label: 'You haven’t chosen, so I’m using what’s usual for this kind of check-in.' }] : []),
     { key: 'yes', label: 'They see each other’s work day to day, so they can confirm it.' },
     { key: 'no', label: 'They don’t see each other’s work.' },
   ]
@@ -346,7 +404,12 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
           {canChange && editing[key] && editor}
         </Stack>
       )}
-      action={canChange && editor ? <button type="button" className="gwui-plain-link" aria-expanded={!!editing[key]} aria-label={`${editing[key] ? 'Close' : change}, ${label}`} onClick={() => toggle(key)}>{editing[key] ? 'Close' : change}</button> : undefined}
+      /* AN OPEN EDITOR WITH A CHANGE IN IT CLOSES BY SAVING (20-day run, D-160): "Close" dropped Kwabena's new reminder days without a word
+         once he left the page. With a change waiting, the button says "Save" and saves through the one save below; with none, it closes. */
+      action={canChange && editor ? (() => {
+        const word = editing[key] ? (anyChange ? 'Save' : 'Close') : change
+        return <button type="button" className="gwui-plain-link" aria-expanded={!!editing[key]} aria-label={`${word}, ${label}`} disabled={editing[key] && anyChange && saving} onClick={() => (editing[key] && anyChange ? save() : toggle(key))}>{word}</button>
+      })() : undefined}
     />
   )
   /** One choice, as a select, for a setting with a few answers. */
@@ -371,69 +434,83 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
     /* Their status, said once: the problem that stops them; on your own row, your own count; for anybody else, whether they have
        answered the check-in that is open (the question "Who has answered" was for), else where they are in getting started. */
     const status = problem
-      ? (row.help?.text ?? `${row.statusText}.`)
+      ? (row.help?.text ?? (isSelf && row.statusText === 'Has to confirm it' ? 'You have to confirm it before anybody else is invited.' : `${row.statusText}.`))
       : isSelf && p.managingOnly
         ? 'You check in when you choose. Use Check in yourself any time.'
         : isSelf && viewerIsAParty
           /* Your own row says your own count, as served, clamped (B-012): one sentence, never a second one about this check-in beside it. */
           ? yourSessionsSentence(mySessionsDone, plannedSessions)
-          : row.sessionLine ?? stage?.says ?? `${row.statusText}.`
+          : row.sessionLine ?? stage?.says ?? (row.statusText === 'Runs it'
+            /* A sentence, not the roster's tag: "Runs it." under a name read as a fragment (the 21 December demo run, F2.9). */
+            ? (isSelf ? 'You run this check-in.' : (String(row.name ?? '').trim() ? `${String(row.name).trim().split(/\s+/)[0]} runs this check-in.` : 'They run this check-in.'))
+            : `${row.statusText}.`)
     const theirSessions = [...(g?.checkIns ?? [])]
       .filter((c: any) => c.participantId === p.id && !c.isSetup)
       .sort((a: any, b: any) => (a.sessionNumber ?? 0) - (b.sessionNumber ?? 0))
     const latest = theirSessions[theirSessions.length - 1]
+    /* Whether they answered each one is the one count's, the same the row's sentence reads (recording 15, F2.9); a check-in's own status says
+       only that it closed, so one the clock closed with nothing said was a done dot. Its status only where no count was served. */
+    const howItStands = (ci: any): ACheckInsState => whereTheyStandIn(g, ci.sessionNumber, p.id)
+      ?? (ci.status === 'COMPLETED' ? 'answered' : ci.status === 'IN_PROGRESS' ? 'started' : 'not yet')
     const expectation = p.objective?.text?.trim()
       ? (p.objective.seenBySubject
         ? (isSelf ? 'Your expectation is set. You have seen it.' : 'Their expectation is set. They have seen it.')
         : (isSelf ? 'Your expectation is set. You have not seen it yet.' : 'Their expectation is set. They have not seen it yet.'))
       : null
     const part: ARowPart = rowPart[p.id] ?? null
+    const role = page?.roleOnRecord?.[p.id] ?? null
     const roleOpen = isInitiator && (part === 'role' || (rolesOpen && !p.roleAsDescribed?.trim()))
     const bounced = !p.userId && p.inviteDeliveryStatus === 'BOUNCED'
     const menu: { label: string; act: () => void }[] = [
-      ...(isInitiator ? [{ label: p.roleAsDescribed?.trim() ? 'Change their role here' : 'Add their role here', act: () => openPart(p.id, 'role') }] : []),
-      ...(props.eachPerson && !p.managingOnly ? [{ label: isSelf ? 'What is on record for you' : 'What is on record for them', act: () => openPart(p.id, 'card') }] : []),
+      ...(isInitiator ? [{ label: p.roleAsDescribed?.trim() ? 'Change their role here' : role?.jobTitle ? 'Add a note on their role' : 'Add their role here', act: () => openPart(p.id, 'role') }] : []),
+      ...(props.eachPerson && !p.managingOnly ? [{ label: isSelf ? 'What’s written about you' : 'What’s written about them', act: () => openPart(p.id, 'card') }] : []),
       ...(isInitiator && latest?.id && latest.status !== 'COMPLETED' && p.userId && !isSelf ? [{ label: 'Send them a reminder', act: () => remind.mutate(latest.id) }] : []),
       ...(isInitiator && !p.userId && !p.awaitingSeat ? [{ label: 'Copy their invite link', act: () => copyInviteLink.mutate(p.id) }] : []),
       ...(isInitiator && bounced ? [{ label: 'Fix the address', act: () => { props.setFixingEmailId(p.id); props.setFixingEmailValue(p.email ?? '') } }] : []),
       ...(p.sharedSoloReport ? [{ label: 'Read the report they shared with you', act: () => openPart(p.id, 'report') }] : []),
     ]
     return (
-      <li id={`person-${p.id}`} key={p.id} className="ds-row">
-        <div className="ds-row-main">
+      <OpenRow key={p.id} id={`person-${p.id}`} name={`${row.name}${p.organisationGiven?.trim() ? ` (${p.organisationGiven.trim()})` : ''}`} round show={!!part || roleOpen || props.fixingEmailId === p.id}
+        number={phone} sub={role?.jobTitle?.replace(/\.$/, '') || p.email || null}
+        /* The dots with their count in words beside them, as the opened row says it (recording 17, F1.4: a lone grey dot with no words). */
+        side={theirSessions.length > 0 ? <>{`${theirSessions.filter((c: any) => howItStands(c) === 'answered').length} of ${theirSessions.length} done`}{' '}<span className="nl-ten" aria-hidden>{theirSessions.map((c: any) => <i key={c.id} className={A_CHECK_INS_STATE[howItStands(c)].tone} />)}</span></> : p.managingOnly ? 'Runs it' : 'Not started'}>
           <Stack gap={4}>
-            <p className="ds-text-card">{row.name}</p>
-            {p.userId && p.email && <p className="ds-text-secondary">{p.email}</p>}
+            {/* Their email once: under their name where they have no job title, else here (recording 15, F1.2: Abubakar's twice). */}
+            {p.userId && p.email && role?.jobTitle && <p className="ds-text-secondary">{p.email}</p>}
             {/* The lead reads her own note; anybody else reads only that there is one, as the server serves it, never its words. */}
-            {isInitiator
-              ? p.roleAsDescribed?.trim() && <p className="ds-text-secondary" data-leads-note>{theLeadsNote(p.roleAsDescribed)}</p>
-              : page?.roleDescribed?.[p.id] && <p className="ds-text-secondary">{`${leadFirst.charAt(0).toUpperCase()}${leadFirst.slice(1)} has described their role here.`}</p>}
+            {/* Their role as it is on record, said as where it came from: a job title is a job title, and only a note the lead truly wrote is
+                called hers (D-328W, D-197). Who wrote a note is not on record, so nobody is named as its writer: the person who runs it now may not be the
+                one who set it up (the 19 December demo run: "Hajiya has described their role here", of a note the admin wrote at set-up). */}
+            {role?.jobTitle && <p className="ds-text-secondary">{`${isSelf ? 'Your' : 'Their'} job title is ${role.jobTitle.replace(/\.$/, '')}.`}</p>}
+            {/* Anybody else reads nothing of the note, not even that there is one: "Their role has been described here." told an admin nothing
+                she could use (the 21 December demo run, F2.9). The role, or nothing. */}
+            {isInitiator && p.roleAsDescribed?.trim() && <p className="ds-text-secondary" data-leads-note>{theLeadsNote(p.roleAsDescribed)}</p>}
             <p className="ds-text-secondary">{status}{problem && row.help?.action ? <>{' '}{row.help.action}</> : null}</p>
             <p className="ds-text-secondary">
               {phone
-                ? <>{`${isSelf ? 'Your' : 'Their'} phone number is ${aNumberAsShown(phone)}.`}{props.whatsAppIsOn && onWhatsApp?.says && !isSelf ? ` ${onWhatsApp.says}` : null}{' '}<button type="button" className="gwui-plain-link" onClick={() => openPart(p.id, 'number')}>Change</button></>
+                ? <>{`${isSelf ? 'Your' : 'Their'} phone number is ${phone}.`}{props.whatsAppIsOn && onWhatsApp?.says && !isSelf ? ` ${onWhatsApp.says}` : null}{' '}<button type="button" className="gwui-plain-link" onClick={() => openPart(p.id, 'number')}>Change</button></>
                 : <>No phone number yet.{' '}<button type="button" className="gwui-plain-link" onClick={() => openPart(p.id, 'number')}>Add a number</button></>}
             </p>
             <div className="gwui-button-row">
-              <span className="ds-text-meta">{`${row.when}.`}</span>
+              {row.when && <span className="ds-text-meta">{`${row.when}.`}</span>}
               {theirSessions.length > 0 && <span className="ds-text-meta">Check-ins</span>}
                 {theirSessions.map((ci: any) => {
-                  const done = ci.status === 'COMPLETED'
-                  const going = ci.status === 'IN_PROGRESS'
+                  const state = A_CHECK_INS_STATE[howItStands(ci)]
                   return (
                     <button
                       key={ci.id}
                       type="button"
                       disabled={!isSelf}
                       onClick={isSelf ? () => props.navigate(`/checkin/${ci.id}`, { state: { sessionNumber: ci.sessionNumber, isFinal: ci.isFinal ?? false, groundLabel: g?.label, groundId: id, isInitiator } }) : undefined}
-                      aria-label={`Check-in ${ci.sessionNumber}: ${done ? 'completed' : going ? 'in progress' : 'not started'}${isSelf ? ', yours' : ''}`}
-                      className={`tag ${done ? 'rec' : going ? 'att' : 'plain'} gwui-tag-control`}
+                      aria-label={`Check-in ${ci.sessionNumber}: ${state.aria}${isSelf ? ', yours' : ''}`}
+                      className={`tag ${state.tone} gwui-tag-control`}
                     >
                       {ci.sessionNumber}
                     </button>
                   )
                 })}
             </div>
+            {theirSessions.length > 0 && <p className="ds-text-meta">{whatTheColoursMean(theirSessions.map((c: any) => ({ n: c.sessionNumber, stands: howItStands(c) })))}</p>}
             {expectation && <p className="ds-text-meta">{expectation}</p>}
             {roleOpen && (
               <TextField
@@ -447,23 +524,70 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
             {part === 'card' && props.eachPerson?.(p.id)}
             {part === 'report' && p.sharedSoloReport && <SoloReportBody report={p.sharedSoloReport as Record<string, unknown>} dense on="light" />}
           </Stack>
-        </div>
-        <div className="ds-row-actions">
+        <div className="nl-or-links">
           {isInitiator && p.userId && !(isSelf && p.managingOnly) && (
             <button type="button" className="gwui-plain-link" disabled={copyCheckInLink.isPending} onClick={() => copyCheckInLink.mutate(p.id)}>Copy check-in link</button>
           )}
           {menu.length > 0 && (
-            <SmallMenu label="···" ariaLabel={`More for ${row.name}`}>
+            <SmallMenu label="More options" ariaLabel={`More options for ${row.name}`}>
               {menu.map((m) => <button key={m.label} type="button" className="gwui-menu-item" onClick={(e) => { e.currentTarget.closest('details')?.removeAttribute('open'); m.act() }}>{m.label}</button>)}
             </SmallMenu>
           )}
         </div>
-      </li>
+      </OpenRow>
     )
   }
 
   return (
     <div className="wrap gw-stack gwui-b-tab">
+      {/* SET UP FOR YOU TO RUN, WAITING FOR YOUR YES (D-271W): the web's Confirm, the same confirmLead the email and WhatsApp replies use. */}
+      {isInitiator && g?.status === 'AWAITING_LEAD' && (
+        <section aria-label="Waiting for you to confirm it">
+          <Stack gap={8}>
+            <p className="gwui-b8-line">{WAITING_FOR_YOUR_YES}</p>
+            <FlexRow gap={8} wrap>
+              <Button onClick={() => confirmIt.mutate()} disabled={confirmIt.isPending}>{confirmIt.isPending ? 'Confirming…' : 'Confirm it'}</Button>
+            </FlexRow>
+          </Stack>
+        </section>
+      )}
+      {canEditRunOrAdmin && waitingQuestions.length > 0 && (
+        <section aria-label="Questions waiting for you">
+          <Stack gap={8}>
+            <p className="gwui-b8-line">{QUESTIONS_WAIT_FOR_YOU}</p>
+            <ul className="ds-rows">
+              {waitingQuestions.map((q) => (
+                <li key={q.id} className="ds-row">
+                  <p className="ds-row-main">{q.says}</p>
+                  <div className="ds-row-actions">
+                    <button type="button" className="gwui-plain-link" onClick={() => keepAQuestion.mutate(q.id)} disabled={keepAQuestion.isPending}>Keep it</button>
+                    <button type="button" className="gwui-plain-link" onClick={() => leaveAQuestionOut.mutate(q.id)} disabled={leaveAQuestionOut.isPending}>Leave it out</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Stack>
+        </section>
+      )}
+
+      {canEditRunOrAdmin && keptQuestions.length > 0 && (
+        <section aria-label="Questions kept">
+          <Stack gap={8}>
+            <p className="gwui-b8-line">{isInitiator ? QUESTIONS_YOU_KEPT : QUESTIONS_KEPT}</p>
+            <ul className="ds-rows">
+              {keptQuestions.map((q) => (
+                <li key={q.id} className="ds-row">
+                  <p className="ds-row-main">{q.says}</p>
+                  <div className="ds-row-actions">
+                    <button type="button" className="gwui-plain-link" onClick={() => leaveAQuestionOut.mutate(q.id)} disabled={leaveAQuestionOut.isPending}>Leave it out</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Stack>
+        </section>
+      )}
+
       {/* HOW THIS CHECK-IN RUNS, in one line, then what to put right: each problem once, and the missing roles as one line. */}
       <section aria-label="How this check-in runs">
         <Stack gap={8}>
@@ -499,12 +623,15 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
 
       {/* WHO'S IN IT: the one list of people. */}
       <Section
-        heading="Who's in it"
-        note={whosInItSays(counted)}
+        /* The tab's own words (how-each-page-is-tabbed.ts), so the tab that already says it hides this heading (recording 16, F1.4: the
+           straight apostrophe here never matched the tab's, and "Who's in it" sat right under the "Who’s in it" tab). */
+        heading="Who’s in it"
+        note={whosInItSays(counted, g, user?.id)}
         action={isInitiator ? (
           <FlexRow gap={8} wrap>
             {g?.joinToken && <Button kind="quiet" size="small" onClick={() => setShowLink((v) => !v)}>Join link and QR code</Button>}
-            <Button size="small" onClick={() => setShowAdd((v) => !v)}>Add people</Button>
+            {/* One primary action on a page: while it waits for his yes, that is Confirm it (D-271W). */}
+            <Button size="small" kind={g?.status === 'AWAITING_LEAD' ? 'secondary' : 'primary'} onClick={() => setShowAdd((v) => !v)}>Add people</Button>
           </FlexRow>
         ) : undefined}
       >
@@ -567,6 +694,12 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
               {props.theTimeframeChanged && <Note>{`${props.timelineDaysDraft} days, ${n} check-in${n === 1 ? '' : 's'}.`}</Note>}
             </Stack>
           ))}
+          {g?.cadence !== 'ONE_TIME' && g?.cadence !== 'SEQUENTIAL' && aSetting('time', 'What time it asks', aTimeSaid(onRecord.opensAt), canEditRunOrAdmin, (
+            <Stack gap={8}>
+              <FieldLabel htmlFor="what-time">What time it asks</FieldLabel>
+              <TextField id="what-time" type="time" value={draft.opensAt} onChange={(e) => set('opensAt', e.target.value)} />
+            </Stack>
+          ))}
           {aSetting('long', 'How long', howLongSays, canEditRunOrAdmin, (
             <FlexRow gap={16} wrap align="flex-start">
               <Stack gap={8}>
@@ -627,10 +760,16 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
       {/* WHO SEES WHAT */}
       <Section heading="Who sees what">
         <FieldRows>
-          {aSetting('peers', 'Each other’s check-ins', `${said(peersOptions, draft.peersVisible ? 'named' : 'unnamed')}${g?.peersVisibleToEachOther == null ? ' This is the default for this kind of check-in.' : ''}`, canEditRunOrAdmin, (
-            choose('Each other’s check-ins', draft.peersVisible ? 'named' : 'unnamed', peersOptions, (v) => set('peersVisible', v === 'named'))
-          ))}
-          {aSetting('targets', 'Targets', said(targetOptions, draft.numbersShared ? 'shared' : 'own'), canEditRunOrAdmin, (
+          {/* A private check-in is read from its one stored mode, the same one the people in it are told (D-10-01): nobody reads anybody else's
+              answers, so there is no naming to choose. */}
+          {g?.mode === 'PRIVATE'
+            ? aSetting('peers', 'Each other’s check-ins', isInitiator
+              ? 'Private. Only you read each person’s answers. The others in this check-in never read each other’s answers.'
+              : 'Private. Only the person who runs it reads each person’s answers. The others in this check-in never read each other’s answers.', false)
+            : aSetting('peers', 'Each other’s check-ins', `${said(peersOptions, draft.peersVisible ? 'named' : 'unnamed')}${g?.peersVisibleToEachOther == null ? ' This is the default for this kind of check-in.' : ''}`, theLeadsOwnSetting, (
+              choose('Each other’s check-ins', draft.peersVisible ? 'named' : 'unnamed', peersOptions, (v) => set('peersVisible', v === 'named'))
+            ))}
+          {aSetting('targets', 'Targets', said(targetOptions, draft.numbersShared ? 'shared' : 'own'), theLeadsOwnSetting, (
             choose('Targets', draft.numbersShared ? 'shared' : 'own', targetOptions, (v) => set('numbersShared', v === 'shared'))
           ))}
           {g?.cadence !== 'ONE_TIME'
@@ -641,8 +780,8 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
           {aSetting('contact', 'Email addresses', said(contactOptions, draft.contactHidden ? 'hidden' : 'visible'), canEditLeadOnly, (
             choose('Email addresses', draft.contactHidden ? 'hidden' : 'visible', contactOptions, (v) => set('contactHidden', v === 'hidden'))
           ))}
-          {aSetting('together', 'Confirming each other’s work', said(togetherOptions, draft.workTogether), canEditRunOrAdmin, (
-            choose('Confirming each other’s work', draft.workTogether, togetherOptions, (v) => set('workTogether', v))
+          {aSetting('together', 'Do people work together?', said(togetherOptions, draft.workTogether), canEditRunOrAdmin, (
+            choose('Do people work together?', draft.workTogether, togetherOptions, (v) => set('workTogether', v))
           ))}
           {page?.othersWithAccess && <FieldRow label="Who else can see it" value={page.othersWithAccess} />}
         </FieldRows>
@@ -667,9 +806,11 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
                 {typeServed.offered.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
               </Select>
             ))
-            : aSetting('kind', 'Kind of work', page?.kindOfWork ? kindLabel(page.kindOfWork) : 'Nobody has said yet.', canEditRunOrAdmin && !!page, page ? (
+            /* An agreement's, a new hire's and an evaluation's own board: the record's answer, said, with nothing to choose (D-324A). */
+            : page?.itsOwnBoard ? aSetting('kind', 'Kind of work', page.itsOwnBoard, false, null)
+            : aSetting('kind', 'Kind of work', page?.kindOfWork ? kindLabel(page.kindOfWork) : page?.itsSituationsBoard ?? 'Groundwork is choosing the kind that fits this check-in.', canEditRunOrAdmin && !!page, page ? (
               <Select aria-label="Kind of work" value={draft.kindOfWork} onChange={(e) => set('kindOfWork', e.target.value)}>
-                <option value="">Not known yet</option>
+                {!draft.kindOfWork && <option value="" disabled>Choose the kind of work</option>}
                 {page.kindsOffered.map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
               </Select>
             ) : undefined)}
@@ -783,7 +924,7 @@ function EndEarly({ groundId }: { groundId: string }) {
     <li className="ds-row" aria-label="Ending early">
       <div className="ds-row-main">
         <Stack gap={8}>
-          <p className="ds-text-secondary">Ending early makes everyone’s next check-in their last one. The final report reads the whole record.</p>
+          <p className="ds-text-secondary">Ending early makes everyone’s next check-in their last one. You then get one last report covering everything.</p>
           {asking && (
             <FlexRow gap={8} wrap align="center">
               <span>End early? Everyone’s next check-in becomes their final one.</span>
@@ -840,12 +981,9 @@ function TheirNumber({ groundId, participantId, name, phone, onDone }: { groundI
  * said as the one thing it does, never drawn as choices that change nothing.
  */
 function TheJoinLink({ joinToken, label, joined, onShareCode }: { joinToken: string; label: string; joined: string | null; onShareCode: () => void }) {
-  const [qr, setQr] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const url = `${window.location.origin}/answer?t=${joinToken}`
-  useEffect(() => {
-    import('qrcode').then((Q) => Q.toDataURL(url, { width: 360, margin: 1 }).then(setQr).catch(() => {})).catch(() => {})
-  }, [url])
+  const qr = useALinksQrCode(url)
   const printAPoster = () => {
     const w = window.open('', '_blank')
     if (!w || !qr) return

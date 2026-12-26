@@ -6,8 +6,6 @@ import { SwitchRow } from '@/components/gw/ui'
 import { DAY_NAMES, ordinal } from '@/components/gw/AnchorDayPicker'
 import type { GroundCadence } from '@/api/grounds'
 import { cadenceLabel, timesAWeek } from '@/lib/cadence'
-import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
-import { plannedSessionsFor } from '@/lib/sessionCount'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { whenTheCheckInsLand, type Cadence } from '@/components/gw/when-the-check-ins-land'
 import { PeopleAndSetupAsPictured } from './PeopleAndSetupAsPictured'
@@ -66,6 +64,8 @@ import { PeopleAndSetupAsPictured } from './PeopleAndSetupAsPictured'
 export function chasingSentence(days: number[]): string {
   const sorted = [...days].sort((a, b) => a - b)
   const [first, ...rest] = sorted
+  /* A check-in that ends the day it opens has no day left for a reminder (D-312A). */
+  if (first == null) return 'Nobody is reminded, because it ends before a reminder could go.'
   const day = (n: number) => `${n} day${n === 1 ? '' : 's'}`
   if (!rest.length) return `To anyone who has not answered, ${day(first)} after it opens.`
   const restText = rest.length === 1
@@ -104,13 +104,12 @@ export function anchorDaySentence(cadence: GroundCadence, anchorDay: number | nu
  * check-in's "1 of 12 sessions done", and read as a second count of the same thing. It is how many the reader checked in for, so it says so.
  */
 export function yourSessionsSentence(done: number, planned: number | null): string {
-  if (planned == null) return done === 0 ? 'You have not checked in yet.' : `You have checked in ${done === 1 ? 'once' : `${done} times`} so far.`
-  /* B-012: "9 of 6 sessions are done" is not a possible count. However it is counted, how many are
-     done can never be more than how many are planned. */
-  const clamped = Math.min(done, planned)
-  if (clamped === 0) return planned === 1 ? 'You have not checked in for it yet.' : `You have not checked in for any of the ${planned} sessions yet.`
-  if (planned === 1) return 'You have checked in for it.'
-  return `You have checked in for ${clamped} of the ${planned} sessions.`
+  /* How many times the reader checked in, which is one fact (api the-sessions-done, A_CHECK_IN_OF_THEIRS), never set against the team's
+     sessions, which is another (D-335W, D-365W, retest 10): Achieng's two own check-ins on Kitengela read "You have not checked in for any of
+     the 11 sessions yet." beside "Check-ins 2", and before that "2 of the 11 sessions" while the team was on its first. */
+  if (planned === 1) return done === 0 ? 'You have not checked in for it yet.' : 'You have checked in for it.'
+  if (done === 0) return 'You have not checked in yet.'
+  return `You have checked in ${done === 1 ? 'once' : `${done} times`} so far.`
 }
 
 export function settingsChangeSentence(c: { changedAt: string; by: 'you' | 'lead' | 'admin'; weeks: { from: number | null; to: number } | null; cadence: { from: GroundCadence | null; to: GroundCadence } | null }): string {
@@ -197,7 +196,7 @@ export type PeopleAndSetupProps = {
   lastInviteWaits: boolean
   billingStatus: any
   onShareCode: () => void
-  whoIsInThisParties?: { id: string; done: boolean; isSelf: boolean }[]
+  whoIsInThisParties?: { id: string; done: boolean; started?: boolean; isSelf: boolean; session?: number | null }[]
   whoIsInThisPeersHidden?: boolean
   whoIsInThisNotOpenYet?: boolean
   whoIsInThisLeadName?: string | null
@@ -269,17 +268,6 @@ export function sessionsUpToTheEnd(p: { startsAtOnRecord?: string | null; create
   const all = whenTheCheckInsLand({ cadence: p.cadenceDraft as Cadence, anchorDay: p.anchorDayDraft, startsAt, workingDays: p.workingDaysDraft, today, howMany: 2000 })
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   return Math.max(1, all.filter((d) => iso(d) <= endsOn).length)
-}
-
-/** "Every day, until you end it." for a check-in with no end; otherwise how often and how many sessions, as before. */
-export function theRhythmLine(ground: { cadence?: any; timelineDays?: number | null; runsUntilItIsEnded?: boolean; cadenceAnchorDay?: number | null } & Record<string, any>): string {
-  const anchor = anchorDaySentence(ground.cadence, (ground as any).cadenceAnchorDay, (ground as any).cadenceDays)
-  /* The one count, with the days (lib/sessionCount.ts), as the server's totalSessionsFor counts. */
-  const n = plannedSessionsFor(ground.timelineDays, ground.cadence, null, (ground as any).cadenceDays)
-  /* How often, in the one wording every page uses (theRhythmInFull, staging check S18). */
-  const often = theRhythmInFull(ground as any, { stop: false }) ?? cadenceLabel(ground.cadence, (ground as any).cadenceDays)
-  if ((ground as any).runsUntilItIsEnded || n == null) return `${often}, until you end it.${anchor}`
-  return `${often}. ${n} check-in${n === 1 ? '' : 's'} in total.${anchor}`
 }
 
 export function TheReportSharesItself({ ground, canChange }: { ground: any; canChange: boolean }) {

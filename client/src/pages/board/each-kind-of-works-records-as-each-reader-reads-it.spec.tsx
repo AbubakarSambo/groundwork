@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
@@ -97,12 +97,12 @@ describe('the sales org’s Deal grid: filled, with stages, and a not-known Fore
    * name, "You added it.", "Nothing booked", the key naming only marks the grid draws, never "proven",
    * "Add a record", and "Remove this record" only behind "Change".
    */
-  /* Release 1: Drop Access is one lead and three reps, a sales team. The same sales board, with its own sentence. */
+  /* Release 1: Baridi Appliances is one lead and three reps, a sales team. The same sales board, with its own sentence. */
   it('the lead of a sales team reads the same sales board, said as a sales team', async () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
     renderBoard({ ...SALES_ORG, kindOfWork: 'sales team' })
     expect(await screen.findByText('This check-in is about a sales team and its deals.')).toBeTruthy()
-    const dealGrid = screen.getByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = screen.getByRole('region', { name: 'Deals' })
     expect(within(dealGrid).getAllByText('Nyama Choma Palace').length).toBeGreaterThan(0)
     /* The value sits under the deal's name and the rep has a column of their own (the open table, 13 November 2026). */
     expect(within(dealGrid).getAllByText('KES 90K').length).toBeGreaterThan(0)
@@ -115,7 +115,7 @@ describe('the sales org’s Deal grid: filled, with stages, and a not-known Fore
     expect(await screen.findByText('This check-in is about a sales organisation of several teams, and its deals.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Change the kind of work' })).toBeTruthy()
 
-    const dealGrid = screen.getByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = screen.getByRole('region', { name: 'Deals' })
     expect(within(dealGrid).getAllByText('Nyama Choma Palace').length).toBeGreaterThan(0)
     /* The value sits under the deal's name and the rep has a column of their own (the open table, 13 November 2026). */
     expect(within(dealGrid).getAllByText('KES 90K').length).toBeGreaterThan(0)
@@ -154,12 +154,35 @@ describe('the sales org’s Deal grid: filled, with stages, and a not-known Fore
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
     renderBoard(SALES_ORG)
     await screen.findByText('This check-in is about a sales organisation of several teams, and its deals.')
-    const dealGrid = screen.getByRole('region', { name: 'Every deal, day by day' })
+    const dealGrid = screen.getByRole('region', { name: 'Deals' })
     within(dealGrid).getAllByRole('button', { name: 'Change' })[0].click()
     expect(await screen.findByRole('button', { name: 'Remove this record' })).toBeTruthy()
     expect(screen.queryByText(/cannot be undone/)).toBeNull()
     screen.getByRole('button', { name: 'Remove this record' }).click()
     expect(await screen.findByText('Remove "Nyama Choma Palace" from this board? This cannot be undone.')).toBeTruthy()
+  })
+
+  /* D-02-R13-04 (retest 13, D2U2): the change form loaded only a record's first detail, and saving sent that one as the whole set, so
+     the reefer plugs incident lost its units, its downtime and the lead's plan. Every detail is loaded, and a save sends only what changed. */
+  it('"Change" loads every detail of the record, and a save sends only the detail she changed', async () => {
+    me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
+    const withDetails = JSON.parse(JSON.stringify(SALES_ORG))
+    const grid = withDetails.workRecords.find((x: any) => x.section === 'Deal grid')
+    grid.rows[0].fields = { Value: 'KES 90K', 'Paid on': '22 September', 'Next step': 'Akinyi asks for the second order.' }
+    renderBoard(withDetails)
+    await screen.findByText('This check-in is about a sales organisation of several teams, and its deals.')
+    const dealGrid = screen.getByRole('region', { name: 'Deals' })
+    within(dealGrid).getAllByRole('button', { name: 'Change' })[0].click()
+    await screen.findByRole('button', { name: 'Save the change' })
+    const labels = screen.getAllByRole('textbox', { name: 'What to call this detail' }).map((e) => (e as HTMLInputElement).value)
+    const values = screen.getAllByRole('textbox', { name: 'What it is' }).map((e) => (e as HTMLInputElement).value)
+    expect(labels).toEqual(['Value', 'Paid on', 'Next step', ''])
+    expect(values).toEqual(['KES 90K', '22 September', 'Akinyi asks for the second order.', ''])
+    const paidOn = screen.getAllByRole('textbox', { name: 'What it is' })[1]
+    fireEvent.change(paidOn, { target: { value: '23 September' } })
+    screen.getByRole('button', { name: 'Save the change' }).click()
+    await vi.waitFor(() => expect(boardApi.updateWorkItem).toHaveBeenCalled())
+    expect((boardApi.updateWorkItem as any).mock.calls.at(-1)).toEqual(['g1', 'w-1', { fields: { 'Paid on': '23 September' } }])
   })
 
   /* Changed 24 November (page audit, row 1, approved by Hafsah): a person in a sales check-in reads only their own part of the
@@ -169,7 +192,7 @@ describe('the sales org’s Deal grid: filled, with stages, and a not-known Fore
     renderBoard({ ...SALES_ORG, myParticipantId: 'p-akinyi', canEditFrame: false })
     expect(await screen.findByRole('link', { name: 'Every check-in' })).toBeTruthy()
     expect(screen.queryByText('This check-in is about a sales organisation of several teams, and its deals.')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Every deal, day by day' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Deals' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Choose' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add a record' })).toBeNull()
@@ -186,6 +209,11 @@ describe('the law firm matter’s Timeline and Obligations, both without stages'
         rows: [
           { id: 'w-2', kind: 'deadline', name: 'Reply to the defence', stage: null, owner: null, ownerParticipantId: null, due: '2026-10-02', fields: {}, from: 'lead' },
           { id: 'w-4', kind: 'deadline', name: 'File the counterclaim', stage: null, owner: null, ownerParticipantId: null, due: '2026-09-25', fields: {}, from: 'lead' },
+          /* D-08-R8-02: a lower-case name and no date read "all the copy. No date said yet.", a fragment. */
+          { id: 'w-5', kind: 'deadline', name: 'the witness statements', stage: null, owner: null, ownerParticipantId: null, due: null, fields: {}, from: 'lead' },
+          { id: 'w-6', kind: 'deadline', name: 'the bundle of documents', stage: null, owner: null, ownerParticipantId: null, due: '2026-10-09', fields: {}, from: 'lead' },
+          /* Finished, with no date: the server says it is finished (fix plan 10, D-08-R9-02). */
+          { id: 'w-7', kind: 'deadline', name: 'the pool deck and the lobby', stage: 'Delivered', finished: true, owner: null, ownerParticipantId: null, due: null, fields: {}, from: 'lead' },
         ],
       },
       {
@@ -207,8 +235,16 @@ describe('the law firm matter’s Timeline and Obligations, both without stages'
     const rows = within(timeline).getAllByRole('row')
     expect(rows[0]).toHaveTextContent('File the counterclaim is due on Friday 25 September.')
     expect(rows[1]).toHaveTextContent('Reply to the defence is due on Friday 2 October.')
+    /* Each line a whole sentence, its first word capitalised, and one with no date says so in a sentence (D-08-R8-02). */
+    expect(rows[2]).toHaveTextContent('The bundle of documents is due on Friday 9 October.')
+    expect(rows[3]).toHaveTextContent('Nobody has given a date for the witness statements yet.')
+    /* Finished work says its stage, never that nobody gave it a date (fix plan 10, D-08-R9-02). */
+    expect(rows[4]).toHaveTextContent('The pool deck and the lobby is delivered.')
+    expect(timeline).not.toHaveTextContent('Nobody has given a date for the pool deck')
+    expect(timeline.textContent).not.toMatch(/No date said yet/)
     /* Wairimu is the lead AND the reader here, so what they added reads "You added it.". */
-    expect(within(timeline).getAllByText('You added it.').length).toBe(2)
+    /* Five: the finished pool deck row (fix plan 10) was added by the lead too. */
+    expect(within(timeline).getAllByText('You added it.').length).toBe(5)
 
     const obligations = screen.getByRole('region', { name: 'The parties' })
     expect(within(obligations).getByText('Pwani Mills')).toBeTruthy()
@@ -241,16 +277,19 @@ describe('the founder’s own check-in: a Work plan with none yet', () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
     renderBoard(FOUNDER)
     expect(await screen.findByText('This is your own check-in as a founder, about your own commitments and decisions.')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Every item, and what shows it' })).toBeTruthy()
-    expect(screen.getByText('No commitments and decisions have come up yet. You can add one below.')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Items' })).toBeTruthy()
+    /* Changed 19 December 2026 (retest 7): an empty part of the board carries no "No ... have come up yet." sentence; the founder keeps "Add one". */
+    expect(screen.queryByText(/have come up yet/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Add one' })).toBeTruthy()
   })
 
-  it('a colleague reads the same none-yet sentence without the offer to add one', async () => {
+  /* Changed 19 December 2026 (retest 7): a part with nothing in it is not drawn for a reader who cannot add to it. */
+  it('a colleague is not drawn the empty part at all', async () => {
     me = { id: 'u-akinyi', firstName: 'Akinyi', role: 'MEMBER' }
     renderBoard({ ...FOUNDER, myParticipantId: 'p-akinyi', canEditFrame: false })
     expect(await screen.findByText("This is a founder's own check-in, about their own commitments and decisions.")).toBeTruthy()
-    expect(screen.getByText('No commitments and decisions have come up yet.')).toBeTruthy()
+    expect(screen.queryByText(/have come up yet/)).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Items' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add one' })).toBeNull()
   })
 })
@@ -265,10 +304,12 @@ describe('nobody has said the kind of work yet: every section not-known', () => 
     ],
   }
 
-  it('the lead is asked to choose a kind, and every section reads as not-known, said once', async () => {
+  /* Changed 17 December 2026 (Hafsah, "never give the generic board"): the lead is never asked to choose a kind; it is read by fit. */
+  it('the lead is never asked to choose a kind, and every section reads as not-known, said once', async () => {
     me = { id: 'u-wairimu', firstName: 'Wairimu', role: 'MEMBER' }
     renderBoard(NO_KIND)
-    expect(await screen.findByRole('button', { name: 'Choose the kind of work' })).toBeTruthy()
+    await screen.findAllByText('Groundwork does not know what kind of work this check-in is about yet, so it keeps no records of this kind.')
+    expect(screen.queryByRole('button', { name: 'Choose the kind of work' })).toBeNull()
     expect(screen.queryByText(/Nobody has said what kind of work this check-in is about yet/)).toBeNull()
     /* Was pinned at 2 (the same sentence shown once per section), the exact repeated-line fault
        found live on a role-handover board (real-user walk, Kijani Foods, fault 4b): the collapsing

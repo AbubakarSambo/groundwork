@@ -5,8 +5,9 @@
  * read by code, never a reading of what it means.
  */
 import * as XLSX from 'xlsx';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
-const looksLikeANumber = (s: string) => /^\s*[-+(]?\s*[₦N$£€]?\s*\d[\d,]*(\.\d+)?\s*\)?\s*$/.test(s);
+const looksLikeANumber = (s: string) => new RegExp(String.raw`^\s*[-+(]?\s*[₦N$£€]?\s*${A_NUMBER}(\.\d+)?\s*\)?\s*$`).test(s);
 
 /** Every cell of a sheet below its first row that holds text that reads as a number, by its A1 address. */
 export function numbersTypedAsText(ws: XLSX.WorkSheet | undefined): { cell: string; text: string }[] {

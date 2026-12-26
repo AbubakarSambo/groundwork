@@ -47,3 +47,12 @@ export const CLOSING_STEPS = [
   'Finding what is still open',
   'Writing your report',
 ]
+
+/**
+ * What setting up a check-in does while the panel waits (20-day run, D-012). The set-up read "Writing your report", the closing's
+ * words, while it was working out the check-in, so the person thought a report was being written about them.
+ */
+export const SETTING_UP_STEPS = [
+  'Reading what you said',
+  'Setting up your check-in',
+]

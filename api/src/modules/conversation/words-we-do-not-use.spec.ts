@@ -88,6 +88,8 @@ describe('and it reaches the check-in', () => {
  * guard started succeeding more often - because that guard REPLACES the reply, and the replacement
  * was never checked against this list. The ban check sat fourth of seven.
  */
+/* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): the third-ask retry is gone (its note went with ASKED_IT_TWICE_ALREADY), so it is no
+   longer listed among the guards that can replace the reply before the ban check. */
 describe('and it is the last guard, so it reads what actually ships', () => {
   const src = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -97,7 +99,6 @@ describe('and it is the last guard, so it reads what actually ships', () => {
     expect(banAt).toBeGreaterThan(-1);
     for (const earlier of [
       'if (isADeadEnd(screened.text',
-      'if (alreadyAskedTwice(screened.text',
       'if (isAnEssay(screened.text',
       'if (isAVerdictAboutSomebodyElse(message',
       'if (opensByRepeatingThem(message, screened.text))',

@@ -1,3 +1,4 @@
+import { A_CLAIM_STANDS_ON_THE_RECORD } from './the-report-style';
 import { thePictureInstruction } from './the-picture-in-plain-sentences';
 
 /**
@@ -66,9 +67,10 @@ describe('what somebody reports about a customer stays the customer’s', () => 
   const it_ = thePictureInstruction({ peopleAnswered: 2, peopleExpected: 2, differenceTopics: [], aboutOnePerson: false });
   const flat2 = it_.replace(/\s+/g, ' ');
 
-  it('says it, and names the people outside a check-in it covers', () => {
-    expect(flat2).toContain("WHAT SOMEBODY REPORTS ABOUT A CUSTOMER STAYS THE CUSTOMER'S");
-    expect(flat2).toContain('a customer, a supplier, a partner or anybody outside this check-in');
+  it('says it through the one rule every report reads, which covers a colleague as well as a customer', () => {
+    expect(flat2).toContain(A_CLAIM_STANDS_ON_THE_RECORD);
+    expect(A_CLAIM_STANDS_ON_THE_RECORD).toContain('What somebody says another person said or did stays theirs');
+    expect(A_CLAIM_STANDS_ON_THE_RECORD).toContain('A claim nobody has shown proof for is said as what that person said, never as a fact.');
   });
 
   it('shows the sentence both ways, which is the only way the rule is usable', () => {

@@ -1,4 +1,5 @@
 import { someOfThemHave } from './some-of-them-has-or-have';
+import { theThingsWithProof } from './the-weekly-report';
 /**
  * CONFIDENCE IN THIS REPORT, WHICH IS NOT THE SAME QUESTION AS SPECIFICITY.
  *
@@ -27,10 +28,8 @@ export interface WhatItRestsOn {
   /** How many people this session counts, and how many of them answered. */
   answered: number;
   ofPeople: number;
-  /** Entries that were anchored to something written down rather than recalled. */
-  documented: number;
-  /** Everything said this session. */
-  saidInAll: number;
+  /** The lines said this session and the things proved among them, from the one count (the-lines-said.ts; fix plan 16, V2). */
+  proof: { said: number; proved: number };
   /** Areas the records agree on, and areas still open between them. */
   agreed: number;
   stillOpen: number;
@@ -67,8 +66,8 @@ export function howMuchThereIsToGoOn(input: WhatItRestsOn): Confidence {
   const r: WhatItRestsOn = {
     ...input,
     answered: Math.min(input.answered, input.ofPeople),
-    documented: Math.min(input.documented, input.saidInAll),
   };
+  const { said, proved } = r.proof;
   const reasons: string[] = [];
 
   const coverage = r.ofPeople > 0 ? r.answered / r.ofPeople : 0;
@@ -79,17 +78,18 @@ export function howMuchThereIsToGoOn(input: WhatItRestsOn): Confidence {
     );
   }
 
-  const documented = r.saidInAll > 0 ? r.documented / r.saidInAll : 0;
+  const provedShare = said > 0 ? Math.min(proved, said) / said : 0;
   /*
    * A STATEMENT, NOT AN ASK. This line used to tell every reader to attach a document, at a time when
    * 26 uploads across 22 grounds had changed nothing anybody could see. A document changes the record
-   * now (anchorRecordToDocuments), so the fact stands; the instruction does not. Where a document was
-   * checked, it says how many lines it backs.
+   * now (anchorRecordToDocuments), so the fact stands; the instruction does not. Where lines are
+   * proved, it says how many and how, from the one owner of proof: a line its recipient confirmed is
+   * never called "backed by a document" (one-source audit, R2).
    */
-  if (r.saidInAll > 0 && r.documented === 0) {
-    reasons.push('Everything here is from memory. Nothing said was checked against a document.');
-  } else if (documented < 0.34 && r.saidInAll > 0) {
-    reasons.push(`${r.documented} of ${r.saidInAll} lines are backed by a document. The rest is from memory.`);
+  /* Said in the one proof sentence every page says (theThingsWithProof), from the one count of lines said and things proved (fix plan 16,
+     V2). It counted its own lines and its own proved lines. */
+  if (said > 0 && provedShare < 0.34) {
+    reasons.push(`${theThingsWithProof(said, proved, false, '')!.says}${proved > 0 ? ' The rest is from memory.' : ''}`);
   }
 
   const compared = r.agreed + r.stillOpen > 0;
@@ -111,7 +111,7 @@ export function howMuchThereIsToGoOn(input: WhatItRestsOn): Confidence {
   }
 
   const score = Math.round(
-    (coverage * 45 + documented * 25 + (compared ? 1 : 0) * 15 + owned * 15),
+    (coverage * 45 + provedShare * 25 + (compared ? 1 : 0) * 15 + owned * 15),
   );
   /*
    * SOLID MEANS "ENOUGH HERE TO ACT ON", AND THERE IS NOTHING TO ACT ON WITHOUT A COMMITMENT.
@@ -138,7 +138,7 @@ export function howMuchThereIsToGoOn(input: WhatItRestsOn): Confidence {
     reasons.push('Nothing here has an owner and a date yet.');
   }
   if (!reasons.length) {
-    reasons.push('Everybody answered, what was said is anchored to documents, and the commitments have owners and dates.');
+    reasons.push('Everybody answered, a good share of what was said is proved, and the commitments have owners and dates.');
   }
 
   /* No sentence explaining the report (page audit, 24 November, row 6). */

@@ -11,15 +11,16 @@ import { EquipmentService, EQUIPMENT_REFUSED } from './the-equipment.service';
  *
  * The rules under test, each read from what the server actually hands each reader:
  *   - nobody reads or changes anything while the suite is off;
- *   - only an admin reads the board or changes it; a lead, a member, a guest and somebody outside are
- *     refused, and nothing changes;
+ *   - an admin, and whoever was named to look after equipment, read the board and change it (Halden
+ *     recording, issue 14: Comfort, a member, was named and then refused); a lead, any other member, a
+ *     guest and somebody outside are refused, and nothing changes;
  *   - who has an item is somebody in the directory, or nobody; an item's name is not used twice;
  *   - the engine can record an update somebody confirmed, by the item's name; a guest cannot;
  *   - no labels on people, no address, and nothing here reaches a check-in or its report.
  */
 
 const ORG = 'org-baridi';
-const roles: Record<string, string> = { 'u-grace': 'ADMIN', 'u-wairimu': 'LEAD', 'u-miriam': 'MEMBER', 'u-tomas': 'GUEST' };
+const roles: Record<string, string> = { 'u-grace': 'ADMIN', 'u-wairimu': 'LEAD', 'u-miriam': 'MEMBER', 'u-tomas': 'GUEST', 'u-comfort': 'MEMBER' };
 const person = (ext: string, name: string) => {
   const [givenName, familyName] = name.split(' ');
   return { externalId: ext, displayName: name, givenName, familyName, active: true, email: `${givenName.toLowerCase()}@baridi.example` };
@@ -33,8 +34,13 @@ function setup(opts: { on?: boolean } = {}) {
     { id: 'e-2', organizationId: ORG, name: 'Phone 12', holderExternalId: 'p-kwame', condition: 'Working.' },
   ];
   const prisma: any = {
+    /* Comfort, a member, is the one named to look after equipment. */
     organizationSuite: { findUnique: jest.fn(async ({ where }: any) => (
-      where.organizationId_suite.organizationId === ORG && where.organizationId_suite.suite === 'equipment' ? { isOn: opts.on ?? true } : null)) },
+      where.organizationId_suite.organizationId === ORG && where.organizationId_suite.suite === 'equipment' ? { isOn: opts.on ?? true, answers: { keeper: 'u-comfort' } } : null)) },
+    user: {
+      findUnique: jest.fn(async ({ where }: any) => (where.id === 'u-comfort' ? { firstName: 'Comfort', lastName: 'Adaji' } : null)),
+      findMany: jest.fn(async () => [{ id: 'u-comfort', firstName: 'Comfort', lastName: 'Adaji' }]),
+    },
     organizationMembership: { findUnique: jest.fn(async ({ where }: any) => {
       const { userId, organizationId } = where.userId_organizationId;
       return organizationId === ORG && roles[userId] ? { role: roles[userId] } : null;
@@ -65,18 +71,26 @@ describe('while the suite is off', () => {
   });
 });
 
-describe('only an admin', () => {
+describe('only an admin, or the one named to look after equipment', () => {
   for (const [who, userId] of [['Wairimu, a lead', 'u-wairimu'], ['Miriam, a member', 'u-miriam'], ['a guest', 'u-tomas'], ['somebody outside', 'u-nobody']]) {
     it(`${who} is refused the board and every change, and nothing changes`, async () => {
       const { svc, as, items } = setup();
       await expect(svc.board(as(userId))).rejects.toThrow(new ForbiddenException(EQUIPMENT_REFUSED.onlyAnAdmin));
       /* Reading and changing are told apart (request 181 item 5): a refused change says "change this list", not "open this board". */
-      await expect(svc.add(as(userId), { name: 'Laptop 07' })).rejects.toThrow(new ForbiddenException('Only an admin can change this list.'));
-      await expect(svc.change(as(userId), 'e-1', { condition: 'Fixed.' })).rejects.toThrow(new ForbiddenException('Only an admin can change this list.'));
+      await expect(svc.add(as(userId), { name: 'Laptop 07' })).rejects.toThrow(new ForbiddenException(EQUIPMENT_REFUSED.onlyAnAdminChanges));
+      await expect(svc.change(as(userId), 'e-1', { condition: 'Fixed.' })).rejects.toThrow(new ForbiddenException(EQUIPMENT_REFUSED.onlyAnAdminChanges));
       expect(items).toHaveLength(2);
       expect(items[0].condition).toBe('Broken screen.');
+      expect(await svc.mayKeep(ORG, userId)).toBe(false);
     });
   }
+
+  it('Comfort, a member named to look after equipment, opens the board and adds an item', async () => {
+    const { svc, as } = setup();
+    expect(await svc.mayKeep(ORG, 'u-comfort')).toBe(true);
+    const b = await svc.add(as('u-comfort'), { name: 'Laptop 07', holderId: 'p-faith' });
+    expect(b.items.find((i) => i.name === 'Laptop 07')).toMatchObject({ holder: 'Faith Kerubo' });
+  });
 });
 
 describe('Grace, an admin', () => {

@@ -255,9 +255,17 @@ export function companyPage(input: {
       title: withoutLeadingMarks(s.title),
       owner,
       tag: s.ownerExternalId ? null : 'Nobody owns it yet',
-      fedBy: nothingUnder ? 'No team feeds it' : named.length ? `Fed by ${andList([...new Set(named)])}` : null,
+      /* Where a reading is served it already says nothing reports to it, so the absence is said once (screenshot audit, 17 December). */
+      fedBy: nothingUnder ? (share?.readings.has(s.id) ? null : 'No team feeds it') : named.length ? `Fed by ${andList([...new Set(named)])}` : null,
       staleSays: stale ? `This was last updated on ${onDay(s.syncedAt)}.` : null,
-      reading: (() => { const r = share?.readings.get(s.id); return r ? { tag: r.tag, says: r.says } : null; })(),
+      /* THE READING RESTS ON WHAT FEEDS THE PRIORITY NOW (D-06-R1-01). "Pay suppliers on time" read "none of the 8 check-ins feeding it ...
+         finished" beside "Fed by D2 Month-end close": the reading was written when the old rule guessed eight feeders, and kept. The card's
+         feeders are the one source; a reading resting on a check-in that no longer feeds it is not served until it is written again. */
+      reading: (() => {
+        const r = share?.readings.get(s.id);
+        const feeds = new Set(feeding.map((g) => g.id));
+        return r && (r.restsOn ?? []).every((id) => feeds.has(id)) ? { tag: r.tag, says: r.says } : null;
+      })(),
       levels: (share?.levels.get(s.id) ?? []).map((l) => ({
         id: l.subjectId,
         depth: l.depth,

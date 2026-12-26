@@ -41,9 +41,10 @@ describe('what a target assumes is read with the target, by the same people', ()
     const src = readFileSync(join(__dirname, 'grounds.service.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '');
-    /* Gained isADecisionAboutAPerson (decision 46, 29 September 2026) alongside assumes. */
-    const selects = src.match(/objectives: \{ select: \{ id: true, name: true, target: true, ownerParticipantId: true, assumes: true, isADecisionAboutAPerson: true \}/g) ?? [];
-    expect(selects.length).toBe(2);
+    /* Gained isADecisionAboutAPerson (decision 46, 29 September 2026) alongside assumes, and direction and count (D-322W, 17 December 2026), and whether anything has been said against it (D-322W, retest 6), and a dated target's due date (D-336W). */
+    /* Since 20 December (one-source audit, R3) both reads of the ground are followed by one read of its targets, from where each thing stands. */
+    const selects = src.match(/withItsTargets\(this\.prisma, id, ground, \{ select: \{ id: true, name: true, target: true, direction: true, count: true, dueOn: true, ownerParticipantId: true, assumes: true, isADecisionAboutAPerson: true, said: \{ select: \{ id: true \}, take: 1 \} \}/g) ?? [];
+    expect(selects.length).toBe(1);
   });
 });
 

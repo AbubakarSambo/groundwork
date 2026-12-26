@@ -3,14 +3,17 @@ import { CheckInHeader } from '@/components/gw/ui/CheckInHeader'
 import { theScheduleInWords } from '@/pages/board/pictured/ThePicturedSalesBoard'
 import { plannedSessionsFor } from '@/lib/sessionCount'
 import { timesAWeek } from '@/lib/cadence'
+import { useAuthStore } from '@/stores/auth'
+import { checkInHeaderTabs } from '@/pages/grounds/ground-tabs'
 
 type Any = any
 
 /**
  * THE CHECK-IN'S OWN HEADER ON A REPORT WITH NOTHING IN IT YET (faith90-team-report.jpg, faith90-weekly-report.jpg; screens 57
- * and 58): the title, how many people and the schedule, "Your check-in", and the five tabs, as the board draws them.
+ * and 58): the title, how many people and the schedule, "Your check-in", and the tabs this person has, as the board draws them.
  */
 export function TheCheckInsOwnHeader({ groundId, ground, sessionNumber, label }: { groundId: string; ground: Any; sessionNumber?: number | null; label: string }) {
+  const me = useAuthStore((st) => st.user?.id)
   const people = (ground?.participants ?? []).length
   const planned = plannedSessionsFor(ground?.timelineDays, ground?.cadence, ground?.plannedSessions, ground?.cadenceDays)
   const now = sessionNumber ?? null
@@ -26,13 +29,8 @@ export function TheCheckInsOwnHeader({ groundId, ground, sessionNumber, label }:
       ].filter(Boolean).join(' ')}
       action={<YourCheckIn groundId={groundId} />}
       active=""
-      tabs={[
-        { key: 'board', label: 'Board', to: `/grounds/${groundId}/board` },
-        { key: 'chat', label: 'Check-in', to: `/grounds/${groundId}` },
-        { key: 'context', label: 'References and resources', to: `/grounds/${groundId}?tab=context` },
-        { key: 'record', label: 'My work', to: `/grounds/${groundId}?tab=record` },
-        { key: 'settings', label: 'People and setup', to: `/grounds/${groundId}?tab=settings` },
-      ]}
+      /* The one list of which tabs this person has (ground-tabs.ts), the same on every page of the check-in (recording 18, F4). */
+      tabs={checkInHeaderTabs(groundId, ground, me)}
     />
   )
 }

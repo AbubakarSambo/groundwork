@@ -5,8 +5,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { onceAcrossCopies, oneOrganisationAtATime, theDay } from '../prisma/once-across-copies';
 import { GroundworkEvents } from '../../common/events';
 import { EVALUATION_SCENARIOS } from '../reports/is-this-an-evaluation-check-in';
-import { labelsForParties } from '../reports/party-labels';
+import { everybodyTheLettersBelongTo, labelsForParties } from '../reports/party-labels';
 import { notesFrom, theKeyOf, whatWasWaitedFor, type AWaitOnAJobNobodyHolds } from './the-role-gap-notes';
+import { whenAWaitEnded, THE_WAITS_ITEM } from '../account/a-wait-is-open';
 
 const WEEK = 7 * 86_400_000;
 const keyOf = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -72,8 +73,8 @@ export class RoleGapNotesService {
       const deps = await this.prisma.groundDependency.findMany({
         where: { onLabel: { not: null }, ground: { organizationId, scenario: { notIn: EVALUATION_SCENARIOS } } },
         select: {
-          groundId: true, fromParticipantId: true, onLabel: true, what: true, createdAt: true, clearedAt: true,
-          ground: { select: { participants: { select: { id: true, partyType: true, roleAsDescribed: true, createdAt: true, email: true, nameGiven: true, organisationGiven: true, user: { select: { firstName: true, lastName: true, email: true } } } } } },
+          groundId: true, fromParticipantId: true, onLabel: true, what: true, createdAt: true, clearedAt: true, status: true, updatedAt: true, ...THE_WAITS_ITEM,
+          ground: { select: { participants: everybodyTheLettersBelongTo({ roleAsDescribed: true, user: { select: { firstName: true, lastName: true, email: true } } }) } },
         },
       });
 
@@ -92,9 +93,10 @@ export class RoleGapNotesService {
         if (!labelsOf.has(d.groundId)) labelsOf.set(d.groundId, labelsForParties(d.ground.participants));
         const label = labelsOf.get(d.groundId)!.get(d.fromParticipantId);
         if (!label) continue;
-        const end = d.clearedAt ? new Date(d.clearedAt) : now;
+        const ended = whenAWaitEnded(d);
+        const end = ended?.on ?? now;
         waits.push({
-          roleName, groundId: d.groundId, label, what, ended: !!d.clearedAt,
+          roleName, groundId: d.groundId, label, what, ended: !!ended,
           weeks: Math.floor((end.getTime() - new Date(d.createdAt).getTime()) / WEEK),
         });
       }

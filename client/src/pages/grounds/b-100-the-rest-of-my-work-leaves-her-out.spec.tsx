@@ -85,7 +85,7 @@ describe('a lead who only manages: the rest of My work leaves her out, same as "
     ;(groundsApi.get as any).mockResolvedValue(groundWithAManagingLead)
     renderPage('checkins')
     await screen.findByText('Halima Yusuf')
-    const row = screen.getAllByText('Baraka Mutua').map((e) => e.closest('li')).find(Boolean) as HTMLElement
+    const row = screen.getAllByText('Baraka Mutua').map((e) => e.closest('.nl-or')).find(Boolean) as HTMLElement
     expect(row.textContent).toContain('You check in when you choose. Use Check in yourself any time.')
     expect(row.textContent).not.toContain('Copy check-in link')
     expect(row.querySelectorAll('.gwui-tag-control').length).toBe(0)

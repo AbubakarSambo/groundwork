@@ -1,6 +1,5 @@
-import { thePromisesAsTheRecordKeepsThem } from './a-promise-said-done-is-read-the-same-everywhere';
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { onePromiseOneState, type APromiseAndItsState } from './your-board';
-import { theCommitmentsTheBoardReads } from './the-commitments-the-board-reads';
 
 /**
  * A PERSON'S PROMISES, READ AND COUNTED ONCE, FOR EVERY PAGE (fix plan, pattern 1; quarter test, 28 October 2026).
@@ -22,17 +21,26 @@ export async function thePromisesOf(
   if (!participantIds.length) return [];
   const inThem = { participantId: participantIds.length === 1 ? participantIds[0] : { in: [...participantIds] }, ...(opts.groundId ? { groundId: opts.groundId } : {}) };
   const [commitments, ownToDos] = await Promise.all([
-    Promise.resolve(prisma.groundCommitment?.findMany?.({ where: inThem, orderBy: { createdAt: 'asc' } })).catch(() => []),
+    /*
+     * THE PROMISES, AND ONLY THE PROMISES (fix round 28, BB: D-12-R26-02). A record line is never read as a promise: a promise keeps the line it
+     * was made from by its id (recordEntryId), and its state, action and words are the promise's own. Grace called off "I can forward it later"
+     * on 19 January; the correction had written a new line, "Withdrawn by Grace. She is not forwarding the fundi's WhatsApp quote.", which no
+     * promise was made from, and the read of "commitments kept only as record lines" listed it as one more open promise of hers, in Ask and in
+     * the correction's own list of her other promises. A promise called off stands in none of the states read here, so it is listed nowhere.
+     */
+    thePromisesNow(prisma, inThem, { orderBy: { createdAt: 'asc' } }),
     Promise.resolve(prisma.personObjective?.findMany?.({
       where: { ...inThem, authoredBy: 'self', kind: { in: ['COMMITMENT', 'TODO'] } },
       select: { id: true, groundId: true, participantId: true, text: true, kind: true, status: true, statusChangedAt: true, authoredBy: true, dueSaid: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     })).catch(() => []),
   ]);
-  /* And the commitments kept only as record lines, which the board shows (the-commitments-the-board-reads.ts). */
-  const all = await theCommitmentsTheBoardReads(prisma, participantIds, ((commitments as any[]) ?? []), { groundId: opts.groundId });
-  const asKept = await thePromisesAsTheRecordKeepsThem(prisma, all as any[], ((ownToDos as any[]) ?? []));
-  return onePromiseOneState(asKept.commitments as any, asKept.objectives as any, labelOf, opts.now ?? new Date()).sort((a, b) => a.t - b.t);
+  /*
+   * Each promise's state is its row's, as its one writer settled it (assistant/a-commitment-has-one-writer.ts), which the board reads too.
+   * No reading of the lines here decides a promise is done (retest 24, D-03-R21-01: Moses's open promise read "Done on 16 January" on My
+   * work, from a served matching of his 16 January lines, while the row and the board said open).
+   */
+  return onePromiseOneState(((commitments as any[]) ?? []) as any, ((ownToDos as any[]) ?? []) as any, labelOf, opts.now ?? new Date()).sort((a, b) => a.t - b.t);
 }
 
 export interface PromisesCounted {
@@ -57,7 +65,7 @@ export function thePromisesCounted(promises: readonly { status: string; explicit
  * "You said you would do 6 things. 2 were not done, and 4 are still open."
  */
 export function whatHappenedToThePromises(c: PromisesCounted): string {
-  if (!c.said) return 'Nothing you said you would do is on record yet.';
+  if (!c.said) return 'You have not said you would do anything yet.';
   const parts = [
     c.kept ? (c.kept === c.said ? (c.said === 1 ? 'It is done' : 'All of them are done') : `${c.kept} ${c.kept === 1 ? 'is' : 'are'} done`) : '',
     c.notDone ? `${c.notDone} ${c.notDone === 1 ? 'was' : 'were'} not done` : '',

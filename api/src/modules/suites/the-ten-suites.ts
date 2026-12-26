@@ -16,10 +16,14 @@
  * unless an admin set other approval steps (the-approval-steps.ts); the setup check (the-setup-check.ts) names anybody with no
  * manager. The old "Who approves?" answer was kept and never read, so it is gone (Batch S, S1).
  */
+import { askName } from '../assistant/ask-name';
+
+/** Where a line names the assistant: aSuitesLine puts in its name. */
+const THE_ASSISTANT = '{the assistant}';
 
 export type SuiteKey =
   | 'onboard' | 'leave' | 'time' | 'reviews' | 'leaving' | 'roles'
-  | 'spend' | 'todos' | 'customers' | 'equipment';
+  | 'spend' | 'todos' | 'customers' | 'equipment' | 'stock';
 
 export type SuiteGroup = 'People' | 'Money' | 'Work';
 
@@ -55,7 +59,7 @@ export const SUITES: readonly Suite[] = [
   },
   {
     key: 'leave', group: 'People', name: 'Leave requests', forLeads: true,
-    line: 'People ask for time off in a check-in or chat. Groundwork checks their days left and who else is off.',
+    line: `People ask for time off in a check-in or chat, and ${THE_ASSISTANT} checks their days left and who else is off.`,
     questions: [
       { id: 'days', kind: 'number', ask: 'How many days of leave does each person have in a year?', min: 0, max: 365 },
     ],
@@ -90,7 +94,7 @@ export const SUITES: readonly Suite[] = [
   },
   {
     key: 'spend', group: 'Money', name: 'Spending and budgets', forLeads: true,
-    line: 'People ask to spend in chat. Groundwork checks the budget and sends it to the right person. Shows each team’s budget against what was spent.',
+    line: `People ask to spend in chat, and ${THE_ASSISTANT} checks the budget and sends it to the right person. Shows each team’s budget against what was spent.`,
     questions: [
       { id: 'currency', kind: 'choice', ask: 'Which currency do people spend in?', options: CURRENCIES },
       { id: 'limit', kind: 'number', ask: 'What is the most a manager may approve on their own?', min: 0, max: 1_000_000_000 },
@@ -114,9 +118,30 @@ export const SUITES: readonly Suite[] = [
       { id: 'keeper', kind: 'person', ask: 'Who looks after equipment and repairs?' },
     ],
   },
+  /*
+   * THE STOCK LIST, A SUITE OF ITS OWN (the 19 December demo run, issue 12). The office's supplies were a corner of Equipment, so every one
+   * had "Who has it" and "How it is" and the card spoke of laptops. Its keeper chooses what each item records (the-stock.service.ts). Not
+   * in the prototype's ten; its words are plain and new.
+   */
+  {
+    key: 'stock', group: 'Work', name: 'Stock list', forLeads: false,
+    line: `Count the office’s supplies, such as paper, toner, soap and mops, and where each is kept. People tell ${THE_ASSISTANT} what comes in and goes out.`,
+    questions: [
+      { id: 'keeper', kind: 'person', ask: 'Who keeps the stock list?' },
+    ],
+  },
 ];
 
 export const GROUPS: readonly SuiteGroup[] = ['People', 'Money', 'Work'];
+
+/**
+ * A SUITE'S LINE, WITH THE ASSISTANT NAMED FOR THE ORGANISATION (the 21 December demo run, F3.1). The prototype's lines said "Groundwork
+ * checks", but the assistant people talk to is Ask and the organisation's name (askName), so a line holds the assistant's place and is
+ * read through here, by the Suites page and by the offer the assistant writes, never as it is stored.
+ */
+export function aSuitesLine(s: Pick<Suite, 'line'>, organisationName?: string | null): string {
+  return s.line.split(THE_ASSISTANT).join(askName(organisationName));
+}
 
 export function suiteOf(key: string): Suite | undefined {
   return SUITES.find((s) => s.key === key);

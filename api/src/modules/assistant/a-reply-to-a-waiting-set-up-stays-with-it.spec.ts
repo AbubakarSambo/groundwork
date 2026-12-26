@@ -1,0 +1,78 @@
+import { anOrganisationToSetUp, ORG } from './an-organisation-to-set-up-for-specs';
+import { WHAT_A_MESSAGE_IS_SCHEMA, A_STEP_WAITING_SCHEMA, itIsForACheckIn } from './who-a-message-is-for';
+import { aSayBackWaitingFor } from './a-check-in-set-up-by-talking';
+import { theAnswerInItsShape } from './a-question-is-answered-from-the-documents';
+
+/**
+ * A REPLY TO A WAITING SET-UP STAYS WITH IT, ON EVERY DOOR (20-day run day 01, D-131 and D-132).
+ *
+ * Wanjiru, setting up leave on WhatsApp, was asked "What happens if the head of the team doesn't respond within two working days?" and wrote
+ * "It comes to me after two days.". The reading took it for a note for the record, so it was offered to one of the check-ins she runs ("Which
+ * check-in do you mean? February on-call rota, ...") and the set-up was lost two answers later. Beside her say-back, "If someone is off sick
+ * for four days, do they need a doctor's note?" was answered "Nothing about sick leave ... has come to you here", while the say-back says
+ * "Sick leave of more than two working days needs a sick note.". Both came from one cause: the one reader of waiting work said nothing waited
+ * once the set-up was not the last thing said. Now a suite's set-up waits while it is parked, and what the reading would put in a check-in is
+ * read beside it; a reply to it goes to Ask, where the set-up hears it. A read that fails counts as a reply, so the set-up stays waiting.
+ */
+const QUESTION = "What happens if the head of the team doesn't respond within two working days?";
+const SAY_BACK = 'Here is how leave requests will work.\n\n- Each person has 18 days of annual leave a year.\n- Sick leave of more than two working days needs a sick note.\n\nShall I set it up like this? Nothing changes until you say yes.';
+
+function grace(step: 'the_check_in' | 'ask' | 'fails') {
+  const engine = {
+    respond: jest.fn(async () => ''),
+    extract: jest.fn(async (_p: string, _h: any[], tool: any) => {
+      if (tool?.name === WHAT_A_MESSAGE_IS_SCHEMA.name) return { is: 'note', checkInId: null, means: { kind: 'update' } };
+      if (tool?.name === A_STEP_WAITING_SCHEMA.name) { if (step === 'fails') throw new Error('model off'); return { for: step }; }
+      return null;
+    }),
+  };
+  const o = anOrganisationToSetUp({ engine });
+  (o.assistant as any).prompts = { getActive: async () => null };
+  /* Something else was said to her after it, as after a side question: the set-up is not the last thing said. */
+  o.prisma.assistantTurn.findMany = jest.fn(async () => [{ content: 'You have 12 days of annual leave left this year.' }]);
+  return o;
+}
+const park = (o: ReturnType<typeof grace>, kind: string, summary: string) =>
+  o.proposals.push({ id: 'pr-leave', state: 'PARKED', kind, personExternalId: 'p-grace', summary, payload: { suite: 'leave' }, createdAt: new Date() });
+const read = (o: ReturnType<typeof grace>, message: string) => o.assistant.whatTheMessageIs(ORG, 'pid-grace', { message, channel: 'whatsapp', open: [] });
+
+describe('a reply to a waiting set-up stays with it', () => {
+  it('her answer to the set-up question goes to Ask, not into a check-in (D-132)', async () => {
+    const o = grace('the_check_in');
+    park(o, 'suite_setup', QUESTION);
+    const r = await read(o, 'It comes to me after two days.');
+    expect(r.is).toBe('request');
+    expect(itIsForACheckIn(r)).toBe(false);
+  });
+
+  it('when the read of her reply fails, the set-up still hears it', async () => {
+    const o = grace('fails');
+    park(o, 'suite_setup', QUESTION);
+    expect((await read(o, 'Then it goes to me.')).is).toBe('request');
+  });
+
+  it('news about something else, beside the set-up, still goes where news goes', async () => {
+    const o = grace('ask');
+    park(o, 'suite_setup', QUESTION);
+    expect((await read(o, 'The office move is done, we are in the new building.')).is).toBe('note');
+  });
+
+  it('with nothing waiting, news is news', async () => {
+    const o = grace('the_check_in');
+    expect((await read(o, 'The office move is done, we are in the new building.')).is).toBe('note');
+  });
+
+  it('the say-back waits after a side question, with every line of it, so Ask answers from it (D-131)', async () => {
+    const o = grace('the_check_in');
+    park(o, 'suite_setup_confirm', SAY_BACK);
+    const waiting = await aSayBackWaitingFor(o.prisma, ORG, 'p-grace');
+    expect(waiting?.said).toContain('Sick leave of more than two working days needs a sick note.');
+    expect(waiting?.line).toBe(`You have not answered this yet. ${SAY_BACK}`);
+  });
+
+  it('an answer beside a waiting set-up only answers: the set-up\'s own line says the next step, not an offer in the answer', () => {
+    const read = { lead: 'Sick leave of more than two working days needs a sick note.', points: ['Each person has 10 days of paid sick leave a year.'], offer: 'Shall I set it up like this?' };
+    expect(theAnswerInItsShape(read, { all: 2000 })).toContain('Shall I set it up like this?');
+    expect(theAnswerInItsShape(read, { all: 2000, offers: false })).toBe('Sick leave of more than two working days needs a sick note.\n\nEach person has 10 days of paid sick leave a year.');
+  });
+});

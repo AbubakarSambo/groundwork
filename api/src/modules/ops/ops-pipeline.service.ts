@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { theCompaniesThatSignedUp } from './the-companies-that-signed-up';
 import { PrismaService } from '../prisma/prisma.service';
 import { OpsDeploymentStage, OpsActivityDomain } from '@prisma/client';
 import {
@@ -110,6 +111,11 @@ export class OpsPipelineService {
       blocker.summary ?? undefined,
     );
     return updated;
+  }
+
+  /** Every company that has signed up, how far it has got, and what it has asked us for (the-companies-that-signed-up.ts, D-018). */
+  companiesThatSignedUp() {
+    return theCompaniesThatSignedUp(this.prisma);
   }
 
   deployments(filter?: { blockedOnly?: boolean }) {

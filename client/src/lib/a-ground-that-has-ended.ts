@@ -98,3 +98,14 @@ export function humanEndState(value: string): string {
   }
   return said[value] ?? value.toLowerCase().replace(/_/g, ' ')
 }
+
+/**
+ * WHETHER THERE IS A NEXT CHECK-IN TO BRING SOMETHING TO (20-day run, retest 8). "Bring this to your next check-in." showed under What to
+ * settle together on a one-time check-in everybody had finished. There is a next one while the check-in has not ended and it either repeats
+ * or still has a check-in nobody has finished.
+ */
+export function thereIsANextCheckIn(g: { status?: string | null; cadence?: string | null; checkIns?: { status?: string | null }[] | null } | null | undefined): boolean {
+  if (!g || hasEnded(g.status)) return false
+  if (g.cadence !== 'ONE_TIME') return true
+  return (g.checkIns ?? []).some((c) => c.status !== 'COMPLETED')
+}

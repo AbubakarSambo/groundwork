@@ -1,15 +1,18 @@
+import { whoseIsIt } from '../grounds/a-blocker-that-says-her-or-his';
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { theDayZone } from '../../common/the-organisations-own-day';
 import { theWaitSaid } from './a-wait-said-in-full';
 import { inOurVoice } from '../reports/what-the-record-shows-over-time';
 import { theReaderSaidAsYou, aThingWithoutItsHolder } from './a-holder-in-their-own-words';
-import { howOftenItWasRaised } from './how-often-it-was-raised';
-import { aDayPeopleRead, asDate } from './one-count-for-the-sessions';
+import { aDayPeopleRead } from './one-count-for-the-sessions';
 import {
   type ACommitment, type AHandoff, type WhoIsReading,
   whoIs, whoIsWaitedOn, thatWaitsOn, aClaimOnlyTheSpeakerMakes, theirAccountOfTheWait, theTimeGivenSaid,
 } from './the-switchboards-own-sections';
 import { aPartyOutside } from './a-thing-is-not-somebody';
 import { inASentence } from './a-phrase-inside-a-sentence';
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * BLOCKERS, ONE SECTION, ONE ENTRY PER BLOCKER (request 105; the prototype's "Blockers. Each with its
@@ -18,13 +21,11 @@ import { inASentence } from './a-phrase-inside-a-sentence';
  *
  * The same facts were spread across "Waiting on" (`whoWaitedOnWhom`) and "What could go wrong"
  * (`risks`). This gathers one blocker's whole story in one place: who is waiting on whom for what,
- * every time it was raised (the days and the sessions), what the proof shows, the time given for it,
- * and what would clear it.
+ * when the wait began, the time given for it, and what would clear it. It says nothing of proof:
+ * a wait row is not linked to the item it is about (fix plan 16, V3).
  *
  * NEVER INVENTED. Every sentence is read from rows the record already holds:
- *  - every time it was raised: the check-ins it was said in (how-often-it-was-raised);
- *  - what the proof shows: a line about the same thing that a document backs or a colleague
- *    confirmed, from somebody this reader may read; otherwise that nothing on record proves it;
+ *  - when the wait began (whenTheWaitBegan, read from whenAWaitBegan);
  *  - what would clear it: only an open commitment, from somebody this reader may read, whose words
  *    name the thing waited for. Where nobody has said, the entry says so. Groundwork never suggests
  *    an action here, because a suggestion is not something the record holds;
@@ -46,26 +47,20 @@ export interface ABlocker {
   state: 'blocking' | 'waiting';
   /** Who is waiting on whom, for what, as one full sentence. */
   says: string;
-  /** Every time it was raised. */
+  /**
+   * When the wait began, from the one owner (whenAWaitBegan): "This wait began on 16 January." The field keeps its old name, which the
+   * screens and their fixtures read; `firstRaisedAt` is the day the wait began. How often is not said until a row knows its check-ins.
+   */
   raised: {
-    times: number;
     firstRaisedAt: string | null;
-    lastRaisedAt: string | null;
-    /** The sessions it was raised in, in order, where the record says which. */
-    sessions: number[];
-    /** "This has been raised 3 times, from 1 September to 23 September." */
     says: string;
-    /** "It was raised in sessions 1, 2 and 3." Null where no session is on record. */
-    inSessions: string | null;
   } | null;
-  /** What the proof shows, in a full sentence. */
-  proof: { state: 'shown' | 'none'; says: string };
-  /** The time given for it, in a full sentence, and whether it was raised again after that day. */
+  /** The time given for it, in a full sentence. */
   timeGiven: string;
   /** What would clear it, only where somebody said so. */
   wouldClearIt: string | null;
   /** Said always: what would clear it, or that nobody has said. */
-  wouldClearItSays: string;
+  wouldClearItSays: string | null;
   /** What it is holding up, where that was said with it. */
   holdingUp: string | null;
 }
@@ -138,7 +133,6 @@ const listed = (ns: string[]) => (ns.length <= 1 ? ns.join('') : `${ns.slice(0, 
 const isAre = (who: string) => (who === 'You' ? 'are' : 'is');
 const mid = (who: string) => (who === 'You' ? 'you' : /^(A|Another|One) colleague/.test(who) ? who.charAt(0).toLowerCase() + who.slice(1) : who);
 
-const isOpen = (d: AHandoff) => String(d.status).toUpperCase() !== 'CLEARED' && !d.clearedAt;
 
 export interface ALineForTheBlockers {
   id: string;
@@ -151,8 +145,6 @@ export interface ALineForTheBlockers {
   /** When it was said, and in which check-in (Release 1's raised count). */
   createdAt?: Date | string | null;
   checkInId?: string | null;
-  /** The words of the document behind it, where it can be read: proof counts only where they are about the thing waited for. */
-  documentWords?: string | null;
 }
 
 /**
@@ -186,15 +178,6 @@ const dayInFull = (d: Date) => {
   const M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   return `${W[new Date(Date.UTC(y, m - 1, day, 12)).getUTCDay()]} ${day} ${M[m - 1]}`;
 };
-const shortRange = (first: string | null, last: string | null): string => {
-  const M = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const at = (k: string) => { const [, m, d] = k.split('-').map(Number); return { m, d }; };
-  if (!first) return '';
-  const a = at(first);
-  if (!last || last === first) return `on ${a.d} ${M[a.m - 1]}`;
-  const b = at(last);
-  return a.m === b.m ? `from ${a.d} to ${b.d} ${M[b.m - 1]}` : `from ${a.d} ${M[a.m - 1]} to ${b.d} ${M[b.m - 1]}`;
-};
 /** "I'll call him back" said as theirs: "Joseph calls Mr Kariuki back". Null where it is not said as their own next step. */
 const theirNextStep = (then: string, first: string, them: string | null): string | null => {
   const m = then.trim().replace(/[.\s]+$/, '').match(/^(?:then\s+)?I(?:['’]ll| will)\s+(\w+)\s*(.*)$/i);
@@ -209,73 +192,30 @@ const theirNextStep = (then: string, first: string, them: string | null): string
 const FIRST_PERSON = /(?<![\p{L}'’])(?:I|I'm|I’m|I'll|I’ll|I've|I’ve|I'd|I’d|me|my|mine|myself|we|we'll|we’ll|we're|we’re|our|ours|us)(?![\p{L}'’])/iu;
 
 /**
- * WHAT A BLOCKER IS HOLDING UP, NEVER AS A LINE WITH NOBODY'S NAME IN IT (request 115 e).
+ * WHAT A BLOCKER IS HOLDING UP, SAID WHOLE (fix plan 15, U7, D-02-R15-05; request 115 e, item 18, run-26, B-093).
  *
- * "Once it is cleared, I will ask Chandarana for the signed agreement on 2 October when they decide." put
- * the waiting person's own "I" in the product's sentence, so nobody could tell who "I" was. Now:
- *  - where it is not said in the first person, as before: "Once it is cleared, the delivery can go out.";
- *  - where it is, and it is word for word what they typed, it is quoted as theirs and never changed:
- *    "Baraka Mwangi said that once it is cleared, "I will ask Chandarana ..."";
- *  - where it is the record's own words in the first person, "I will" becomes the name ("Baraka Mwangi
- *    will ask ..."), and only where nothing else in it is first person; otherwise it says only that they
- *    said what happens next, because rewriting more would put words in their mouth.
+ * The board used to build "Once it is cleared, X will ..." from pieces of the stored line, and every new shape of line needed a new rule:
+ * "Once it is cleared, Otieno Barasa will if socket 22 trips at night, Otieno can call the electrician directly." The extraction writer now
+ * gives `then` as one whole sentence with the work as its own subject ("The night shift can run the reefers again."), and it is said as it
+ * is. A line stored before that, a piece or a line in somebody's own "I", is not a sentence the product can say, and the wait above it
+ * already says what is in the way, so nothing is added.
  */
-/*
- * A LINE THAT STARTS WITH A VERB HAS LOST ITS SUBJECT (item 18). Tobi read "Once it is cleared, lead the client
- * meetings." and Samuel "Once it is cleared, submit the request to Finance for approval.", an order with nobody in
- * it. A line whose first word is lower case and could not begin a subject is said with the person as its subject:
- * "Once it is cleared, you will lead the client meetings." A line that starts with its own subject is left.
- */
-const STARTS_A_SUBJECT = /^(?:the|a|an|this|that|these|those|it|its|they|their|he|his|she|her|we|our|you|your|there|everyone|everybody|someone|somebody|nobody|no|each|every|all|both|one|some|any|another|other|more|most|work|everything|nothing)\b/i;
-const startsWithAVerb = (t: string): boolean => /^[a-z]/.test(t) && !STARTS_A_SUBJECT.test(t) && !/^\d/.test(t);
-
-/*
- * A THING, NOT SOMETHING TO DO (run-26, project). "testing and deployment" was given "you will" and read "Once it is
- * cleared, Samuel Otieno will testing and deployment.", and "people can write code" read "Once it is cleared, you will
- * people can write code." A line that names a thing (its first word ends in "-ing", "-tion" or "-sion") is said as
- * the thing that can go ahead. A line with its own verb after one to three words ("people can write code") is already
- * a whole clause and keeps its own subject.
- */
-const NOT_A_THING_ENDING = /^(?:bring|ring|sing|swing|fling|sting|string|cling|wring|spring|mention|question|position|sanction|function|caution|condition|commission|provision|petition|auction|envision)$/;
-const A_VERB_OF_ITS_OWN = /^(?:\S+\s+){1,3}?(?:can|could|will|would|may|might|should|must|is|are|was|were|has|have|had)\s/i;
-const A_MODAL_ANYWHERE = /\s(?:can|could|will|would|may|might|should|must|shall)\s/i;
-/** "people can write code", and "questions about client needs and contract details would go to him": a plural noun first, then a verb. */
-const HAS_ITS_OWN_VERB = { test: (t: string): boolean => A_VERB_OF_ITS_OWN.test(t) || (A_MODAL_ANYWHERE.test(t) && /^[a-z]+(?<!s)s(?:\s|$)/i.test(t) && !/^[a-z]+(?:us|is|ss)\s/i.test(t)) };
-const namesAThing = (t: string): boolean => {
-  const first = (t.split(/\s+/)[0] ?? '').toLowerCase();
-  return /(?:ing|tion|sion)$/.test(first) && !NOT_A_THING_ENDING.test(first);
-};
+export function whatItIsHoldingUp(then: string): string | null {
+  const t = then.trim();
+  return /^[A-Z0-9]/.test(t) && /[.!?]["”]?$/.test(t) && !FIRST_PERSON.test(t) ? t : null;
+}
 
 /**
- * NEVER A PROMISE THEY DID NOT MAKE (B-093). "I assumed the drivers or sales would call them" was kept as "call them", and the board said "Once it is
- * cleared, Halima Yusuf will call them". A line with no subject of its own is given the person as its subject only when what they typed shows they said
- * they would do it (`theyPromisedIt`, worked out in the-handoff-words-the-person-typed); otherwise there is no line, because a gap nobody owns is
- * already said by the blocker itself. Where nothing they typed could be read, the line is said as it was.
+ * When a wait began, from the one owner, in the organisation's own day: "This wait began on 16 January." (fix plan 17, W2). The card said
+ * "This was first raised on 18 January" (the row's own day) under a "since 13 January" read elsewhere, so one wait carried two days.
  */
-export function whatItIsHoldingUp(then: string, theirWords: string | null, who: string, theyPromisedIt = true): string | null {
-  const t = then.trim().replace(/[.!?]+$/, '');
-  const subject = who === 'You' ? 'you' : mid(who);
-  if (!FIRST_PERSON.test(t)) {
-    /* "for that deal to move forward" is not something to do: it read "Joseph Kariuki will for that deal to move forward." It says "that deal can move forward". */
-    const forItTo = /^for\s+(.+?)\s+to\s+([a-z].*)$/.exec(t);
-    if (forItTo) return `Once it is cleared, ${inASentence(forItTo[1])} can ${forItTo[2]}.`;
-    if (!theyPromisedIt && startsWithAVerb(t) && !(/^[a-z]/.test(t) && namesAThing(t) && !HAS_ITS_OWN_VERB.test(t)) && !HAS_ITS_OWN_VERB.test(t)) return null;
-    if (/^[a-z]/.test(t) && namesAThing(t) && !HAS_ITS_OWN_VERB.test(t)) return `Once it is cleared, ${inASentence(t)} can go ahead.`;
-    if (HAS_ITS_OWN_VERB.test(t)) return `Once it is cleared, ${inASentence(t)}.`;
-    return startsWithAVerb(t) ? `Once it is cleared, ${subject} will ${t}.` : `Once it is cleared, ${inASentence(t)}.`;
-  }
-  if (theirWords) {
-    const q = theirWords.trim();
-    return `${who} said that once it is cleared, "${/[.!?]$/.test(q) ? q : `${q}.`}"`;
-  }
-  /* "I can lead a client meeting" is theirs to say as "you can lead ..." too (item 18). */
-  const swapped = t.replace(/^I(?:\s+will|['’]ll)\s+/i, `${subject} will `).replace(/^I\s+can\s+/i, `${subject} can `);
-  if (swapped !== t && !FIRST_PERSON.test(swapped.slice(subject.length + 1))) return `Once it is cleared, ${swapped}.`;
-  return `${who} said what ${who === 'You' ? 'you will' : 'they will'} do once it is cleared.`;
+export function whenTheWaitBegan(d: Parameters<typeof whenAWaitBegan>[0], now = new Date()): ABlocker['raised'] {
+  const began = whenAWaitBegan(d);
+  return began ? { firstRaisedAt: began.toISOString(), says: `This wait began on ${aDayPeopleRead(began, now)}.` } : null;
 }
 
 export function theBlockers(
-  handoffs: (AHandoff & { raisedAt?: { at: Date | string | null; checkInId: string | null }[] | null; then?: string | null })[],
+  handoffs: (AHandoff & { then?: string | null })[],
   commitments: ACommitment[],
   lines: ALineForTheBlockers[],
   sessionOf: (checkInId: string | null | undefined) => number | null,
@@ -287,7 +227,7 @@ export function theBlockers(
   const kit = opts.theKitsCard ?? null;
   const out: (ABlocker & { order: number })[] = [];
   for (const d of handoffs) {
-    if (!isOpen(d)) continue;
+    if (!aWaitIsStillWaitedFor(d)) continue;
     if (d.onParticipantId && d.onParticipantId === d.fromParticipantId) continue;
     if (!r.handoffMayBeRead(d)) continue;
     const who = whoIs(r, d.fromParticipantId);
@@ -297,86 +237,21 @@ export function theBlockers(
     const says = on && aClaimOnlyTheSpeakerMakes(d) ? theirAccountOfTheWait(who, on, what, d, r) : `${theWaitSaid(who, isAre(who), on, what)}${thatWaitsOn(d)}`;
 
     /*
-     * Every time it was raised: the check-ins, each dated by when the person said it there. A wait row keeps the
-     * check-in it was LAST said in (sourceCheckInId, moved on each restatement) and the moment it was FIRST said
-     * (createdAt, the message's own moment), so the row alone paired the first day with the last check-in (Drop Access,
-     * 13 and 14 October). A row never restated keeps its own moment. A restated one is two raisings: the first at
-     * createdAt, in the check-in of the person's own message at that moment; the last at their own line about the thing
-     * in its check-in (a check-in can run over several days, Msingi, 4 to 9 November), else createdAt.
+     * WHEN THE WAIT BEGAN, AND NOTHING ELSE (fix plan 15, U2b; fix plan 17, W2). How often it was raised has no source, so it is not said;
+     * the one day said is when the wait began, from the owner every other reader reads.
      */
-    const theirs = lines.filter((l) => l.participantId === d.fromParticipantId && !!l.checkInId && !!l.createdAt);
-    /* Their own line about this thing: the one match for "they said it here", for dating a raising and for finding a new one. */
-    const saysTheThing = (l: ALineForTheBlockers) => isAboutTheThing(l.text, d.what) || namesTheThing(l.text, d.what);
-    const whenTheySaidItIn = (checkInId: string) => {
-      const at = theirs.filter((l) => l.checkInId === checkInId && saysTheThing(l)).map((l) => new Date(l.createdAt as any).getTime());
-      return at.length ? new Date(Math.min(...at)) : null;
-    };
-    const theCheckInSaidAt = (at: Date | string | null) => {
-      const t = at ? new Date(at as any).getTime() : NaN;
-      const nearest = Number.isNaN(t) ? null : theirs.reduce<ALineForTheBlockers | null>((a, b) => (!a || Math.abs(new Date(b.createdAt as any).getTime() - t) < Math.abs(new Date(a.createdAt as any).getTime() - t) ? b : a), null);
-      return nearest?.checkInId ?? null;
-    };
-    const raisedRows = (d.raisedAt?.length ? d.raisedAt : [{ at: d.createdAt ?? null, checkInId: d.sourceCheckInId ?? null }]).flatMap((x) => {
-      const first = theCheckInSaidAt(x.at);
-      if (!first || !x.checkInId || first === x.checkInId) return [x];
-      return [{ at: x.at, checkInId: first }, { at: whenTheySaidItIn(x.checkInId) ?? x.at, checkInId: x.checkInId }];
-    });
+    const raised = whenTheWaitBegan(d as any, now);
+
     /*
-     * RAISED AGAIN IN THEIR OWN WORDS (Release 1, B-19): a later check-in of the person waiting whose own line is about the thing and
-     * names who holds it ("I called Joseph yesterday about the samples.") raised it again, wait row or not.
+     * A WAIT MAKES NO PROOF CLAIM (fix plan 16, V3: D-12-R16-05; decided for the client). The wait's proof was any proved line whose words
+     * loosely matched the thing (isAboutTheThing), so the Chemka 1 and Chemka 3 checklists read as "A document backs what Peter Langat said
+     * about it" under the Chemka 4 inspection. A wait row has no link to the item it is about, so the proof owner cannot say whether this
+     * thing is proved; the card says nothing of proof until it can.
      */
-    const holderFirst = kit && d.onParticipantId ? kit.firstName(d.onParticipantId) : null;
-    if (kit && holderFirst) {
-      for (const l of theirs) {
-        if (!saysTheThing(l) || !new RegExp(`\\b${escapeRe(holderFirst)}\\b`).test(l.text)) continue;
-        if (raisedRows.some((x) => x.checkInId === l.checkInId)) continue;
-        raisedRows.push({ at: l.createdAt ?? null, checkInId: l.checkInId ?? null });
-      }
-    }
-    const often = howOftenItWasRaised(raisedRows, now);
-    const sessions = [...new Set(raisedRows.map((x) => sessionOf(x.checkInId)).filter((n): n is number => typeof n === 'number'))].sort((a, b) => a - b);
-    const raised = often
-      ? {
-        ...often,
-        sessions,
-        inSessions: sessions.length ? `It was raised in ${sessions.length === 1 ? 'check-in' : 'check-ins'} ${listed(sessions.map(String))}.` : null,
-      }
-      : null;
-
-    /* What the proof shows: a line about this thing that a document backs, or a colleague confirmed. */
     const people = new Set([d.fromParticipantId, d.onParticipantId].filter(Boolean) as string[]);
-    const backing = lines.find((l) => (l.mark === 'proven' || l.mark === 'confirmed')
-      && l.wordsMayBeRead && r.personMayBeRead(l.participantId)
-      /* Only the people in the wait (Drop Access, 16 October): Kevin's M-Pesa line about "units" was read as the proof of Mercy's
-         "delivery for the 25 units", because the lead may read everybody. Somebody else's line is never the proof of this wait. */
-      && (!l.participantId || people.has(l.participantId))
-      && isAboutTheThing(l.text, d.what)
-      /* A document backs it only where the document is about the thing too (quality pass, 18 October, B-17): Greenfield's signed
-         order, attached to Mercy's line about Joseph's samples, was read as proof of the samples. */
-      && (!l.documentWords || isAboutTheThing(l.documentWords, d.what)));
-    const proof: ABlocker['proof'] = backing
-      ? {
-        state: 'shown',
-        says: backing.mark === 'proven'
-          ? `A document backs what ${mid(whoIs(r, backing.participantId))} said about it.`
-          : `A colleague confirmed what ${mid(whoIs(r, backing.participantId))} said about it.`,
-      }
-      : { state: 'none', says: `Nothing on record proves it yet. It rests on what ${mid(who)} said.` };
-    if (kit && !backing) {
-      /* "It rests on what Mercy and Joseph both said." where the one holding it said it too (B-17). */
-      const from = d.fromParticipantId === r.meId ? 'you' : kit.firstName(d.fromParticipantId) ?? mid(who);
-      const fromFirst = kit.firstName(d.fromParticipantId);
-      const heSaidItToo = !!d.onParticipantId && lines.some((l) => l.participantId === d.onParticipantId && l.wordsMayBeRead
-        && (isAboutTheThing(l.text, d.what) || (namesTheThing(l.text, d.what) && !!fromFirst && new RegExp(`\\b${escapeRe(fromFirst)}\\b`).test(l.text))));
-      const holder = d.onParticipantId === r.meId ? 'you' : kit.firstName(d.onParticipantId ?? null);
-      proof.says = heSaidItToo && holder ? `Nothing on record proves it. It rests on what ${from} and ${holder} both said.` : `Nothing on record proves it. It rests on what ${from} said.`;
-    }
 
-    /* The time given, and whether it was raised again once that day had passed. */
-    let timeGiven = theTimeGivenSaid(d, who) ?? 'No time has been given for it.';
-    const due = asDate(d.dueOn as any);
-    const last = raised?.lastRaisedAt ? asDate(raised.lastRaisedAt) : null;
-    if (due && last && last.getTime() > due.getTime()) timeGiven += ` It was raised again after ${aDayPeopleRead(due, now)}, the day it was due.`;
+    /* The time given. */
+    const timeGiven = theTimeGivenSaid(d, who) ?? 'No time has been given for it.';
 
     /* What would clear it: only what somebody said they would do about it. */
     /* Somebody this reader may read about, or the person who holds it (never the lead, whose commitments are the
@@ -399,11 +274,13 @@ export function theBlockers(
           ? `${by} said, "${/[.!?]$/.test(words) ? words : `${words}.`}"`
           : `${by} made a commitment about it. It is in the work plan.`;
     }
+    /*
+     * WHAT WOULD CLEAR IT IS SAID ONLY WHERE SOMEBODY SAID IT, OR NOT AT ALL (fix plan 10, M2: D-03-R9-03). "Nobody has said what would clear it
+     * yet." sat on R9-03's sheets card beside its own "Once it is cleared, Florence Akello can keep to two schools every week", on a card that
+     * says it waits on Patrick's approval: the thing it waits for is what clears it, and the card already says it.
+     */
     const nobodyNamed = !d.onParticipantId && !aPartyOutside(d);
-    const wouldClearItSays = wouldClearIt
-      ?? (nobodyNamed
-        ? 'Nobody has said what would clear it, and nobody has been named as holding it.'
-        : 'Nobody has said what would clear it yet.');
+    const wouldClearItSays = wouldClearIt ?? (nobodyNamed ? 'Nobody has been named as holding it.' : null);
 
     const then = (d.then ?? '').trim();
     /* The holder's own word that they will bring it ("I'll also drop samples off for Mercy on Thursday."), for the kit's card. */
@@ -415,22 +292,22 @@ export function theBlockers(
       who,
       fromParticipantId: d.fromParticipantId,
       onParticipantId: d.onParticipantId ?? null,
-      name: d.what,
+      /* Its name stands on its own, on the card and in the top line, so "their documents" says whose, as the glance does (whoseIsIt). */
+      name: d.onParticipantId ? d.what : whoseIsIt(d.what, null, { onLabel: d.onLabel }),
       state: String(d.status).toUpperCase() === 'BLOCKING' ? 'blocking' : 'waiting',
       says,
       raised,
-      proof,
       timeGiven,
       wouldClearIt,
       wouldClearItSays,
-      holdingUp: then ? whatItIsHoldingUp(then, (d as any).thenTheirWords ?? null, who, (d as any).thenIsTheirPromise !== false) : null,
+      holdingUp: then ? whatItIsHoldingUp(then) : null,
       ...(card ?? {}),
       order: new Date(d.createdAt).getTime(),
     });
   }
-  /* The ones raised most often first, then the oldest. */
+  /* The oldest first. */
   return out
-    .sort((a, b) => (b.raised?.times ?? 1) - (a.raised?.times ?? 1) || a.order - b.order)
+    .sort((a, b) => a.order - b.order)
     .map(({ order, ...b }) => b);
 }
 
@@ -459,7 +336,7 @@ function theKitsCard(
   const what = String(d.what ?? '').trim();
   const deal = kit.deals.find((x) => what.toLowerCase().includes(x.name.toLowerCase()))
     ?? kit.deals.find((x) => {
-      const amounts = (what.match(/\d[\d,]*/g) ?? []).map((a) => a.replace(/,/g, ''));
+      const amounts = (what.match(new RegExp(String.raw`${A_NUMBER}`, 'g')) ?? []).map((a) => a.replace(/,/g, ''));
       const held = `${x.fields?.['Price each'] ?? ''} ${x.fields?.Value ?? ''}`.replace(/,/g, '');
       return amounts.some((a) => a.length >= 3 && held.includes(a));
     });
@@ -476,10 +353,6 @@ function theKitsCard(
   out.who = waiter;
   const forWhat = holder === 'You' ? what.replace(/^(?:her|his|their)\s+/i, 'your ') : what;
   if (holder) out.says = `${waiter} ${waiter === 'You' ? 'are' : 'is'} waiting on ${holder === 'You' ? 'you' : holder} for ${forWhat.charAt(0).toLowerCase()}${forWhat.slice(1).replace(/[.\s]+$/, '')}.`;
-  if (raised) {
-    const range = shortRange(raised.firstRaisedAt, raised.lastRaisedAt);
-    raised.says = `${raised.times === 1 ? 'Once' : `${raised.times} times`}, ${range}.`;
-  }
   /* Affects: the deal, and what it holds; or, where it holds no number, who decides once it comes. */
   if (deal) {
     const units = deal.units ?? null;

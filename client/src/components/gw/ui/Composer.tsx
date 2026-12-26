@@ -137,7 +137,7 @@ export function Composer({
           onClick={onSend}
           disabled={disabled || sendDisabled}
           aria-label={sendLabel}
-          className={sendText ? 'ds-btn ds-btn-main' : 'ds-btn ds-btn-main ds-btn-square'}
+          className={sendText ? 'ds-btn ds-btn-main' : `ds-btn ds-btn-main ds-btn-square${value.trim() ? '' : ' nl-nothing-yet'}`}
         >
           {sendText ?? '↑'}
         </button>

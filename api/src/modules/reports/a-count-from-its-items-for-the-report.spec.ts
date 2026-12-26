@@ -51,7 +51,7 @@ describe('what the report is told about the depots', () => {
 
   it('the report reads it from the one count every page reads, and no line is filtered out afterwards', () => {
     const source = readFileSync(join(__dirname, 'reports.service.ts'), 'utf8');
-    expect(source).toMatch(/const countsNow = await theAimsCountedNow\(/);
+    expect(source).toMatch(/const theCountsFromTheItems = countedFromItems/);
     expect(source).toMatch(/aCountFromItsItemsForTheReport\(/);
     expect(source).not.toMatch(/individual target or share/i);
   });

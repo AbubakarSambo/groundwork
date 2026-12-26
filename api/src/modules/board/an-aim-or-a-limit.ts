@@ -71,7 +71,7 @@ export function whatTheWordsSuggest(name: string | null | undefined, target?: nu
   if (target === 0 || (target == null && SAYS_ZERO.test(n))) return 'ZERO';
   if (SAYS_A_DATE.test(n)) return 'DEADLINE';
   /* A limit is read before a share: "stay under 35% of sales" is a limit on a share, not a share to keep at 35% or more. */
-  if (theWordsSayItIsALimit(n)) return 'LIMIT';
+  if (theWordsSayItIsALimit(n, target)) return 'LIMIT';
   return SAYS_A_SHARE.test(n) ? 'RATE' : 'AIM';
 }
 

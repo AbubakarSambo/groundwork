@@ -111,10 +111,12 @@ export const END_STATES: Record<GroundScenario, { value: string; label: string; 
     { value: 'GAPS_IDENTIFIED', label: 'The target needs to change.' },
     { value: 'NOT_YET', label: 'It is not settled yet, and more check-ins are needed.' },
   ],
+  /* Said of what was set for the check-in, not of a work plan and a budget it may not have: an audit, a pitch deck and a photo shoot
+     are all run this way, and each read "The work plan and the budget are approved." (20-day run, D-19-R7-01 and R7-09). */
   WORKPLAN_BUDGET: [
-    { value: 'APPROVED', label: 'The work plan and the budget are approved.' },
-    { value: 'REVISION_NEEDED', label: 'The plan needs changes before it can be approved.' },
-    { value: 'NOT_YET', label: 'It is not settled yet, because the plan is not complete.' },
+    { value: 'APPROVED', label: 'What was set is delivered as planned.' },
+    { value: 'REVISION_NEEDED', label: 'What was set can still be delivered, with a change to the plan.' },
+    { value: 'NOT_YET', label: 'It is not settled yet, because the work is not finished.' },
   ],
   /* Collect what's owed (Release 2): the same plain endings as the other recurring read, said about what is owed. */
   COLLECTIONS: [
@@ -286,7 +288,8 @@ function asReadBy(scenario: GroundScenario | string | null | undefined, o: { val
 export function theEndingSaid(scenario: GroundScenario | string | null | undefined, value: string | null | undefined, who?: TheEndingIsAbout | null): string | null {
   if (!value) return null;
   const mine = scenario ? END_STATES[scenario as GroundScenario] : undefined;
-  const found = (mine ?? []).find((o) => o.value === value) ?? (scenario === 'HELP_TEAM_UNDERSTAND' ? ONCE_OFFERED_BY_THE_ANCHOR.map(([v, label]) => ({ value: v, label })).find((o) => o.value === value) : undefined);
+  /* An update about a kind of work closes on the work board's endings (theEndingsAreOf), so its stored ending is read there too. */
+  const found = (mine ?? []).find((o) => o.value === value) ?? (scenario === GroundScenario.TEAM_UPDATES ? [...END_STATES[GroundScenario.OKR_ALIGNMENT], ...END_STATES[GroundScenario.PULSE_CHECK]].find((o) => o.value === value) : undefined) ?? (scenario === 'HELP_TEAM_UNDERSTAND' ? ONCE_OFFERED_BY_THE_ANCHOR.map(([v, label]) => ({ value: v, label })).find((o) => o.value === value) : undefined);
   return found ? asReadBy(scenario, found, who).label : null;
 }
 
@@ -298,6 +301,22 @@ export function theOutcomeIsThat(label: string): string {
   const startsWithAName = /^\S+['\u2019]s\s/u.test(t) || /^\S+ stays in the role$/u.test(t);
   const lowered = !startsWithAName && /^\p{Lu}(?:\p{Ll}|\s)/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
   return `The outcome is that ${lowered}.`;
+}
+
+/**
+ * WHICH CHECK-IN'S ENDINGS A GROUND CLOSES ON (board fit, day 02 retest 8). Durban gate was set up as an update and read as distribution
+ * operations, so its board showed the distribution sections with the update's endings ("The update keeps running.", "People stopped
+ * answering."). A board takes its outcomes from its kind: an update about a kind of work ends the way the prototype's work board ends
+ * (G1-example-check-ins/ops.txt, "On course", "Reach it with a change", "Change the target"), and only an update with no kind of work
+ * keeps the update's endings. The board, the resolution route and every sentence about how it ended read this one answer.
+ */
+/* And only with something to measure (D-357W, retest 9): the Monday ask, an update read as distribution operations with no target, ended
+   on "Change the target". With no target it ends the way the prototype's boards with none end, keeping a read on live work
+   (G1-example-check-ins/founder.txt, gov.txt, matter.txt). */
+export function theEndingsAreOf(ground: { scenario: GroundScenario; kindOfWork?: string | null; objectives?: unknown[] | null }): GroundScenario {
+  const kind = String(ground.kindOfWork ?? '').trim();
+  if (ground.scenario !== GroundScenario.TEAM_UPDATES || !kind || kind === 'none') return ground.scenario;
+  return (ground.objectives ?? []).length > 0 ? GroundScenario.OKR_ALIGNMENT : GroundScenario.PULSE_CHECK;
 }
 
 /** The endings of this kind of check-in, as this reader reads them. Without `who`, the neutral wording. */

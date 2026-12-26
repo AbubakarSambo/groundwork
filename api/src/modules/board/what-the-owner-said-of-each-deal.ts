@@ -1,6 +1,7 @@
 import { aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { aLineDropsADeal } from './a-deal-that-was-dropped';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * WHAT A DEAL'S OWNER SAID OF IT, READ FROM THEIR OWN CHECK-IN, WITH NO MODEL (Hafsah's quality pass, 18 October, B-5, B-12 to B-15).
@@ -53,7 +54,7 @@ const stageAt = (s: string | null | undefined) => STAGES.findIndex((x) => x.toLo
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
 const NOT_A_NAME = /^(?:I|We|They|He|She|It|That|This|The|And|So|But|Yes|No|Not|Still|Today|Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|KES|Ksh|Mr|Mrs|Ms|Dr)$/;
 
-const MONEY = /\b(?:KES|Ksh|KSh|KSH)\s?(\d[\d,]*)/;
+const MONEY = new RegExp(String.raw`\b(?:KES|Ksh|KSh|KSH)\s?(${A_NUMBER})`);
 const A_QUOTE = /\bquot(?:e|ed|es|ing)\b/i;
 const NOT_DONE_YET = /\b(?:will|['’]ll|going to|need to|have to|plan to|tomorrow)\b/i;
 const SAID_YES = /\b(?:said yes|accepted|agreed to)\b/i;

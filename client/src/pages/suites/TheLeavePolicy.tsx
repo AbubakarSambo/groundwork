@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { leavePolicyApi, type ALeavePlacesChange, type ALeaveType, type TheLeavePlaces, type TheLeaveRules } from '@/api/suites'
 import { Button, FieldLabel, Note, Select, TextField, ToggleChoices } from '@/components/gw/ui'
 import { useTheDesignPass } from '@/lib/the-design-pass'
+import { useAskName } from '@/lib/ask-name'
 
 /**
  * THE DESIGN PASS (21 November 2026): the policy in its sentences first, then each part under its own heading, split by hairlines,
@@ -32,6 +33,7 @@ const problemOf = (e: any) => e?.response?.data?.message || DID_NOT_GO
 export function TheLeavePolicy() {
   const qc = useQueryClient()
   const designPass = useTheDesignPass()
+  const askName = useAskName()
   const rules = useQuery({ queryKey: ['leave-rules'], queryFn: leavePolicyApi.rules, retry: false })
   const places = useQuery({ queryKey: ['leave-places'], queryFn: leavePolicyApi.places, retry: false })
   if (rules.isError) return <Note tone="muted">{problemOf(rules.error)}</Note>
@@ -43,7 +45,7 @@ export function TheLeavePolicy() {
     <div className={designPass ? 'gwui-suite-ask dp-leave-policy' : 'gwui-suite-ask'} aria-label="The leave policy">
       <p className="gwui-panel-text"><b>The leave policy</b></p>
       {[...rules.data.said, ...places.data.said].map(line => <p key={line} className="gwui-panel-text">{line}</p>)}
-      {!designPass && <p className="gwui-panel-text">You can change any of this below, or tell Groundwork, for example “sick leave is 10 days a year”. You can also paste your written leave policy to Groundwork and it will set it up from that.</p>}
+      {!designPass && <p className="gwui-panel-text">{`You can change any of this below, or tell ${askName}, for example “sick leave is 10 days a year”. You can also paste your written leave policy to ${askName} and it will set it up from that.`}</p>}
       <TypesOfLeave page={rules.data} onSaved={savedRules} />
       <TheWorkingWeek page={rules.data} onSaved={savedRules} />
       <AnnualLeave page={rules.data} onSaved={savedRules} />

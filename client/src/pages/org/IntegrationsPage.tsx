@@ -76,11 +76,14 @@ const SCOPES: { key: string; label: string; sub: string }[] = [
   { key: 'checkins:write', label: 'Link a check-in', sub: 'Attach an existing one to an objective. This does less than opening one.' },
   { key: 'findings:read', label: 'Read findings', sub: 'Read what Groundwork found missing, with no owner, or described two different ways' },
   { key: 'handovers:read', label: 'Read the brief about one person', sub: 'A handover brief, and what a lead should read before a conversation' },
-  { key: 'reports:read', label: 'Read reports', sub: 'Everybody’s account of a period, once released' },
+  { key: 'reports:read', label: 'Read reports', sub: 'What everybody said about a period, put together, once it is released' },
   { key: 'proposals:read', label: 'Read proposed changes', sub: 'Changes Groundwork suggests to an objective' },
   { key: 'proposals:write', label: 'Resolve proposed changes', sub: 'Accept or decline them from your side' },
   { key: 'chat:write', label: 'Ask from your own app', sub: 'The panel you embed, asking on behalf of one person' },
 ]
+
+/** The permission a call needs, as the key form names it and as a refusal names it. */
+const permission = (scope: string) => `“${SCOPES.find(s => s.key === scope)?.label}” (${scope})`
 
 /** A plain sentence saying what a key can do, from the scopes it was granted. */
 function whatItCanDo(scopes: string[]): string {
@@ -240,8 +243,7 @@ export function IntegrationsPage() {
 
   const setupDone = {
     key: (creds.data ?? []).some(c => !c.revokedAt),
-    /* "Something arrived" is a stronger signal than "a credential exists" - it is the difference
-       between having a key and having used it. */
+    /* `lastUsedAt` is written by a send once it is taken, never at sign-in (MachineTokenGuard). */
     used: (creds.data ?? []).some(c => c.lastUsedAt),
     webhook: (endpoints.data ?? []).length > 0,
     delivered: (deliveries.data ?? []).some(d => d.status === 'DELIVERED'),
@@ -333,7 +335,7 @@ export function IntegrationsPage() {
              */}
             <Steps>
               <Step done={setupDone.key}>Create a key. One per system you connect, so you can turn one off later without breaking the others.</Step>
-              <Step done={setupDone.used}>Your system signs in and sends something. This ticks once we have actually seen it come through.</Step>
+              <Step done={setupDone.used}>Your system signs in and sends something. This ticks once something it sent has been taken in, not when it only signs in or reads.</Step>
               <Step done={setupDone.webhook}>Tell us where you want to be told. We sign every message, so you can prove it came from us.</Step>
               <Step done={setupDone.delivered}>Receive one. This ticks the first time we deliver successfully.</Step>
             </Steps>
@@ -349,12 +351,13 @@ export function IntegrationsPage() {
               {access.data?.decidedAt && (
                 <div className="gwui-sentence-row">
                   <p className="gwui-panel-text-muted">
-                    API access approved on {whenItWas(access.data.decidedAt, 'dayAndMonthLong')}
-                    {access.data.whatFor ? `, for “${access.data.whatFor}”.` : '.'}
+                    API access was approved on {whenItWas(access.data.decidedAt, 'dayAndMonthLong')}.
+                    {access.data.whatFor && ' You asked for it in these words.'}
                   </p>
                   <Button kind="quiet" size="small" onClick={() => setTermsOpen(o => !o)}>{termsOpen ? 'Hide the terms' : 'Read the terms'}</Button>
                 </div>
               )}
+              {access.data?.decidedAt && access.data.whatFor && <p className="gwui-fine">“{access.data.whatFor}”</p>}
               {termsOpen && terms.data && (
                 <ol>
                   {(terms.data.terms ?? []).map(t => (
@@ -382,7 +385,7 @@ export function IntegrationsPage() {
                     <p className="gwui-panel-text">
                       <b>{c.name}</b>{c.revokedAt && <> <Tag tone="concern">Revoked</Tag></>}
                       <span className="gwui-field-help">
-                        {whatItCanDo(c.scopes)} {c.lastUsedAt ? `Last used ${whenItWas(c.lastUsedAt, 'dayAndTime')}.` : 'Never used.'}
+                        {whatItCanDo(c.scopes)} {c.lastUsedAt ? `It last sent something on ${whenItWas(c.lastUsedAt, 'dayAndTime')}.` : 'It has not sent anything yet.'}
                         {c.replacedByClientId && ' This key has been replaced. Revoke it once the new one is live.'}
                       </span>
                     </p>
@@ -695,7 +698,7 @@ Authorization: Bearer ${firstClientId ? 'gw_live_••••' : 'gw_live_••
   -d '{"grant_type":"client_credentials",
        "client_id":"${firstClientId ?? 'gwc_your_client_id'}",
        "client_secret":"gws_the_secret_shown_when_you_issued_it"}'`}</pre>
-            <p className="gwui-panel-text-muted">That answers with <span className="gwui-mono">access_token</span>. Send it on everything else you call after that. Here is an objective arriving from your system:</p>
+            <p className="gwui-panel-text-muted">That answers with <span className="gwui-mono">access_token</span>. Send it on everything else you call after that. Each call needs its own permission ticked on the key, and a call the key does not hold it for is refused with the permission named. Here is an objective arriving from your system, which needs {permission('subjects:write')}:</p>
             <pre className="gwui-code-block-light">{`curl -X POST ${API_ORIGIN || 'https://api.myground.work'}/api/org/v1/subjects \\
   -H 'authorization: Bearer $ACCESS_TOKEN' \\
   -H 'content-type: application/json' \\
@@ -714,7 +717,7 @@ Authorization: Bearer ${firstClientId ? 'gw_live_••••' : 'gw_live_••
          {"externalId":"OKR-143","type":"objective","title":"Cut onboarding to a week"}
        ]}'`}</pre>
             <p className="gwui-panel-text-muted">One bad row does not stop the rest. The others are stored, and what was skipped appears above with the row and the reason, so you can fix those and send them again.</p>
-            <p className="gwui-panel-text-muted">Numbers from your CRM or anywhere else go against an objective that already exists, and arrive in the check-in that asks about it:</p>
+            <p className="gwui-panel-text-muted">Numbers from your CRM or anywhere else go against an objective that already exists, and arrive in the check-in that asks about it. This needs {permission('graph:write')}:</p>
             <pre className="gwui-code-block-light">{`curl -X PUT ${API_ORIGIN || 'https://api.myground.work'}/api/org/v1/evidence \\
   -H 'authorization: Bearer $ACCESS_TOKEN' \\
   -H 'content-type: application/json' \\
@@ -728,7 +731,7 @@ Authorization: Bearer ${firstClientId ? 'gw_live_••••' : 'gw_live_••
               objective nobody is checking in about. That is not an error, so a nightly push covering everything does not fail on the parts nobody is discussing.
               Send <span className="gwui-mono">observedAt</span> and we hold your observation time rather than ours, so a figure that is three days old says so instead of looking current.
             </p>
-            <p className="gwui-panel-text-muted">Opening a check-in from inside your product:</p>
+            <p className="gwui-panel-text-muted">Opening a check-in from inside your product needs {permission('grounds:write')}:</p>
             <pre className="gwui-code-block-light">{`curl -X POST ${API_ORIGIN || 'https://api.myground.work'}/api/org/v1/grounds \\
   -H 'authorization: Bearer $ACCESS_TOKEN' \\
   -H 'content-type: application/json' \\
@@ -736,6 +739,8 @@ Authorization: Bearer ${firstClientId ? 'gw_live_••••' : 'gw_live_••
        "label":"Q4 pipeline",
        "scenario":"OKR_ALIGNMENT",
        "moment":"STARTING",
+       "cadence":"WEEKLY",
+       "timelineDays":21,
        "participants":[{"personExternalId":"SAM-1",
                         "roleAsDescribed":"Runs the pipeline"}]}'`}</pre>
             <p className="gwui-panel-text-muted">
@@ -743,14 +748,17 @@ Authorization: Bearer ${firstClientId ? 'gw_live_••••' : 'gw_live_••
               <span className="gwui-mono">NEW_HIRE</span>, <span className="gwui-mono">NEW_PROJECT</span> and <span className="gwui-mono">OKR_ALIGNMENT</span>, each with a moment of{' '}
               <span className="gwui-mono">STARTING</span>, <span className="gwui-mono">RECOGNITION</span> or <span className="gwui-mono">RESOLUTION</span>. Send one we do not have and you get a
               list of the ones we do. Somebody has to be named as opening it. A key belongs to your organisation and nobody in particular, but a check-in has a real person as its initiator, and that
-              person's name appears in the report.
+              person's name appears in the report. <span className="gwui-mono">actingPersonExternalId</span> is your id for that person, and they lead it unless you also send{' '}
+              <span className="gwui-mono">leadPersonExternalId</span>. <span className="gwui-mono">participants</span> are the people asked, by your ids.{' '}
+              <span className="gwui-mono">cadence</span> is how often they are asked, and <span className="gwui-mono">timelineDays</span> is how long it runs.
+              Every field and every fixed value is listed by <span className="gwui-mono">GET /api/org/v1/how-to-connect</span>, which any of your keys can read.
             </p>
             <p className="gwui-panel-text-muted">Back come the check-in id and one invitation link per person, addressed by your own ids rather than by email, so you deliver them inside the product those people already have open. We email them as well.</p>
             <p className="gwui-panel-text-muted">And what a lead should read before a hard conversation, for one named person:</p>
             <pre className="gwui-code-block-light">{`curl ${API_ORIGIN || 'https://api.myground.work'}/api/org/v1/people/SAM-1/before-a-conversation \\
   -H 'authorization: Bearer $ACCESS_TOKEN'`}</pre>
             <p className="gwui-panel-text-muted">
-              It needs the same permission as reading one person’s desk, not the findings one. This is a great deal more than a finding, and no integration should get it by accident.
+              It needs {permission('handovers:read')}, not the findings one. This is a great deal more than a finding, and no integration should get it by accident.
               What comes back carries <span className="gwui-mono">sections</span> with where each came from, a <span className="gwui-mono">completeness</span> reading saying how much of a picture this is, and a{' '}
               <span className="gwui-mono">refusal</span> stating that it is not an assessment. Show all three. Where the record holds nothing, you get that said plainly rather than an empty page,
               so a lead is never handed a blank screen about a person and left to read it as a verdict.

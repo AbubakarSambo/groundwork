@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ResolutionPanel } from './ResolutionPanel'
 import { resolutionApi } from '@/api/resolution'
@@ -105,7 +105,9 @@ describe('what the lead sees on the same ground', () => {
   it('can choose', async () => {
     ;(resolutionApi.get as any).mockResolvedValue(state({ viewerIsLead: true }))
     renderPanel()
-    expect(await screen.findByText('Save the outcome and end it')).toBeTruthy()
+    /* The new page asks one thing at a time: the button comes once an outcome is chosen. */
+    fireEvent.click(await screen.findByText('Keep the hire'))
+    expect(screen.getByText('Save the outcome and end it')).toBeTruthy()
   })
 
   it('is told it is theirs to decide, and that what people shared stands either way', async () => {

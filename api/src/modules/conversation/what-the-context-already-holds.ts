@@ -1,3 +1,4 @@
+import { aQuestionsMark } from '../grounds/a-question-asked-word-for-word';
 import { theDayAPromiseWasFor } from './each-earlier-thing-has-its-day';
 /**
  * WHAT THE LEAD ALREADY WROTE DOWN, IN THE CONVERSATION THAT ASKS ABOUT IT.
@@ -83,8 +84,9 @@ export function theQuestionsTheLeadWants(confirmed: string[]): string {
   if (!rows.length) return '';
   return [
     `${rows.length === 1 ? 'A QUESTION' : 'QUESTIONS'} TO ASK THIS PERSON, WORD FOR WORD. Each one was confirmed exactly as it is written here:`,
-    ...rows.slice(0, 5).map((r) => `- "${r}"`),
+    ...rows.slice(0, 5).map((r, i) => `- "${r}" Its mark is ${aQuestionsMark(i + 1)}.`),
     'Ask each one exactly as it is written, word for word, as a sentence of its own, once, at the point where it fits what is being discussed. Do not change its words and do not add to it. Never say who wants it asked, and never read them out as a list.',
+    `When you ask one, write its mark straight after the sentence that asks it, for example "Have you sent it? ${aQuestionsMark(1)}". Nobody reads the mark; Groundwork puts the confirmed words there. Write a mark only for the question you are asking, and none when you ask something else.`,
     /* B-017: Amani's first check-in opened three minutes after Wairimu confirmed her question, and closed without it.
        "Where it fits" left it to chance, so it is asked in this check-in, before it closes, whatever else came up. */
     'Ask it in this check-in. If the conversation is about to close and it has not been asked yet, ask it before you close.',

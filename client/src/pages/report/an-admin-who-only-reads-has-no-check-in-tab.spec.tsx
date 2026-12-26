@@ -11,7 +11,9 @@ import { TheReportHeader } from './TheReportHeader'
 function header(canRunThisCheckIn: boolean, isAParty: boolean) {
   return render(
     <MemoryRouter>
-      <TheReportHeader id="g1" title="Sales team, Q3" cadence={null} plannedSessions={null} canRunThisCheckIn={canRunThisCheckIn} isAParty={isAParty} active="report" />
+      {/* Changed for recording 18, F1.2 and F1.4: the tabs are read from the check-in and who is reading, by the one owner every check-in
+          page reads, so the header is handed those, not two flags of its own. */}
+      <TheReportHeader id="g1" title="Sales team, Q3" cadence={null} plannedSessions={null} canRunThisCheckIn={canRunThisCheckIn} ground={{ initiatorId: canRunThisCheckIn ? 'u-me' : 'u-lead', participants: [canRunThisCheckIn ? { userId: 'u-me' } : null, isAParty ? { userId: 'u-me' } : null].filter(Boolean) }} me="u-me" active="report" />
     </MemoryRouter>,
   )
 }
@@ -21,7 +23,7 @@ describe('the check-in header for someone who only reads', () => {
     header(false, false)
     const tabs = screen.getAllByRole('tab').map((a) => a.textContent)
     /* "Context" renamed to "References and resources" so the tab's name says what it now holds. */
-    expect(tabs).toEqual(expect.arrayContaining(['Board', 'References and resources', 'People and setup']))
+    expect(tabs).toEqual(expect.arrayContaining(['Board', 'Files', 'People']))
     expect(tabs).not.toContain('Check-in')
     expect(tabs).not.toContain('My work')
     expect(screen.queryByText('Your check-in')).toBeNull()

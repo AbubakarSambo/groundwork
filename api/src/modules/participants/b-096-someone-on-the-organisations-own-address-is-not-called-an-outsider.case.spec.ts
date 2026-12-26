@@ -7,11 +7,14 @@ import { WhoIsWaitingAtTheDoorService } from './who-is-waiting-at-the-door.servi
  */
 function make(email: string, opts: { seatsFull?: boolean; viaInvitation?: boolean } = {}) {
   const request = {
-    id: 'r1', userId: 'u-halima', email, organizationId: 'o1', groundId: 'g1', requestedByUserId: 'u-baraka',
+    id: 'r1', userId: 'u-halima', email, organizationId: 'o1', groundId: null, requestedByUserId: 'u-baraka',
     createdAt: new Date('2026-10-09T01:00:00Z'), lastRemindedAt: null, viaInvitation: opts.viaInvitation ?? true,
     organization: { name: 'Msingi Foods', email: 'grace@msingi.test', joinDomain: null },
   };
   const prisma: any = {
+    /* Waiting, as the one reader of waiting reads it: their place here held, with the request below (third review, item 6). "Almost in" is
+       for somebody with no check-in to do meanwhile, so the request carries none (updated 15 December 2026, group C third review). */
+    organizationMembership: { findUnique: jest.fn(async () => ({ heldForASeat: true })) },
     membershipRequest: { findFirst: jest.fn(async () => request), findMany: jest.fn(async () => [{ ...request, user: { firstName: 'Halima', lastName: 'Yusuf' } }]) },
     organization: { findUnique: jest.fn(async () => ({ ownerUserId: 'u-grace', email: 'grace@msingi.test', joinDomain: null })) },
     user: {

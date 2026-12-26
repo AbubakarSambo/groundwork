@@ -23,7 +23,7 @@ export async function theSessionANewcomerStartsIn(db: any, groundId: string, now
     where: { id: groundId },
     select: {
       timelineDays: true, cadence: true, cadenceDays: true, runsUntilEnded: true,
-      participants: { where: { leftAt: null }, select: { id: true, userId: true, partyType: true, managingOnly: true, joinedAt: true, user: { select: { awaitingOrgApproval: true } } } },
+      participants: { where: { leftAt: null }, select: { id: true, userId: true, partyType: true, managingOnly: true, joinedAt: true } },
       checkIns: { where: { isSetup: false }, select: { participantId: true, sessionNumber: true, status: true, availableFrom: true, createdAt: true } },
     },
   })).catch(() => null);

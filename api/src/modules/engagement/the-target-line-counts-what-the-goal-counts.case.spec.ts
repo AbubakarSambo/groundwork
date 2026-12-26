@@ -27,12 +27,12 @@ describe('what a goal counts is the thing its number counts', () => {
 describe('Wairimu reads her morning target line against the waitlist', () => {
   /* The board as it now serves the goal: no count from the deals, Amani's 6 said against it, and the change. */
   const board = {
-    objectives: [{ id: 'o1', name: WAITLIST, target: 15, count: 0, ownerParticipantId: null, changed: CHANGED, saidBy: [{ participantId: 'p-amani', name: 'Amani Wekesa', count: 6, atSession: 5 }] }],
+    objectives: [{ id: 'o1', name: WAITLIST, target: 15, count: 0, ownerParticipantId: null, changed: CHANGED, saidBy: [{ participantId: 'p-amani', name: 'Amani Wekesa', said: 'Six shops are on my waitlist.', says: 'Amani Wekesa said on Friday 20 November, Six shops are on my waitlist. It is not counted until it is shown.' }] }],
     workRecords: [{ section: 'Deal grid', rows: [{ kind: 'deal', name: 'Mama Njeri Duka', stage: 'Won', group: 'won', fields: { Units: '20' } }, { kind: 'deal', name: 'Duka Bora', stage: 'Won', group: 'won', fields: {} }] }],
   };
   it('never says the waitlist is sold, and says the goal, what was said and the change', () => {
     const text = theTargetLines(board, new Date('2026-11-23T04:00:00Z'), 'Africa/Nairobi').lines[0].text;
     expect(text).not.toMatch(/of 15 sold|short/);
-    expect(text).toBe(`The team’s goal is “${WAITLIST}”. Amani said 6, and none of it is on a deal yet, so none of it is proven. ${CHANGED}`);
+    expect(text).toBe(`The team’s goal is “${WAITLIST}”. Amani Wekesa said on Friday 20 November, Six shops are on my waitlist. It is not counted until it is shown. ${CHANGED}`);
   });
 });

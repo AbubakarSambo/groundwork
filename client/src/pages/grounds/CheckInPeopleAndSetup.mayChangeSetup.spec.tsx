@@ -94,7 +94,7 @@ function theControls() {
     name: change('Name'),
     howOften: change('How often'),
     targets: change('Targets'),
-    confirming: change('Confirming each other’s work'),
+    confirming: change('Do people work together?'),
     simplerWords: change('Simpler words'),
     blocked: change('When someone is blocked'),
   }
@@ -102,6 +102,14 @@ function theControls() {
 function offeredEveryOne() {
   const c = theControls()
   for (const k of Object.keys(c) as (keyof typeof c)[]) expect(c[k], k).toBeTruthy()
+}
+/* Who sees whose numbers stays the lead's own until she has left (the 19 December demo run, issue 8): an admin is offered the rest while she is here. */
+function offeredAllButTheLeadsOwn() {
+  const c = theControls()
+  for (const k of Object.keys(c) as (keyof typeof c)[]) {
+    if (k === 'targets') expect(c[k], k).toBeNull()
+    else expect(c[k], k).toBeTruthy()
+  }
 }
 function offeredNone() {
   const c = theControls()
@@ -118,17 +126,17 @@ describe('Naomi, an admin on Tendai\'s check-in, is not offered setup changes th
     offeredNone()
   })
 
-  it('still offers them when the server actually grants it (mayChangeSetup: true)', async () => {
+  it('still offers them when the server actually grants it (mayChangeSetup: true), all but the lead\'s own while the lead is here', async () => {
     renderWith({ ground: ground({ mayChangeSetup: true }) })
     await drawn()
-    offeredEveryOne()
+    offeredAllButTheLeadsOwn()
   })
 
   it('falls back to the old role check only when the server has not sent the field at all', async () => {
     renderWith({ ground: ground() })
     await drawn()
     // isOrgAdmin: true in these props, and no mayChangeSetup field on the ground payload.
-    offeredEveryOne()
+    offeredAllButTheLeadsOwn()
   })
 })
 
@@ -154,7 +162,7 @@ describe('every H10 control asks the same question, for each kind of reader', ()
   })
 
   it('Naomi is offered every one of them once the server says Tendai has left', async () => {
-    renderWith({ ground: ground({ mayChangeSetup: true }) })
+    renderWith({ ground: ground({ mayChangeSetup: true, leadHasLeft: true }) })
     await drawn()
     offeredEveryOne()
   })

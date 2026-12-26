@@ -16,7 +16,7 @@ const ORG = '494f8e2d-f920-4132-8252-e17fb7bf7172';
 const P = { wanjiru: '3e60b08a-d31d-4b7e-9adc-b4c60bd4b0f1', brian: 'e9e2d42c-c918-491e-8b13-73b212ec6f2c', aisha: '1fdbb152-b086-44f4-8c1f-172734ff06ba' };
 const U = { wanjiru: 'u-wanjiru', brian: 'u-brian', aisha: 'u-aisha' };
 const NAMES: Record<string, [string, string]> = { [P.wanjiru]: ['Wanjiru', 'Muchemi'], [P.brian]: ['Brian', 'Otieno'], [P.aisha]: ['Aisha', 'Kamau'] };
-const person = (id: string, userId: string) => ({ id, groundId: G, userId, email: `${NAMES[id][0].toLowerCase()}@muchemi.test`, nameGiven: null, managingOnly: false, leftAt: null, partyType: id === P.wanjiru ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: NAMES[id][0], lastName: NAMES[id][1], awaitingOrgApproval: false }, checkIns: [] });
+const person = (id: string, userId: string) => ({ id, groundId: G, userId, email: `${NAMES[id][0].toLowerCase()}@muchemi.test`, nameGiven: null, managingOnly: false, leftAt: null, partyType: id === P.wanjiru ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: NAMES[id][0], lastName: NAMES[id][1] }, checkIns: [] });
 const PEOPLE = [person(P.wanjiru, U.wanjiru), person(P.brian, U.brian), person(P.aisha, U.aisha)];
 const PERSON_OF = (id: string) => PEOPLE.find((p) => p.id === id);
 

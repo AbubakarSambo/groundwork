@@ -12,9 +12,9 @@ import { GroundsService } from './grounds.service';
 function pageFor(viewer: string, opts: { role?: 'MEMBER' | 'ADMIN'; peers?: boolean; held?: boolean; declined?: boolean } = {}) {
   const held = opts.held ?? true;
   const participants = [
-    { id: 'pRukia', userId: 'userRukia', email: 'rukia@example.test', partyType: 'INITIATOR', roleAsDescribed: null, managingOnly: false, user: { firstName: 'Rukia', lastName: 'Otieno', awaitingOrgApproval: false }, createdAt: new Date('2026-08-31') },
-    { id: 'pAmani', userId: 'userAmani', email: 'amani@example.test', partyType: 'PARTICIPANT', roleAsDescribed: null, managingOnly: false, user: { firstName: 'Amani', lastName: 'Wekesa', awaitingOrgApproval: false }, createdAt: new Date('2026-09-01') },
-    { id: 'pFaraji', userId: 'userFaraji', email: 'faraji@example.test', partyType: 'PARTICIPANT', roleAsDescribed: null, managingOnly: false, user: { firstName: 'Faraji', lastName: 'Odhiambo', awaitingOrgApproval: held }, createdAt: new Date('2026-09-02') },
+    { id: 'pRukia', userId: 'userRukia', email: 'rukia@example.test', partyType: 'INITIATOR', roleAsDescribed: null, managingOnly: false, user: { firstName: 'Rukia', lastName: 'Otieno' }, createdAt: new Date('2026-08-31') },
+    { id: 'pAmani', userId: 'userAmani', email: 'amani@example.test', partyType: 'PARTICIPANT', roleAsDescribed: null, managingOnly: false, user: { firstName: 'Amani', lastName: 'Wekesa' }, createdAt: new Date('2026-09-01') },
+    { id: 'pFaraji', userId: 'userFaraji', email: 'faraji@example.test', partyType: 'PARTICIPANT', roleAsDescribed: null, managingOnly: false, user: { firstName: 'Faraji', lastName: 'Odhiambo' }, createdAt: new Date('2026-09-02') },
   ];
   const ground: any = {
     id: 'g1', organizationId: 'org1', initiatorId: 'userRukia', createdAt: new Date(), scenario: 'OKR_ALIGNMENT', cadence: 'WEEKLY',
@@ -40,7 +40,16 @@ function pageFor(viewer: string, opts: { role?: 'MEMBER' | 'ADMIN'; peers?: bool
       findUnique: jest.fn(async () => ({ role: opts.role ?? 'MEMBER', organizationId: 'org1' })),
       findMany: jest.fn(async () => [{ id: 'userJuma', firstName: 'Juma', lastName: 'Mwangi' }]),
     },
-    membershipRequest: { findMany: async () => (opts.declined ? [{ userId: 'userFaraji', status: 'DECLINED', decidedByUserId: 'userJuma', decidedAt: new Date('2026-09-29') }] : []) },
+    /* Updated 15 December 2026 (group C third review): Faraji waits by the one fact of waiting, his place here held with a request for an
+       admin's yes, still open or declined; the old flag on his sign-in is no longer read. */
+    organizationMembership: {
+      findMany: async ({ where }: any) => (held && where?.heldForASeat === true ? [{ userId: 'userFaraji' }] : []),
+      findUnique: async ({ where }: any) => ({ role: opts.role ?? 'MEMBER', heldForASeat: held && where?.userId_organizationId?.userId === 'userFaraji' }),
+    },
+    membershipRequest: {
+      findMany: async () => (!held ? [] : opts.declined ? [{ userId: 'userFaraji', status: 'DECLINED', decidedByUserId: 'userJuma', decidedAt: new Date('2026-09-29') }] : [{ userId: 'userFaraji', status: 'PENDING', decidedByUserId: null, decidedAt: null }]),
+      findFirst: async ({ where }: any) => (held && !opts.declined && where?.userId === 'userFaraji' && where?.status === 'PENDING' ? { id: 'r1' } : null),
+    },
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },

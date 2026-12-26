@@ -142,14 +142,15 @@ describe('a reply asked for again is read against the instruction it was asked a
     expect(src).not.toMatch(/\.respond\(`\$\{fullSystem\}/);
     /* 3 since 2 November 2026: the eighteen re-asks after a reply are one re-ask carrying every failing instruction; with the opener's and the invention note's, three retries, all through the leak check. (20 from 13 October.) */
     /* 4 since the Halden round 3, group 12 review: a turn with nothing to answer is asked for once more, with the reason, where the turn is decided ("never sent"), and that goes through the leak check too. */
-    expect((src.match(/\.respond\(this\.keptForTheLeakCheck\(/g) ?? []).length).toBe(4);
+    /* 3 again since 26 December 2026: the invention note's own retry had nothing calling it and was deleted (f7b2258fc). */
+    expect((src.match(/\.respond\(this\.keptForTheLeakCheck\(/g) ?? []).length).toBe(3);
   });
 });
 
 describe('the note a reply is asked for again with is cut, whatever voice it copies', () => {
   /* Exactly as Wairimu, the lead, read it (final evaluation, profile 1, week 1, her first session). */
   const WAIRIMU_READ =
-    'Still thinking about Brian, no decision yet. Let it go and ask about something else that matters here. Do not rephrase it and do not explain why you wanted it. If it genuinely matters and nobody has answered it, it belongs in the report as still open, not in a fourth question.\n\nWhat else is on your mind this week?';
+    'Still thinking about Brian, no decision yet. Read the conversation and decide. If it asks the same thing again, they have answered it as far as they can, so let it go and ask about something else that matters here, without rephrasing it or saying why you wanted it. Never ask about something they have already told you in this conversation, or something it settles.\n\nWhat else is on your mind this week?';
   const lead = { id: 'ci-wairimu', groundId: 'g1', participantId: 'p-wairimu', participant: { partyType: PartyType.INITIATOR } };
   const saving = () => {
     const prisma: any = {
@@ -162,23 +163,27 @@ describe('the note a reply is asked for again with is cut, whatever voice it cop
     return s;
   };
 
+  /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): the note Wairimu read was ASKED_IT_TWICE_ALREADY, and it is no longer handed to
+     the model on any path, so no reply can copy it. What is checked now is that it is nowhere in the product to be handed, and that a reply
+     with her own words and the question is saved as it is. A copy of any other instruction is still cut against the prompt (above). */
   it('saved, the lead reads her own words back and the question, and none of our note', async () => {
     const s = saving();
     s.setThePromptForThisTurn('ci-wairimu', PROMPT);
-    const saved: string = await s.theTurnAsItIsSaved(lead, WAIRIMU_READ);
-    expect(saved).not.toMatch(/Let it go|Do not rephrase|fourth question|belongs in the report/);
+    const saved: string = await s.theTurnAsItIsSaved(lead, 'Still thinking about Brian, no decision yet.\n\nWhat else is on your mind this week?');
     expect(saved).toBe('Still thinking about Brian, no decision yet.\n\nWhat else is on your mind this week?');
   });
 
-  it('and it is cut even where the retry went out by a path that did not keep it', async () => {
-    const s = saving();
-    const saved: string = await s.theTurnAsItIsSaved(lead, WAIRIMU_READ);
-    expect(saved).not.toMatch(/Let it go|Do not rephrase|fourth question/);
+  it('and the note is on no path to the model, so no retry can carry it', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'conversation.service.ts'), 'utf8');
+    expect(src).not.toMatch(/ASKED_IT_TWICE_ALREADY|askedItTwiceAlready\(/);
+    expect(WAIRIMU_READ).toContain('Read the conversation and decide');
   });
 
+  /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): ASKED_IT_TWICE_ALREADY is gone from the product, so the note Wairimu read is
+     given here as it was, to prove the cut still works on a fixed note in any voice. */
   it('the function alone: a note copied in any voice is cut', () => {
-    const { ASKED_IT_TWICE_ALREADY } = jest.requireActual('./asked-twice-and-told-no-twice');
-    const r = withoutOurInstructions(WAIRIMU_READ, '', ['Still thinking about Brian, no decision yet.'], [], [ASKED_IT_TWICE_ALREADY]);
+    const THE_NOTE_SHE_READ = `Your question may ask them the same thing again as the questions you asked earlier in this check-in, listed below. Read the conversation and decide. If it asks for something those did not ask, keep your reply as it is. If it asks the same thing again, they have answered it as far as they can, so let it go: if they have said they are done, or there is nothing else here that matters, end the check-in now, in your own words; otherwise ask about something else that matters here, without rephrasing it or saying why you wanted it. Never ask about something they have already told you in this conversation, or something it settles.`;
+    const r = withoutOurInstructions(WAIRIMU_READ, '', ['Still thinking about Brian, no decision yet.'], [], [THE_NOTE_SHE_READ]);
     expect(r.cut).toHaveLength(3);
   });
 });

@@ -88,9 +88,10 @@ export function whenItWas(d: Date | string | number | null | undefined, purpose:
  * THE LAST DAY OF SOMETHING, WITH ITS YEAR WHEN THE YEAR IS NOT THE ONE IT IS COUNTED FROM (journey
  * test, 12 October 2026). A check-in made on 11 October 2026 to run a year said "until 11 October" on
  * its invitation and in setup, which reads as the day it was made. The year is said only when it
- * differs, so "until 30 September" stays as the prototype has it.
+ * differs, so "until 30 September" stays as the prototype has it. Counted from the server's now, never the browser's: the invitation
+ * page said "until 26 March 2027" on a server whose year is 2027 (retest 16).
  */
-export function theLastDay(end: Date | string | number | null | undefined, from: Date | string | number = new Date(), timeZone?: string): string {
+export function theLastDay(end: Date | string | number | null | undefined, from: Date | string | number = theServersNow(), timeZone?: string): string {
   if (end === null || end === undefined || end === '') return ''
   const e = end instanceof Date ? end : new Date(end)
   const f = from instanceof Date ? from : new Date(from)

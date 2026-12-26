@@ -19,7 +19,7 @@ const service = (status: CheckInStatus, parties: { id: string }[] = []) => {
   const events = { emit: jest.fn() };
   const prisma: any = {
     checkIn: {
-      findUnique: jest.fn(async () => ({ id: 'ci', groundId: 'g', participantId: 'p', sessionNumber: 1, status, participant: { userId: 'me', user: { awaitingOrgApproval: false } } })),
+      findUnique: jest.fn(async () => ({ id: 'ci', groundId: 'g', participantId: 'p', sessionNumber: 1, status, participant: { userId: 'me', user: {} } })),
       update: jest.fn(async (a: any) => a),
       count: jest.fn(async ({ where }: any) => (where?.status === CheckInStatus.COMPLETED ? 1 : parties.length)),
       findFirst: jest.fn(async () => ({ id: 'theirs', participantId: 'other' })),

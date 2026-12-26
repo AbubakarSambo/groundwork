@@ -10,7 +10,7 @@ import { conversationApi } from '@/api/conversation'
  *
  * The engine can close a conversation on its own reply, before the person presses anything - the
  * transcript then serves `endCard` with the check-in still `IN_PROGRESS` (not yet `COMPLETED`,
- * which only happens once they press "That's right, finish"). Reloading the page at that exact
+ * which only happens once they press "Yes, that’s right"). Reloading the page at that exact
  * point used to lose the end card entirely: `t.endCard` was stored, but nothing set `done`, so the
  * card (gated on `done && !completed && !declined`) did not render, the header fell back to its
  * default "About ten minutes" instead of "That's everything for today", and the only control left
@@ -56,14 +56,14 @@ describe('reloading a check-in the engine has already closed, but not yet confir
 
   it('shows the end card, not the bare "Finish my check-in now" fallback', async () => {
     renderChat()
-    expect(await screen.findByRole('button', { name: /That’s right, finish/i }, { timeout: 4000 })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Yes, that’s right/i }, { timeout: 4000 })).toBeTruthy()
     expect(screen.queryByText(/Finish my check-in now/i)).toBeNull()
   }, 15_000)
 
   /* Changed 3 November evening: the header has no line under the name at all now, so nothing there can disagree with the card. */
   it('keeps the header consistent with the card: no "About ten minutes" and no line under the name', async () => {
     renderChat()
-    await screen.findByRole('button', { name: /That’s right, finish/i }, { timeout: 4000 })
+    await screen.findByRole('button', { name: /Yes, that’s right/i }, { timeout: 4000 })
     expect(screen.queryByText('That’s everything for today')).toBeNull()
     expect(screen.queryByText('About ten minutes')).toBeNull()
   }, 15_000)

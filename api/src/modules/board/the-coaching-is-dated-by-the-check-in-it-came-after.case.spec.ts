@@ -1,5 +1,6 @@
 import { R2, theRunAsADatabase, aPersonRecordTable, thePersonOf, THE_END_OF_THE_RUN } from './the-persons-record-bed';
 import { rebuildThePersonsRecords, readThePersonsRecord } from './the-persons-record-store';
+import { thePerson } from '../conversation/who-may-read-a-line';
 
 /**
  * THE COACHING IS DATED BY THE CHECK-IN IT CAME AFTER (browser test, 21 October 2026). Drop Access's records were built once, on Wednesday
@@ -11,7 +12,7 @@ describe('the coaching is dated by the check-in it came after', () => {
     const table = aPersonRecordTable();
     const twoDaysLater = new Date(THE_END_OF_THE_RUN.getTime() + 2 * 86_400_000);
     await rebuildThePersonsRecords(theRunAsADatabase('drop', { personRecord: table }), R2.drop.ground.id, twoDaysLater);
-    const stored = await readThePersonsRecord({ personRecord: table }, thePersonOf('drop', 'Joseph').participantId);
+    const stored = await readThePersonsRecord({ personRecord: table }, thePersonOf('drop', 'Joseph').participantId, thePerson(thePersonOf('drop', 'Joseph').participantId));
     const given = stored!.coaching[stored!.coaching.length - 1];
     const lastDone = [...stored!.record.checkIns].reverse().find((c) => c.done && c.sessionNumber <= given.afterSession)!;
     expect(given.givenOn).toBe(lastDone.on);

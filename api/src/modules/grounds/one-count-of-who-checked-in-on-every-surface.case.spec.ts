@@ -1,3 +1,4 @@
+import { isASessionOfTheirs } from './the-sessions-done';
 import { theSessionAndItsCount } from './this-sessions-count';
 import { howACheckInIsGoing } from './how-a-check-in-is-going';
 import { theSessionRowsOf, theRoundsDone } from './the-sessions-done';
@@ -105,7 +106,7 @@ describe('one count of who has checked in, read the same on every surface', () =
     expect(numbered.find((r) => r.participantId === 'olu')?.sessionNumber).toBe(2);
     expect(ROWS.find((r) => r.participantId === 'olu')?.sessionNumber).toBe(1);
     /* Everybody there from the start keeps their numbers, and numbering twice changes nothing. */
-    expect(numbered.filter((r) => r.participantId !== 'olu').map((r) => r.sessionNumber)).toEqual(ROWS.filter((r) => r.participantId !== 'olu').map((r) => r.sessionNumber));
+    expect(numbered.filter((r) => r.participantId !== 'olu').map((r) => r.sessionNumber)).toEqual(ROWS.filter((r) => r.participantId !== 'olu' && isASessionOfTheirs(r as any)).map((r) => r.sessionNumber));
     expect(inTheTeamsNumbering(numbered).map((r) => r.sessionNumber)).toEqual(numbered.map((r) => r.sessionNumber));
   });
 

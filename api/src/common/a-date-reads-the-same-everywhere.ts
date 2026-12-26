@@ -10,6 +10,8 @@
  * The purpose names what the reader is looking at, not how it is spelled, so a change of house
  * style is one line here and nowhere else.
  */
+import { theDayZone } from './the-organisations-own-day';
+
 export type DatePurpose =
   /** 12 Sep 2026 */
   | 'day'
@@ -62,9 +64,9 @@ const OPTIONS: Record<DatePurpose, Intl.DateTimeFormatOptions> = {
 };
 
 /**
- * The clock the product dates itself by. Set once at boot from the `display.timezone` ops setting
- * (see OpsSettingsService), and again whenever that setting changes. UTC until then, which is what
- * every stored timestamp already is.
+ * The back office's own clock, from the `display.timezone` ops setting (see OpsSettingsService), and the
+ * zone a phone number from nowhere known is read in. What a person reads is dated in their organisation's
+ * own day (whenItWas below), never by this.
  */
 let theDisplayTimezone = 'UTC';
 
@@ -82,9 +84,14 @@ export function displayTimezone(): string {
   return theDisplayTimezone;
 }
 
+/**
+ * A moment said for a reader, in the zone given, else in the organisation's own day (theDayZone, the one owner of it: the organisation's zone
+ * around each request and each organisation's job, the product's own zone outside one). D-12-R4-01: Peter's answer, sent at 01:38 in Nairobi on
+ * 15 January, was said in Ask as "Thursday 14 January" while his board said 15 January, because a date given no zone was said in UTC.
+ */
 export function whenItWas(d: Date | string | number | null | undefined, purpose: DatePurpose, timeZone?: string): string {
   if (d === null || d === undefined || d === '') return '';
   const date = d instanceof Date ? d : new Date(d);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString(THE_LANGUAGE, { ...OPTIONS[purpose], timeZone: timeZone ?? theDisplayTimezone });
+  return date.toLocaleString(THE_LANGUAGE, { ...OPTIONS[purpose], timeZone: timeZone ?? theDayZone() });
 }

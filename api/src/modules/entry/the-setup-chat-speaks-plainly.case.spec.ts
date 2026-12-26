@@ -58,14 +58,16 @@ describe('the setup chat', () => {
   });
 
   it('never says what this stage does not count as', () => {
-    expect(ONBOARD).toMatch(/never tell them what this\s+does NOT count as/);
-    expect(ONBOARD).toMatch(/Never call what they type here an account, official or otherwise/);
+    /* Changed for the round 4 review (20-day run): the setup instructions no longer use the word "account", so this line says the same without it. */
+    expect(ONBOARD).toMatch(/never tell them what this does NOT\s+count as/);
+    expect(ONBOARD).toMatch(/What they type here is what they said, and nothing grander/);
   });
 
   it('never denies a setup the product supports', () => {
     expect(ONBOARD).toMatch(/THAT IS A SUPPORTED SETUP\. SAY SO\./);
     /* And states the trade rather than selling or refusing it. */
-    expect(ONBOARD).toMatch(/there is nothing to compare it against/);
+    /* Changed for the round 4 review (20-day run): the setup instructions no longer use the word "account", so this line says the same without it. */
+    expect(ONBOARD).toMatch(/there is nothing to compare what they say against/);
     expect(ONBOARD).toMatch(/Do not argue for it and\s+do not argue against it/);
   });
 

@@ -96,8 +96,9 @@ export default function RoundReportPage() {
           workingDays={(ground as any)?.workingDays ?? null}
           cadenceAnchorDay={(ground as any)?.cadenceAnchorDay ?? null}
           plannedSessions={plannedSessions}
+          ground={ground}
+          me={user?.id}
           canRunThisCheckIn={canRunThisCheckIn}
-          isAParty={isAParty}
           active="report"
         />
       )}
@@ -116,7 +117,7 @@ export default function RoundReportPage() {
           people in the check-in (docs/decisions.md, rule 4). The report below says how many people
           checked in, as the prototype's session page does.
         */}
-        <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 12 }}>Check-in {n}</div>
+        <div style={{ fontSize: 20, fontWeight: 600, marginBottom: 12 }}>Check-in {n}</div>
         {!!id && Number.isFinite(n) && (
           <TheSessionsReport
             groundId={id}

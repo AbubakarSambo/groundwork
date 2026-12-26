@@ -550,7 +550,7 @@ export const BOARD_WHITELIST = [
   /* How each agreement is known (week 6b), beside the agreements themselves. A mark, never a rating. */
   'agreementMarks',
   'divergences',
-  /* What is open without a disagreement, said as what it is (L8). Synthesised sentences about the work, like the divergences' topics. */
+  /* What is still open, from the account (whatIsStillOpenSaid), the same sentences the report lists. */
   'stillOpen',
   'centralQuestion',
   'engagement',

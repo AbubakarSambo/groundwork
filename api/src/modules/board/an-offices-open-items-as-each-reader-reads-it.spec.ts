@@ -5,9 +5,11 @@ import { GroundworkEvents } from '../../common/events';
 import { BoardListener } from './board.listener';
 import { theCollectionsBoardFor } from './the-collections-board.service';
 import { theCollectionsTypeFor } from './the-collections-record';
-import { theRecordsPrompt, THE_KINDS_IN_WORDS, HOW_A_KIND_IS_CHOSEN } from './the-kind-of-work';
+import { theRecordsPrompt, THE_KINDS_IN_WORDS } from './the-kind-of-work';
 import { whatTheSwitchboardServes } from './the-switchboard';
+import { buildTheOfficeItemsBoard } from './an-offices-open-items';
 import { fileTheProofOnItsItem, WHAT_THE_PROOF_IS_PROMPT } from '../documents/proof-filed-on-its-item';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * AN OFFICE'S OPEN ITEMS, ON THE COLLECTIONS BOARD, AS EACH READER READS IT (Hafsah, 27 November 2026). Halden's Abuja office runs weekly
@@ -90,7 +92,7 @@ async function theOfficeWithItsItems() {
     const said = String(messages[0]?.content ?? '');
     return { records: said.includes('[e-5]') ? OFFERED['c-0'] : OFFERED['c-1'] };
   });
-  const listener = new BoardListener(o.prisma, { extract } as any);
+  const listener = new BoardListener(o.prisma, aModelWhoseCheckFindsNothing({ extract }) as any);
   if (emitted.some((x) => x.name === GroundworkEvents.KIND_OF_WORK_READ)) await listener.onKindOfWorkRead({ groundId: 'g-abuja' });
   /* Tunde added the letter he sent; it is filed on the MITI invitation, and it shows the invitation answered (change D: the step it shows is what it counts as). */
   o.evidence.push({ workItemId: o.items.find((i) => i.name === 'MITI invitation')?.id, readAs: 'The letter sent', countsAs: 'Done', shows: 'It shows that Halden will attend the Sugar Master Plan meeting on 15 September.', countsAsProof: true, createdAt: at('2026-11-19'), participantId: 'p-tunde' });
@@ -101,9 +103,9 @@ describe("an office's open items is a kind, and it is the collections board", ()
   it('the kind is described in its own words, and an office dealing with a ministry or a legislature is no longer sent to none', () => {
     expect(THE_KINDS_IN_WORDS).toContain('"an office\'s open items": an office tracking items it must act on by a date');
     expect(THE_KINDS_IN_WORDS).toContain('is not running one: it is an office\'s open items.');
-    expect(HOW_A_KIND_IS_CHOSEN).toContain('is running an office\'s open items');
-    /* A pure update, with no items to act on by a date, is still none. */
-    expect(HOW_A_KIND_IS_CHOSEN).toContain('with no items to act on by a date, is collecting reports: give none');
+    /* (b), day 01 retest 16: Kevin's carpet clean offer was read as an office's open items and its terms filed as items. */
+    expect(THE_KINDS_IN_WORDS).toContain('An offer or an agreement with another company, whose terms the two sides set out (a price, a visit day, a term, notice), is not an office\'s open items: its terms are the two sides of the agreement.');
+    /* Changed 18 December 2026: HOW_A_KIND_IS_CHOSEN was never read and is gone; how the board is chosen is HOW_THE_BOARD_IS_CHOSEN in entry/, tested in grounds/a-check-in-that-tracks-work-gets-the-closest-board.spec.ts. */
   });
 
   it('the reading of its lines asks for each item, its stage, its due day and its details under the office\'s labels', () => {
@@ -141,7 +143,7 @@ describe("the office's board, as Ebele reads it (she runs the check-in)", () => 
 
     const row = (name: string) => b.every.rows.find((r) => r.who === name)!;
     expect(row('IDEC-2026-030 girth gear')).toMatchObject({ followsUp: 'Amina', from: 'Ministry of Finance', amount: '₦45 million', fallsDue: '20 November, 7 days ago', payment: { says: 'Waiting on someone else, and overdue', mark: 'none' }, raisedBy: 'Amina', group: 'behind-in-touch' });
-    expect(row('FMITI phone request')).toMatchObject({ group: 'not-heard', fallsDue: '30 October, 28 days ago', payment: { says: 'Logged, and overdue', mark: 'none' } });
+    expect(row('FMITI phone request')).toMatchObject({ group: 'not-heard', fallsDue: '30 October, 28 days ago', payment: { says: 'Written down, and overdue', mark: 'none' } });
     expect(row('MITI invitation').payment).toMatchObject({ mark: 'proven' });
     expect(row('MITI invitation').payment.says).toMatch(/^Done on \d{1,2} \w+, with proof$/);
     expect(row('MITI invitation').proof).toEqual(['The letter sent was added on 19 November. It shows that Halden will attend the Sugar Master Plan meeting on 15 September.']);
@@ -154,10 +156,15 @@ describe("the office's board, as Ebele reads it (she runs the check-in)", () => 
     expect(b.needsYou.rows).toEqual([
       { title: 'Nobody has spoken of FMITI phone request for 3 weeks', says: 'It was due on 30 October, 28 days ago. Amina has it. Nobody has said where it stands since 20 October.' },
       { title: 'IDEC-2026-030 girth gear is overdue', says: 'It was due on 20 November, 7 days ago. Amina has it. It is waiting on someone else.' },
-      { title: 'October cash-book gap is said to be done, and nothing shows it yet', says: 'Amina said it is done. A document that shows it, such as the letter sent or the certificate received, would show it here.' },
+      { title: 'October cash-book gap is said to be done, and nothing shows it yet', says: 'Amina said it is done. Filing a document that shows it is done would show it here.' },
     ]);
     expect(b.heading?.whoDecides).toBe('You decide.');
     expect(b.followUp).not.toBeNull();
+    /* Recording 15, F2.3: a field nobody gave is left out, never "Not said", and what chasing did is said in whole sentences. */
+    expect(row('October cash-book gap').from).toBeUndefined();
+    expect(row('October cash-book gap').raisedBy).toBeUndefined();
+    expect(words).not.toMatch(/"Not said"|Logged/);
+    expect(b.followUp!.rows.map((f) => `${f.what}. ${f.howMany}. ${f.whatFollowed}`)).toEqual(FOLLOW_UP_SAID);
 
     /* No money words, no KES, no client, and no colon joining pieces in anything served. */
     expect(words).not.toMatch(/\bKES\b|\bpaid\b|\bclient|invoice|fee note|borrower|repay/i);
@@ -167,6 +174,24 @@ describe("the office's board, as Ebele reads it (she runs the check-in)", () => 
       const amina = await theCollectionsBoardFor(prisma, 'g-abuja', AMINA, NOW);
       writeFileSync(join(__dirname, '../../../../client/src/pages/board/pictured/__fixtures__/office-items-served.json'), `${JSON.stringify({ ebele: b, amina }, null, 1)}\n`);
     }
+  });
+});
+
+const FOLLOW_UP_SAID = [
+  'Somebody started work on it. This happened to one item. It is not done yet.',
+  'It was passed to someone else to act or answer. This happened to one item. It is not done yet.',
+];
+
+describe('an item as the board says it (recording 15, F2.3)', () => {
+  it('keeps the capital of its name, says "Written down" for a step nobody moved, and drops a column nobody gave anything for', () => {
+    const b = buildTheOfficeItemsBoard({
+      rows: [{ id: 'w-1', kind: 'office item', name: 'two 40-foot containers of sugar refinery spare parts', stage: 'Logged', ownerParticipantId: 'p-tunde', dueAt: '2027-01-07', fields: {}, createdAt: '2027-01-04', proof: [], saidIn: ['c-1'], lastSaidOn: '2027-01-05' } as any],
+      people: [{ id: 'p-tunde', firstName: 'Tunde' } as any], now: new Date('2027-01-05T09:00:00Z'), zone: 'Africa/Lagos', reader: { runsIt: true, participantId: null },
+    });
+    expect(b.every.rows[0].who).toBe('Two 40-foot containers of sugar refinery spare parts');
+    expect(b.every.rows[0].payment.says).toBe('Written down');
+    expect(b.every.columns).toEqual(['Item', 'Owner', 'Due', 'Where it stands']);
+    expect(JSON.stringify(b)).not.toMatch(/"Not said"|Logged/);
   });
 });
 
@@ -189,7 +214,7 @@ describe("the office's board, as Amina reads it (she is in the check-in)", () =>
     const { prisma } = await theOfficeWithItsItems();
     const b = (await theCollectionsBoardFor(prisma, 'g-abuja', { runsIt: false, participantId: null }, NOW))!;
     expect(b.every.rows).toEqual([]);
-    expect(b.answer).toBe('No item of yours is on record yet.');
+    expect(b.answer).toBe('You have no items yet.');
   });
 });
 
@@ -219,7 +244,7 @@ describe('a file filed on an office item, as each reader reads it', () => {
   it('is called the IDEC tracker and says what it shows, never "A payment" and never the sheet\'s cells, for Ebele and for the person who added it', async () => {
     const o = await theTrackerFiled();
     /* On an office's item it counts as the step it shows, never as a payment (change D: the sales patterns are no longer the office board's test of proof). */
-    expect(o.evidence.find((e) => e.documentId === 'd-tracker')).toMatchObject({ readAs: 'The IDEC tracker', countsAs: 'Waiting on someone else', countsAsProof: true });
+    expect(o.evidence.find((e) => e.documentId === 'd-tracker')).toMatchObject({ readAs: 'The IDEC tracker', countsAs: 'Waiting on someone else' });
     const said = 'The IDEC tracker was added on 27 November. It lists the Abuja office\'s duty exemption applications, and shows the duty on IDEC-2026-030 for the girth gear as paid.';
     for (const reader of [EBELE, { runsIt: false, participantId: o.owner }]) {
       const b = (await theCollectionsBoardFor(o.prisma, 'g-abuja', reader, NOW))!;
@@ -257,14 +282,19 @@ describe('the petition and the patterns, as each reader reads them', () => {
     const o = theOffice();
     o.ground.kindOfWork = "an office's open items";
     o.ground.brief = 'For each open item I want the sender, the business unit (Cement, Fertilizer or Sugar), the due date and what must be done.';
+    /* Her set-up questions are never handed to the item reader, which filled them as labels with counts nobody gave (D-03-R12-01). */
+    o.ground.whatACompleteAnswerHolds = [{ id: 'count', asks: 'How many letters came in this week?', shape: 'COUNT' }];
     o.prisma.checkIn.findMany = jest.fn(async () => checkIns.map((id) => ({ id })));
-    o.prisma.recordEntry.findMany = jest.fn(async ({ where }: any) => (where?.checkInId ? PETITION_LINES.filter((l) => l.checkInId === where.checkInId) : where?.participant ? PETITION_LINES : []));
+    /* And by id, as the account reads which lines still stand under the items (one-source plan, step 3: the follower reads the account). */
+    o.prisma.recordEntry.findMany = jest.fn(async ({ where }: any) => (where?.checkInId ? PETITION_LINES.filter((l) => l.checkInId === where.checkInId) : where?.id?.in ? PETITION_LINES.filter((l: any) => where.id.in.includes(l.id)) : where?.participant ? PETITION_LINES : []));
     const idOf = (name: string) => o.items.find((i) => i.name === name)?.id;
     const seen: { system: string; content: string }[] = [];
     const extract = jest.fn(async (system: string, messages: any[]) => {
       const said = String(messages[0]?.content ?? '');
       seen.push({ system, content: said });
-      if (system.includes('name the patterns')) return { patterns: patterns.map((p) => ({ ...p, items: p.items.map((n: string) => idOf(n) ?? n) })) };
+      /* A pointer names its item here by the item's name, as the stand-in cannot know the id it will be given. */
+      const pointing = (x: unknown) => (Array.isArray(x) ? x.map((y: any) => ({ ...y, about: y.about.map((f: any) => ({ ...f, ref: idOf(f.ref) ?? f.ref })) })) : x);
+      if (system.includes('name the patterns')) return { patterns: patterns.map((p) => ({ ...p, title: pointing(p.title), says: pointing(p.says), items: p.items.map((n: string) => idOf(n) ?? n) })) };
       if (said.includes('[n-1]')) return { records: [{ lineId: 'n-1', kind: 'office item', name: 'Petition hearing', stage: 'Waiting on someone else', due: '2024-12-02', details: [{ label: 'Business unit', value: 'Halden Fertilizer' }] }] };
       if (said.includes('[n-2]')) return { records: [
         /* The model reads the adjournment as the petition on record (sameAs), with its new day and no year said. */
@@ -273,7 +303,10 @@ describe('the petition and the patterns, as each reader reads them', () => {
       ] };
       return { records: [{ lineId: 'n-4', kind: 'office item', name: 'IDEC-2026-034 urea dryer', stage: 'Waiting on someone else', due: '2026-10-28', details: [{ label: 'Business unit', value: 'Halden Fertilizer' }] }] };
     });
-    const listener = new BoardListener(o.prisma, { extract } as any);
+    const listener = new BoardListener(o.prisma, aModelWhoseCheckFindsNothing({ extract }) as any);
+    /* Changed 24 December (one-source plan, step 3): the patterns are read by the follower of the one "the record changed" event when an
+       item moved, not by the records reader itself; the app's reports listener runs the follower, and here it is run directly. */
+    require('../account/the-record-changed').theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await require('./the-risk-writer').afterTheRecordChanged({ prisma: o.prisma, anthropic: aModelWhoseCheckFindsNothing({ extract }) }, p.groundId, p.heard, !!p.everything)] });
     await listener.onKindOfWorkRead({ groundId: 'g-abuja' });
     return { ...o, extract, seen };
   }
@@ -281,9 +314,10 @@ describe('the petition and the patterns, as each reader reads them', () => {
   it('a "2nd Dec" said on 30 September 2026 is 2 December 2026, and the board says it is still to come', async () => {
     const o = await thePetitionOffice([], ['k-1']);
     expect(new Date(o.items[0].dueAt).toISOString().slice(0, 10)).toBe('2026-12-02');
-    /* The reading is told the day each line was said, and the lead's own list of what each item holds. */
+    /* The reading is told the day each line was said, and what the check-in is for in the lead's words, never her questions as labels to fill. */
     expect(o.seen[0].content).toContain('[n-1] On 2026-09-30, Tunde Okafor said: Petition hearing');
-    expect(o.seen[0].content).toContain('What the lead wants to know about each record, in her own words: For each open item I want the sender, the business unit');
+    expect(o.seen[0].content).toContain("What the check-in is for, in the lead's own words: For each open item I want the sender, the business unit");
+    expect(o.seen[0].content).not.toContain('How many letters came in this week?');
     expect(theRecordsPrompt("an office's open items")).toContain('a date the line gives without a year ("next sitting 2nd Dec") is in the year that puts it nearest that day');
     const b = (await theCollectionsBoardFor(o.prisma, 'g-abuja', EBELE, at('2026-10-01')))!;
     const row = b.every.rows.find((r) => r.who === 'Petition hearing')!;
@@ -304,10 +338,16 @@ describe('the petition and the patterns, as each reader reads them', () => {
     expect(need).toEqual({ title: 'Nobody has spoken of Petition hearing for 3 weeks', says: 'It was due on 21 October, 40 days ago. Tunde has it. Nobody has said where it stands since 7 October.' });
   });
 
+  const UNIT = (item: string) => ({ fact: 'detail', ref: item, label: 'Business unit' });
   it('the patterns are the model\'s reading, kept when the items change, with their instances, and opening the board reads nothing again', async () => {
     const o = await thePetitionOffice([
-      { kind: 'One business unit', title: 'Halden Fertilizer has left its duty unpaid again and again', says: 'The duty on IDEC-2026-031 was due on 9 October and on IDEC-2026-034 on 28 October, and both still wait on Halden Fertilizer to pay', items: ['IDEC-2026-031 kiln shell', 'IDEC-2026-034 urea dryer'] },
-      { kind: 'How the office works', title: 'Halden Fertilizer items wait on others across the office.', says: 'The petition and the kiln shell both wait on somebody outside the office.', items: ['Petition hearing', 'IDEC-2026-031 kiln shell'] },
+      /* Changed 24 December 2026 (one-source plan, step 4, part 2): a pattern says each fact as a pointer to the account (the business unit,
+         each item's name and due day), and no figure or day in its own words, so the stand-in writes it in parts. Changed again the same
+         day: a title and a says are sentences, each its facts said by Groundwork and then its own words, so a title is the model's words.
+         Changed again (the correction of direction): the stand-in writes each sentence whole, in the record's words, as the real writer
+         now does; what each reader reads is unchanged. */
+      { kind: 'One business unit', title: [{ about: [], says: 'One business unit has left its duty unpaid again and again' }], says: [{ about: [{ fact: 'due', ref: 'IDEC-2026-031 kiln shell' }, { fact: 'due', ref: 'IDEC-2026-034 urea dryer' }], says: 'IDEC-2026-031 kiln shell was due on Friday 9 October, which has passed. IDEC-2026-034 urea dryer was due on Wednesday 28 October, which has passed. Both still wait on their business unit to pay.' }, { about: [UNIT('IDEC-2026-031 kiln shell')], says: 'For IDEC-2026-031 kiln shell, the business unit is Halden Fertilizer.' }], items: ['IDEC-2026-031 kiln shell', 'IDEC-2026-034 urea dryer'] },
+      { kind: 'How the office works', title: [{ about: [], says: 'Items wait on others across the office.' }], says: 'The petition and the kiln shell both wait on somebody outside the office.', items: ['Petition hearing', 'IDEC-2026-031 kiln shell'] },
       /* Never kept: one item, said of once, and a kind that is not one of the three. */
       { kind: 'One sender', title: 'One letter.', says: 'Once.', items: ['IDEC-2026-034 urea dryer'] },
       { kind: 'A person', title: 'Tunde is slow.', says: 'He is.', items: ['Petition hearing', 'IDEC-2026-034 urea dryer'] },
@@ -318,8 +358,8 @@ describe('the petition and the patterns, as each reader reads them', () => {
     console.log(`EBELE READS UNDER "${b.patterns.heading}"\n${b.patterns.rows.map((r) => `${r.tag}. ${r.title} ${r.says}`).join('\n')}`);
     expect(b.patterns.note).toBe('Patterns read from the items and what was said about them');
     expect(b.patterns.rows).toEqual([
-      { tag: 'One business unit', title: 'Halden Fertilizer has left its duty unpaid again and again.', says: 'The duty on IDEC-2026-031 was due on 9 October and on IDEC-2026-034 on 28 October, and both still wait on Halden Fertilizer to pay. The items are IDEC-2026-031 kiln shell and IDEC-2026-034 urea dryer.' },
-      { tag: 'How the office works', title: 'Halden Fertilizer items wait on others across the office.', says: 'The petition and the kiln shell both wait on somebody outside the office. The items are IDEC-2026-031 kiln shell and Petition hearing.' },
+      { tag: 'One business unit', title: 'One business unit has left its duty unpaid again and again.', says: 'IDEC-2026-031 kiln shell was due on Friday 9 October, which has passed. IDEC-2026-034 urea dryer was due on Wednesday 28 October, which has passed. Both still wait on their business unit to pay. For IDEC-2026-031 kiln shell, the business unit is Halden Fertilizer. The items are IDEC-2026-031 kiln shell and IDEC-2026-034 urea dryer.' },
+      { tag: 'How the office works', title: 'Items wait on others across the office.', says: 'The petition and the kiln shell both wait on somebody outside the office. The items are IDEC-2026-031 kiln shell and Petition hearing.' },
     ]);
     expect(JSON.stringify(b.patterns)).not.toMatch(/Tunde is slow|One letter|three check-ins in a row/);
 
@@ -362,7 +402,7 @@ describe('a document that shows a step of an office item moves it, as each reade
     const o = await withADocument(CERT, 'p-tunde');
     const gear = o.items.find((i) => i.name === 'IDEC-2026-030 girth gear')!;
     /* Filed on Amina's item although Tunde sent it: any item in the check-in may be the one. */
-    expect(o.evidence[o.evidence.length - 1]).toMatchObject({ workItemId: gear.id, participantId: 'p-tunde', countsAs: 'Done', countsAsProof: true, readAs: 'The duty exemption certificate' });
+    expect(o.evidence[o.evidence.length - 1]).toMatchObject({ workItemId: gear.id, participantId: 'p-tunde', countsAs: 'Done', readAs: 'The duty exemption certificate' });
     expect(gear.stage).toBe('Done');
     expect(gear.fields._stages.slice(-1)[0]).toMatchObject({ stage: 'Done', by: 'document' });
     /* The model was given every item in the check-in, Amina's and Tunde's. */
@@ -400,7 +440,7 @@ describe('a document that shows a step of an office item moves it, as each reade
 
   it('a document the model cannot place stays on no item and moves nothing', async () => {
     const o = await withADocument('A desk with papers on it.', 'p-amina');
-    expect(o.evidence[o.evidence.length - 1]).toMatchObject({ workItemId: null, countsAs: null, countsAsProof: false });
+    expect(o.evidence[o.evidence.length - 1]).toMatchObject({ workItemId: null, countsAs: null });
     expect(o.items.map((i) => i.stage).sort()).toEqual(['Done', 'Done', 'In progress', 'Logged', 'Waiting on someone else']);
   });
 
@@ -412,10 +452,10 @@ describe('a document that shows a step of an office item moves it, as each reade
       { id: 'e-6', checkInId: 'c-2', participantId: 'p-amina', createdAt: at('2026-11-28'), text: 'Tunde is waiting for the final invoice from the shipping line on the girth gear.' },
       { id: 'e-7', checkInId: 'c-2', participantId: 'p-amina', createdAt: at('2026-11-28'), text: 'The October cash-book gap is open again, the bank has not cleared it.' },
     ] : where?.participant ? LINES : []));
-    const listener = new BoardListener(o.prisma, { extract: jest.fn(async () => ({ records: [
+    const listener = new BoardListener(o.prisma, aModelWhoseCheckFindsNothing({ extract: jest.fn(async () => ({ records: [
       { lineId: 'e-6', kind: 'office item', name: 'girth gear', sameAs: gear.id, stage: 'Waiting on someone else' },
       { lineId: 'e-7', kind: 'office item', name: 'October cash-book gap', sameAs: gap.id, stage: 'In progress' },
-    ] })) } as any);
+    ] })) }) as any);
     await (listener as any).readTheRecordsFrom({ groundId: 'g-abuja', checkInId: 'c-2' });
     expect(gear.stage).toBe('Done');
     /* Done on a person's word alone is moved by a later word, as before. */
@@ -428,5 +468,54 @@ describe('a document that shows a step of an office item moves it, as each reade
     expect(p).toContain('A line that does not say which item it is about, where more than one item on record could be the one');
     expect(WHAT_THE_PROOF_IS_PROMPT).toContain('The item may be anybody’s in the check-in, not only the person’s who added it.'.replace(/’/g, "'"));
     expect(WHAT_THE_PROOF_IS_PROMPT).toContain('A step somebody only says is not a step the document shows.');
+  });
+});
+
+describe('a check-in read again puts its stages again (20-day run, retest 8, D-12-R3-02)', () => {
+  /* Lilian's board said "Chemka 2 is under way" for a kiosk that failed its inspection: an older reading of a condition had put it at In
+     progress, and the reading now gives it no stage, which left the old one in place. */
+  it('a stage this check-in put, which its reading no longer gives, is taken off, and what the lead reads follows', async () => {
+    const o = await theOfficeWithItsItems();
+    const bill = o.items.find((i) => i.name === 'HB. 1423 levy bill')!;
+    const gear = o.items.find((i) => i.name === 'IDEC-2026-030 girth gear')!;
+    expect(bill.stage).toBe('In progress');
+    const listener = new BoardListener(o.prisma, aModelWhoseCheckFindsNothing({ extract: jest.fn(async () => ({ records: [
+      { lineId: 'e-3', kind: 'office item', name: 'HB. 1423 levy bill', sameAs: bill.id },
+      { lineId: 'e-1', kind: 'office item', name: 'IDEC-2026-030 girth gear', sameAs: gear.id, stage: 'Waiting on someone else' },
+    ] })) }) as any);
+    await (listener as any).readTheRecordsFrom({ groundId: 'g-abuja', checkInId: 'c-1' });
+    expect(bill.stage).toBeNull();
+    expect(bill.fields._stages).toBeUndefined();
+    /* Read again with the same stage, it stands where it stood, once. */
+    expect(gear.stage).toBe('Waiting on someone else');
+    expect(gear.fields._stages.map((s: any) => s.stage)).toEqual(['Waiting on someone else']);
+    /* The done a document shows is the document's, never the check-in's to take back. */
+    expect(o.items.find((i) => i.name === 'MITI invitation')!.stage).toBe('Done');
+    const b = (await theCollectionsBoardFor(o.prisma, 'g-abuja', EBELE, NOW))!;
+    const row = b.every.rows.find((r) => r.who === 'HB. 1423 levy bill')!;
+    console.log(`EBELE READS\n${row.who}. ${row.payment.says}.`);
+    expect(JSON.stringify(row)).not.toMatch(/In progress|under way/i);
+  });
+
+  /* D-03-R7-02: Ruth's Kigulya fridge was kept as an office's item before her check-in was read as distribution operations, and every
+     reading after it named the same item, so "Every incident" stayed empty. What an item is follows the latest reading too. */
+  it('an item read again under another kind of work becomes that kind', async () => {
+    const o = await theOfficeWithItsItems();
+    o.ground.kindOfWork = 'distribution operations';
+    const gap = o.items.find((i) => i.name === 'October cash-book gap')!;
+    const listener = new BoardListener(o.prisma, aModelWhoseCheckFindsNothing({ extract: jest.fn(async () => ({ records: [
+      { lineId: 'e-4', kind: 'incident', name: 'October cash-book gap', sameAs: gap.id },
+    ] })) }) as any);
+    await (listener as any).readTheRecordsFrom({ groundId: 'g-abuja', checkInId: 'c-1' });
+    expect(gap.kind).toBe('incident');
+    expect(o.items.filter((i) => i.name === 'October cash-book gap')).toHaveLength(1);
+  });
+
+  it('a reading that failed takes no stage off', async () => {
+    const o = await theOfficeWithItsItems();
+    const bill = o.items.find((i) => i.name === 'HB. 1423 levy bill')!;
+    const listener = new BoardListener(o.prisma, aModelWhoseCheckFindsNothing({ extract: jest.fn(async () => null) }) as any);
+    await (listener as any).readTheRecordsFrom({ groundId: 'g-abuja', checkInId: 'c-1' });
+    expect(bill.stage).toBe('In progress');
   });
 });

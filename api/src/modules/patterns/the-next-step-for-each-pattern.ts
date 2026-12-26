@@ -63,7 +63,7 @@ const THE_EXPECTATION: Record<APatternKey, string> = {
   'claims-rarely-proved': 'Add the photo, slip or link when you say something is done.',
   'quiet-excellence': 'Keep doing what you are doing.',
   overload: 'Say when you have too much on, and agree with your lead what can wait.',
-  ownership: 'Keep saying what you tried before you raise a blocker.',
+  ownership: 'Keep saying what you tried when you are stuck.',
   'the-leads-bias': 'Read each person\'s own check-ins and proof before you judge their work.',
 };
 

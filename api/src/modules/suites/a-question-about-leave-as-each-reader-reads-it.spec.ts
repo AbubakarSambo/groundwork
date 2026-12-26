@@ -57,7 +57,7 @@ function setup() {
     },
     user: {
       findMany: jest.fn(async ({ where }: any) => (where.id?.in ?? []).filter((id: string) => names[id]).map((id: string) => ({ id, firstName: names[id][0], lastName: names[id][1], email: null }))),
-      findUnique: jest.fn(async ({ where }: any) => (names[where.id] ? { firstName: names[where.id][0], phoneNumber: null, deletedAt: null, awaitingOrgApproval: false } : null)),
+      findUnique: jest.fn(async ({ where }: any) => (names[where.id] ? { firstName: names[where.id][0], phoneNumber: null, deletedAt: null } : null)),
     },
     leaveRequest: {
       findMany: jest.fn(async ({ where }: any) => rows.filter((r) => (!where.userId || r.userId === where.userId) && (!where.status || (where.status.in ?? [where.status]).includes(r.status)))),
@@ -269,6 +269,45 @@ describe('a decline with a reason', () => {
     const { said } = await aRequestsHistory(prisma, ORG, 'leave', 'r-samuel', 'u-samuel');
     expect(said).toContain('Wairimu declined it on 5 October and gave a reason.');
     expect(said.join(' ')).not.toContain('two short');
+  });
+});
+
+/*
+ * WHAT ASK READS OF LEAVE, ONE READER FOR EVERY LANE (fix round 27, AB: D-13-R27-01, D-13-R27-02). Daniel asked why his day off was turned
+ * down and how many days he would have left, and the lane that took it read none of his leave; Clare asked who was off and who was covering,
+ * and read neither the second month nor the stand-in. Ask now reads one block from the leave suite with every question, per reader.
+ */
+describe('what Ask reads of leave, as each reader', () => {
+  const decided = async () => {
+    const t = setup();
+    t.rows[0].standInUserId = 'u-miriam';
+    await t.svc.decide(t.as('u-wairimu'), 'r-aisha', 'approved');
+    await t.svc.decide(t.as('u-wairimu'), 'r-samuel', 'declined', 'Sales is two short that week');
+    return t;
+  };
+  it('Samuel reads his days left, his request turned down, and what Wairimu said', async () => {
+    const { svc, as } = await decided();
+    const read = await svc.whatAskReads(as('u-samuel'), TODAY);
+    expect(read).toContain('Wairimu declined your leave on Monday 19 October.');
+    expect(read).toContain('Wairimu said, “Sales is two short that week.”');
+    expect(read!.split('\n')[0]).toMatch(/days of leave left/);
+    expect(read).not.toContain('Aisha');
+  });
+  it('Aisha reads who stands in for her', async () => {
+    const { svc, as } = await decided();
+    expect(await svc.whatAskReads(as('u-aisha'), TODAY)).toContain('Miriam Wanjiku will stand in for you.');
+  });
+  it('Wairimu, who reads the leave board, reads who is off and who is standing in, and never Samuel\'s reason', async () => {
+    const { svc, as } = await decided();
+    const read = await svc.whatAskReads(as('u-wairimu'), TODAY);
+    expect(read).toContain('Aisha Otieno is off from Monday 12 October to Friday 16 October, from approved leave. Miriam Wanjiku is standing in.');
+    expect(read).not.toContain('two short');
+  });
+  it('Miriam, a member, reads none of her colleagues\' requests', async () => {
+    const { svc, as } = await decided();
+    const read = await svc.whatAskReads(as('u-miriam'), TODAY);
+    expect(read).not.toContain('Aisha');
+    expect(read).not.toContain('Samuel');
   });
 });
 

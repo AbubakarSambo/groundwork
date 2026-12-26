@@ -70,10 +70,6 @@ export function railAttention(g: RailGround, _reader?: string | null, now: Date 
    */
   if (isShut(g.status) || g.closedAt || g.resolvedAt) return { kind: 'none' }
 
-  /* The set-up conversation is not a session (screens item c), so it is never "done" for anybody here (release check, 9 October:
-     an anchor lead read "Two of the three have not answered yet." while nobody had checked in). */
-  const checkIns = (g.checkIns ?? []).filter((c) => !c.isSetup)
-
   /*
    * YOUR TURN IS THE SERVER'S (release test, 21 November 2026). This guessed it from the rows in the browser, and Olu's list said
    * "Your turn" while his Today said "Nothing needs you right now": Today asked the server's rule, which knows whether an admin has let
@@ -90,17 +86,9 @@ export function railAttention(g: RailGround, _reader?: string | null, now: Date 
 
   // Nothing of yours outstanding. Say who else is still out, which is what an admin
   // wants and what a party who has finished wants - both are "not your move".
-  /*
-   * THE TEAM'S ROUND, NOT THE LEAD'S OWN EXTRA ONE (journey test, 12 October 2026). Lena checked in
-   * herself a second time, so her session 2 row was the latest open one, and the team, all on session
-   * 1 (the line under it said "Session 1 of 261"), was counted against session 2, which none of them
-   * had. The round counted is the latest one opened for somebody who does not choose when to check in;
-   * only where nobody else has a row is it the lead's.
-   */
-  const choosesWhen = new Set((g.participants ?? []).filter((p) => p.partyType === 'INITIATOR' || !!p.managingOnly).map((p) => p.id))
-  const theTeams = checkIns.filter((c) => !choosesWhen.has(c.participantId))
-  /* The team's session as the server's one clock names it; only a row served without a count works it out from the rows. */
-  const round = (g as { theCount?: { session?: number } | null }).theCount?.session ?? openRound(theTeams.length ? theTeams : checkIns, now)
+  /* The team's session as the server's one clock names it (theCount.session, served on every row of the list). The rail never works it
+     out from the rows' dates against the browser's clock (20-day run, D-066). */
+  const round = g.theCount?.session ?? 0
   /*
    * B-078: A LEAD WHO ONLY MANAGES IS NOT COUNTED PAST HER OWN SET-UP ROUND. Grace runs "Shops
    * reorder in two days" (HELP_TEAM_UNDERSTAND) and never checks in; the server's one count leaves
@@ -126,17 +114,6 @@ export function railAttention(g: RailGround, _reader?: string | null, now: Date 
  * which is most of why grouping can wait (her call, and the right one - grouping
  * solves a scale nobody has yet).
  */
-/**
- * THE LATEST SESSION THAT HAS OPENED. A session scheduled for next week already has its rows, so
- * taking the highest session number counted people as "not checked in" for a session nobody can
- * start yet: the admin's sidebar said nobody had checked in for session 3 while session 2 had two of
- * five done and session 3 did not open for another week. A row with no opening date is open.
- */
-export function openRound(checkIns: RailGround['checkIns'], now: Date = new Date()): number {
-  const open = (checkIns ?? []).filter((c) => !c.availableFrom || new Date(c.availableFrom).getTime() <= now.getTime())
-  return Math.max(0, ...open.map((c) => c.sessionNumber))
-}
-
 export function railRank(a: RailAttention): number {
   switch (a.kind) {
     case 'overdue': return 0

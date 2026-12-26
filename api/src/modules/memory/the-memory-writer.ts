@@ -135,9 +135,8 @@ export class MemoryWriter {
     const p = this.prisma as any;
     const ground = await p.ground.findUnique({ where: { id: groundId }, select: { id: true, organizationId: true, label: true, initiatorId: true, toldToParticipants: true, brief: true, kindOfWork: true, workStages: true } });
     if (!ground || ground.organizationId !== organizationId) return [];
-    const [participants, objectives, rows, judgementsOn] = await Promise.all([
+    const [participants, rows, judgementsOn] = await Promise.all([
       p.groundParticipant.findMany({ where: { groundId }, select: { id: true, groundId: true, userId: true, nameGiven: true, email: true, leftAt: true, user: { select: { firstName: true, lastName: true } } } }),
-      p.groundObjective.findMany({ where: { groundId }, select: { id: true, name: true, target: true } }),
       p.checkIn.findMany({ where: { groundId }, orderBy: { sessionNumber: 'desc' }, take: 80, select: { id: true, groundId: true, participantId: true, sessionNumber: true, startedAt: true, completedAt: true, sessionReport: true } }),
       thePersonJudgementsAreOn(p, organizationId),
     ]);
@@ -158,7 +157,7 @@ export class MemoryWriter {
     const out: TheOutcome[] = [];
 
     out.push(await this.write(organizationId, buildTeamFile({
-      ground, objectives,
+      ground,
       setup: leadsAssessments.find((x) => !!x.assessment.setup) ?? null,
       newest: current.flatMap((x) => (seen.get(x.participantId)?.[0] ? [{ ...seen.get(x.participantId)![0], name: x.name }] : [])),
       now,

@@ -1,4 +1,4 @@
-import { whenItWas } from './a-date-reads-the-same-everywhere'
+import { whenItWas, theServersNow } from './a-date-reads-the-same-everywhere'
 import { firstWordOfAName } from './the-first-word-of-a-name'
 
 /**
@@ -22,7 +22,8 @@ function aTime(d: Date, zone?: string): string {
  */
 export interface WhatTheScheduleSays { nextOpensAt?: string | null; zone?: string | null }
 
-type ACheckInRow = { id: string; sessionNumber: number; status: string; availableFrom?: string | null }
+/** `opensLater` is the server's, by its own clock (20-day run, D-066): a page never compares `availableFrom` with the browser's clock. */
+type ACheckInRow = { id: string; sessionNumber: number; status: string; availableFrom?: string | null; opensLater?: boolean }
 
 /**
  * THE NEXT CHECK-IN, ONCE (Hafsah, 30 October 2026, first-experience round 1). A clinic lead read "No check-in open right now"
@@ -38,7 +39,8 @@ type ACheckInRow = { id: string; sessionNumber: number; status: string; availabl
 export function theNextOne(
   checkIns: ACheckInRow[] | null | undefined,
   thisCheckInId: string | null | undefined,
-  now: Date = new Date(),
+  /* Only for the words "today" and "tomorrow"; whether it is open is the server's. */
+  now: Date = theServersNow(),
   schedule?: WhatTheScheduleSays | null,
 ): { openId: string | null; says: string | null } {
   const nothing = { openId: null, says: null }
@@ -47,16 +49,17 @@ export function theNextOne(
   const later = checkIns
     .filter(c => c.id !== thisCheckInId && c.status !== 'COMPLETED' && c.status !== 'DECLINED')
     .sort((a, b) => a.sessionNumber - b.sessionNumber)
-  /* No row for the next one yet (it is written when this one finishes): the schedule's own time, when the server has one. */
-  const next: (Partial<ACheckInRow> & { status: string }) | null = later[0] ?? (schedule?.nextOpensAt ? { status: 'NOT_STARTED', availableFrom: schedule.nextOpensAt } : null)
+  /* No row for the next one yet (it is written when this one finishes): the schedule's own time, which the server sends only while it is still to come. */
+  const next: (Partial<ACheckInRow> & { status: string }) | null = later[0] ?? (schedule?.nextOpensAt ? { status: 'NOT_STARTED', availableFrom: schedule.nextOpensAt, opensLater: true } : null)
   if (!next) return nothing
   const openNow = { openId: next.id ?? null, says: 'Your next check-in is open now.' }
   /* AN IN_PROGRESS SESSION IS OPEN, WHATEVER ITS availableFrom SAYS: that date gates a session that has not started. */
   if (next.status === 'IN_PROGRESS') return openNow
   /* A ROW WITH NO availableFrom IS NOT YET SCHEDULED, NOT ALREADY OPEN (U.8 review): nothing is known yet, so nothing is said. */
   if (!next.availableFrom) return nothing
+  /* Open now unless the server says it opens later (D-066). */
+  if (!next.opensLater) return openNow
   const opens = new Date(next.availableFrom)
-  if (Number.isNaN(opens.getTime()) || opens.getTime() <= now.getTime()) return openNow
   const day = (d: Date) => whenItWas(d, 'day', zone)
   const tomorrow = new Date(now.getTime() + 86_400_000)
   const says = day(opens) === day(now)
@@ -71,7 +74,7 @@ export function theNextOne(
 export function whenTheNextOneOpens(
   checkIns: ACheckInRow[] | null | undefined,
   thisCheckInId: string | null | undefined,
-  now: Date = new Date(),
+  now: Date = theServersNow(),
   schedule?: WhatTheScheduleSays | null,
 ): string | null {
   return theNextOne(checkIns, thisCheckInId, now, schedule).says
@@ -81,7 +84,7 @@ export function whenTheNextOneOpens(
 export function theNextOpenCheckInId(
   checkIns: ACheckInRow[] | null | undefined,
   thisCheckInId: string | null | undefined,
-  now: Date = new Date(),
+  now: Date = theServersNow(),
 ): string | null {
   return theNextOne(checkIns, thisCheckInId, now).openId
 }

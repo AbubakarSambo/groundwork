@@ -1,5 +1,379 @@
 # What Abubakar needs
 
+## Start here: 26 December 2026. The full handoff
+
+Everything is in one pull request, called **Groundwork: full handoff**. It replaces 499. Read this section before you merge. The sections after it were written in November. Where they disagree with this one, this one is right.
+
+**Please wait for Hafsah's yes before you merge.** Merging into staging puts it on staging. The new screens, the website and the new prices stay off live until Hafsah says yes.
+
+**497 (Share) stays open on its own, because it is urgent.** You can merge 497 first. The handoff already holds the same fix, and the one in 498 (WhatsApp privacy). If you merge the handoff first, close 497 and 498 instead of merging them. If one of them goes in first and the handoff then shows a conflict in the sharing or WhatsApp files, keep the handoff's side.
+
+### Hafsah's answers, 26 December 2026
+
+**Two changes for you to make before this goes live:**
+
+1. **Only the lead can change the set-up of a performance check-in. An admin cannot.** If the lead leaves the organisation, an admin can hand the check-in to a new lead, and the person it is about is told. This covers a performance plan, a contract renewal, a promotion or recognition, and a new hire or probation (`isEvaluationCheckIn`). Most of this rule is already in the code. Four parts are not:
+   - Two ways in still let an admin through while the lead is there: `changeContextLine` and `declineQuestionForPerson`, in `api/src/modules/grounds/grounds.service.ts`. They do not read what kind of check-in it is, so `mayConfirmSetupOn` treats it as an everyday one. The safest fix is for `mayConfirmSetupOn` to always read the kind itself.
+   - The screens can still offer an admin the change, and the server then refuses it. `mayChangeSetup` is worked out in two places in the same file, without the kind.
+   - An admin can hand any check-in to a new lead at any time, even while the lead is there (`handing-a-check-in-over.ts`). For a performance check-in, this should wait until the lead has left.
+   - Only the new lead is told about a hand-over. The person the check-in is about must be told too.
+
+   An admin can also still add people, take people off and send invitations on these check-ins. Hafsah's answer does not mention that, so ask before you change it.
+2. **The red privacy check stays as it is. Change the code to pass it.** The check is in part 8. The rule for which files a person may open already has one owner, `documentWhereFor` in `api/src/modules/documents/who-can-see-a-document.ts`.
+
+**One thing to keep.** Messages held overnight go with the morning's first message, as they do now.
+
+**Still waiting for Hafsah, and needed before this goes live:** two privacy questions, in part 8.
+
+### 1. What is in it
+
+- **Every screen** in the designer's final version, on phone and computer, and the whole website. The list is in part 2.
+- **All the server work behind them.** The stock list. Key facts at the last set-up step. Places left on the plan, and choosing check-ins, when inviting. Job titles in a check-in's people list. The time a check-in asks. Confirming a check-in somebody else set up for you. Sharing kept as a job, so you can leave the page. Late answers and reports arriving in Ask. Making a new organisation in the back office. The organisation's time zone. Who must agree to the Direction. The two sides of an agreement. Questions waiting for the lead.
+- **The fixes.** Share shares the report it was pressed on. WhatsApp privacy. Phone numbers on People. Names. The website's feedback box is kept. The engine fixes from the 20-day run, except the four in part 8.
+- **Your work.** It is built on staging at `a60be519b`, with everything you merged up to 25 December kept.
+- **New prices, for everyone.** Hafsah confirms there are no paying customers yet.
+
+| Plan | Old | New |
+| --- | --- | --- |
+| Starter | $25 | $50 |
+| Small Team | $90 | $190 |
+| Growth | $400 | $900 |
+| Business | $900 | $2,150 |
+| Scale | $1,650 | $4,150 |
+| Each extra seat | $5 | $10 |
+
+WhatsApp is included in every plan.
+
+It arrives as one commit. The step-by-step history is on Hafsah's private copy, on the branch `wip/full-handoff`. The notes and recordings from the practice runs were left out, because some of them name a real customer.
+
+### 2. Every screen
+
+**Nothing in the designer's version is missing, and every address in today's product is still there.**
+
+How it was checked. The app was opened in this version and in the designer's version, side by side, with the same practice data, at phone and computer size. It was opened as an admin, a lead, a member, Groundwork staff and somebody signed out. That is 212 screens compared. The tabs were opened, and so was what each button opens. All the Suites were switched on and had practice data in them. No page is wider than the phone. The five website pages were compared too.
+
+Three things need the AI to happen by themselves, and the practice server has no AI key. They are the key facts at the last set-up step, the two sides of an agreement, and a late answer in Ask. Their screens were opened with prepared answers. The page for one company in the back office was opened without a company in it.
+
+**Sign-in and joining**
+
+| Screen | Address | Compared with staging today | This pull request |
+| --- | --- | --- | --- |
+| Sign in | `/auth` | was there, new design | in |
+| Sign in, old address | `/login` | was there, new design | in |
+| Check your email for the link | `/auth/sent` | was there, new design | in |
+| Coming back from Google | `/auth/google/callback` | was there, new design | in |
+| Google sign-in did not work | `/google-failed` | was there, new design | in |
+| Forgotten password | `/reset-password` | was there, new design | in |
+| Choose a password | `/set-password` | was there, new design | in |
+| Confirm your email | `/verify-email` | was there, new design | in |
+| Sign out | `/signout` | was there, new design | in |
+| Join with a link | `/join` | was there, new design | in |
+| Confirm joining | `/join/confirm` | was there, new design | in |
+| Waiting for an admin | `/join/waiting` | was there, new design | in |
+| Join with a short code | `/j/:code` | was there, new design | in |
+| Open an invitation | `/invite` | was there, new design | in |
+| Welcome | `/welcome` | was there, new design | in |
+| Answer from an email | `/answer` | was there, new design | in |
+| Stop reminders | `/stop-reminders/:token` | was there, new design | in |
+| Stop emails | `/unsubscribe/:token` | was there, new design | in |
+
+**Setting up**
+
+| Screen | Address | Compared with staging today | This pull request |
+| --- | --- | --- | --- |
+| Start a check-in by talking | `/start` | was there, new design | in |
+| Ask your team one thing | `/start/team` | was there, new design | in |
+| What do you need updates on | `/grounds/new` | was there, new design | in |
+| The last set-up step, with the key facts | `/start` | **new part** | in |
+| Templates | `/templates` | was there, new design | in |
+| Make another organisation | `/org-new` | was there, new design | in |
+| Organisation set-up | `/org/setup` | was there, new design | in |
+| Guide for admins | `/org/guide` | was there, new design | in |
+| Your organisations | `/orgs` | was there, new design | in |
+
+**Every day**
+
+| Screen | Address | Compared with staging today | This pull request |
+| --- | --- | --- | --- |
+| Today | `/today` | was there, new design | in |
+| Check-ins | `/grounds` | was there, new design | in |
+| Boards | `/boards` | was there, new design | in |
+| Chat, with Ask | `/chat` | new design; **late answers and reports now arrive in it** | in |
+| One conversation in Chat | `/chat/:checkInId` | was there, new design | in |
+| You | `/you` | was there, new design | in |
+| More (phone menu) | `/more` | was there, new design | in |
+| Company | `/company` | was there, new design | in |
+| About the company | `/company/context` | was there, new design | in |
+| Direction, with who must agree | `/direction` | new design; **who must agree is new** | in |
+| Policies | `/policies` | was there, new design | in |
+| Policy set-up | `/policies/setup` | was there, new design | in |
+
+**Inside a check-in**
+
+| Screen | Address | Compared with staging today | This pull request |
+| --- | --- | --- | --- |
+| Board: Needs you, Work, People, Stuck, More | `/grounds/:id/board` | was there, new design | in |
+| Board of an agreement, with its two sides | `/grounds/:id/board` | **new part** | in |
+| Check-in | `/grounds/:id` | was there, new design | in |
+| My work | `/grounds/:id?tab=mywork` | was there, new design | in |
+| Files | `/grounds/:id?tab=context` | was there, new design | in |
+| People: Who's in it, with job titles and numbers | `/grounds/:id?tab=settings` | new design; **job titles are new** | in |
+| People: Settings, with the time it asks | `/grounds/:id?tab=settings` | new design; **the time is new** | in |
+| People: Pause or end | `/grounds/:id?tab=settings` | was there, new design | in |
+| Confirm a check-in set up for you, and questions waiting for the lead | `/grounds/:id?tab=settings` | **new part** | in |
+| Every report | `/grounds/:id/report` | was there, new design | in |
+| One check-in's report, with sharing progress | `/grounds/:id/session/:number` | new design; **progress is new** | in |
+| This week's report | `/grounds/:id/report/week` | was there, new design | in |
+| One person | `/grounds/:id/person/:id` | was there, new design | in |
+| Where it came from | `/grounds/:id/trace` | was there, new design | in |
+| End a check-in | `/grounds/:id/end` | was there, new design | in |
+| A participant's page | `/grounds/:id/p` | was there, new design | in |
+| Checking in | `/checkin/:checkInId` | was there, new design | in |
+| Checking in, old address | `/check-in/:checkInId` | was there, new design | in |
+| Your own report | `/checkin/:checkInId/report` | was there, new design | in |
+| Boards for each kind of work | `/scenario-boards` | was there, new design | in |
+| One of those boards | `/scenario-boards/:kind` | was there, new design | in |
+
+**Suites**
+
+| Screen | Address | Compared with staging today | This pull request |
+| --- | --- | --- | --- |
+| Stock list: In stock, Add, In and out, What it records | `/suite/stock` | **new page** | in |
+| Customers and deals | `/suite/customers` | was there, new design | in |
+| Equipment | `/suite/equipment` | was there, new design | in |
+| Leave requests: Waiting, Who's away, How it works | `/suite/leave` | was there, new design | in |
+| Ask for leave | `/suite/leave/new` | was there, new design | in |
+| When someone leaves | `/suite/leaving` | was there, new design | in |
+| Your own requests | `/suite/mine` | was there, new design | in |
+| Onboarding | `/suite/onboard` | was there, new design | in |
+| Everything waiting for you to decide | `/suite/queue` | was there, new design | in |
+| Reviews | `/suite/reviews` | was there, new design | in |
+| One review | `/suite/reviews/:id` | was there, new design | in |
+| Role map | `/suite/roles` | was there, new design | in |
+| Spending | `/suite/spend` | was there, new design | in |
+| Spending for finance | `/suite/spend/finance` | was there, new design | in |
+| Ask to spend | `/suite/spend/new` | was there, new design | in |
+| Time sheets | `/suite/time` | was there, new design | in |
+| To-dos | `/suite/todos` | was there, new design | in |
+
+**Settings, people and billing**
+
+| Screen | Address | Compared with staging today | This pull request |
+| --- | --- | --- | --- |
+| Settings: You, Organisation with the time zone, Your data | `/settings` | new design; **the time zone is new** | in |
+| People: People, Joining, More | `/org/members` | was there, new design | in |
+| Invite people, with places left and which check-ins | `/org/members` | **new part** | in |
+| One person in the organisation | `/org/members/:id` | was there, new design | in |
+| Suites on and off | `/settings/suites` | was there, new design | in |
+| Connections | `/settings/connections` | was there, new design | in |
+| Tools | `/settings/tools` | was there, new design | in |
+| WhatsApp | `/settings/whatsapp` | was there, new design | in |
+| Integrations | `/org/integrations` | was there, new design | in |
+| Plan and billing: Your plan, All plans, Help | `/billing` | was there, new design | in |
+| Billing in Settings | `/settings/billing` | was there, new design | in |
+| Pay | `/billing/checkout` | was there, new design | in |
+| Coming back from paying | `/billing/callback` | was there, new design | in |
+| Prices in the app | `/pricing` | was there, new design | in |
+| Talk to us | `/talk-to-us` | was there, new design | in |
+
+**Back office, for Groundwork staff**
+
+| Screen | Address | Compared with staging today | This pull request |
+| --- | --- | --- | --- |
+| Admin, all its tabs, with "Make a new organisation" | `/admin` | new design; **the form is new** | in |
+| Dashboard | `/admin/dashboard` | was there, new design | in |
+| API access | `/admin/api-access` | was there, new design | in |
+| Prompts (also at `/prompts`) | `/admin/prompts` | was there, new design | in |
+| Test a prompt (also at `/prompts/test`) | `/admin/prompts/test` | was there, new design | in |
+| WhatsApp | `/admin/whatsapp` | was there, new design | in |
+| Our own system | `/ops` | was there, new design | in |
+| Our own system: Approvals | `/ops/approvals` | was there, new design | in |
+| Our own system: Attribution | `/ops/attribution` | was there, new design | in |
+| Our own system: Commitments | `/ops/commitments` | was there, new design | in |
+| Our own system: One company | `/ops/companies/:key` | was there, new design | in |
+| Our own system: Contribution | `/ops/contribution` | was there, new design | in |
+| Our own system: Decisions | `/ops/decisions` | was there, new design | in |
+| Our own system: Deployment | `/ops/deployment` | was there, new design | in |
+| Our own system: Everybody | `/ops/everybody` | was there, new design | in |
+| Our own system: Fundraise | `/ops/fundraise` | was there, new design | in |
+| Our own system: Integration | `/ops/integration` | was there, new design | in |
+| Our own system: Marketing | `/ops/marketing` | was there, new design | in |
+| Our own system: Moat | `/ops/moat` | was there, new design | in |
+| Our own system: Overview | `/ops/overview` | was there, new design | in |
+| Our own system: People | `/ops/people` | was there, new design | in |
+| Our own system: Pipeline | `/ops/pipeline` | was there, new design | in |
+| Our own system: Positioning | `/ops/positioning` | was there, new design | in |
+| Our own system: Quarter | `/ops/quarter` | was there, new design | in |
+| Our own system: Readiness | `/ops/readiness` | was there, new design | in |
+| Our own system: Requests | `/ops/requests` | was there, new design | in |
+| Our own system: Resources | `/ops/resources` | was there, new design | in |
+| Our own system: Roadmap | `/ops/roadmap` | was there, new design | in |
+| Our own system: Sales | `/ops/sales` | was there, new design | in |
+| Our own system: Spend | `/ops/spend` | was there, new design | in |
+| Our own system: Strategy | `/ops/strategy` | was there, new design | in |
+| Our own system: Target companies | `/ops/target-companies` | was there, new design | in |
+| Our own system: Tech | `/ops/tech` | was there, new design | in |
+| Our own system: UX | `/ops/ux` | was there, new design | in |
+| Our own system: What we are | `/ops/what-we-are` | was there, new design | in |
+| Our own system: Workplan | `/ops/workplan` | was there, new design | in |
+| Preview of the reports | `/preview/reports` | was there, new design | in |
+
+**The website**
+
+| Screen | Address | Compared with staging today | This pull request |
+| --- | --- | --- | --- |
+| Home | `/` | was there, new design | in |
+| How it works | `/how-it-works` | was there, new design | in |
+| Pricing | `/pricing` | was there, new design | in |
+| About | `/about` | was there, new design | in |
+| Privacy and AI | `/privacy-and-ai` | was there, new design | in |
+| The feedback box | `every page` | was there; **now kept by the server** | in |
+
+These differences from the designer's version are on purpose:
+
+- The Stock list says how to use it on the page, not behind the "?". For a member, the link above its title goes to Today.
+- The people lists also show phone numbers and how many check-ins each person has done.
+- Somebody who leads check-ins reads "Runs 2 check-ins" on their card, not "Can open check-ins".
+- Chat no longer says "Chat" above its own name.
+- The message while a report is being shared is worded a little differently.
+- In the "help your team understand" check-in, set-up no longer says the lead sees the answers, because there it is not true.
+- The home page's example morning uses the hours the product really uses, 8:00 and 9:00.
+
+The addresses `/design`, `/dev/conversation`, `/dev/parts` and `/release-4-preview` are for developers. They are closed in the built app.
+
+### 3. The database changes, in order
+
+There are 29. They run by themselves when the server starts. They were run on a copy of staging's database structure and on practice data, and the result matches the code. They have not been run on staging's real data.
+
+| | Migration | What it does |
+| --- | --- | --- |
+| 1 | `20261211090000_a_first_conversation_is_kept` | adds or fills |
+| 2 | `20261213090000_a_report_on_request_keeps_its_period` | adds or fills |
+| 3 | `20261214090000_free_for_everyone_until_1_february` | adds one platform setting |
+| 4 | `20261215090000_a_kept_document_knows_who_sent_it` | adds or fills |
+| 5 | `20261216090000_a_file_is_kept_as_it_came` | adds or fills |
+| 6 | `20261217090000_a_person_keeps_the_language_they_write_in` | adds or fills |
+| 7 | `20261218090000_an_organisation_knows_whether_its_name_was_made_up` | adds or fills |
+| 8 | `20261219090000_a_payment_keeps_its_receipt_number` | adds or fills |
+| 9 | `20261220090000_a_record_line_keeps_its_summary_and_a_term_is_its_own_kind` | adds or fills |
+| 10 | `20261220100000_a_wait_keeps_the_day_it_started` | adds or fills |
+| 11 | `20261220110000_a_check_in_opens_at_its_own_time` | adds or fills |
+| 12 | `20261220150000_seats_given_by_the_back_office` | adds or fills |
+| 13 | `20261221090000_a_role_answer_keeps_what_was_changed` | adds or fills |
+| 14 | `20261221090000_a_stock_list_kept_by_its_keeper` | adds or fills |
+| 15 | `20261221090000_an_amount_in_kobo_is_64_bit` | **changes two amount columns to a larger number type** |
+| 16 | `20261221120000_a_stock_list_of_its_own` | **moves supplies out of equipment into the new stock table, and removes them from equipment** |
+| 17 | `20261222090000_a_promise_keeps_the_words_that_settled_it` | adds or fills |
+| 18 | `20261222090000_a_wait_is_about_its_item` | adds or fills |
+| 19 | `20261223090000_who_must_agree_to_the_direction` | adds or fills |
+| 20 | `20261224090000_a_line_replaced_by_a_later_word` | adds or fills |
+| 21 | `20261224120000_whatsapp_is_part_of_every_plan` | **changes the prices, and clears the saved Stripe price ids** |
+| 22 | `20261225090000_a_promise_knows_its_line` | adds or fills |
+| 23 | `20261226090000_the_shared_picture_as_parts` | adds or fills |
+| 24 | `20261227090000_a_promise_knows_who_settled_it` | adds or fills |
+| 25 | `20261227090000_a_share_is_a_job` | adds or fills |
+| 26 | `20261227090100_a_report_keeps_no_still_open_list` | **removes the column `reports.still_open`** |
+| 27 | `20261228090000_each_report_keeps_its_own_choice_of_names` | adds or fills |
+| 28 | `20261228090200_what_was_tried_keeps_its_day` | adds or fills |
+| 29 | `20261228090400_a_report_answers_its_writing_line` | adds or fills |
+
+### 4. The settings (names only)
+
+**The server needs no new setting. The website needs one.**
+
+| Setting | Where | What to check |
+| --- | --- | --- |
+| `PUBLIC_API_URL` | website | **New.** Set it on the staging website. Without it, feedback sent from the staging website goes to the live server. |
+| `CORS_ORIGINS` | server | It must include the website's address, or the feedback box cannot reach the server. |
+| `PUBLIC_APP_URL` | website | The address of the app that the website's buttons open. Unchanged. |
+| `GEMINI_THINKING_LEVEL` | server | Yours. Optional. It is low when it is not set. |
+
+The code no longer reads `GEMINI_LOCATION`, `GEMINI_CONVERSATION_MODEL` or `GEMINI_MAX_TOKENS`, so the November table below is out of date about those three.
+
+Two new names appear in the code and are only for tests, so do not set them: `KEEP_THE_WORKBOOK` and `GW_BED_DATABASE_URL`.
+
+The platform's WhatsApp switch in the back office must be on for WhatsApp to work.
+
+### 5. How to put it live
+
+1. Wait for Hafsah's yes.
+2. Take a backup of the database, and write down the time.
+3. Merge into staging. The database changes run when the server starts. For a few minutes, while the old server is still running, opening a report can fail, because one change removes a column the old server reads.
+4. Build the website with a fresh install. It has two new packages, `@fontsource/dm-sans` and `@fontsource/sora`.
+5. The server's build now asks for up to 4 GB of memory (`api/package.json`). It uses a little over 2.2 GB. Before, it used about 1.9 GB. If the build stops for lack of memory, the builder needs more.
+6. Open the pricing page and check the six prices above. A price somebody changed by hand is left alone.
+7. The new prompts are stored by themselves when the server starts. A prompt somebody activated by hand is never replaced, so look for those in Admin, under Prompts.
+8. Run the scripts below, so that check-ins which already exist match the new code. Run each one first without the last word: it only shows what it would do. None of them sends an email or a WhatsApp message.
+9. Do the same for production when Hafsah says so.
+
+Run them from the `api` folder, in this order, as `DATABASE_URL=… npx ts-node -P tsconfig.json --transpile-only scripts/<name>`:
+
+| | Script | Add this to make the change |
+| --- | --- | --- |
+| 1 | `a-check-in-asked-private-is-stored-private.ts` | `--yes` |
+| 2 | `a-team-targets-name-names-nobody.ts` | `--yes` |
+| 3 | `no-share-in-the-change-log-or-the-team-books.ts` | `--yes` |
+| 4 | `confirmed-lines-stand-proved.ts` | `--yes` |
+| 5 | `the-board-chosen-by-fit-again.ts` (needs the Gemini settings) | `--yes` |
+| 6 | `rebuild-every-open-board-from-the-record.ts` | `--yes` |
+| 7 | `rebuild-person-records-and-merge-aims-said-twice.ts` | `--yes` |
+| 8 | `rebuild-stored-weekly-reports-and-reviews.ts` | `--yes` |
+| 9 | `remake-the-memory-books.ts` | `--yes` |
+| 10 | `whatsapp-free-until-is-the-free-runs.ts` | `--apply` |
+
+Three more scripts only write to a database on your own computer. They refuse a hosted one, on purpose: `the-day-each-attempt-on-a-wait-was-said.ts`, `re-read-the-day-each-settled-promise-ended.ts` and `read-every-record-across-time-again.ts`. So on staging and production, old promises and waits keep the days they have now. New ones are right.
+
+Do not run `a-progress-line-is-not-a-target.ts`, `the-lead-marks-she-never-set.ts` or `the-targets-a-check-in-holds-once.ts`. They are for the practice data only.
+
+### 6. How to undo it
+
+The safest way is to restore the backup and the old code together. Anything people wrote after the backup is lost.
+
+To go back to the old code and keep the new data:
+
+1. **Before the old server starts**, put back the column it reads: `ALTER TABLE "reports" ADD COLUMN "still_open" JSONB;`
+2. Revert the pull request.
+3. Put the old prices back in Admin, under System and Pricing, and clear the saved Stripe price ids. The revert does not do this.
+4. Supplies that moved to the stock list will not show under Equipment in the old code. They are safe in the new table, `stock_items`.
+
+The other database changes can stay. This way back has not been rehearsed, so take the backup first.
+
+### 7. The scoring step that fails
+
+"Score against the baseline" fails on 497 and 499, about nine seconds after it starts. All eight scenario runs before it passed. We cannot open its log from here, so we do not know why.
+
+- [Open the log for 497](https://github.com/AbubakarSambo/groundwork/actions/runs/51843726910/job/160292762565)
+- [Open the log for 499](https://github.com/AbubakarSambo/groundwork/actions/runs/51934430555/job/160581761709)
+
+**Please open one and read the reason.** If the step could not find its files, the fault is in the check. If a score dropped, please send Hafsah the lines that dropped before you merge. This pull request changes the engine, so read its own run too. We have not scored it here.
+
+### 8. The checks, and what still fails
+
+| Check | Result |
+| --- | --- |
+| Server, every test, on this exact branch | 27,701 passed, 15 skipped, 1 failed. The one that failed is below. One more test file could not find a small tool it needs. The tool is now included and the file passes. |
+| App, every test, on this exact branch | 6,066 passed, 6 skipped, none failed. |
+| Type checks and builds | The server, the app and the website all pass. |
+| Known-failing lists | The same as on staging. Nothing was added. |
+
+**One check still fails, and it needs a change to the code.** It is one test in `api/src/modules/assistant/ask-reads-every-file-however-it-came.spec.ts`. It expects a database question to ask only for files that are open to everybody in the check-in. The code now reads every file's words to match each file to its item, and afterwards takes out what a reader may not see. We found no place where somebody reads a private file. But it is a privacy check, so we did not change it. **Hafsah has decided: do not loosen the check. Please change the code so that it passes, before this goes live.** `Tests (PR)` will be red until then.
+
+**Four small things from the 20-day run are not fixed:**
+
+- Now and then a sentence such as "Moses Okwir said on Saturday" is followed by a rewording, not by the person's own words. One fix was tried. It made other sentences worse, so it was taken out.
+- One report about a cold room can add "with a signed delivery note" when nobody said so.
+- One of the lead's own promises can show on Today and the board, but not in My work.
+- One morning message said a person had not checked in "for 3 days" when it was 9. The cause is not known yet.
+
+**Two privacy questions wait for Hafsah.** Both came from the 20-day run, and both are about somebody in a check-in who is not its lead.
+
+- **D-08-R28-01.** When they ask Ask what a colleague is waiting for, should they read the amount and the invoice number, or only who is waiting on whom? Today they read all of it.
+- **D-08-R29-01.** Should Ask tell them what is in a colleague's file that their own Files tab does not show? Today Ask does. In the run it gave an invoice's number, date and amount, and offered the payment number, while the Files tab said no documents had been shared with them. The Files tab leaves out files that were filed as proof of something, and Ask does not.
+
+**Not tested here:** the AI itself on this exact version, a real Stripe payment, a real WhatsApp message, a real email, and a real send from the website's feedback box.
+
+---
+
 Written 19 November 2026, for Abubakar, who merges Groundwork into staging and production and deploys it.
 
 How this was made. Every fact below was taken from the repository (the `wip/combined` copy, with `origin/staging` and `origin/main` as they are on this computer) or from the documents named beside it. Nothing was guessed. Where a fact could not be confirmed, it is marked **to confirm**, and the reason is given. No secret, key, token or database address is written anywhere in this file. Only the names of settings are given.

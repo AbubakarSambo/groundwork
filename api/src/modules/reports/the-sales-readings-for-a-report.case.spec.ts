@@ -24,14 +24,20 @@ const ITEMS = [
   item('d-mboga', 'Mama Mboga Mart', 'Need established', 'p-mercy', 'l3', { Need: 'two units', Contact: 'Rose', 'Buying date': '2026-10-30' }),
 ];
 const CHECK_INS = [
-  { id: 'c-kevin-5', participantId: 'p-kevin', completedAt: at('2026-10-17T13:00:00Z') },
-  { id: 'c-mercy-5', participantId: 'p-mercy', completedAt: at('2026-10-17T13:01:00Z') },
+  { id: 'c-kevin-5', participantId: 'p-kevin', sessionNumber: 5, completedAt: at('2026-10-17T13:00:00Z') },
+  { id: 'c-mercy-5', participantId: 'p-mercy', sessionNumber: 5, completedAt: at('2026-10-17T13:01:00Z') },
 ];
 
+/* The check-in, with the bed's check-ins on it where they are asked for, as the database gives them: the round's one count reads them so. */
+const theCheckIn = (b: any, participants: any[]) => jest.fn(async (args: any) => ({
+  id: G, organizationId: 'o1', initiatorId: 'u-grace', createdByUserId: 'u-grace', kindOfWork: 'sales team', workStages: null, participants,
+  ...(args?.select?.checkIns ? { checkIns: (await b.checkIn.findMany({})).map((c: any) => ({ status: 'COMPLETED', createdAt: c.completedAt, availableFrom: c.completedAt, turns: [{ id: `t-${c.id}` }], ...c })) } : {}),
+}));
+
 function aBed(switchOn = true) {
-  return {
+  const b: any = {
     organization: { findUnique: jest.fn(async ({ select }: any) => (select?.release1SalesBoardOn ? { release1SalesBoardOn: switchOn } : { timeZone: 'Africa/Nairobi' })) },
-    ground: { findUnique: jest.fn(async () => ({ id: G, organizationId: 'o1', initiatorId: 'u-grace', createdByUserId: 'u-grace', kindOfWork: 'sales team', workStages: null, participants: PARTICIPANTS })) },
+    ground: {},
     groundParticipant: { findUnique: jest.fn(async ({ where }: any) => ({ groundId: G, id: where.id })) },
     checkIn: { findMany: jest.fn(async () => CHECK_INS) },
     workItem: { findMany: jest.fn(async () => ITEMS) },
@@ -41,6 +47,8 @@ function aBed(switchOn = true) {
     user: { findMany: jest.fn(async () => []) },
     person: { findMany: jest.fn(async () => []) },
   };
+  b.ground.findUnique = theCheckIn(b, PARTICIPANTS);
+  return b;
 }
 const REPORT = () => ({
   sessionNumber: 5,
@@ -136,7 +144,7 @@ describe('the own report on 14 October, as Mercy and Joseph read it', () => {
   ];
   const bed = () => {
     const b: any = aBed();
-    b.ground.findUnique = jest.fn(async () => ({ id: G, organizationId: 'o1', initiatorId: 'u-grace', createdByUserId: 'u-grace', kindOfWork: 'sales team', workStages: null, participants: MORE }));
+    b.ground.findUnique = theCheckIn(b, MORE);
     b.workItem.findMany = jest.fn(async () => DEALS);
     b.recordEntry.findMany = jest.fn(async () => BED_LINES);
     b.conversationTurn = { findMany: jest.fn(async ({ where }: any) => TURNS.filter((t) => where.checkInId.in.includes(t.checkInId) && where.checkIn.participantId === { 'c-mercy-3': 'p-mercy', 'c-joseph-3': 'p-joseph', 'c-kevin-3': 'p-kevin' }[t.checkInId])) };
@@ -185,9 +193,8 @@ describe('What moved, as Grace is served it', () => {
       { by: 'check-in', on: '2026-10-14T11:08:58.717Z', stage: 'Quoted' },
     ],
   });
-  const bed = () => ({
-    ...aBed(),
-    checkIn: { findMany: jest.fn(async () => [{ id: 'c-mercy-3', participantId: 'p-mercy', completedAt: at('2026-10-14T11:08:15Z') }]) },
+  const bed = () => Object.assign(aBed(), {
+    checkIn: { findMany: jest.fn(async () => [{ id: 'c-mercy-3', participantId: 'p-mercy', sessionNumber: 3, completedAt: at('2026-10-14T11:08:15Z') }]) },
     workItem: { findMany: jest.fn(async () => [MBOGA]) },
     recordEntry: { findMany: jest.fn(async () => MBOGA_LINES) },
   });

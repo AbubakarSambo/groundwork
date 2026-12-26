@@ -1,4 +1,5 @@
 import { AssistantService } from './assistant.service';
+import { aCheckInWithItsRounds } from './__fixtures__/a-check-in-with-its-rounds';
 import { ReportsService } from '../reports/reports.service';
 
 /**
@@ -38,6 +39,8 @@ async function askAs(person: { email: string; linkedUserId: string; participantI
     organization: { findUnique: jest.fn(async () => ({ name: 'Baridi', personJudgementsOn: true })) },
     ground: {
       findFirst: jest.fn(async () => null),
+      /* Its round 1, finished, as the one count of the round reads it. */
+      findUnique: jest.fn(async ({ where }: any) => (where.id === ground.id ? aCheckInWithItsRounds({ ...ground, organizationId: 'org1' }, [{ sessionNumber: 1, completedAt: new Date() }]) : null)),
       findMany: jest.fn(async ({ where }: any) => {
         if (where?.id?.in) return [{ id: ground.id, report: { releasedAt: ground.report.releasedAt, releasedSessions: null } }];
         if (where?.OR || where?.NOT || where?.initiatorId || where?.overWhatsApp === false) return [];

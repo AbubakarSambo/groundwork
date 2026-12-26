@@ -164,7 +164,7 @@ describe('the MarketView Q4 board, as the lead', () => {
     const body = document.body.textContent ?? ''
     const fold = body.indexOf('Everything else from this check-in')
     const open = fold >= 0 ? body.slice(0, fold) : body
-    for (const heading of ['The team today', 'Help nobody mentioned', 'Over time']) expect(open.includes(heading), heading).toBe(true)
+    for (const heading of ['Your team', 'Help nobody mentioned', 'Over time']) expect(open.includes(heading), heading).toBe(true)
   })
 })
 

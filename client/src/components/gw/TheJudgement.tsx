@@ -132,9 +132,9 @@ export function TheJudgement({ it, hideWhatThisCannotTellYou }: {
                     <div className="gwui-gap-10" style={{ display: 'flex', alignItems: 'baseline' }}>
                       <span className="gwui-fs-13 gwui-ink-white" style={{
                         flexShrink: 0, width: 18, height: 18, borderRadius: 9, background: 'var(--gw-navy)',
-                        fontWeight: 700, textAlign: 'center', lineHeight: '18px',
+                        fontWeight: 600, textAlign: 'center', lineHeight: '18px',
                       }}>{i + 1}</span>
-                      <span className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 700, lineHeight: 1.5 }}>{m.move}</span>
+                      <span className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 600, lineHeight: 1.5 }}>{m.move}</span>
                     </div>
                     <div className="gwui-fs-15 gwui-ink-sub gwui-mt-5 gwui-pl-28" style={{ lineHeight: '23px' }}>
                       {m.because}
@@ -161,7 +161,7 @@ export function TheJudgement({ it, hideWhatThisCannotTellYou }: {
               {it.whatThisCannotTellYou.map((w, i) => (
                 <Row key={i} columns="1fr" inset="kicker">
                   <div className="gwui-pt-9 gwui-pb-9 gwui-fs-15 gwui-ink-text" style={{ lineHeight: '23px' }}>
-                    <div style={{ fontWeight: 700 }}>{w.about}</div>
+                    <div style={{ fontWeight: 600 }}>{w.about}</div>
                     {w.why && <div className="gwui-mt-2">{w.why}</div>}
                     {w.toKnow && <div className="gwui-ink-sub gwui-mt-2">{w.toKnow}</div>}
                   </div>
@@ -177,12 +177,13 @@ export function TheJudgement({ it, hideWhatThisCannotTellYou }: {
         person vets anybody. That is a fact about how we ran the check-in, not about the people in
         it, and burying it would make every count above look better than it is.
       */}
-      {!!it.whatWeFailedToAsk?.length && (
+      {/* A count only under what it counts: an item with nothing said about it is not drawn (D-238). */}
+      {!!it.whatWeFailedToAsk?.some((w) => String(w.about ?? '').trim()) && (
         <>
           <SubHeading tone="kicker">What the check-ins did not get to</SubHeading>
           <div className="gwui-fs-15 gwui-ink-sub" style={{ lineHeight: 1.6 }}>
             <Stack gap={6}>
-              {it.whatWeFailedToAsk.map((w, i) => (
+              {it.whatWeFailedToAsk!.filter((w) => String(w.about ?? '').trim()).map((w, i) => (
                 <div key={i}>
                   <div className="gwui-ink-text">{w.about}</div>
                   {typeof w.howManyMissedIt === 'number' && <div className="gwui-note">{howManyNeverReachedIt(w.howManyMissedIt)}</div>}

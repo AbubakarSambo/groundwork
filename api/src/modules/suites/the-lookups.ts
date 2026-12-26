@@ -1,6 +1,7 @@
 import type { PrismaService } from '../prisma/prisma.service';
 import { withTheirSignIns } from './a-roster-entry-and-its-sign-in';
-import { readDuties, type Duties } from './who-holds-each-duty';
+import { aPersonsTeam } from './the-people-and-their-lines';
+import { readDuties, theStandInsOn, type AStandIn, type Duties } from './who-holds-each-duty';
 
 /**
  * WHAT A READ OF MANY REQUESTS LOADS ONCE, so each request is decided in memory (decision 85's one
@@ -23,6 +24,8 @@ export interface Lookups {
   roles: Map<string, string>;
   /** Who each member reports to, as an admin set it on the People page, by sign-in. Absent when not read. */
   reportsTo?: Map<string, string>;
+  /** Each member's team (the-people-and-their-lines.ts, aPersonsTeam), by sign-in. Absent when not read. */
+  teamOf?: Map<string, string>;
   /** Each sign-in's directory entry (linked, or matched by address), by sign-in. */
   entryOf: Map<string, AnEntry>;
   /** Each active directory entry, by its external id. */
@@ -30,6 +33,8 @@ export interface Lookups {
   duties: Duties;
   /** Who is on approved leave today and has a stand-in who is not away too: the away person's sign-in to the stand-in's. */
   cover: Map<string, string>;
+  /** Who an admin or the person named to approve in their place today, with the days (who-holds-each-duty.ts AStandIn): theirs to the stand-in's. */
+  named: Map<string, AStandIn>;
   /** Everybody on approved leave today, with the last day of it, by sign-in. */
   away: Map<string, string>;
   on: Date;
@@ -37,6 +42,12 @@ export interface Lookups {
   names: Map<string, string>;
   /** The names this organisation knows (people, teams, customers), so a line that starts with one keeps its capital (a-request-in-words.ts). */
   knownNames: string[];
+}
+
+/** A person's team from what was read once (aPersonsTeam), or null. */
+export function theTeamIn(lookups: Pick<Lookups, 'teamOf' | 'entryOf'>, userId: string): string | null {
+  if (lookups.teamOf) return lookups.teamOf.get(userId) ?? null;
+  return lookups.entryOf.get(userId)?.department?.trim() || null;
 }
 
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
@@ -47,12 +58,14 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10);
  * waiting, not declined.
  */
 export async function leaveToday(
-  prisma: PrismaService, organizationId: string, on: Date = new Date(),
-): Promise<{ cover: Map<string, string>; away: Map<string, string> }> {
+  prisma: PrismaService, organizationId: string, on: Date = new Date(), known: { duties?: Duties } = {},
+): Promise<{ cover: Map<string, string>; away: Map<string, string>; named: Map<string, AStandIn> }> {
   const cover = new Map<string, string>();
   const away = new Map<string, string>();
   const table = (prisma as any)?.leaveRequest;
-  if (!table?.findMany) return { cover, away };
+  /* The stand-ins named with days (Hafsah, 14 December 2026), read from the duties: nobody stands in while away themselves. */
+  const theNamed = async () => theStandInsOn(known.duties ?? await readDuties(prisma, organizationId).catch(() => ({} as Duties)), dayOf(on), away);
+  if (!table?.findMany) return { cover, away, named: await theNamed() };
   const today = new Date(`${dayOf(on)}T00:00:00.000Z`);
   const found: { userId: string; standInUserId?: string | null; status?: string; startsOn?: Date; endsOn?: Date }[] = await table
     .findMany({ where: { organizationId, status: 'approved', startsOn: { lte: today }, endsOn: { gte: today } }, select: { userId: true, standInUserId: true, status: true, startsOn: true, endsOn: true } })
@@ -64,17 +77,12 @@ export async function leaveToday(
     if (!away.get(r.userId) || until > (away.get(r.userId) as string)) away.set(r.userId, until);
   }
   for (const r of rows) if (r.standInUserId && r.standInUserId !== r.userId && !away.has(r.standInUserId)) cover.set(r.userId, r.standInUserId);
-  return { cover, away };
+  return { cover, away, named: await theNamed() };
 }
 
 /** Who stands in for whom today, by the away person's sign-in. */
 export async function coverToday(prisma: PrismaService, organizationId: string, on: Date = new Date()): Promise<Map<string, string>> {
   return (await leaveToday(prisma, organizationId, on)).cover;
-}
-
-/** The people this sign-in stands in for today. Empty for almost everybody. */
-export async function whoTheyStandInFor(prisma: PrismaService, organizationId: string, userId: string, on: Date = new Date()): Promise<string[]> {
-  return [...(await coverToday(prisma, organizationId, on))].filter(([, standIn]) => standIn === userId).map(([away]) => away);
 }
 
 /**
@@ -84,13 +92,13 @@ export async function whoTheyStandInFor(prisma: PrismaService, organizationId: s
  */
 export async function loadLookups(prisma: PrismaService, organizationId: string, on: Date = new Date(), already: { duties?: Duties } = {}): Promise<Lookups> {
   const [members, entries, duties, today] = await Promise.all([
-    prisma.organizationMembership.findMany({ where: { organizationId }, select: { userId: true, role: true, reportsToUserId: true } }),
+    prisma.organizationMembership.findMany({ where: { organizationId }, select: { userId: true, role: true, reportsToUserId: true, team: true } }),
     prisma.person.findMany({
       where: { organizationId, active: true },
       select: { externalId: true, linkedUserId: true, email: true, department: true, managerExternalId: true, givenName: true, familyName: true, displayName: true },
     }),
     already.duties ? Promise.resolve(already.duties) : readDuties(prisma, organizationId),
-    leaveToday(prisma, organizationId, on),
+    leaveToday(prisma, organizationId, on, { duties: { standIns: [] } }),
   ]);
   /* An organisation has members and every membership has a role. A read that says otherwise has not read what the resolver needs, and the caller asks the old way. */
   if (!Array.isArray(members) || !members.length || members.some((m) => !m?.userId || !m.role)) throw new Error('The memberships were read without their roles.');
@@ -107,11 +115,17 @@ export async function loadLookups(prisma: PrismaService, organizationId: string,
     byExternalId.set(p.externalId, e);
     if (p.userId && !entryOf.has(p.userId)) entryOf.set(p.userId, e);
   }
+  const teamOf = new Map<string, string>();
+  for (const m of members as any[]) {
+    const team = aPersonsTeam(m.team, entryOf.get(m.userId)?.department);
+    if (team) teamOf.set(m.userId, team);
+  }
   /* Customers are the organisation's own counterparties (a Subject of that type); a read that cannot be made leaves them out. */
   const customers: { title?: string | null }[] = await (prisma as any).subject?.findMany?.({ where: { organizationId, type: 'COUNTERPARTY' }, select: { title: true }, take: 2000 })?.catch?.(() => []) ?? [];
   const knownNames = [...new Set([
     ...signed.flatMap((p) => [p.givenName, p.familyName, p.displayName, p.department]),
+    ...teamOf.values(),
     ...customers.map((c) => c.title),
   ].filter((x): x is string => !!x && x.trim().length >= 2))];
-  return { roles, reportsTo, entryOf, byExternalId, duties, cover: today.cover, away: today.away, on, names: new Map(), knownNames };
+  return { roles, reportsTo, teamOf, entryOf, byExternalId, duties, cover: today.cover, away: today.away, named: theStandInsOn(duties, dayOf(on), today.away), on, names: new Map(), knownNames };
 }

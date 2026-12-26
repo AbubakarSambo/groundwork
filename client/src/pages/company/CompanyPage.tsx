@@ -12,8 +12,7 @@ import { useTheDesignPass } from '@/lib/the-design-pass'
 import { mayOpenPeople } from '@/lib/who-may-open-people'
 import { ChooseAFile } from '@/components/gw/ChooseAFile'
 import {
-  Page as PageFrame, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, SubHeading, Skeleton, FieldLabel, TextField, TextArea,
-} from '@/components/gw/ui'
+  Page as PageFrame, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, SubHeading, Skeleton, FieldLabel, TextField, TextArea, Placed } from '@/components/gw/ui'
 import { ShowAll } from '@/components/gw/ui/ShowAll'
 import { TheDeskAsPictured } from './TheDeskAsPictured'
 import { Paged } from '@/components/gw/ui/Paged'
@@ -71,15 +70,15 @@ export function CompanyPage() {
           goals={<TheGoalsYouCanChange />}
           links={(directionOn || policyOn) ? (
             <>
-              {directionOn && <Link className="btn sec" to="/direction">The company’s direction</Link>}
-              {policyOn && <Link className="btn sec" to="/policies">The policy board</Link>}
+              {directionOn && <Link className="btn quiet sm" to="/direction">The company’s direction</Link>}
+              {policyOn && <Link className="btn quiet sm" to="/policies">The policy board</Link>}
             </>
           ) : null}
           theDesksOwnParts={(
             <>
               <div id="documents"><TheDocuments name={name} documents={page.desk?.documents ?? []} mayAdd={page.desk?.mayAdd === true} /></div>
               {toPeople
-                ? <p className="t-body">Everyone who works here, with their phone numbers, is on <Link to="/org/members">People</Link>.</p>
+                ? <Placed as="Who works here"><p className="t-body">Everyone who works here, with their phone numbers, is on <Link to="/org/members">People</Link>.</p></Placed>
                 : <div id="who-works-here"><TheDirectory people={page.desk?.directory ?? []} /></div>}
             </>
           )}
@@ -292,7 +291,7 @@ export function aDirectoryLine(p: DirectoryEntry, isYou = false): string {
   return [where, to, phone].filter(Boolean).join(' ')
 }
 
-function TheDirectory({ people }: { people: DirectoryEntry[] }) {
+export function TheDirectory({ people }: { people: DirectoryEntry[] }) {
   const designPass = useTheDesignPass()
   const me = useAuthStore(s => s.user?.id)
   if (designPass) {
@@ -441,7 +440,7 @@ function Priority({ pr }: { pr: CompanyPriority }) {
       </div>
       <h3 className="t-h3">{pr.title}</h3>
       {/* Who owns it, as a sentence (it was "Owner: Wairimu Kamau" on company context). "Nobody owns it yet" is its tag. */}
-      {pr.owner && <p className="gwui-panel-text">{pr.owner} is responsible for this.</p>}
+      {pr.owner && <p className="gwui-panel-text">{pr.owner} owns this.</p>}
       {pr.reading?.says && <p className="gwui-panel-text">{pr.reading.says}</p>}
       {pr.staleSays && <p className="gwui-panel-text-muted">{pr.staleSays}</p>}
       {pr.fedBy && <p className="gwui-panel-text-muted">{pr.fedBy}</p>}

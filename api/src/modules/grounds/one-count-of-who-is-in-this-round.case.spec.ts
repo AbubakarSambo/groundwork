@@ -37,9 +37,14 @@ describe('who is in this round', () => {
        three answers waiting to happen - and asks how-many-have-answered, which holds the one.
        CHANGED 1 NOVEMBER 2026: the count is one pure function (whoHasAnswered) that counts everyone on the check-in, as Hafsah approved;
        the release rule's own query answers a different question (whom the report waits for) and no longer shares its clauses. */
-    expect(progress).toContain('await howManyHaveAnswered(this.prisma, groundId, sessionNumber)');
-    const theRule = fs.readFileSync(path.join(__dirname, '..', 'reports', 'how-many-have-answered.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(theRule).toContain('const c = whoHasAnswered(people, sessionNumber, ground?.scenario);');
+    /* CHANGED 20 DECEMBER 2026 (D-02-R12-03): the counter reads the session's one owner (this-sessions-count.ts), which counts through
+       whoHasAnswered in the team's numbering, as the board's header, the check-in's page and Ask do. */
+    /* CHANGED 20 DECEMBER 2026 (one-source audit, R4): the counter asks the owner's own loader of the round (theRoundOn), which reads the
+       ground once and counts through theSessionAndItsCount; it no longer loads the rows itself. */
+    expect(progress).toContain('theRoundOn(');
+    const theOwner = fs.readFileSync(path.join(__dirname, 'this-sessions-count.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(theOwner).toContain('const bySession = eachSessionsServedCount(');
+    expect(theOwner).toMatch(/export async function theRoundOn\([\s\S]*?theSessionAndItsCount\(/);
     expect(release.length).toBeGreaterThan(0);
   });
 });

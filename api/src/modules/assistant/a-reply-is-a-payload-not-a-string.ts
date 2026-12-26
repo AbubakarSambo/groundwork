@@ -25,6 +25,17 @@ export type BlockType =
 export interface TextBlock {
   type: 'text';
   body: string;
+  /**
+   * The same lines as a table, for a reader that draws one (an email; the 20 December demo re-record, F5.I3: the stock list sent back came as
+   * plain lines). `body` stays the words for every other reader, so nothing that reads only `body` loses anything.
+   */
+  table?: ATable;
+}
+
+/** A table: its column headings, and each row's cells in the same order. */
+export interface ATable {
+  heads: string[];
+  rows: string[][];
 }
 
 /** A rendering of §7 output, inline in the conversation rather than on a page of its own. */
@@ -98,8 +109,6 @@ export interface SourceBlock {
   type: 'source';
   /** The link's words, such as "Femi's check-in of 24 September on Sales team, Q3". */
   label: string;
-  /** The whole plain sentence, the same one the text carries. */
-  says: string;
   /** Where that record lives in the Groundwork product. Relative on purpose. */
   href: string;
   kind: 'check_in' | 'report' | 'to_dos' | 'commitments' | 'today';
@@ -148,7 +157,30 @@ export interface Reply {
   styleVersion?: string;
   /** The stored prompt version that actually ran, when a stored prompt wrote part of the reply (week 19). */
   promptVersionId?: string | null;
+  /** The answer could not be made because of a failure on our side: nothing is said now, and the question is answered later (NotReachedNow). */
+  notReached?: true;
+  /**
+   * What was asked for is being made now and is said in this chat when it is ready (a report on request), so Ask on the web looks for it. It is
+   * the id this reply is kept under; what is said when it is ready answers that id.
+   */
+  comesLater?: string;
+  /** Their words that are for their check-in, not for Ask: the door they came by puts them in the check-in they mean (itIsForACheckIn; D-145). */
+  forTheCheckIn?: string;
 }
+
+/**
+ * A FAILURE ON OUR SIDE IS NEVER THE PERSON'S TO FIX (channels month, run 8). Ask said "Please ask me again in a minute" when the model or the
+ * record could not be reached. Anything in Ask that cannot answer because of our failure throws this; respond keeps the question, says
+ * nothing, and the job that answers words left without a reply answers it (AssistantService.answerTheAskTurnsLeftWithoutAReply).
+ */
+export class NotReachedNow extends Error {
+  constructor(what: string) {
+    super(`${what} could not be reached just now`);
+  }
+}
+
+/** The reply to a question kept to be answered later: nothing to say now. */
+export const notReachedNow = (lane: string): Reply => ({ blocks: [], composedBy: 'rules', lane, notReached: true });
 
 export const text = (body: string): TextBlock => ({ type: 'text', body });
 

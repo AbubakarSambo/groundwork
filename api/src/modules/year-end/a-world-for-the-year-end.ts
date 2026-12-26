@@ -50,6 +50,12 @@ export function aRichTable(unique: string[][] = [], idPrefix = 'x') {
       rows.push(row);
       return { ...row };
     },
+    /* As the database does it: skipDuplicates leaves out a row a unique key already holds (ON CONFLICT DO NOTHING). */
+    createMany: async ({ data, skipDuplicates }: any) => {
+      let count = 0;
+      for (const d of [].concat(data)) { try { await table.create({ data: d }); count++; } catch (e: any) { if (!skipDuplicates || e?.code !== 'P2002') throw e; } }
+      return { count };
+    },
     update: async ({ where, data }: any) => Object.assign(rows.find((r) => matchesRich(r, where)) ?? {}, data),
     updateMany: async ({ where, data }: any) => { const hit = rows.filter((r) => matchesRich(r, where)); hit.forEach((r) => Object.assign(r, data)); return { count: hit.length }; },
     deleteMany: async ({ where }: any) => { const hit = rows.filter((r) => matchesRich(r, where)); hit.forEach((r) => rows.splice(rows.indexOf(r), 1)); return { count: hit.length }; },

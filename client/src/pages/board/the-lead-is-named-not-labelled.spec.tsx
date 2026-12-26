@@ -75,6 +75,14 @@ describe('"What the team is aiming for" says who sets the targets, never "the le
     renderBoard(AS_RUKIA)
     expect(await screen.findByText('Rukia sets these targets.')).toBeInTheDocument()
   })
+
+  /* D-369W, day 02 retest 10: Baraka set Durban's targets for Thabo to run, and Thabo read "You set these targets." */
+  it('says who set them when somebody set it up for the lead: Thabo reads "Baraka set these targets."', async () => {
+    me = { id: 'u-lead', firstName: 'Thabo', role: 'MEMBER' }
+    renderBoard({ ...AS_THE_LEAD, targetsSetBy: 'Baraka' })
+    expect(await screen.findByText('Baraka set these targets.')).toBeInTheDocument()
+    expect(screen.queryByText('You set these targets.')).toBeNull()
+  })
 })
 
 describe('"What keeps coming up" names whose private report a judgement stays in', () => {

@@ -8,7 +8,8 @@ import type { ServedPattern } from './patterns'
  * writes the sentences; the screen only says the dates.
  */
 export interface YourCheckIn { id: string; label: string; youRunIt: boolean; line: string; to: string }
-export interface YourTurn { key: string; title: string; detail: string | null; action: { label: string; to: string } }
+/** `checkIn` is the check-in's own name; `first` is true when it is your first check-in there. */
+export interface YourTurn { key: string; title: string; detail: string | null; action: { label: string; to: string }; checkIn?: string; first?: boolean }
 export interface YourGoal { id: string; says: string; checkIn: string }
 export interface SomethingYouSaid {
   id: string

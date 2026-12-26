@@ -81,7 +81,8 @@ describe('the chat is here at all', () => {
      * rather than this page's private ones. The default is what this protects, so it now asserts
      * the default: whatever the initialiser looks like, no `tab` in the URL lands on the chat.
      */
-    const init = CODE.slice(CODE.indexOf('const [tab, setTab] = useState<Tab>'), CODE.indexOf('const goTab'))
+    /* The tab is read from the address on every render now, never kept as a copy (D-304A). */
+    const init = CODE.slice(CODE.indexOf("const asked = searchParams.get('tab')"), CODE.indexOf('const goTab'))
     expect(init).toMatch(/searchParams\.get\('tab'\)/)
     expect(init).toMatch(/\?\? 'chat'|: 'chat'/)
     expect(groundTabs({ canRunThisCheckIn: true, isAParty: true })[0].key).toBe('chat')
@@ -128,8 +129,10 @@ describe('a lead who is a party gets the real chat', () => {
      * is not hers to answer, and sent to the board, which is where the shared picture lives.
      */
     expect(CODE).not.toContain('history={')
-    expect(CODE).toContain('You do not answer this check-in yourself.')
-    expect(CODE).toMatch(/to=\{`\/grounds\/\$\{id\}\/board`\}/)
+    /* Changed for recording 17, F1.3: she is sent to the board itself, not to a card that points there under no tab marked open. */
+    expect(CODE).toContain('<Navigate replace to=')
+    expect(CODE).toContain(': `/grounds/${id}/board`} />')
+    expect(CODE).not.toContain('You do not answer this check-in yourself.')
   })
 })
 

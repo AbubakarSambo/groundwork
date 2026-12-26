@@ -4,7 +4,7 @@ import { billingApi } from '@/api/billing'
 import { Note } from '@/components/gw/ui'
 
 /**
- * "THIS ADDS A SEAT: +$5 A MONTH" (fix list item 6, Hafsah's own words). Every place somebody is invited reads the server's
+ * "THIS ADDS A SEAT" (fix list item 6, Hafsah's own words). Every place somebody is invited reads the server's
  * answer before it sends (GET /billing/next-seat), so the person inviting sees the price whenever the next person goes past
  * the seats the plan includes. Nothing is said when the invitation adds nothing to the bill, or when it cannot be read.
  */
@@ -18,8 +18,8 @@ export function useTheNextSeat() {
 
 /**
  * THE COST LINE WHERE SOMEBODY IS ADDED (Hafsah, 21 November 2026): the server's one line (`line`, from what-a-month-costs.ts
- * whatAddingSomebodySays, the prices Plan and billing reads), and the WhatsApp line where it applies. "This is your 16th of 20
- * seats, so your bill doesn't change." or "This needs a new seat. It adds $5 a month from today." or "Nothing is charged during
+ * whatAddingSomebodySays, the prices Plan and billing reads). "This is your 16th of 20
+ * seats, so your bill doesn't change." or "This needs a new seat. It adds $10 a month from today." or "Nothing is charged during
  * your free trial." A server that sends no line yet falls back to the old sentence, only when it adds a seat.
  */
 export function ThisAddsASeat() {
@@ -27,10 +27,10 @@ export function ThisAddsASeat() {
   const d = next.data
   if (!d) return null
   const line = d.line ?? (d.addsASeat ? d.says : null)
-  if (!line && !d.whatsappLine) return null
+  if (!line) return null
   return (
     <Note tone={d.needsAYes || d.addsASeat ? 'amber' : undefined}>
-      {[line, d.whatsappLine].filter(Boolean).join(' ')}
+      {line}
     </Note>
   )
 }

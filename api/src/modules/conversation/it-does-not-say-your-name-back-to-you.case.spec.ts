@@ -91,6 +91,8 @@ describe('and the check-in knows who is reading', () => {
   });
 
   it('from the row it already loads, not a second query', () => {
-    expect(SERVICE).toContain('awaitingOrgApproval: true, firstName: true');
+    /* Updated 15 December 2026 (group C fourth review): the loader no longer reads the old waiting flag, so the names are the row's only
+       columns from the sign-in. */
+    expect(SERVICE).toContain("include: { participant: { include: { user: { select: { firstName: true, lastName: true } } } } },");
   });
 });

@@ -1,17 +1,24 @@
 import { theQuietHoursNow } from '../../common/the-clock';
 import { sessionsAPauseOpened } from './a-round-that-could-be-answered';
-import { theyHaveReplied } from './an-answer-includes-a-refusal';
 import { theSessionClock, holdsTheClock, type TheSessionClock } from '../board/one-count-for-the-sessions';
 import { inTheTeamsNumbering } from '../board/which-round-is-open';
+import { isASessionOfTheirs } from './the-sessions-done';
 import { owesThisSession } from './the-lead-checks-in-when-they-choose';
 import { isNotLetInYet, whoIsNotLetInYet, markedNotLetIn } from './who-an-admin-did-not-let-in';
 import { whoHasNotJoinedYet } from './invited-not-joined-yet';
 import { howACheckInIsGoing } from './how-a-check-in-is-going';
 import { totalSessionsFor } from './session-count';
-import { whoHasAnswered, eachSessionsServedCount, type TheServedCount } from '../reports/how-many-have-answered';
+import { whoHasAnswered, eachSessionsServedCount, type TheServedCount, type HowManyHaveAnswered } from '../reports/how-many-have-answered';
 import { awayUntilOn, type Stretch } from '../suites/who-is-away';
 import { nameToCall, SOMEONE } from '../engagement/a-name-to-call-them';
 import { andList } from '../reports/each-wait-under-whoever-holds-it';
+import { leaveOfThePeopleOn } from '../suites/who-is-away';
+import { whenTheseOrganisationsPaused } from '../billing/the-trial-grace';
+import { withWhoIsNotLetInMarked } from './who-an-admin-did-not-let-in';
+import { SAFE_PARTICIPANT_SELECT } from './safe-participant-select';
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from './the-sessions-done';
+import { isAnAnswer } from './an-answer-includes-a-refusal';
+import { whatEachPersonSent, markedWithWhatEachSent } from '../board/did-they-say-anything';
 
 /**
  * THE SESSION, AND WHO IS IN IT AND WHO HAS ANSWERED IT, ONCE (Hafsah, 30 October 2026, first-experience round 1).
@@ -36,6 +43,8 @@ export interface ThisSession {
   waitingOn: string[];
   /** Participant ids counted and not answered, a session the clock closed with nothing said included: "who has not checked in". */
   notAnswered: string[];
+  /** Of them, who has an answer of their own in it and has not finished (the one count's `started`): never still to answer. */
+  started: string[];
   /** Everybody counted has answered, and somebody is counted. "Everyone is in" reads this. */
   everyoneIn: boolean;
   /** Who is not counted and why, or null: "One more person is not counted yet, because an admin has not let them in." */
@@ -66,6 +75,12 @@ export interface WhatTheCountReads {
   /** The days a twice-a-week check-in meets on, so its sessions are counted as the board counts them. */
   cadenceDays?: number[] | null;
   runsUntilEnded?: boolean | null;
+  /**
+   * What each person sent to the check-in, by participant id (board/did-they-say-anything.ts, `whatEachPersonSent`). A session with no
+   * turn of theirs is answered where they sent a file or a forward in its window, and the count marks its rows from this itself, so every
+   * caller counts a session answered only by a file the same way. Null only where nothing was read.
+   */
+  sent: ReadonlyMap<string, readonly (Date | string)[]> | null;
 }
 
 /**
@@ -73,9 +88,12 @@ export interface WhatTheCountReads {
  * check-in, with no session number (the report's header says which session it is about). The same words on Today, the board, Ask and
  * What's new, which all read `says`.
  */
-export function theCountSaid(answered: number, ofPeople: number): string {
+export function theCountSaid(answered: number, ofPeople: number, started = 0): string {
   /* Nobody in the session yet (an anchor lead alone, before her team is in): there is no count to say, never "0 of 0". */
   if (ofPeople <= 0) return '';
+  /* Somebody with answers of their own in it, not finished or still being read, has not said nothing: the one count's `started` (Wanza's
+     emailed answers read "Nobody has checked in yet", D-01-R5-01). */
+  if (answered <= 0 && started > 0) return ofPeople === 1 ? 'The one person in it has started and not finished yet' : 'Nobody has finished checking in yet';
   if (answered <= 0) return 'Nobody has checked in yet';
   if (answered >= ofPeople) return ofPeople === 1 ? 'The one person in it has checked in' : `All ${ofPeople} have checked in`;
   return `${answered} of ${ofPeople} ${answered === 1 ? 'has' : 'have'} checked in`;
@@ -102,7 +120,7 @@ export function theCountOfASession(
   const withTheirRows = (people ?? []).map((p) => ({
     ...p, awayUntil: awayUntilOn(leave?.get(p.id), now),
     /* All their sessions, so somebody whose first session comes later is not counted in this one; the count reads this session's own. */
-    checkIns: inTheTeamsNumbering((rows ?? []).filter((c) => !c.isSetup)).filter((c) => c.participantId === p.id),
+    checkIns: inTheTeamsNumbering((rows ?? []).filter((c) => isASessionOfTheirs(c as any))).filter((c) => c.participantId === p.id),
   }));
   const c = whoHasAnswered(withTheirRows, session, scenario ?? null);
   const counted = c.onTheCheckIn;
@@ -116,13 +134,14 @@ export function theCountOfASession(
  * reads, so the names and the number are one fact. Who has checked in is the rest of the count, and is not named again (stage 8:
  * "2 of 4 have checked in; Peter and Mary haven't joined yet").
  */
-export function whoSaid(people: any[], rows: any[], session: number, notAnswered: string[], closed: ReadonlySet<string>, readerUserId?: string | null): string[] {
+export function whoSaid(people: any[], startedIds: readonly string[], notAnswered: string[], closed: ReadonlySet<string>, readerUserId?: string | null): string[] {
   const byId = new Map((people ?? []).map((p) => [p.id, p]));
   const nameOf = (id: string) => {
     const p = byId.get(id);
     return p?.userId && readerUserId && p.userId === readerUserId ? 'you' : nameToCall(p);
   };
-  const startedIt = (id: string) => (rows ?? []).some((c) => !c.isSetup && c.participantId === id && (c.sessionNumber ?? 1) === session && c.status === 'IN_PROGRESS' && theyHaveReplied(c));
+  /* Who has started is the one count's `started` (reports/how-many-have-answered.ts), never a second rule here. */
+  const startedIt = (id: string) => startedIds.includes(id);
   const notJoinedYet = (id: string) => byId.get(id)?.notJoinedYet === true;
   const started = notAnswered.filter((id) => !notJoinedYet(id) && startedIt(id)).map(nameOf);
   const missed = notAnswered.filter((id) => !notJoinedYet(id) && !startedIt(id) && closed.has(id)).map(nameOf);
@@ -155,8 +174,8 @@ export function whoSaid(people: any[], rows: any[], session: number, notAnswered
 const theClauses = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')}, and ${xs[xs.length - 1]}`);
 
 /** The count and who is missing, as one sentence: "2 of 4 have checked in; Peter and Mary haven't joined yet." */
-export function theCountWithWhoIsMissing(answered: number, ofPeople: number, missing: string[]): string {
-  const count = theCountSaid(answered, ofPeople);
+export function theCountWithWhoIsMissing(answered: number, ofPeople: number, missing: string[], started = 0): string {
+  const count = theCountSaid(answered, ofPeople, started);
   if (!count) return '';
   return missing.length ? `${count}; ${theClauses(missing)}.` : `${count}.`;
 }
@@ -182,10 +201,12 @@ export function theSessionAndItsCount(
   const now = opts.now ?? theQuietHoursNow();
   const participants = (g.participants ?? []) as any[];
   /* A round the pause opened was never sent to anybody, so no reader counts it: not the header's round, not the glance, not any session's count (run 10). */
-  const thePauseOpened = sessionsAPauseOpened((g.checkIns ?? []) as any[], opts.pausedFrom);
+  /* Each session with no turn of theirs is marked from what they sent in its window, a file or a forward (did-they-say-anything.ts). */
+  const theirSessions = markedWithWhatEachSent((g.checkIns ?? []) as any[], g.sent, now);
+  const thePauseOpened = sessionsAPauseOpened(theirSessions, opts.pausedFrom);
   /* In the team's numbering, so somebody added late is counted in the session the team is on (inTheTeamsNumbering). */
-  const checkInsAsked = inTheTeamsNumbering(((g.checkIns ?? []) as any[]).filter((c) => !thePauseOpened.has(Number(c.sessionNumber))));
-  const rows = checkInsAsked.filter((c) => !c.isSetup);
+  const checkInsAsked = inTheTeamsNumbering(theirSessions.filter((c) => !thePauseOpened.has(Number(c.sessionNumber))));
+  const rows = checkInsAsked.filter((c) => isASessionOfTheirs(c as any));
   const planned = thePlannedSessionsOf(g);
   const clock = theSessionClock(rows, whoHoldsTheClock(participants), planned, now);
   const progress = howACheckInIsGoing({
@@ -221,7 +242,7 @@ export function theSessionAndItsCount(
   const one = { counted: theClocks.onTheCheckIn, answered: theClocks.answered.length, ofPeople: theClocks.onTheCheckIn.length, notAnswered: theClocks.onTheCheckIn.filter((id) => !theClocks.answered.includes(id)) };
   /* With only one person counted, the count already says it of them; their name is not said twice. */
   const closedOnThem = new Set(one.notAnswered.filter((id) => !theClocks.notYet.includes(id)));
-  const missing = opts.names && one.ofPeople > 1 ? whoSaid(participants, rows, clock.currentSession, one.notAnswered, closedOnThem, opts.names.readerUserId) : [];
+  const missing = opts.names && one.ofPeople > 1 ? whoSaid(participants, theClocks.started ?? [], one.notAnswered, closedOnThem, opts.names.readerUserId) : [];
   const whoSays = missing.length ? `${theClauses(missing).charAt(0).toUpperCase()}${theClauses(missing).slice(1)}.` : null;
   const readerIs = (id: string) => !!opts.names?.readerUserId && participants.find((p) => p.id === id)?.userId === opts.names.readerUserId;
   const othersHaveAnswered = opts.names ? one.counted.some((id) => !one.notAnswered.includes(id) && !readerIs(id)) : null;
@@ -234,13 +255,136 @@ export function theSessionAndItsCount(
     ofPeople: one.ofPeople,
     waitingOn: progress.waitingOn ?? [],
     notAnswered: one.notAnswered,
+    started: theClocks.started ?? [],
     everyoneIn: one.ofPeople > 0 && one.answered >= one.ofPeople,
     notCountedSays,
     notJoinedSays: progress.notJoinedSays ?? null,
     /* Each person once: where they are named, who has not joined is named among them, so the count's own not-joined sentence is not said too. */
-    says: inAPause ? 'Check-ins are paused, so nobody is being asked to check in.' : [opts.names ? theCountWithWhoIsMissing(one.answered, one.ofPeople, missing) : theCountWithWhoIsMissing(one.answered, one.ofPeople, []), opts.names ? null : progress.notJoinedSays, notCountedSays].filter(Boolean).join(' '),
+    says: inAPause ? 'Check-ins are paused, so nobody is being asked to check in.' : [theCountWithWhoIsMissing(one.answered, one.ofPeople, opts.names ? missing : [], (theClocks.started ?? []).length), opts.names ? null : progress.notJoinedSays, notCountedSays].filter(Boolean).join(' '),
     whoSays: inAPause ? null : whoSays,
     othersHaveAnswered,
   };
   return { clock, count, bySession };
+}
+
+/**
+ * THE ROUND, READ FROM THE RECORD (one-source audit, 20 December, R4). Every reader that has a check-in's id and no rows of its own asks
+ * here, so the report's email, the morning, Ask, My work, the follow-ups, the quiet-people sweep and the readings all count the same
+ * round, in the team's numbering, with the same people and the same "answered", where each had counted completed rows its own way (set-up
+ * and quiet closes included, in each person's own numbering). Null where the check-in is not found.
+ *
+ * `participants` are the people as counted (not joined and not let in marked), for a reader that names them; who of them a reader may
+ * be told about is the reader's wall's, as for every count (theRoundAsServed).
+ */
+export interface TheRound {
+  clock: TheSessionClock;
+  count: ThisSession;
+  bySession: Record<number, TheServedCount>;
+  participants: any[];
+  organizationId: string | null;
+  scenario: string | null;
+  peersVisibleToEachOther: boolean | null;
+  /** Who is on approved leave, as the count read it. */
+  leave: Map<string, Stretch[]> | undefined;
+  /** Each person's sessions, in the team's numbering, for a round the count has not reached yet. */
+  rows: any[];
+  /** Each person's own session number in the team's numbering, row by row (theShiftOf), for a number stored in their own (a promise's session). */
+  shiftOf: Record<string, number>;
+  /**
+   * The lead's own check-ins that she answered (decision 133: a lead counts only when she checks in, so one she skipped is never owed). They
+   * are optional rows, so `rows` leaves them out and no count moves the team on by them; her own record reads them from here.
+   */
+  theLeadsOwn: any[];
+}
+
+export async function theRoundOn(
+  prisma: any, groundId: string, opts: { now?: Date; names?: { readerUserId?: string | null } } = {},
+): Promise<TheRound | null> {
+  const ground = await Promise.resolve(prisma?.ground?.findUnique?.({
+    where: { id: groundId },
+    select: {
+      organizationId: true, scenario: true, timelineDays: true, cadence: true, cadenceDays: true, runsUntilEnded: true, peersVisibleToEachOther: true,
+      participants: { where: { leftAt: null }, select: SAFE_PARTICIPANT_SELECT },
+      checkIns: {
+        select: {
+          id: true, participantId: true, sessionNumber: true, status: true, completedAt: true, availableFrom: true, startedAt: true, createdAt: true, closedReason: true,
+          ...THE_FIELDS_A_SESSION_IS_TOLD_BY, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } },
+        },
+      },
+    },
+  })).catch(() => null) as any;
+  if (!ground) return null;
+  const now = opts.now ?? new Date();
+  const leave = await leaveOfThePeopleOn(prisma, [groundId]).catch(() => undefined);
+  const pausedFrom = (await whenTheseOrganisationsPaused(prisma, [ground.organizationId], now).catch(() => new Map<string, Date>())).get(ground.organizationId) ?? null;
+  /* Who has not joined yet, and who is not let in yet, by the one reader at the door for this organisation (decision 77). */
+  const participants = await withWhoIsNotLetInMarked(prisma, await withWhoHasNotJoinedMarked(prisma, (ground.participants ?? []) as any[]), ground.organizationId);
+  const sent = await whatEachPersonSent(prisma, [groundId]).catch(() => null);
+  const { clock, count, bySession } = theSessionAndItsCount(
+    { participants, checkIns: ground.checkIns ?? [], sent, scenario: ground.scenario ?? null, timelineDays: ground.timelineDays ?? null, cadence: ground.cadence ?? null, cadenceDays: ground.cadenceDays ?? null, runsUntilEnded: !!ground.runsUntilEnded },
+    { now, leave, pausedFrom, ...(opts.names ? { names: opts.names } : {}) },
+  );
+  /* Marked as the count marked them, for the readers that take the rows. */
+  const marked = markedWithWhatEachSent((ground.checkIns ?? []) as any[], sent, now);
+  const own = marked.filter((c) => isASessionOfTheirs(c as any));
+  const theLeadsOwn = marked.filter((c: any) => c.optional && isASessionOfTheirs({ ...c, optional: false }) && isAnAnswer(c));
+  /* Each row carries when they first answered in it (their first turn), so a round's day is read by the board's one rule (whenTheyAnswered). */
+  const rows = inTheTeamsNumbering(own).map((r: any) => ({ ...r, firstAnsweredAt: r.firstAnsweredAt ?? r.turns?.[0]?.createdAt ?? null }));
+  const shiftOf = theShiftOf(own, rows);
+  return { clock, count, bySession, participants, organizationId: ground.organizationId ?? null, scenario: ground.scenario ?? null, peersVisibleToEachOther: ground.peersVisibleToEachOther ?? null, leave, rows, shiftOf, theLeadsOwn };
+}
+
+
+/** Who gave an account in a round: answered it, and not by saying no or by the clock closing it with nothing said. */
+export function whoGaveAnAccount(s: TheServedCount | null | undefined): string[] {
+  return (s?.answered ?? []).filter((id) => !(s?.declined ?? []).includes(id));
+}
+
+/** Everybody who has given an account in any round, in the team's numbering: never a set-up conversation, a decline or a quiet close. */
+export function whoHasGivenAnAccount(round: Pick<TheRound, 'bySession'> | null | undefined): Set<string> {
+  return new Set(Object.values(round?.bySession ?? {}).flatMap((s) => whoGaveAnAccount(s)));
+}
+
+/** The latest round somebody gave an account in, in the team's numbering, or 0 where nobody has: the round a report of the check-in holds. */
+export function theLatestRoundWithAnAccount(round: Pick<TheRound, 'bySession'> | null | undefined): number {
+  return Math.max(0, ...Object.values(round?.bySession ?? {}).filter((s) => whoGaveAnAccount(s).length).map((s) => s.sessionNumber));
+}
+
+
+/** The rounds one person gave an account in, in the team's numbering, oldest first. */
+export function theRoundsTheyGaveAnAccountIn(round: Pick<TheRound, 'bySession'> | null | undefined, participantId: string): number[] {
+  return Object.values(round?.bySession ?? {}).filter((s) => whoGaveAnAccount(s).includes(participantId)).map((s) => s.sessionNumber).sort((a, b) => a - b);
+}
+
+/** Each check-in that was an account given, in the team's numbering: the rows behind whoHasGivenAnAccount. */
+export function theAccountsGiven(round: Pick<TheRound, 'bySession' | 'rows'> | null | undefined): any[] {
+  return (round?.rows ?? []).filter((r) => whoGaveAnAccount(round?.bySession?.[r.sessionNumber]).includes(r.participantId));
+}
+
+/**
+ * EACH STORED SESSION, IN THE TEAM'S NUMBERING (retest 20, D-08-R18-02). A number stored in a person's own numbering, such as the session
+ * a promise was made in, is told in the team's. Read row by row from the same rows in the team's numbering (inTheTeamsNumbering), keyed by
+ * the person and their own number: Neema's own sessions 1 and 2 on R9-08 were both answered in the team's check-in 1, so one shift for the
+ * person could not hold both, and whichever row came last decided ("In check-in 2, Neema Mwakio said ..." under "Check-in 1 of 13").
+ * A number no row of theirs holds is moved as their latest row was.
+ */
+export function theShiftOf(own: any[], inTheTeams: any[] = inTheTeamsNumbering(own.filter((c) => isASessionOfTheirs(c as any)))): Record<string, number> {
+  const ownNumber = new Map(own.map((c) => [c.id, Number(c.sessionNumber)]));
+  const teamsNumberOf: Record<string, number> = {};
+  const latest: Record<string, number> = {};
+  for (const r of inTheTeams) {
+    if (!r.participantId || !ownNumber.has(r.id)) continue;
+    const mine = ownNumber.get(r.id)!;
+    teamsNumberOf[`${r.participantId}#${mine}`] = Number(r.sessionNumber);
+    if (latest[r.participantId] == null || mine >= latest[r.participantId]) {
+      latest[r.participantId] = mine;
+      teamsNumberOf[r.participantId] = Number(r.sessionNumber) - mine;
+    }
+  }
+  return teamsNumberOf;
+}
+
+export function inTheTeamsSession(round: Pick<TheRound, 'shiftOf'> | null | undefined, participantId: string | null | undefined, n: number): number {
+  if (!participantId) return n;
+  return round?.shiftOf?.[`${participantId}#${n}`] ?? n + (round?.shiftOf?.[participantId] || 0);
 }

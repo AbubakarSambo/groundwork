@@ -32,25 +32,32 @@ describe('the auto-close sweep', () => {
   });
 
   it('behaviourally: a session quiet for twelve hours is closed by the clock, one still talking is left alone', async () => {
-    const twoDaysAgo = new Date(Date.now() - 49 * 3600 * 1000);
-    const lastWord: Record<string, Date> = { stale: new Date(Date.now() - 13 * 3600 * 1000), fresh: new Date() };
-    const prisma: any = {
-      withAdvisoryLock: async (_k: number, fn: () => Promise<void>) => { await fn(); return true; },
-      checkIn: {
-        findMany: jest.fn(async () => [
-          { id: 'stale', groundId: 'g', participantId: 'p1', sessionNumber: 1, startedAt: twoDaysAgo, createdAt: twoDaysAgo },
-          { id: 'fresh', groundId: 'g', participantId: 'p2', sessionNumber: 1, startedAt: new Date(), createdAt: new Date() },
-        ]),
-        update: jest.fn(),
-      },
-      conversationTurn: { findFirst: jest.fn(async (q: any) => ({ createdAt: lastWord[q.where.checkInId], role: 'AI' })) },
-    };
-    const conversation: any = { closeByTheClock: jest.fn(async () => ({ status: 'completed', groundId: 'g' })) };
-    const cron = new GroundsCron(prisma, {} as any, {} as any, { emit: jest.fn() } as any, {} as any, {} as any, conversation);
-    await cron.autoCloseStaleCheckIns();
-    expect(conversation.closeByTheClock).toHaveBeenCalledTimes(1);
-    expect(conversation.closeByTheClock).toHaveBeenCalledWith('stale');
-    expect(prisma.checkIn.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: CheckInStatus.COMPLETED }) }));
+    /* Changed 20 December 2026: the clock closes after twelve quiet hours once the day of the last word is over (whenAQuietSessionCloses, R5-11),
+       so with the real clock a word thirteen hours ago could still be today and the test failed in the evening. It runs at ten in the morning. */
+    jest.useFakeTimers({ now: new Date('2026-12-16T10:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask', 'clearTimeout', 'clearInterval', 'clearImmediate', 'performance'] });
+    try {
+      const twoDaysAgo = new Date(Date.now() - 49 * 3600 * 1000);
+      const lastWord: Record<string, Date> = { stale: new Date(Date.now() - 13 * 3600 * 1000), fresh: new Date() };
+      const prisma: any = {
+        withAdvisoryLock: async (_k: number, fn: () => Promise<void>) => { await fn(); return true; },
+        checkIn: {
+          findMany: jest.fn(async () => [
+            { id: 'stale', groundId: 'g', participantId: 'p1', sessionNumber: 1, startedAt: twoDaysAgo, createdAt: twoDaysAgo },
+            { id: 'fresh', groundId: 'g', participantId: 'p2', sessionNumber: 1, startedAt: new Date(), createdAt: new Date() },
+          ]),
+          update: jest.fn(),
+        },
+        conversationTurn: { findFirst: jest.fn(async (q: any) => ({ createdAt: lastWord[q.where.checkInId], role: 'AI' })) },
+      };
+      const conversation: any = { closeByTheClock: jest.fn(async () => ({ status: 'completed', groundId: 'g' })) };
+      const cron = new GroundsCron(prisma, {} as any, {} as any, { emit: jest.fn() } as any, {} as any, {} as any, conversation);
+      await cron.autoCloseStaleCheckIns();
+      expect(conversation.closeByTheClock).toHaveBeenCalledTimes(1);
+      expect(conversation.closeByTheClock).toHaveBeenCalledWith('stale');
+      expect(prisma.checkIn.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: CheckInStatus.COMPLETED }) }));
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   /*

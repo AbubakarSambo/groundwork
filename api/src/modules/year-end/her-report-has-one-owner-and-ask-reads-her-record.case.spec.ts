@@ -170,7 +170,8 @@ describe('R2: Ask reads her record, with how far each line is proven', () => {
       expect(read).toMatch(/DOCUMENT "your year-end report for 2026, version 1"/);
       expect(read).toMatch(/DOCUMENT "your leadership presentation, version 1"/);
       expect(rules).toMatch(/Only a line marked PROVEN is achieved/);
-      expect(rules).toMatch(/say what is still outstanding that each person owns, with the record it rests on and the day it was due\. Say only what is outstanding\. Never judge the person/);
+      /* CHANGED for R11-14: for anybody else Ask first says plainly it doesn't compare colleagues, then helps; what is outstanding stays, and it never judges. */
+      expect(rules).toMatch(/say what is still outstanding that a person owns, with the record it rests on and the day it was due\. Never judge the person/);
     }
   });
 });
@@ -187,21 +188,28 @@ describe('a concise, defensible answer straight away', () => {
     return answerFromTheDocuments({ prisma, engine }, { organizationId: w.ORG, userId: 'u-ebele', question: ULTIMATE });
   };
 
-  it('a lead, at most five points and one offer, however much the model writes', async () => {
+  it('a lead, every point the model writes, and one offer', async () => {
     const w = await aDraftExists();
     const long = 'The Ministry of Industry has agreed the export incentive in principle, and the signed letter is still outstanding. It was promised by 10 December. Legal cannot confirm it.';
     const said = await ask(w, {
       found: true,
       lead: 'Four results are proven this year, and five matters need your decision before December. Version 1 has 15 slides.',
-      points: ['The Kogi permit was granted in May, and the permit letter shows it.', long, 'The NMDPRA inspection has no date.', 'Four payments marked paid have no bank confirmation.', 'Leadership will ask about the export incentive letter.', 'A sixth point that is never read.', 'A seventh.'],
+      points: ['The Kogi permit was granted in May, and the permit letter shows it.', long, 'The NMDPRA inspection has no date.', 'Four payments marked paid have no bank confirmation.', 'Leadership will ask about the export incentive letter.', 'A sixth point.', 'A seventh.'],
       offer: 'I can go through the five decisions one by one. Or anything else you like.',
     });
     console.log(`EBELE READS (${said.length} characters)\n${said}`);
-    const [lead, points, offer] = said.split('\n\n');
+    /* Each point is a paragraph of its own. */
+    const [lead, ...rest] = said.split('\n\n');
+    const offer = rest.pop()!;
+    const points = rest.join('\n');
     expect(lead).toBe('Four results are proven this year, and five matters need your decision before December.');
-    expect(points.split('\n')).toHaveLength(5);
+    expect(points.split('\n')).toHaveLength(7);
     expect(points).toContain('The Ministry of Industry has agreed the export incentive in principle, and the signed letter is still outstanding. It was promised by 10 December.');
-    expect(points).not.toMatch(/Legal cannot confirm it|sixth|seventh/);
+    /* Changed after the 21 December demo run's F5.E6, F2.7 and F3.7 (ad92dddea, 336424475): every point the model writes is kept whole, so the
+       long point keeps its third sentence; what the answer counts and what it lists are one list. Changed again for 31c369d9e: the model is told
+       at most five, and no point it still writes past them is cut, because a cut point was lost without a word. */
+    expect(points).toContain(long);
+    expect(points).toMatch(/sixth point[\s\S]*seventh/);
     expect(offer).toBe('I can go through the five decisions one by one.');
     expect(said.length).toBeLessThanOrEqual(1800);
   });

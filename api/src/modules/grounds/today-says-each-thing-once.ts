@@ -1,3 +1,4 @@
+import { theDayTheyMeant } from './when-a-handoff-is-due';
 import type { Need } from './what-needs-you';
 
 /**
@@ -26,18 +27,11 @@ const andList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0,
  * water dispensers by 30 October, every sale proved" three weeks after that day, and nothing asked Grace what the company was aiming for
  * now. Once the day its aim names has passed, whoever may set the direction is asked, on Today.
  */
-const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 export function theDayAnAimIsBy(text: string, setAt: Date): Date | null {
-  const t = String(text ?? '').toLowerCase();
-  const m = /\bby\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]+)(?:\s+(\d{4}))?/.exec(t) ?? null;
-  const n = m ? null : /\bby\s+([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?/.exec(t);
-  const [day, monthWord, yearWord] = m ? [m[1], m[2], m[3]] : n ? [n[2], n[1], n[3]] : [null, null, null];
-  const month = monthWord ? MONTHS.indexOf(monthWord) : -1;
-  if (!day || month < 0) return null;
-  let year = yearWord ? Number(yearWord) : setAt.getUTCFullYear();
-  /* Said in December for "by 31 January": next year's. */
-  if (!yearWord && Date.UTC(year, month, Number(day)) < setAt.getTime() - 31 * 86_400_000) year += 1;
-  return new Date(Date.UTC(year, month, Number(day), 23, 59, 59));
+  /* The words after "by" are read by the product's one day reader, counted from the day the direction was set. */
+  const by = /\bby\s+([\s\S]+)$/i.exec(String(text ?? ''));
+  const day = by ? theDayTheyMeant(by[1], setAt) : null;
+  return day ? new Date(day.getTime() + 86_400_000 - 1000) : null;
 }
 
 export function aDirectionPastItsDay(d: { now: any; setAt: Date } | null, organizationId: string, today: Date): Need | null {

@@ -101,7 +101,7 @@ export function aSpendingOrganisation(opts: { rules?: unknown; duties?: unknown;
     },
     user: {
       findMany: jest.fn(async ({ where }: any) => (where.id?.in ?? []).filter((id: string) => names[id]).map((id: string) => ({ id, firstName: names[id][0], lastName: names[id][1], email: null }))),
-      findUnique: jest.fn(async ({ where }: any) => (names[where.id] ? { firstName: names[where.id][0], phoneNumber: null, deletedAt: null, awaitingOrgApproval: false } : null)),
+      findUnique: jest.fn(async ({ where }: any) => (names[where.id] ? { firstName: names[where.id][0], phoneNumber: null, deletedAt: null } : null)),
     },
     spendRequest: {
       findMany: jest.fn(async ({ where, orderBy, take }: any) => {
@@ -146,7 +146,17 @@ export function aSpendingOrganisation(opts: { rules?: unknown; duties?: unknown;
   const svc = new SpendingService(prisma, told);
   const suitesSvc = new SuitesService(prisma);
   const assistant = new AssistantService(
-    prisma, { respond: jest.fn(async () => { throw new Error('model off'); }) } as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any,
+    prisma, {
+      respond: jest.fn(async () => { throw new Error('model off'); }),
+      /* The model's read of which category a request is for (fix round 27, AE), played here: the one listed category the message names. */
+      extract: jest.fn(async (_p: string, h: { content: string }[]) => {
+        const c = String(h?.[0]?.content ?? '');
+        const listed = /The categories spending is kept under here\.[^:]*: ([^\n]+)\.\n/.exec(c)?.[1]?.split('; ') ?? [];
+        const said = (/Their message: ([\s\S]*)$/.exec(c)?.[1] ?? '').toLowerCase();
+        const named = listed.filter((x) => said.includes(x.toLowerCase()));
+        return named.length === 1 ? { category: named[0] } : {};
+      }),
+    } as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any,
     undefined, undefined, undefined, undefined, svc,
   );
   const as = (userId: string) => ({ userId, organizationId: ORG });

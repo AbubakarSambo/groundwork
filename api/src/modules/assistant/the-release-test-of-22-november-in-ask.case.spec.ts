@@ -4,6 +4,9 @@ import { thePromisesOf } from '../grounds/the-promises-counted-once';
 import { whyItWentOn } from '../suites/a-request-is-recorded';
 import { aLeaveRequest } from '../suites/a-request-in-words';
 import { thePeopleTheAskerIsResponsibleFor, sayThePeopleTheyLead, isOneOfThem } from './the-people-the-asker-is-responsible-for';
+/* Retest 26, D-20-R26-01: each promise now starts with the day it was said ("On Monday 25 January, in ..."); the rest is unchanged. */
+const withoutTheDay = (t: string) => t.replace(/(^|\n- )On [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+, in /g, '$1In ');
+
 
 /**
  * WHAT ASK TOLD AMANI, WAIRIMU AND GRACE IN THE RELEASE TEST OF 22 NOVEMBER 2026, as each of them reads it now. The model is not called, except where
@@ -27,7 +30,7 @@ function anAssistant(extra: Record<string, any> = {}, prismaExtra: Record<string
     todo: { findMany: jest.fn(async () => []) },
     groundCommitment: { findMany: jest.fn(async () => [PROMISE]) },
     groundParticipant: { findMany: jest.fn(async ({ where }: any = {}) => (where?.awaitingSeat ? [] : [{ id: 'p-amani', groundId: 'g-sales', userId: 'u-amani', nameGiven: 'Amani Wekesa', user: { firstName: 'Amani', lastName: 'Wekesa' }, ground: { label: 'Sales team, Q4' } }])) },
-    user: { findUnique: jest.fn(async () => ({ email: AMANI.email, awaitingOrgApproval: false })) },
+    user: { findUnique: jest.fn(async () => ({ email: AMANI.email })) },
     organizationMembership: { findUnique: jest.fn(async () => ({ role: 'MEMBER' })), findMany: jest.fn(async () => []) },
     ...prismaExtra,
   });
@@ -41,7 +44,7 @@ function anAssistant(extra: Record<string, any> = {}, prismaExtra: Record<string
         waitedOn: [],
       }),
     },
-    whatNeedsYou: { forReader: async () => ({ needs: [{ title: 'Your own report for Sales team, Q4 is ready', detail: null, organizationId: ORG }] }) },
+    whatNeedsYou: { today: async () => ({ needs: [{ title: 'Your own report for Sales team, Q4 is ready', detail: null, organizationId: ORG }] }) },
     isAnAdminHere: async () => false,
     theBoardLeavesOut: async () => ({ leaveOut: new Set() }),
     waitingForYouToDecide: async () => [],
@@ -57,8 +60,8 @@ describe('what Amani said she would do is read where My work reads it (#9, #10)'
     const promised = said(await svc.myCommitments(ORG, AMANI.id));
     const due = said(await svc.whatIsDue(ORG, AMANI.externalId, AMANI.linkedUserId));
     console.log(`AMANI ASKS "what did I say I would do" AND READS\n${promised}\n\nAMANI ASKS "what is due" AND READS\n${due}`);
-    expect(promised).toContain('You said you would do one thing that is still waiting.');
-    expect(promised).toContain('In "Sales team, Q4", you said you would send the update on Friday.');
+    /* CHANGED (channels month, run 14, R14-6): one promise is one plain sentence, with no heading over a list of one. */
+    expect(withoutTheDay(promised)).toBe('In "Sales team, Q4", you said you would send the update on Friday. It is still waiting.');
     expect(due).toBe('In "Sales team, Q4", you said you would send the update on Friday.');
     expect(due).not.toContain('Nothing is due');
     /* The one owner: My work's own reader of her promises holds the same one, and nothing else. */
@@ -100,7 +103,7 @@ describe('what is stuck, and where Amani is needed, say what Today holds and who
   });
 
   it('with nothing either way, neither block is given, so nothing is invented', async () => {
-    const svc = anAssistant({ onboarding: { statusFor: async () => ({ roleName: null }) }, whatNeedsYou: { forReader: async () => ({ needs: [] }) }, board: { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }), whoNeedsYouThisWeek: async () => ({ buckets: [] }) } });
+    const svc = anAssistant({ onboarding: { statusFor: async () => ({ roleName: null }) }, whatNeedsYou: { today: async () => ({ needs: [] }) }, board: { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }), whoNeedsYouThisWeek: async () => ({ buckets: [] }) } });
     const r = await given(svc);
     expect(r).not.toContain('WHAT WAITS FOR YOU ON YOUR TODAY PAGE');
     expect(r).not.toContain('Kilimani Fresh');
@@ -143,7 +146,7 @@ describe('"cancel" during a goal draft stops the draft, whatever else the model 
   it('Wairimu reads that the draft is stopped, and the draft is abandoned', async () => {
     const update = jest.fn(async () => ({}));
     const engine = { extract: jest.fn(async () => ({ for: 'the_check_in', stops: true })) };
-    const svc = anAssistant({ engine }, { objectiveDraft: { findFirst: jest.fn(async () => DRAFT), update }, assistantProposal: { findFirst: jest.fn(async () => null) } });
+    const svc = anAssistant({ engine }, { objectiveDraft: { findFirst: jest.fn(async () => DRAFT), update }, assistantProposal: { findFirst: jest.fn(async () => null) }, assistantTurn: { findMany: jest.fn(async () => [{ lane: 'set_an_objective' }]), create: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})), count: jest.fn(async () => 0) } });
     const r = said(await svc.answer(ORG, 'pe-wairimu', 'wairimu', 'cancel', false, undefined, 'u-wairimu', false, { kind: 'wants', about: null, parts: 1, guide: 'stop_a_delegate' }));
     console.log(`WAIRIMU SAYS "cancel" DURING HER DRAFT AND READS\n${r}`);
     expect(r).toBe('I have stopped the draft of "onboarding". Nothing was set.');

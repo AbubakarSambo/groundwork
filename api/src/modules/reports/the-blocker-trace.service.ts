@@ -2,14 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { GroundsService } from '../grounds/grounds.service';
 import { ReportsService } from './reports.service';
-import { theTraceForThisReader, whichTeamItIsWaitingOn, mayReadAStep, whereAWaitStandsWithNoChain, type ACheckInTheReaderMayOpen, type AStoredTrace } from './the-blocker-trace';
-import { blockerHasSubstance, dedupeDependencies } from '../board/reads';
-import { DependencyStatus } from '@prisma/client';
-import { theDayInWords } from '../board/the-headline-and-where-each-target-stands';
-import { labelsForParties } from './party-labels';
+import { theTraceForThisReader, mayReadAStep, type ACheckInTheReaderMayOpen, type AStoredTrace } from './the-blocker-trace';
+import { blockerHasSubstance } from '../board/reads';
+import { everybodyTheLettersBelongTo, labelsForParties } from './party-labels';
 import { peersAreNamedOn } from './peers-are-named';
 import { askTheReportsDoor } from './one-persons-circumstances-stay-their-own';
 import { whatEachLabelIsCalled, withoutInternalLabelsIn, youTakesItsVerb } from './no-internal-label-reaches-anyone';
+import { theAccountOf } from '../account/the-account';
+import { theFactSaid } from '../account/the-facts-said';
 
 export interface AStepAsRead {
   /** need, request, question, approval, priority, delay or effect. */
@@ -62,12 +62,10 @@ export class TheBlockerTraceService {
       where: { organizationId: reader.organizationId, endGroundId: groundId },
       orderBy: { createdAt: 'asc' },
     })) as unknown as AStoredTrace[];
-    /* The waits said here on somebody who is not in this check-in: where every blocker here that leaves it starts, chain or no chain. */
-    const waits = dedupeDependencies((await this.prisma.groundDependency.findMany({
-      where: { groundId, onParticipantId: null, status: { in: [DependencyStatus.WAITING, DependencyStatus.BLOCKING] }, clearedAt: null },
-      select: { id: true, groundId: true, fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, status: true, namedTheThing: true, escalatedAt: true, createdAt: true },
-      orderBy: { createdAt: 'asc' },
-    }).catch(() => [])) as any[]).filter((w) => blockerHasSubstance(w) && !!(w.onLabel ?? '').trim());
+    /* The waits said here on somebody who is not in this check-in, from the check-in's account (one-source plan, step 4, part 6): where
+       every blocker here that leaves it starts, chain or no chain. */
+    const account = await theAccountOf(this.prisma, groundId, now);
+    const waits = account.waits.filter((w) => w.open && !w.onParticipantId && blockerHasSubstance(w) && !!(w.onLabel ?? '').trim());
     if (stored.length === 0 && waits.length === 0) return { traces: [] };
 
     const wanted = [...new Set([groundId, ...stored.flatMap((t) => (t.steps ?? []).map((s) => s.groundId))])].filter((id) => openable.has(id));
@@ -76,9 +74,7 @@ export class TheBlockerTraceService {
       select: {
         id: true, label: true, initiatorId: true, scenario: true, peersVisibleToEachOther: true,
         report: { select: { sharedAs: true } },
-        participants: {
-          select: { id: true, userId: true, partyType: true, managingOnly: true, roleAsDescribed: true, createdAt: true, email: true, nameGiven: true, organisationGiven: true, user: { select: { firstName: true, lastName: true } } },
-        },
+        participants: everybodyTheLettersBelongTo({ managingOnly: true, roleAsDescribed: true }),
       },
     });
     const byId = new Map(rows.map((g) => [g.id, g]));
@@ -97,22 +93,24 @@ export class TheBlockerTraceService {
       return this.say(g, reader, { said: label }).said;
     };
     const say = <T extends Record<string, string>>(gid: string, text: T): T => this.say(byId.get(gid)!, reader, text);
+    /* A wait here as the account says it to this reader: who waits, on whom, for what, since when (account/the-facts-said.ts). */
+    const theWaitSaid = (id: string, end: string): string | null => {
+      const said = theFactSaid({ fact: 'wait', ref: id }, account, (pid) => nameIn(groundId, pid ?? null));
+      return said ? say(groundId, { text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${end}` }).text : null;
+    };
 
     const traces: TheBlockerTraceAsRead[] = [];
     for (const trace of stored) {
       const mine = theTraceForThisReader(trace, mayOpen, { userId: reader.userId, role: reader.role });
       if (!mine) continue;
-      /* Which team it waits on, and since when, from the handoff in this reader's own check-in (decision 75, item 5). */
+      /* Which team it waits on, and since when, from the handoff in this reader's own check-in (decision 75, item 5), said as the account says it. */
       let waitingOn: string | null = null;
       let theTeamWasNamed = false;
       if (!mine.whole && trace.anchorDependencyId) {
-        const anchor = await (this.prisma.groundDependency.findUnique({
-          where: { id: trace.anchorDependencyId },
-          select: { groundId: true, fromParticipantId: true, onParticipantId: true, onLabel: true, waitingOnGroundId: true, createdAt: true },
-        }) as Promise<any>).catch(() => null);
-        if (anchor && anchor.groundId === trace.endGroundId && mine.mayReadAStepBy(anchor.groundId, anchor.fromParticipantId)) {
-          waitingOn = whichTeamItIsWaitingOn(anchor, mine.hiddenGroundIds, (d) => theDayInWords(d, now));
-          theTeamWasNamed = !!waitingOn && !anchor.onParticipantId && !!(anchor.onLabel ?? '').trim();
+        const anchor = account.waits.find((w) => w.id === trace.anchorDependencyId) ?? null;
+        if (anchor?.waitingOnGroundId && mine.hiddenGroundIds.includes(anchor.waitingOnGroundId) && groundId === trace.endGroundId && mine.mayReadAStepBy(groundId, anchor.fromParticipantId)) {
+          waitingOn = theWaitSaid(anchor.id, '.');
+          theTeamWasNamed = !anchor.onParticipantId && !!(anchor.onLabel ?? '').trim();
         }
       }
       /*
@@ -157,7 +155,7 @@ export class TheBlockerTraceService {
         whereItStarted: null,
         decisionNeeded: null,
         decidedBy: null,
-        waitingOn: say(groundId, { text: whereAWaitStandsWithNoChain(w, (d) => theDayInWords(d, now)) }).text,
+        waitingOn: theWaitSaid(w.id, ', and nothing on record follows it further yet.'),
       });
     }
     return { traces };

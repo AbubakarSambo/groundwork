@@ -9,6 +9,7 @@ import { justTheQuestion } from '@/pages/invite/the-link-opens-on-the-question'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { groundsApi } from '@/api/grounds'
 import { conversationApi, streamMessage, type TheEndCard as TheEndCardData } from '@/api/conversation'
+import { withTheCards } from './with-the-cards'
 import { closingMessageText } from '@/lib/a-closing-message-claims-nothing-it-does-not-keep'
 import type { ConnectWhatsApp } from '@/types'
 import { documentsApi, type DocumentAssessment } from '@/api/documents'
@@ -18,7 +19,7 @@ import { TheCheckInHeader } from '@/components/gw/checkin/TheCheckInHeader'
 import { GroundGone } from '@/components/gw/GroundGone'
 import { whereAConversationLives, whereYourReportLives } from '@/pages/grounds/ground-tabs'
 import { Bubble } from '@/components/gw/ui/Bubble'
-import { GroundworkIsWriting, WritingDots } from '@/components/gw/ui/GroundworkIsWriting'
+import { GroundworkIsWriting, WritingDots, useWhoIsWriting } from '@/components/gw/ui/GroundworkIsWriting'
 import { ConversationCard } from '@/components/gw/ui/ConversationCard'
 import { Composer } from '@/components/gw/ui/Composer'
 import { Button } from '@/components/gw/ui/Button'
@@ -33,6 +34,8 @@ import { useCheckInFocusStore } from '@/stores/check-in-focus'
 import '@/components/gw/ui/gw-ui.css'
 import { InTheDesignSystem } from '@/components/gw/ui/the-design-system'
 import { whatTheServerSaid } from '@/lib/what-the-server-said'
+import { useReadItOut } from '@/lib/read-it-out'
+import { FirstMessage, HowFar, TapInstead } from './one-question-at-a-time'
 
 /** ONE LIST. The OS dialog offered 23 extensions, the label's title a third list of 9, and the validator refused everything outside these 10 - so the dialog invited a refusal the product then issued. */
 /* .webp and .heic too: an iPhone photo is HEIC, and the server has always read both (documents.service ALLOWED_MIME). */
@@ -44,6 +47,8 @@ interface Msg {
   id: string
   role: 'AI' | 'PERSON'
   content: string
+  /** Answers to tap, where the server sends them. */
+  suggestedAnswers?: string[]
   docAssessment?: { docId: string; docName: string; assessment: DocumentAssessment }
   /** Piece 21: the yes to capture a concrete idea, attached to the reply that offers it. See IdeaOffer. */
   ideaOffer?: TheIdeaOfferInTheCheckIn | null
@@ -139,8 +144,6 @@ const AN_OPEN_MAY_TAKE = 150_000
  * `settled` is what the tab draws under a finished conversation: the line about the next one and
  * the box to add something.
  */
-/** What somebody who types into a check-in that is already finished reads, in the chat. */
-export const THIS_CHECK_IN_IS_FINISHED = 'This check-in is finished, so I did not add what you typed. Anything new can go in your next check-in.'
 
 /* PRIMARY-BUTTONS-NEVER-TOGETHER: each main button belongs to one state that shows alone (correcting a line, confirming a skip,
    the paste sheet, the document sheet), so a person never sees two at once. */
@@ -158,9 +161,11 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
   const location = useLocation()
   const user = useAuthStore(s => s.user)
   const qc = useQueryClient()
+  /* The assistant's name while the first message is written, the same as every other chat (useWhoIsWriting). */
+  const isWriting = useWhoIsWriting()
 
   const [searchParams] = useSearchParams()
-  /* Opened from a team update's link: one card, no band, nothing but the question. */
+  /* Opened from a team update's link: it ends as an update does, with where the report goes. */
   const bareFrame = justTheQuestion(location.search)
   /* The clip's little menu: both ways of adding something, out of the typing row. */
   const [attachOpen, setAttachOpen] = useState(false)
@@ -315,6 +320,17 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
   const [pasteText, setPasteText]     = useState('')
   const [pasteLabel, setPasteLabel]   = useState('')
 
+  const readItOut = useReadItOut()
+  /* WHILE YOU ARE ANSWERING, THE CHECK-IN IS THE WHOLE SCREEN ON A PHONE: no bar of other places under the box. The arrow and Pause
+     are the ways out, and the bar is back the moment the check-in is finished or skipped. */
+  const answering = !!onBack && opened && !completed && !declined
+  useEffect(() => {
+    document.body.classList.toggle('nl-answering', answering)
+    return () => document.body.classList.remove('nl-answering')
+  }, [answering])
+  /* Once it is finished, what comes next is said first, and the conversation is one tap away. */
+  const [showBefore, setShowBefore] = useState(false)
+  const [showWhatWasSaid, setShowWhatWasSaid] = useState(false)
   const msgsRef = useRef<HTMLDivElement>(null)
   const taRef   = useRef<HTMLTextAreaElement>(null)
   const streamingRef = useRef(false)
@@ -393,7 +409,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
         navigate(whereAConversationLives(res.checkInId, res.groundId ?? groundId), { replace: true, state: { ...((location.state as any) ?? {}), sessionNumber: sessionNumber + 1 } })
         return
       }
-      setMsgs([{ id: 'ai-open', role: 'AI', content: res.reply, ideaOffer: res.ideaOffer, requestOffer: res.requestOffer, openTheRequest: res.openTheRequest }])
+      setMsgs([{ id: 'ai-open', role: 'AI', content: res.reply, suggestedAnswers: res.suggestedAnswers, ideaOffer: res.ideaOffer, requestOffer: res.requestOffer, openTheRequest: res.openTheRequest }])
       if (res.groundId && !groundId) setGroundId(res.groundId)
       setOpened(true)
       setOpenFailed(false)
@@ -419,7 +435,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
           const t = await conversationApi.transcript(checkInId)
           const turnsSoFar = t.turns ?? []
           if (turnsSoFar.length > 0) {
-            setMsgs(turnsSoFar.map(turn => ({ id: turn.id, role: turn.role, content: turn.content, ideaOffer: turn.ideaOffer, requestOffer: turn.requestOffer, openTheRequest: turn.openTheRequest })))
+            setMsgs(turnsSoFar.map(turn => ({ id: turn.id, role: turn.role, content: turn.content, suggestedAnswers: turn.suggestedAnswers, ideaOffer: turn.ideaOffer, requestOffer: turn.requestOffer, openTheRequest: turn.openTheRequest })))
             if (t.checkIn?.groundId && !groundId) setGroundId(t.checkIn.groundId)
             setOpened(true)
             setOpenFailed(false)
@@ -480,6 +496,37 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
   /* The end card's parts that only the engine can write, sent with the reply that closes the
      conversation (request 7). Null until it does; the card shows what is there. */
   const [endCard, setEndCard] = useState<TheEndCardData | null>(null)
+  /*
+   * A REPLY STILL BEING WRITTEN WHEN THE PAGE WAS LOADED (D-255A, retest 11). Halima's last answer took over two minutes to be answered, and
+   * a reload in that wait dropped the request this page was waiting on: nothing then fetched the reply when it was saved, so she saw it only
+   * after another reload. When the conversation loads ending on their own message, Groundwork is still writing: it says so, and the
+   * conversation is read again until the reply is there, the same reading a reload does.
+   */
+  const [loadedBeforeTheReply, setLoadedBeforeTheReply] = useState(false)
+  /* And a card on one of their files that the server is still writing, which lands after the file's own reply (recording 17, F1.9 and F1.10:
+     the page was opened again in that wait, read the reply, stopped, and never drew Ngozi's bills card). One reading waits for both. */
+  const [cardsStillComing, setCardsStillComing] = useState(false)
+  const replyStillComing = !loading && !done && ((loadedBeforeTheReply && msgs[msgs.length - 1]?.role === 'PERSON') || cardsStillComing)
+  useEffect(() => {
+    if (!replyStillComing || !checkInId) return
+    const tick = setInterval(async () => {
+      const t = await conversationApi.transcript(checkInId).catch(() => null)
+      const turns = t?.turns ?? []
+      if (turns[turns.length - 1]?.role !== 'AI') return
+      setCardsStillComing(!!t?.cardsStillComing)
+      const lastTurnId = turns[turns.length - 1].id
+      /* What came since is added after what is on screen, and nothing already there is drawn twice: her note and "You added" stay. */
+      setMsgs(v => withTheCards([...v, ...turns.filter(turn => !v.some(m => m.id === turn.id || m.content === turn.content)).map(turn => ({
+        id: turn.id, role: turn.role,
+        content: turn.id === lastTurnId ? closingMessageText(turn.content, t?.endCard) : turn.content,
+        suggestedAnswers: turn.suggestedAnswers, ideaOffer: turn.ideaOffer, requestOffer: turn.requestOffer, openTheRequest: turn.openTheRequest,
+      }))], t?.documentCards))
+      setLoadedBeforeTheReply(false)
+      if (t?.endCard) { setEndCard(t.endCard); setDone(true) }
+      if (t?.checkIn?.status === 'COMPLETED') { setDone(true); setCompleted(true) }
+    }, 3_000)
+    return () => clearInterval(tick)
+  }, [replyStillComing, checkInId])
   /* The end card arrives after the last message, so the conversation scrolls down to it too, and to "That’s right, finish" under it
      (journey 2 run at 375px, 23 November 2026: the button sat half under the box to type in). */
   useEffect(() => {
@@ -491,7 +538,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
     if (!done || completed || declined || endCard || !checkInId) return
     let stillHere = true
     setCardIsBeingWritten(true)
-    Promise.resolve(conversationApi.endCard?.(checkInId))
+    Promise.resolve(conversationApi.endCard?.(checkInId, () => stillHere))
       .then((c) => {
         if (!stillHere) return
         if (c) setEndCard(c)
@@ -502,7 +549,8 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
       })
       .catch(() => { /* No card stands: finishing reads the record, as it always did. */ })
       .finally(() => { if (stillHere) setCardIsBeingWritten(false) })
-    return () => { stillHere = false }
+    /* Never left on "still writing" by a page that stopped asking (D-333W: Achieng's sat on it for three minutes). */
+    return () => { stillHere = false; setCardIsBeingWritten(false) }
   }, [done, completed, declined, endCard, checkInId])
   /*
    * JUST FINISHED, HERE AND NOW: the pop-up "Done. Your report is in My work." shows over the
@@ -513,6 +561,16 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
   /* Whether the end card came from "Pause" before the conversation closed itself: finishing then says it was ended early. */
   const [pausedEarly, setPausedEarly] = useState(false)
   /* This person's own sessions, for when the next one opens. Only while the end is on screen. */
+  /* "Your report is ready" only once the report is there, read from its one owner, the session report's state (D-191, D-255A). My work lists
+     a check-in as soon as it is finished, so Halima read "Your report is ready in My work" while My work said "This check-in is still open,
+     so it has no report of its own yet". */
+  const myWorkHasIt = useQuery({
+    queryKey: ['session-report', checkInId, 'is-ready'],
+    queryFn: () => conversationApi.sessionReport(checkInId!),
+    enabled: !!checkInId && completed,
+    select: (r) => r?.state === 'ready',
+    refetchInterval: (q) => (q.state.data?.state === 'ready' ? false : 15_000),
+  })
   const myStatus = useQuery({
     queryKey: ['my-checkin-status', groundId, 'end'],
     queryFn: () => groundsApi.getMyCheckinStatus(groundId!),
@@ -631,64 +689,30 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
      * never read it. It goes up as the uploader's note, which the server keeps in their words and
      * shows to them alone (what-a-document-is-for).
      */
-    mutationFn: ({ file, ctx }: { file: File; ctx: string }) => {
+    mutationFn: async ({ file, ctx }: { file: File; ctx: string }) => {
       if (!groundId) throw new Error('groundId missing')
-      /* Added in the check-in itself: with Release 1B's switch on, the server files it as evidence on its item. */
-      return documentsApi.upload(groundId, file, false, ctx, { fromTheCheckIn: true })
+      /* Added in the check-in itself: the server files it as evidence on its item, keeps the note as what they said, and answers the file. */
+      return documentsApi.upload(groundId, file, false, ctx, checkInId ? { checkInId } : {})
     },
     onSuccess: async (doc, { ctx }) => {
       /* Now that it has landed, the sheet can go. */
       setDocContextMode(false); setPendingDoc(null); setDocContext('')
       setPasteMode(false); setPasteText(''); setPasteLabel('')
-      /* Said as what happened, with no note about who can open it (Hafsah's standards: no privacy notes on screen; release test,
-         22 November 2026: "You added “order.png”. Only you can open it."). Who may open it is the server's rule, kept there. What they
-         typed about it is not repeated back; it is kept with the file (see mutationFn). */
-      void ctx
-      const newMsgs: Msg[] = [{
-        id: `doc-note-${Date.now()}`,
-        role: 'AI',
-        content: `You added “${doc.name}”, and it is kept with this check-in.`,
-      }]
-      if (doc.assessment) {
-        newMsgs.push({
-          id: `doc-assess-${doc.id}`,
-          role: 'AI',
-          content: '',
-          docAssessment: { docId: doc.id, docName: doc.name, assessment: doc.assessment },
-        })
-      }
+      /* What they typed with it is what they said in the check-in, as a WhatsApp caption is; the server keeps it as their turn. Then what
+         happened to the file, with no note about who can open it (Hafsah's standards: no privacy notes on screen; release test, 22 November
+         2026: "You added “order.png”. Only you can open it."). Who may open it is the server's rule, kept there. */
+      const newMsgs: Msg[] = [
+        ...(ctx.trim() ? [{ id: `doc-said-${Date.now()}`, role: 'PERSON' as const, content: ctx.trim() }] : []),
+        { id: `doc-note-${Date.now()}`, role: 'AI', content: `You added “${doc.name}”, and it is kept with this check-in.` },
+      ]
       setMsgs(v => [...v, ...newMsgs])
       /*
-       * WHAT THE DOCUMENT SUGGESTS, SHOWN ONCE IT IS READ (26 October 2026). Since a0db2a191 ("Nobody waits for a model") the reading is
-       * written onto the document after the upload is answered, so `doc.assessment` is never on the upload's reply and this card had
-       * quietly stopped appearing. It is fetched when it is ready and shown then. the-document-card-waits-for-its-reading.spec.ts
-       * Up to five minutes, not one (22 November 2026): a long document is read whole, in parts, before its card is written, and a minute
-       * was not enough for it.
+       * THE FILE'S OWN REPLY AND ITS CARD, READ FROM THE CHECK-IN (the 21 December demo run, F1.9, F1.10; recording 11). The server writes
+       * the reply as soon as the file is stored, and the card from the document's reading once it is read, and serves both with the
+       * conversation, so a reload or another device shows them too. The one reading above waits for them, as it does after a reload, until
+       * the server says the file is answered (recording 17).
        */
-      if (!doc.assessment && groundId) {
-        const docId = doc.id, docName = doc.name, gid = groundId
-        void (async () => {
-          for (let i = 0; i < 100; i++) {
-            await new Promise((r) => setTimeout(r, 3000))
-            const found = await documentsApi.list(gid).then((all: any) => (Array.isArray(all) ? all : all?.data ?? []).find((d: any) => d.id === docId)).catch(() => null)
-            if (found?.assessment?.suggests?.length) {
-              setMsgs(v => v.some(m => m.id === `doc-assess-${docId}`) ? v : [...v, { id: `doc-assess-${docId}`, role: 'AI', content: '', docAssessment: { docId, docName, assessment: found.assessment } }])
-              return
-            }
-          }
-        })()
-      }
-
-      // The engine has a real follow-up for a fresh upload - acknowledge it
-      // by name and ask what it confirms (documentReceived), instead of
-      // leaving the static line above as the only reaction. This endpoint
-      // existed and was fully wired server-side; nothing ever called it.
-      if (checkInId) {
-        try {
-          const { reply } = await conversationApi.documentReceived(checkInId)
-          if (reply) setMsgs(v => [...v, { id: `doc-followup-${Date.now()}`, role: 'AI', content: reply }])
-        } catch { /* non-critical follow-up; the upload itself already succeeded */ }
-      }
+      if (checkInId) setCardsStillComing(true)
     },
     onError: (err: any, { file, ctx }) => {
       // Restore what the person typed/picked instead of silently discarding it -
@@ -757,15 +781,17 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
           if (t.checkIn?.groundId && !groundId) setGroundId(t.checkIn.groundId)
           if (t.turns && t.turns.length > 0) {
             const lastTurnId = t.turns[t.turns.length - 1]?.id
-            setMsgs(t.turns.map(turn => ({
+            setLoadedBeforeTheReply(t.turns[t.turns.length - 1]?.role === 'PERSON' && t.checkIn?.status === 'IN_PROGRESS')
+            setCardsStillComing(!!t.cardsStillComing)
+            setMsgs(withTheCards(t.turns.map(turn => ({
               id: turn.id,
               role: turn.role,
               /* Screen fault 2: a reload replays the closing turn's own stored text, which can
                  still claim a record the end card does not have (see
                  a-closing-message-claims-nothing-it-does-not-keep.ts). */
               content: turn.id === lastTurnId ? closingMessageText(turn.content, t.endCard) : turn.content,
-              ideaOffer: turn.ideaOffer, requestOffer: turn.requestOffer, openTheRequest: turn.openTheRequest,
-            })))
+              suggestedAnswers: turn.suggestedAnswers, ideaOffer: turn.ideaOffer, requestOffer: turn.requestOffer, openTheRequest: turn.openTheRequest,
+            })), t.documentCards))
           }
           /**
             * A SESSION FINISHED EARLIER OPENS AS ITS CONVERSATION, SETTLED (batch 2, group 5): no
@@ -874,7 +900,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
      */
     const localId = `local-${Date.now()}`
     /*
-     * THE SAME WORDS, SAID AGAIN TO THE NEXT QUESTION (Drop Access, item 26). Only when this answer is word for word their last
+     * THE SAME WORDS, SAID AGAIN TO THE NEXT QUESTION (Baridi Appliances, item 26). Only when this answer is word for word their last
      * one, the question on their screen goes with it, so the server knows they read the reply and are answering it, rather than
      * pressing twice. Any other answer goes as it always has.
      */
@@ -899,7 +925,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
      * else runs, so the `onDelta`/`onDone` maps below always have something to find,
      * whatever the timing of the stream.
      */
-    /* From `msgs`, whole, not from what the typewriter has shown so far (Drop Access, 16 October): Mercy answered while the first
+    /* From `msgs`, whole, not from what the typewriter has shown so far (Baridi Appliances, 16 October): Mercy answered while the first
        question was still being typed out, and it stayed on her screen as "Last t" for the rest of the check-in, because the
        typewriter is not resumed while a stream runs. */
     setDisplayedMsgs([...msgs, ...optimisticTurn])
@@ -952,7 +978,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
         try {
           const res = await (answering ? conversationApi.send(checkInId, message, answering) : conversationApi.send(checkInId, message))
           acknowledge()
-          setMsgs(v => v.concat({ id: `ai-${Date.now()}`, role: 'AI', content: res.endCard ? closingMessageText(res.reply, res.endCard) : res.reply, closesTheCheckIn: !!res.sessionComplete && !res.endCard, ideaOffer: res.ideaOffer, requestOffer: res.requestOffer, openTheRequest: res.openTheRequest }))
+          setMsgs(v => v.concat({ id: `ai-${Date.now()}`, role: 'AI', content: res.endCard ? closingMessageText(res.reply, res.endCard) : res.reply, closesTheCheckIn: !!res.sessionComplete && !res.endCard, suggestedAnswers: res.suggestedAnswers, ideaOffer: res.ideaOffer, requestOffer: res.requestOffer, openTheRequest: res.openTheRequest }))
           if (res.sessionComplete) setDone(true)
           if (res.endCard) setEndCard(res.endCard)
         } catch (sendErr) {
@@ -969,19 +995,14 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
            */
           setMsgs(v => v.filter(m => m.id !== localId))
           setDisplayedMsgs(v => v.filter(m => m.id !== localId))
-          /* A check-in the server calls finished answers in words, in the chat, and the box is left empty: the typed words were not taken and nothing is left to retry (run 5, 19 November). */
-          if (/already (finished|complete)/i.test(whatTheServerSaid(sendErr, ''))) {
-            setDone(true); setCompleted(true)
-            setMsgs(v => v.concat({ id: `ai-${Date.now()}`, role: 'AI', content: THIS_CHECK_IN_IS_FINISHED }))
-          } else {
-            setInput(message)
-            toast.error(whatTheServerSaid(sendErr, 'That did not send. Your message is back in the box, try again.'))
-          }
+          /* A finished check-in takes words now (D-329A), so nothing the server refuses is answered as finished: the words go back in the box. */
+          setInput(message)
+          toast.error(whatTheServerSaid(sendErr, 'That did not send. Your message is back in the box, try again.'))
         }
         setLoading(false)
       } else {
         setLoading(false)
-        toast.error('The reply was cut off. What you sent is on the record, send again to carry on.')
+        toast.error('The reply was cut off. What you sent is saved. Send again to carry on.')
       }
     }
   }
@@ -991,11 +1012,8 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
     /* `done` blocked this too, so Enter did nothing once the engine had signalled a close - the
        other half of the input going dead. What locks the record is `completed`. */
     if (!content || loading || declined || !opened) return
-    if (completed) {
-      setInput('')
-      setMsgs(v => v.concat({ id: `ai-${Date.now()}`, role: 'AI', content: THIS_CHECK_IN_IS_FINISHED }))
-      return
-    }
+    /* Typing after the close is carrying on: the check-in takes the words into its own record (D-329A), and closes again in its own time. */
+    if (completed) { setCompleted(false); setDone(false) }
     setInput('')
     if (taRef.current) { try { taRef.current.style.height = '38px' } catch { /* ref detached */ } }
     /* Typing after "Pause" is carrying on: the end card goes and comes back at the next close. */
@@ -1158,6 +1176,13 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
   }
 
   /* Only answers the server has acknowledged count: an echo of a send that never landed is not an answer. */
+  const lastSaid = nothingInternalReachesTheBubble([...displayedMsgs].reverse().find((m) => m.role === 'AI' && m.content && !isWaiting(m))?.content ?? '')
+  const answered = msgs.filter((m) => m.role === 'PERSON').length
+  const last = displayedMsgs[displayedMsgs.length - 1]
+  const canTap = opened && !loading && !done && !completed && !declined && !confirmingDecline && !input.trim() && streamingId === null
+    && last?.role === 'AI' && !isWaiting(last) && !last.docAssessment && !last.ideaOffer && !last.requestOffer && !openFailed
+  const finished = completed && !declined && !bareFrame
+  const folded = finished && !showWhatWasSaid
   const anAnswerHasLanded = msgs.some((m) => m.role === 'PERSON' && !String(m.id).startsWith('local-'))
 
   /* Fills the screen exactly, so the composer sits at the bottom of the phone and the transcript scrolls inside. */
@@ -1174,8 +1199,9 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
     <TheDirectMorning on={direct}>
     {/* The conversation is a rebuilt screen (journey 2, Hafsah, 23 November 2026): every part inside draws from the tokens. */}
     <InTheDesignSystem.Provider value={true}>
-    <div className={bareFrame ? 'main' : 'gwui-ci-in-tab'}>
-      <div className={bareFrame ? 'wrap' : 'gwui-ci-in-tab-frame'}>
+    {/* One frame for every check-in, a team update's too: it sits in the check-in's own page with the sidebar (recording 15, F1.8). */}
+    <div className="gwui-ci-in-tab nl nl-chat">
+      <div className="gwui-ci-in-tab-frame">
       {/**
         * THE WAY OUT, ON THE LEFT, AND POINTED AT THE GROUND.
         *
@@ -1197,6 +1223,9 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
                      check-in" as the card's title, as check-in-start.jpg pairs them), otherwise as the card's title. Nothing under it
                      (Hafsah, 3 November evening: no line under the name, so nothing there can disagree with the card). */
                   title={onBack ? 'Your check-in' : (checkInName || 'Your check-in')}
+                  underTitle={onBack ? (backTitle || checkInName) : null}
+                  steps={opened && !declined && (onBack || !finished) ? <HowFar answered={answered} finished={done || completed} /> : undefined}
+                  hear={readItOut.can && opened && lastSaid && !completed && !declined ? { reading: readItOut.reading, press: () => readItOut.read(typeof lastSaid === 'string' ? lastSaid : '') } : undefined}
                   /* Before any answer, leaving is skipping this check-in, so it asks first. After one, "Pause" brings up the end card, so
                      finishing early shows what was written down like any other finish (audit of the check-in pages, row 29). */
                   endLabel={anAnswerHasLanded ? 'Pause' : 'Skip this one'}
@@ -1255,6 +1284,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
                         }
                         handleFileChange(e)
                       }} />
+                      {canTap && <TapInstead answers={last.suggestedAnswers} onPick={pickSuggestion} photo={!!groundId} />}
                       <Composer
                         inputRef={taRef}
                         value={input}
@@ -1318,7 +1348,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
             <Bubble mine={false}>
               {openingLine && <p>{openingLine}</p>}
               <div role="status" aria-live="polite" className="gwui-writing">
-                Groundwork is writing…
+                {isWriting}
                 <WritingDots />
                 {/* Said only once the wait is long enough to need explaining (U.8 review): opening a
                     session runs several model calls and can take up to a minute with nothing else on
@@ -1327,13 +1357,31 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
             </Bubble>
           )}
 
+          {completed && !declined && !bareFrame && groundId && (
+            <section className="ds-card nl-finished" aria-label="Finished">
+              <span aria-hidden className="nl-tick">✓</span>
+              {anAnswerHasLanded ? (
+                <p>
+                  Done.{justFinished && user?.firstName ? ` Thanks, ${user.firstName}.` : ''} {myWorkHasIt.data ? 'Your report is ready in' : 'Your report is being written, and it will be in'}{' '}
+                  <Link to={whereYourReportLives(groundId, checkInId)} className="ds-link">My work</Link>{myWorkHasIt.data ? '.' : ' when it is done.'}
+                </p>
+              ) : (
+                <p>This check-in is closed. You gave no answers in it, so there is no report of yours from it.</p>
+              )}
+            {anAnswerHasLanded && myWorkHasIt.data && <Button to={whereYourReportLives(groundId, checkInId)}>Read your report</Button>}
+              {msgs.length > 0 && <Button kind="quiet" onClick={() => setShowWhatWasSaid(v => !v)}>{folded ? 'Read what you said' : 'Hide what you said'}</Button>}
+            </section>
+          )}
+          <div className="nl-said" hidden={folded}>
           {priorTurns.length > 0 && (
             <>
               {/* REVIEW ROUND 3, ITEM 7: A SENTENCE, NOT A DOT-JOINED FRAGMENT. */}
-              <p className="ds-text-meta">What you said before.</p>
-              {priorTurns.map(m => (
-                <Bubble key={`prior-${m.id}`} mine={m.role === 'PERSON'}>{nothingInternalReachesTheBubble(m.content)}</Bubble>
-              ))}
+              <button type="button" className="ds-btn ds-btn-link nl-before" aria-expanded={showBefore} onClick={() => setShowBefore(v => !v)}>{showBefore ? 'Hide what you said before' : 'What you said before'}</button>
+              <div className="nl-said" hidden={!showBefore}>
+                {priorTurns.map(m => (
+                  <Bubble key={`prior-${m.id}`} mine={m.role === 'PERSON'}>{nothingInternalReachesTheBubble(m.content)}</Bubble>
+                ))}
+              </div>
             </>
           )}
           {/*
@@ -1358,6 +1406,8 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
                 assessment={m.docAssessment.assessment}
                 onCorrected={(a) => setMsgs(v => v.map(msg => msg.id === m.id ? { ...msg, docAssessment: { ...msg.docAssessment!, assessment: a } } : msg))}
               />
+            ) : m === displayedMsgs[0] && m.role === 'AI' && !isWaiting(m) ? (
+              <FirstMessage key={m.id} text={nothingInternalReachesTheBubble(m.content)} typing={streamingId === m.id && displayedMsgs.length === 1} />
             ) : (
             <Bubble
               key={m.id}
@@ -1384,6 +1434,8 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
             </Bubble>
             )
           ))}
+          </div>
+          {replyStillComing && <GroundworkIsWriting />}
           {/*
             PIECE 21: THE YES TO CAPTURE AN IDEA FOR THE TEAM (plan section 5 row 21; decision 96,
             item 10). The same gate as the suggested answers above: not while its words are still
@@ -1438,9 +1490,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
             <TheEndCard
               engine={endCard}
               beingWritten={cardIsBeingWritten}
-              nextOpens={whenTheNextOneOpens(myStatus.data?.checkIns, checkInId, new Date(), myStatus.data)}
-              othersCanSeeWhatYouSay={(ground.data as any)?.aTeamReportComes}
-              whoCanReadWhatYouSay={(ground.data as any)?.viewerIsInitiator ? null : (ground.data as any)?.whoCanReadWhatYouSay}
+              nextOpens={whenTheNextOneOpens(myStatus.data?.checkIns, checkInId, undefined, myStatus.data)}
               finishing={complete.isPending}
               /*
                 HALF A MINUTE OF "SAVING…" READS AS A HANG. W8-16. Completing runs two model calls
@@ -1467,14 +1517,8 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
           )}
           {/* On every visit to a finished conversation, not only the moment it finished (journey 2, 23 November 2026): reopened later,
               it otherwise ended on "Below is what I wrote down" with nothing below it and no way to the report. Thanks only once. */}
-          {completed && !declined && !bareFrame && groundId && (
-            <Bubble mine={false}>
-              <p>
-                Done.{justFinished && user?.firstName ? ` Thanks, ${user.firstName}.` : ''} Your report is ready in{' '}
-                <Link to={whereYourReportLives(groundId, checkInId)} className="ds-link">My work</Link>.
-              </p>
-            </Bubble>
-          )}
+          {/* READ FROM WHAT IS STORED (D-03-12, D-08-04): "Done. Your report is being written" went to a lead who had said nothing in the
+              check-in. With no answer of theirs stored there is no report of theirs to write, and the line says so. */}
           {/* THE END OF A SESSION (fix list, item 5): the next one can be answered on WhatsApp. Only where the server serves the way to connect. */}
           {/* Said once, at the end of a person's first check-in, and only where the server offers it (it never offers it to somebody who has already written from their WhatsApp number). Audit of the check-in pages, row 30. */}
           {(done || completed) && !declined && sessionNumber <= 1 && connectWhatsApp && (

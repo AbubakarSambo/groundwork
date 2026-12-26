@@ -18,16 +18,17 @@ import {
   whatTheyPromisedThemselves, whatTheyAreWaitingOn, type TheAssessment,
 } from './the-assessment';
 import { READ_WHAT_THEY_PROMISED } from './what-they-said-they-would-do-next';
-import { DEPENDENCY_EXTRACTION_PROMPT } from './prompt-library';
+import { DEPENDENCY_EXTRACTION_PROMPT } from './the-assessment';
 import { THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 import { theCheckInRowAsServed } from './a-transcript-serves-only-what-is-theirs';
 import { GroundworkEvents } from '../../common/events';
+import { theRecordLinesIn, theLinesACorrectionReplaces } from './the-record-from-the-assessment';
 
 const TURNS = [
   { id: 't0', role: 'AI', content: 'How is the Westgate order going?' },
-  { id: 't1', role: 'PERSON', content: 'I delivered 40 cartons to Westgate on Monday, the signed note is attached.' },
-  { id: 't2', role: 'AI', content: 'Anything you are waiting on?' },
-  { id: 't3', role: 'PERSON', content: 'Waiting on Grace for the price list since last week.' },
+  { id: 't1', role: 'PERSON', content: 'I delivered 40 cartons to Westgate on Monday, the signed note is attached.', createdAt: new Date('2026-11-02T08:02:00Z') },
+  { id: 't2', role: 'AI', content: 'Anything you are waiting on?', createdAt: new Date('2026-11-02T08:04:00Z') },
+  { id: 't3', role: 'PERSON', content: 'Waiting on Grace for the price list since last week.', createdAt: new Date('2026-11-02T08:05:00Z') },
   { id: 't4', role: 'PERSON', content: 'ok thanks' },
   { id: 't5', role: 'PERSON', content: 'Also the van broke down twice, it cost us a day.' },
 ];
@@ -51,6 +52,8 @@ function aWorld(opts: { answers: any[]; stored?: { id: string; content: string }
     },
     groundObjective: { findMany: jest.fn(async () => [{ name: 'Sell 500 cartons this quarter' }]) },
     groundParticipant: { findMany: jest.fn(async () => []) },
+    /* The signed note she said was attached is on record, sent with that message (a claim is proved only by what the record holds). */
+    groundDocument: { findMany: jest.fn(async ({ where }: any) => (where?.createdAt && where.participantId === 'p-amani' ? [{ fileName: 'westgate-signed-note.jpg', visibility: 'OWN', createdAt: new Date('2026-11-02T08:03:00Z') }] : [])) },
   };
   const anthropic = {
     extract: jest.fn(async (system: string, history: any[]) => {
@@ -96,7 +99,7 @@ describe('the assessment of a check-in', () => {
     expect(w.calls[1].content).toContain('[4] THE PERSON: Also the van broke down twice');
     expect(w.calls[1].content).not.toContain('[1] THE PERSON');
     expect(a.completeness).toEqual({ messages: 4, matchedByTheFirstRead: 3, addedByTheSecondRead: 1, keptWhole: 0, ready: true });
-    expect(theUnmatched(a, a.messages)).toEqual([]);
+    expect(theUnmatched(a, a.messages, new Map(TURNS.filter((t) => t.role === 'PERSON').map((t, i) => [i + 1, t.content])))).toEqual(new Map());
     expect(a.messages.map((m) => m.turnId)).toEqual(['t1', 't3', 't4', 't5']);
     expect(a.measure.modelCalls).toBe(2 + THE_TIMES_IT_IS_ASKED);
     expect(a.measure.msFromCloseToReady).toBeGreaterThanOrEqual(0);
@@ -110,6 +113,44 @@ describe('the assessment of a check-in', () => {
     expect(kept.words).toBe('Also the van broke down twice, it cost us a day.');
     expect(a.completeness.keptWhole).toBe(1);
     expect(a.completeness.ready).toBe(true);
+  });
+
+  it('reads the rest of a message the first read took one sentence from, and the rest reaches the record (retest 9, D-03-R9-01)', async () => {
+    /* Moses's last message: the first read took only its first sentence, so "nothing stuck, nothing needed" was never read. */
+    const moses = [
+      { id: 'm0', role: 'AI', content: 'Did the in-charge sign off each of the six?' },
+      { id: 'm1', role: 'PERSON', content: "Yes, the in-charge at each of the six signed the job card after we filled the tank and checked for leaks. Nothing stuck so far and I don't need anything from you this week. Done.", createdAt: new Date('2027-01-16T01:56:50Z') },
+    ];
+    const first = { summary: 'Six job cards signed.', workUpdates: [{ words: 'Yes, the in-charge at each of the six signed the job card after we filled the tank and checked for leaks.', from: [1], what: 'Six job cards signed.' }], nothingToRecord: [] };
+    const second = { summary: '', workUpdates: [{ words: "Nothing stuck so far and I don't need anything from you this week.", from: [1], what: 'Nothing is stuck and he needs nothing.' }], nothingToRecord: [] };
+    const w = aWorld({ answers: [first, second], turns: moses });
+    const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+    expect(w.anthropic.extract).toHaveBeenCalledTimes(2 + THE_TIMES_IT_IS_ASKED);
+    expect(w.calls).toHaveLength(2);
+    expect(w.calls[1].content).toContain("[1] THE PERSON: Nothing stuck so far and I don't need anything from you this week. Done. (the rest of this message is already recorded");
+    expect(a.workUpdates.map((i) => i.words)).toEqual(['Yes, the in-charge at each of the six signed the job card after we filled the tank and checked for leaks.', "Nothing stuck so far and I don't need anything from you this week."]);
+    /* Where the second read places nothing of a message the first read already took from, that is its reading of the rest: nothing to
+       record. It is never kept as a line in their name (N2: D-12-R11-02, Mercy's "Regards, Mercy" read as progress). */
+    const w2 = aWorld({ answers: [first, { summary: '', nothingToRecord: [] }], turns: moses });
+    const a2 = (await assessTheConversation(w2.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+    expect(a2.everythingElse).toEqual([]);
+    expect(a2.completeness.keptWhole).toBe(0);
+  });
+
+  it('never keeps a sign-off left at the end of an email as a line of theirs (N2: D-12-R11-02)', async () => {
+    const mercy = [
+      { id: 'm0', role: 'AI', content: 'Has the committee sent its minutes?' },
+      { id: 'm1', role: 'PERSON', content: 'Here are the minutes from the Chemka committee meeting on Friday, they name the three people who will sign on the account.\n\nRegards, Mercy', createdAt: new Date('2027-01-16T08:00:00Z') },
+    ];
+    const first = { summary: 'Mercy sent the minutes.', documents: [], claims: [{ words: 'Here are the minutes from the Chemka committee meeting on Friday, they name the three people who will sign on the account.', from: [1], claim: 'The minutes name the signatories.', proof: 'said' }], nothingToRecord: [] };
+    const w = aWorld({ answers: [first, { summary: '', nothingToRecord: [] }], turns: mercy });
+    const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+    /* The second read was given the sign-off, and placed nothing: it stays out of every section. */
+    expect(w.calls[1].content).toContain('Regards, Mercy');
+    expect(JSON.stringify(a.everythingElse)).not.toContain('Regards');
+    expect(a.claims.map((c) => c.words)).toEqual(['Here are the minutes from the Chemka committee meeting on Friday, they name the three people who will sign on the account.']);
+    /* What the board and the reports read: her record has the minutes, and no line that is her goodbye. */
+    expect(theRecordLinesIn(a, () => false).map((l) => l.text)).toEqual(['Here are the minutes from the Chemka committee meeting on Friday, they name the three people who will sign on the account.']);
   });
 
   it('carries the person\'s own words, the message, who may see it, and whether the words are word for word', async () => {
@@ -126,10 +167,13 @@ describe('the assessment of a check-in', () => {
     await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() });
     const stored = theAssessmentIn(w.writes[0].data.sessionReport)!;
     expect(stored).toMatchObject({ kind: 'assessment', version: 1, about: { who: 'Amani Wekesa', sessionNumber: 2, howItEnded: 'finished by the person' } });
-    expect(whatTheyPromisedThemselves(stored)).toEqual([{ action: 'I will call Westgate on Friday', clear: null, outcome: null, when: 'on Friday', saidAt: null }]);
+    /* Changed 24 December 2026: the reading carries the promise in their own words too (whatTheyPromisedThemselves keeps `words` beside the
+       action, so the record keeps what they said); this expectation was written before it did, and the suite had failed since. */
+    expect(whatTheyPromisedThemselves(stored)).toEqual([{ action: 'I will call Westgate on Friday', words: 'I will call Westgate on Friday', clear: null, outcome: null, when: 'on Friday', saidAt: '2026-11-02T08:02:00.000Z' }]);
     /* With the item's own id since 24 November 2026, so a wait the next assessment links to it carries the same row on (the-same-wait-is-one-row). */
     expect(whatTheyAreWaitingOn(stored)).toEqual([expect.objectContaining({ what: 'the price list', onName: 'Grace', onLabel: null, status: 'WAITING', then: null, triedSaid: null, takenFurther: null, dueSaid: null, sinceDay: null, namedTheThing: true })]);
-    expect(Object.keys(whatTheyAreWaitingOn(stored)[0]).filter((k) => !['what', 'onName', 'onLabel', 'status', 'then', 'triedSaid', 'takenFurther', 'dueSaid', 'sinceDay', 'namedTheThing', 'id', 'previousItem', 'saidAt', 'raisedAt'].includes(k))).toEqual([]);
+    /* And `sameAs`, the wait on record it is the same as (the-same-wait-is-one-row), which a wait keeps (one-source plan, step 3, part A). */
+    expect(Object.keys(whatTheyAreWaitingOn(stored)[0]).filter((k) => !['what', 'onName', 'onLabel', 'status', 'then', 'triedSaid', 'takenFurther', 'dueSaid', 'sinceDay', 'namedTheThing', 'id', 'previousItem', 'saidAt', 'raisedAt', 'sameAs'].includes(k))).toEqual([]);
   });
 
   /* Assessment test, 2 November: every second session was a missed Thursday, so "last time" was an empty assessment and no run of
@@ -330,20 +374,70 @@ describe('the instructions', () => {
   });
 });
 
-describe('a correction is kept on the earlier item, as its history', () => {
-  it('names the item, what it said and what it says now', async () => {
+/*
+ * CHANGED 21 DECEMBER 2026 (fix plan 14, T5). A correction named only an item of the previous assessment (`correctsItem`), and was kept as
+ * that item's history, so a later word could correct nothing older than the check-in before it, and the record's lines, which every report,
+ * pattern and Ask read, never changed. The read is now given the person's own earlier lines that stand, with ids, says which a later word
+ * replaces, and the record's writer stamps those lines replaced. So this case now checks the line is named and kept by the record's id.
+ */
+describe('a later word names the earlier line it replaces, and the record keeps it by its id', () => {
+  it('Amani\'s "I sent the Kilele proof on Monday" names his earlier line, and nothing is written into the earlier assessment', async () => {
     const earlierAssessment = { kind: 'assessment', version: 1, claims: [{ id: 'r1.claims.0', words: 'I have not sent the Kilele proof', from: [1], claim: 'The Kilele proof is not sent', proof: 'said' }], interventions: [] } as any;
     const w = aWorld({
-      answers: [{ ...FIRST, corrections: [{ words: 'I sent the Kilele proof on Monday', from: [1], recordSaid: 'not sent', shouldSay: 'sent on Monday', backed: true, correctsItem: 'r1.claims.0' }] }, SECOND],
+      answers: [{ ...FIRST, corrections: [{ words: 'I sent the Kilele proof on Monday', from: [1], shouldSay: 'Amani sent the Kilele proof on Monday.', backed: false, replacesLines: ['e1', 'e9'] }] }, SECOND],
       earlier: [{ id: 'ci-1', sessionNumber: 1, completedAt: new Date('2026-10-26'), sessionReport: earlierAssessment }],
-      /* (Changed 1 November: their own promises are compared against the record's open promises, so the earlier item corrected here is a claim.) */
     });
-    await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() });
-    expect(w.calls[0].content).toContain('[r1.claims.0] Claim (said): The Kilele proof is not sent');
-    const earlierWrite = w.writes.find((x) => x.where.id === 'ci-1');
-    expect(theAssessmentIn(earlierWrite.data.sessionReport)!.claims[0].history).toEqual([
-      expect.objectContaining({ inCheckInId: 'ci-2', said: 'not sent', nowSays: 'sent on Monday', backed: true }),
-    ]);
+    const asked: any[] = [];
+    w.deps.prisma.recordEntry = { findMany: jest.fn(async (q: any) => { asked.push(q); return q?.select?.id ? [{ id: 'line-kilele', text: 'I have not sent the Kilele proof', createdAt: new Date('2026-10-26T09:00:00Z') }] : []; }) };
+    const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+    /* His earlier lines are read through the owner, as his current word only. */
+    expect(asked.find((q) => q?.select?.id && q.where?.participantId === 'p-amani')?.where).toMatchObject({ participantId: 'p-amani', replacedAt: null, checkInId: { not: 'ci-2' } });
+    expect(w.calls[0].content).toContain('WHAT THIS PERSON SAID IN THEIR EARLIER CHECK-INS, AS IT STANDS NOW');
+    expect(w.calls[0].content).toContain('[e1] 2026-10-26 (the week of Monday 26 October 2026) I have not sent the Kilele proof');
+    /* The read's id is made the record's; an id it was not given names nothing. */
+    expect(a.corrections[0]).toMatchObject({ replacesLines: ['line-kilele'], shouldSay: 'Amani sent the Kilele proof on Monday.' });
+    expect(w.writes.find((x) => x.where.id === 'ci-1')).toBeUndefined();
+  });
+
+  /*
+   * Fix plan 15, U1 (D-02-R15-01): Achieng's 4 hours of reefer downtime for the week, two days after her 6, came as a figure, not as a
+   * correction, and replaced nothing. The read is told a later figure for the same thing is a correction too, so it names the earlier line.
+   */
+  it('a later figure for the same thing is read as a correction, and names the earlier line it replaces', async () => {
+    expect(THE_ASSESSMENT_PROMPT).toContain('A figure that is a later one of theirs for the same thing as a figure they gave before');
+    const w = aWorld({
+      answers: [{ ...FIRST, corrections: [{ words: 'Reefer downtime for the week came to 4 hours', from: [1], shouldSay: 'Reefer downtime this week came to 4 hours.', backed: false, replacesLines: ['e1'] }] }, SECOND],
+    });
+    w.deps.prisma.recordEntry = { findMany: jest.fn(async (q: any) => (q?.select?.id ? [{ id: 'line-six-hours', text: 'Wairimu says reefer downtime this week was 6 hours.', createdAt: new Date('2027-01-14T06:49:57Z') }] : [])) };
+    const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+    expect(w.calls[0].content).toContain('[e1] 2027-01-14 (the week of Monday 11 January 2027) Wairimu says reefer downtime this week was 6 hours.');
+    expect(theLinesACorrectionReplaces(a)).toEqual([{ ids: ['line-six-hours'], backed: false }]);
+  });
+});
+
+describe('a correction in the same conversation stamps the words it replaces, and every reading of those words (fix plan 14, T5)', () => {
+  /* Joy's check-in on D2U2 (retest 14, D-02-R14-06): the same first sentence was read as a claim, a number, a target and a work update. */
+  const FIRST_WORDS = 'The signed timesheets I handed finance on Friday add up to 730 dollars for the week, so we stayed under the 900.';
+  const CORRECTION = 'I gave the sheets to finance on Thursday the 14th, it was finance who signed them on the Friday.';
+  const joys = (backed: boolean, proof: 'said' | 'proved' = 'said') => ({
+    ...anAssessmentHolding(),
+    messages: [{ n: 1, turnId: 't1', where: 'check-in', at: '2027-01-17T08:48:00Z' }, { n: 2, turnId: 't2', where: 'check-in', at: '2027-01-17T08:49:00Z' }],
+    claims: [{ id: 'r1.claims.0', words: FIRST_WORDS, from: [1], whoMaySee: 'the people in this check-in', proof }, { id: 'r1.claims.4', words: CORRECTION, from: [2], whoMaySee: 'the people in this check-in', proof: 'said' }],
+    numbers: [{ id: 'r1.numbers.0', words: FIRST_WORDS, from: [1], whoMaySee: 'the people in this check-in' }],
+    workUpdates: [{ id: 'r1.workUpdates.0', words: FIRST_WORDS, from: [1], whoMaySee: 'the people in this check-in' }],
+    corrections: [{ id: 'r1.corrections.0', words: CORRECTION, from: [2], whoMaySee: 'the people in this check-in', backed, correctsWords: FIRST_WORDS, shouldSay: 'The 730 dollars of signed timesheets went to finance on Thursday 14 January, and finance signed them on Friday 15 January.' }],
+  }) as any;
+  it('her first sentence is one line, kept and stamped replaced; her correction is a line read as now', () => {
+    const lines = theRecordLinesIn(joys(false), () => true);
+    console.log(`JOY'S LINES\n${lines.map((l) => `${l.replaced ? '(replaced) ' : ''}${l.text}`).join('\n')}`);
+    expect(lines.filter((l) => l.text === FIRST_WORDS)).toEqual([expect.objectContaining({ replaced: true })]);
+    expect(lines.find((l) => l.text === CORRECTION)?.replaced).toBeUndefined();
+    /* The correction's own line is the whole line as it now stands, so her 730 dollars is still read as now (fix plan 16, V1, D-02-R16-02). */
+    expect(lines.filter((l) => !l.replaced && /730 dollars/.test(l.text)).map((l) => l.text)).toEqual(['The 730 dollars of signed timesheets went to finance on Thursday 14 January, and finance signed them on Friday 15 January.']);
+  });
+  it('words that stand proved are replaced only by a correction she backed', () => {
+    expect(theRecordLinesIn(joys(false, 'proved'), () => true).find((l) => l.text === FIRST_WORDS)?.replaced).toBeUndefined();
+    expect(theRecordLinesIn(joys(true, 'proved'), () => true).find((l) => l.text === FIRST_WORDS)?.replaced).toBe(true);
   });
 });
 
@@ -390,7 +484,7 @@ describe('every path that ends a conversation is assessed, and none waits for it
     expect(body(service, 'async decline(checkInId', 'private async closeTheRoundIfThisWasTheLastAnswer(')).toContain("this.assessAndThenRead(checkIn, { howItEnded: 'declined'");
     const missed = body(service, 'async closeAsMissed(', 'private async finishTheSession(');
     expect(missed).toContain("{ howItEnded: 'missed', closedAt }");
-    expect(missed).toContain("theAssessmentIsReady({ events: this.events }, { checkInId: row.id");
+    expect(missed).toContain("theAssessmentIsReady({ events: this.events, prisma: this.prisma }, { checkInId: row.id");
     const commit = entry.slice(entry.indexOf('this.events.emit(GroundworkEvents.CHECK_IN_COMPLETED'));
     /* Changed for one source, part 2: setup's commit no longer writes her record first; the assessment writes it. */
     expect(commit).toMatch(/Promise\.resolve\(this\.conversation\?\.assessAndThenRead\?\.\(/);

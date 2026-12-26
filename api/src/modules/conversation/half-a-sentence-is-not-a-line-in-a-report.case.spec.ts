@@ -36,3 +36,19 @@ describe('half a sentence is not a line in a report', () => {
     expect(tidy('And.')).toBe('And.');
   });
 });
+
+/*
+ * D-03-R5-02 (20-day run, retest 5). Brian wrote "Hi Patrick, so far 5 of the 14 fridges are in, ..." and his record line read "Far 5 of the
+ * 14 fridges are in". Read with what he typed, a join comes off only where his sentence was split into two kept lines.
+ */
+describe('a join comes off only where their sentence was split (D-03-R5-02)', () => {
+  const brian = ['Hi Patrick, so far 5 of the 14 fridges are in, at Kagadi HC IV, Muhorro, Kyenzige, Mabaale and Kasambya. The panels for Rugashari did not arrive, the supplier says next Wednesday.'];
+  it('keeps "so far" whole when nothing kept was split off before it', () => {
+    expect(tidy('so far 5 of the 14 fridges are in, at Kagadi HC IV, Muhorro, Kyenzige, Mabaale and Kasambya.', { typed: brian, otherLines: ['The panels for Rugashari did not arrive, the supplier says next Wednesday.'] }))
+      .toBe('So far 5 of the 14 fridges are in, at Kagadi HC IV, Muhorro, Kyenzige, Mabaale and Kasambya.');
+  });
+  it('still takes the join off the second half of a sentence split into two lines', () => {
+    const hers = ['I will speak to Rita on Thursday and confirm the new numbers with Amir.'];
+    expect(tidy('and confirm the new numbers with Amir.', { typed: hers, otherLines: ['I will speak to Rita on Thursday'] })).toBe('Confirm the new numbers with Amir.');
+  });
+});

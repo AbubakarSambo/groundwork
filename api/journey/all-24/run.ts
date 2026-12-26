@@ -145,6 +145,15 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
     const row = await prisma.groundParticipant.findFirst({ where: { groundId: gid, email: email(p) } });
     if (!row) { log(`  NO ROW for ${p.name}`); continue; }
     rows[p.key] = row;
+    /*
+     * THE LEAD TAKES PART HERE, AS IN THE BASELINE. Since 30 November 2026 a lead runs a check-in and is not one of the people in it unless
+     * they ask (grounds/check-in-yourself.ts), so their first check-in is made already done, and this runner skipped every lead without
+     * a word. The scenarios need both accounts, so the lead is put in the first round as one of the people.
+     */
+    if (p.isLead && row.managingOnly) {
+      await prisma.groundParticipant.update({ where: { id: row.id }, data: { managingOnly: false } });
+      await prisma.checkIn.updateMany({ where: { participantId: row.id, isSetup: true }, data: { isSetup: false, optional: false, status: 'NOT_STARTED', completedAt: null } });
+    }
     if (!p.isLead && row.inviteToken) {
       await http('/participants/accept', { body: { token: row.inviteToken, firstName: p.name.split(' ')[0], lastName: p.name.split(' ').slice(1).join(' ') || 'X' } }).catch(() => undefined);
       const u = await prisma.user.findUnique({ where: { email: email(p) } });
@@ -228,8 +237,8 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
     if (written < wanted) {
       log(`    *** REPORT SETTLED SHORT: ${written} finding(s) for ${wanted} person/people after ${probes * 4}s. Either somebody said nothing the report could use, or it had not finished. Check this one against the database before trusting its numbers. ***`);
     }
-    /* And once more before the capture: wait (up to ten minutes) for a build still in progress to finish. */
-    for (let i = 0; i < 150; i++) {
+    /* And once more before the capture: wait for a build still in progress to finish. Forty-five minutes at most: on gemini-4-neon one report took over ten (10 December 2026). */
+    for (let i = 0; i < 675; i++) {
       try {
         const probe = await http(`/grounds/${gid}/report`, { token: tokens[email(lead)] });
         if (!probe?.beingWritten) break;

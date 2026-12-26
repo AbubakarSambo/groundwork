@@ -49,29 +49,41 @@ describe('the door itself, accept()', () => {
     const participant = { id: 'p1', groundId: 'g1', userId: null, inviteToken: 'tok', awaitingSeat: false, nameGiven: null, ...row };
     const created: any[] = [];
     const prisma: any = {
-      groundParticipant: { findUnique: jest.fn(async () => participant), findFirst: jest.fn(async () => participant), update: jest.fn(async (a: any) => a) },
+      groundParticipant: { findUnique: jest.fn(async () => participant), findFirst: jest.fn(async () => participant), update: jest.fn(async (a: any) => a), updateMany: jest.fn(async () => ({ count: 0 })) },
       ground: { findUnique: jest.fn(async () => ({ id: 'g1', ...ground })) },
       user: {
         findUnique: jest.fn(async ({ where }: any) => (where.id ? users[where.id] ?? null : null)),
         create: jest.fn(async (a: any) => { created.push(a.data); return { id: 'u-new', email: a.data.email, firstName: 'X', lastName: '', role: 'MEMBER', organizationId: 'org-kito', ...a.data }; }),
         update: jest.fn(async () => ({})),
+        count: jest.fn(async () => 0),
       },
-      organizationMembership: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
-      membershipRequest: { upsert: jest.fn(async () => ({})), create: jest.fn(async () => ({})), findFirst: jest.fn(async () => null) },
+      organizationMembership: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: 1 })) },
+      membershipRequest: { upsert: jest.fn(async () => ({})), create: jest.fn(async () => ({})), findFirst: jest.fn(async () => null), updateMany: jest.fn(async () => ({ count: 0 })) },
       checkIn: { findFirst: jest.fn(async () => ({ id: 'ci1' })), findMany: jest.fn(async () => []) },
       emailVerificationToken: { create: jest.fn(async () => ({})) },
       $transaction: jest.fn(async (fn: any) => fn(prisma)),
+      /* The organisation's lock a placement takes (theirPlaceHereOnceAdded): nothing to wait for here. */
+      $executeRaw: jest.fn(async () => 1),
     };
-    const svc = new ParticipantsService(prisma, { sign: () => 'jwt' } as any, { sendAddPasswordEmail: async () => undefined, sendMagicLinkEmail: async () => undefined } as any, { userShapeFor: jest.fn(async (id: string) => ({ id })) } as any);
-    return { svc, created };
+    const svc = new ParticipantsService(prisma, { sign: () => 'jwt' } as any, { sendAddPasswordEmail: async () => undefined, sendMagicLinkEmail: async () => undefined } as any, { userShapeFor: jest.fn(async (id: string) => ({ id })) } as any,
+      /* What the plan includes, for the seat an admin's yes gives (third review, item 4): no limit here. */
+      { theSeatsThePlanIncludes: jest.fn(async () => null) } as any);
+    return { svc, created, prisma };
   }
 
   it('Brian is not held; Faith is', async () => {
     const b = joining(brian);
     await b.svc.accept('tok').catch(() => undefined);
-    expect(b.created[0]?.awaitingOrgApproval).toBe(false);
+    /* Updated 15 December 2026 (group C second review): accepting places the person through the one owner of a place, which writes no
+       account-wide flag; letting in is the membership's seat, and waiting is a held membership with a request for an admin's yes. */
+    /* Updated again 15 December 2026 (group C third review): a new person's place is made in the same create as their sign-in, so the
+       database's hook adds no second, unheld one; the place is read from that create. */
+    expect(b.created.length).toBe(1);
+    expect(b.created[0].memberships.create).toEqual(expect.objectContaining({ heldForASeat: false }));
+    expect(b.prisma.membershipRequest.upsert).not.toHaveBeenCalled();
     const f = joining(faith);
     await f.svc.accept('tok').catch(() => undefined);
-    expect(f.created[0]?.awaitingOrgApproval).toBe(true);
+    expect(f.created[0].memberships.create).toEqual(expect.objectContaining({ heldForASeat: true }));
+    expect(f.prisma.membershipRequest.upsert).toHaveBeenCalled();
   });
 });

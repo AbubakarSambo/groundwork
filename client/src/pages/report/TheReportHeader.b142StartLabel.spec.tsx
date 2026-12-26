@@ -11,7 +11,7 @@ import { TheReportHeader } from './TheReportHeader'
 function renderHeader(canRunThisCheckIn: boolean) {
   return render(
     <MemoryRouter>
-      <TheReportHeader id="g1" title="Weekly sales push, Nairobi" canRunThisCheckIn={canRunThisCheckIn} isAParty={!canRunThisCheckIn} active="report" />
+      <TheReportHeader id="g1" title="Weekly sales push, Nairobi" canRunThisCheckIn={canRunThisCheckIn} ground={{ initiatorId: canRunThisCheckIn ? 'u-me' : 'u-lead', participants: [{ userId: 'u-me' }] }} me="u-me" active="report" />
     </MemoryRouter>,
   )
 }

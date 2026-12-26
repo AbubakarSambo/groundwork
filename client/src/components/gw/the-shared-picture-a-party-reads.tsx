@@ -17,7 +17,7 @@ import { Section, Stack, Text } from './ui'
  * report's own opening (`theOpening`), the same team summary the board reads; each person's own
  * lines stay on the lead's report and on each person's own report.
  */
-export function TheSharedPictureAPartyReads({ report }: { report: any }) {
+export function TheSharedPictureAPartyReads({ report, nextCheckIn }: { report: any; nextCheckIn: boolean }) {
   const divergences: any[] = report?.divergences ?? []
   const summary: string = typeof report?.theOpening === 'string' ? report.theOpening.trim() : ''
   const question: string = typeof report?.centralQuestion === 'string' ? report.centralQuestion.trim() : ''
@@ -37,7 +37,7 @@ export function TheSharedPictureAPartyReads({ report }: { report: any }) {
         </Section>
       )}
       {/* The one component every page draws the question with (one-question-one-name). */}
-      <WhatToSettleTogether question={question} />
+      <WhatToSettleTogether question={question} nextCheckIn={nextCheckIn} />
     </>
   )
 }

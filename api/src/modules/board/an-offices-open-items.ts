@@ -1,6 +1,8 @@
+import { mayReadWhatAFileShows } from '../account/the-account-for-this-reader';
 import { OFFICE_ITEMS, theStagesKept, aDay } from './the-collections-record';
 import { theDifferenceSaid, whatWasSaidOfIt, money, isADocumentsOwnCheck, type ADifferenceKept } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { thePatternsKeptOn, THE_THREE_KINDS, type APatternKept } from './the-patterns-in-an-offices-items';
+import type { ASentenceKept } from '../account/the-facts-said';
 import { aDayInWords, theDayOf, NOT_HEARD_DAYS, type AGroup, type ABillOnTheBoard, type ACollectionsRow, type ACollectionsPerson, type TheCollectionsBoard } from './the-collections-board';
 
 /**
@@ -18,16 +20,8 @@ import { aDayInWords, theDayOf, NOT_HEARD_DAYS, type AGroup, type ABillOnTheBoar
  * reading, with its details under the labels below, as said.
  */
 
-export const STAGE_DONE = 'Done';
-export const STAGE_WAITING = 'Waiting on someone else';
-export const STAGE_IN_PROGRESS = 'In progress';
-
-/**
- * THE STEPS A DOCUMENT CAN SHOW OF AN ITEM (fix-plan-round-2, change D). A certificate received shows it done, a filing receipt or a query
- * letter shows it waiting on someone else, and work under way shows it in progress. "Logged" is never a step a document shows: the item is
- * already on record. The step a document shows is kept on its evidence row as what it counts as on this board (proof-filed-on-its-item.ts).
- */
-export const THE_STEPS_A_DOCUMENT_SHOWS: readonly string[] = [STAGE_IN_PROGRESS, STAGE_WAITING, STAGE_DONE];
+import { STAGE_DONE, STAGE_WAITING, theStepSaid } from './an-offices-steps';
+export { STAGE_DONE, STAGE_WAITING, STAGE_IN_PROGRESS, THE_STEPS_A_DOCUMENT_SHOWS } from './an-offices-steps';
 
 /** The details an item keeps, by the labels the reading is given (the-kind-of-work.ts, AN_OFFICES_OPEN_ITEM). */
 export const OFFICE_F = {
@@ -72,6 +66,10 @@ export interface TheOfficeItemsInput {
   now: Date;
   zone: string;
   reader: { runsIt: boolean; participantId: string | null };
+  /** What was said at set-up is still being read onto the record (theSetUpIsStillBeingRead), so an empty board is not yet known to be empty. */
+  stillReadingTheSetUp?: boolean;
+  /** A pattern's sentence as this reader reads it, its facts filled from the account (theFillerFor). A string kept before is served as it is. */
+  said?: (s: ASentenceKept) => string;
 }
 
 const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -85,9 +83,6 @@ const isAre = (n: number) => (n === 1 ? 'is' : 'are');
 
 /** The day it must be acted on, as YYYY-MM-DD, from the record. */
 const theDueDay = (r: ABillOnTheBoard): string | null => (r.dueAt ? aDay(new Date(r.dueAt).toISOString().slice(0, 10)) : null);
-
-/** Whether a document filed on the item shows it done (the step it shows, kept on its evidence row by proof-filed-on-its-item.ts). */
-export const theDocumentsShowItDone = (r: AnOfficeItemOnTheBoard): boolean => r.proof.some((p) => p.countsAs === STAGE_DONE);
 
 /** Which group an item stands in: done; past its day, heard of lately or not; waiting on someone else; or due and on track. */
 export function theOfficeGroupOf(r: AnOfficeItemOnTheBoard, today: string): AGroup {
@@ -106,9 +101,9 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     if (reader.participantId && pid === reader.participantId) return 'You';
     return input.people.find((p) => p.id === pid)?.firstName || 'A colleague';
   };
-  /* One reading of each item, which the headline, the counts, what needs you and each row all read: done with proof is done, with a
-     document filed on it that shows it done; anything else at Done is on somebody's word. */
-  const rows = input.rows.map((r) => { const group = theOfficeGroupOf(r, today); return { r, group, shown: group === 'paid' && theDocumentsShowItDone(r) }; });
+  /* One reading of each item, which the headline, the counts, what needs you and each row all read: done with proof is done, with proof
+     on it from the one owner of proof (the-proof-on-each-item.ts); anything else at Done is on somebody's word. */
+  const rows = input.rows.map((r) => { const group = theOfficeGroupOf(r, today); return { r, group, shown: group === 'paid' && r.proof.length > 0 }; });
   /* The reconciliation's open differences: the closing one needs the lead, each cause is an open item with no day set until it is explained. */
   const differences = (input.differences ?? []) as (ADifferenceKept & { id?: string; ownerParticipantId?: string | null })[];
   const closing = differences.find((d) => d.cause === 'the closing balances') ?? null;
@@ -134,7 +129,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
   let answer: string;
   let bar: TheCollectionsBoard['bar'] = null;
   if (!rows.length && !causes.length) {
-    answer = reader.runsIt ? 'No item is on record yet.' : 'No item of yours is on record yet.';
+    answer = input.stillReadingTheSetUp ? 'The items you gave when you set this up are being put on the board now.' : reader.runsIt ? 'There are no items yet.' : 'You have no items yet.';
   } else {
     const onRecord = `${items(rows.length + causes.length)} ${isAre(rows.length + causes.length)} on record.`;
     const doneWords = !done.length
@@ -149,27 +144,24 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
       bar = { proven: Math.round((shown.length / dueOrDone.length) * 100), said: Math.round((saidOnly.length / dueOrDone.length) * 100) };
     }
   }
-  const answerFrom = 'An item counts as done with proof where a document that shows it, such as the letter sent or the certificate received, is filed on it. Everything else is from what people said in their check-ins.';
+  const answerFrom = 'An item counts as done with proof where a document or a colleague shows it is done. Everything else is from what people said in their check-ins.';
 
   /* ------------------------------------------------------------ what needs you, to whoever runs it only */
   const need: { rank: number; title: string; says: string; ref: string }[] = [];
   for (const { r, group, shown: isShown } of rows) {
     const due = theDueDay(r);
     const ref = `item-${r.id}`;
-    /* A risk on the item comes first, with the day it must be acted on (the risk writer's one store). */
-    const risk = input.risks?.get(r.id);
-    if (risk && group !== 'paid') {
-      need.push({ ref, rank: 0, title: `${Cap(r.name)} needs acting on ${risk.actBy <= today ? 'today' : `by ${aDayInWords(risk.actBy, zone, true)}`}`, says: risk.text });
-      continue;
-    }
+    /* An item with a risk is said once, by the lead's one list of what needs her (Today's share, drawn in this panel beside these rows),
+       with the risk's one latest day: this panel wrote it a second time, and Chemka 2, Chemka 4 and Training each read twice (D-12-R12-03). */
+    if (input.risks?.has(r.id) && group !== 'paid') continue;
     if (group === 'not-heard' && due) {
       need.push({ ref, rank: 1, title: `Nobody has spoken of ${r.name} for ${NOT_HEARD_DAYS / 7} weeks`, says: `It was due on ${dueWords(due)}. ${hasOrHave(r.ownerParticipantId)} Nobody has said where it stands${r.lastSaidOn ? ` since ${aDayInWords(r.lastSaidOn, zone)}` : ''}.` });
     } else if (group === 'behind-in-touch' && due) {
       need.push({ ref, rank: 2, title: `${Cap(r.name)} is overdue`, says: `It was due on ${dueWords(due)}. ${hasOrHave(r.ownerParticipantId)}${r.stage === STAGE_WAITING ? ' It is waiting on someone else.' : ''}` });
     } else if (group === 'paid' && !isShown) {
-      need.push({ ref, rank: 3, title: `${Cap(r.name)} is said to be done, and nothing shows it yet`, says: `${nameOf(r.ownerParticipantId) === 'You' ? 'You said' : `${nameOf(r.ownerParticipantId)} said`} it is done. A document that shows it, such as the letter sent or the certificate received, would show it here.` });
+      need.push({ ref, rank: 3, title: `${Cap(r.name)} is said to be done, and nothing shows it yet`, says: `${nameOf(r.ownerParticipantId) === 'You' ? 'You said' : `${nameOf(r.ownerParticipantId)} said`} it is done. Filing a document that shows it is done would show it here.` });
     } else if (group !== 'paid' && due && daysBetween(today, due) <= 3) {
-      need.push({ ref, rank: 4, title: `${Cap(r.name)} is due ${due === today ? 'today' : `on ${aDayInWords(due, zone, true)}`}`, says: `${hasOrHave(r.ownerParticipantId)}${r.stage ? ` It is ${r.stage === STAGE_WAITING ? 'waiting on someone else' : r.stage.toLowerCase()}.` : ''}` });
+      need.push({ ref, rank: 4, title: `${Cap(r.name)} is due ${due === today ? 'today' : `on ${aDayInWords(due, zone, true)}`}`, says: `${hasOrHave(r.ownerParticipantId)}${r.stage ? ` It is ${theStepSaid(r.stage).toLowerCase()}.` : ''}` });
     }
   }
   if (closing) {
@@ -218,13 +210,13 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
       ? (isShown
         ? { says: `Done${doneDay ? ` on ${aDayInWords(doneDay, zone)}` : ''}, with proof`, mark: 'proven' }
         : { says: `Done, as ${said === 'You' ? 'you' : said === 'A colleague' ? 'a colleague' : said} said, and nothing shows it yet`, mark: 'said' })
-      : { says: r.stage ? (group === 'behind-in-touch' || group === 'not-heard' ? `${r.stage}, and overdue` : r.stage) : group === 'behind-in-touch' || group === 'not-heard' ? 'Overdue' : 'Not said yet', mark: 'none' };
+      : { says: r.stage ? (group === 'behind-in-touch' || group === 'not-heard' ? `${theStepSaid(r.stage)}, and overdue` : theStepSaid(r.stage)) : group === 'behind-in-touch' || group === 'not-heard' ? 'Overdue' : 'Not said yet', mark: 'none' };
     const proofWords = r.proof
-      .filter((p) => reader.runsIt || (!!reader.participantId && p.addedBy === reader.participantId))
-      .map((p) => `${p.readAs} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` ${String(p.shows).trim().replace(/[.\s]+$/, '')}.` : ''}`);
+      .filter((p) => mayReadWhatAFileShows(reader, p.addedBy))
+      .map((p) => `${p.name ? `${p.name.charAt(0).toUpperCase()}${p.name.slice(1)}` : p.readAs} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` ${String(p.shows).trim().replace(/[.\s]+$/, '')}.` : ''}`);
     return {
       id: r.id, group,
-      who: r.name,
+      who: Cap(r.name),
       matter: null,
       number: null,
       /* As said, in its own currency: "₦45 million" stays "₦45 million". */
@@ -236,8 +228,8 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
       inTheWay: (group !== 'paid' && input.risks?.get(r.id)?.text) || 'Nothing said.',
       next: group === 'paid' ? 'Nothing more.' : 'Nothing booked yet.',
       proof: proofWords,
-      from: field(r, OFFICE_F.from) || 'Not said',
-      raisedBy: field(r, OFFICE_F.raisedBy) || 'Not said',
+      from: field(r, OFFICE_F.from) || undefined,
+      raisedBy: field(r, OFFICE_F.raisedBy) || undefined,
       details: THE_DETAILS_SHOWN.map((label) => ({ label, value: field(r, label) })).filter((d) => d.value),
     };
   }).concat(causes.map((d, i): ACollectionsRow => {
@@ -262,12 +254,13 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
   const every = {
     heading: reader.runsIt ? 'Every item, and what shows it' : 'Your items, and what shows them',
     note: 'Filled is proven; ringed is their word',
-    columns: ['Item', 'Owner', 'From', 'Due', 'Where it stands', 'Raised by'],
+    /* A column nobody gave anything for is not drawn: "From: Not said" on every row told nobody anything (recording 15, F2.3). */
+    columns: ['Item', 'Owner', 'From', 'Due', 'Where it stands', 'Raised by'].filter((h) => (h !== 'From' || eachRow.some((x) => x.from)) && (h !== 'Raised by' || eachRow.some((x) => x.raisedBy))),
     rows: eachRow,
     empty: eachRow.length ? null : answer,
     foot: !eachRow.length ? null
       : eachRow.length === 1 ? (eachRow[0].proof.length || eachRow[0].payment.mark === 'proven' ? 'What shows it is filed on it, from the documents people added.' : 'Nothing is filed on it yet. A document added to it shows here.')
-      : `All ${countLower(eachRow.length)} are shown. What shows each one is filed on it, from the documents people added.`,
+      : `${eachRow.length === 2 ? 'Both' : `All ${countLower(eachRow.length)}`} are shown. What shows each one is filed on it, from the documents people added.`,
   };
 
   /* ------------------------------------------------------------ one sender, one business unit, or how the office works? */
@@ -277,12 +270,15 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
    * where every item that shows it is one of theirs, so nothing about a colleague's items reaches them.
    */
   const mayRead = new Set(rows.map(({ r }) => r.id));
-  const named = new Map<string, { p: APatternKept; names: string[] }>();
+  const standsNow = new Map(rows.map(({ r }) => [r.id, r.stage ?? null]));
+  const said = input.said ?? ((s: ASentenceKept) => (typeof s === 'string' ? s : ''));
+  const named = new Map<string, { p: { title: string; says: string; tag: APatternKept['tag'] }; names: string[] }>();
   for (const { r } of rows) {
-    for (const p of thePatternsKeptOn(r.fields).filter((x) => reader.runsIt || x.items.every((id) => mayRead.has(id)))) {
-      const at = named.get(p.title) ?? { p, names: [] };
+    for (const p of thePatternsKeptOn(r.fields, (id) => standsNow.get(id)).filter((x) => reader.runsIt || x.items.every((id) => mayRead.has(id)))) {
+      const title = said(p.title);
+      const at = named.get(title) ?? { p: { title, says: said(p.says), tag: p.tag }, names: [] };
       at.names.push(Cap(r.name));
-      named.set(p.title, at);
+      if (title && at.p.says) named.set(title, at);
     }
   }
   const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -309,7 +305,8 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     const xs = reached(stage);
     if (!xs.length) continue;
     const after = xs.filter(({ r }) => r.stage === STAGE_DONE).length;
-    followRows.push({ what, howMany: items(xs.length), whatFollowed: after ? `${count(after)} ${isAre(after)} done since.` : 'None of them is done yet.' });
+    const one = xs.length === 1;
+    followRows.push({ what, howMany: `This happened to ${countLower(xs.length)} ${one ? 'item' : 'items'}`, whatFollowed: one ? (after ? 'It is done now.' : 'It is not done yet.') : after ? `${count(after)} of them ${isAre(after)} done now.` : 'None of them is done yet.' });
   }
 
   /* ------------------------------------------------------------ where this is heading, for whoever runs it */
@@ -320,7 +317,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     if (silent.length) outcomes.push({ says: 'Find out where the items nobody has spoken of stand', more: `${items(silent.length)}.` });
     if (saidOnly.length) outcomes.push({ says: 'Ask for what shows the items said to be done', more: `${items(saidOnly.length)}.` });
     const signals: NonNullable<TheCollectionsBoard['heading']>['signals'] = [];
-    if (dueOrDone.length) signals.push({ says: `${bar?.proven ?? 0}% of the items due are done with proof`, from: 'From the documents filed on each one', tone: 'watch' });
+    if (dueOrDone.length) signals.push({ says: `${bar?.proven ?? 0}% of the items due are done with proof`, from: 'From the documents and confirmations on each one', tone: 'watch' });
     if (overdue.length + silent.length) signals.push({ says: `${items(overdue.length + silent.length)} ${isAre(overdue.length + silent.length)} overdue`, from: 'From the due dates people gave in their check-ins', tone: 'concern' });
     if (waiting.length) signals.push({ says: `${items(waiting.length)} ${isAre(waiting.length)} waiting on someone else`, from: 'From what people said in their check-ins', tone: 'watch' });
     heading = {
@@ -328,7 +325,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
       outcomes,
       outcomesSays: outcomes.length ? null : 'Nothing is overdue or unshown, so there is nothing to decide yet.',
       signals,
-      signalsSays: signals.length ? null : 'No signal is on record yet.',
+      signalsSays: signals.length ? null : 'There are no signals yet.',
       whatWouldSettleIt: 'A day from whoever has each overdue item, and a document for each item said to be done.',
       whoDecides: 'You decide.',
     };
@@ -336,8 +333,8 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
 
   return {
     type: OFFICE_ITEMS, billWord: 'item', question, answer, answerFrom, bar, needsYou, stand, every, patterns,
-    followUp: reader.runsIt ? { heading: 'Follow-up given, and whether it helped', rows: followRows, empty: followRows.length ? null : 'No follow-up is on record yet.' } : null,
-    systems: reader.runsIt ? { heading: 'What the systems show', says: 'Nothing is connected yet. Connect a system that holds these items, such as the bank or the customs system, and what it shows will appear here beside what people said.' } : null,
+    followUp: reader.runsIt ? { heading: 'Follow-up given, and whether it helped', rows: followRows, empty: followRows.length ? null : 'Nobody has followed up yet.' } : null,
+    systems: reader.runsIt ? { heading: 'What the systems show', says: "Nothing is connected yet. Connect a system that holds these items, such as the bank's or a government office's system, and what it shows will appear here beside what people said." } : null,
     heading,
   };
 }

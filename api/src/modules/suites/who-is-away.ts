@@ -201,15 +201,19 @@ export function awayUntilAsServed(awayUntil: Record<string, string>, reader: { f
  * report served every date to every reader, a guest included). Who is away is kept to what this reader may be told; the count
  * itself already leaves them out without saying why.
  */
-export async function theRoundAsServed<P extends { awayUntil?: Record<string, string>; missingParticipantIds: string[] }>(
+export async function theRoundAsServed<P extends { awayUntil?: Record<string, string>; missingParticipantIds: string[]; declinedParticipantIds?: string[] }>(
   prisma: PrismaService,
   progress: P | null,
-  reader: { userId: string | null | undefined; organizationId: string | null | undefined; myParticipantId: string | null },
+  /** `shown`: the people this reader is served, where a check-in keeps its people from each other; nobody else is named in the round. */
+  reader: { userId: string | null | undefined; organizationId: string | null | undefined; myParticipantId: string | null; shown?: ReadonlySet<string> | null },
 ): Promise<(P & { awayUntil: Record<string, string>; requestingUserIsMissing: boolean }) | null> {
   if (!progress) return null;
   const fromOutside = Object.keys(progress.awayUntil ?? {}).length ? await isFromOutside(prisma, reader.userId, reader.organizationId) : false;
+  const named = (ids: string[] | undefined) => (reader.shown ? (ids ?? []).filter((id) => reader.shown!.has(id)) : ids);
   return {
     ...progress,
+    missingParticipantIds: named(progress.missingParticipantIds)!,
+    ...(progress.declinedParticipantIds ? { declinedParticipantIds: named(progress.declinedParticipantIds) } : {}),
     awayUntil: awayUntilAsServed(progress.awayUntil ?? {}, { fromOutside, myParticipantId: reader.myParticipantId }),
     requestingUserIsMissing: !!reader.myParticipantId && progress.missingParticipantIds.includes(reader.myParticipantId),
   };

@@ -46,8 +46,3 @@ export function whatWasTried(d: AHandoffWithWhatWasTried): Effort {
 export function itWasTakenFurther(d: AHandoffWithWhatWasTried): boolean {
   return d?.takenFurther === true;
 }
-
-/** They said they went back about it at all, even only by asking again. Never from the product's own stamp. */
-export function somebodyWentBackAboutIt(d: AHandoffWithWhatWasTried): boolean {
-  return whatWasTried(d) !== 'nothing';
-}

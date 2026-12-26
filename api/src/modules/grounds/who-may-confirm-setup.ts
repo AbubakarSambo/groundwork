@@ -44,7 +44,8 @@ export interface SetupConfirmer {
 
 export type SetupConfirmDecision =
   | { allowed: true; as: 'lead' }
-  | { allowed: true; as: 'admin'; confirmedByName: string; leadName: string }
+  /* leadName is the lead who has left, or null when the lead is still here and an admin of the organisation changed it (see below). */
+  | { allowed: true; as: 'admin'; confirmedByName: string; leadName: string | null }
   | { allowed: false };
 
 export function fullNameOr(person: { firstName?: string | null; lastName?: string | null } | null | undefined, fallback: string): string {
@@ -62,23 +63,28 @@ export function fullNameOr(person: { firstName?: string | null; lastName?: strin
 export function whoMayConfirmSetup(
   requestingUserId: string | null | undefined,
   checkIn: CheckInForSetupConfirm,
-  opts: { lead?: LeadAccountState | null; confirmer?: SetupConfirmer | null; organizationId?: string | null } = {},
+  opts: { lead?: LeadAccountState | null; confirmer?: SetupConfirmer | null; organizationId?: string | null; theLeadsOwn?: boolean } = {},
 ): SetupConfirmDecision {
   if (requestingUserId && checkIn.initiatorId && checkIn.initiatorId === requestingUserId) {
     return { allowed: true, as: 'lead' };
   }
   const { lead, confirmer, organizationId } = opts;
-  /* Present, just not the lead: refused, exactly as before. Only once the lead's own account shows
-     they have left is anybody else even considered - never guessed from their being away, slow to
-     answer, or simply not the one who happened to press this. */
-  if (!lead || lead.isActive) return { allowed: false };
   const isAdminHere = confirmer?.role === 'ADMIN' && !!organizationId && confirmer.organizationId === organizationId;
   if (!isAdminHere) return { allowed: false };
+  const leadHasLeft = !!lead && !lead.isActive;
+  /*
+   * AN ADMIN OF THE ORGANISATION KEEPS ITS CHECK-INS RIGHT, WHILE THE LEAD IS THERE TOO (the 19 December demo run, issue 8; an exception to
+   * decision 63 for Hafsah to confirm). Patience, the office's admin, changed a check-in's time, then could not put it back or remove a question
+   * once Fatima ran it: "Only Fatima Bello, who runs this check-in, can change how it is set up". Its questions, schedule, time and how it runs
+   * are now an admin's to change as well as the lead's, and who did it is said, as before. The lead's own private things (her notes about people,
+   * and sharing them, and who sees whose answers) stay hers alone until she has left (`theLeadsOwn`), as decision 63 had them.
+   */
+  if (opts.theLeadsOwn && !leadHasLeft) return { allowed: false };
   return {
     allowed: true,
     as: 'admin',
     confirmedByName: fullNameOr(confirmer, 'An admin'),
-    leadName: fullNameOr(lead, 'The person who ran this check-in'),
+    leadName: leadHasLeft ? fullNameOr(lead, 'The person who ran this check-in') : null,
   };
 }
 
@@ -87,23 +93,25 @@ export function whoMayConfirmSetup(
  * every surface that names the admin who confirmed in the lead's place agrees on the words. For
  * example: "Ngozi Bello confirmed this because Tunde Ade has left the organisation."
  */
-export function confirmedByAnAdminSentence(byName: string, leadName: string): string {
-  return `${byName} confirmed this because ${leadName} has left the organisation.`;
+export function confirmedByAnAdminSentence(byName: string, leadName: string | null): string {
+  return leadName ? `${byName} confirmed this because ${leadName} has left the organisation.` : `${byName}, an admin of the organisation, confirmed this.`;
 }
 
 /** The one refusal, for a caller who is neither the lead nor (the lead having left) an admin here. */
 export const ONLY_THE_LEAD_CONFIRMS_SETUP =
-  'Only the person who runs this check-in can change how it is set up. An admin can only do that once that person has left the organisation. Nothing was changed.';
+  'Only the person who runs this check-in, or an admin of the organisation, can change how it is set up. Nothing was changed.';
 
 /**
  * THE SAME REFUSAL WITH THE LEAD'S REAL NAME, as a full sentence (request 92, point 8). Used wherever
  * the lead's name is known; the constant above is what is said when it is not.
  */
-export function onlyTheLeadConfirmsSetup(leadName: string | null | undefined): string {
+export function onlyTheLeadConfirmsSetup(leadName: string | null | undefined, theLeadsOwn = false): string {
   const name = (leadName ?? '').trim();
-  if (!name) return ONLY_THE_LEAD_CONFIRMS_SETUP;
+  if (!name) return theLeadsOwn ? 'Only the person who runs this check-in can change how it is set up. An admin can only do that once that person has left the organisation. Nothing was changed.' : ONLY_THE_LEAD_CONFIRMS_SETUP;
   const first = name.split(/\s+/)[0];
-  return `Only ${name}, who runs this check-in, can change how it is set up. An admin can only do that once ${first} has left the organisation. Nothing was changed.`;
+  return theLeadsOwn
+    ? `Only ${name}, who runs this check-in, can change how it is set up. An admin can only do that once ${first} has left the organisation. Nothing was changed.`
+    : `Only ${name}, who runs this check-in, or an admin of the organisation, can change how it is set up. Nothing was changed.`;
 }
 
 /**
@@ -111,6 +119,6 @@ export function onlyTheLeadConfirmsSetup(leadName: string | null | undefined): s
  * the lead has left, told to everybody on the check-in. For example: "Otieno Kamau changed what this
  * check-in is for because Wanjiru Mwangi has left the organisation."
  */
-export function briefChangedByAnAdminSentence(byName: string, leadName: string): string {
-  return `${byName} changed what this check-in is for because ${leadName} has left the organisation.`;
+export function briefChangedByAnAdminSentence(byName: string, leadName: string | null): string {
+  return leadName ? `${byName} changed what this check-in is for because ${leadName} has left the organisation.` : `${byName}, an admin of the organisation, changed what this check-in is for.`;
 }

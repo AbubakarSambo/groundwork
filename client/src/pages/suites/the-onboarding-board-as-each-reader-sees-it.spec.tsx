@@ -62,13 +62,13 @@ describe('Grace, an admin, reads the onboarding board', () => {
     open(GRACE, { people: [FAITH] })
     const part = await screen.findByRole('region', { name: 'Faith Kerubo is getting set up' })
     expect(within(part).getByText('Faith started on 21 September. This board is only about getting Faith set up. It is never used to judge Faith’s work.')).toBeInTheDocument()
-    expect(within(part).getByRole('heading', { level: 3, name: 'Faith’s to-do list' })).toBeInTheDocument()
+    expect(within(part).getByRole('list', { name: 'Faith’s to-do list' })).toBeInTheDocument()
     expect(within(part).getByText('2 of 4 done')).toBeInTheDocument()
-    expect([...part.querySelectorAll('li')].map(li => li.textContent)).toEqual([
-      'Send your ID and tax PIN to GraceDone',
-      'Collect your laptop and phone from KamauNot needed',
-      'Finish the security trainingAbout 30 minutes',
-      'Meet Wairimu about your first 90 daysOptional',
+    expect([...part.querySelectorAll('[role="listitem"]')].map(li => [li.querySelector('.nl-or-main')!.textContent, li.querySelector('.nl-or-side')?.textContent ?? '', !!li.querySelector('.nl-check.on')])).toEqual([
+      ['Send your ID and tax PIN to Grace', 'Done', true],
+      ['Collect your laptop and phone from Kamau', 'Not needed', false],
+      ['Finish the security trainingAbout 30 minutes', '', false],
+      ['Meet Wairimu about your first 90 days', 'Optional', false],
     ])
   })
 

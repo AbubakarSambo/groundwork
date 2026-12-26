@@ -20,6 +20,7 @@ import { WhatToWalkInWith } from '../WhatToWalkInWith'
 import { DeliveredPanel } from '../DeliveredPanel'
 import { WhatSuccessLooksLikeFor } from '../WhatSuccessLooksLike'
 import type { MyWorkPart } from '@/pages/grounds/MyWorkPage'
+import { theCountOf } from '@/lib/the-one-count'
 
 /**
  * "YOUR WORK" (B3, docs/prototype/screens/B3-the-check-in/my-record.jpg/.txt).
@@ -67,7 +68,7 @@ function CommitmentMark({ done }: { done: boolean }) {
       aria-hidden
       style={{
         width: 15, height: 15, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: 10, fontWeight: 700, marginTop: 2,
+        fontSize: 10, fontWeight: 600, marginTop: 2,
         background: done ? 'var(--gw-green-bg)' : 'white',
         color: done ? 'var(--gw-green-t)' : 'var(--gw-sub-d)',
         border: '1px solid ' + (done ? 'var(--gw-green-b)' : 'var(--gw-border)'),
@@ -101,7 +102,7 @@ function CorrectionsYouHaveMade({ groundId }: { groundId: string }) {
             <span className="gwui-panel-text">
               Check-in {c.correctionOf ?? c.sessionNumber}. Corrected on {whenItWas(c.date, 'full')}.
             </span>
-            <Link to={`/checkin/${c.checkInId}`} style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', textDecoration: 'underline' }}>Details</Link>
+            <Link to={`/checkin/${c.checkInId}`} style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', textDecoration: 'underline' }}>Details</Link>
           </div>
         ))}
       </Panel>
@@ -139,7 +140,8 @@ export interface YourWorkProps {
   myName?: string | null
   /** Read from the participant's own name where the report has one - "Wairimu" beside "You". */
   leadFirstName?: string | null
-  otherParties: { id: string; name: string; email?: string | null }[]
+  /** `answers`: false for whoever runs it or only reads it, who checks in only when they choose (decision 133), so is not counted as answering. */
+  otherParties: { id: string; name: string; email?: string | null; answers?: boolean }[]
   postReportGuide?: unknown
   /** Whether THIS check-in has a team report at all - a solo check-in never will. */
   aTeamReportComes: boolean
@@ -182,6 +184,17 @@ export interface YourWorkProps {
   part?: MyWorkPart | 'all'
 }
 
+/**
+ * HOW MANY PEOPLE THE CHECK-IN'S ROUND COUNTS, AND HOW MANY OF THEM HAVE ANSWERED, AS THE SERVER COUNTED THEM (the one count, theCount).
+ * This counted the roster the page was given, so Zawadi, who joined D2U2 late and was given her own row, read "Nobody else is on this
+ * check-in yet." beside ten people and a shared report (retest 19, D-02-R19-01). Whoever runs it and does not answer is not counted, as
+ * the server's count already says (D-312A). Null where no count was served.
+ */
+export function theRoundsPeople(ground: unknown): { parties: number; answered: number } | null {
+  const c = theCountOf(ground, (ground as { theCount?: { session?: number } | null } | null | undefined)?.theCount?.session)
+  return c ? { parties: c.onTheCheckIn.length, answered: c.answered.length } : null
+}
+
 export function YourWork({
   groundId, ground, myRecord, mySoloReport, refetchSoloReport, specificity, report,
   totalSessions, completedCount, myFinishedSessions, sessionDots, myParticipant, myName, leadFirstName,
@@ -200,6 +213,9 @@ export function YourWork({
   /* What happened to what they said they would do, as the server says it from the one count (plan round 32: "0/2 promises kept this
      month" was a score on a person, counted here from the commitments on its own). */
   const whatHappenedToThePromises: string | null = (myRecord as any)?.promises ?? null
+  /* The reader's own My work, the same query MyWorkPage reads (one cache entry), so the card's sentence and "Specific 1 of 1" are one count (D-302A). */
+  const { data: myWork } = useQuery({ queryKey: ['my-work', groundId, null], queryFn: () => groundsApi.myWork(groundId, null), enabled: !!groundId })
+  const myWorkSpecific = myWork && myWork.on && myWork.judgements !== false ? { count: myWork.checkIns.specific, of: myWork.checkIns.specificOf ?? 0 } : null
 
   const patterns = (((myRecord as any)?.insightsLocked ? [] : ((myRecord as any)?.patterns ?? [])) as ServedPattern[])
     .filter((p) => p.yours !== false)
@@ -259,14 +275,15 @@ export function YourWork({
         {show('check-ins') && (part === 'all' ? <Section heading="Your check-ins"><MyCheckInSessions groundId={groundId} /></Section> : <MyCheckInSessions groundId={groundId} />)}
         {show('after-check-ins') && (
           <WhatYourRecordCanSupport
-            strength={(myRecord as any)?.insightsLocked ? null : (myRecord as any)?.confidence}
+            specific={myWorkSpecific}
             trend={specificity?.trend}
             sessions={sessionDots}
             totalSessions={totalSessions}
             coverage={{
               iHaveCheckedIn: completedCount > 0,
-              answered: completedCount,
-              parties: aTeamReportComes ? null : 1,
+              /* The round's people and who of them has answered, from the one count (theRoundsPeople). */
+              answered: theRoundsPeople(ground)?.answered ?? completedCount,
+              parties: aTeamReportComes ? null : theRoundsPeople(ground)?.parties ?? null,
               waitingOn: [],
               corroborated: (report as any)?.engagement?.whatCouldBeChecked ?? null,
               documentBackedPct: (report as any)?.engagement?.documentBackedPct ?? null,
@@ -334,15 +351,15 @@ export function YourWork({
                 <div key={s.id} style={{ padding: '11px 16px', borderTop: i === 0 ? 'none' : '1px solid var(--gw-border)' }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                     <span className="gwui-panel-text">Check-in {s.sessionNumber}, your own</span>
-                    <Link to={whereYourReportLives(groundId, s.id)} className="gwui-tap-44" style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', textDecoration: 'underline' }}>Read</Link>
+                    <Link to={whereYourReportLives(groundId, s.id)} className="gwui-tap-44" style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', textDecoration: 'underline' }}>Read</Link>
                   </div>
                   {aTeamReportComes && (
                     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                       <span className="gwui-panel-text">Check-in {s.sessionNumber}, the team’s</span>
                       {teamReleased
                         ? (onReadTeamReport
-                          ? <button type="button" onClick={onReadTeamReport} className="gwui-tap-44" style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', textDecoration: 'underline', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>Read</button>
-                          : <Link to={`/grounds/${groundId}/session/${s.sessionNumber}`} className="gwui-tap-44" style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', textDecoration: 'underline' }}>Read</Link>)
+                          ? <button type="button" onClick={onReadTeamReport} className="gwui-tap-44" style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', textDecoration: 'underline', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>Read</button>
+                          : <Link to={`/grounds/${groundId}/session/${s.sessionNumber}`} className="gwui-tap-44" style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', textDecoration: 'underline' }}>Read</Link>)
                         : <Tag tone="attention">Not shared yet</Tag>}
                     </div>
                   )}
@@ -384,7 +401,7 @@ export function YourWork({
               <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
                 {totalSessions != null && (
                   <div>
-                    <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--gw-text)' }}>{completedCount} of {totalSessions}</div>
+                    <div style={{ fontSize: 22, fontWeight: 600, color: 'var(--gw-text)' }}>{completedCount} of {totalSessions}</div>
                     {/* RE-REVIEW: "check-ins of 12" repeated the number already above it and read as
                         a clipped fragment rather than a caption. "Sessions so far" says what the
                         number is without saying it twice. "Session" is the one word for a single

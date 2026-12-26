@@ -20,20 +20,38 @@ export const THE_FIRST_UPDATE_TOO = [
   'Ask for that once you know what the work is, unless they have already told you, in these words or close to them: "Where do things stand today, as far as you know? If your team knows better, say so and their first check-in will ask them."',
   'If they say the details are their team\'s, or they do not know, that is their answer: their team\'s check-ins will ask for those details, so say that in a few words and move on.',
   'What they set this up to find out is never asked of them: when they want to know what is owed, what is about to slip or who is on what, that is what their team\'s check-ins will find, so do not ask them for the list.',
-  'When they set this up to hear from their team what is happening ("tell me what\'s happening and what needs my attention"), where things stand is exactly what they want to find out: do not ask them it at all.',
+  'When they set this up to hear from their team what is happening ("tell me what\'s happening and what needs my attention"), the team\'s picture is what they want to find out, so do not ask them for it; ask instead about their own part, in your own words: what they themselves are carrying or deciding in this work right now, because this is their first check-in too.',
   'Never ask what they have already said.',
+  'Their own part is asked before setup has what it needs: do not offer to wrap up until you have asked it once, unless they have already told you. A yes to what you said back is not their own part.',
 ].join(' ');
 
+/*
+ * THE LEAD'S OWN PART IS STILL ASKED (20-day run, D-158). "Weekly update from my tax team on billable hours" was read as setting it up to
+ * hear from the team, and the line above said not to ask the lead anything about where things stand, so Kwabena was never asked about his
+ * own work and setup offered to wrap up after two turns. The team's picture is still not asked of the lead; their own part is.
+ */
 /**
  * The last line of setup, written by the product (F5, stage 5). Nothing is saved yet, so it says only what is true: setup has what it
  * needs, and the invitations go when the lead sends them. It no longer says the board is ready or points at a box "below" (round 7:
  * "It says the board is ready, but then I have to set everything up").
  */
-export const SETUP_IS_DONE = 'That’s everything I need to start. Send the invitations when you are ready.';
-
-/** Sentences about a next screen or a later first check-in belong to the two-part flow that is gone, so they are taken out. */
-export function withoutTalkOfTheNextScreen(reply: string): string {
-  return String(reply ?? '').split(/(?<=[.!?])\s+/)
-    .filter((sentence) => !/\b(?:next screen|next step|on the next page|after that, your first check-in|your first check-in will be ready|check in too)\b/i.test(sentence))
-    .join(' ').trim();
+/*
+ * AND IT SAYS THE BUTTON THAT IS THERE (20-day run, D-158). Kwabena read "Send the invitations when you are ready." above a button that
+ * sends it to an admin, because his organisation holds new check-ins for an admin. Whether it waits is the server's one answer
+ * (GroundsService.mayOpenHere), the same one the screen's button reads, so the line and the button say the same thing.
+ */
+/* Only the facts, who it goes to and what happens next: the model's own words close the conversation, so a second close of the product's
+   ("That’s everything I need to start") stacked two (D-341W, retest 9). */
+export const SETUP_IS_DONE = 'Send the invitations when you are ready.';
+export const SETUP_IS_DONE_AND_WAITS = 'Send it to an admin to approve when you are ready, and the invitations go once they say yes.';
+/*
+ * AND FOR A CHECK-IN SOMEBODY ELSE RUNS, IT GOES TO THEM (D-343W). Baraka read "Send the invitations when you are ready." above the panel's
+ * "It goes to Thabo to look over and confirm" and its button "Send it to Thabo". Who runs it is what setup knows (leadName), the one the
+ * panel reads, so the line says the panel's words.
+ */
+export function theLastLineOfSetup(waitsForAnAdmin: boolean, leadName?: string | null): string {
+  const lead = String(leadName ?? '').trim().split(/\s+/)[0];
+  if (lead) return `Send it to ${lead} when you are ready. It goes to ${lead} to look over and confirm${waitsForAnAdmin ? '. An admin has to say yes too' : ''}, and nobody else is invited until ${lead} does.`;
+  return waitsForAnAdmin ? SETUP_IS_DONE_AND_WAITS : SETUP_IS_DONE;
 }
+

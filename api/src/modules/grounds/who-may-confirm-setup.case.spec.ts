@@ -7,13 +7,27 @@ describe('who may confirm setup on this check-in (decision 63)', () => {
     expect(whoMayConfirmSetup('lead-1', checkIn)).toEqual({ allowed: true, as: 'lead' });
   });
 
-  it('an admin may not confirm while the lead is still in the organisation', () => {
+  /* The 19 December demo run, issue 8: an admin of the organisation keeps its check-ins right while the lead is there too, an exception to
+     decision 63 for Hafsah to confirm; what is said names the admin and says nothing about the lead having left. */
+  it('an admin of the organisation may change it while the lead is still in it, and is named as an admin', () => {
     const decision = whoMayConfirmSetup('admin-1', checkIn, {
       lead: { isActive: true, firstName: 'Tunde', lastName: 'Ade' },
       confirmer: { role: 'ADMIN', organizationId: 'org-1', firstName: 'Ngozi', lastName: 'Bello' },
       organizationId: 'org-1',
     });
-    expect(decision).toEqual({ allowed: false });
+    expect(decision).toEqual({ allowed: true, as: 'admin', confirmedByName: 'Ngozi Bello', leadName: null });
+    expect(confirmedByAnAdminSentence('Ngozi Bello', null)).toBe('Ngozi Bello, an admin of the organisation, confirmed this.');
+  });
+
+  it('the lead\'s own things (her notes, and who sees whose answers) stay hers while she is there, and an admin\'s once she has left', () => {
+    const asked = (isActive: boolean) => whoMayConfirmSetup('admin-1', checkIn, {
+      lead: { isActive, firstName: 'Tunde', lastName: 'Ade' },
+      confirmer: { role: 'ADMIN', organizationId: 'org-1', firstName: 'Ngozi', lastName: 'Bello' },
+      organizationId: 'org-1',
+      theLeadsOwn: true,
+    });
+    expect(asked(true)).toEqual({ allowed: false });
+    expect(asked(false)).toEqual({ allowed: true, as: 'admin', confirmedByName: 'Ngozi Bello', leadName: 'Tunde Ade' });
   });
 
   it('a participant who is neither the lead nor an admin may never confirm', () => {
@@ -65,6 +79,6 @@ describe('who may confirm setup on this check-in (decision 63)', () => {
 
   it('the refusal is a plain sentence, not a code', () => {
     expect(ONLY_THE_LEAD_CONFIRMS_SETUP).toContain('Only the person who runs this check-in');
-    expect(ONLY_THE_LEAD_CONFIRMS_SETUP).toContain('left the organisation');
+    expect(ONLY_THE_LEAD_CONFIRMS_SETUP).toContain('or an admin of the organisation');
   });
 });

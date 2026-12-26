@@ -63,7 +63,9 @@ const STORED_REPORTS: Record<string, any> = {
     overTime: {
       sessions: 2,
       commitments: [
-        { participantId: 'p-kofi', who: 'you', what: 'send the price list', when: 'Friday', statedInSession: 1, restatedIn: [], status: 'OPEN', theySaidIt: true,
+        /* Changed 21 December 2026 (fix plan 15, U7): a person's own promise is said to them by the one sentence built from its row, with "you"
+           as its person (theirOwnAsYou), never the stored sentence in labels, which read "you said they would". The row names the thing whole. */
+        { participantId: 'p-kofi', who: 'you', what: 'send the Harbor Foods price list', when: 'Friday', statedInSession: 1, restatedIn: [], status: 'OPEN', theySaidIt: true,
           say: 'You said in check-in 1 that you would send the Harbor Foods price list by Friday.' },
         { participantId: 'p-miriam', who: 'Miriam', what: 'call Westgate Deli', when: null, statedInSession: 1, restatedIn: [], status: 'OPEN', theySaidIt: true,
           say: 'MIRIAM-COMMITMENT: Miriam said she would call Westgate Deli.' },
@@ -258,7 +260,7 @@ function fixture(opts: { leakyReport?: boolean; contextInAsk?: boolean; suitesOn
     id: r.userId, email: r.email, organizationId: r.organizationId, role: r.role,
     firstName: '', lastName: '', isPlatformAdmin: !!r.isPlatformAdmin,
   });
-  return { db, ask, controller, asUser, prisma, reports, grounds };
+  return { db, ask, controller, asUser, prisma, reports, grounds, assistant };
 }
 
 /* What every reader of the Baridi organisation is served beside the questions. Changed 2 December 2026: since 26 November (Hafsah's standards
@@ -290,8 +292,8 @@ const STARTERS_WITH_A_CHECK_IN_AND_CONTEXT = [
 ];
 const STARTERS_WITH_A_CHECK_IN = STARTERS_WITH_A_CHECK_IN_AND_CONTEXT.filter((l) => !/context/.test(l));
 /* As shipped, with adding context hidden (`release.contextInAskGroundwork` off): nothing is offered that cannot be done. */
-const BARIDI_WELCOME = 'This is your assistant at Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can also ask me for leave or to spend money.';
-const BARIDI_WELCOME_WITH_CONTEXT = 'This is your assistant at Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can add context or a document to one of your check-ins here, and ask for leave or to spend money. Anything you add to a check-in is said back to you first, goes in only once you say yes, and from then on is part of that check-in.';
+const BARIDI_WELCOME = 'This is Ask Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can also ask me for leave or to spend money.';
+const BARIDI_WELCOME_WITH_CONTEXT = 'This is Ask Baridi. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. Ask me about the company, about your work, or about your check-ins. You can add context or a document to one of your check-ins here, and ask for leave or to spend money. Anything you add to a check-in is said back to you first, goes in only once you say yes, and from then on is part of that check-in.';
 
 const everything = (x: unknown) => JSON.stringify(x);
 
@@ -425,8 +427,8 @@ describe('an entry with their address that nobody has claimed', () => {
 
   it('is never claimed with an address nobody confirmed, and nothing is made instead', async () => {
     const { controller, asUser, db, prisma } = fixture();
-    expect(await controller.mine(asUser(readers.uma))).toEqual({ canAsk: false, why: CONFIRM_YOUR_EMAIL('your assistant'), about: [], turns: [], ...BARIDI_ASK('Uma'), starters: [], welcome: null });
-    await expect(controller.question(asUser(readers.uma), { message: REQUEST })).rejects.toThrow(new ForbiddenException(CONFIRM_YOUR_EMAIL('your assistant')));
+    expect(await controller.mine(asUser(readers.uma))).toEqual({ canAsk: false, why: CONFIRM_YOUR_EMAIL('Ask Baridi'), about: [], turns: [], ...BARIDI_ASK('Uma'), starters: [], welcome: null });
+    await expect(controller.question(asUser(readers.uma), { message: REQUEST })).rejects.toThrow(new ForbiddenException(CONFIRM_YOUR_EMAIL('Ask Baridi')));
     expect(db.person.find((p) => p.id === 'pe-uma')!.linkedUserId).toBeNull();
     expect(prisma.person.create).not.toHaveBeenCalled();
     expect(prisma.person.updateMany).not.toHaveBeenCalled();
@@ -449,10 +451,10 @@ describe('somebody the directory switched off', () => {
   for (const [who, how] of [['sid', 'whose entry is linked to them'], ['sue', 'whose address is on it']] as const) {
     it(`${who}, ${how}, is refused and nothing is written`, async () => {
       const { controller, asUser, db, prisma } = fixture();
-      expect(await controller.mine(asUser(readers[who]))).toEqual({ canAsk: false, why: SWITCHED_OFF('your assistant'), about: [], turns: [], ...BARIDI_ASK(who === 'sid' ? 'Sid' : 'Sue'), starters: [], welcome: null });
-      await expect(controller.question(asUser(readers[who]), { message: REQUEST })).rejects.toThrow(new ForbiddenException(SWITCHED_OFF('your assistant')));
+      expect(await controller.mine(asUser(readers[who]))).toEqual({ canAsk: false, why: SWITCHED_OFF('Ask Baridi'), about: [], turns: [], ...BARIDI_ASK(who === 'sid' ? 'Sid' : 'Sue'), starters: [], welcome: null });
+      await expect(controller.question(asUser(readers[who]), { message: REQUEST })).rejects.toThrow(new ForbiddenException(SWITCHED_OFF('Ask Baridi')));
       await expect(controller.answer(asUser(readers[who]), { proposalId: '00000000-0000-4000-8000-000000000999', answer: 'yes' }))
-        .rejects.toThrow(new ForbiddenException(SWITCHED_OFF('your assistant')));
+        .rejects.toThrow(new ForbiddenException(SWITCHED_OFF('Ask Baridi')));
       expect(prisma.person.create).not.toHaveBeenCalled();
       expect(prisma.person.updateMany).not.toHaveBeenCalled();
       expect(db.assistantTurn.filter((t) => t.personExternalId === `u-${who}` || t.personExternalId === `x-${who}`)).toEqual([]);
@@ -564,7 +566,7 @@ describe('a guest from another organisation', () => {
        the sentence he is already given says "so Ask Baridi can only answer...". (Decision 100.) */
     expect(await controller.mine(asUser(readers.kofi))).toEqual({
       /* Changed under the starters review: a guest is offered only what Ask answers a guest (their own check-in), never the company, leave or spending, and is welcomed as a guest. */
-      canAsk: true, about: [{ id: 'g-sales', label: 'Sales team, Q3' }], turns: [], ...BARIDI_ASK('Kofi'), starters: STARTERS_WITH_A_CHECK_IN.filter((l) => /my check-in|did I say|next check-in/.test(l)).filter((l) => !/priorities|leave/.test(l)), welcome: 'This is your assistant at Baridi. You are a guest here, so I answer you only about your own check-in.',
+      canAsk: true, about: [{ id: 'g-sales', label: 'Sales team, Q3' }], turns: [], ...BARIDI_ASK('Kofi'), starters: STARTERS_WITH_A_CHECK_IN.filter((l) => /my check-in|did I say|next check-in/.test(l)).filter((l) => !/priorities|leave/.test(l)), welcome: 'This is Ask Baridi. You are a guest here, so I answer you only about your own check-in.',
     });
   });
 
@@ -574,7 +576,7 @@ describe('a guest from another organisation', () => {
       'The report on Sales team, Q3 says you agree on these things.\nGreen Mart buys in January.\nDeposits come before delivery.',
     );
     expect(await kofiAsks(f, 'What did I commit to?')).toBe(
-      'This is what you said you would do in Sales team, Q3.\nYou said in check-in 1 that you would send the Harbor Foods price list by Friday.',
+      'This is what you said you would do in Sales team, Q3.\nIn check-in 1, you committed to send the Harbor Foods price list. You said it would be done Friday. It is marked open, and the record does not say who marked it.',
     );
     expect(await kofiAsks(f, 'What is stuck?')).toBe(
       'This is what is waiting in Sales team, Q3, for you or on you.\nYou are waiting on Miriam for the delivery dates, since check-in 1.',
@@ -586,6 +588,45 @@ describe('a guest from another organisation', () => {
       'This is what the report on Sales team, Q3 says.\nThree people have checked in on the sales pipeline, and two deals are close.\nThe question it leaves for everybody is this one. Which deals close before 30 September?',
     );
     expect(await kofiAsks(f, 'hello')).toBe(whatAGuestCanAsk('Sales team, Q3'));
+  });
+
+  /* Fix round 27, AC: a question the guest router cannot place is read by the model from his own record, through his own cut, never the list. */
+  it('a question the router cannot place is answered from his own record, and only a message that asks nothing gets the list', async () => {
+    const f = fixture();
+    const read = jest.spyOn(f.assistant, 'aGuestsQuestionAnswered').mockImplementation(async (_o: string, _u: string, m: string) => (/delivery dates/.test(m) ? 'You asked Miriam for the delivery dates in check-in 1, and that wait is still open.' : null));
+    expect(await kofiAsks(f, 'Did Miriam ever get back to me about the delivery dates?')).toBe('You asked Miriam for the delivery dates in check-in 1, and that wait is still open.');
+    expect(read).toHaveBeenCalledWith(ORG, 'u-kofi', 'Did Miriam ever get back to me about the delivery dates?', 'guest:u-kofi');
+    expect(await kofiAsks(f, 'hello')).toBe(whatAGuestCanAsk('Sales team, Q3'));
+  });
+
+  /* the 19 December demo recording, Flow 5: "Choose the one you are asking about under About" could not be done by email. */
+  describe('in two check-ins, asked which one in words, on any channel', () => {
+    const inTwo = () => {
+      const f = fixture();
+      f.db.ground.find((g: any) => g.id === 'g-lead')!.participantUserIds.push('u-kofi');
+      f.db.groundParticipant.push({ id: 'p-kofi-lead', groundId: 'g-lead', userId: 'u-kofi' });
+      return f;
+    };
+
+    it('names both check-ins, never a picker, and his reply naming one answers the question he asked first', async () => {
+      const f = inTwo();
+      const asked = await kofiAsks(f, 'What did we agree?');
+      expect(asked).toBe('You take part in Sales team, Q3 and Leadership, Q3 here. Which one are you asking about? Tell me its name, and I will answer your question.');
+      expect(asked).not.toMatch(/About/);
+      expect(await kofiAsks(f, 'Sales team, Q3')).toBe(
+        'The report on Sales team, Q3 says you agree on these things.\nGreen Mart buys in January.\nDeposits come before delivery.',
+      );
+    });
+
+    it('by email, the check-in the reading of his mail and its thread names is the one answered, and he is not asked', async () => {
+      const f = inTwo();
+      /* The reading names an open session of his, as it does for a reply to that check-in's own mail. */
+      f.db.checkIn.push({ id: 'c-kofi-today', participantId: 'p-kofi', groundId: 'g-sales', sessionNumber: 3, status: 'NOT_STARTED', availableFrom: new Date(0) });
+      const reply: any = await f.ask.ask(readers.kofi, { message: 'What did we agree?', byEmail: { thread: '', reading: { is: 'question', checkInId: 'c-kofi-today', stops: false } as any } });
+      expect(reply.blocks.map((b: any) => b.body).join('\n')).toBe(
+        'The report on Sales team, Q3 says you agree on these things.\nGreen Mart buys in January.\nDeposits come before delivery.',
+      );
+    });
   });
 
   it('every answer is read as him, never as anybody else, and only about his check-in', async () => {
@@ -622,7 +663,7 @@ describe('a guest from another organisation', () => {
   it('is told plainly that he cannot ask about the organisation, its people or its other check-ins', async () => {
     const f = fixture();
     for (const q of ['Who works here?', 'What are the other check-ins about?', 'Show me the list of people', 'What is the company working on?']) {
-      expect(await kofiAsks(f, q)).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant'));
+      expect(await kofiAsks(f, q)).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi'));
     }
     expect(f.reports.get).not.toHaveBeenCalled();
     expect(f.prisma.subject.findMany).not.toHaveBeenCalled();
@@ -631,7 +672,7 @@ describe('a guest from another organisation', () => {
   it('cannot make anything happen on the host: no to-do, no request waiting for a yes, no objective', async () => {
     const f = fixture();
     for (const q of ['remind me to call Kariuki about the deposit', 'Add a to-do for my next check-in', 'Create an objective for Q4', 'Invite my colleague Ama']) {
-      expect(await kofiAsks(f, q, 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('your assistant'));
+      expect(await kofiAsks(f, q, 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('Ask Baridi'));
     }
     await expect(f.controller.answer(f.asUser(readers.kofi), { proposalId: '00000000-0000-4000-8000-000000000999', answer: 'yes' }))
       .rejects.toThrow(new ConflictException(NOTHING_WAITING));
@@ -744,8 +785,8 @@ describe('a guest asks about their own work in their own check-in (week 24)', ()
       const f = fixture();
       const said = await kofiAsks(f, 'Who reads what I say?');
       expect(said).toBe(
-        'You see your own report straight away. The person who runs it shares a team report when it is ready. Nobody else reads your conversation. Admins of the organisation that runs this check-in can read its board and reports. '
-        + 'Your questions to your assistant stay private. '
+        'You see your own report straight away. The person who runs it reads what you say, word for word. The others in this check-in read it once the team report is shared. Nobody else reads your words. Admins of the organisation that runs this check-in can read its board and reports. '
+        + 'Your questions to Ask Baridi stay private. '
         + 'What you say is used to build the shared picture for this check-in, and it does not train a model. '
         + 'Your answers are stored on our servers and read by Google\'s models to build the record.',
       );
@@ -759,8 +800,8 @@ describe('a guest asks about their own work in their own check-in (week 24)', ()
 
     it('does not turn "does the organisation read it" into a refusal, and still refuses "who are the other people here"', async () => {
       const f = fixture();
-      expect(await kofiAsks(f, 'Does the organisation see what I say?')).toContain('Nobody else reads your conversation');
-      expect(await kofiAsks(f, 'Who else can see the other check-ins?')).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant'));
+      expect(await kofiAsks(f, 'Does the organisation see what I say?')).toContain('Nobody else reads your words.');
+      expect(await kofiAsks(f, 'Who else can see the other check-ins?')).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi'));
     });
   });
 
@@ -869,25 +910,53 @@ describe('a guest asks about their own work in their own check-in (week 24)', ()
     });
   });
 
+  /*
+   * D-12-R24-07 (retest 24): Ruth, a guest, wrote "Please call that off, I will not be sending it" about her own promise, and was told a guest
+   * cannot do things. How her own work stands goes through the one correction lane every member's words go through, as her, and she reads what
+   * it wrote. A question about anybody or anything outside never reaches it.
+   */
+  describe('calling off his own promise, through the one correction lane', () => {
+    const CALLED_OFF = 'Your promise "send the Harbor Foods price list" in Sales team, Q3 is now marked called off.';
+    it('reads what the correction lane wrote, checked as him and nobody else', async () => {
+      const f = fixture();
+      const lane = jest.spyOn((f.ask as any).assistant, 'aCorrectionChecked').mockResolvedValue({ verdict: 'backed', written: [{ said: CALLED_OFF }], reply: CALLED_OFF } as any);
+      const message = 'About the Harbor Foods price list I said I would send. Please call that off, I will not be sending it.';
+      expect(await kofiAsks(f, message, 'g-sales')).toBe(CALLED_OFF);
+      expect(lane).toHaveBeenCalledWith(ORG, 'u-kofi', message, 'guest:u-kofi');
+    });
+    it('where the lane writes nothing, a request is still refused in the same plain words', async () => {
+      const f = fixture();
+      jest.spyOn((f.ask as any).assistant, 'aCorrectionChecked').mockResolvedValue({ verdict: 'unclear', written: [], reply: 'Which line do you mean?' } as any);
+      expect(await kofiAsks(f, 'Add a to-do for my next check-in', 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('Ask Baridi'));
+      expect(A_GUEST_CANNOT_ASK_FOR_THINGS('Ask Baridi')).toContain('You can also tell it when one of them is called off.');
+    });
+    it('a question about anybody or anything outside his check-in never reaches it', async () => {
+      const f = fixture();
+      const lane = jest.spyOn((f.ask as any).assistant, 'aCorrectionChecked');
+      expect(await kofiAsks(f, 'Who works here?')).toBe(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi'));
+      expect(lane).not.toHaveBeenCalled();
+    });
+  });
+
   describe('whatever a guest does, it stays inside their own check-in and their own key', () => {
     it('refuses, with one plain sentence that says what he can ask about, everything outside', async () => {
       const f = fixture();
       for (const q of ['Who works here?', 'What are the other check-ins about?', 'Show me the list of people', 'What is the company working on?', 'What did Miriam say?', 'What does the organisation remember about Westgate?']) {
         const said = await kofiAsks(f, q);
-        expect(said === A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant') || said === whatAGuestCanAsk('Sales team, Q3')).toBe(true);
+        expect(said === A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi') || said === whatAGuestCanAsk('Sales team, Q3')).toBe(true);
         expect(said).not.toMatch(LEAKS);
       }
-      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant')).toContain('what you said');
-      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant')).toContain('who reads what you say');
-      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('your assistant').split(/(?<=[.!?])\s/)).toHaveLength(1);
+      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi')).toContain('what you said');
+      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi')).toContain('who reads what you say');
+      expect(A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN('Ask Baridi').split(/(?<=[.!?])\s/)).toHaveLength(1);
     });
 
     it('refuses to add things or change targets, and says what he can do instead', async () => {
       const f = fixture();
       for (const q of ['Add a to-do for my next check-in', 'Create an objective for Q4', 'Change the target to 30']) {
-        expect(await kofiAsks(f, q, 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('your assistant'));
+        expect(await kofiAsks(f, q, 'g-sales')).toBe(A_GUEST_CANNOT_ASK_FOR_THINGS('Ask Baridi'));
       }
-      expect(A_GUEST_CANNOT_ASK_FOR_THINGS('your assistant')).toContain('mark one of your own commitments as done or move its day');
+      expect(A_GUEST_CANNOT_ASK_FOR_THINGS('Ask Baridi')).toContain('mark one of your own commitments as done or move its day');
       expect(f.db.todo).toEqual([]);
       expect(f.db.assistantProposal).toEqual([]);
     });
@@ -1045,7 +1114,7 @@ describe('Ask is named for the organisation, and tells a person what it can do t
     expect(kofi.askName).toBe('Kofi\u2019s assistant');
     expect(kofi.caption).toBe('Helps you navigate your Baridi Desk.');
     const said: any = await controller.question(asUser(readers.kofi), { message: 'Who works here?' });
-    expect(JSON.stringify(said)).toContain('your assistant can only answer questions about your own check-in');
+    expect(JSON.stringify(said)).toContain('Ask Baridi can only answer questions about your own check-in');
     expect(JSON.stringify(said)).not.toContain('Ask Groundwork');
   });
 
@@ -1055,6 +1124,6 @@ describe('Ask is named for the organisation, and tells a person what it can do t
     const tom: any = await controller.mine(asUser(readers.tom));
     expect(tom.askName).toBe('Tom\u2019s assistant');
     expect(tom.caption).toBe('Helps you navigate your Desk.');
-    expect(tom.welcome).toBe(BARIDI_WELCOME.replace('your assistant at Baridi', 'your assistant'));
+    expect(tom.welcome).toBe(BARIDI_WELCOME.replace('Ask Baridi', 'your assistant'));
   });
 });

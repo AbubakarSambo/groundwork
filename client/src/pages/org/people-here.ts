@@ -1,5 +1,5 @@
 import { apiClient } from '@/api/client'
-import { roleWord as theRoleWord } from '@/components/gw/your-organisations'
+import { roleWord as theRoleWord, theCheckInsTheyOnlyRun, whatYouAreHere } from '@/components/gw/your-organisations'
 import { whatTellsItApart, type HasLabelAndStart } from '@/lib/tell-apart-the-same-name'
 
 /**
@@ -36,13 +36,14 @@ export interface OrgMember {
   isEmailVerified: boolean
   createdAt: string
   phoneNumber?: string | null
-  state?: 'invited' | 'signed in' | 'checked in'
+  /** Where they got to, worked out on the server from their rows in this organisation's check-ins (users.service.ts, whereTheyGotTo). */
+  state?: 'invited' | 'not invited' | 'signed in' | 'checked in'
   checkInsOn?: number
   checkInsAnswered?: number
   /** Check-ins they were added to and have not opened the invitation for yet. */
   checkInsNotOpened?: number
   arrivedThroughACheckIn?: boolean
-  awaitingOrgApproval?: boolean
+  waitingToBeLetIn?: boolean
   /** This organisation's own admin said no to their latest request to join it. */
   notLetIn?: boolean
   /** Who decided that, when known. */
@@ -53,6 +54,10 @@ export interface OrgMember {
   heldForASeat?: boolean
   /** Held for a seat, and nothing has been written for them yet: there is no account to open. */
   noAccountYet?: boolean
+  /** On the organisation's roster and never signs in: reached by email or WhatsApp. Listed, with a number that can be changed (D-009). */
+  onTheRosterOnly?: boolean
+  /** Reached by email and WhatsApp and never signs in: anybody on the roster only, and a senior person an admin added that way (D-025). */
+  doesNotSignIn?: boolean
   /** Where they sit here. Describes the organisation; grants nothing. */
   level?: string | null
   team?: string | null
@@ -155,24 +160,33 @@ export function roleWord(m: Pick<OrgMember, 'id' | 'role'>, ownerId: string | nu
  * none is a seat she is still expected to answer from, the status says what is actually true.
  */
 export function statusWord(m: OrgMember): string {
+  /* On the roster, never asked to sign in (D-009): nothing is waiting on them, so this is not a problem to chase. */
+  if (m.doesNotSignIn) return 'Does not sign in'
   if (m.notLetIn) return 'Not let in'
-  if (m.awaitingOrgApproval) return 'Waiting to be let in'
+  if (m.waitingToBeLetIn) return 'Waiting to be let in'
   if (m.heldForASeat) return 'No seat on your plan'
   if (m.state === 'invited') return 'Invited, not opened'
+  /* Their invitation is held and has not been sent: the check-in's own words for them (WhosInItRoster), the 21 December demo run, F1.6. */
+  if (m.state === 'not invited') return 'Not invited yet'
   if ((m.checkInsOn ?? 0) === 0) return 'Signed in, not on a check-in'
-  const onlyRuns = (m.checkIns ?? []).length > 0 && (m.checkIns ?? []).every((c) => c.runsIt)
-  if (onlyRuns && (m.checkInsAnswered ?? 0) === 0) {
-    const n = m.checkIns!.length
-    return `Runs ${n} check-in${n === 1 ? '' : 's'}`
-  }
-  /* Added to a check-in, and has not opened the invitation yet (U.4 review). */
-  if ((m.checkInsAnswered ?? 0) === 0 && (m.checkInsNotOpened ?? 0) >= (m.checkInsOn ?? 0)) return 'Invited, not opened'
+  const onlyRuns = theCheckInsTheyOnlyRun(m.checkIns)
+  if (onlyRuns && (m.checkInsAnswered ?? 0) === 0) return onlyRuns
   if ((m.checkInsAnswered ?? 0) === 0) return 'Not answered yet'
   return 'Checking in'
 }
 
+/**
+ * WHAT THEY ARE HERE, SAID ONCE (recording 16, F1). Hajiya Fatima's row read "Takes part" right above her "Runs 2 check-ins" tag, and
+ * "Takes part in check-ins" inside it, though she takes part in none. Her row says what she is here from the one owner (whatYouAreHere,
+ * which the line under the organisation's name reads too), and says nothing more where her status tag already says it.
+ */
+export function theRoleLine(m: OrgMember, ownerId: string | null): string | null {
+  const youAre = ownerId && m.id === ownerId ? 'Owner' : whatYouAreHere(m.role, m.checkIns)
+  return youAre === statusWord(m) ? null : youAre
+}
+
 export function needsSomething(m: OrgMember): boolean {
-  return ['Waiting to be let in', 'Not let in', 'No seat on your plan', 'Invited, not opened', 'Not answered yet'].includes(statusWord(m))
+  return ['Waiting to be let in', 'Not let in', 'No seat on your plan', 'Invited, not opened', 'Not invited yet', 'Not answered yet'].includes(statusWord(m))
 }
 
 /** "Sales rep, reports to Wairimu Kamau", or either half on its own, or nothing. */

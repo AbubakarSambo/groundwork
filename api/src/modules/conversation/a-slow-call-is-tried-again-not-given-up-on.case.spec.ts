@@ -87,13 +87,17 @@ describe('a call cut off at its deadline is stopped', () => {
     expect(stop.signal.aborted).toBe(false);
   });
 
-  /* Msingi round 9 (R9-12): this used to expect a second try after the hang. A call that ran out of its time is stopped and not asked again. */
-  it('a real call that hung is stopped at its deadline and not asked again', async () => {
+  /*
+   * Msingi round 9 (R9-12) said a call that ran out of its time is not asked again. A check-in turn is read while a person waits, so since
+   * fix round 5 (F1, D-03-R4-03) it is asked once more, as Ask's answer always was; each try is stopped at its own deadline.
+   */
+  it('a check-in turn that hung is stopped at its deadline and asked once more, never a third time', async () => {
     const { AnthropicService } = require('./anthropic.service');
     const s: any = Object.create(AnthropicService.prototype);
     const signals: AbortSignal[] = [];
     s.standIn = false;
-    s.logger = { warn: () => {}, error: () => {} };
+    /* log too since 13 December 2026: every model call now writes one line with how long it took (R12-21). */
+    s.logger = { log: () => {}, warn: () => {}, error: () => {} };
     s.noteSuccess = () => {}; s.noteFailure = () => {};
     s.conversationModel = 'gemini-4-neon';
     s.talking = { ...THE_MODEL_PROFILES['gemini-4-neon'], waits: { ...THE_MODEL_PROFILES['gemini-4-neon'].waits, aTurn: 20 } };
@@ -103,8 +107,48 @@ describe('a call cut off at its deadline is stopped', () => {
       return new Promise(() => {});
     } } };
     await expect(s.respond('system', [{ role: 'user', content: 'Week 2 total is KES 300,600.' }])).rejects.toThrow();
-    expect(signals).toHaveLength(1);
-    expect(signals[0].aborted).toBe(true);
+    expect(signals).toHaveLength(2);
+    expect(signals.every((x) => x.aborted)).toBe(true);
+  });
+
+  it('a check-in turn that hung once is answered by the second try', async () => {
+    const { AnthropicService } = require('./anthropic.service');
+    const s: any = Object.create(AnthropicService.prototype);
+    s.standIn = false;
+    s.logger = { log: () => {}, warn: () => {}, error: () => {} };
+    s.noteSuccess = () => {}; s.noteFailure = () => {};
+    s.conversationModel = 'gemini-4-neon';
+    s.talking = { ...THE_MODEL_PROFILES['gemini-4-neon'], waits: { ...THE_MODEL_PROFILES['gemini-4-neon'].waits, aTurn: 20 } };
+    s.fixedInstructions = { for: () => null };
+    let tries = 0;
+    s.client = { models: { generateContent: () => {
+      tries += 1;
+      return tries === 1 ? new Promise(() => {}) : Promise.resolve({ candidates: [{ content: { parts: [{ text: 'Thank you. When does the technician come?' }] } }] });
+    } } };
+    expect(await s.respond('system', [{ role: 'user', content: 'The fridge reads 9 degrees.' }])).toBe('Thank you. When does the technician come?');
+    expect(tries).toBe(2);
+  });
+
+  it('a fast read of a reply (a yes to an approval) that hung once is answered by the second try', async () => {
+    const { AnthropicService } = require('./anthropic.service');
+    const s: any = Object.create(AnthropicService.prototype);
+    s.standIn = false;
+    s.logger = { log: () => {}, warn: () => {}, error: () => {} };
+    s.noteSuccess = () => {}; s.noteFailure = () => {};
+    s.conversationModel = 'gemini-4-neon';
+    s.model = 'gemini-4-neon';
+    const p = THE_MODEL_PROFILES['gemini-4-neon'];
+    s.talking = { ...p, waits: { ...p.waits, aReading: 20 } };
+    s.reports = s.talking;
+    s.convertTool = (t: any) => t;
+    let tries = 0;
+    s.client = { models: { generateContent: () => {
+      tries += 1;
+      return tries === 1 ? new Promise(() => {}) : Promise.resolve({ candidates: [{ content: { parts: [{ functionCall: { name: 'her_answer', args: { answer: 'yes' } } }] } }] });
+    } } };
+    const got = await s.extract('system', [{ role: 'user', content: 'Yes that one' }], { name: 'her_answer', description: '', input_schema: { type: 'object', properties: { answer: { type: 'string' } } } }, { fast: true });
+    expect(got).toEqual({ answer: 'yes' });
+    expect(tries).toBe(2);
   });
 });
 
@@ -118,7 +162,8 @@ describe('a second try of a read is the same request as the first, with the same
     const s: any = Object.create(AnthropicService.prototype);
     const asked: any[] = [];
     s.standIn = false;
-    s.logger = { warn: () => {}, error: () => {} };
+    /* log too since 13 December 2026: every model call now writes one line with how long it took (R12-21). */
+    s.logger = { log: () => {}, warn: () => {}, error: () => {} };
     s.noteSuccess = () => {}; s.noteFailure = () => {};
     s.model = 'gemini-4-neon';
     s.conversationModel = 'gemini-2.5-flash';

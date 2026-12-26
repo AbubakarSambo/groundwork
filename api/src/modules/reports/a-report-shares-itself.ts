@@ -16,6 +16,8 @@
  * when the share happens.
  */
 
+import { aDayInItsZone } from '../board/a-day-said-in-full';
+
 export const THE_DEFAULT_SHARE_TIME = '18:30';
 
 export type ASharingCheckIn = { cadence?: string | null; reportSharesAt?: string | null };
@@ -122,16 +124,40 @@ export type HowItIsShared = {
   at: string | null;
   /** The lead's sentence, or the team member's. */
   says: string;
+  /** False while no team report is written, so nothing offers to share it. */
+  ready?: boolean;
 };
 
-export function whatTheLeadIsToldAboutSharing(sessionNumber: number, shared: boolean, held: boolean, hhmm: string | null): HowItIsShared {
+/** Before any team report is written, to everybody who may read this: nothing to share yet (D-17-05). */
+export function whatIsSaidBeforeTheReportIsWritten(sessionNumber: number): HowItIsShared {
+  return { sessionNumber, shared: false, held: false, at: null, says: 'Today’s report is not written yet. It is written once people have checked in, and you can read it then.', ready: false };
+}
+
+/**
+ * WHEN THIS SESSION'S REPORT SHARES ITSELF, BY ITS OWN DAY (retest 20, D-03-R20-03). On Monday 18 January, late, R9-03's lead read "Today’s
+ * report shares itself at 6:30pm." about the report of Saturday 16 January. The report is named by its own day unless that day is today,
+ * the share time is said with its day unless that is today, and a share time already past says the report is not shared yet.
+ * `sharesAt` is the scheduler's own moment (whenItSharesItself), `reportOn` the day the session opened (the board's line for it).
+ */
+export type ItsOwnDay = { reportOn: Date; sharesAt: Date; zone: string; now: Date };
+
+function itSharesItself(at: string, day: ItsOwnDay | null): string {
+  if (!day) return `Today’s report shares itself at ${at}.`;
+  const inWords = (d: Date) => aDayInItsZone(d, day.zone, true, day.now);
+  const today = inWords(day.now);
+  const report = inWords(day.reportOn) === today ? 'Today’s report' : `The report of ${inWords(day.reportOn)}`;
+  if (day.sharesAt.getTime() <= day.now.getTime()) return `${report} is not shared yet.`;
+  return `${report} shares itself at ${at}${inWords(day.sharesAt) === today ? '' : ` on ${inWords(day.sharesAt)}`}.`;
+}
+
+export function whatTheLeadIsToldAboutSharing(sessionNumber: number, shared: boolean, held: boolean, hhmm: string | null, day: ItsOwnDay | null = null): HowItIsShared {
   const at = hhmm ? asTheClockSaysIt(hhmm) : null;
   const says = shared
     ? 'Today’s report is shared with the team.'
     : held
       ? 'You are holding today’s report. Nobody in the team sees it until you share it.'
       : at
-        ? `Today’s report shares itself at ${at}.`
+        ? itSharesItself(at, day)
         : 'Today’s report is shared with the team once everyone has checked in.';
   return { sessionNumber, shared, held, at, says };
 }

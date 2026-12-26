@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { EveryTicketAndWhatShowsIt, EachAreaOfTheWork, shareOf } from './TheTicketsBoard'
 import { WomenAndDropOff } from './TheProgrammeBoard'
+import { TheBoardFrame } from '../TheBoardFrame'
 
 /**
  * THE TRADER TRAINING PROGRAMME'S FIGURES (programme.jpg), as the lead reads them. A row for every group with its size, county and what
- * the officer said about women and who came, each as said and ringed, never filled unless a document backs the line; "Not said yet"
+ * the officer said about women and who came, each as said, and called proven only where a document backs it; "Still to find out"
  * where nobody has said it; women's share by county as bars of the groups' own figures; and by-county cards with only the figures said.
  */
 const rows = [
@@ -42,26 +43,32 @@ describe('reading a figure the way it was said', () => {
 })
 
 describe('every group, and what shows it', () => {
-  it('has a row for each group with its size beside its name, its county under the officer, and women and who came as said', () => {
-    wrap(<EveryTicketAndWhatShowsIt section={section} kindOfWork="trader training programme" groundId="g-1" me={null} />)
-    expect(screen.getByRole('heading', { name: 'Every trader, and what shows it' })).toBeTruthy()
-    const table = screen.getByRole('table')
-    expect(within(table).getAllByRole('row')).toHaveLength(4)
-    const first = within(table).getAllByRole('row')[1].textContent ?? ''
-    for (const t of ['Kondele women traders (42)', 'Achieng', 'Kisumu', 'Check-in 2', '26 of 42 (62%)', '38 of 42 at check-in 2', 'market day moved', 'Hold check-in 3 off market day', 'A document backs it']) expect(first).toContain(t)
+  const draw = () => wrap(<TheBoardFrame title="The board" tabs={[{ key: 'board', label: 'Board' }]}><EveryTicketAndWhatShowsIt section={section} kindOfWork="trader training programme" groundId="g-1" me={null} /></TheBoardFrame>)
+  const groups = () => within(screen.getByRole('list', { name: 'Groups' })).getAllByRole('listitem')
+  const group = (name: string) => groups().find((x) => x.textContent?.includes(name)) as HTMLElement
+  const opened = (name: string) => { fireEvent.click(within(group(name)).getByRole('button')); return screen.getByLabelText(name).textContent ?? '' }
+  it('has a row for each group with its officer, and its size, its county, women and who came as said once it is open', () => {
+    draw()
+    expect(screen.getByRole('heading', { name: 'Traders' })).toBeTruthy()
+    expect(groups()).toHaveLength(3)
+    for (const t of ['Kondele women traders', 'Achieng', 'Check-in 2', 'Hold check-in 3 off market day']) expect(group('Kondele women traders').textContent).toContain(t)
+    const open = opened('Kondele women traders')
+    for (const t of ['CountyKisumu', 'Group size42', 'Women26 of 42 (62%)', 'Attended38 of 42 at check-in 2', 'Why missedMarket day moved', 'A document backs it']) expect(open).toContain(t)
   })
-  it('says "Not said yet" for a figure nobody said, and draws no bar for it', () => {
-    wrap(<EveryTicketAndWhatShowsIt section={section} kindOfWork="trader training programme" groundId="g-1" me={null} />)
-    const gikomba = within(screen.getByRole('table')).getAllByRole('row')[2]
-    expect(gikomba.textContent).toContain('Gikomba traders (80)')
-    expect(gikomba.textContent).toContain('Not said yet')
-    expect(within(gikomba).queryByRole('img', { name: /Women/ })).toBeNull()
+  it('says which figures nobody has said, and puts no number on them', () => {
+    draw()
+    const gikomba = opened('Gikomba traders')
+    expect(gikomba).toContain('Group size80')
+    expect(gikomba).toContain('Still to find outWomen, Attended, Why missed')
+    expect(screen.queryByRole('img', { name: /Women/ })).toBeNull()
   })
-  it('draws women as a ringed bar of the group, never filled by a word', () => {
-    wrap(<EveryTicketAndWhatShowsIt section={section} kindOfWork="trader training programme" groundId="g-1" me={null} />)
-    const bar = screen.getByRole('img', { name: 'Women, 26 of 42, said and not shown by a document' })
-    expect(bar.querySelector('.pb-in')).toBeNull()
-    expect((bar.querySelector('.pb-out') as HTMLElement).style.width).toMatch(/^61\.9/)
+  /* The bar for women's share is under "Women’s share by county", ringed or filled, below; the open group says it in words. */
+  it('says a figure somebody said is their word, and one a document backs is proven', () => {
+    draw()
+    const kibera = opened('Kibera youth vendors')
+    expect(kibera).toContain('Women49%')
+    expect(kibera).toContain('None yet. It’s Kevin’s word.')
+    expect(kibera).not.toContain('A document backs it')
   })
 })
 
@@ -88,15 +95,15 @@ describe('women’s share by county, and drop-off by session', () => {
 })
 
 describe('by county', () => {
-  it('has a card for each county with its groups counted and only the figures said, each as said', () => {
+  it('has a row for each county with its groups counted and only the figures said, each as said', () => {
     wrap(<EachAreaOfTheWork b={board} />)
     expect(screen.getByRole('heading', { name: 'By county' })).toBeTruthy()
-    const kisumu = screen.getByText('Kisumu').closest('.pb-card') as HTMLElement
-    expect(kisumu.textContent).toContain('1group')
-    expect(kisumu.textContent).toContain('26 of 42 (62%)')
-    expect(kisumu.textContent).toContain('Not said yet')
-    const nairobi = screen.getByText('Nairobi').closest('.pb-card') as HTMLElement
-    expect(nairobi.textContent).toContain('2groups')
-    expect(nairobi.textContent).toContain('49%')
+    const [kisumu, nairobi] = within(screen.getByRole('list', { name: 'By county' })).getAllByRole('listitem').map((x) => x.textContent ?? '')
+    expect(kisumu).toMatch(/1 group$/)
+    expect(kisumu).toContain('Women 26 of 42 (62%)')
+    /* A figure nobody has said is left out, never drawn as a nought. */
+    expect(kisumu).not.toContain('Budget spent')
+    expect(nairobi).toMatch(/2 groups$/)
+    expect(nairobi).toContain('Women 49%')
   })
 })

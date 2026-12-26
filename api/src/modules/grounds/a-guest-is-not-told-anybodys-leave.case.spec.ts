@@ -55,7 +55,10 @@ describe('the check-in page, as each person reads who is away', () => {
     const r = await read('uPeter');
     expect(r.whoIsAway).toEqual([]);
     expect(r.sessionProgress.awayUntil).toEqual({});
-    expect(r.sessionProgress.total).toBe(3);
+    /* CHANGED 20 DECEMBER 2026 (D-02-R12-03): the round's count is the page's own one count (this-sessions-count.ts), which reads "Chidi and
+       you haven't started yet": Wairimu, who runs it and checks in when she chooses, is not waited on. It counted her as a third before. */
+    expect(r.sessionProgress.total).toBe(2);
+    expect(r.theCount.said.whoSays).toBe('Chidi and you haven’t started yet.');
     expect(r.sessionProgress.missingParticipantIds).not.toContain('pA');
     expect(JSON.stringify(r)).not.toMatch(/2026-10-02|on leave|is away|2 October/i);
   });

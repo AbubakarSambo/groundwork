@@ -62,10 +62,15 @@ describe('the read-back is the assessment, said once', () => {
     expect(theReadBackFrom({ ...ritas, promises: [], dates: [] })).toBeNull();
     expect(theReadBackFrom(null)).toBeNull();
   });
-  it('the read-back is the whole message, with no question of the model\'s beside it, and is never read back again', () => {
+  /* CHANGED (channels month, run 11, R11-24): the last message before the close is the model's own, written from the lines; the fixed
+     read-back is said only when the model wrote nothing. It is still the whole message, and is never read back again. */
+  it('the last message before the close is the whole message, written by the model from the lines, and is never read back again', () => {
     const src = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(src).toContain('const readBack = theReadBackFrom(assessed);');
-    expect(src).toContain('data: { content: readBack.text }');
+    expect(src).toContain('const written = await askOnceMore(theLastMessageToWrite(readBack.lines))');
+    expect(src).toContain('const said = written?.text?.trim() ? written.text : readBack.text;');
+    /* CHANGED (D-255A): the turn is saved once, when final, so the read-back is put on the draft, not written over a saved goodbye. */
+    expect(src).toContain('aiTurn = changed({ content: said });');
     expect(src).not.toMatch(/theReadBack\(notes\)/);
     expect(THE_READ_BACK_WAS_GIVEN).toMatch(/Never read the list back again\./);
   });
@@ -75,12 +80,15 @@ describe('"That\'s not right, it\'s two days" is answered on the line it names',
   const back = theReadBackFrom(ritas)!;
   /* What the probe returns, made safe: only an id it was handed. */
   const checked = theVerdictMadeSafe(
-    { verdict: 'backed', reply: 'You are right. I have changed it to Monday 16 and Tuesday 17.', lines: [{ id: 'c-rita#r1.dates.0', nowSays: 'off on Monday 16 and Tuesday 17' }] },
+    { verdict: 'backed', found: 'You are right. I have changed it to Monday 16 and Tuesday 17.', lines: [{ id: 'c-rita#r1.dates.0', nowSays: 'off on Monday 16 and Tuesday 17' }] },
     { promises: [], lines: [], numbers: [], documents: [], firstName: 'Rita', facts: back.lines.map((l) => ({ id: l.id, says: l.says, who: 'You', on: 'this check-in' })) },
   )!;
   it('the probe ties it to the leave line, and says what it changed', () => {
-    expect(checked.lines).toEqual([{ id: 'c-rita#r1.dates.0', nowSays: 'off on Monday 16 and Tuesday 17' }]);
-    expect(checked.reply).toBe('You are right. I have changed it to Monday 16 and Tuesday 17.');
+    /* Changed 23 December 2026 (CC1, 6316ff563, D-03-R23-02): each line the check names carries the kind its new words are; one the model gives
+       no kind is read as what happened. */
+    expect(checked.lines).toEqual([{ id: 'c-rita#r1.dates.0', nowSays: 'off on Monday 16 and Tuesday 17', kind: 'PROGRESS' }]);
+    /* Changed 23 December 2026 (BB4, e7aec11cc): the check says what it found; the reply is written after the writes, by its own step. */
+    expect(checked.found).toBe('You are right. I have changed it to Monday 16 and Tuesday 17.');
   });
   it('kept on the item, every page reads both days, and the reply is part of the assessment so the close keeps it', async () => {
     let column: any = theReadBackKeptOn(ritas, back.lines);
@@ -178,5 +186,27 @@ describe('where the assessment wrote sentences, a bare fragment is not read back
     const text = theReadBackFrom(a3)!.text;
     expect(text).toContain('You sent the margin sheet to Fatuma on Wednesday, and you are waiting on her pricing approval for Naivas.');
     expect(text).not.toMatch(/You said “/);
+  });
+});
+
+/*
+ * A VAGUE CHECK-IN IS NOT READ BACK IN FIXED WORDS (channels month, run 11, R11-24). Joseph said "All good. Progress is fine", then "Like I said
+ * all is fine. I will give more next week.", and read "Here’s what I recorded." with his own vagueness and "Is anything wrong? Tell me and I
+ * will put it right." The model now writes the last message from the lines: said back when they are specific, and otherwise one easy
+ * question from the record, or a plain close.
+ */
+describe('the last message before the close is written by the model, from what the record holds', () => {
+  const { theLastMessageToWrite } = require('./the-read-back');
+  const josephs = [{ id: 'c-j#a', says: 'You said that everything is good on your side and progress is fine.' }, { id: 'c-j#b', says: 'You said you will give a fuller update next week.' }];
+  const told: string = theLastMessageToWrite(josephs);
+  it('hands the model his lines, and asks it to write the message itself', () => {
+    expect(told).toContain('- You said that everything is good on your side and progress is fine.');
+    expect(told).toContain('- You said you will give a fuller update next week.');
+    expect(told).toContain('Write your last message before the close, in your own words');
+  });
+  it('a vague check-in gets an easy question from the record or a plain close, never the fixed question', () => {
+    expect(told).toContain('If nothing specific came in');
+    expect(told).toContain('ask one specific question that is easy to answer, drawn from what the record holds about their work, or end the session plainly');
+    expect(told).not.toContain('Is anything wrong? Tell me and I will put it right.');
   });
 });

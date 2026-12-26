@@ -181,7 +181,7 @@ describe('a standing instruction is understood in any words, and is read before 
   it.each(YES)('her yes in the words %s sets it going, and only her yes does', async (yes) => {
     const x = await aWorld();
     await x.hear("Get everyone's updates and email me Friday.");
-    expect(await x.hear(yes)).toBe('Done. I will do it as I said, and I will tell you if anything stops me.');
+    expect(await x.hear(yes)).toBe('All right. Nobody has been asked yet. I will ask them on the day I said, and I will tell you if anything stops me.');
     expect(x.t.persistentJob.rows.find((j: any) => j.kind.startsWith('standing:')).state).toBe('active');
   });
 

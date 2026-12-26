@@ -1,4 +1,4 @@
-import { SESSION_CLOSE_MARKER } from './prompt-library';
+import { SESSION_CLOSE_MARKER } from './the-close-marker';
 
 /**
  * A TYPED "THAT'S RIGHT, FINISH" IS A FINISH (end-to-end check of 16 November, M-5; fix plan 17 November, group E).

@@ -1,4 +1,5 @@
 import { howManyHaveAnswered } from './how-many-have-answered';
+import { theCheckInAsTheRoundReadsIt } from './__fixtures__/the-check-in-as-the-round-reads-it';
 import { recordRoundCompletion } from '../grounds/round-completion';
 import { ReportsService } from './reports.service';
 import { theCountSaidRight, howManyAnsweredInWords } from './the-picture-in-plain-sentences';
@@ -17,9 +18,9 @@ const said = { status: 'COMPLETED', closedReason: null, turns: [{ id: 't1' }] };
 const closedAfterTalking = { status: 'COMPLETED', closedReason: 'auto_closed', turns: [{ id: 't1' }] };
 
 describe('the count of who has answered', () => {
+  /* The check-in with its people and their rows, as the database gives them to the one count (theRoundOn). */
   const prismaWith = (rows: any[]) => ({
-    ground: { findUnique: jest.fn(async () => ({ scenario: 'GOAL_ALIGNMENT' })) },
-    groundParticipant: { findMany: jest.fn(async () => rows) },
+    ground: { findUnique: jest.fn(async () => theCheckInAsTheRoundReadsIt({ scenario: 'GOAL_ALIGNMENT', organizationId: 'o' }, rows, 1)) },
   }) as any;
 
   it('reads two of three, not all three, and does not wait on the one the clock closed', async () => {

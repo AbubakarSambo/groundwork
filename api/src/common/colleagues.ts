@@ -1,3 +1,4 @@
+import { theRoleTheyHoldHere } from '../modules/participants/held-for-a-seat';
 /**
  * WHO SOMEBODY MAY SEE AS A COLLEAGUE, AND WHAT THEY SEE OF THEM (U.4).
  *
@@ -35,9 +36,9 @@ type Db = {
   groundParticipant: { findMany: (a: any) => Promise<any[]> };
 };
 
-/** An outsider here: a guest from another organisation, or somebody not yet let in, or not a member at all. */
-export function isAnOutsiderHere(membershipRole: string | null | undefined, awaitingOrgApproval: boolean): boolean {
-  return !membershipRole || membershipRole === 'GUEST' || awaitingOrgApproval;
+/** An outsider here: a guest from another organisation, or somebody not yet let in (no role held here), or not a member at all. */
+export function isAnOutsiderHere(roleHeldHere: string | null | undefined): boolean {
+  return !roleHeldHere || roleHeldHere === 'GUEST';
 }
 
 /** The only fields that ever leave. Anything else on the row is dropped here, whatever the query selected. */
@@ -51,22 +52,21 @@ export function onlyNameRoleAndTeam(row: { userId: string; role: string; team: s
 }
 
 export async function colleaguesOf(db: Db, organizationId: string, callerId: string): Promise<AColleague[]> {
-  const [mine, me] = await Promise.all([
-    db.organizationMembership.findUnique({
-      where: { userId_organizationId: { userId: callerId, organizationId } },
-      select: { role: true },
-    }),
-    db.user.findUnique({ where: { id: callerId }, select: { awaitingOrgApproval: true, email: true } }),
+  const [roleHere, me] = await Promise.all([
+    theRoleTheyHoldHere(db, organizationId, callerId),
+    db.user.findUnique({ where: { id: callerId }, select: { email: true } }),
   ]);
-  const outsider = isAnOutsiderHere(mine?.role, !!me?.awaitingOrgApproval);
+  const outsider = isAnOutsiderHere(roleHere);
 
   let onlyThese: string[] | null = null;
   if (outsider) {
     /* Their own check-ins here, including one they were added to and have not opened yet, found by
        the address the invitation went to (U.4 review): a guest is a guest from the moment they are added. */
     const myRows = await db.groundParticipant.findMany({
+      /* Only the check-ins they are still in (leftAt), the rule every check-in reads (the 21 December demo run, F1.6). */
       where: {
         ground: { organizationId },
+        leftAt: null,
         OR: [{ userId: callerId }, ...(me?.email ? [{ userId: null, email: String(me.email).toLowerCase() }] : [])],
       },
       select: { groundId: true },
@@ -74,7 +74,7 @@ export async function colleaguesOf(db: Db, organizationId: string, callerId: str
     const groundIds = [...new Set(myRows.map((r: any) => r.groundId as string))];
     if (!groundIds.length) return [];
     const theirs = await db.groundParticipant.findMany({
-      where: { groundId: { in: groundIds }, userId: { not: null } },
+      where: { groundId: { in: groundIds }, userId: { not: null }, leftAt: null },
       select: { userId: true },
     });
     onlyThese = [...new Set(theirs.map((r: any) => r.userId as string))].filter((id) => id !== callerId);
@@ -84,7 +84,9 @@ export async function colleaguesOf(db: Db, organizationId: string, callerId: str
   const where: Prisma.OrganizationMembershipWhereInput = {
     organizationId,
     userId: onlyThese ? { in: onlyThese, not: callerId } : { not: callerId },
-    user: { deletedAt: null, isActive: true, isEmailVerified: true, awaitingOrgApproval: false },
+    /* Nobody whose place here is still held: waiting for an admin's yes, or for a seat. */
+    heldForASeat: false,
+    user: { deletedAt: null, isActive: true, isEmailVerified: true },
     /* A member does not see the organisation's guests; a guest sees whoever is on their check-ins. */
     ...(outsider ? {} : { role: { not: 'GUEST' as any } }),
   };

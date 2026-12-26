@@ -18,7 +18,7 @@ function aService(members: any[], held: any[] = []) {
 }
 const member = (id: string, firstName: string, lastName: string) => ({
   role: 'MEMBER', heldForASeat: false,
-  user: { id, email: `${id}@riverbank.test`, firstName, lastName, isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-01'), phoneNumber: null, awaitingOrgApproval: false },
+  user: { id, email: `${id}@riverbank.test`, firstName, lastName, isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-01'), phoneNumber: null },
 });
 
 describe('the name to show for each person in the people list', () => {

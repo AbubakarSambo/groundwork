@@ -19,6 +19,7 @@ import { loadEntryHandover, clearEntryHandover } from "./entry-handover"
 import { copy } from '@/components/gw/copying-can-fail'
 import { toast } from 'sonner'
 import { REFERENCES_AND_RESOURCES } from '@/lib/the-references-tab'
+import { THEIR_INVITATION_WAITS_FOR_AN_ADMIN } from '@/lib/a-check-in-waits-for-an-admin'
 const FRONTEND_URL = window.location.origin
 
 // Verifying the token flips the auth state, which swaps the route into the
@@ -207,7 +208,10 @@ export function MagicVerifyPage() {
           ? (c.saying ?? 'Their invitation waits until there is a seat for them.')
           : c.waitingBecause === 'mail_failed'
             ? 'The invitation did not send. You can send it again from your check-in page.'
-            : 'Their invitation goes out on the morning the check-in starts.',
+            /* Held for an admin, said as that (D-022), never as a start date. */
+            : c.waitingBecause === 'waiting_for_approval'
+              ? THEIR_INVITATION_WAITS_FOR_AN_ADMIN
+              : 'Their invitation goes out on the morning the check-in starts.',
       }))
       return {
         kind: 'success',

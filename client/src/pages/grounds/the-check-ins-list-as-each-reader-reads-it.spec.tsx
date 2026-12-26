@@ -19,6 +19,8 @@ import { aServedCount } from '@/lib/a-served-count-for-a-spec'
  */
 vi.mock('@/api/grounds', () => ({ groundsApi: { list: vi.fn(), awaitingApproval: vi.fn(), approve: vi.fn(), declineGround: vi.fn() } }))
 import { groundsApi } from '@/api/grounds'
+vi.mock('@/api/auth', () => ({ authApi: { myWaiting: vi.fn() } }))
+import { authApi } from '@/api/auth'
 
 const NOW = new Date('2026-09-23T09:00:00Z')
 const ago = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString()
@@ -46,6 +48,8 @@ const KWAME = {
   participants: [p('p-h2', 'u-h', 'Hafsah', 'Jumare', 'INITIATOR'), p('p-k', 'u-k', 'Kwame')],
   checkIns: [{ participantId: 'p-k', sessionNumber: 12, status: 'COMPLETED', availableFrom: ago(100) }],
   glance: { progress: { roundsDone: 12, roundsPlanned: 12, answeredThisRound: 1, ofPeople: 1 } },
+  /* Round 4 review (D-066): every row carries the server's count, whose session the row reads. */
+  theCount: aServedCount({ 12: { on: ['p-k'], answered: ['p-k'] } }),
 }
 const LEADERSHIP = {
   id: 'g-lead', label: 'Leadership, Q3', status: 'ACTIVE', initiatorId: 'u-amani', scenario: 'OKR_ALIGNMENT', cadence: 'WEEKLY', cadenceAnchorDay: 3,
@@ -65,6 +69,8 @@ const STRATEGY = {
     { participantId: 'p-h4', sessionNumber: 3, status: 'NOT_STARTED', availableFrom: new Date('2026-10-01T09:00:00Z').toISOString() },
   ],
   glance: { progress: { roundsDone: 2, roundsPlanned: 6, answeredThisRound: 2, ofPeople: 2 } },
+  /* Round 4 review (D-066): the server's clock names session 2, because session 3 opens on 1 October; the row reads that, not the dates. */
+  theCount: aServedCount({ 2: { on: ['p-am2', 'p-h4'], answered: ['p-am2', 'p-h4'] } }),
 }
 const Q2 = {
   id: 'g-q2', label: 'Sales team, Q2', status: 'CLOSED', closedAt: '2026-06-30T12:00:00Z', initiatorId: 'u-h', scenario: 'OKR_ALIGNMENT', hasBoard: true,
@@ -76,7 +82,8 @@ const SOMEONE_ELSES = {
   glance: { progress: { roundsDone: 0, roundsPlanned: 8, answeredThisRound: 0, ofPeople: 0 } },
 }
 
-function open(user: any, list: any[]) {
+function open(user: any, list: any[], waiting: any = { waiting: false }) {
+  ;(authApi.myWaiting as any).mockResolvedValue(waiting)
   ;(groundsApi.list as any).mockResolvedValue(list)
   ;(groundsApi.awaitingApproval as any).mockResolvedValue([])
   useAuthStore.setState({ user, token: 't', isAuthenticated: true } as any)
@@ -84,7 +91,12 @@ function open(user: any, list: any[]) {
   return render(<QueryClientProvider client={qc}><MemoryRouter><GroundsListPage /></MemoryRouter></QueryClientProvider>)
 }
 
-const rowsOf = (table: HTMLElement) => [...table.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent))
+/* Each check-in is a row now: its name, what it needs from the reader (a green dot, read out as "Your turn", or a word), where it stands, and what it is about. */
+const rowsOf = (list: HTMLElement) => within(list).getAllByRole('listitem').map(row => {
+  const [top, stands, about] = [...row.querySelectorAll('.nl-or-main > p')]
+  const name = top.querySelector('a')!.textContent
+  return [name, top.textContent!.slice(name!.length), stands.textContent, about.textContent]
+})
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW) })
 afterEach(() => { vi.useRealTimers() })
@@ -95,7 +107,7 @@ describe('the check-ins list, as Hafsah reads it (she runs two and is in two)', 
     open(HAFSAH, [SALES, KWAME, LEADERSHIP, STRATEGY, Q2])
     expect(screen.getByRole('heading', { level: 1, name: 'Check-ins' })).toBeTruthy()
     expect(screen.queryByText('Every check-in you run or take part in. Each has its own board.')).toBeNull()
-    await screen.findByRole('table', { name: 'You run' })
+    await screen.findByRole('list', { name: 'You run' })
     /* Rebuilt from the shared parts (group 2): each section heading is now the shared `Section`
        component (`sec-h`), in place of the page's own `gw-ci-section-head`. */
     const sections = [...document.querySelectorAll('.sec-h')].map(h => h.textContent)
@@ -104,31 +116,30 @@ describe('the check-ins list, as Hafsah reads it (she runs two and is in two)', 
 
   it('says each check-in she runs from her side, in sentences, with "you" and never her own name', async () => {
     open(HAFSAH, [SALES, KWAME, LEADERSHIP, STRATEGY, Q2])
-    const table = await screen.findByRole('table', { name: 'You run' })
-    expect([...table.querySelectorAll('th')].map(th => th.textContent)).toEqual(['Check-in', 'What it’s for', 'Needs you', 'Where it stands'])
-    expect(rowsOf(table)).toEqual([
+    const list = await screen.findByRole('list', { name: 'You run' })
+    expect(rowsOf(list)).toEqual([
       /* check-ins.jpg: a daily check-in's team report is there to read and share once anybody is in, so it reads "Today’s report ready", not who it waits on. */
-      ['Sales team, Q36 people. Every weekday, Monday to Friday. Check-in 6 of 12.', 'Set goals and keep the team on track', 'Today’s report ready', '4 of 5 have checked in; Omar hasn’t started yet.The sales deck is holding it up.'],
-      ['Kwame, first 90 daysKwame and you. Every Monday. Check-in 12 of 12, finished.', 'Help a new hire get started', '', 'Decide how it ends'],
+      ['Sales team, Q3', 'Today’s report ready', '4 of 5 have checked in; Omar hasn’t started yet. The sales deck is holding it up.', '6 people. Every weekday, Monday to Friday. Check-in 6 of 12. Set goals and keep the team on track'],
+      ['Kwame, first 90 days', '', 'Decide how it ends', 'Kwame and you. Every Monday. Check-in 12 of 12, finished. Help a new hire get started'],
     ])
-    expect(table.textContent).not.toMatch(/Hafsah|·|Led by|Progress|In the way/)
+    expect(list.textContent).not.toMatch(/Hafsah|·|Led by|Progress|In the way/)
   })
 
   it('says who runs the ones she is in, and what they need from her', async () => {
     open(HAFSAH, [SALES, KWAME, LEADERSHIP, STRATEGY, Q2])
-    const table = await screen.findByRole('table', { name: 'You’re in' })
-    expect(rowsOf(table)).toEqual([
-      ['Leadership, Q3Run by Amani Njoroge. Every Wednesday. Check-in 4 of 12.', 'Set goals and keep the team on track', 'Your turn', 'Nobody has checked in yet; you and Amani haven’t started yet.'],
-      ['Company strategy check-inRun by Amani Njoroge. Once a month. Check-in 2 of 6.', 'Connect goals across the team', '', 'Next: 1 October'],
+    const list = await screen.findByRole('list', { name: 'You’re in' })
+    expect(rowsOf(list)).toEqual([
+      ['Leadership, Q3', 'Your turn', 'Nobody has checked in yet; you and Amani haven’t started yet.', 'Run by Amani Njoroge. Every Wednesday. Check-in 4 of 12. Set goals and keep the team on track'],
+      ['Company strategy check-in', '', 'The next one is on 1 October.', 'Run by Amani Njoroge. Once a month. Check-in 2 of 6. Connect goals across the team'],
     ])
-    expect(screen.getByText('You see these boards as a participant: the team’s picture once it’s shared, and your own part in full.')).toBeTruthy()
+    expect(screen.getByText('You see all of your own work here, and the team’s report once it’s shared.')).toBeTruthy()
   })
 
   it('puts finished ones under Finished, with when they ended and the way back to the board', async () => {
     open(HAFSAH, [SALES, KWAME, LEADERSHIP, STRATEGY, Q2])
-    const table = await screen.findByRole('table', { name: 'Finished' })
-    expect(rowsOf(table)).toEqual([['Sales team, Q2Ended 30 June.', 'Set goals and keep the team on track', '', 'Read the board']])
-    expect(within(table).getByRole('link', { name: 'Read the board' })).toHaveAttribute('href', '/grounds/g-q2/board')
+    const list = await screen.findByRole('list', { name: 'Finished' })
+    expect(rowsOf(list)).toEqual([['Sales team, Q2', '', 'Read the board', 'Ended 30 June. Set goals and keep the team on track']])
+    expect(within(list).getByRole('link', { name: 'Read the board' })).toHaveAttribute('href', '/grounds/g-q2/board')
   })
 
   it('never shows a count before the list has arrived, and nothing in capitals', async () => {
@@ -147,16 +158,16 @@ describe('the check-ins list, as Hafsah reads it (she runs two and is in two)', 
 describe('the check-ins list, as an admin reads it', () => {
   it('shows the organisation’s other check-ins under their own heading, with who runs each', async () => {
     open(ADMIN, [SOMEONE_ELSES])
-    const table = await screen.findByRole('table', { name: 'Other check-ins in Coamana' })
-    expect(rowsOf(table)).toEqual([['Warehouse, Q3Run by Peter Otieno. Every week.', 'Keep a read on live work', '', 'Just started']])
-    expect(screen.queryByRole('table', { name: 'You run' })).toBeNull()
+    const list = await screen.findByRole('list', { name: 'Other check-ins in Coamana' })
+    expect(rowsOf(list)).toEqual([['Warehouse, Q3', '', 'Just started', 'Run by Peter Otieno. Every week. Keep a read on live work']])
+    expect(screen.queryByRole('list', { name: 'You run' })).toBeNull()
     /* U.5 review: and says first that none of these are theirs. */
     expect(screen.getByText('You do not run or take part in a check-in yet. You can start one.')).toBeTruthy()
   })
 
   it('an admin who also runs one is not told they run none', async () => {
     open(ADMIN, [SOMEONE_ELSES, { ...SOMEONE_ELSES, id: 'g-mine', label: 'Mine', initiatorId: 'u-g' }])
-    await screen.findByRole('table', { name: 'You run' })
+    await screen.findByRole('list', { name: 'You run' })
     expect(screen.queryByText(/You do not run any check-ins/)).toBeNull()
   })
 
@@ -191,9 +202,21 @@ describe('the check-ins list, with none yet', () => {
   })
 })
 
+/* D-12-R16-07 (20-day run, retest 16): Grace answered by email, and her Check-ins tab showed nothing and said nothing, because the server
+   holds back the check-ins of an organisation an admin has not let her into yet. The page says why, in the door reader's one sentence. */
+describe('the check-ins list, for somebody an admin is still to let in', () => {
+  it('Grace reads why her check-ins are not here, and is not offered a check-in of her own', async () => {
+    const says = 'Your check-ins show here once an admin at Kerio Microfinance lets you in. Until then, you answer each one from the email or WhatsApp message it comes in.'
+    open({ ...HAFSAH, firstName: 'Grace', mayOpenCheckIns: true }, [], { waiting: false, listedOnceLetIn: says })
+    expect(await screen.findByText(says)).toBeTruthy()
+    expect(screen.getByText('Your check-ins are not here yet')).toBeTruthy()
+    expect(screen.queryByText('No check-ins yet')).toBeNull()
+  })
+})
+
 describe('small cases, said as sentences', () => {
   it('how often', () => {
-    expect(howOften({ id: 'x', label: 'x', cadence: 'ONE_TIME' })).toBe('Once.')
+    expect(howOften({ id: 'x', label: 'x', cadence: 'ONE_TIME' })).toBe('A one-time check-in.') /* Was 'Once.', a clipped phrase (screenshot audit, 17 December 2026). */
     expect(howOften({ id: 'x', label: 'x', cadence: 'FORTNIGHTLY', cadenceAnchorDay: 5 })).toBe('Every other Friday.')
     expect(howOften({ id: 'x', label: 'x', cadence: 'DAILY', workingDays: [1, 2, 3] })).toBe('Every day from Monday to Wednesday.')
   })
@@ -241,6 +264,9 @@ describe('small cases, said as sentences', () => {
       /* Session 2 has become available by the clock; nobody has completed session 1 yet. */
       checkIns: [{ participantId: 'p-am', sessionNumber: 2, status: 'NOT_STARTED', availableFrom: ago(1) }],
       glance: { progress: { roundsDone: 0, roundsPlanned: 12, answeredThisRound: 0, ofPeople: 2 } },
+      /* Changed for the round 4 review (20-day run, D-066): the row reads the session the server's clock names, never its own from the
+         dates. The server names session 1 here, because nobody has finished it. */
+      theCount: aServedCount({ 1: { on: ['p-am', 'p-t'], answered: [] } }),
     }
     const r = howARowReads(AMANIS_GROUND, 'u-amani', NOW)
     expect(r.about).toContain('Check-in 1 of 12.')

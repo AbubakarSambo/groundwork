@@ -111,7 +111,7 @@ describe('"Jump to" in the sidebar, as a participant uses it', () => {
     fireEvent.keyDown(box, { key: 'ArrowDown' })
     expect(screen.getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true')
     fireEvent.keyDown(box, { key: 'Enter' })
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Jump to' })).toBeNull()
     expect(screen.getByTestId('where')).toHaveTextContent('/grounds/g2')
   })
 
@@ -120,14 +120,14 @@ describe('"Jump to" in the sidebar, as a participant uses it', () => {
     act(() => { fireEvent.keyDown(document, { key: 'K', metaKey: true }) })
     const box = screen.getByRole('combobox')
     fireEvent.keyDown(box, { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Jump to' })).toBeNull()
   })
 
   it('says so plainly when nothing matches', () => {
     mount(ADAM)
     ctrlK()
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zzz' } })
-    expect(screen.getByRole('dialog')).toHaveTextContent('Nothing matches that. Try part of a name.')
+    expect(screen.getByRole('dialog', { name: 'Jump to' })).toHaveTextContent('Nothing matches that. Try part of a name.')
   })
 
   it('a participant is never offered the organisation\'s admin pages', () => {

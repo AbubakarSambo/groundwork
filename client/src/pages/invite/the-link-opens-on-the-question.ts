@@ -10,8 +10,8 @@
  * are, and clicking it is the consent the accept screen was collecting.
  *
  * WHAT DOES NOT CHANGE. It is the same conversation as every other check-in - same engine, same
- * probing, same record. Only the frame around it goes: no rail, no sidebar, one card on a plain
- * background, which on a phone is indistinguishable from a popup.
+ * probing, same record, and the same check-in page with the sidebar: a bare card in the top left of an empty page read as broken
+ * (recording 15, F1.8). The mark only makes it end as an update does, with where the report goes.
  *
  * EVERY OTHER SITUATION KEEPS ITS ACCEPT SCREEN. Somebody being asked to describe work involving a
  * colleague needs to read what happens to their words before they write any. A team update asks
@@ -23,7 +23,7 @@ export function opensStraightOnTheQuestion(scenario?: string | null): boolean {
   return scenario === 'TEAM_UPDATES'
 }
 
-/** The mark on the address that says: draw this one bare. */
+/** The mark on the address that says: this conversation ends as a team update does. */
 export const JUST_THE_QUESTION = 'just'
 
 export function justTheQuestion(search: string): boolean {

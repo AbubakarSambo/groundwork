@@ -37,3 +37,29 @@ describe('what needs deciding, as each reader reads it', () => {
     expect((await boardAs(setup as any, ...RUKIA)).decisions ?? []).toEqual([]);
   });
 });
+
+/**
+ * A REQUEST TO THE LEAD IS HERS TO ACT ON, WITH THE DAY IT WAS ASKED FOR (N2: D-12-R11-04, D-08-R11-05). Mercy asked Lilian "can you get the
+ * sub-county finance officer to sign the transfer form for the kiosk float before Wednesday?", and Lilian read "Mercy Jeptoo is waiting on the
+ * sub-county finance officer for the signed transfer form ... They cannot move until it comes.", with no day. The read now puts the wait on the
+ * person asked; this line says it with her day.
+ */
+describe('a request to the lead, as each reader reads it', () => {
+  const asked = {
+    checkIns: [answered('p-rukia', 1)],
+    dependencies: [
+      handoff('d-form', 'p-rukia', "the finance officer's signature on the transfer form for the kiosk float", { onParticipantId: 'p-amina', status: 'BLOCKING', dueSaid: 'before Wednesday', createdAt: new Date('2026-09-03T09:00:00Z') }),
+    ],
+  };
+  it('Amina, who was asked, reads it as waiting on her, before the day Rukia gave', async () => {
+    const d = ((await boardAs(asked as any, ...AMINA)).decisions ?? []).filter((x: any) => x.source === 'blocker');
+    expect(d.map((x: any) => [x.question, x.owner])).toEqual([
+      ["Rukia Mwangi says the work is waiting on you for the finance officer's signature on the transfer form for the kiosk float, before Wednesday 9 September.", 'You'],
+    ]);
+    expect(d[0].question).not.toMatch(/waiting on the finance officer/);
+  });
+  it('Juma, an admin, reads the same with Amina named', async () => {
+    const d = ((await boardAs(asked as any, ...JUMA)).decisions ?? []).filter((x: any) => x.source === 'blocker');
+    expect(d[0].question).toBe("Rukia Mwangi says the work is waiting on Amina Wanjiru for the finance officer's signature on the transfer form for the kiosk float, before Wednesday 9 September.");
+  });
+});

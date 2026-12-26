@@ -55,9 +55,10 @@ describe('Today as Amani, a participant in the same check-in', () => {
 describe('the service reads who an admin declined, through the one function the board uses', () => {
   it('marks only the person whose latest request was declined', async () => {
     const list = [sales(undefined)] as any[];
-    list[0].participants[5].user.awaitingOrgApproval = true;
+    /* Updated 15 December 2026 (group C third review): Faraji waits by the one fact of waiting, his place here held with a request. */
     const prisma: any = {
-      user: { findUnique: async () => ({ awaitingOrgApproval: false }) },
+      user: { findUnique: async () => ({}) },
+      organizationMembership: { findMany: async ({ where }: any) => (where?.heldForASeat === true ? [{ userId: 'u-Faraji' }] : []), findUnique: async () => ({ role: 'MEMBER', heldForASeat: false }) },
       membershipRequest: { findMany: async () => [{ userId: 'u-Faraji', status: 'DECLINED', decidedByUserId: 'u-admin', decidedAt: new Date() }] },
     };
     const svc = new WhatNeedsYouService(prisma, { list: async () => list, listAwaitingApproval: async () => [] } as any);

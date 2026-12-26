@@ -6,6 +6,7 @@ import { notAnsweringSince, hasStalled, theContactOf } from '../board/a-deal-tha
 import { aNumberPeopleCanRead } from '../board/an-aim-is-a-sentence-about-somebody';
 import { theMoneyOf } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { aPromiseSomebodyElseMade } from '../conversation/a-promise-somebody-else-made';
+import { theDayTheyMeant, theDateNamedIn, theDayIn } from '../grounds/when-a-handoff-is-due';
 
 /**
  * A SALES CHECK-IN'S REPORTS, READ FROM THE DEALS ON RECORD (Hafsah's points 16, 18, 19, 20 and 21, 18 October 2026; behind
@@ -282,11 +283,8 @@ export function oneThingToThinkAbout(
   for (const { d, s } of now) {
     if (!same(s.stage, last)) continue;
     if (d.paid && d.paidOn && d.paidOn.getTime() <= at.getTime()) continue;
-    const paysOn = /\bon\s+\w+day\s+(\d{1,2})\s+(\w+)/i.exec(String((d as any).paysWhen ?? ''));
-    if (d.signed && paysOn) {
-      const m = MONTHS.findIndex((x) => x.toLowerCase() === paysOn[2].toLowerCase());
-      if (m >= 0 && Date.UTC(at.getUTCFullYear(), m, Number(paysOn[1]), 23, 59) >= at.getTime()) continue;
-    }
+    const paysOn = d.signed ? theDateNamedIn(String((d as any).paysWhen ?? ''), at) : null;
+    if (paysOn && paysOn.getTime() + 86_400_000 > at.getTime()) continue;
     const saidPaid = said.some((l) => readsAsAPayment(l.text) && aPaymentIsAbout(l.text, { name: d.name, fields: d.fields }));
     if (saidPaid) return `You said ${d.name} paid, but nothing written shows the payment yet. What would help you get the receipt or the payment message this week?`;
     const when = s.since && !s.asOf ? ` on ${day(s.since)}` : '';
@@ -342,20 +340,11 @@ const ORDINAL = String.raw`(\d{1,2})(?:st|nd|rd|th)?`;
 /** "the 15th of October", "15 October", "October 15th", or "today", "yesterday", with what follows it ("today, which is the 15th of October"). */
 const A_DAY_SAID = new RegExp(String.raw`\b(?:today|yesterday)(?:,?\s+which\s+(?:is|was)\s+(?:the\s+)?${ORDINAL}\s+(?:of\s+)?(?:${MONTH_RE}))?|\b(?:on\s+)?(?:the\s+)?${ORDINAL}\s+(?:of\s+)?(?:${MONTH_RE})\b|\b(?:on\s+)?(?:${MONTH_RE})\s+${ORDINAL}\b`, 'i');
 
+/** The day a line names, read by the product's one day reader from the day it was said, as a day key; null where it names none. */
 function theDayALineSays(text: string, saidOn: Date, zone: string): string | null {
   const m = A_DAY_SAID.exec(text);
-  if (!m) return null;
-  const phrase = m[0];
-  const explicit = new RegExp(String.raw`${ORDINAL}\s+(?:of\s+)?(${MONTH_RE})|(${MONTH_RE})\s+${ORDINAL}`, 'i').exec(phrase);
-  const year = Number(aDayKey(saidOn, zone).slice(0, 4));
-  if (explicit) {
-    const dayN = Number(explicit[1] ?? explicit[4]);
-    const month = MONTHS.findIndex((x) => x.toLowerCase() === String(explicit[2] ?? explicit[3]).toLowerCase()) + 1;
-    return `${year}-${String(month).padStart(2, '0')}-${String(dayN).padStart(2, '0')}`;
-  }
-  if (/^today/i.test(phrase)) return aDayKey(saidOn, zone);
-  if (/^yesterday/i.test(phrase)) return aDayKey(new Date(saidOn.getTime() - 86_400_000), zone);
-  return null;
+  const day = m ? theDayTheyMeant(m[0], theDayIn(zone, saidOn)) : null;
+  return day ? day.toISOString().slice(0, 10) : null;
 }
 
 /** Names in a line that a document can be matched on: a capitalised word of three letters or more that is not the first word's title. */

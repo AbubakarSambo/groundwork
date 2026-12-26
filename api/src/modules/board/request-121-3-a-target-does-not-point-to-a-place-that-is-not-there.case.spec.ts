@@ -11,12 +11,12 @@ describe('request 121 (3): a target does not point to a place that is not there'
     expect(served).not.toMatch(/write down what it assumes here/);
     const says = (b.objectives as any[]).map((o) => o.assumesSays).filter(Boolean);
     expect(says.length).toBeGreaterThan(0);
-    for (const s of says) expect(s).toMatch(/^(Nothing on record says what this target assumes yet\.|Nobody has written down what this target assumes yet\.)$/);
+    for (const s of says) expect(s).toMatch(/^(Nobody has said what this target assumes yet\.|Nobody has written down what this target assumes yet\.)$/);
   });
 
   it('the lead reads the plain sentence', async () => {
     const b = await boardAs(review5(), ...RUKIA_RUNS_IT);
-    expect((b.objectives as any[])[0].assumesSays).toBe('Nothing on record says what this target assumes yet.');
+    expect((b.objectives as any[])[0].assumesSays).toBe('Nobody has said what this target assumes yet.');
   });
 });
 

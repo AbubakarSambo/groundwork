@@ -78,10 +78,14 @@ function setup(traces: any[] = [westgate]) {
     ground: { findMany: jest.fn(async ({ where }: any) => all.filter((g) => where.id.in.includes(g.id) && g.organizationId === where.organizationId)) },
     /* The handoff in Sales each chain was followed from: Miriam asked Finance on 14 September; Wairimu's freezer wait names no team. */
     /* No other open wait in Sales on somebody outside it: every wait here is one a stored chain was followed from. */
-    groundDependency: { findMany: jest.fn(async () => []), findUnique: jest.fn(async ({ where }: any) => ({
-      'h-terms': { id: 'h-terms', groundId: 'sales', fromParticipantId: 'p-s-miriam', onParticipantId: null, onLabel: 'Finance', waitingOnGroundId: 'finance', createdAt: new Date('2026-09-14T09:00:00Z') },
-      'h-k': { id: 'h-k', groundId: 'sales', fromParticipantId: 'p-s-wairimu', onParticipantId: null, onLabel: null, waitingOnGroundId: 'kwame', createdAt: new Date('2026-09-21T09:00:00Z') },
-    } as any)[where.id] ?? null) },
+    /* Changed in the one-source plan, step 4, part 6: the trace reads Sales' waits from its account, so both handoffs are in its one read,
+       as ended, the way this case had no open wait in Sales beside them. */
+    groundDependency: { findMany: jest.fn(async ({ where }: any) => [
+      /* Changed 24 December 2026 (one-source plan, step 4): open where its chain is stored, as a wait a chain is followed from is (the writer
+         deletes the trace of one that ended), and ended where no chain is given, so it is not offered as a wait with no chain; the trace now says the wait as the account does, so its state is read. Each check-in's account reads its own waits. */
+      { id: 'h-terms', groundId: 'sales', fromParticipantId: 'p-s-miriam', onParticipantId: null, onLabel: 'Finance', what: 'the credit terms', status: traces.some((t) => t.anchorDependencyId === 'h-terms') ? 'WAITING' : 'CLEARED', waitingOnGroundId: 'finance', createdAt: new Date('2026-09-14T09:00:00Z') },
+      { id: 'h-k', groundId: 'sales', fromParticipantId: 'p-s-wairimu', onParticipantId: null, onLabel: null, what: 'the freezer', status: 'CLEARED', waitingOnGroundId: 'kwame', createdAt: new Date('2026-09-21T09:00:00Z') },
+    ].filter((w) => !where?.groundId || w.groundId === where.groundId)) },
   };
   const grounds: any = {
     list: jest.fn(async (org: string, userId: string, _e: string, role: string) => {
@@ -129,7 +133,7 @@ describe('a lead who runs only the check-in it ends in', () => {
     const out = everything(traces);
     expect(out).not.toMatch(/Finance, Q3|Leadership|Grace|Amani|sign-off|supplier decision/);
     /* Decision 75, item 5: but always which team it waits on, and since when, from Miriam's own words in Sales. */
-    expect(traces[0].waitingOn).toBe('This is waiting on Finance since 14 September.');
+    expect(traces[0].waitingOn).toBe('Miriam Wanjiku is waiting on Finance for the credit terms, since Monday 14 September.');
   });
 });
 
@@ -137,7 +141,7 @@ describe('a person in the check-in', () => {
   it('Miriam reads her own steps as "You", and her colleague by name, and nothing from Finance or Leadership', async () => {
     const { traces } = await setup().read('miriam');
     expect(traces[0].steps.map((s) => [s.kind, s.owner])).toEqual([['need', 'You'], ['request', 'You'], ['effect', 'Wairimu Kamau']]);
-    expect(traces[0].waitingOn).toBe('This is waiting on Finance since 14 September.');
+    expect(traces[0].waitingOn).toBe('You are waiting on Finance for the credit terms, since Monday 14 September.');
     expect(everything(traces)).not.toMatch(/Finance, Q3|Leadership|Grace|Amani|sign-off/);
   });
 });

@@ -395,6 +395,6 @@ export class AuthController {
     /* The role and the name chosen on the People page (U.4), if this person may give that role here. */
     const role = await this.authService.theRoleTheyMayGive(user.organizationId, user.id, body.role);
     if (user.role !== 'ADMIN') await this.authService.onlyAnAdminAddsAPaidSeat(user.organizationId);
-    return this.authService.teamInvite(orgName, body.email, user.organizationId, { role, name: body.name ?? null });
+    return this.authService.teamInvite(orgName, body.email, user.organizationId, { role, name: body.name ?? null, by: user.id });
   }
 }

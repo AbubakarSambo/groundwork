@@ -30,7 +30,8 @@ export type KindOfLine = keyof typeof LINE_KINDS;
 export type WhatWasSaid =
   | { kind: KindOfLine; text: string }
   | { kind: 'private_note'; text: string; about: string | null }
-  | { kind: 'question_for_person'; about: string; question: string }
+  /** `about` is one name, or several separated by commas; `everyone` when the lead means all the people in the check-in (D-167). */
+  | { kind: 'question_for_person'; about: string; question: string; everyone?: boolean; everyRound?: boolean }
   /** A goal, a measure, what doing well looks like, how long, how often, or an answer to the open question: the set-up conversation's own reading. */
   | { kind: 'answer' };
 
@@ -81,12 +82,14 @@ const TOOL = {
           + 'strategy: the plan or direction. '
           + 'unsettled: something not yet decided. '
           + 'private_note: only when the lead says they want to keep, remember or note something privately. A worry or a judgement about a person ("she is struggling", "he is difficult") is NOT a private note; it is "answer", because the set-up conversation talks it through first. '
-          + 'question_for_person: the lead wants one named person to be asked something. '
+          + 'question_for_person: the lead wants a named person, several named people, or everybody in the check-in to be asked something. '
           + 'answer: anything else, including a goal, a target or measure for the team or for a person, what doing well looks like, how long it runs, how often people check in, or a direct answer to the question that was asked.',
       },
       text: { type: 'string', description: 'For every kind except answer and question_for_person: the lead\'s own words that hold the thing, copied exactly, without any lead-in such as "I want to add a fact".' },
-      about: { type: 'string', description: 'For private_note and question_for_person: the name of the one person, as the lead said it. Omit for a note about the whole check-in.' },
-      question: { type: 'string', description: 'For question_for_person only: what the lead wants that person asked, in the lead\'s own words.' },
+      about: { type: 'string', description: 'For private_note: the name of the one person, as the lead said it. For question_for_person: each person named, as the lead said them, separated by commas. Omit for a note about the whole check-in.' },
+      everyone: { type: 'boolean', description: 'For question_for_person only: true when the lead means everybody in the check-in rather than people named ("ask them", "ask the team").' },
+      question: { type: 'string', description: 'For question_for_person only: what the lead wants asked, in the lead\'s own words.' },
+      everyRound: { type: 'boolean', description: 'For question_for_person only: true when the lead wants it asked again and again, every week, every round or in every check-in, rather than once.' },
     },
     required: ['kind'],
   },
@@ -127,7 +130,7 @@ export function answersTheOpenQuestion(openQuestion: string | null, message: str
 export async function whatKindOfThingWasSaid(engine: Reader, message: string, openQuestion: string | null): Promise<WhatWasSaid> {
   const said = (message ?? '').trim();
   if (tooLittleToTell(said) || answersTheOpenQuestion(openQuestion, said)) return { kind: 'answer' };
-  let heard: { kind?: string; text?: string; about?: string; question?: string } | null = null;
+  let heard: { kind?: string; text?: string; about?: string; question?: string; everyone?: boolean; everyRound?: boolean } | null = null;
   try {
     heard = await engine.extract(
       SYSTEM,
@@ -144,8 +147,14 @@ export async function whatKindOfThingWasSaid(engine: Reader, message: string, op
   /* A private note needs the lead to ask for one. A worry or a judgement about a person is talked through, however the model read it (found live, 10 October 2026). */
   if (heard.kind === 'private_note' && !/\b(?:keep|remember|note|noted|private|privately|jot|to\s+myself|between\s+us|just\s+for\s+me|only\s+for\s+me)\b/i.test(said)) return { kind: 'answer' };
   if (heard.kind === 'private_note') return { kind: 'private_note', text: own(heard.text), about: heard.about?.trim() || null };
-  if (heard.kind === 'question_for_person' && heard.about?.trim()) {
-    return { kind: 'question_for_person', about: heard.about.trim(), question: (heard.question ?? '').trim() || said };
+  if (heard.kind === 'question_for_person' && (heard.about?.trim() || heard.everyone === true)) {
+    return { kind: 'question_for_person', about: heard.about?.trim() ?? '', question: (heard.question ?? '').trim() || said, ...(heard.everyone === true ? { everyone: true } : {}), ...(heard.everyRound === true ? { everyRound: true } : {}) };
   }
   return { kind: 'answer' };
+}
+
+/** A question for people, as heard, put in the lead's words the way every door keeps them: "Ask Faith: ...", "Ask Aisha, Faith: ...", or everybody in it. */
+export function aQuestionSaid(heard: { about: string; question: string; everyone?: boolean; everyRound?: boolean }): { name: string; leadWords: string; everyone?: boolean; everyRound?: boolean } {
+  const name = heard.about.trim() || 'everybody';
+  return { name, leadWords: `Ask ${name}: ${heard.question.trim()}`, ...(heard.everyone ? { everyone: true } : {}), ...(heard.everyRound ? { everyRound: true } : {}) };
 }

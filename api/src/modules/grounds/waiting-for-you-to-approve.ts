@@ -1,6 +1,6 @@
 import type { Need } from './what-needs-you';
 import { saidAsADay } from '../suites/who-is-away';
-import { whatTheMoneyIsFor } from '../suites/a-request-in-words';
+import { askedToSpendSaid, hoursInWords } from '../suites/a-request-in-words';
 
 /**
  * WHAT IS WAITING FOR YOU TO APPROVE, TOLD ON TODAY (week 21). Leave, hours and spending, said in
@@ -21,12 +21,7 @@ export interface WaitingSpend { id?: string; firstName: string; amount: number; 
 const first = (full: string) => full.trim().split(/\s+/)[0];
 const MANY = 3;
 
-const hoursSaid = (minutes: number) => {
-  const h = Math.round((minutes / 60) * 10) / 10;
-  return `${Number.isInteger(h) ? h : h.toFixed(1)} ${h === 1 ? 'hour' : 'hours'}`;
-};
 const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
-const amountSaid = (amount: number, currency: string | null) => `${currency ? `${currency} ` : ''}${amount.toLocaleString('en-US')}`;
 
 export function waitingForYouToApprove(
   input: { leave?: WaitingLeave[]; hours?: WaitingHours[]; spend?: WaitingSpend[]; currency?: string | null },
@@ -56,7 +51,7 @@ export function waitingForYouToApprove(
       const when = h.days.length === 1 ? saidAsADay(h.days[0]) : `the week of ${saidAsADay(h.weekOf)}`;
       out.push({
         ...base, key: `approve-hours-${i}`, about: h.personId ? [`hours:${h.personId}|${h.weekOf}`] : [],
-        title: `${first(h.name)} sent ${hoursSaid(h.total)}${clients.length ? ` on ${listed(clients)}` : ''} for ${when}.`,
+        title: `${first(h.name)} sent ${hoursInWords(h.total)}${clients.length ? ` on ${listed(clients)}` : ''} for ${when}.`,
         detail: 'They are waiting for you to approve.', action: { label: 'Look at them', to: '/suite/time' },
       });
     });
@@ -68,7 +63,8 @@ export function waitingForYouToApprove(
   } else {
     spend.forEach((s, i) => out.push({
       ...base, key: `approve-spend-${i}`, about: s.id ? [`spend:${s.id}`] : [],
-      title: `${s.firstName} asked to spend ${amountSaid(s.amount, input.currency ?? null)} on ${whatTheMoneyIsFor(s.what)}.`,
+      /* One sentence for a request to spend, said by its one owner (a-request-in-words.ts askedToSpendSaid). */
+      title: askedToSpendSaid(s.firstName, s.amount, input.currency ?? null, s.what),
       detail: WAITING, action: { label: 'Look at it', to: '/suite/queue?suite=spend' },
     }));
   }

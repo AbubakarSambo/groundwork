@@ -161,19 +161,22 @@ describe('4. on a sales board, what was reported at each stage, and that the rul
 });
 
 describe('2. how often a blocker was raised', () => {
+  /* Changed 21 December (fix plan 15, U2): the board no longer folds rows whose words look alike (D-12-R14-02, D-12-R15-02, where it folded
+       Mercy's cleared Chemka 2 re-inspection into her open Chemka 4 inspection). One thing said again is one row, carried on by the reading
+       (theSameWaitOnRecord), so the fixture is that one row. How often a wait was raised was counted only from rows folded by their words;
+       with one row per thing it has no source yet, so it is not asserted here (named in the U2 report as needing its own owner). */
   const RAISED = [
     handoff('d-1', 'p-rukia', 'the pipeline fix', { sourceCheckInId: 'c1-p-rukia', createdAt: new Date('2026-09-01T09:00:00Z') }),
-    handoff('d-2', 'p-rukia', 'pipeline fix', { sourceCheckInId: 'c2-p-rukia', createdAt: new Date('2026-09-10T09:00:00Z') }),
-    handoff('d-3', 'p-rukia', 'the pipeline fix', { sourceCheckInId: 'c3-p-rukia', createdAt: new Date('2026-09-23T09:00:00Z') }),
     handoff('d-4', 'p-baraka', 'the new price list', { sourceCheckInId: 'c1-p-baraka', createdAt: new Date('2026-09-03T09:00:00Z') }),
   ];
   /* Changed 6 December 2026 (R7-c): how often a wait was raised is served once, on `blockers[].raised`, built per raising. The
      same field on `dependencies` was read by no screen and could disagree with it, so it is gone, and these read the blockers. */
-  it('the lead reads each blocker with how often it was raised', async () => {
+  it('the lead reads each blocker with the day it was first raised', async () => {
     const b = await switchboardAs({ dependencies: RAISED }, ...A);
     const said = Object.fromEntries(b.blockers.map((x: any) => [x.name, x.raised?.says]));
-    expect(said['the pipeline fix']).toBe('This has been raised 3 times, from 1 September to 23 September.');
-    expect(said['the new price list']).toBe('This was raised once, on 3 September.');
+    expect(Object.keys(said).sort()).toEqual(['the new price list', 'the pipeline fix']);
+    /* Changed 21 December 2026 (fix plan 15, U2b): the day it was first raised, never a count a row cannot know. */
+    expect(said['the new price list']).toBe('This wait began on 3 September.');
     expect(b.dependencies.every((d: any) => d.raised === undefined)).toBe(true);
   });
   it('Rukia reads hers, and where people see only themselves, Baraka reads only his', async () => {
