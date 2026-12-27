@@ -1,5 +1,5 @@
 import * as RUN from './__fixtures__/round-15-drop-access.json';
-import { dated, matches, table, withNothing, asItStoodAt, aPersonRecordTable, aLineAsWrittenToday, aCheckInAsReadToday } from './the-persons-record-bed';
+import { dated, matches, table, theMembers, withNothing, asItStoodAt, aPersonRecordTable, aLineAsWrittenToday, aCheckInAsReadToday } from './the-persons-record-bed';
 
 /**
  * POLISH ROUND 15, AS A DATABASE (test data only; read on 26 October 2026).
@@ -40,6 +40,7 @@ export function theRound15AsADatabase(opts: { personRecord?: ReturnType<typeof a
       findMany: jest.fn(async ({ where }: any = {}) => (matches(R.ground, where) ? [structuredClone({ ...R.ground })] : [])),
     },
     groundParticipant: table(R.participants),
+    organizationMembership: theMembers(R),
     checkIn: table(R.checkIns.map((c: any) => ({ ...aCheckInAsReadToday(c, R.lines), turns: R.turns.filter((x: any) => x.checkInId === c.id) }))),
     recordEntry: table(R.lines.map((l: any) => ({ ...aLineAsWrittenToday(l), participant: { groundId: R.ground.id } }))),
     groundCommitment: table(R.commitments),
