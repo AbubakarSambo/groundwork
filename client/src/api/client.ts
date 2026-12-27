@@ -42,6 +42,8 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    /* The zone this browser is in, for an organisation nobody has given one (api/src/common/the-organisations-own-day.ts). */
+    config.headers['X-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone
     return config
   },
   (error) => Promise.reject(error)

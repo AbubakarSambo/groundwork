@@ -37,7 +37,9 @@ function theWeekday(s: TheSchedule): string | null {
   if (!from) return null
   const d = new Date(from)
   if (Number.isNaN(d.getTime())) return null
-  let day = d.getUTCDay()
+  /* A start is saved as midnight UTC of the day chosen. The moment a check-in was made is a day only in the organisation's own zone, where the
+     server schedules it: just after midnight on Wednesday in Lagos is still Tuesday in UTC. */
+  let day = s.startsAt ? d.getUTCDay() : theOrganisationsToday(d).getDay()
   const works = (s.workingDays ?? []).filter((n) => n >= 0 && n <= 6)
   for (let i = 0; i < 7 && works.length > 0 && !works.includes(day); i += 1) day = (day + 1) % 7
   return DAYS[day]
