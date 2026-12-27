@@ -245,6 +245,8 @@ export const THE_TELLING_PROMPT = [
    * only thing this box is for.
    */
   'Name the lead\'s own subjects, in their words: the places, the products, the people, the risks they actually listed. A long brief needs at least three of them; a telling that names none of them is refused.',
+  /* Recording 22, F1.6A: Tunde's invitation said "federal requests" four times; the box said it twice and when it asks once more. */
+  'SAY THE SUBJECT ONCE. The check-in\'s name and when and how often it asks are said beside this box, so do not repeat the name, never say the same words twice, and say nothing about the days or times it asks. After the first sentence, call the work by what it holds (the letters, the bills, the orders) or by "it".',
   'Say nothing about what happens to the answers - not the report, not who receives it, not that it is consolidated. The page already says that.',
   'Never say whether the check-in is private, confidential, anonymous or shared, or who will see the answers: the page says that from the check-in\'s own setting.',
   'Rules: no instructions to anybody. No "I" or "we". No numbers or targets (they are shown separately). No names of other participants. Nothing about how the interview will be run. Everyday words, at most 60 words in total. Answer with the sentences only.',

@@ -16,6 +16,7 @@ import { initialsOf } from '@/pages/org/people-here'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { PhoneBox } from '@/components/gw/PhoneNumberField'
 import { theCountOf } from '@/lib/the-one-count'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 const andListOf = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
@@ -580,7 +581,7 @@ function TheirWhatsAppNumbersOpen({ groundId, people }: { groundId: string; peop
       {rows.map((r) => (
         <div key={r.id} data-testid={`whatsapp-row-${r.id}`}>
           <p className="gwui-panel-text">
-            {r.on?.phone ? `${r.name}'s WhatsApp number is ${r.on.phone}. ` : `${r.name} has no WhatsApp number yet. `}
+            {r.on?.phone ? `${r.name}'s WhatsApp number is ${aNumberAsItReads(r.on.phone)}. ` : `${r.name} has no WhatsApp number yet. `}
             {r.on?.phone ? r.on.says : ''}
           </p>
           {editing === r.id ? (

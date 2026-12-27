@@ -188,9 +188,9 @@ export function whoApprovesSaid(f: WhoApprovesFacts): string {
 }
 
 export interface DueFacts {
-  commitments: { text: string; dueAt: Date | null; dueSaid: string | null }[];
   toDos: { text: string; dueAt: Date | null; dueSaid: string | null }[];
-  /** What they said they would do in their check-ins and is still open, as My work lists it (thePromisesOf), with the day in their own words. */
+  /** What they said they would do and is still open, from the one owner of a person's promises, their check-ins, as My work and the board read
+     them (thePromisesOf), with the day in their own words (retest 35, D-03-R34-01). */
   saidInCheckIns?: { text: string; whenSaid: string | null; checkIn: string | null; toWhom?: string | null }[];
   waitingToDecide: number;
   now: Date;
@@ -201,15 +201,10 @@ const quoted = (s: string) => `“${s.trim().replace(/[.!?]+$/, '')}”`;
 export function whatIsDueSaid(f: DueFacts): string {
   const dated = (x: { dueAt: Date | null }) => !!x.dueAt;
   const lines: string[] = [];
-  const passed = f.commitments.filter((c) => dated(c) && (c.dueAt as Date) < f.now).sort((a, b) => +a.dueAt! - +b.dueAt!);
-  const coming = [
-    ...f.commitments.filter((c) => dated(c) && (c.dueAt as Date) >= f.now).map((c) => ({ ...c, kind: 'commitment' as const })),
-    ...f.toDos.filter(dated).map((t) => ({ ...t, kind: 'todo' as const })),
-  ].sort((a, b) => +a.dueAt! - +b.dueAt!);
-  for (const c of passed) lines.push(`You said you would do ${quoted(c.text)} by ${whenItWas(c.dueAt, 'dayAndMonthLong')}, and that date has passed.`);
-  for (const c of coming.slice(0, 6)) lines.push(`${c.kind === 'commitment' ? `You said you would do ${quoted(c.text)}` : `Your to-do ${quoted(c.text)} is on your list`} by ${whenItWas(c.dueAt, 'dayAndMonthLong')}.`);
+  const coming = f.toDos.filter(dated).sort((a, b) => +a.dueAt! - +b.dueAt!);
+  for (const c of coming.slice(0, 6)) lines.push(`Your to-do ${quoted(c.text)} is on your list by ${whenItWas(c.dueAt, 'dayAndMonthLong')}.`);
   for (const c of f.saidInCheckIns ?? []) lines.push(aPromiseAsASentence(c.text, c.whenSaid, c.checkIn, c.toWhom));
-  const undated = f.commitments.filter((c) => !dated(c)).length + f.toDos.filter((t) => !dated(t)).length;
+  const undated = f.toDos.filter((t) => !dated(t)).length;
   if (f.waitingToDecide > 0) lines.push(`${f.waitingToDecide === 1 ? 'One request is' : `${f.waitingToDecide} requests are`} waiting for you to approve or decline.`);
   /* Only what was read here: it is one block beside everything else the model reads, never the whole answer (R9-25). */
   if (!lines.length && !undated) return 'You have no open commitments or to-dos with a date, and no request is waiting for you to approve or decline.';

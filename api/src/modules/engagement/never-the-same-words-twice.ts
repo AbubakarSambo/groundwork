@@ -63,6 +63,13 @@ export async function rememberTheWords(prisma: any, groundId: string, participan
   } catch { /* a record that cannot be written never stops a message */ }
 }
 
+/** The words last sent to them as an opening, as rememberTheWords kept them: what "the opening was told them" is read from (add-something.ts). */
+export async function theWordsLastSent(prisma: any, participantId: string): Promise<string | null> {
+  const last = await Promise.resolve(prisma?.platformSetting?.findUnique?.({ where: { key: KEY(participantId) } })).catch(() => null);
+  const words = (last?.value as any)?.words;
+  return typeof words === 'string' && words.trim() ? words : null;
+}
+
 /** The ledger row for a message not sent for this reason. */
 export async function writeDownTheSkip(prisma: any, row: { channel: 'whatsapp' | 'email'; to: string; sender: string; organizationId?: string | null; subject?: string | null }): Promise<void> {
   await Promise.resolve(prisma?.notification?.create?.({

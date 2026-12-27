@@ -15,7 +15,8 @@ import { aCheckInStartedFromTheAnchor } from './the-anchor-weekly-check-in';
 import { forHumans } from '../presentation/outbound';
 import { theDraftNothingHasChangedSince, theOpeningAsRead } from './the-opening-prepared-in-advance';
 import { A_NUMBER } from '../../common/a-number-as-written';
-import { theAccountOf } from '../account/the-account';
+import { theAccountOf, theDueSentence } from '../account/the-account';
+import type { ADueDay } from '../board/where-each-thing-stands-now';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
 import { theFactSaid, type AFactPart } from '../account/the-facts-said';
 
@@ -217,7 +218,7 @@ export interface TheRecordForOnePerson {
   bills: ABillOnTheBoard[] | null;
   billWord: string;
   /** Their own items on the check-in, as the account holds them: whether each is said to be done, and the day it is due. */
-  items?: { id: string; name: string; stage: string | null; isDone: boolean; dueAt: Date | string | null; dueSaid: string | null; fields?: Record<string, unknown> | null }[];
+  items?: { id: string; name: string; stage: string | null; isDone: boolean; dueAt: Date | string | null; due: ADueDay | null; fields?: Record<string, unknown> | null }[];
   now: Date;
   zone: string;
 }
@@ -285,7 +286,7 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
    * anything else waiting is named as itself, with its day.
    */
   for (const i of r.items ?? []) {
-    if (!i.dueAt || !i.dueSaid || i.isDone) continue;
+    if (!i.dueAt || !i.due || i.isDone) continue;
     const due = keyIn(new Date(i.dueAt), 'UTC');
     if (due > today) continue;
     const waiting = i.stage === STAGE_WAITING && !!field(i.fields, 'Sent');
@@ -302,14 +303,20 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
     const asked = stop(field(i.fields, 'What is asked'));
     const theAsk = !waiting && asked && asked.toLowerCase() !== stop(i.name).toLowerCase() ? asked : null;
     const what = waiting ? `the reply on ${theItemAsSaid(i.name)}` : theAsk ? `something asked on ${theItemAsSaid(i.name)}` : theItemAsSaid(i.name);
+    /* Said by the one owner of a due day as a sentence, with what is due on it as its own subject (theDueSentence): "The end of free storage
+       for the two 40-foot containers is due today" (recording 22, F2.5: "... containers ... has the end of free storage due today"). */
+    const said = theDueSentence(i.due.what ? theItemAsSaid(i.name) : what, i.due, r.now);
+    /* Said after her name ("Tunde, the end of free storage ..."), so it starts as its first words were written. */
+    const first = String(i.due.what ?? what).trim();
+    const dueSentence = /^[a-z]/.test(first) ? `${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
     out.push({
       key: `item:${i.id}`, rank: 1, order: noon(due).getTime(),
       /* What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM), so it is said as that sentence,
          never joined into "What was asked is to ..." (recording 13, F5.E1: "What was asked is to the House of Representatives Committee ..."). */
-      says: `${what} ${i.dueSaid}.${theAsk ? ` ${theAsk.charAt(0).toUpperCase()}${theAsk.slice(1)}.` : ''}`,
+      says: `${dueSentence}.${theAsk ? ` ${theAsk.charAt(0).toUpperCase()}${theAsk.slice(1)}.` : ''}`,
       asks: 'Is there any news?',
       short: waiting ? `has ${what} come` : `where does ${theItemAsSaid(i.name)} stand`,
-      subject: `${what} ${i.dueSaid}`,
+      subject: dueSentence,
     });
   }
 
@@ -605,7 +612,7 @@ export async function whatIsOpenFor(
     const said = (part: AFactPart) => theFactSaid(part, account) ?? '';
     /* Its due day said as the account says it, never in this file's own words (one-source plan, step 4). */
     const items = account.items.filter((i) => i.ownerParticipantId === me.id)
-      .map((i) => ({ id: i.id, name: i.name, stage: i.stage, isDone: i.isDone, dueAt: i.due?.day ? `${i.due.day}T12:00:00Z` : null, dueSaid: theFactSaid({ fact: 'due', ref: i.id }, account), fields: (i.record?.fields ?? null) as Record<string, unknown> | null }));
+      .map((i) => ({ id: i.id, name: i.name, stage: i.stage, isDone: i.isDone, dueAt: i.due?.day ? `${i.due.day}T12:00:00Z` : null, due: i.due, fields: (i.record?.fields ?? null) as Record<string, unknown> | null }));
     const things = theThingsThatMatter({
       participantId: me.id, firstName: firstOf(me), callThem, waits: open, carriedWaitIds: new Set(carried.map((c) => c.waitId)),
       deals, silentSince, bills, billWord, items, now, zone,

@@ -78,4 +78,4 @@ Three sentences at most, and fewer is better. One: the thing THEY said they woul
 
 export const SAY_IT_SHORTER = `That reply is far longer than it needs to be. Somebody typing one sentence into a box and getting five back knows what has happened, however good the five are.
 
-Say it again in under sixty words. Keep the question and whatever you were genuinely giving them; drop the explaining, the restating and the reasons for asking. If two things are worth saying, say the one that matters here.`;
+Say it again in under sixty words. Keep the question, anything you ask them to send, named as what it is ("the delivery notes you already have", never "them" or "it" with nothing named before it), and whatever you were genuinely giving them; drop the explaining, the restating and the reasons for asking. If two things are worth saying, say the one that matters here.`;

@@ -1,4 +1,5 @@
 import { keepTheItemsAFileLists } from '../board/the-items-a-file-lists';
+import { keepWhatTheySaid } from '../conversation/words-that-come-with-a-file';
 import { keepTheFile } from './a-file-as-it-came';
 import { keepTheProofOfACheckIn } from './proof-filed-on-its-item';
 import { reconcileTheCheckIn, theLedgerOf, whileItIsChecked } from '../alignment/the-reconciliation-runs';
@@ -244,8 +245,10 @@ export class DocumentsService {
   private anchorAfterUpload(participantId: string, groundId: string): Promise<void> {
     return Promise.resolve()
       .then(() => this.conversation.anchorRecordToDocuments(participantId, groundId))
-      /* A line the file now backs, or reads differently from, is a change to the record (fix round 30, DA). */
-      .then((r) => (r.backed || r.readsDifferently ? theRecordChanged(groundId) : undefined))
+      /* A line the file now backs, or reads differently from, is a change to the record (fix round 30, DA). Told, never waited for: the
+         follower waits for the files still being read, this one included, so waiting for it here held the read, and every report on the
+         check-in after it, for ever (recording 21, F2.5A: National Assembly, from Ngozi's bill at 10:22 on 5 January). */
+      .then((r) => { if (r.backed || r.readsDifferently) void theRecordChanged(groundId); })
       .catch((err) => this.logger.warn(`Anchoring after upload failed for participant ${participantId}: ${err?.message}`));
   }
 
@@ -500,7 +503,7 @@ export class DocumentsService {
       ? await Promise.resolve().then(() => this.prisma.checkIn.findFirst({ where: { id: opts.checkInId, participantId: participant.id, status: { notIn: [CheckInStatus.COMPLETED, CheckInStatus.DECLINED] } }, select: { id: true } })).catch(() => null)
       : null;
     if (session && uploaderNote?.trim()) {
-      await this.prisma.conversationTurn.create({ data: { checkInId: session.id, role: 'PERSON' as any, content: withoutBankDetails(uploaderNote.trim()), door: 'web' } });
+      await keepWhatTheySaid(this.prisma as any, this.conversation as any, session.id, withoutBankDetails(uploaderNote.trim()), 'web');
     }
     const sayItBack = (documentId: string) => {
       if (!session) return;

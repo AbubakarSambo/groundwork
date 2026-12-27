@@ -162,6 +162,20 @@ export function whatYourOwnPartIs(ground: unknown, me: string | null | undefined
 }
 
 /**
+ * WHAT WHATSAPP ASKS YOU, ACROSS YOUR CHECK-INS, from the same answer as whatYourOwnPartIs (recording 22): Fatima runs both check-ins and
+ * answers neither, and her Settings said "You can check in by replying on WhatsApp." Somebody who answers a check-in reads that; somebody
+ * who only runs theirs reads which, and that WhatsApp asks them nothing; somebody on none reads nothing.
+ */
+export function whatWhatsAppAsksYou(grounds: unknown[] | null | undefined, me: string | null | undefined): string | null {
+  const live = (grounds ?? []).filter((g: any) => !['RESOLVED', 'STALLED'].includes(String(g?.status)))
+  if (live.some((g) => whoTheyAreIn(g, me).answersIt)) return 'You can check in by replying on WhatsApp.'
+  const runs = live.filter((g) => whoTheyAreIn(g, me).runsIt).map((g: any) => `"${String(g.label ?? '').trim()}"`).filter((l) => l !== '""')
+  if (!runs.length) return null
+  const list = runs.length === 1 ? runs[0] : `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}`
+  return `You run ${list} and answer ${runs.length === 1 ? 'nothing in it' : 'nothing in them'}, so WhatsApp asks you nothing.`
+}
+
+/**
  * WHO THE READER IS IN A CHECK-IN, READ FROM THE CHECK-IN ITSELF, for the tabs and for each page that asks: whether they run it, whether
  * they are one of its people, and whether they answer it (one of its people who does not only manage it).
  */

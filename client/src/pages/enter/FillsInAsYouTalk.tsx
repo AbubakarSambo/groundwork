@@ -101,8 +101,10 @@ export const FILLS_IN = {
   /* Somebody else runs it (D-190): it goes to them first, and nobody is invited until they confirm it. */
   theyLeadIt: (lead: string, waits: boolean) => `${lead} runs this check-in.${waits ? ' An admin has to say yes first.' : ''} It goes to ${lead.split(' ')[0]} to look over and confirm, and nobody else is invited until ${lead.split(' ')[0]} does.`,
   sendToTheLead: (lead: string) => `Send it to ${lead.split(' ')[0]}`,
-  /* The approved journey, stage 5 (Hafsah, 3 November 2026): the invitations stay ready until "Send N invitations" on Today. */
-  later: 'Check in on your own first, invite later',
+  /* The approved journey, stage 5 (Hafsah, 3 November 2026): the invitations stay ready until "Send N invitations" on Today. Said as what it
+     does (recording 22): whoever sets a check-in up here runs it and answers none of it (theLeadsPlaceIn), so "Check in on your own first"
+     was offered to Abubakar, who has nothing to check in on. */
+  later: 'Save it, and send the invitations later',
   /* What each button is doing while it works, said as what it does (recording 18, F4.F1.2: "invite later" showed "Sending…" though nothing was sent). */
   sending: 'Sending…',
   saving: 'Saving it, with nobody invited yet…',

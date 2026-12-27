@@ -261,7 +261,9 @@ function Documents({ served }: { served: Served }) {
   const [kind, setKind] = useState('')
   const docs = served.documents
   const kinds = useMemo(() => [...new Set((docs?.items ?? []).map((d) => d.kind))], [docs])
-  if (!docs) return null
+  /* Whether there are any files here is the documents and the proof together: "No documents yet." stood above three files the team added
+     as proof (recording 21, F2.2A). With none shared but some added as proof, the proof below is the files, and this says nothing. */
+  if (!docs || (!docs.notOpenToYou && docs.total === 0 && (served.evidence?.total ?? 0) > 0)) return null
   const shown = docs.items
     .filter((d) => !kind || d.kind === kind)
     .filter((d) => !q.trim() || [d.name, d.summary, d.added].some((x) => String(x ?? '').toLowerCase().includes(q.trim().toLowerCase())))

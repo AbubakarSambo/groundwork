@@ -3,7 +3,7 @@ import { OFFICE_ITEMS, theStagesKept, aDay } from './the-collections-record';
 import { theDifferenceSaid, whatWasSaidOfIt, money, isADocumentsOwnCheck, type ADifferenceKept } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { thePatternsKeptOn, THE_THREE_KINDS, type APatternKept } from './the-patterns-in-an-offices-items';
 import type { ASentenceKept } from '../account/the-facts-said';
-import { aDayInWords, theDayOf, NOT_HEARD_DAYS, type AGroup, type ABillOnTheBoard, type ACollectionsRow, type ACollectionsPerson, type TheCollectionsBoard } from './the-collections-board';
+import { aDayInWords, theDayOf, NOT_HEARD_DAYS, withNothingOfWhatItDoesNotHold, type AGroup, type ABillOnTheBoard, type ACollectionsRow, type ACollectionsPerson, type TheCollectionsBoard } from './the-collections-board';
 
 /**
  * AN OFFICE'S OPEN ITEMS, DRAWN BY THE COLLECTIONS BOARD (Hafsah, 27 November 2026). A government-affairs office keeps letters,
@@ -296,7 +296,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     note: 'Patterns read from the items and what was said about them',
     rows: patternRows,
     empty: patternRows.length ? null : 'Nothing has come up again and again across the items yet.',
-    foot: reader.runsIt ? 'Whether each is about one sender, one business unit or how the office works is yours to judge.' : null,
+    foot: reader.runsIt ? 'Each of these is read from the items. You decide whether it comes from one person, one other office or the way your office works.' : null,
   };
 
   /* ------------------------------------------------------------ follow-up given, and whether it helped: the lead's */
@@ -332,10 +332,11 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     };
   }
 
-  return {
+  return withNothingOfWhatItDoesNotHold({
     type: OFFICE_ITEMS, billWord: 'item', question, answer, answerFrom, bar, needsYou, stand, every, patterns,
     followUp: reader.runsIt ? { heading: 'Follow-up given, and whether it helped', rows: followRows, empty: followRows.length ? null : 'Nobody has followed up yet.' } : null,
-    systems: reader.runsIt ? { heading: 'What the systems show', says: "Nothing is connected yet. Connect a system that holds these items, such as the bank's or a government office's system, and what it shows will appear here beside what people said." } : null,
+    /* About these items only (recording 22: an empty board read a generic "the bank's or a government office's system"). */
+    systems: reader.runsIt ? { heading: 'What the systems show', says: 'No other system is connected to these items yet. Connect the system that keeps them, and what it shows will appear here beside what people said.' } : null,
     heading,
-  };
+  }, rows.length + causes.length > 0);
 }

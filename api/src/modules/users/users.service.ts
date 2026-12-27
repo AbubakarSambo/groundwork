@@ -496,7 +496,10 @@ export class UsersService {
     const here = new Set(existing.map((e) => e.user.email.toLowerCase()).filter((e) => !heldHere.has(e)));
 
     const seats = await this.billing.seatsLeft(organizationId);
-    const rows = planFor(pasted, (e) => here.has(e), seats);
+    /* The domains already here, so an address one or two letters off one of them is asked about before it goes (aMistypedAddress). */
+    const domainsHere = [...new Set(((await this.prisma.organizationMembership.findMany({ where: { organizationId, user: { deletedAt: null } }, select: { user: { select: { email: true } } }, take: 500 }).catch(() => [])) ?? [])
+      .map((m: any) => String(m.user?.email ?? '').toLowerCase().split('@')[1]).filter(Boolean))];
+    const rows = planFor(pasted, (e) => here.has(e), seats, domainsHere);
     if (preview) return { preview: true, seatsLeft: seats, rows, summary: summarise(rows) };
 
     /*

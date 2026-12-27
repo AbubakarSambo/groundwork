@@ -275,7 +275,9 @@ export function sectionHeading(kindOfWork: KindOfWork | null, section: AServedWo
   return section.section
 }
 
-const dueSentence = (due: string | null) => (due ? `Due on ${whenItWas(due, 'dayAndMonthLong')}.` : null)
+/* A row's due day, said as what is due on it: where the day is for something other than the item ("a photo of the voucher"), that thing is
+   named, never the item (retest 35, D-17-R34-01: the S12 Open items said "the payment. Due on 25 January." of the voucher photo's day). */
+const dueSentence = (row: Pick<AServedWorkRow, 'due' | 'dueWhat'>) => (row.due ? `${row.dueWhat ? `${atTheStartOf(row.dueWhat)} is due` : 'Due'} on ${whenItWas(row.due, 'dayAndMonthLong')}.` : null)
 
 
 /**
@@ -606,8 +608,8 @@ function SmallSubLine({ text }: { text: string | null }) {
 }
 
 /** A due date, as a sentence, where the row has one - shared by every table row. */
-function DueLine({ due }: { due: string | null }) {
-  return <SmallSubLine text={dueSentence(due)} />
+function DueLine({ row }: { row: AServedWorkRow }) {
+  return <SmallSubLine text={dueSentence(row)} />
 }
 
 /** "Stage now", the row's own single tag, or the plain sentence for a row with none yet - shared
@@ -647,7 +649,7 @@ function WorkRow({ row, leadFirstName, readerIsLead, kindOfWork, hasStageColumn,
              "The units is 6." and "The next step by is Friday." read as sentences (a-detail-as-a-sentence). */
           <div key={sentence} className="gwui-note gwui-mt-2">{sentence}</div>
         ))}
-        <DueLine due={row.due} />
+        <DueLine row={row} />
         <ThatsNotRight line={[`${row.name.replace(/[.\s]+$/, '')}.`, ...theDetails].join(' ')} />
       </div>
       <div className="gwui-fs-15 gwui-ink-text">
@@ -820,7 +822,7 @@ function SalesDealGridRow({ row, groundId, leadFirstName, readerIsLead, canEdit,
             </div>
           </Stack>
         )}
-        <DueLine due={row.due} />
+        <DueLine row={row} />
         {lastContact && <SmallSubLine text={lastContact} />}
         <WhatShowsItBlock row={row} leadFirstName={leadFirstName} readerIsLead={readerIsLead} />
         <DealDetail row={row} groundId={groundId} />
@@ -880,7 +882,7 @@ function TimelineList({ rows, canEdit, leadFirstName, readerIsLead, onEdit }: {
                 <p className="gwui-ink-text gwui-fs-15">
                   {/* Each line a whole sentence, its first word capitalised: "the 24 pages. No date said yet." read as a fragment (D-08-R8-02). */}
                   {/* Finished work says its stage, never that nobody gave it a date (D-08-R9-02); the server says which stages are finished. */}
-                  {row.due ? `${atTheStartOf(row.name)} is due on ${whenItWas(row.due, 'weekdayAndDay')}.` : row.finished && row.stage ? `${atTheStartOf(row.name)} is ${row.stage.toLowerCase()}.` : `Nobody has given a date for ${row.name} yet.`}
+                  {row.due ? `${atTheStartOf(row.name)} ${row.dueWhat ? `has ${row.dueWhat} due` : 'is due'} on ${whenItWas(row.due, 'weekdayAndDay')}.` : row.finished && row.stage ? `${atTheStartOf(row.name)} is ${row.stage.toLowerCase()}.` : `Nobody has given a date for ${row.name} yet.`}
                 </p>
                 <WhatShowsItBlock row={row} leadFirstName={leadFirstName} readerIsLead={readerIsLead} />
               </div>
@@ -1339,7 +1341,7 @@ export function YourOwnRecordsSections({ groundId, kindOfWork, sections, myParti
                   <div>
                     <DealMarkAndName row={row} />
                     {(row.stageSays ?? row.stage) && <div className="gwui-mt-2"><Tag tone="plain">{row.stageSays ?? row.stage}</Tag></div>}
-                    {dueSentence(row.due) && <div className="gwui-note gwui-mt-2">{dueSentence(row.due)}</div>}
+                    <DueLine row={row} />
                     <div className="gwui-mt-4">
                       <Stack gap={4}>
                         <WhatShowsIt row={row} leadFirstName={leadFirstName} readerIsLead={false} />

@@ -1,3 +1,4 @@
+import { aNumberAsItReads } from './one-number-for-a-person';
 import type { WhereOnWhatsApp } from './where-they-are-on-whatsapp';
 
 /**
@@ -33,7 +34,7 @@ function inAList(names: string[]): string {
 
 /** The WhatsApp part alone, for the person's page. */
 export function canTheyCheckInOnWhatsApp(r: WhatTheRecordSays): string {
-  if (r.onNone) return 'On no check-in yet, so WhatsApp asks nothing.';
+  if (r.onNone) return 'Not in a check-in yet, so WhatsApp asks nothing.';
   if (r.onlyRuns?.length) return `Runs ${inAList(r.onlyRuns)} but ${r.onlyRuns.length === 1 ? 'does not take part in it' : r.onlyRuns.length === 2 ? 'takes part in neither' : 'takes part in none of them'}, so WhatsApp asks nothing.`;
   if (!r.phone) return 'Can’t check in on WhatsApp yet, because no phone number is saved for them.';
   if (!r.checkInsOnWhatsApp.length) return 'Can’t check in on WhatsApp yet, because none of their check-ins asks on WhatsApp.';
@@ -53,7 +54,7 @@ const HOW_THE_NUMBER_STANDS: Record<WhereOnWhatsApp, string> = {
  */
 export function theirPhoneLine(r: WhatTheRecordSays): string {
   if (!r.phone) return 'No phone number yet, so they can’t check in on WhatsApp.';
-  return `${r.phone}, ${HOW_THE_NUMBER_STANDS[r.where] || 'not connected yet'}. ${canTheyCheckInOnWhatsApp(r)}`;
+  return `${aNumberAsItReads(r.phone)}, ${HOW_THE_NUMBER_STANDS[r.where] || 'not connected yet'}. ${canTheyCheckInOnWhatsApp(r)}`;
 }
 
 /** A check-in that is still running, and asks on WhatsApp unless its lead set it to stay in the app. */

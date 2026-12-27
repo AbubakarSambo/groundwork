@@ -27,6 +27,7 @@ import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { KIND_OF_WORK_OPTION_LABEL } from '@/pages/board/WorkRecords'
 import { SHARE_A_LINK } from './ShareSection'
 import { whatYourOwnPartIs } from './ground-tabs'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 import { useALinksQrCode } from '@/lib/a-links-qr-code'
 import {
   type PeopleAndSetupProps, chasingSentence, settingsChangeSentence, theEndOnTheField, theTimeframeToSave, sessionsUpToTheEnd,
@@ -490,7 +491,7 @@ export function PeopleAndSetupAsPictured(props: PeopleAndSetupProps) {
             <p className="ds-text-secondary">{status}{problem && row.help?.action ? <>{' '}{row.help.action}</> : null}</p>
             <p className="ds-text-secondary">
               {phone
-                ? <>{`${isSelf ? 'Your' : 'Their'} phone number is ${phone}.`}{props.whatsAppIsOn && onWhatsApp?.says && !isSelf ? ` ${onWhatsApp.says}` : null}{' '}<button type="button" className="gwui-plain-link" onClick={() => openPart(p.id, 'number')}>Change</button></>
+                ? <>{`${isSelf ? 'Your' : 'Their'} phone number is ${aNumberAsItReads(phone)}.`}{props.whatsAppIsOn && onWhatsApp?.says && !isSelf ? ` ${onWhatsApp.says}` : null}{' '}<button type="button" className="gwui-plain-link" onClick={() => openPart(p.id, 'number')}>Change</button></>
                 : <>No phone number yet.{' '}<button type="button" className="gwui-plain-link" onClick={() => openPart(p.id, 'number')}>Add a number</button></>}
             </p>
             <div className="gwui-button-row">

@@ -1,3 +1,4 @@
+import { aNumberAsItReads } from '../whatsapp/one-number-for-a-person';
 import { aFigureWithItsUnit } from '../board/release-4-teams';
 import { theBoardSaidBack, aTimeOfDay, aTimeOfDaySaid } from '../entry/what-setup-knows';
 /**
@@ -890,7 +891,7 @@ export function stillToAskAbout(later: ANewCheckIn[]): string | null {
   return `You also talked about ${which}. If you still want ${later.length === 1 ? 'it' : 'them'}, I still need to know ${saidAsAList(whatIsStillMissing({ ...NOTHING_YET, newOnes: later }))}.`;
 }
 
-const reachedAt = (people: APerson[]) => saidAsAList(people.map((p) => `${p.name}${p.organisation ? ` from ${p.organisation}` : ''} (${[anAddress(p), p.phone].filter(Boolean).join(', ')})`));
+const reachedAt = (people: APerson[]) => saidAsAList(people.map((p) => `${p.name}${p.organisation ? ` from ${p.organisation}` : ''} (${[anAddress(p), p.phone && aNumberAsItReads(p.phone)].filter(Boolean).join(', ')})`));
 
 /** Their real address, never the one held for somebody known only by their number. */
 function anAddress(p: APerson): string | null {
@@ -1206,7 +1207,7 @@ export function saidBack(s: TheSetupSoFar, runs: Pick<WhatSheRuns, 'herNumberIsM
     ...theHandOversSaid(s.changes.flatMap((c) => (c.handTo ? [{ label: c.label, to: c.handTo.name, from: c.handTo.from, reportsTo: c.handTo.reportsTo }] : [])), 'will')];
   if (s.invite?.length) parts.push(`I will invite ${reachedAt(s.invite)} to join, in no check-in for now, and ${invitedBy(s.invite, 'will get a welcome from you')}.`);
   for (const p of s.invite ?? []) if (p.keeps?.length) parts.push(`${p.name.split(/\s+/)[0]} will keep ${saidAsAList(p.keeps.map((k) => k.name))} from then on, and will be told so with the welcome.`);
-  if (s.myPhone) parts.push(`I will keep ${s.myPhone} as your own WhatsApp number, so your check-ins reach you there as well as by email.`);
+  if (s.myPhone) parts.push(`I will keep ${aNumberAsItReads(s.myPhone)} as your own WhatsApp number, so your check-ins reach you there as well as by email.`);
   else if (runs.herNumberIsMissing && s.newOnes.length) parts.push('Your own WhatsApp number is not on record, so your check-ins will reach you by email. Tell me your number if you want them on WhatsApp as well.');
   /* "I will give you the other three tomorrow" (channels week 1, run 3): the say-back is the product's words, so it says once that more can come. */
   if (s.newOnes.length) parts.push('You can tell me more people to add at any time.');

@@ -1,3 +1,4 @@
+import { cameFrom } from '@/lib/where-you-came-from'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { directionApi } from '@/api/direction'
@@ -18,6 +19,8 @@ import { ShowAll } from '@/components/gw/ui/ShowAll'
 import { TheDeskAsPictured } from './TheDeskAsPictured'
 import { Paged } from '@/components/gw/ui/Paged'
 import { TheGoalsYouCanChange } from './TheGoalsYouCanChange'
+import { TheCheckInsYouRun } from './TheCheckInsYouRun'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 /**
  * THE DESK (S7, 20 November 2026), at #/company: the Company page renamed, with #/company/context folded into it (that
@@ -72,11 +75,12 @@ export function CompanyPage() {
           askWith={(q) => useAskStore.getState().showWith(q)}
           teams={toPeople ? '/org/members' : '#who-works-here'}
           goals={<TheGoalsYouCanChange />}
+          youRun={<TheCheckInsYouRun />}
           links={(directionOn || policyOn || stockOn) ? (
             <>
               {directionOn && <Link className="btn quiet sm" to="/direction">The company’s direction</Link>}
               {policyOn && <Link className="btn quiet sm" to="/policies">The policy board</Link>}
-              {stockOn && <Link className="btn quiet sm" to="/suite/stock">The stock list</Link>}
+              {stockOn && <Link className="btn quiet sm" to="/suite/stock" state={cameFrom('Desk', '/company')}>The stock list</Link>}
             </>
           ) : null}
           theDesksOwnParts={(
@@ -114,7 +118,7 @@ export function CompanyPage() {
             {/* Release 6 and release 9: each only where it is switched on (the server says). */}
             {directionOn && <Link className="gwui-plain-link" to="/direction">The company’s direction, and what it means for each team</Link>}
             {policyOn && <Link className="gwui-plain-link" to="/policies">The policy board, with every rule the organisation runs on</Link>}
-            {stockOn && <Link className="gwui-plain-link" to="/suite/stock">The stock list, with what came in and went out</Link>}
+            {stockOn && <Link className="gwui-plain-link" to="/suite/stock" state={cameFrom('Desk', '/company')}>The stock list, with what came in and went out</Link>}
           </div>
           {page.line && <Note>{page.line}</Note>}
 
@@ -123,6 +127,7 @@ export function CompanyPage() {
             ? <p className="gwui-panel-text">Everyone who works here, with their phone numbers, is on <Link to="/org/members">People</Link>.</p>
             : <TheDirectory people={page.desk?.directory ?? []} />}
           <TheStrategy p={page} />
+          <TheCheckInsYouRun />
           <TheGoalsYouCanChange />
         </>
       )}
@@ -293,7 +298,7 @@ function AddADocument({ onClose }: { onClose?: () => void } = {}) {
 export function aDirectoryLine(p: DirectoryEntry, isYou = false): string {
   const where = p.jobTitle && p.team ? `${p.jobTitle} in ${p.team}.` : p.jobTitle ? `${p.jobTitle}.` : p.team ? `Works in ${p.team}.` : ''
   const to = p.reportsTo ? `Reports to ${p.reportsTo}.` : ''
-  const phone = p.phone ? `${isYou ? 'Your' : 'Their'} phone number is ${p.phone}.` : ''
+  const phone = p.phone ? `${isYou ? 'Your' : 'Their'} phone number is ${aNumberAsItReads(p.phone)}.` : ''
   return [where, to, phone].filter(Boolean).join(' ')
 }
 
@@ -347,7 +352,7 @@ function TheStrategy({ p }: { p: Page }) {
     <>
       <Section heading="Is the strategy moving?">
         {!p.priorities?.length ? (
-          <Empty>No priorities yet.</Empty>
+          <Empty>Nobody has set the organisation’s priorities yet.</Empty>
         ) : (
           <div className="gwui-cards-3">
             {p.priorities.map(pr => <Priority key={pr.id} pr={pr} />)}

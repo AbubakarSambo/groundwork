@@ -1,3 +1,4 @@
+import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { theMatterWithoutTheClient } from '@/lib/the-matter-without-the-client'
 import type React from 'react'
 import { Section, Panel, Tag, ProofMark, Table, Placed } from '@/components/gw/ui'
@@ -47,7 +48,8 @@ export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTh
   const loans = c.type === 'loans'
   const office = c.type === 'office items'
   /* What else needs her here, from Today's share: everything on it but the bills and lines this panel already draws as its own rows (boards audit C1). */
-  const fromToday = theShareLessTheBoardsOwnRows(share, [...(c.needsYou.refs ?? []), ...(c.needsYou.toConfirm ?? []).map((q) => q.id)])
+  /* Each drawn as Today draws it, a long one split into a title and a line under it (recording 21, F2.3: a risk of four sentences stood whole in bold). */
+  const fromToday = theShareLessTheBoardsOwnRows(share, [...(c.needsYou.refs ?? []), ...(c.needsYou.toConfirm ?? []).map((q) => q.id)]).map((n) => ({ ...n, ...aSentenceAsARow(n.title, n.detail) }))
   /* The check-in's targets this reader is served, where one has a figure (no other part draws it) or its owner has not joined to see it, in the
      board's own words (D-11-R29-01: Johan's 50 suppliers and that Lerato and Johan had not joined were only on the whole board). */
   const targets = (((b as any)?.objectives ?? []) as any[]).filter((o) => typeof o.target === 'number' || o.notSeenYet)
@@ -123,7 +125,8 @@ export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTh
         </div>
       </Section>
 
-      <Section heading={c.every.heading} note={c.every.note} foot={c.every.foot ?? undefined}>
+      {/* A part with nothing in it and nothing to say is not drawn: a board with no items is served none (withNothingOfWhatItDoesNotHold). */}
+      {(c.every.rows.length > 0 || !!c.every.empty) && <Section heading={c.every.heading} note={c.every.note} foot={c.every.foot ?? undefined}>
         {c.every.rows.length ? (
           <Table
             caption={c.every.heading}
@@ -179,9 +182,9 @@ export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTh
             })}
           />
         ) : <Panel><p className="gwui-panel-text">{c.every.empty}</p></Panel>}
-      </Section>
+      </Section>}
 
-      <Section heading={c.patterns.heading} note={c.patterns.note} foot={c.patterns.foot ?? undefined}>
+      {(c.patterns.rows.length > 0 || !!c.patterns.empty) && <Section heading={c.patterns.heading} note={c.patterns.note} foot={c.patterns.foot ?? undefined}>
         <Panel>
           {c.patterns.rows.length ? c.patterns.rows.map((p) => (
             <div className="pb-card-top" key={p.title}>
@@ -190,7 +193,7 @@ export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTh
             </div>
           )) : <p className="gwui-panel-text">{c.patterns.empty}</p>}
         </Panel>
-      </Section>
+      </Section>}
 
       {c.followUp && (
         <Section heading={c.followUp.heading}>

@@ -81,7 +81,7 @@ export function whatTheTeamGets(opts: {
  * meeting". Whoever runs it reads who answered, by name where she may read their names (Msingi round 8, U4). A person who was asked reads
  * that their answers are in the report and how many people answered, never their own name said about them and never the lead's line.
  */
-export function whatTheLeadGets(opts: { theOneLine: string; whoAnswered: readonly (string | null)[]; runsIt?: boolean; label?: string | null }): {
+export function whatTheLeadGets(opts: { theOneLine: string; whoAnswered: readonly (string | null)[]; runsIt?: boolean; label?: string | null; /** The report's own first line on what came in, as this reader is served it. */ whatCameIn?: string | null }): {
   subject: string;
   lines: string[];
 } {
@@ -96,8 +96,10 @@ export function whatTheLeadGets(opts: { theOneLine: string; whoAnswered: readonl
     lines: [
       `${who.charAt(0).toUpperCase()}${who.slice(1)} ${one ? 'has' : 'have'} answered. Here is one report.`,
       opts.theOneLine.trim(),
-      /* One person cannot line up with anybody (Msingi round 9, mail 45). */
-      one ? 'It shows what they said, and what nobody is holding.' : 'It shows what each person said, where they line up, where they do not, and what nobody is holding.',
+      /* What came in, in the report's own first line, where it has one: "It shows what they said" told Fatima nothing that was reported
+         (recording 21, F2.1A). One person cannot line up with anybody (Msingi round 9, mail 45). */
+      opts.whatCameIn?.trim() ? (/[.!?]$/.test(opts.whatCameIn.trim()) ? opts.whatCameIn.trim() : `${opts.whatCameIn.trim()}.`)
+        : one ? 'It shows what they said, and what nobody is holding.' : 'It shows what each person said, where they line up, where they do not, and what nobody is holding.',
       one ? 'That is the thing to take into your next conversation with them.' : 'That is the thing to take into your next team meeting.',
     ],
   };

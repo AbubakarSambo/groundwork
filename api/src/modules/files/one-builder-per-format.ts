@@ -35,11 +35,12 @@ const esc = (s: string) => plain(String(s ?? '')).replace(/[\u0000-\u0008\u000B\
 
 /* ------------------------------------------------------------------ Word */
 
+/* Each heading has room above it and stays with what follows (recording 21, F2.8A: the headings sat cramped on the lines around them). */
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="22"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="22"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="160"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/></w:style>
 </w:styles>`;
 
@@ -177,18 +178,29 @@ const TABLE_SIZE = 9;
 const RULE = '#BFC7D2';
 const HEAD_FILL = '#E7ECF3';
 
-/** Each column's share of the width, from the longest thing in it, so a long column is wide and a column of figures narrow. */
-function columnWidths(columns: string[], rows: string[][], width: number): number[] {
+/**
+ * EACH COLUMN AT LEAST AS WIDE AS ITS LONGEST WORD, AND THE REST OF THE WIDTH SHARED BY HOW MUCH IT HOLDS (recording 22, F3.7A). Shared by
+ * characters alone, a column of short cells beside a long one was narrower than one of its words, so Fatima's PDF read "Busines s unit",
+ * "Octobe r 2026" and "₦185 ,000, 000". Each column now gets the set width of its longest word, header in bold included, and what is left goes
+ * by how much it holds, so a word is cut only where the words of every column together are wider than the page.
+ */
+export function columnWidths(doc: any, columns: string[], rows: string[][], width: number): number[] {
+  const words = (t: string) => String(t ?? '').split(/\s+/).filter(Boolean);
+  const least = columns.map((c, i) => 2 * CELL_PAD + Math.max(0,
+    ...words(c).map((w) => widthOf(doc, w, TABLE_SIZE, true)),
+    ...rows.flatMap((r) => words(r[i] ?? '').map((w) => widthOf(doc, w, TABLE_SIZE, false)))) + 1);
+  const floor = least.reduce((a, b) => a + b, 0);
+  if (floor >= width) return least.map((w) => (width * w) / floor);
   const want = columns.map((c, i) => Math.min(40, Math.max(6, String(c ?? '').length, ...rows.map((r) => String(r[i] ?? '').length))));
   const sum = want.reduce((a, b) => a + b, 0) || 1;
-  return want.map((w) => (width * w) / sum);
+  return least.map((w, i) => w + ((width - floor) * want[i]) / sum);
 }
 
 /** A table as a grid: a box for every cell, the header shaded and bold, and the header again at the top of each page it runs onto. */
 function aGrid(doc: any, columns: string[], rows: string[][]) {
   const left = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const widths = columnWidths(columns, rows, width);
+  const widths = columnWidths(doc, columns, rows, width);
   const bottom = () => doc.page.height - doc.page.margins.bottom;
   const heightOf = (cells: string[], bold: boolean) => Math.max(...columns.map((_, i) =>
     theLinesOf(doc, String(cells[i] ?? ''), TABLE_SIZE, bold, widths[i] - 2 * CELL_PAD).length * lineHeightOf(doc, TABLE_SIZE, bold))) + 2 * CELL_PAD;
@@ -206,6 +218,8 @@ function aGrid(doc: any, columns: string[], rows: string[][]) {
     doc.x = left;
     doc.y = y + h;
   };
+  /* A header never stands alone at the foot of a page: where it and the first row do not both fit, the table starts on the next page. */
+  if (rows.length && doc.y + heightOf(columns, true) + heightOf(rows[0], false) > bottom()) doc.addPage();
   drawRow(columns, true);
   for (const r of rows) drawRow(r, false);
   doc.moveDown(0.8);
@@ -318,6 +332,8 @@ function sheetOf(s: ASheet) {
   const into = d ? (d.into ?? width) : null;
   if (d && into !== null && first) rows[0][into] = rows[0][into] || d.heading || 'Difference';
   const ws = XLSX.utils.aoa_to_sheet(rows);
+  /* Every figure in a row reads as its total does, with commas: rows read "185000000" under a total of "1,242,500,000" (recording 22, F2.8A). */
+  for (let r = first; r <= last; r += 1) for (const c of figures) { const v = rows[r][c]; if (typeof v === 'number') ws[cellAt(c, r)] = aNumberCell(v); }
   if (d && into !== null) {
     for (let r = first; r <= last; r += 1) {
       const a = rows[r][d.of]; const b = rows[r][d.less];
@@ -345,13 +361,62 @@ function sheetOf(s: ASheet) {
   for (const f of s.formulas ?? []) ws[f.at] = aNumberCell(Math.round(f.value * 100) / 100, f.formula);
   const cols = Math.max(width, into !== null ? into + 1 : 0);
   if (cols && height >= 0) ws['!ref'] = XLSX.utils.encode_range({ s: { c: 0, r: 0 }, e: { c: cols - 1, r: height } });
-  if (s.widths) (ws as any)['!cols'] = s.widths.map((wch) => ({ wch }));
+  (ws as any)['!cols'] = theColumnWidths(rows, cols, s.widths).map((wch) => ({ wch }));
   return ws;
+}
+
+/**
+ * COLUMNS THAT FIT A WINDOW, WITH LONG CELLS WRAPPED (recording 22, F2.8A). Each column was as wide as its longest cell up to 60 characters,
+ * so a sheet of six text columns ran past the screen and Fatima read its last column as "or letter on fil". A column is as wide as it needs
+ * up to 40 characters, never narrower than 8 or than its widest word, and a sheet is kept to about 150 in all, each column giving up width by
+ * its share; every cell wraps (withEveryCellWrapped), so nothing is cut, it only takes more lines. Earlier a fixed 22 cut "Export Expansion
+ * Grant (Amendment) Bill 2026" to "Export Expansion Grant (Ar" (recording 21, F2.8A): that came from cutting, which wrapping now ends.
+ */
+const A_WINDOW = 150;
+export function theColumnWidths(rows: (string | number)[][], cols: number, asked: number[] = []): number[] {
+  const cells = (c: number) => rows.map((r) => String(r[c] ?? ''));
+  const word = (c: number) => Math.max(0, ...cells(c).flatMap((t) => t.split(/\s+/).map((w) => w.length)));
+  const least = Array.from({ length: cols }, (_, c) => Math.min(40, Math.max(8, word(c) + 2)));
+  const want = Array.from({ length: cols }, (_, c) => Math.min(40, Math.max(least[c], asked[c] ?? 0, Math.max(0, ...cells(c).map((t) => t.length)) + 2)));
+  const total = want.reduce((a, b) => a + b, 0);
+  if (total <= A_WINDOW) return want;
+  const spare = want.reduce((n, w, c) => n + (w - least[c]), 0);
+  const over = total - A_WINDOW;
+  return want.map((w, c) => Math.round(w - (spare ? (over * (w - least[c])) / spare : 0)));
+}
+
+/** Every cell set to wrap, top-aligned, in the file's one style list: xlsx writes no alignment of its own, so it is added to each cell style it wrote. */
+function withEveryCellWrapped(file: Buffer): Buffer {
+  const zip = XLSX.CFB.read(file, { type: 'buffer' });
+  const at = zip.FullPaths.findIndex((p: string) => /\/xl\/styles\.xml$/.test(p));
+  if (at < 0) return file;
+  const entry = zip.FileIndex[at] as any;
+  const styles = Buffer.from(entry.content).toString('utf8')
+    .replace(/<xf ([^>]*?xfId="\d+"[^>]*?)\/>/g, '<xf $1 applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>');
+  entry.content = Buffer.from(styles, 'utf8');
+  entry.size = entry.content.length;
+  return Buffer.from(XLSX.CFB.write(zip, { fileType: 'zip', type: 'buffer', compression: true }) as any);
+}
+
+/**
+ * A NAME CUT TO FIT, AT A WHOLE WORD AND NEVER ON A JOINING WORD: a report file's name (month run 13, R13-17) and a sheet's tab, which Excel
+ * keeps to 31 characters ("Two 2026 IDEC applications wort", recording 21, F2.8A).
+ */
+export function cutAtAWholeWord(text: string, most: number): string {
+  const words = String(text ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const kept: string[] = [];
+  for (const w of words) {
+    if ([...kept, w].join(' ').length > most) break;
+    kept.push(w);
+  }
+  if (!kept.length && words.length) kept.push(words[0].slice(0, most));
+  while (kept.length > 1 && /^(?:and|or|of|for|to|in|on|at|by|the|a|an|with|&|-|–)$/i.test(kept[kept.length - 1])) kept.pop();
+  return kept.join(' ').replace(/[\s,.;-]+$/, '');
 }
 
 /** Excel keeps a sheet's name to 31 characters, without \ / ? * [ ] or :, and each name once in a book. */
 function aSheetName(name: string, taken: Set<string>): string {
-  const base = String(name ?? '').replace(/[\\/?*[\]:]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Sheet';
+  const base = cutAtAWholeWord(String(name ?? '').replace(/[\\/?*[\]:]+/g, ' '), 31) || 'Sheet';
   let out = base; let n = 2;
   while (taken.has(out.toLowerCase())) { const tail = ` (${n++})`; out = `${base.slice(0, 31 - tail.length)}${tail}`; }
   taken.add(out.toLowerCase());
@@ -361,8 +426,11 @@ function aSheetName(name: string, taken: Set<string>): string {
 export function xlsxOf(sheets: ASheet[]): Buffer {
   const book = XLSX.utils.book_new();
   const taken = new Set<string>();
-  for (const s of sheets) XLSX.utils.book_append_sheet(book, sheetOf(s), aSheetName(s.name, taken));
-  return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  /* A sheet with nothing under its header is left out (recording 21, F2.8A: sheets that were a header row alone looked empty); a book of
+     nothing but those keeps its first, so the file still opens. */
+  const withRows = sheets.filter((s) => s.rows.length > (s.head === false ? 0 : 1) || (s.formulas ?? []).length > 0);
+  for (const s of withRows.length ? withRows : sheets.slice(0, 1)) XLSX.utils.book_append_sheet(book, sheetOf(s), aSheetName(s.name, taken));
+  return withEveryCellWrapped(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer);
 }
 
 /**

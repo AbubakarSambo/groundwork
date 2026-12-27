@@ -939,6 +939,8 @@ export interface AServedWorkRow {
   owner: string | null
   ownerParticipantId: string | null
   due: string | null
+  /** What is due on that day, where it is not the item itself ("a photo of the voucher"): the day is said as that thing's, never the item's. */
+  dueWhat?: string | null
   /** True where its stage is a finished one (Delivered, Accepted, Paid for), from the server's one list. */
   finished?: boolean
   /** The day somebody last spoke about it in a check-in, "2026-09-30" - the day of the line it came from. Null for a row added on the board. */

@@ -506,6 +506,13 @@ export function aHelloOnWhatsApp(running: string[] | null): string {
   return `Hello. Your check-in ${which} ${named.length === 1 ? 'is' : 'are'} open to you for this period, so what you tell me about your work goes into ${named.length === 1 ? 'it' : 'the one it is about'}. You can also ask me something.`;
 }
 
+/**
+ * WHETHER A MESSAGE IS A HELLO: what the model read it as, and the words' own pattern only where there is no reading (recording 21, F3.14:
+ * Comfort's "hi good morning" was read as a greeting, the pattern missed it, and she got the shrug instead of where she stands).
+ */
+export const itIsAHello = (understood: { kind: string } | null | undefined, words: string): boolean =>
+  understood ? understood.kind === 'greeting' : !!whatICanDoWith(words).hello;
+
 export function whatICanDoWith(input: string, running: string[] | null = null): { line: string; options: { key: string; label: string }[]; hello?: boolean } {
   const trimmed = (input ?? '').trim();
   /* A greeting is not a failed question (B-106). */

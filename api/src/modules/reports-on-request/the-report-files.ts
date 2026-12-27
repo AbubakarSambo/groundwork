@@ -10,7 +10,7 @@
  *     evidence index (every worked-out figure with where it sits and how it was worked out), and the list of documents read.
  * A line no document backs is said to be unverified, in every layout. Every file is made by the one builder for its kind (files/one-builder-per-format.ts).
  */
-import { docxOf, pdfOf, pptxOf, aRegisterWorkbookOf, TYPE_OF, type AFormat, type ASheet, type ASlide, type Block } from '../files/one-builder-per-format';
+import { docxOf, pdfOf, pptxOf, aRegisterWorkbookOf, cutAtAWholeWord, TYPE_OF, type AFormat, type ASheet, type ASlide, type Block } from '../files/one-builder-per-format';
 import { aNameAMachineMade } from '../documents/a-documents-name';
 import { theReconciliationAsSheets } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import type { AnAttachment } from '../email/attachments';
@@ -145,10 +145,18 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
   /* When and from what, never by whom: the assistant is Ask and the organisation's name, never "Groundwork", and the file says what it rests
      on, not who wrote it (the 21 December demo run, F5.E7; the slides below the same). */
   out.push({ t: 'small', text: [`Written on ${day} from ${w.sources.length === 1 ? 'one document' : `${w.sources.length} documents`}. Every part names the documents it rests on.`, w.recordStarts].filter(Boolean).join(' ') });
+  /* What each part rests on is said once, at the end of the part: a grey source line after every paragraph broke the reading (recording 21,
+     F2.8A). A line with nothing behind it still says so where it stands. */
+  const restsOn = (all: ASource[][]) => {
+    const seen = new Map<string, ASource>();
+    for (const s of all.flat()) if (!seen.has(nameOf(s))) seen.set(nameOf(s), s);
+    if (seen.size) out.push({ t: 'small', text: fromWords([...seen.values()]) });
+  };
   const lines = (heading: string, xs: ALine[], numbered = false, bulleted = false) => {
     if (!xs.length) return;
     out.push({ t: 'h2', text: heading });
-    xs.forEach((l, i) => { out.push({ t: bulleted ? 'li' : 'p', text: numbered ? `${i + 1}. ${sentence(l.text)}` : sentence(l.text) }); out.push({ t: 'small', text: fromWords(l.sources) }); });
+    xs.forEach((l, i) => out.push({ t: bulleted ? 'li' : 'p', text: numbered ? `${i + 1}. ${aLineSaid(l)}` : aLineSaid(l) }));
+    restsOn(xs.map((l) => l.sources));
   };
   lines('Summary', w.summary, false, w.summaryAsBullets === true);
   lines('What to know first', w.knowFirst, true);
@@ -156,13 +164,14 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
   for (const s of w.sections) {
     out.push({ t: 'h2', text: s.heading });
     for (const b of s.blocks) {
-      if (b.line) { out.push({ t: 'p', text: sentence(b.line.text) }); out.push({ t: 'small', text: fromWords(b.line.sources) }); }
+      if (b.line) out.push({ t: 'p', text: aLineSaid(b.line) });
       if (b.table) {
         if (b.table.title) out.push({ t: 'h3', text: b.table.title });
         out.push({ t: 'table', text: '', columns: b.table.columns, rows: b.table.rows });
-        out.push({ t: 'small', text: fromWords(b.table.sources) });
+        if (!b.table.sources.length) out.push({ t: 'small', text: UNVERIFIED });
       }
     }
+    restsOn(s.blocks.map((b) => [...(b.line?.sources ?? []), ...(b.table?.sources ?? [])]));
   }
   if (w.decisions.length) {
     out.push({ t: 'h2', text: 'Decisions for leadership' });
@@ -226,9 +235,10 @@ const aTableAsASheet = (t: ATable, heading: string): ASheet => {
   const at = (c: string) => t.columns.indexOf(c);
   const into = t.difference ? at(t.difference.heading) : -1;
   return {
-    name: t.title || heading,
+    /* A tab is a short name: the table's own title where it fits a tab whole, else its section's name, never the table's sentence cut at 31
+       characters: "Two 2026 IDEC applications have" named a sheet of three (recording 22, F2.8A). Two of one name are told apart by number (aSheetName). */
+    name: t.title && t.title.trim().length <= 31 ? t.title.trim() : heading || t.title,
     rows: [t.columns, ...t.rows],
-    widths: t.columns.map(() => 22),
     totals: (t.totals ?? []).map(at).filter((i) => i >= 0),
     difference: t.difference ? { of: at(t.difference.of), less: at(t.difference.less), into: into >= 0 ? into : null, heading: t.difference.heading } : null,
   };
@@ -243,7 +253,9 @@ export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
       ...w.sections.flatMap((s) => s.blocks.filter((b) => b.table).map((b) => aTableAsASheet(b.table!, s.heading))),
     ],
     register: {
-      name: 'Actions register', widths: [6, 60, 16, 28, 14, 10, 14, 40, 40], amount: 6, countBy: 5,
+      /* No total under Amount: an action's amount is what its item has at stake, so two actions on one item counted it twice, and the annual
+         register's 1,242,500,000 added the same ₦185,000,000 and ₦92,500,000 over and over (recording 22, F2.8A). */
+      name: 'Actions register', widths: [6, 60, 16, 28, 14, 10, 14, 40, 40], amount: null, countBy: 5,
       head: ['ID', 'Action', 'Area', 'Owner', 'Due', 'Priority', 'Amount', 'Evidence', 'Documents'],
       rows: w.register.map((r) => [r.id, r.action, r.area, r.owner, r.due, r.priority, r.amount, r.evidence, r.sources.map(nameOf).join('; ') || 'Unverified']),
     },
@@ -265,14 +277,7 @@ export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
  */
 const LONGEST_NAME = 70;
 export function aReportFileName(title: string): string {
-  const words = String(title ?? '').replace(/\([^)]*(?:\)|$)/g, ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
-  const kept: string[] = [];
-  for (const w of words) {
-    if ([...kept, w].join(' ').length > LONGEST_NAME) break;
-    kept.push(w);
-  }
-  while (kept.length > 1 && /^(?:and|or|of|for|to|in|on|at|by|the|a|an|with|&|-|–)$/i.test(kept[kept.length - 1])) kept.pop();
-  return kept.join(' ').replace(/[\s,.;-]+$/, '') || 'Report';
+  return cutAtAWholeWord(String(title ?? '').replace(/\([^)]*(?:\)|$)/g, ' ').replace(/[\\/:*?"<>|]+/g, ' '), LONGEST_NAME) || 'Report';
 }
 
 /** What a report is made as when they named no kind of file: the Word file to read, and the Excel file to work from. */

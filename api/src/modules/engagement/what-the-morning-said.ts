@@ -117,7 +117,7 @@ export async function theNumberedThingsAsTheyStandNow(prisma: any, sent: { numbe
     const item = itemId ? r?.account.items.find((i) => i.id === itemId) ?? null : null;
     if (!r || (!item && !w)) return `${asSent} The record no longer holds what this was about.`;
     const risk = x.risk ? risks.get(x.groundId)?.find((y) => y.itemId === item?.id) : null;
-    const theItem: APart[] = item ? [{ text: risk ? `${[x.words ? null : risk.risk.inShort, risk.text].filter(Boolean).join(' ')} It is a risk on ` : '' }, { fact: 'name', ref: item.id }, { text: risk ? ', which is ' : ' is ' }, { fact: 'stands', ref: item.id }, { text: '. It ' }, { fact: 'due', ref: item.id }, { text: '. ' }] : [];
+    const theItem: APart[] = item ? [{ text: risk ? `${[x.words ? null : risk.risk.inShort, risk.text].filter(Boolean).join(' ')} It is a risk on ` : '' }, { fact: 'name', ref: item.id }, { text: risk ? ', which is ' : ' is ' }, { fact: 'stands', ref: item.id }, { text: '. ' }, { fact: 'due', ref: item.id }, { text: '. ' }] : [];
     const itsWaits: APart[] = (w ? [w] : item?.waits ?? []).flatMap((y): APart[] => [{ fact: 'wait', ref: y.id }, { text: '. ' }]);
     const moved = item?.stood.slice(-1)[0];
     const since = moved && Number.isFinite(sentAt) && new Date(moved.on).getTime() > sentAt

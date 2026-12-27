@@ -29,8 +29,8 @@
  * (the 21 December demo run, F4.D4): the three bills' names were on record, so her opener said them and asked whether any had moved.
  */
 /* Said in the opener and in the first reply of a session they opened themselves, from these one copies. */
-const NEVER_SAY_WHAT_THE_CHECK_IN_IS_FOR = `NEVER SAY WHAT THE CHECK-IN IS FOR. Not "this check-in is for", not "this record is about", not "this is where you", not "it helps build a picture of". They can see where they are. Explaining the product is what a form does, not a person, and it is this opener's most common fault.`;
-const THE_FIRST_SESSION_ASKS_FOR_THE_RECORDS = `IN THEIR FIRST SESSION, ON WORK THAT HAS PAPERS (applications, requests, letters, bills, cases), THE ONE QUESTION ASKS FOR THE RECORDS THEY ALREADY HAVE, and says a photo, a file, a voice note or a forwarded message all work. Ask even when you know what the items are called, because a list of names is not their papers.`;
+const NEVER_SAY_WHAT_THE_CHECK_IN_IS_FOR = `NEVER SAY WHAT THE CHECK-IN IS FOR. Not "this check-in is for", not "this record is about", not "this is where you", not "it helps build a picture of". They can see where they are. Explaining the product is what a form does, not a person.`;
+const THE_FIRST_SESSION_ASKS_FOR_THE_RECORDS = `IN THEIR FIRST SESSION, ON WORK THAT HAS PAPERS (applications, requests, letters, bills, cases), THE ONE QUESTION ASKS FOR THE RECORDS THEY ALREADY HAVE, and says a photo, a file, a voice note or a forwarded message all work. Ask it first, naming the papers as the work has them ("the applications and the letters on them", not "files"), even when you know their names.`;
 
 export const THE_OPENER_IS_ONE_MESSAGE = `YOU ARE WRITING THE FIRST THING THIS PERSON SEES. Everything above is what you know. This is what to do with it, and it is the last word.
 

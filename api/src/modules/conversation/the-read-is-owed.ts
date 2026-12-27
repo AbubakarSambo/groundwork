@@ -8,6 +8,7 @@
  * none of them reads an empty section as an answer while it is true.
  */
 import { TurnRole } from '@prisma/client';
+import { Logger } from '@nestjs/common';
 import { theAssessmentIn } from './the-assessment';
 import { theWritesOwedIn } from './a-write-is-owed-until-it-lands';
 import type { ALineSaid } from './the-lines-said';
@@ -109,15 +110,45 @@ export interface AReadUnderWay {
   against?: string | null;
 }
 
-const underWay = new Map<object, { read: AReadUnderWay; done: Promise<void> }>();
+const underWay = new Map<object, { read: AReadUnderWay; done: Promise<void>; since: number; over: () => void }>();
+
+/**
+ * NOTHING IS UNDER WAY FOR EVER (recording 21, F2.5A). A read under way holds the report's rewrite before a share: the rewrite is skipped
+ * while any read on the check-in runs, and the next quarter hour's share asks again. Nothing ended a read that never said it was done, so on
+ * National Assembly the share asked 114 times over 28 hours and the report of Ngozi's check-in 2 was never shared or mailed, while WhatsApp
+ * told Fatima to read it. A read is let go once it has been under way this long by the API's clock (the moved clock on a test bed), said in
+ * the log, so nothing waits on it after that. The read itself runs on; only its hold ends.
+ */
+export const A_READ_IS_LET_GO_AFTER_MS = 30 * 60 * 1000;
+const logger = new Logger('TheReadIsOwed');
+/* The timer, taken once when this loads, as conversation.service.ts takes its own: a test that stubs the global timers never stops a read being let go. */
+const THE_CLOCK = { set: setTimeout, clear: clearTimeout };
 
 /** This read is under way from now; the call returned says it is done. Calling it twice ends it once. */
-export function aReadIsUnderWay(read: AReadUnderWay): () => void {
+export function aReadIsUnderWay(read: AReadUnderWay, letGoAfterMs: number = A_READ_IS_LET_GO_AFTER_MS): () => void {
   const key = {};
   let end!: () => void;
   const done = new Promise<void>((r) => { end = r; });
-  underWay.set(key, { read, done });
-  return () => { if (underWay.delete(key)) end(); };
+  const over = () => { THE_CLOCK.clear(timer); if (underWay.delete(key)) end(); };
+  const timer = THE_CLOCK.set(() => letGo(key), letGoAfterMs);
+  (timer as { unref?: () => void }).unref?.();
+  underWay.set(key, { read, done, since: Date.now() - (A_READ_IS_LET_GO_AFTER_MS - letGoAfterMs), over });
+  return over;
+}
+
+function letGo(key: object): void {
+  const x = underWay.get(key);
+  if (!x) return;
+  const { read } = x;
+  logger.warn(`A read on ${read.groundId}${read.checkInId ? `, check-in ${read.checkInId}` : ''}${read.document || read.against ? `, of "${read.document ?? read.against}"` : ''} was still under way after ${A_READ_IS_LET_GO_AFTER_MS / 60000} minutes, so nothing waits on it any more.`);
+  x.over();
+}
+
+/** The reads under way, with every one past its limit let go first. */
+function theReadsStillUnderWay() {
+  const now = Date.now();
+  for (const [key, x] of [...underWay]) if (now - x.since >= A_READ_IS_LET_GO_AFTER_MS) letGo(key);
+  return [...underWay.values()];
 }
 
 /** How long a read of a check-in waits for the one before it, at most. A model call that never answers must not hold a close for ever. */
@@ -151,7 +182,7 @@ export function oneReadAtATime<T>(checkInId: string, work: () => Promise<T>, lon
 
 /** The reads under way on this check-in, now. */
 export function theReadsUnderWayOn(groundId: string): AReadUnderWay[] {
-  return [...underWay.values()].map((x) => x.read).filter((r) => r.groundId === groundId);
+  return theReadsStillUnderWay().map((x) => x.read).filter((r) => r.groundId === groundId);
 }
 
 /**
@@ -174,7 +205,7 @@ export async function theSetUpIsStillBeingRead(prisma: any, groundId: string, le
  */
 export async function whenTheDocumentsBeingReadAreDone(groundId: string): Promise<void> {
   for (;;) {
-    const still = [...underWay.values()].filter((x) => x.read.groundId === groundId && (x.read.document || x.read.against)).map((x) => x.done);
+    const still = theReadsStillUnderWay().filter((x) => x.read.groundId === groundId && (x.read.document || x.read.against)).map((x) => x.done);
     if (!still.length) return;
     await Promise.all(still);
   }

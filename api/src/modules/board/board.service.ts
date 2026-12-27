@@ -3080,7 +3080,10 @@ export class BoardService {
           /* Whether it is finished, from the one list of finished stages, so Every deadline says its stage, never "Nobody has given a date" (D-08-R9-02). */
           ...(THE_FINISHED_STAGES.has(String(i.stage ?? '')) ? { finished: true } : {}),
           /* The day somebody last spoke about it: the day of the line it came from (request 112 a). Null for one added on the board. */
-          lastSaidOn: line?.createdAt ? new Date(line.createdAt).toISOString().slice(0, 10) : null,
+          /* Or the day it last moved, where that is later: Tunde's "approved" moved the spare parts to Done on 5 January, while the line it came
+             from was 4 January's, so check-in 2's report left it out of "What moved" (recording 22, F2.5A). */
+          lastSaidOn: [line?.createdAt ? new Date(line.createdAt).toISOString().slice(0, 10) : null, theStagesKept(i.fields).slice(-1)[0]?.on?.slice(0, 10) ?? null]
+            .filter((d): d is string => !!d).sort().pop() ?? null,
           fields: detailsOf(i),
           /* Each stage somebody said it was at, in order, for "Reported vs criteria met" (quality pass, 18 October, B-23). */
           ...(releaseOne && i.kind === 'deal' ? { stagesSaid: [...new Set([...theStagesKept(i.fields).map((x) => x.stage), ...(i.stage ? [String(i.stage)] : [])])] } : {}),

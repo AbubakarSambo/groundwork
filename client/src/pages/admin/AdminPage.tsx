@@ -12,6 +12,7 @@ import { formatMonthlyPrice, formatDollars, type SubscriptionPlan } from '@/api/
 import { SectionFailed } from './a-section-that-failed-says-so'
 import { Button, Panel, Stack, FieldLabel, TextField, TextArea, Note } from '@/components/gw/ui'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -1277,7 +1278,7 @@ function PeopleInOrg({ organizationId }: { organizationId: string }) {
         <div key={p.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
           <span style={{ fontWeight: 700, color: 'var(--gw-text)', minWidth: 110 }}>{p.name ?? '(no name given)'}</span>
           <a href={`mailto:${p.email}`} style={{ color: 'var(--gw-navy)' }}>{p.email}</a>
-          {p.phoneNumber && <span style={{ color: 'var(--gw-sub)' }}>{p.phoneNumber}</span>}
+          {p.phoneNumber && <span style={{ color: 'var(--gw-sub)' }}>{aNumberAsItReads(p.phoneNumber)}</span>}
           <span style={{ color: 'var(--gw-muted)', fontSize: 11 }}>{p.role.toLowerCase()}</span>
           {p.isPlatformAdmin && <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 20, background: 'var(--gw-blue-bg)', color: 'var(--gw-blue-t)' }}>platform</span>}
           {/* Whether the address works is the first thing support needs and the easiest to miss. */}

@@ -31,6 +31,7 @@ import { closeWhatTheyAnswered } from './information-gaps';
 import { theTeamMemberWhoWroteFrom, type TheTeamPorts } from './team-introductions';
 import type { TeamLoopService } from '../team-loop/team-loop.service';
 import { aCheckInCarriesWith } from '../assistant/a-message-is-carried';
+import { theNewWordsOnly } from '../email/the-new-words-only';
 
 export type AForwardForHer = {
   organizationId: string;
@@ -304,6 +305,8 @@ export class ExecutiveOnboardingService {
         const said = await hearHer(this.db, this.ports(), { organizationId: a.organizationId, userId: a.userId, message: own, now, channel: 'email' });
         if (said) return { became: 'her words', reply: said };
       }
+      /* Only what she forwards or attaches is material. Her own message with nothing under it is read by the one reader every mail goes to, and answered now, as on WhatsApp (D-17-R31-04: Rose's two questions were kept as material and became her own to-dos, after two sweeps). */
+      if (own === theNewWordsOnly(a.body ?? '') && !(await a.loadFiles()).length) return null;
       await keepWhatWasForwarded(this.db, this.intakePorts(), { organizationId: a.organizationId, principalUserId: speaking.principalUserId, fromUserId: speaking.speaker.userId, fromAddress: a.fromAddress, channel: 'email', providerId: a.providerId, subject: a.subject, body: a.body, receivedAt: a.receivedAt, files: await a.loadFiles(), beyondTheLimit: a.beyondTheLimit, now });
       /* Somebody who acts for her, asked about something that was missing, has answered it by sending this. */
       if (!speaking.speaker.isPrincipal) await closeWhatTheyAnswered(this.db, { organizationId: a.organizationId, email: a.fromAddress, now });

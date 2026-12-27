@@ -160,6 +160,7 @@ import type { TheAssessment } from '../conversation/the-assessment';
 import { aLabelTheyCanTellApart } from './four-check-ins-with-the-same-name';
 import { howCheckableIsYoursAlone } from './how-checkable-is-yours-alone';
 import { withWhetherEachOpensLater } from './whether-a-check-in-is-open-yet';
+import { whenTheyAnswered } from '../board/a-day-they-checked-in';
 import { writeADocumentsNumbers } from '../documents/write-a-documents-numbers';
 import { isThisSessionReleased, isTheTeamPictureNowShared, releasedSessionsOf } from '../reports/each-sessions-picture-is-released-on-its-own';
 import { theContextReadsEachTargetOnce, eachTargetOnceOnTheContextTab } from './the-context-reads-each-target-once';
@@ -403,6 +404,7 @@ export const RESOLUTION_ON_THE_GROUND = { id: true, endState: true, closedAt: tr
 
 export { SAFE_PARTICIPANT_SELECT } from './safe-participant-select';
 import { SAFE_PARTICIPANT_SELECT } from './safe-participant-select';
+import { everybodyTheLettersBelongTo } from '../reports/party-labels';
 
 /**
  * What the parties actually agree on, and what is still open.
@@ -573,6 +575,22 @@ export class GroundsService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * EVERYBODY WHO WAS EVER ON EACH CHECK-IN, FOR THE REPORT'S LETTERS (recording 22, F2.1). A report is stored with letters handed out by
+   * position among everybody on the check-in (reports/party-labels.ts), as the board keeps them (everyoneEver). The list and the check-in's
+   * page handed the door only the people still on it, so when Abubakar left National Assembly, Ngozi's "Participant B" was read against a
+   * roster where she was A, and her own Today page said "On Monday 4 January, Ngozi Eze B filed the list of National Assembly bills".
+   */
+  private async everyoneEverOn(groundIds: string[]): Promise<Map<string, any[]>> {
+    const rows = ((await Promise.resolve((this.prisma as any).groundParticipant?.findMany?.({
+      where: { groundId: { in: groundIds } },
+      ...everybodyTheLettersBelongTo({ ...SAFE_PARTICIPANT_SELECT, groundId: true, leftAt: true }),
+    })).catch(() => [])) ?? []) as any[];
+    const on = new Map<string, any[]>();
+    for (const r of rows) on.set(r.groundId, [...(on.get(r.groundId) ?? []), r]);
+    return on;
   }
 
   /**
@@ -1512,6 +1530,8 @@ export class GroundsService {
     const leaveOnTheList = await leaveOfThePeopleOn(this.prisma as any, [...orgGrounds, ...participantGrounds].map((g: any) => g.id));
     /* What each person sent, for every check-in on the list at once: the count marks a session answered only by a file from it. */
     const sentOnTheList = await whatEachPersonSent(this.prisma as any, [...orgGrounds, ...participantGrounds].map((g: any) => g.id)).catch(() => null);
+    /* Everybody ever on each, for the report's letters only (everyoneEverOn). */
+    const everyoneEverOnTheList = await this.everyoneEverOn([...orgGrounds, ...participantGrounds].map((g: any) => g.id));
     /* Who an admin has not let in yet on each check-in, with who was declined, read once for the list (decision 77). */
     const notLetInOnTheList = new Map<string, Map<string, { declined: boolean }>>();
     for (const g of [...orgGrounds, ...participantGrounds] as any[]) {
@@ -1843,7 +1863,7 @@ export class GroundsService {
           ...(() => {
             if (!mayReadTheReport || (!latestFinding && !latestSummary)) return { latestFinding: null, latestSummary: null };
             const me = ((allParticipants ?? []) as any[]).find(isMe);
-            const named = this.reportTextAsItWasShared({ ...(rest as any), participants: allParticipants, initiatorId: (rest as any).initiatorId ?? g.initiatorId ?? null }, { latestFinding, latestSummary }, fullReport?.sharedAs, me?.id ?? null, runsIt);
+            const named = this.reportTextAsItWasShared({ ...(rest as any), participants: everyoneEverOnTheList.get(g.id) ?? allParticipants, initiatorId: (rest as any).initiatorId ?? g.initiatorId ?? null }, { latestFinding, latestSummary }, fullReport?.sharedAs, me?.id ?? null, runsIt);
             return { latestFinding: aFindingThatReadsRight(named.latestFinding) as typeof named.latestFinding, latestSummary: named.latestSummary };
           })(),
           /*
@@ -2073,11 +2093,14 @@ export class GroundsService {
     /* How checkable each check-in was is a read of that person's answers, so each reader keeps
        their own and nobody else's. See how-checkable-is-yours-alone. */
     /* And whether each opens later, by this server's clock: the pages read it and never compare a date with the browser's (D-066). */
+    /* AND WHEN EACH PERSON CHECKED IN, BY THE BOARD'S ONE RULE (whenTheyAnswered): their first answer, never the clock closing it at
+       midnight. The session report said "Last updated on Tuesday 5 January at 12:04am, when Tunde checked in" from completedAt, though
+       Tunde answered on Monday morning (recording 22, F2.1A). The page reads this and works out nothing. */
     (ground as any).checkIns = withWhetherEachOpensLater(howCheckableIsYoursAlone(
       (ground.checkIns ?? []) as any[],
       (ground.participants ?? []) as any[],
       requestingUserId,
-    ));
+    )).map((c: any) => ({ ...c, checkedInAt: whenTheyAnswered({ ...c, firstAnsweredAt: c.turns?.[0]?.createdAt ?? null }) }));
 
     // Computed display fields - derived here so the client never needs to repeat the logic.
     const alignment = alignmentRead((ground as any).report);
@@ -2777,6 +2800,8 @@ export class GroundsService {
       .map((l: any) => (privateFileNamesHere.length ? { ...l, text: withoutPrivateFileNames(l.text ?? '', privateFileNamesHere) } : l));
     /* The lead's questions for people, one card each: never built for anybody else. See questionsForPeople. */
     const questionsForPeople = (isInitiatorViewer || viewerReadsAsAnAdmin) ? await this.theQuestionsForPeople(id).catch(() => []) : undefined;
+    /* Everybody ever on it, for the report's letters only (everyoneEverOn). */
+    const everyoneEver = (await this.everyoneEverOn([id])).get(id) ?? ((ground as any).participants ?? []);
     /*
      * AND WHAT THE LEAD SAYS IS NOT SETTLED ABOUT A TARGET, BESIDE THE TARGET.
      *
@@ -2955,7 +2980,7 @@ export class GroundsService {
                not run the check-in reads it only once that session is released (decision 76, item 4). */
             const mayRead = viewerRunsThisGround || teamPictureNowShared;
             const text = mayRead
-              ? this.reportTextAsItWasShared(ground as any, { sharedPicture: r.sharedPicture, theOpening: r.theOpening }, r.sharedAs, me?.id ?? null, viewerRunsThisGround)
+              ? this.reportTextAsItWasShared({ ...(ground as any), participants: everyoneEver }, { sharedPicture: r.sharedPicture, theOpening: r.theOpening }, r.sharedAs, me?.id ?? null, viewerRunsThisGround)
               : null;
             /*
              * AND THE STAND-IN LABELS NEVER, WHICHEVER FIELD THEY RIDE IN (decision 139, item 1). The text went through the

@@ -1,3 +1,4 @@
+import { theSessionReportAtAGlance } from './a-report-at-a-glance';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { leaveOutTheDifferencesTheRecordMovedPast } from './a-difference-the-record-moved-past';
 import { isTheRoundOver, whatEachSessionSays } from '../board/one-count-for-the-sessions';
@@ -2735,6 +2736,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
       theWholeCheckIn: [theWholeCheckInSays, theTargetsNowSaid].filter(Boolean).join('\n\n'),
       peopleAnswered: answered,
       peopleExpected: expected,
+      /* Who they are, by the same count, so the opening's count and what follows it cannot disagree (recording 21, F2.6). */
+      whoAnswered: (theCount.answeredIds ?? []).map((id: string) => labelById.get(id)).filter((l: string | undefined): l is string => !!l),
       differenceTopics,
       /* An evaluation check-in is about one person, who reads this: a performance plan, a promotion, a renewal
          and a probation (decision 75, item 25). */
@@ -6125,7 +6128,17 @@ happened, and what is in the way.`;
       } catch { continue; }
       try {
         const theOneLine = theLineAboutItFor(ground as any, p.userId === ground.initiatorId);
-        if (aStandingUpdate && theOneLine && asked.length && asked.every((a) => a.answered)) await this.email.sendTeamUpdateAllIn(p.email, theOneLine, (p.userId === ground.initiatorId || colleaguesAreNamedInTheReport(ground, p.id)) ? asked.map((a) => a.name) : asked.length, linkFor(p), sharedByAnAdminSentence, p.userId === ground.initiatorId, ground.label);
+        if (aStandingUpdate && theOneLine && asked.length && asked.every((a) => a.answered)) {
+          /* What came in, as the report tells it to the lead, read as she is served it: its story where it is written, else its first line
+             from the record (recordings 21 and 22, F2.1A), never the count of who answered, which the mail already says. */
+          const served: any = p.userId && p.userId === ground.initiatorId
+            ? await this.sessionReport(ground.id, sessionNumber, p.userId, ground.organizationId, true).catch(() => null)
+            : null;
+          const whatCameIn = served
+            ? withoutAStoredCount(String(((served.picture ?? []) as any[]).find((l) => l?.key === 'story')?.text ?? '')) || theSessionReportAtAGlance(served).picture || null
+            : null;
+          await this.email.sendTeamUpdateAllIn(p.email, theOneLine, (p.userId === ground.initiatorId || colleaguesAreNamedInTheReport(ground, p.id)) ? asked.map((a) => a.name) : asked.length, linkFor(p), sharedByAnAdminSentence, p.userId === ground.initiatorId, ground.label, whatCameIn);
+        }
         else {
           /* The finding itself, as this reader is served the report (spec section 7). Where it cannot be read, the notice goes as it always did. */
           const insight = await this.theInsightFor(ground, p, sessionNumber).catch(() => null);
@@ -6702,7 +6715,7 @@ happened, and what is in the way.`;
    */
   private async pictureInPlainSentences(
     facts: PersonFacts[],
-    about: { peopleAnswered: number; peopleExpected: number; differenceTopics: string[]; aboutOnePerson: boolean; theWholeCheckIn?: string },
+    about: { peopleAnswered: number; peopleExpected: number; differenceTopics: string[]; aboutOnePerson: boolean; theWholeCheckIn?: string; whoAnswered?: string[] },
     /* The check-in's account the sentences are checked against and cut by, and who each letter is (one-source plan, step 4). */
     theAccount: { account: TheAccount; who: ReadonlyMap<string, string>; groundId: string },
   ): Promise<ThePicture> {
