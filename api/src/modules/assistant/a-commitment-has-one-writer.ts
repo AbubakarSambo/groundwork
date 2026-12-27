@@ -12,6 +12,7 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import type { WhatAPromiseNowIs } from './a-correction-is-checked-like-a-claim';
+import { theDay } from './a-change-said-back-first';
 
 export async function addACommitment(
   prisma: PrismaService,
@@ -120,7 +121,7 @@ export async function settleAPromiseFromTheirWords(
  */
 export async function settleAPromiseByACorrection(
   prisma: PrismaService,
-  p: { id: string; table: 'commitment' | 'todo'; nowIs: WhatAPromiseNowIs; words?: string | null; byUserId?: string | null },
+  p: { id: string; table: 'commitment' | 'todo'; nowIs: WhatAPromiseNowIs; words?: string | null; byUserId?: string | null; dueOn?: Date | null },
   now: Date = new Date(),
 ): Promise<number> {
   const db = prisma as any;
@@ -134,6 +135,9 @@ export async function settleAPromiseByACorrection(
     await db.groundCommitment.update({ where: { id: p.id }, data: {
       status: open ? 'UNKNOWN' : p.nowIs, settledAt: open ? null : now, settledInCheckInId: null, settledWords: open ? null : p.words?.trim() || null, settledByParticipantId: open ? null : by?.id ?? null,
       ...(open ? { settledBy: null } : row?.status === p.nowIs ? {} : { settledBy: 'SAID' }),
+      /* A promise still to do, moved to another day, is due on that day, on the promise every list reads. Moses moved his brackets from
+         Wednesday to Thursday and was told so, while his list kept Wednesday (retest 38, D-03-R38-01). */
+      ...(open && p.dueOn ? { whenSaid: `by ${theDay(p.dueOn, now)}`, whenSaidWordForWord: false } : {}),
     } });
     return 1;
   }
