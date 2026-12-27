@@ -13,6 +13,10 @@ export const GroundworkEvents = {
      awaited by theAssessmentIsReady, just before it says the assessment is ready, so the items are part of the read: a read is not over, and
      nobody's page or answer reads it as over, until the item a person spoke of has moved. Payload: the same AssessmentReadyEvent. */
   RECORD_WRITTEN: 'assessment.recordWritten',
+  /* WHAT A CHECK-IN CHANGES ON THE BOARD IS READ (board/board.listener.ts, 27 December 2026): its items, promises, proof and figures, after
+     ASSESSMENT_READY, whether they moved anything, moved nothing, or failed. Payload: the same AssessmentReadyEvent. The report waits for
+     this, so it is written once, from the record those reads leave, and not again as each of them lands. */
+  READ_ONTO_THE_BOARD: 'assessment.readOntoTheBoard',
   /* THE PATTERN LIBRARY HAS READ A CHECK-IN (patterns/patterns.listener.ts), after ASSESSMENT_READY, whether it found anything, found
      nothing, or failed. Payload: the same AssessmentReadyEvent. The coach waits for this, so the patterns it reads have this check-in's
      period counted on them (Msingi Foods test month: the coach read the library one period late, so a weekly person was never coached

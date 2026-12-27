@@ -7,9 +7,9 @@ import { theDayOf } from './the-collections-board';
 import { mayReadTheLine, EVERYBODY, THE_LEAD, theLinesThisReaderMayRead, wasTakenBack } from '../conversation/who-may-read-a-line';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { fileProofThatWasFiledOnNothing } from '../documents/proof-filed-on-its-item';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { aMilestoneAcceptedIsAnInvoiceToRaise } from './release-5-projects';
-import { OnEvent } from '@nestjs/event-emitter';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { cleanText } from '../reports/what-the-record-actually-holds';
 import { inTheOrderSaid } from '../conversation/the-order-things-were-said';
@@ -81,6 +81,8 @@ export class BoardListener {
   constructor(
     private readonly prisma: PrismaService,
     private readonly anthropic: AnthropicService,
+    /* Optional so that a listener built by hand still works. */
+    @Optional() private readonly events?: EventEmitter2,
   ) {
     /* The risk writer reads with the same engine when a change comes from a part that has none (the history). */
     theRiskWriterReadsWith(this.anthropic as any);
@@ -139,6 +141,22 @@ export class BoardListener {
 
   @OnEvent(GroundworkEvents.ASSESSMENT_READY)
   async onCheckInCompleted(e: CheckInCompletedEvent | AssessmentReadyEvent) {
+    try {
+      await this.readWhatACheckInChanges(e);
+    } finally {
+      /* Said even when a read failed: the report is still written, from the record as it stands. */
+      this.events?.emit(GroundworkEvents.READ_ONTO_THE_BOARD, e);
+    }
+    /*
+     * WHAT NEEDS YOU IS READ AGAIN WHENEVER THE RECORD CHANGES, last, once the records, the proof and the figures are in (D-02-R4-01). It
+     * was read again only where an item came on record or proof was filed, and before the figures landed, so Achieng's "she had the
+     * electrician replace the socket on Tuesday" and her 2 hours left "Nothing on the record shows the plug point has been repaired"
+     * beside "Reefer downtime reached 5 hours". A check-in's lines are a change to the record, whatever they put on the items.
+     */
+    await theRecordChanged(e.groundId, null, { derived: true });
+  }
+
+  private async readWhatACheckInChanges(e: CheckInCompletedEvent | AssessmentReadyEvent) {
     const closed = typeof e.sessionNumber === 'number' && (await this.theRoundIsClosed(e.groundId, e.sessionNumber));
     /*
      * A FIGURE SAID REACHES ITS TARGET AT ONCE, BESIDE THE READ OF THE RECORDS, NOT BEHIND IT (D-360W), IN A ROUND OPEN OR CLOSED. It waited
@@ -183,13 +201,6 @@ export class BoardListener {
     await aSaleWonIsAnInvoiceToRaise(this.prisma, e.groundId).catch(() => 0);
     /* Release 5: a project's milestone accepted is an invoice to raise (release-5-projects). Off, nothing. */
     await aMilestoneAcceptedIsAnInvoiceToRaise(this.prisma, e.groundId).catch(() => 0);
-    /*
-     * WHAT NEEDS YOU IS READ AGAIN WHENEVER THE RECORD CHANGES, last, once the records, the proof and the figures are in (D-02-R4-01). It
-     * was read again only where an item came on record or proof was filed, and before the figures landed, so Achieng's "she had the
-     * electrician replace the socket on Tuesday" and her 2 hours left "Nothing on the record shows the plug point has been repaired"
-     * beside "Reefer downtime reached 5 hours". A check-in's lines are a change to the record, whatever they put on the items.
-     */
-    await theRecordChanged(e.groundId, null, { derived: true });
   }
 
   /** What this check-in's person said against each target, and what they said they had done, while that read is said to be under way. */

@@ -1169,7 +1169,11 @@ export class ReportsService {
     const mine = after.then(async () => {
       this.synthesisWaiting.delete(waitingFor);
       if (o.onlyIf && !(await o.onlyIf())) return undefined;
-      return this.synthesizeInTheOrganisationsDay(groundId, sessionNumber, o);
+      const written = await this.synthesizeInTheOrganisationsDay(groundId, sessionNumber, o);
+      /* A share that waited for this write is taken up now. It was asked again only at the next quarter hour, so a report written at 18:57
+         was shared at 19:00, and one that just missed it waited fifteen minutes (27 December 2026). */
+      void this.finishTheSharesAskedFor({ groundId }).catch((err: any) => this.logger?.warn?.(`Taking up the shares of ${groundId} failed, and the next quarter hour tries them again: ${err?.message}`));
+      return written;
     });
     if (this.synthesisQueue.has(groundId)) this.synthesisWaiting.set(waitingFor, mine);
     const tail = mine.catch(() => undefined);
@@ -1185,7 +1189,7 @@ export class ReportsService {
    * ONE RUN, ONCE (Msingi round 9, R9-12). A report takes minutes to write, and somebody can finish while it is written. It used to be
    * written again inline, up to three times, whenever the count of finished check-ins moved while it ran: one rewrite of a five-person
    * report took 17 to 30 minutes of model calls. Nobody finishing is left unread without it. Their finish asks for a report of its own
-   * (the reports listener, on ASSESSMENT_READY), which waits behind this run as the one waiting run (synthesizeInTurn) and reads the
+   * (the reports listener, on READ_ONTO_THE_BOARD), which waits behind this run as the one waiting run (synthesizeInTurn) and reads the
    * record as it stands when it starts; and the report is stamped with when what it read came in (builtAt), so the hourly catch-up
    * writes it again for anything that came in after.
    */
@@ -5915,24 +5919,22 @@ happened, and what is in the way.`;
      * kept when it closed, so what came in since does not move it.
      */
     if (itIsTheOneHeld) {
-      /* The rewrite is waited for no longer than a model call may take, then shares itself when done (recording 13, F2.6). And an answer
+      /* The rewrite is waited for no longer than a model call may take; once done it takes up the share itself (synthesizeInTurn). And an answer
          ready after the report was written is read by writing it again, whether or not it moved the story: an answer that wrote no line
          left the story as it was, and the share below waited for it for ever with nothing writing it (recording 17, ceb8fa64). */
       if (await this.theReportIsBehind(groundId)) {
         const rewrite = this.writeTheStoryAgain(groundId).catch((err: any) => this.logger.warn(`Writing the report of ${groundId} again before sharing it failed: ${err?.message}`));
         const cap = (this.anthropic as { theLongestCall?: number } | null)?.theLongestCall ?? 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const done = await (cap > 0 ? Promise.race([rewrite.then(() => true), new Promise<boolean>((go) => { timer = setTimeout(() => go(false), cap); })]) : rewrite.then(() => true));
+        await (cap > 0 ? Promise.race([rewrite, new Promise<void>((go) => { timer = setTimeout(go, cap); })]) : rewrite);
         clearTimeout(timer);
-        /* Past the cap it shares as it is, where it holds every answer (below); the rewrite shares what it still holds back once done. */
-        if (!done) void rewrite.then(() => this.release(groundId, organizationId, o)).catch(() => undefined);
       }
     }
     /*
      * AND NOT UNTIL IT HOLDS EVERY ANSWER OF THE SESSION (Msingi round 9, R9-11). A close writes its lines only once its assessment is
      * ready, so a report can be newer than every line and still not hold the last answers. An answer ready after the report was written
-     * is read by writing it again now; one still being read holds the share, and its own finish shares it (the reports listener) or the
-     * next quarter hour does (shareTheReportsWhoseTimeHasCome). Everybody is then told the same thing, at the same time.
+     * is read by writing it again now; one still being read holds the share, and its own finish shares it (the reports listener), or the
+     * write that reads it does (synthesizeInTurn). Everybody is then told the same thing, at the same time.
      */
     if (!(await this.itHoldsEveryAnswerOf(groundId, session))) return ground.report;
 
