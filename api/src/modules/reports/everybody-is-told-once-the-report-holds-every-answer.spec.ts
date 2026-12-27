@@ -217,13 +217,13 @@ describe('somebody who finishes a session that has not been shared yet is not to
 
   it('Kito finishes session 2 while the others are still in it: session 1 was shared, session 2 was not, so he is told nothing yet', async () => {
     const { listener, tell } = aListener({ releasedAt: new Date('2026-11-26T09:00:00Z'), releasedSessions: [1] });
-    await listener.onTheAssessmentReady({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
+    await listener.onceItIsReadOntoTheBoard({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
     expect(tell).not.toHaveBeenCalled();
   });
 
   it('somebody who finishes after session 2 was shared is still told', async () => {
     const { listener, tell } = aListener({ releasedAt: new Date('2026-11-26T09:00:00Z'), releasedSessions: [1, 2] });
-    await listener.onTheAssessmentReady({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
+    await listener.onceItIsReadOntoTheBoard({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
     expect(tell).toHaveBeenCalledWith('g-spend', 2, 'p-kito');
   });
 });

@@ -27,7 +27,7 @@ import { isThisSessionReleased, theSessionTheReportHolds } from './each-sessions
  *
  * Flow:
  *   checkin.completed  -> tell the admin and the other party; a repair writes the report at once.
- *   assessment.ready   -> when ALL parties finish any session:
+ *   read onto the board -> when ALL parties finish any session:
  *                           synthesize the report and move the ground to ACTIVE.
  *                           No payment gate between sessions.
  *   ground.activated   -> synthesize if needed, then release report.
@@ -85,15 +85,19 @@ export class ReportsListener {
     /*
      * THE REPORT WAITS FOR THE CONVERSATION'S ASSESSMENT (one source, 1 November 2026). The promises and waits a check-in adds are
      * read from its assessment, after the completion, so a report written now would miss them. It is written when the assessment
-     * and what was read from it are ready (onTheAssessmentReady, below). A repair is the backstop re-sending a completion whose
+     * and what was read from it are ready (onceItIsReadOntoTheBoard, below). A repair is the backstop re-sending a completion whose
      * assessment was written long ago, so it is written at once, as it always was.
      */
     if (event.source === 'repair') await this.writeAndRelease(event);
   }
 
-  /** When a conversation's assessment, and the promises and waits read from it, are ready. A decline is not an account: it never wrote a report, and still does not. */
-  @OnEvent(GroundworkEvents.ASSESSMENT_READY)
-  async onTheAssessmentReady(event: AssessmentReadyEvent) {
+  /**
+   * WRITTEN ONCE, AFTER WHAT THE CHECK-IN CHANGES IS READ (27 December 2026). It was written when the assessment was ready, beside the board's
+   * reads of the items, promises and figures; each that moved the record had it written again, at about four minutes a time, and a check-in's
+   * report was shared nine to eleven minutes after its last answer. A decline is not an account: it never wrote a report, and still does not.
+   */
+  @OnEvent(GroundworkEvents.READ_ONTO_THE_BOARD)
+  async onceItIsReadOntoTheBoard(event: AssessmentReadyEvent) {
     if (event.howItEnded === 'declined') return;
     /* A round read while it is still open feeds the record, the board and Ask; the report is written when the session ends, as before. */
     if (event.howItEnded === 'still open') return;

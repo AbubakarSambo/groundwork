@@ -75,7 +75,7 @@ describe('a report everybody finished is shared by the share job', () => {
     const grounds: any = { isSessionReadyForReport: jest.fn(async () => true) };
     const reports: any = { synthesize: jest.fn(), shareItself: jest.fn(), release: jest.fn(), tellThemTheReportIsReady: jest.fn(), wordTheReadsFor: jest.fn(async () => []) };
     const l = new ReportsListener(prisma, grounds, reports, {} as any, { get: () => undefined } as any);
-    await l.onTheAssessmentReady({ checkInId: 'c1', groundId: G, participantId: 'p1', sessionNumber: 1, howItEnded: 'closed by the clock' } as any);
+    await l.onceItIsReadOntoTheBoard({ checkInId: 'c1', groundId: G, participantId: 'p1', sessionNumber: 1, howItEnded: 'closed by the clock' } as any);
     expect(reports.shareItself).toHaveBeenCalledWith(G, 1);
     expect(reports.release).not.toHaveBeenCalled();
     expect(reports.tellThemTheReportIsReady).not.toHaveBeenCalled();
@@ -99,6 +99,24 @@ describe('a report everybody finished is shared by the share job', () => {
     await svc.finishTheSharesAskedFor();
     expect(t.report.releasedSessions).toEqual([1, 2]);
     expect(t.shares.find((s) => s.sessionNumber === 2).finishedAt).toBeInstanceOf(Date);
+  });
+
+  /* The renewal check-in of 27 December 2026: its share asked at 466s, while an answer was still being read, the report that read it was written
+     at 749s, and it was shared at 927s, by the quarter hour. */
+  it('the write that reads the last answer takes the share up at once, without the quarter hour', async () => {
+    const t = theTables();
+    let theReportHoldsIt = false;
+    const svc = theService(t, () => theReportHoldsIt);
+    Object.assign(svc, { synthesisWaiting: new Map(), synthesisQueue: new Map(), synthesizeInTheOrganisationsDay: jest.fn(async () => { theReportHoldsIt = true; }) });
+    await svc.shareItself(G, 1);
+    await settle();
+    expect(t.report.releasedSessions).toEqual([]);
+    await svc.synthesize(G, undefined, { onlyIf: async () => false });
+    await settle();
+    expect(t.report.releasedSessions).toEqual([]);
+    await svc.synthesize(G);
+    await settle();
+    expect(t.report.releasedSessions).toEqual([1]);
   });
 
   it('a session already shared is not shared again when everybody in comes a second time', async () => {
@@ -131,7 +149,7 @@ describe('everybody in on a check-in that shares now asks for the share without 
       tellThemTheReportIsReady: jest.fn(), wordTheReadsFor: jest.fn(async () => []),
     };
     const l = new ReportsListener(prisma, grounds, reports, {} as any, { get: () => undefined } as any);
-    return { order, run: () => l.onTheAssessmentReady({ checkInId: 'c2', groundId: G, participantId: 'p1', sessionNumber: 2, howItEnded: 'closed by the clock' } as any) };
+    return { order, run: () => l.onceItIsReadOntoTheBoard({ checkInId: 'c2', groundId: G, participantId: 'p1', sessionNumber: 2, howItEnded: 'closed by the clock' } as any) };
   }
 
   it('session 2 of a daily check-in with no set time: the share is asked for at once, and the report is written by the share', async () => {

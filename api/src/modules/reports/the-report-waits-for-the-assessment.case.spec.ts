@@ -1,12 +1,13 @@
 /**
  * THE REPORT WAITS FOR THE CONVERSATION'S ASSESSMENT (one source, 1 November 2026). A check-in's new promises and waits are
  * read from its assessment after the completion. The report used to be written on the completion itself, so it raced them and
- * could miss them. It is now written on ASSESSMENT_READY, which is said only once the promises and waits are written.
+ * could miss them. It is written once they are, and once the board has read what the check-in changes (READ_ONTO_THE_BOARD).
  *
  * Proved end to end with the real ConversationService.assessAndThenRead and the real ReportsListener, joined by an emitter: the
  * report built when the listener runs includes this check-in's new promise and new wait. The release and the notices are as before.
  */
 import { EventEmitter } from 'events';
+import { EVENT_LISTENER_METADATA } from '@nestjs/event-emitter/dist/constants';
 import { ConversationService } from '../conversation/conversation.service';
 import { ReportsListener } from './reports.listener';
 import { GroundworkEvents } from '../../common/events';
@@ -69,7 +70,10 @@ function aWorld() {
   listener.warmTheReads = jest.fn(async () => undefined);
   listener.notifyAdminOnCheckIn = jest.fn(async () => undefined);
   listener.notifyOnLateCorrection = jest.fn(async () => undefined);
-  const done = new Promise<void>((resolve) => bus.on(GroundworkEvents.ASSESSMENT_READY, async (e) => { await listener.onTheAssessmentReady(e); resolve(); }));
+  /* Changed 27 December 2026: the report follows the board's read, not the assessment beside it. The board here reads one more promise. */
+  bus.on(GroundworkEvents.ASSESSMENT_READY, async (e) => { await new Promise((r) => setImmediate(r)); commitments.push({ text: 'read by the board' }); bus.emit(GroundworkEvents.READ_ONTO_THE_BOARD, e); });
+  const on = (event: string) => (Reflect.getMetadata(EVENT_LISTENER_METADATA, ReportsListener.prototype.onceItIsReadOntoTheBoard) ?? []).some((x: any) => x.event === event);
+  const done = new Promise<void>((resolve) => { for (const event of Object.values(GroundworkEvents).filter(on)) bus.on(event, async (e) => { await listener.onceItIsReadOntoTheBoard(e); resolve(); }); });
   return { svc, listener, synthesize, seenByTheReport, done };
 }
 
@@ -79,7 +83,7 @@ describe('a check-in\'s report includes that check-in\'s new promise and wait', 
     await w.svc.assessAndThenRead({ id: 'ci-2', participantId: 'p-amani', groundId: 'g', sessionNumber: 2 }, { howItEnded: 'finished by the person', closedAt: new Date() });
     await w.done;
     expect(w.synthesize).toHaveBeenCalledTimes(1);
-    expect(w.seenByTheReport[0].promises).toEqual(['I will send Westgate the quote by Friday']);
+    expect(w.seenByTheReport[0].promises).toEqual(['I will send Westgate the quote by Friday', 'read by the board']);
     expect(w.seenByTheReport[0].waits).toEqual(['the price list']);
   });
 
@@ -96,7 +100,7 @@ describe('a check-in\'s report includes that check-in\'s new promise and wait', 
 
   it('a decline is not an account, and still writes no report', async () => {
     const w = aWorld();
-    await w.listener.onTheAssessmentReady({ checkInId: 'ci-2', groundId: 'g', participantId: 'p-amani', sessionNumber: 2, howItEnded: 'declined' });
+    await w.listener.onceItIsReadOntoTheBoard({ checkInId: 'ci-2', groundId: 'g', participantId: 'p-amani', sessionNumber: 2, howItEnded: 'declined' });
     expect(w.synthesize).not.toHaveBeenCalled();
   });
 });
