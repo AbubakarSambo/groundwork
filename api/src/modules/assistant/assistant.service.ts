@@ -7074,11 +7074,16 @@ export class AssistantService {
   private async aPromiseKeptAsSaid(organizationId: string, who: string | null, message: string, toWhom: string | null, groundId: string | null = null): Promise<string | null> {
     const caught = who ? catchCommitment(message) : null;
     if (!who || !caught) return null;
-    const text = whatTheyWouldDo(caught.text, toWhom);
     const userId: string | null = (await Promise.resolve(this.prisma.person.findFirst({ where: { organizationId, externalId: who, active: true }, select: { linkedUserId: true } })).catch(() => null) as any)?.linkedUserId ?? null;
-    const { checkIn } = await this.theCheckInAPromiseBelongsTo(organizationId, userId, groundId, message);
-    await keepAPromise(this.prisma, { organizationId, personExternalId: who, userId, groundId: checkIn?.groundId ?? null, text, dueSaid: caught.dueSaid, dueAt: null, source: 'said_in_a_message' });
-    return `${aPromiseAsASentence(text, caught.dueSaid).replace(/\.$/, '')}, and I have written that down${checkIn ? ` in "${checkIn.label}"` : ''}.`;
+    /* What the promise is and its day are the model's one reading, as a promise added in Ask is read (addACommitmentByChat): "I will take the new
+       float valves" was kept word for word, and "on Tuesday" with no date, so My work and Today said "I will take ..." and "Tuesday" while the
+       reply said Tuesday 26 January (retest 37, D-03-R37-04). The rules' words stay only for when the model reads nothing. */
+    const { draft, checkIn } = await this.theCheckInAPromiseBelongsTo(organizationId, userId, groundId, message);
+    const on = draft.dueOn ? new Date(`${draft.dueOn}T00:00:00Z`) : null;
+    const text = draft.promise?.trim() || whatTheyWouldDo(caught.text, toWhom);
+    const dueSaid = on ? `by ${theDay(on)}` : caught.dueSaid;
+    await keepAPromise(this.prisma, { organizationId, personExternalId: who, userId, groundId: checkIn?.groundId ?? null, text, dueSaid, dueAt: on, source: 'said_in_a_message' });
+    return `${aPromiseAsASentence(text, dueSaid).replace(/\.$/, '')}, and I have written that down${checkIn ? ` in "${checkIn.label}"` : ''}.`;
   }
 
   private async whatYouCanAsk(organizationId: string, personId: string, userId: string | null, message = ''): Promise<Reply> {

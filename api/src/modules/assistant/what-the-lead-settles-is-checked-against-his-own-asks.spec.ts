@@ -19,7 +19,9 @@ describe('the asks of the check-ins he runs', () => {
     /* R12-15: the reply says what was done, never "You run the Monday check-in, so ...". Changed 22 December (BB4, D-02-R22-01): the reply is
        written after the writes, so this is said to the step that writes it (the-reply-to-a-correction.ts), not to the check. */
     expect(CORRECTION_REPLY_PROMPT).toContain('Never thank them for an instruction of their own.');
-    expect(CORRECTION_REPLY_PROMPT).toContain('Say each change that was written, by name: whose it is, and what it says now. Say nothing else changed.');
+    /* Changed 28 December (retest 37, D-03-R37-06): what was written is said once for each thing they said, not row by row. */
+    expect(CORRECTION_REPLY_PROMPT).toContain('Say what was written once for each thing they told you, naming the check-in it went into');
+    expect(CORRECTION_REPLY_PROMPT).toContain('Say nothing else changed.');
     expect(asked).not.toContain('They run these check-ins, so');
     expect(asked).toContain('- ci-faith-3#r1.stillOpen.0: Faith Wambui, in Monday department updates: Groundwork means to ask');
   });

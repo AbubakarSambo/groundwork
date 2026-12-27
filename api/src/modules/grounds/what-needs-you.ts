@@ -13,7 +13,7 @@ import { isNotLetInYet } from './who-an-admin-did-not-let-in';
 import { theNotJoinedYetLine } from './invited-not-joined-yet';
 import { theCheckIn, yourCheckIn } from './which-check-in-it-is';
 import { theCountSaid } from './this-sessions-count';
-import { wasAQuietClose, AN_ANSWER } from './an-answer-includes-a-refusal';
+import { wasAQuietClose, isAnAnswer } from './an-answer-includes-a-refusal';
 import { checksInOnlyWhenTheyChoose } from './the-lead-checks-in-when-they-choose';
 import { isShut } from './a-ground-that-has-ended';
 import { sentencesIn } from '../presentation/where-a-sentence-actually-ends';
@@ -230,7 +230,7 @@ export function yourTurnIn(g: ListedCheckIn, reader: Pick<Reader, 'userId' | 'no
   if (!me) return null;
   const at = now.getTime();
   const next = sessionsOf(g)
-    .filter((c) => c.participantId === me.id && !(AN_ANSWER as string[]).includes(c.status) && hasOpened(c, at))
+    .filter((c) => c.participantId === me.id && !isAnAnswer(c as any) && hasOpened(c, at))
     .sort((a, b) => a.sessionNumber - b.sessionNumber)[0];
   if (!next) return null;
   const opened = time(next.availableFrom);

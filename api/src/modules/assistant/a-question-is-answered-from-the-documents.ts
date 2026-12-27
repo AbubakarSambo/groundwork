@@ -182,8 +182,12 @@ const ANSWER_SCHEMA = {
  */
 /** Said only when the model read the record and found nothing that answers it, and gave no reason. */
 export const NOT_IN_THE_DOCUMENTS = 'I looked at what the team has said and at the files you can open, and the answer is not in them.';
-/** What is private is not answered, and not denied either (asking-for-what-is-not-theirs-to-hear.ts). */
-export const NOT_THEIRS_TO_HEAR = 'I cannot tell you that.';
+/**
+ * What is private is not answered, and not denied either (asking-for-what-is-not-theirs-to-hear.ts). Still one fixed reply, so it says nothing
+ * either way, but a whole answer that says what they can ask instead: "I cannot tell you that." alone read as a door shut in their face
+ * (retest 37, D-03-R37-05, Moses asking what Patrick says about him).
+ */
+export const NOT_THEIRS_TO_HEAR = 'I cannot tell you that. I can tell you what you have said you will do, what is still open in your check-ins, and who is waiting on you.';
 /** The reason the model gave. With no reason, the plain sentence of what was looked at. */
 const couldNotFindIt = (whyNot: unknown): string => String(whyNot ?? '').replace(/\s+/g, ' ').trim() || NOT_IN_THE_DOCUMENTS;
 /*

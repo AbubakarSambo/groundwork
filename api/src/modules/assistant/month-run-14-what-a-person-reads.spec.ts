@@ -62,7 +62,8 @@ describe('R14-3: a correction that holds says what was checked and what changed'
     expect(CORRECTION_PROMPT).not.toMatch(/what said otherwise is put right/);
     expect(CORRECTION_PROMPT).toContain('in found, say what came and when ("Your routes file came in on Monday 25 January at 6:20 in the evening.")');
     expect(CORRECTION_PROMPT).toContain('So found says only what the record shows: never that anything was or will be changed');
-    expect(CORRECTION_REPLY_PROMPT).toContain('Say each change that was written, by name: whose it is, and what it says now.');
+    /* Changed 28 December (retest 37, D-03-R37-06): what was written is still named, once for each thing they said, not row by row. */
+    expect(CORRECTION_REPLY_PROMPT).toContain('Say what was written once for each thing they told you, naming the check-in it went into');
     expect(CORRECTION_REPLY_PROMPT).toContain('Never say anything was noted, marked, settled, ended, updated, kept, closed or put right unless it is one of the changes written.');
   });
 });

@@ -1,3 +1,4 @@
+import { theDayOn, theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 /**
  * WRITING THE ASSESSMENT, JUST AFTER THE CONVERSATION IS FINISHED (layer 1; the shape and the rules are in the-assessment.ts).
  *
@@ -107,6 +108,9 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
       },
     });
     if (!row) return null;
+    /* Every day the reading is given is the organisation's own day, never the UTC one (theDayOn). */
+    const zone = row.ground?.organizationId ? await theOrganisationsZone(deps.prisma as any, row.ground.organizationId).catch(() => null) : null;
+    const dayOf = (d: unknown) => theDayOn(d as any, zone ?? THE_PRODUCTS_OWN_ZONE);
 
     /* The messages, numbered: setup's words first, then each thing the person said in the check-in. */
     const messages: AMessage[] = [];
@@ -153,7 +157,7 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     /* In every check-in of theirs in this organisation (theirOpenPromisesAcrossTheOrganisation, retest 14, D-02-R14-07): one person, one set of promises. */
     const openPromises = (await theirOpenPromisesAcrossTheOrganisation<any>(deps.prisma, row.groundId, row.participantId, {
       select: { id: true, text: true, action: true, whenSaid: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 30,
-    })).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: isoOf(c.createdAt)?.slice(0, 10) ?? null })).filter((c) => c.text);
+    })).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt) })).filter((c) => c.text);
     /*
      * WHAT THE LEAD ATTACHED, WHICH EVERYBODY ON THE CHECK-IN MAY OPEN. A lead who puts the team's numbers in a sheet has given
      * them as surely as if she had typed them (Hafsah, 22 September), and what her assessment reads reaches everybody: the team's
@@ -185,7 +189,7 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
       select: { id: true, text: true, type: true, standing: true, aboutParticipantId: true, participantId: true, checkInId: true, createdAt: true, saidWordForWord: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
     })?.catch?.(() => [])) ?? []) as any[])
       .filter((r) => String(r.text ?? '').trim())
-      .map((r, i) => ({ id: `o${i + 1}`, who: fullName(r.participant?.user, r.participant?.nameGiven), on: isoOf(r.createdAt)?.slice(0, 10) ?? null, words: String(r.text).trim(), saidWordForWord: r.saidWordForWord === true, participantId: r.participantId, checkInId: r.checkInId ?? null, ...(r.id ? { lineId: String(r.id) } : {}) })));
+      .map((r, i) => ({ id: `o${i + 1}`, who: fullName(r.participant?.user, r.participant?.nameGiven), on: dayOf(r.createdAt), words: String(r.text).trim(), saidWordForWord: r.saidWordForWord === true, participantId: r.participantId, checkInId: r.checkInId ?? null, ...(r.id ? { lineId: String(r.id) } : {}) })));
     /*
      * AND WHAT THEY SENT (Msingi round 8, R8-6). Imani was told five times that nothing on the record backs what she said, though Kito's
      * inspection report holds the county certificate for the destruction she reported and Lerato's recount gives her figure. A claim is
@@ -200,7 +204,7 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     })?.catch?.(() => [])) ?? []) as any[])
       .filter((d) => d.participantId && mayBeProof(d.origin) && !d.participant?.leftAt && everybodyMayOpen(d, deps.contextEnabled !== false) && String(d.content ?? '').trim()), 8_000);
     for (const d of theirDocuments) {
-      othersOnTheRecord.push({ id: `o${othersOnTheRecord.length + 1}`, who: fullName(d.participant?.user, d.participant?.nameGiven), on: isoOf(d.createdAt)?.slice(0, 10) ?? null, words: `sent ${aDocumentsParts({ fileName: d.fileName, ...(d.holds ?? {}) }).said}, which says: ${d.says.replace(/\s+/g, ' ').trim()}`, saidWordForWord: false, participantId: d.participantId, checkInId: null });
+      othersOnTheRecord.push({ id: `o${othersOnTheRecord.length + 1}`, who: fullName(d.participant?.user, d.participant?.nameGiven), on: dayOf(d.createdAt), words: `sent ${aDocumentsParts({ fileName: d.fileName, ...(d.holds ?? {}) }).said}, which says: ${d.says.replace(/\s+/g, ' ').trim()}`, saidWordForWord: false, participantId: d.participantId, checkInId: null });
     }
     /*
      * WHAT THE RECORD HOLDS WITH EACH MESSAGE (decided for the client, 15 December 2026). A file is beside the message it came with: the one
@@ -274,12 +278,12 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     })?.catch?.(() => [])) ?? []) as any[]).filter((r) => String(r.text ?? '').trim()).reverse();
     /* In the order they were said, the lines of one message by where they stand in it (the-order-things-were-said, fix plan 16, V1). */
     const earlierInOrder = await inTheOrderSaid(deps.prisma, earlierLines);
-    const theirEarlierLines = earlierInOrder.map((r, i) => ({ id: `e${i + 1}`, entryId: String(r.id), on: isoOf(r.createdAt)?.slice(0, 10) ?? null, words: String(r.text).trim() }));
+    const theirEarlierLines = earlierInOrder.map((r, i) => ({ id: `e${i + 1}`, entryId: String(r.id), on: dayOf(r.createdAt), words: String(r.text).trim() }));
     /* The board, as this person may read it: the records and the waits are read in this same call (one-source plan, step 2). */
     const theBoard = await theBoardTheReadIsGiven(deps.prisma, { groundId: row.groundId, participantId: row.participantId, checkInId, isTheLead }).catch(() => null);
     const material: TheMaterial = {
       who, speaking: theSpeakerLine(row.participant), isTheLead, theLead: isTheLead ? null : fullName(row.ground?.initiator, null), checkIn: row.ground?.label ?? null,
-      on: isoOf(row.startedAt ?? row.completedAt ?? how.closedAt)?.slice(0, 10) ?? null, givenRole, priorities, goalsOnRecord, turns, sentOnTheirOwn, setup, documents,
+      on: dayOf(row.startedAt ?? row.completedAt ?? how.closedAt), givenRole, priorities, goalsOnRecord, turns, sentOnTheirOwn, setup, documents,
       draft: {
         claims: (((row.whatWeHave as any)?.claims ?? []) as any[]).map((c) => [c.said, c.number && `(${c.number}${c.measure ? ` ${c.measure}` : ''})`, c.date && `by ${c.date}`].filter(Boolean).join(' ')).filter(Boolean),
         /* The end card's lines are read from this assessment now, so they are not handed back to it as a draft. */
@@ -489,7 +493,7 @@ async function theirClaimsWeighedAgain(prisma: any, a: TheAssessment, others: An
     const claim = (theirs?.claims ?? []).find((c) => sq(c.words) && (sq(o.words).includes(sq(c.words)) || sq(c.words).includes(sq(o.words))));
     if (!theirs || !claim) continue;
     claim.theRecord = w.theRecord;
-    claim.otherLine = { who: a.about.who, on: (whenItWasSaid(a, w, null) ?? a.about.endedAt)?.slice(0, 10) ?? null, words: w.words, saidWordForWord: w.saidWordForWord === true };
+    claim.otherLine = { who: a.about.who, on: theDayOn(whenItWasSaid(a, w, null) ?? a.about.endedAt), words: w.words, saidWordForWord: w.saidWordForWord === true };
     await prisma.checkIn.update({ where: { id: o.checkInId }, data: { sessionReport: theirs as any } });
     touched.add(o.participantId);
   }

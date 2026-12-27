@@ -29,6 +29,18 @@ export function theDayZone(): string {
   return zoneOfTheRequest.getStore() ?? THE_PRODUCTS_OWN_ZONE;
 }
 
+/**
+ * THE DAY A MOMENT FALLS ON, as YYYY-MM-DD, in the organisation's zone (the zone in force by default): never the UTC day. Patrick's wait,
+ * raised at 01:14 on 19 January in Kampala (22:14 UTC on the 18th), was given to the reading as said on the 18th, so Ask and the board said
+ * "since Monday 18 January" while My work said 19 January (retest 37, D-03-R37-07).
+ */
+export function theDayOn(d: Date | string | number | null | undefined, zone: string | null | undefined = theDayZone()): string | null {
+  if (d == null) return null;
+  const at = new Date(d as any);
+  if (!Number.isFinite(at.getTime())) return null;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: isAZone(zone) ? zone : THE_PRODUCTS_OWN_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
 /** Runs `work` with the organisation's day in force. */
 export function inTheOrganisationsDay<T>(zone: string | null | undefined, work: () => T): T {
   return isAZone(zone) ? zoneOfTheRequest.run(zone, work) : work();
