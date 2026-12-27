@@ -327,11 +327,14 @@ describe('the morning, Today and the "check-in is complete" email read the same 
   });
 
   /* CHANGED (20-day run, retest 12, D-12-R12-03): the office board wrote the risk as a card of its own in What needs you, and Today's share,
-     drawn in the same panel, said it again. The share is the one writer now, so the board's own rows leave the item out, and the risk is on its row. */
-  it('the board reads it on the item, leaves What needs you to the lead\'s one list, and shows it only on Musa\'s own row for Musa', () => {
+     drawn in the same panel, said it again. The share is the one writer now, so the board's own rows leave the item out, and the risk is on its row.
+     CHANGED AGAIN 27 December 2026 (recording 22, F5.E5A): the board says it as the item's own row, named by the item, and the page leaves Today's
+     copy of it out by that id, so an admin who runs the check-in without leading it reads it too, and it is still said once. */
+  it('the board reads it on the item, says it once in What needs you by the item\'s id, and shows it only on Musa\'s own row for Musa', () => {
     const rows = [{ id: 'i-035', name: 'IDEC-2026-035 irrigation pumps', stage: 'Waiting on someone else', ownerParticipantId: 'p-musa', dueAt: null, fields: {}, proof: [], lastSaidOn: '2026-11-05' }] as any;
     const lead = buildTheOfficeItemsBoard({ rows, risks: new Map([['i-035', { text: KRIBI, actBy: '2026-11-14' }]]), people: [{ id: 'p-musa', firstName: 'Musa' }] as any, now, zone: 'Africa/Lagos', reader: { runsIt: true, participantId: 'p-ebele' } });
-    expect(lead.needsYou.rows).toEqual([]);
+    expect(lead.needsYou.rows).toEqual([{ title: KRIBI, says: '' }]);
+    expect(lead.needsYou.refs).toEqual(['item-i-035']);
     expect(lead.every.rows[0].inTheWay).toBe(KRIBI);
     const musa = buildTheOfficeItemsBoard({ rows, risks: new Map(), people: [{ id: 'p-musa', firstName: 'Musa' }] as any, now, zone: 'Africa/Lagos', reader: { runsIt: false, participantId: 'p-musa' } });
     expect(musa.needsYou.rows).toEqual([]);

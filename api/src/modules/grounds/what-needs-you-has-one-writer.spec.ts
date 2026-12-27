@@ -7,7 +7,10 @@ import { buildTheOfficeItemsBoard } from '../board/an-offices-open-items';
  * "WHAT NEEDS YOU" HAS ONE WRITER (20-day run, retest 12, D-08-R12-02, D-12-R12-03 and D2U2's Friday trips). Amani read Otieno's request twice
  * (a risk line and "You need to get back to Otieno Barasa") and Nia's one reshoot twice, with two latest days; Lilian read Chemka 2 twice,
  * once as the board's own card and once as the morning's line. One thing is now one risk, with one latest day, kept on the item it holds up
- * most, with the other items and the waits it is about; Today's one list says it once; and the office board writes no card of its own for it.
+ * most, with the other items and the waits it is about; and Today's one list says it once.
+ * Changed 27 December 2026 (recording 22, F5.E5A): the office board says the risk as the item's own row, because an admin who runs a check-in
+ * without leading it has no share of Today for it and read "Nothing needs you" over an overdue memo. The row carries the item's id, by which
+ * the board's page leaves Today's copy out, so it is still said once.
  */
 
 const NOW = new Date('2027-01-16T17:00:00Z');
@@ -56,14 +59,15 @@ describe('what needs you has one writer: one thing, one entry, one latest day', 
     expect(list.map((n) => n.title)).toEqual([riskLine]);
   });
 
-  it('Lilian\'s office board writes no card of its own for an item with a risk, so What needs you says Chemka 2 once', () => {
+  it('Lilian\'s office board says an item with a risk as one row, in the risk\'s words and by the item\'s id, so What needs you says Chemka 2 once', () => {
     const rows = [
       { id: 'w-chemka2', name: 'Chemka 2', stage: 'Waiting on someone else', ownerParticipantId: 'p-peter', dueAt: new Date('2027-01-15T09:00:00Z'), fields: {}, proof: [], saidIn: [], lastSaidOn: '2027-01-15', createdAt: NOW },
       { id: 'w-chemka4', name: 'Chemka 4', stage: 'Logged', ownerParticipantId: 'p-peter', dueAt: new Date('2027-01-14T09:00:00Z'), fields: {}, proof: [], saidIn: [], lastSaidOn: '2027-01-15', createdAt: NOW },
     ] as any;
     const risks = new Map([['w-chemka2', { text: 'Chemka 2 still waits for its inspection.', actBy: '2027-01-18' }]]);
     const b = buildTheOfficeItemsBoard({ rows, risks, people: [{ id: 'p-peter', firstName: 'Peter', isTheLead: false }], now: NOW, zone: 'Africa/Nairobi', reader: { runsIt: true, participantId: 'p-lilian' } });
-    expect(b.needsYou.rows.map((r) => r.title)).toEqual(['Chemka 4 is overdue']);
+    expect(b.needsYou.rows.map((r) => r.title)).toEqual(['Chemka 2 still waits for its inspection.', 'Chemka 4 is overdue']);
+    expect(b.needsYou.refs).toEqual(['item-w-chemka2', 'item-w-chemka4']);
     expect(b.every.rows.find((r) => r.who === 'Chemka 2')!.inTheWay).toBe('Chemka 2 still waits for its inspection.');
   });
 });
