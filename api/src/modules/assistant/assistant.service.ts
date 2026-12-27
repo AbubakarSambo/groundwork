@@ -3660,17 +3660,19 @@ export class AssistantService {
   private async whatClosingEachProjectNeeds(organizationId: string, userId: string): Promise<Map<string, { label: string; client: string | null; runIsOver: boolean; closing: NonNullable<ALiveCheckIn['closing']> }>> {
     const projects: any[] = (await Promise.resolve((this.prisma as any).ground?.findMany?.({
       where: { organizationId, initiatorId: userId, kindOfWork: { in: [...THE_PROJECT_KINDS] }, status: { notIn: [...A_GROUND_IS_OVER, ...NOT_SHARED_YET] }, participants: { some: { userId } } },
-      orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, label: true, status: true, scenario: true, kindOfWork: true, objectives: { select: { id: true } } },
+      orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, label: true, status: true, scenario: true, kindOfWork: true },
     })).catch(() => [])) ?? [];
     const ids = projects.map((g) => g.id);
-    const [milestones, clients] = await Promise.all([
+    const [targets, milestones, clients] = await Promise.all([
+      /* Which of them count towards a target, because that decides how each can end (theEndingsAreOf). */
+      ids.length ? theTargetsNow<{ groundId: string }>(this.prisma, { groundId: { in: ids } }, { select: { groundId: true } }) : ([] as { groundId: string }[]),
       ids.length ? Promise.resolve((this.prisma as any).workItem?.findMany?.({ where: { groundId: { in: ids }, kind: 'milestone', mergedIntoId: null }, orderBy: { dueAt: 'asc' }, select: { id: true, groundId: true, name: true, stage: true } })).catch(() => []) : [],
       theClientsOf(this.prisma, ids),
     ]);
     return new Map(projects.map((g) => [g.id, {
       label: String(g.label ?? ''), client: clients.get(g.id) ?? null, runIsOver: A_GROUND_HAS_STOPPED.includes(g.status),
       closing: {
-        endings: endStatesFor(theEndingsAreOf(g)).filter((e) => e.value !== 'NOT_YET').map((e) => ({ value: e.value, label: e.label })),
+        endings: endStatesFor(theEndingsAreOf({ ...g, objectives: targets.filter((t) => t.groundId === g.id) })).filter((e) => e.value !== 'NOT_YET').map((e) => ({ value: e.value, label: e.label })),
         open: ((milestones ?? []) as any[]).filter((m) => m.groundId === g.id && !THE_FINISHED_STAGES.has(String(m.stage ?? ''))).map((m) => ({ id: m.id, name: String(m.name ?? '') })),
       },
     }]));
