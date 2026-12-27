@@ -15,7 +15,7 @@ import { thePromisesCarriedOver, type APromiseCarriedOver } from '../board/a-pro
 import { theSalesMorning, theThingWithItsDeal, type TheSalesMorning } from './the-sales-morning-from-the-record';
 import { theCollectionsBoardFor } from '../board/the-collections-board.service';
 import type { TheCollectionsBoard, ABillOnTheBoard } from '../board/the-collections-board';
-import { anAmount, money as billMoney, theDueDay } from '../board/the-collections-board';
+import { anAmount, money as billMoney, theDueDay, theSumSaid } from '../board/the-collections-board';
 import { theBillsOnRecord, theBillsThisReaderMayRead, withTheEventsSaid } from '../board/the-collections-board.service';
 import { F, NOT_YET_RAISED } from '../board/the-collections-record';
 import { asHappened } from '../board/a-fee-note-due-on-an-event';
@@ -96,7 +96,11 @@ export interface AMorningLine {
   participantId?: string;
   /** A risk's records: its item, the waits it is about and the difference it was written from, so it is said once (theLinesSaidOnce). */
   about?: string[];
-  /** Said in the message without a number of its own: a count of what is still open from yesterday, not a thing to open. */
+  /** What it is and how it stands, where no board item is (`ref`): so it is told again only when that changes (what-the-morning-said.ts). */
+  told?: { is: string; stands?: string };
+  /** The day a risk must be acted on, where its item has no due day. */
+  dueOn?: string;
+  /** Said in the message without a number of its own: a count of what is still open from before, not a thing to open. */
   notAnItem?: boolean;
   /** The same thing in one short sentence, said where the message has no room for every line in full (a risk's own `inShort`). Its first sentence otherwise. */
   short?: string;
@@ -723,8 +727,7 @@ export function theCollectionsDirectMorning(input: TheCollectionsMorningInput): 
   const proven = paid.filter((b) => (b.proof ?? []).length > 0);
   const onAWord = paid.filter((b) => !(b.proof ?? []).length);
   const unpaid = bills.filter((b) => b.stage !== 'Paid');
-  let currency = 'KES';
-  const sum = (xs: ABillOnTheBoard[]) => xs.reduce((n, b) => { const a = amountOf(b); if (a) currency = a.currency; return n + (a?.value ?? 0); }, 0);
+  const sum = (xs: ABillOnTheBoard[]) => theSumSaid(xs.map(amountOf));
   /*
    * OWED IS EVERYTHING NOT PAID WITH PROOF (final real-model check, item 9). A payment counts only when it is in the bank, so a bill
    * marked paid on somebody's word is still owed, and is said so beside it. "KES 70,000 is owed on 3 fee notes" left out FN-006 and FN-007,
@@ -736,12 +739,13 @@ export function theCollectionsDirectMorning(input: TheCollectionsMorningInput): 
   const plural = (n: number) => (n === 1 ? word : `${word}s`);
 
   /* 1. What is owed, what is paid with proof, and what fell due today and why. */
-  const target: AMorningLine[] = [{
-    text: `${billMoney(owed, currency)} is owed on ${owedBills.length} ${plural(owedBills.length)}${noAmount ? `, and ${noAmount === owedBills.length ? (noAmount === 1 ? 'it has' : 'none of them has') : `${noAmount} of them ${noAmount === 1 ? 'has' : 'have'}`} no amount on record` : ''}.${onAWord.length ? ` ${onAWord.length === 1 ? 'One of them is' : `${onAWord.length} of them are`} marked paid on somebody’s word, with no slip or message on file.` : ''} ${proven.length ? `${billMoney(sum(proven), currency)} is paid with proof.` : 'Nothing is paid with proof yet.'}`,
+  /* With nothing billed yet there is nothing owed and nothing paid, so neither is said ("KES 0 is owed on 0 invoices"; the Busara run, B4.2). */
+  const target: AMorningLine[] = !bills.length ? [] : [{
+    text: `${owedBills.length ? `${owed ? `${owed} is owed on` : 'Nothing is paid yet on'} ${owedBills.length} ${plural(owedBills.length)}${noAmount ? `, and ${noAmount < owedBills.length ? `${noAmount} of them ${noAmount === 1 ? 'has' : 'have'} no` : noAmount === 1 ? 'it has no' : 'none of them has an'} amount on record` : ''}.${onAWord.length ? ` ${onAWord.length === 1 ? 'One of them is' : `${onAWord.length} of them are`} marked paid on somebody’s word, with no slip or message on file.` : ''} ` : ''}${proven.length ? `${sum(proven) || `${proven.length} ${plural(proven.length)}`} ${sum(proven) || proven.length === 1 ? 'is' : 'are'} paid with proof.` : 'Nothing is paid with proof yet.'}`,
     rank: 0,
   }];
   /* Marked paid with no proof is the people's to back (each one's record says it to the partner where Groundwork could not move them). */
-  if (onAWord.length) target.push({ text: `${listed(onAWord.map(numbered))} ${onAWord.length === 1 ? 'is' : 'are'} marked paid, ${billMoney(sum(onAWord), currency)}${onAWord.length > 1 ? ' in all' : ''}, with no proof filed.`, rank: 1, boardOnly: true });
+  if (onAWord.length) target.push({ text: `${listed(onAWord.map(numbered))} ${onAWord.length === 1 ? 'is' : 'are'} marked paid,${sum(onAWord) ? ` ${sum(onAWord)}${onAWord.length > 1 ? ' in all' : ''},` : ''} with no proof filed.`, rank: 1, boardOnly: true });
   const fell = unpaid.filter((b) => theDueDay(b) === today);
   for (const b of fell) {
     const why = b.event?.event ? asHappened(b.event.event) : f(b, F.dueWhen) ? asHappened(f(b, F.dueWhen)) : '';
@@ -816,7 +820,10 @@ export function theCollectionsDirectMorning(input: TheCollectionsMorningInput): 
   return {
     groundId: input.groundId, label: input.label, kind: 'collections',
     parts,
-    subjectAfterTheName: `${billMoney(owed, currency)} owed${first ? `, and ${first}` : fell.length ? `, and ${fell.length === 1 ? `${numbered(fell[0])} fell due today` : `${fell.length} fell due today`}` : nothing ? ', and nothing needs you today' : ''}`,
+    subjectAfterTheName: [
+      owed ? `${owed} owed` : null,
+      first ?? (fell.length === 1 ? `${numbered(fell[0])} fell due today` : fell.length ? `${fell.length} fell due today` : nothing ? 'nothing needs you today' : null),
+    ].filter(Boolean).join(', and ') || `today on ${input.label}`,
   };
 }
 
@@ -1104,11 +1111,11 @@ export async function theyWaitForAYesLines(prisma: any, ground: { id: string; or
     const day = ends.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' });
     if (ends.getTime() <= now.getTime()) {
       return anAdmin
-        ? { text: `${who}'s check-ins are paused, because nobody let them in within a week. Tell me to let them in, and their check-ins start again.`, rank: 3 }
+        ? { text: `${who}'s check-ins are paused, because nobody let them in within a week. Tell me to let them in, and their check-ins start again.`, rank: 3, told: { is: `let-in:${p.id}`, stands: 'paused' } }
         : { text: `${who}'s check-ins are paused, because no admin let them in within a week.`, rank: 9, boardOnly: true };
     }
     return anAdmin
-      ? { text: `${who} is waiting for you to let them in. They can check in until ${day}, and after that their check-ins pause.`, rank: 3 }
+      ? { text: `${who} is waiting for you to let them in. They can check in until ${day}, and after that their check-ins pause.`, rank: 3, told: { is: `let-in:${p.id}`, stands: 'waiting' } }
       : { text: `${who} is waiting for an admin to let them in, and can check in until ${day}.`, rank: 9, boardOnly: true };
   });
 }
@@ -1139,7 +1146,7 @@ export async function theDirectMorningFor(
   if (!ground) return m;
   /* And what she has to confirm before it goes on record (Rhea call, 25 November 2026), said the way Today says it. */
   const toConfirm = await Promise.resolve(prisma?.planProposal?.count?.({ where: { groundId: ground.id, status: 'PENDING' } })).catch(() => 0) ?? 0;
-  const confirm: AMorningLine[] = toConfirm ? [{ text: toConfirm === 1 ? 'One thing is waiting for you to confirm on the check-in. Nothing goes on record until you do.' : `${toConfirm} things are waiting for you to confirm on the check-in. Nothing goes on record until you do.`, rank: 3 }] : [];
+  const confirm: AMorningLine[] = toConfirm ? [{ text: toConfirm === 1 ? 'One thing is waiting for you to confirm on the check-in. Nothing goes on record until you do.' : `${toConfirm} things are waiting for you to confirm on the check-in. Nothing goes on record until you do.`, rank: 3, told: { is: `to-confirm:${ground.id}`, stands: String(toConfirm) } }] : [];
   /*
    * THE RISKS, FROM THE ONE STORE (board/the-risk-writer.ts; Halden round 3, group 11), first in what needs her: each with its latest
    * useful day, its cost, the rule or lesson it rests on and who should act. And the invitations that lapsed, said once, in one line.
@@ -1152,13 +1159,13 @@ export async function theDirectMorningFor(
      the one list's rule below, as every other line is. */
   const differences = await theDifferencesThisReaderMaySee(prisma, ground.id, { runsIt: true, participantId: null }).catch(() => []);
   const riskLines: AMorningLine[] = [
-    ...risks.map((r) => ({ text: r.text, rank: 1, ref: `risk-${r.itemId}`, about: everythingARiskIsAbout(r.itemId, r.risk), ...(r.risk.inShort ? { short: r.risk.inShort } : {}) })),
+    ...risks.map((r) => ({ text: r.text, rank: 1, ref: `risk-${r.itemId}`, about: everythingARiskIsAbout(r.itemId, r.risk), dueOn: r.risk.actBy, ...(r.risk.inShort ? { short: r.risk.inShort } : {}) })),
     ...differences.map((d) => { const x = theDifferenceSaid(d); return { text: [x.title, x.says].filter(Boolean).join(' '), rank: 1, ref: `difference-${d.id}` }; }),
   ];
   const lapsed = await theInvitationsThatLapsed(prisma, ground.id, now);
   /* A check-in whose work is all done, or that nobody has answered in three rounds: the step is offered, never taken (gap B). */
   const runItsCourse = await aCheckInThatHasRunItsCourse(prisma, ground.id, now).catch(() => null);
-  const withAll = withTheWaitingSaid(m, [...riskLines, ...confirm, ...(lapsed ? [{ text: lapsed.text, rank: 3, ref: 'lapsed-invitations' }] : []), ...(await theyWaitForAYesLines(prisma, ground, opts.leadUserId, now)), ...(runItsCourse ? [{ text: runItsCourse, rank: 4 }] : [])]);
+  const withAll = withTheWaitingSaid(m, [...riskLines, ...confirm, ...(lapsed ? [{ text: lapsed.text, rank: 3, ref: 'lapsed-invitations', told: { is: `lapsed:${ground.id}`, stands: lapsed.ids.join(',') } }] : []), ...(await theyWaitForAYesLines(prisma, ground, opts.leadUserId, now)), ...(runItsCourse ? [{ text: runItsCourse, rank: 4, told: { is: `ran-its-course:${ground.id}` } }] : [])]);
   /* WHAT NEEDS HER, SAID ONCE BY WHAT IT IS ABOUT (one-source audit, R5): the board's rows, the store's risks and the rest are one list by the
      rule Today's list is said by (grounds/what-needs-you-said-once.ts), never put together here a second way. */
   const said = { ...withAll, parts: withAll.parts.map((p) => (p.key !== 'needsYou' ? p : { ...p, lines: theLinesSaidOnce(p.lines, (l) => ({ text: l.text, records: l.about ?? theRecordABoardRowIsAbout(l.ref), aRisk: !!l.ref?.startsWith('risk-') })) })) };
@@ -1168,16 +1175,16 @@ export async function theDirectMorningFor(
   return {
     ...said,
     ...(subject ? { subjectAfterTheName: subject } : {}),
-    ...(risks.length || lapsed ? { toldWhenItGoes: { risks: risks.map((r) => aRiskToldKey(r.itemId, r.risk.key)), facts: risks.length ? await theFactsUnder(prisma, ground.id, risks) : {}, lapsed: lapsed?.ids ?? [] } } : {}),
+    ...(risks.length || lapsed ? { toldWhenItGoes: { risks: risks.map((r) => aRiskToldKey(r.itemId)), facts: risks.length ? await theFactsUnder(prisma, ground.id, risks) : {}, lapsed: lapsed?.ids ?? [] } } : {}),
   };
 }
 
-/** The once-key of a risk told to the lead, by her morning, the same-day message or the close message. */
-export const aRiskToldKey = (itemId: string, key: string) => `risk.told.${itemId}.${key}`;
-/** The facts under each risk, the item's fingerprint (account/the-record-changed), by its told key: kept with the telling (recording 11). */
-export async function theFactsUnder(prisma: any, groundId: string, risks: { itemId: string; risk: { key: string } }[]): Promise<Record<string, string>> {
+/** The once-key of a risk told to the lead, by her morning, the same-day message or the close message: by its item, as the model may write another day for it with nothing changed. */
+export const aRiskToldKey = (itemId: string) => `risk.told.${itemId}`;
+/** The facts under each risk, how its item stands (account/the-record-changed), by its told key: kept with the telling (recording 11). */
+export async function theFactsUnder(prisma: any, groundId: string, risks: { itemId: string }[]): Promise<Record<string, string>> {
   const prints = await theFingerprintsOf(prisma, groundId).catch(() => null);
-  return Object.fromEntries(risks.filter((r) => prints?.items[r.itemId]).map((r) => [aRiskToldKey(r.itemId, r.risk.key), prints!.items[r.itemId]]));
+  return Object.fromEntries(risks.filter((r) => prints?.stands[r.itemId]).map((r) => [aRiskToldKey(r.itemId), prints!.stands[r.itemId]]));
 }
 
 /**
@@ -1218,7 +1225,7 @@ export async function theInvitationsThatLapsed(prisma: any, groundId: string, no
 export function onlyWhatWasSaid(told: TheDirectMorning['toldWhenItGoes'] | undefined, said: readonly string[]): TheDirectMorning['toldWhenItGoes'] | undefined {
   if (!told) return told;
   const ids = said.filter((r) => r.startsWith('risk-')).map((r) => r.slice('risk-'.length));
-  return { ...told, risks: told.risks.filter((k) => ids.some((id) => k.startsWith(aRiskToldKey(id, '')))), lapsed: said.includes('lapsed-invitations') ? told.lapsed : [] };
+  return { ...told, risks: told.risks.filter((k) => ids.some((id) => k === aRiskToldKey(id))), lapsed: said.includes('lapsed-invitations') ? told.lapsed : [] };
 }
 
 export async function markWhatTheMorningTold(prisma: any, told: TheDirectMorning['toldWhenItGoes'] | undefined, now: Date): Promise<void> {
@@ -1276,7 +1283,7 @@ async function theDirectMorningWithoutTheWaiting(
   if (collections) {
     const leadRow = people.find((p) => p.isTheLead)?.id ?? null;
     const served = opts.board?.collections ?? await theCollectionsBoardFor(prisma, ground.id, { runsIt: true, participantId: leadRow }, now).catch(() => null);
-    const bills = await withTheEventsSaid(prisma, theBillsThisReaderMayRead(await theBillsOnRecord(prisma, ground.id), { runsIt: true, participantId: leadRow }), { userId: opts.leadUserId, isTheLead: true }, zone).catch(() => []);
+    const bills = await withTheEventsSaid(prisma, theBillsThisReaderMayRead(await theBillsOnRecord(prisma, ground.id, now), { runsIt: true, participantId: leadRow }), { userId: opts.leadUserId, isTheLead: true }, zone).catch(() => []);
     return {
       ...theCollectionsDirectMorning({ groundId: ground.id, label: ground.label, billWord: collections.billWord, loans: collections.type === 'loans', bills, served, people, hers, account, lastCheckIn, firstOpened, sessions, workingDays: ground.workingDays ?? null, now, zone, records }),
       ...nudgeable,

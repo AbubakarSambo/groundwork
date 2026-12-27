@@ -36,7 +36,7 @@ export const BUSINESS_INITIATED: ReadonlySet<string> = new Set([
   'checkin-open', 'due-tomorrow', 'opens-soon', 'closes-soon', 'overdue', 'team-almost-in', 'your-view-matters', 'lead-summary',
   /* The same words as the opening notice, to somebody it never reached (engagement/a-person-the-opening-never-reached.ts). It is the day's routine message and not an opening, so it counts. */
   'checkin-catch-up',
-  'anchor-weekly-insight', 'anchor-follow-up',
+  'anchor-weekly-insight', 'anchor-follow-up', 'direction-waiting',
   'report', 'report-retry', 'request-waiting', 'request-decided', 'request-decided-with-reason', 'review-started', 'review-decided',
   /* A thank-you for an answer when the report has nothing in it yet: Groundwork writes it first, it has no template, so it goes inside the 24 hours only (Drop Access run 1, item 22). */
   'report-thanks',
@@ -107,6 +107,10 @@ export const FIRST_MESSAGES: ReadonlySet<string> = new Set([
   'team-nudge',
   /* The year-end offer and the welcome back (engagement/the-new-year.ts) are the day's routine message to a lead or an admin. */
   'new-year',
+  /* The company's new direction, waiting for the head of a team to agree to it: the day's routine message, tried again the next morning when it is held. */
+  'direction-waiting',
+  /* What a check-in found, and the clock closing a session: news that follows the day's message about the same check-in, so each is counted like any other (the burden test). */
+  ROUND_CLOSED_KIND, 'closed-by-the-clock',
 ]);
 /**
  * APPROVALS GO STRAIGHT AWAY (decision 92, item 3). Telling an approver that a request waits for them
@@ -116,19 +120,11 @@ export const FIRST_MESSAGES: ReadonlySet<string> = new Set([
  */
 /* `requests-waiting` is the same kind of message said once for several that arrived together (the-approvals-summary.ts): it goes straight away too, and is not the person's one message of the day. */
 export const APPROVALS: ReadonlySet<string> = new Set(['request-waiting', 'requests-waiting']);
-/**
- * THE CLOCK CLOSING A SESSION (decision 107). It is not one of the day's first messages, so it never uses up the
- * count (it is told with what the person said kept, and the report follows). But it is still Groundwork writing
- * first, so the person's own "Not now" today holds it, as it holds the others; STOP and the 24 hours hold it
- * anyway, through the gates before this one.
- */
 /*
  * THE LEAD'S OWN NUDGE (nudges that get answers, 20 October). The lead pressed "Nudge Peter": it is not the day's routine message, so it
  * neither counts towards the one a day nor is held by it, but Peter's own "Not now" today holds it, as STOP and quiet hours do.
  */
-export const ONLY_HELD_BY_NOT_NOW: ReadonlySet<string> = new Set(['closed-by-the-clock', 'lead-nudge', 'year-end-draft-ready', 'year-end-final', 'introduction', 'team-introduction', 'team-ask', 'risk-today', 'carried', ROUND_CLOSED_KIND, WELCOME_KIND]);
-/** The messages that mark a day a check-in opens or closes, when two may go. */
-export const OPENING_OR_CLOSING: ReadonlySet<string> = new Set(['checkin-open', 'opens-soon', 'closes-soon', 'closes-in-half-an-hour']);
+export const ONLY_HELD_BY_NOT_NOW: ReadonlySet<string> = new Set(['lead-nudge', 'year-end-draft-ready', 'year-end-final', 'introduction', 'team-introduction', 'team-ask', 'risk-today', 'carried', WELCOME_KIND]);
 /**
  * THE MESSAGES THAT WENT BEFORE THIS RELEASE: the report after a session closes. Every other message
  * Groundwork starts is new, and goes to an organisation only once it has turned WhatsApp on (decisions
@@ -273,6 +269,8 @@ TEMPLATES['report-retry'] = TEMPLATES.report;
 TEMPLATES['lead-nudge'] = TEMPLATES['your-view-matters'];
 /* The catch-up for somebody the opening notice never reached is the opening notice's own template: no new template (Hafsah, 8 October). */
 TEMPLATES['checkin-catch-up'] = TEMPLATES['checkin-open'];
+/* The direction waiting for somebody's agreement is something asked of them that waits, so it goes in that template: no new one. */
+TEMPLATES['direction-waiting'] = TEMPLATES['request-waiting'];
 /*
  * THE FIRST MESSAGE TO A NUMBER (decision 106 item 2). Ours, for Hafsah: whatever the first message is, it goes
  * in this one template, naming the organisation, with the message's own words, and how to end it. Hafsah's

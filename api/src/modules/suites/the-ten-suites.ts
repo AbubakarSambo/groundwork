@@ -17,6 +17,7 @@
  * manager. The old "Who approves?" answer was kept and never read, so it is gone (Batch S, S1).
  */
 import { askName } from '../assistant/ask-name';
+import { HOW_OFTEN } from './a-review-falls-due';
 
 /** Where a line names the assistant: aSuitesLine puts in its name. */
 const THE_ASSISTANT = '{the assistant}';
@@ -73,9 +74,9 @@ export const SUITES: readonly Suite[] = [
   },
   {
     key: 'reviews', group: 'People', name: 'Performance reviews', forLeads: true,
-    line: 'A review every 6 months, built from what each person did and proved, with their own view beside it.',
+    line: 'A review is built from what each person did and proved, with their own view beside it.',
     questions: [
-      { id: 'every', kind: 'choice', ask: 'How often is each person reviewed?', options: ['Every 6 months', 'Every 12 months'] },
+      { id: 'every', kind: 'choice', ask: 'How often is each person reviewed?', options: [...HOW_OFTEN] },
       { id: 'writer', kind: 'choice', ask: 'Who writes each review with the person?', options: WHO_WRITES },
     ],
   },

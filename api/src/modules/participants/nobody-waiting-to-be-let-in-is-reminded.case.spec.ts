@@ -29,15 +29,15 @@ describe('nobody waiting to be let into the organisation is sent a reminder', ()
   });
 
   /* Updated 15 December 2026 (group C seventh review, item 4, decided for the client): somebody waiting may check in, so they are TOLD when
-     a check-in opens (session open, opens soon, the announcement), and never CHASED. The opening sweeps leave out only the held and the
+     a check-in opens (session open, the announcement; "opens in an hour" is no longer sent, one message a day, 26 December 2026), and never CHASED. The opening sweeps leave out only the held and the
      left; the WhatsApp chase also leaves out the waiting, and a lookup that fails stops only the chase. Every sweep is still pinned. */
   it('every sweep in the cron that writes to people uses one of the two filters: the chase leaves out the waiting, the openings do not', () => {
     const src = readFileSync(join(__dirname, '../grounds/grounds.cron.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const chase = src.slice(src.indexOf('async sendWhatsAppRemindersInner('), src.indexOf('const turnedOn', src.indexOf('async sendWhatsAppRemindersInner(')));
     expect(chase).toMatch(/const mayWrite = await whoTheSweepsMayWriteTo\(this\.prisma\);[\s\S]*participant: \{ userId: \{ not: null \}, \.\.\.mayWrite,/);
     expect(src.match(/\.\.\.mayWrite/g)?.length).toBe(1);
-    expect(src.match(/participant: \{ userId: \{ not: null \}, \.\.\.NOT_HELD_FOR_A_SEAT,/g)?.length).toBe(3);
-    for (const opening of ['private async sendSessionReadyNotificationsInner(', 'async sendWhatsAppOpensSoonInner(', 'private async announceOpenedSessions(']) {
+    expect(src.match(/participant: \{ userId: \{ not: null \}, \.\.\.NOT_HELD_FOR_A_SEAT,/g)?.length).toBe(2);
+    for (const opening of ['private async sendSessionReadyNotificationsInner(', 'private async announceOpenedSessions(']) {
       const at = src.indexOf(opening);
       expect(at).toBeGreaterThan(-1);
       expect(src.slice(at, at + 1500)).toMatch(/\.\.\.NOT_HELD_FOR_A_SEAT,/);

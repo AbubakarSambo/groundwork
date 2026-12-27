@@ -79,39 +79,41 @@ export async function theOfferWritten(extract: Extract | undefined, about: { off
   return theOfferWithNoModel(off);
 }
 
-/** The offer for this person, written and parked, or null when they are not offered it now. */
-export async function theSuitesOfferedAtTheStart(prisma: ThePrisma, extract: Extract | undefined, at: { organizationId: string; userId: string; who: string }): Promise<string | null> {
+/** The offer for this person, written and parked, or null when they are not offered it now. `words` is what they typed as they set up, so a policy pasted there is read when the suites are set up and is never asked for again. */
+export async function theSuitesOfferedAtTheStart(prisma: ThePrisma, extract: Extract | undefined, at: { organizationId: string; userId: string; who: string; words?: string }): Promise<string | null> {
   if (!(await theyAreOfferedTheSuites(prisma, at))) return null;
   const [org, grounds] = await Promise.all([
     prisma.organization.findUnique({ where: { id: at.organizationId }, select: { name: true } }).catch(() => null),
     Promise.resolve(prisma.ground?.findMany({ where: { organizationId: at.organizationId }, select: { label: true }, take: 5, orderBy: { createdAt: 'asc' } })).catch(() => []),
   ]);
   const says = await theOfferWritten(extract, { office: org?.name ?? null, checkIns: (grounds ?? []).map((g) => g.label ?? '').filter(Boolean) });
-  await prisma.assistantProposal.create({ data: { organizationId: at.organizationId, personExternalId: at.who, kind: SUITES_OFFER_KIND, summary: says, payload: { offered: KEYS } } });
+  await prisma.assistantProposal.create({ data: { organizationId: at.organizationId, personExternalId: at.who, kind: SUITES_OFFER_KIND, summary: says, payload: { offered: KEYS, ...(at.words?.trim() ? { words: at.words.trim() } : {}) } } });
   return says;
 }
 
-export const ANSWER_PROMPT = `Groundwork offered an admin to switch on some of their organisation's tools, and they replied. Read the reply and say which of the offered tools they want switched on now, by meaning: "the stock list", "inventory" or "supplies" is the Stock list, "laptops" is Equipment, "leave" is Leave requests, "all of them" is every one. Give none when they say no, not now, later, or name nothing.`;
+export const ANSWER_PROMPT = `An admin wants some of their organisation's tools switched on, set up or changed: Groundwork offered them and this is the reply, or this is the admin asking. Read it and say which of the offered tools they want this for now, by meaning: "the stock list", "inventory" or "supplies" is the Stock list, "laptops" is Equipment, "leave" is Leave requests, "all of them" is every one. Their rules or their policies, set up without saying which ("set up our rules from the policies I pasted"), are leave, spending, time sheets and performance reviews. Give none when they say no, not now, later, or name nothing. Also say whether they want invoices switched on or followed, which is not one of the tools.`;
 
 const ANSWER_SCHEMA = {
   name: 'the_suites_they_want',
   description: 'Which offered tools they want switched on now.',
-  input_schema: { type: 'object', properties: { suites: { type: 'array', items: { type: 'string', enum: KEYS } } }, required: ['suites'] },
+  input_schema: { type: 'object', properties: { suites: { type: 'array', items: { type: 'string', enum: KEYS } }, invoices: { type: 'boolean' } }, required: ['suites'] },
 };
 
-/** The suites their reply names, in the order the Suites page lists them; null when the model was not reached. */
-export async function theSuitesTheyWant(extract: Extract | undefined, offered: SuiteKey[], reply: string): Promise<SuiteKey[] | null> {
+export interface TheSuitesWanted { suites: SuiteKey[]; invoices: boolean }
+
+/** The suites their words name, in the order the Suites page lists them, and whether they named invoices; null when the model was not reached. */
+export async function theSuitesTheyWant(extract: Extract | undefined, offered: SuiteKey[], reply: string): Promise<TheSuitesWanted | null> {
   if (typeof extract !== 'function') return null;
   const content = [
     'The tools offered:',
     ...offered.map((k) => suiteOf(k)).filter(Boolean).map((s) => `- ${s!.key}: ${s!.name}. ${aSuitesLine(s!)}`),
     '',
-    `What they replied: "${String(reply ?? '').slice(0, 1000)}"`,
+    `What they wrote: "${String(reply ?? '').slice(0, 12000)}"`,
   ].join('\n');
   const raw = await extract(ANSWER_PROMPT, [{ role: 'user', content }], ANSWER_SCHEMA, { thinkingBudget: 128 }).catch(() => null);
   if (!raw || !Array.isArray(raw.suites)) return null;
   const named = new Set(raw.suites.filter((k: unknown) => typeof k === 'string' && offered.includes(k as SuiteKey)));
-  return KEYS.filter((k) => named.has(k));
+  return { suites: KEYS.filter((k) => named.has(k)), invoices: raw.invoices === true };
 }
 
 /** A no, or nothing named: nothing changes, and where to find them later is said. */

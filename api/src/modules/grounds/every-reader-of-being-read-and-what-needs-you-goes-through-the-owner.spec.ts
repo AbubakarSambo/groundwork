@@ -74,7 +74,7 @@ const LEFT: Record<ACheck, Record<string, number>> = {
   },
   riskOffTheFields: {},
   needsYouBuilt: {
-    'modules/engagement/the-leads-daily-nudge.ts': 14, // the summary's own sentences, handed to theLinesSaidOnce before it goes
+    'modules/engagement/the-leads-daily-nudge.ts': 15, // the summary's own sentences (the fifteenth is the direction a chief executive set), handed to theLinesSaidOnce before it goes
     'modules/engagement/the-direct-morning.ts': 5, // the morning's own sentences, handed to theLinesSaidOnce before it goes
   },
 };

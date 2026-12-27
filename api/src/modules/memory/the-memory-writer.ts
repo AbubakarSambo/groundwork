@@ -1,3 +1,4 @@
+import { withTheOrganisationsStages } from '../board/the-organisations-stage-names';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
@@ -133,7 +134,7 @@ export class MemoryWriter {
   /** A team's book and the book of everyone on it. */
   async rebuildGround(organizationId: string, groundId: string, now = new Date()): Promise<TheOutcome[]> {
     const p = this.prisma as any;
-    const ground = await p.ground.findUnique({ where: { id: groundId }, select: { id: true, organizationId: true, label: true, initiatorId: true, toldToParticipants: true, brief: true, kindOfWork: true, workStages: true } });
+    const ground = await withTheOrganisationsStages(p, await p.ground.findUnique({ where: { id: groundId }, select: { id: true, organizationId: true, label: true, initiatorId: true, toldToParticipants: true, brief: true, kindOfWork: true, workStages: true } }));
     if (!ground || ground.organizationId !== organizationId) return [];
     const [participants, rows, judgementsOn] = await Promise.all([
       p.groundParticipant.findMany({ where: { groundId }, select: { id: true, groundId: true, userId: true, nameGiven: true, email: true, leftAt: true, user: { select: { firstName: true, lastName: true } } } }),

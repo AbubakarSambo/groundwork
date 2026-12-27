@@ -58,7 +58,7 @@ describe('who the denominator counts', () => {
     expect(fn).toContain('theRoundOn(');
     const theRule = require('fs').readFileSync(require('path').join(__dirname, '..', 'reports', 'how-many-have-answered.ts'), 'utf8');
     /* CHANGED 1 NOVEMBER 2026: the rule is the one pure function now, not a where clause (how-many-have-answered.ts). */
-    expect(theRule).toContain('if (checksInOnlyWhenTheyChoose(p) && !did) continue;');
+    expect(theRule).toContain('if (checksInOnlyWhenTheyChoose(p, people) && !did) continue;');
   });
 
   it('and still counts anyone who has actually completed this round', () => {

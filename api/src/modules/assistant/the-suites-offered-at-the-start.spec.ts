@@ -5,7 +5,8 @@
  * same road as "Switch on equipment"; a no leaves everything off; and it is never said again, nor to a member, nor once a suite was touched.
  */
 import { askGroundwork, textOf } from './request-92-harness';
-import { OFFER_PROMPT, ANSWER_PROMPT, LEFT_OFF, SUITES_OFFER_KIND, theyAreOfferedTheSuites, theOfferWithNoModel } from './the-suites-offered-at-the-start';
+import { OFFER_PROMPT, ANSWER_PROMPT, LEFT_OFF, SUITES_OFFER_KIND, theSuitesOfferedAtTheStart, theyAreOfferedTheSuites, theOfferWithNoModel } from './the-suites-offered-at-the-start';
+import { anOrganisationToSetUp } from './an-organisation-to-set-up-for-specs';
 import { SUITES } from '../suites/the-ten-suites';
 
 const OFFER = 'Your tools are all switched off for now. The stock list would count your office supplies, and leave requests would check days left before anyone is away. Tell me which ones you want switched on, or switch them on yourself on the Suites page.';
@@ -82,6 +83,22 @@ describe('the suites, offered once at the start', () => {
     expect(await theyAreOfferedTheSuites(prisma('MEMBER', false, false), at)).toBe(false);
     expect(await theyAreOfferedTheSuites(prisma('ADMIN', true, false), at)).toBe(false);
     expect(await theyAreOfferedTheSuites(prisma('ADMIN', false, true), at)).toBe(false);
+  });
+
+  it('a policy typed at setup is kept with the offer and read when she says which she wants, so it is never asked for again', async () => {
+    const policy = 'Set us up. Our review policy is that each person is reviewed every quarter.';
+    const made: any[] = [];
+    await theSuitesOfferedAtTheStart({
+      organizationMembership: { findUnique: async () => ({ role: 'ADMIN' }) }, organizationSuite: { findFirst: async () => null },
+      assistantProposal: { findFirst: async () => null, create: async ({ data }: any) => { made.push(data); return { id: 'n' }; } }, organization: { findUnique: async () => null },
+    }, undefined, { organizationId: 'org-baridi', userId: 'u-grace', who: 'p-grace', words: policy });
+    expect(made[0].payload.words).toBe(policy);
+
+    const read: string[] = [];
+    const o = anOrganisationToSetUp({ extract: async (prompt, history) => { read.push(history[0].content); return prompt === ANSWER_PROMPT ? { suites: ['reviews'] } : null; } });
+    await o.prisma.assistantProposal.create({ data: made[0] });
+    await o.says('u-grace', 'Yes, the performance reviews please.');
+    expect(read.some((x) => x.includes("The admin's words") && x.includes(policy) && x.includes('Yes, the performance reviews please.'))).toBe(true);
   });
 
   it('with no model, one plain sentence names every suite and the Suites page', () => {

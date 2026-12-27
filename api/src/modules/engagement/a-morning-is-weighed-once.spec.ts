@@ -1,4 +1,5 @@
 import { sendTheDirectMorningTo } from './the-leads-daily-nudge';
+import * as theMorning from './the-direct-morning';
 
 /**
  * A MORNING IS WEIGHED ONCE (channels month, run 14, R14-13). A morning with nothing to say was not marked, so every quarter-hour sweep
@@ -41,5 +42,19 @@ describe('the direct morning is weighed once a morning', () => {
     /* The next morning is a new morning. */
     await sendTheDirectMorningTo(doors, lead, user, new Date('2027-01-13T06:00:00Z'), { onlyAt7: true });
     expect(reads).toBe(3);
+  });
+
+  it('does not say a line again on the third day because the second day had nothing new', async () => {
+    const { prisma } = aRecord();
+    const line = 'The field data for Savings study was due on 20 January and is not done yet, so its payment of KES 240,000 is expected in March 2027 instead of January 2027.';
+    const spy = jest.spyOn(theMorning, 'theDirectMorningFor').mockImplementation(async () => ({ groundId: 'g-1', label: 'Savings study', parts: [{ key: 'needsYou', heading: 'What needs you today', lead: 'Needs you today:', lines: [{ text: line, rank: 1 }] }] }) as any);
+    const sent: any[] = [];
+    const doors: any = { prisma, whatsapp: { sendFor: async () => ({ sent: false }) }, email: { sendTheDirectMorning: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test', board: { get: async () => ({}) } };
+    const lead = { userId: 'u-amani', organizationId: 'org-1', grounds: [{ id: 'g-1', scenario: 'ACCOUNTABILITY_LOOP' }] };
+    const went: string[] = [];
+    for (const day of ['08', '09', '10', '11']) went.push(await sendTheDirectMorningTo(doors, lead, { firstName: 'Amani', email: 'amani@example.test' }, new Date(`2027-02-${day}T06:00:00Z`), { onlyAt7: true }));
+    spy.mockRestore();
+    expect(sent.map((s) => JSON.stringify(s).includes('instead of January 2027'))).toEqual([true]);
+    expect(went).toEqual(['sent', 'not-now', 'not-now', 'not-now']);
   });
 });

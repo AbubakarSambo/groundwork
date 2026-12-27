@@ -11,19 +11,19 @@
    {
     "id": "m1",
     "title": "Milestone 1, the inception report",
-    "says": "Due 30 November. 30% of the contract is paid when it is accepted. It is started.",
+    "says": "Due 30 November. 30% of the contract is paid when it is done. It is started.",
     "tone": "act"
    },
    {
     "id": "m2",
     "title": "Milestone 2, field data from 6 markets",
-    "says": "Due 31 January. 40% of the contract is paid when it is accepted.",
+    "says": "Due 31 January. 40% of the contract is paid when it is done.",
     "tone": "act"
    },
    {
     "id": "m3",
     "title": "Milestone 3, the final report and workshop",
-    "says": "Due 15 March. 30% of the contract is paid when it is accepted.",
+    "says": "Due 15 March. 30% of the contract is paid when it is done.",
     "tone": "act"
    }
   ],
@@ -73,7 +73,7 @@
    {
     "id": "invoice-m1",
     "title": "The inception report, and its invoice",
-    "says": "When it is accepted, Brian is told the amount and terms, so the invoice goes out the same day.",
+    "says": "When it is done, Brian is told that its invoice is ready to go out.",
     "tone": "act"
    }
   ],

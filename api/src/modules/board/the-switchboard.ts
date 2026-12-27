@@ -184,6 +184,12 @@ export const TYPES_A_SCENARIO_OFFERS: Partial<Record<GroundScenario, readonly AC
   [GroundScenario.COLLECTIONS]: COLLECTIONS_TYPES,
 };
 
+/** Whether a scenario takes a type: one with types of its own (collecting what is owed) takes only those, and any other takes every type. */
+export function theScenarioTakes(scenario: string | null | undefined, type: ACheckInType | null): boolean {
+  const offered = scenario ? TYPES_A_SCENARIO_OFFERS[scenario as GroundScenario] : undefined;
+  return !!type && (!offered || offered.includes(type));
+}
+
 /** A type the switchboard knows, or nothing. Exact, ignoring capitals and spaces at the ends; never the nearest match. */
 export function oneOfTheTypes(v: unknown): ACheckInType | null {
   if (typeof v !== 'string') return null;
@@ -266,8 +272,7 @@ export function theTypeOnRecord(g: {
   checkInType?: string | null;
   checkInTypeConfirmedAt?: Date | string | null;
 }): ACheckInsType {
-  const offered = g.scenario ? TYPES_A_SCENARIO_OFFERS[g.scenario as GroundScenario] : undefined;
-  const fits = (t: ACheckInType | null) => !!t && (!offered || offered.includes(t));
+  const fits = (t: ACheckInType | null) => theScenarioTakes(g.scenario, t);
   const confirmed = oneOfTheTypes(g.checkInType);
   if (confirmed && g.checkInTypeConfirmedAt && fits(confirmed)) return { type: confirmed, confirmed: true, from: 'the lead' };
   const fromKind = theTypeOfAKind(g.kindOfWork);

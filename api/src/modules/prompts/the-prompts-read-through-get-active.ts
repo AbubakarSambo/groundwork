@@ -33,6 +33,8 @@ export function thePromptsReadThroughGetActive(): { key: string; content: string
   const meantForThem = require('../conversation/what-was-meant-for-them-only') as typeof import('../conversation/what-was-meant-for-them-only');
   const roleInterview = require('../assistant/the-role-interview') as typeof import('../assistant/the-role-interview');
   const guestAsks = require('../assistant/a-guest-asks-about-their-own-record') as typeof import('../assistant/a-guest-asks-about-their-own-record');
+  const otherCheckIns = require('../conversation/what-is-about-their-other-check-ins') as typeof import('../conversation/what-is-about-their-other-check-ins');
+  const hoursSaid = require('../suites/hours-said-in-their-check-ins') as typeof import('../suites/hours-said-in-their-check-ins');
   /* eslint-enable @typescript-eslint/no-var-requires */
   return [
     { key: arrangement.AN_ARRANGEMENT_PROMPT_KEY, content: arrangement.AN_ARRANGEMENT_PROMPT },
@@ -64,5 +66,9 @@ export function thePromptsReadThroughGetActive(): { key: string; content: string
     { key: roleInterview.THE_INTERVIEW_PROMPT_KEY, content: roleInterview.THE_INTERVIEW_PROMPT },
     /* A guest's question the guest router cannot place, read from their own record (fix round 27, AC). */
     { key: guestAsks.A_GUEST_ASKS_PROMPT_KEY, content: guestAsks.A_GUEST_ASKS_PROMPT },
+    /* Which parts of one answer are about another of their check-ins (the Busara brief: one conversation a week). */
+    { key: otherCheckIns.THEIR_OTHER_CHECK_INS_PROMPT_KEY, content: otherCheckIns.THEIR_OTHER_CHECK_INS_PROMPT },
+    /* The hours somebody said in their check-ins this week, for their own time sheet (the Busara brief, B3.5). */
+    { key: hoursSaid.HOURS_SAID_PROMPT_KEY, content: hoursSaid.HOURS_SAID_PROMPT },
   ];
 }

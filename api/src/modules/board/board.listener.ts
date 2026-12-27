@@ -1,6 +1,6 @@
 import { theCoachingIsWordedWith } from './the-coaching-in-our-own-words';
 import { keepOnTheItem } from './one-thing-kept-on-an-item';
-import { withTheirSources, withoutTheSourcesOf, theSourceOfALine, theSourcesTogether, DETAILS_FROM } from '../account/a-detail-keeps-its-source';
+import { withTheirSources, withoutTheSourcesOf, theSourceOfALine, theSourcesTogether, DETAILS_FROM, whatOtherLinesGave, type WhereADetailCameFrom } from '../account/a-detail-keeps-its-source';
 import { linkTheWaitsToTheirItems } from '../conversation/a-wait-is-about-its-item';
 import { theOrganisationsZone, theDayZone } from '../../common/the-organisations-own-day';
 import { theDayOf } from './the-collections-board';
@@ -8,7 +8,7 @@ import { mayReadTheLine, EVERYBODY, THE_LEAD, theLinesThisReaderMayRead, wasTake
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { fileProofThatWasFiledOnNothing } from '../documents/proof-filed-on-its-item';
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { aMilestoneAcceptedIsAnInvoiceToRaise } from './release-5-projects';
+import { eachMilestoneHasItsInvoice } from './release-5-projects';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { cleanText } from '../reports/what-the-record-actually-holds';
@@ -20,7 +20,8 @@ import { theBuyingDateTheySaid, BUYING_DATE } from './a-deals-value-and-buying-d
 import { withTheCriteriaSaid, thePriceRangeAnswer, theLeadsRangeAnswerIn, THE_RANGE_QUESTION } from './a-deals-four-criteria';
 import { theAnswerAsALine } from './what-needs-you-and-what-to-do';
 import { theBackingDocuments, theDocumentBehind } from './a-deals-proof-is-about-that-deal';
-import { oneOfTheKinds, isASalesKind, theRecordsPrompt, THE_RECORDS_SCHEMA, onlyRecordsTheLinesSay, type AnOfferedRecord, type APersonALineMayName , KINDS_THAT_ARE_NOT_WORK, theDetailsOf, whatTheCheckInIsFor } from './the-kind-of-work';
+import { withTheOrganisationsStages } from './the-organisations-stage-names';
+import { THE_DEAL_STAGES, oneOfTheKinds, isASalesKind, theRecordsPrompt, THE_RECORDS_SCHEMA, onlyRecordsTheLinesSay, isLost, WHY_IT_WAS_LOST, theSameName, type AnOfferedRecord, type APersonALineMayName , KINDS_THAT_ARE_NOT_WORK, theDetailsOf, whatTheCheckInIsFor } from './the-kind-of-work';
 import { theRoomsLabelFor } from './the-room-is-stored-with-labels';
 import { fileTheBillsSaid } from './the-collections-record';
 import { theRiskWriterReadsWith } from './the-risk-writer';
@@ -41,7 +42,8 @@ import { WHAT_WAS_SAID_OF_A_PROMISE_PROMPT, WHAT_WAS_SAID_OF_A_PROMISE_SCHEMA, t
 import { WHICH_ITEMS_AN_AIM_COUNTS_PROMPT, WHICH_ITEMS_AN_AIM_COUNTS_SCHEMA, theQuestionAboutWhichItems, onlyWhatIsOnRecord, theAimOnAnItem, AIM_KEPT, aTargetItemsCanCount } from './an-aim-counted-from-its-items';
 import { whatTheOwnerSaidOfEachDeal } from './what-the-owner-said-of-each-deal';
 import { aReadIsUnderWay } from '../conversation/the-read-is-owed';
-import { whatTheLeadSet, overWhatTheLeadSet, THE_LEAD_SET } from './what-the-lead-set-stays-set';
+import { DUE_FOR } from './what-is-due-on-a-due-date';
+import { whatTheLeadSet, whatNoReadingChanges, aMilestoneOfTheContract, overWhatTheLeadSet, THE_LEAD_SET } from './what-the-lead-set-stays-set';
 import {
   WHAT_THE_RECORD_SAYS_PROMPT,
   WHAT_THE_RECORD_SAYS_SCHEMA,
@@ -74,6 +76,9 @@ import {
  * number is a convenience. If this throws, the round is still closed and the board still shows the
  * lead's own number - which is what it showed before this existed.
  */
+/** A detail read from somebody's own words with no one line behind it: whose word it is and when, so a later reading keeps it (whatOtherLinesGave). */
+const theirWord = (by: string | null, on: Date): WhereADetailCameFrom => ({ kind: 'a line', entryId: null, by, on: on.toISOString() });
+
 @Injectable()
 export class BoardListener {
   private readonly logger = new Logger(BoardListener.name);
@@ -199,8 +204,8 @@ export class BoardListener {
     await this.countTheAimsFromTheDeals(e.groundId, null);
     /* Release 3: where the organisation invoices after a sale, a deal won becomes an invoice to raise (raising-invoices-on-time). Off, this writes nothing. */
     await aSaleWonIsAnInvoiceToRaise(this.prisma, e.groundId).catch(() => 0);
-    /* Release 5: a project's milestone accepted is an invoice to raise (release-5-projects). Off, nothing. */
-    await aMilestoneAcceptedIsAnInvoiceToRaise(this.prisma, e.groundId).catch(() => 0);
+    /* Release 5: each milestone a project is paid for has its invoice, waiting for it (release-5-projects). Off, nothing. */
+    await eachMilestoneHasItsInvoice(this.prisma, e.groundId).catch(() => 0);
   }
 
   /** What this check-in's person said against each target, and what they said they had done, while that read is said to be under way. */
@@ -276,7 +281,7 @@ export class BoardListener {
      */
     if (!aFile && e.checkInId && (await fileTheBillsSaid({ prisma: this.prisma, anthropic: this.anthropic as any, logger: this.logger }, { ...e, checkInId: e.checkInId }, THE_RECORDS_SCHEMA).catch(() => null)) !== null) return null;
     try {
-      const ground = await this.prisma.ground.findUnique({
+      const checkInOf = await this.prisma.ground.findUnique({
         where: { id: e.groundId },
         select: {
           kindOfWork: true, workStages: true, organizationId: true,
@@ -288,6 +293,7 @@ export class BoardListener {
           scenario: true, peersVisibleToEachOther: true,
         },
       }) as any;
+      const ground = await withTheOrganisationsStages(this.prisma, checkInOf);
       /* THE KIND SHAPES THE BOARD, IT NEVER DECIDES WHETHER ITEMS ARE KEPT (Halden round 3, group 6; M9). A check-in with no kind of work kept
          nothing at all; its open items are read as an office's open items, the most general kind, until a kind is read or chosen. */
       const kind = oneOfTheKinds(ground?.kindOfWork) ?? "an office's open items";
@@ -397,17 +403,19 @@ export class BoardListener {
        */
       const whose: string | null = !e.checkInId ? null : ((await Promise.resolve((this.prisma as any).checkIn?.findUnique?.({ where: { id: e.checkInId }, select: { participantId: true } })).catch(() => null)) as any)?.participantId ?? null;
       /* A file read on its own (keepTheItemsAFileLists) has no check-in, so it owns no item: it only adds. */
+      /* Those of them said in this check-in, which this reading reads again; what a line said elsewhere gave stays (whatOtherLinesGave). */
+      const readAgain = new Set<string>();
       const thisCheckInsEntries = new Set<string>(!e.checkInId ? [] : (((await Promise.resolve((this.prisma as any).recordEntry.findMany({
         where: whose ? { OR: [{ checkInId: e.checkInId }, { participantId: whose, replacedAt: { not: null }, checkIn: { groundId: e.groundId } }] } : { checkInId: e.checkInId },
-        select: { id: true },
-      })).catch(() => [])) ?? []) as any[]).map((x) => String(x.id)));
+        select: { id: true, checkInId: true },
+      })).catch(() => [])) ?? []) as any[]).map((x) => { if (!x.checkInId || x.checkInId === e.checkInId) readAgain.add(String(x.id)); return String(x.id); }));
       const itsOwn = (d: any) => !!d.sourceEntryId && thisCheckInsEntries.has(String(d.sourceEntryId)) && !aDocumentIsFiledOn.has(String(d.id));
-      const onlyWhatIsKept = (fields: unknown) => withoutTheSourcesOf(Object.fromEntries(Object.entries((fields && typeof fields === 'object' ? fields : {}) as Record<string, unknown>).filter(([k]) => k.startsWith('_'))), { lines: thisCheckInsEntries });
+      const onlyWhatIsKept = (fields: unknown) => whatOtherLinesGave((fields && typeof fields === 'object' ? fields : {}) as Record<string, unknown>, readAgain);
       const putHere = onRecord.filter((d) => !shownByADocument.has(String(d.id))).map((d) => {
         const was = withoutTheStagesItsLinesPut(d.fields, thisCheckInsMoments);
         if (!itsOwn(d)) return { d, was };
         /* What the lead set on the board is hers, never the reading's to give again (what-the-lead-set-stays-set). */
-        const hers = whatTheLeadSet(d.fields);
+        const hers = whatNoReadingChanges(d.fields);
         return { d, was: { stage: was ? was.stage : (d.stage ?? null), fields: overWhatTheLeadSet(d.fields, onlyWhatIsKept(was ? was.fields : d.fields)), ...(hers.due ? {} : { dueAt: null }) } };
       }).filter((x) => x.was) as { d: any; was: { stage: string | null; fields: Record<string, unknown>; dueAt?: null } }[];
       const asItStood = new Map(putHere.map(({ d, was }) => [d.id, { ...d, ...was }]));
@@ -420,8 +428,10 @@ export class BoardListener {
       /* The items this reading gives; any of this check-in's own it does not is not kept (above). */
       const readNow = new Set<string>();
       const theOnesNoLongerRead = async () => {
-        /* One the lead set anything on is hers too: she has said it is there. */
-        for (const d of onRecord.filter((x) => itsOwn(x) && !readNow.has(String(x.id)) && !(x.fields as any)?.[THE_LEAD_SET])) {
+        /* One the lead set anything on is hers too, and so is a milestone of the contract: she has said it is there. */
+        /* And one that still holds what lines said elsewhere gave it is still on record. */
+        const stillHolds = (x: any) => Object.keys(((asItStood.get(x.id) ?? x).fields ?? {}) as object).some((k) => !k.startsWith('_'));
+        for (const d of onRecord.filter((x) => itsOwn(x) && !stillHolds(x) && !readNow.has(String(x.id)) && !(x.fields as any)?.[THE_LEAD_SET] && !aMilestoneOfTheContract(x.fields))) {
           await Promise.resolve((this.prisma as any).workItem.delete({ where: { id: d.id } })).catch(() => undefined);
           this.logger.log(`"${d.name}" is no longer read from check-in ${e.checkInId}, so it is not kept.`);
         }
@@ -436,7 +446,7 @@ export class BoardListener {
        */
       type TheReading = { records?: AnOfferedRecord[]; noLongerSaid?: { id?: string; labels?: string[] }[]; waitsOver?: { waitId?: string; lineId?: string }[] };
       const askTheReader = (): Promise<TheReading | null> => this.anthropic.extract<TheReading>(
-        theRecordsPrompt(kind),
+        theRecordsPrompt(kind, ground?.workStages),
         [{
           role: 'user',
           content: [
@@ -444,7 +454,7 @@ export class BoardListener {
             ...(itIsFor ? [`What the check-in is for, in the lead's own words: ${itIsFor}`, ''] : []),
             ...(onRecord.length ? ['Items on record:', ...onRecord.map((x) => asItStood.get(x.id) ?? x).map((d) => `[${d.id}] ${d.kind}: ${d.name}${d.ownerParticipantId ? `, ${nameOf(d.ownerParticipantId)}'s` : ''}${d.stage ? `, ${d.stage}` : ''}${d.dueAt ? `, due ${new Date(d.dueAt).toISOString().slice(0, 10)}` : ''}${theDetailsOf(d.fields)}${theWaitsOn(d.id)}`), ''] : []),
             ...(elsewhere.length ? ['Lines said in the other check-ins, to read only (give no record for them):', ...elsewhere.filter((l) => cleanText(l.text)).map((l) => `On ${theDayOf(l.createdAt ? new Date(l.createdAt) : new Date(), zone)}, ${nameOf(l.participantId)} said: ${cleanText(l.text)}${howItStands(l)}`), ''] : []),
-            ...(replacedLines.length && onRecord.length ? ['Lines the same person later took back, or replaced with a newer word, so they are no longer true and a document sent with them shows nothing (give no record for them, and use them only for noLongerSaid):', ...replacedLines.filter((l) => cleanText(l.text)).map((l) => `On ${theDayOf(l.createdAt ? new Date(l.createdAt) : new Date(), zone)}, ${nameOf(l.participantId)} had said: ${cleanText(l.text)}`), ''] : []),
+            ...(replacedLines.length && onRecord.length ? ['Lines the same person later took back, or replaced with a newer word, so what they took back or changed is no longer true and a document sent with them shows nothing (give no record for them, and use them only for noLongerSaid):', ...replacedLines.filter((l) => cleanText(l.text)).map((l) => `On ${theDayOf(l.createdAt ? new Date(l.createdAt) : new Date(), zone)}, ${nameOf(l.participantId)} had said: ${cleanText(l.text)}`), ''] : []),
             ...(theMessages.length ? ['Messages people in this check-in sent each other through Groundwork, read only for the waits on the items (give no record and no detail from them):', ...theMessages.map((m) => `[${m.id}] On ${theDayOf(m.on, zone)}, ${nameOf(m.byParticipantId)} sent ${nameOf(m.toParticipantId)}: ${m.words}`), ''] : []),
             ...(elsewhere.length || theMessages.length || (replacedLines.length && onRecord.length) ? ['The lines of this check-in:'] : []),
             ...lines.map((l: any) => `[${l.id}] On ${theDayOf(l.createdAt, zone)}, ${nameOf(l.participantId)} said: ${l.text}${answering(l)}${howItStands(l)}${withItsDocument(l)}`),
@@ -471,6 +481,7 @@ export class BoardListener {
         if (Object.keys(after).length === Object.keys(before).length) continue;
         await (this.prisma as any).workItem.update({ where: { id: d.id }, data: { fields: after } });
         d.fields = after;
+        asItStood.set(d.id, { ...(asItStood.get(d.id) ?? d), fields: after });
         this.logger.log(`"${d.name}" no longer keeps ${labels.join(', ')}: only replaced lines said it.`);
       }
       const kept = onlyRecordsTheLinesSay(kind, answer?.records ?? [], lines, ground?.workStages, people, dealsOnRecord.map((d) => ({ name: String(d.name), fields: d.fields as any, ownerParticipantId: d.ownerParticipantId ?? null })), onRecord.map((d) => ({ id: String(d.id), kind: String(d.kind), name: String(d.name) })))
@@ -484,7 +495,13 @@ export class BoardListener {
        * never served, the check-in and session that said each one.
        */
       const saidIn = { checkInId: e.checkInId, sessionNumber: typeof e.sessionNumber === 'number' ? e.sessionNumber : null, on: new Date() };
-      const stamped = (r: { kind: string }, before: unknown, after: Record<string, unknown>) => (isASalesKind(kind) && r.kind === 'deal' ? withTheCriteriaSaid(before as any, after, saidIn) : after);
+      const stamped = (r: { kind: string }, before: unknown, after: Record<string, unknown>) => {
+        if (!isASalesKind(kind) || r.kind !== 'deal') return after;
+        const now = withTheCriteriaSaid(before as any, after, saidIn) as Record<string, unknown>;
+        /* A deal opened again keeps no reason it was lost for. */
+        if (!isLost(whereItStands(now))) delete now[WHY_IT_WAS_LOST];
+        return now;
+      };
       /*
        * THE WAITS END WITH THE READING THAT MOVES THEIR ITEM (recording 18, F4.E5), on the day of the line that shows it, once the items are
        * written. A wait on an item that stands done is over already, by the one rule of whether a wait is open (a-wait-is-open.ts).
@@ -551,7 +568,9 @@ export class BoardListener {
           r = { ...r, name: at.name, saidAs: null, sameAs: (at as any).id ?? r.sameAs, fields: thePersonsDetailsOnTheDeal(at, r as any) as any, ownerParticipantId: at.ownerParticipantId ?? r.ownerParticipantId };
         }
         /* The item on record it is: the one the reading named, however it was said ("Mama Rose's kiosk" is Mama Rose), or the one this batch already made for the same thing. */
-        const sameId = r.sameAs ?? (r.thing ? itemOfThing.get(r.thing) : undefined) ?? null;
+        /* A milestone of the contract is itself under its own name, so a reading that gives no id never puts a second one beside it. */
+        const sameId = r.sameAs ?? (r.thing ? itemOfThing.get(r.thing) : undefined)
+          ?? (already as any[]).find((a) => aMilestoneOfTheContract(a.fields) && a.kind === r.kind && theSameName(a.name) === theSameName(r.name))?.id ?? null;
         const same = sameId ? (already as any[]).find((a) => a.id === sameId) : undefined;
         if (same) {
           readNow.add(String(same.id));
@@ -618,15 +637,19 @@ export class BoardListener {
           /* What it is follows the latest reading too (D-03-R7-02): Ruth's Kigulya fridge was read as an office's item before the check-in
              was read as distribution operations, and every reading after it named the same item, so it never became an incident and "Every
              incident" stayed empty. */
-          const itsKind = r.kind && r.kind !== same.kind ? r.kind : null;
+          const itsKind = r.kind && r.kind !== same.kind && !aMilestoneOfTheContract(before) ? r.kind : null;
           /*
            * AN ITEM'S DUE DATE AND ITS WORDS COME FROM THE SAME LINE (20-day run, retest 17, D-08-R17-04). "Map is due on Tuesday 26 January"
            * stood over Zawadi's "done by next Wednesday": the day came from Otieno's line and the words from hers. A line becomes the item's
            * words only with the day it gives; a line that gives no day leaves a day somebody else's line gave with that line, and a line from
            * somebody else (fromSomebodyElse) moves neither.
            */
-          const leadSetTheDay = !!whatTheLeadSet(before).due;
+          /* A milestone's own day is moved by the lead alone, on the board or in her own words ('It will be done on 26 November'); a day anybody else
+             gives, or one for a step such as sending it, is what they said about it. */
+          const theLeadMovesTheContractsDay = aMilestoneOfTheContract(before) && !whatTheLeadSet(before).due && !aFile && leadIds.has(String(speaker)) && !(r.fields as any)[DUE_FOR];
+          const leadSetTheDay = !!whatNoReadingChanges(before).due && !theLeadMovesTheContractsDay;
           const theLineMoves = !fromSomebodyElse && (!!r.dueAt || !same.dueAt || leadSetTheDay);
+          const itsDayMoves = !!r.dueAt && (theLeadMovesTheContractsDay || (theLineMoves && !leadSetTheDay));
           /*
            * AND ITS NAME, WHERE THIS READING OWNS THE ITEM (retest 19, D-08-R19-01). An item this check-in's lines made is read whole again
            * (itsOwn, P3), but its name was kept from the first reading: Salim's printer quote stayed "38,000", the figure of the line his own
@@ -634,14 +657,14 @@ export class BoardListener {
            */
           /* Only by the item's owner: what a thing is called is said by whoever has it. Baraka's "By Thursday at the latest, low tide is
              Friday morning." was read as about the guesthouse, which Amani keeps, and renamed it "Thursday" (retest 21, D-08-R21-03). Never from a later line while its own still stands (F2.3). */
-          const itsName = itsOwn(same) && !lines.some((l: any) => String(l.id) === String(same.sourceEntryId)) && theLineMoves && speaker === same.ownerParticipantId && r.saidAs && r.saidAs !== same.name ? r.saidAs : null;
+          const itsName = itsOwn(same) && !aMilestoneOfTheContract(before) && !lines.some((l: any) => String(l.id) === String(same.sourceEntryId)) && theLineMoves && speaker === same.ownerParticipantId && r.saidAs && r.saidAs !== same.name ? r.saidAs : null;
           await (this.prisma as any).workItem.update({
             where: { id: same.id },
             data: {
               ...(itsKind ? { kind: itsKind } : {}),
               ...(itsName ? { name: itsName } : {}),
               ...(stage ? { stage } : {}),
-              ...(r.dueAt && theLineMoves && !leadSetTheDay ? { dueAt: r.dueAt } : {}),
+              ...(itsDayMoves ? { dueAt: r.dueAt } : {}),
               /*
                * A record added on the board with nobody's name on it does not become the deal of whoever then
                * says it is theirs ("I have signed Tuskys Westgate already"). That is a claim, and a claim is
@@ -654,7 +677,7 @@ export class BoardListener {
               ...(theLineMoves && !aFile ? { sourceEntryId: r.sourceEntryId } : {}),
             },
           });
-          if (theLineMoves && r.dueAt && !leadSetTheDay) same.dueAt = r.dueAt;
+          if (itsDayMoves) same.dueAt = r.dueAt;
           if (theLineMoves && !aFile) same.sourceEntryId = r.sourceEntryId;
           if (stage) same.stage = stage;
           if (itsKind) same.kind = itsKind;
@@ -700,6 +723,10 @@ export class BoardListener {
   private async foldInto(kept: any, otherId: string, already: any[], ground?: any): Promise<boolean> {
     const other = already.find((a) => a.id === otherId);
     if (!other || other.id === kept.id) return false;
+    if (aMilestoneOfTheContract(other.fields)) {
+      this.logger.log(`Item ${other.id} was not folded into ${kept.id}: it is a milestone of the contract.`);
+      return false;
+    }
     if (String(other.kind ?? '') !== String(kept.kind ?? '')) {
       this.logger.log(`Item ${other.id} was not folded into ${kept.id}: one is a ${other.kind} and the other a ${kept.kind}.`);
       return false;
@@ -715,7 +742,7 @@ export class BoardListener {
         .filter((s, i, all) => i === 0 || String(s.stage).trim().toLowerCase() !== String(all[i - 1].stage).trim().toLowerCase());
       /* This item's own fields stand, its risk among them; otherwise the other's come across as they are. The risk writer, the one writer of
          a risk, reads the folded item again after the batch (one-source audit, R5). */
-      const fields: Record<string, unknown> = { ...((other.fields as any) ?? {}), ...((kept.fields as any) ?? {}) };
+      const fields: Record<string, unknown> = overWhatTheLeadSet(kept.fields, { ...((other.fields as any) ?? {}), ...((kept.fields as any) ?? {}) });
       if (stages.length) fields[STAGES_KEPT] = stages;
       fields[DETAILS_FROM] = theSourcesTogether(other.fields, kept.fields);
       /* The three writes go together where the client can, so a fold is whole or not done at all. */
@@ -761,10 +788,11 @@ export class BoardListener {
       const saidIn = { checkInId, sessionNumber, on: keptAt };
       for (const [id, w] of said) {
         const d = deals.find((x) => x.id === id);
-        const moved = w.stage && !anEarlierStage(w.stage, d.stage, ground?.workStages) ? w.stage : null;
+        /* What the reading put at Lost stays there: these words move only a deal that is open. */
+        const moved = w.stage && !isLost(d.stage) && !anEarlierStage(w.stage, d.stage, ground?.workStages) ? w.stage : null;
         /* The customer's no, said of it without its name, is kept on it unseen, for the board's lost deals (a-deal-that-was-dropped). */
         const dropped = w.dropped && !(d.fields as any)?._dropped ? { _dropped: w.dropped } : {};
-        const after = withTheStageKept({ ...((d.fields as any) ?? {}), ...w.set, ...dropped }, moved, keptAt, 'check-in', { stage: d.stage ?? null, since: null });
+        const after = withTheStageKept(withTheirSources({ ...((d.fields as any) ?? {}), ...w.set, ...dropped }, w.set, theirWord(checkIn.participantId, keptAt)), moved, keptAt, 'check-in', { stage: d.stage ?? null, since: null });
         await (this.prisma as any).workItem.update({ where: { id }, data: { ...(moved ? { stage: whereItStands(after) ?? moved } : {}), fields: withTheCriteriaSaid(d.fields as any, after, saidIn) } });
       }
       return said.size;
@@ -788,7 +816,7 @@ export class BoardListener {
       for (const d of deals) {
         const day = theBuyingDateTheySaid({ name: d.name, ownerParticipantId: d.ownerParticipantId, fields: d.fields as any }, lines);
         if (!day || (d.fields as any)?.[BUYING_DATE] === day) continue;
-        const after = { ...((d.fields as any) ?? {}), [BUYING_DATE]: day };
+        const after = withTheirSources({ ...((d.fields as any) ?? {}), [BUYING_DATE]: day }, { [BUYING_DATE]: day }, theirWord(d.ownerParticipantId, saidIn?.on ?? new Date()));
         await (this.prisma as any).workItem.update({ where: { id: d.id }, data: { fields: saidIn ? withTheCriteriaSaid(d.fields as any, after, saidIn) : after } });
         filed += 1;
       }
@@ -1201,10 +1229,10 @@ export function theyMayReadEachOther(ground: any, a: string | null, b: string | 
   return peersAreNamedOn(ground, { participantId: a }) && peersAreNamedOn(ground, { participantId: b });
 }
 
-/** Whether `next` comes before `now` in the check-in's stages (the lead's own, or the kit's six). */
+/** Whether `next` comes before `now` in the check-in's stages (the lead's own, or THE_DEAL_STAGES). */
 function anEarlierStage(next: string | null | undefined, now: string | null | undefined, leadsStages: unknown): boolean {
   const own = Array.isArray(leadsStages) ? (leadsStages as unknown[]).filter((x): x is string => typeof x === 'string' && !!x.trim()) : [];
-  const order = own.length ? own : ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Won'];
+  const order = own.length ? own : [...THE_DEAL_STAGES];
   const at = (s: string | null | undefined) => order.findIndex((x) => x.trim().toLowerCase() === String(s ?? '').trim().toLowerCase());
   const a = at(next);
   const b = at(now);

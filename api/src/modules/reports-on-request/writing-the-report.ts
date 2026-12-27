@@ -193,7 +193,25 @@ export function aWrittenReportFromTheReadings(raw: any, index: AnIndexedSource[]
   if (!raw || typeof raw !== 'object') return null;
   /* A line keeps which documents it rests on, never their text or reading: one report stored 136 MB when every line carried whole documents. */
   const named = (x: any): ASource[] => theSourcesNamed(x?.sourceIds, index).map((s) => ({ id: s.id, kind: s.kind, label: s.label, name: s.name, text: '' }));
-  const lines = (xs: unknown): ALine[] => list(xs).map((x) => ({ text: str(x?.text), ...(str(x?.slide) ? { slide: str(x.slide) } : {}), sources: named(x) })).filter((x) => x.text);
+  const lines = (xs: unknown): ALine[] => list(xs).map((x) => ({ text: str(x?.text), ...(str(x?.slide) ? { slide: str(x.slide) } : {}), sources: named(x) })).filter((x) => x.text && holdsItsFigures(x));
+  /*
+   * MONEY IS NEVER THE MODEL'S FIGURE. A source that brings its own tables (the-money-ahead.ts) has them put in here, once, at the end of the first
+   * section that uses it. A table the model wrote from that source alone is left out for them, and a line of its about it that holds a figure the source does not hold is left out too.
+   */
+  const ofTheRecord = new Map(index.filter((x) => x.source.tables?.length).map((x) => [x.source.id, x.source]));
+  const figuresIn = (t: string) => (t.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((x) => x.replace(/,/g, ''));
+  const holdsItsFigures = (l: ALine) => {
+    const from = l.sources.map((s) => ofTheRecord.get(s.id));
+    if (!from.length || from.some((s) => !s)) return true;
+    const held = new Set(from.flatMap((s) => figuresIn(s!.text)));
+    return figuresIn(`${l.text} ${l.slide ?? ''}`).every((x) => held.has(x));
+  };
+  const placed = new Set<string>();
+  const withTheTablesOfTheRecord = (blocks: ABlock[]): ABlock[] => {
+    const kept = blocks.filter((b) => (b.line ? holdsItsFigures(b.line) : !(b.table!.sources.length && b.table!.sources.every((s) => ofTheRecord.has(s.id)))));
+    const here = [...new Map(blocks.flatMap((b) => b.line?.sources ?? b.table?.sources ?? []).map((s) => [s.id, s])).values()].filter((s) => ofTheRecord.has(s.id) && !placed.has(s.id));
+    return [...kept, ...here.flatMap((s) => { placed.add(s.id); return ofTheRecord.get(s.id)!.tables!.map((t) => ({ table: { ...t, sources: [s] } })); })];
+  };
   const sections: ASectionWritten[] = list(raw.sections).map((s) => ({
     heading: str(s?.heading),
     blocks: list(s?.blocks).map((b): ABlock | null => {
@@ -206,7 +224,7 @@ export function aWrittenReportFromTheReadings(raw: any, index: AnIndexedSource[]
       }
       return str(b?.text) ? { line: { text: str(b.text), ...(str(b?.slide) ? { slide: str(b.slide) } : {}), sources: named(b) } } : null;
     }).filter((b): b is ABlock => !!b),
-  })).filter((s) => s.heading && s.blocks.length);
+  })).map((s) => ({ ...s, blocks: withTheTablesOfTheRecord(s.blocks) })).filter((s) => s.heading && s.blocks.length);
   const register: ARegisterLine[] = list(raw.register).map((r, i) => ({
     id: str(r?.id) || `A${i + 1}`, action: str(r?.action), area: str(r?.area), owner: str(r?.owner) || 'Not named in the documents', due: str(r?.due),
     priority: str(r?.priority), amount: str(r?.amount), evidence: str(r?.evidence), sources: named(r),

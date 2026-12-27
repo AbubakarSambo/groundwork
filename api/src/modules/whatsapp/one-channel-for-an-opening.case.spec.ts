@@ -1,4 +1,5 @@
 import { theyAreConnectedOnWhatsApp } from './connect-whatsapp';
+import { anotherOpeningWentToday } from '../grounds/one-conversation-a-week';
 
 /**
  * HAFSAH, 14 OCTOBER: EACH OPENING MESSAGE GOES ON ONE CHANNEL ONLY. WhatsApp if the person has joined there (written to
@@ -27,5 +28,30 @@ describe('one channel for an opening', () => {
     expect(await theyAreConnectedOnWhatsApp(prismaFor({ written: false, whatsappOn: true }), MERCY)).toBe(false);
     expect(await theyAreConnectedOnWhatsApp(prismaFor({ written: true, whatsappOn: false }), MERCY)).toBe(true);
     expect(await theyAreConnectedOnWhatsApp(prismaFor({ written: false, whatsappOn: true, phone: null }), MERCY)).toBe(false);
+  });
+});
+
+/** ONE OPENING A DAY (Hafsah, the Busara brief): two check-ins that open on one morning are one message, and one conversation covers both. */
+describe('one opening a day to a person', () => {
+  const at = new Date('2027-01-11T07:00:00Z');
+  const world = (o: { whatsapp?: any[]; email?: boolean }) => ({
+    person: { findMany: async () => [{ email: 'mercy@kilima.test', phone: '+254722000203' }] },
+    user: { findMany: async () => [] },
+    whatsAppSend: { findMany: async ({ where }: any) => (o.whatsapp ?? []).filter((s) => s.createdAt >= where.createdAt.gte && s.checkInId !== where.checkInId.not) },
+    notification: { findFirst: async () => (o.email ? { id: 'n1' } : null) },
+  });
+  const ask = (w: any) => anotherOpeningWentToday(w, { email: 'mercy@kilima.test', phone: null, checkInId: 'ci-2' }, at);
+  const sent = (checkInId: string, more: any = {}) => ({ checkInId, kind: 'checkin-open:template', sentAt: at, createdAt: at, ...more });
+
+  it('the second waits when the first went on WhatsApp, or by email, or is held for the night', async () => {
+    expect(await ask(world({ whatsapp: [sent('ci-1')] }))).toBe(true);
+    expect(await ask(world({ email: true }))).toBe(true);
+    expect(await ask(world({ whatsapp: [sent('ci-1', { sentAt: null, kind: 'checkin-open:quiet-hours' })] }))).toBe(true);
+  });
+  it('it goes when nothing went today: its own row, one that was refused, and yesterday\'s do not count', async () => {
+    expect(await ask(world({}))).toBe(false);
+    expect(await ask(world({ whatsapp: [sent('ci-2')] }))).toBe(false);
+    expect(await ask(world({ whatsapp: [sent('ci-1', { sentAt: null })] }))).toBe(false);
+    expect(await ask(world({ whatsapp: [sent('ci-1', { createdAt: new Date('2027-01-10T07:00:00Z') })] }))).toBe(false);
   });
 });

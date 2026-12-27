@@ -7,6 +7,7 @@ import { aRiskToldKey, theFactsUnder } from '../engagement/the-direct-morning';
 import { nowToldOnce } from '../engagement/a-message-sent-once';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { whatTheyDoWithTheSayBack } from './who-a-message-is-for';
 import { theChannel, byEmail, onWhatsApp, whatWaitsBesideTheMailTheyRepliedTo } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
@@ -174,15 +175,18 @@ export async function whoTheyCanCarryTo(prisma: any, organizationId: string, use
    */
   const membership: any = await Promise.resolve().then(() => prisma.organizationMembership?.findUnique?.({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } })).catch(() => null);
   const me: any = await Promise.resolve().then(() => prisma.person?.findFirst?.({ where: { organizationId, linkedUserId: userId }, select: { externalId: true, managerExternalId: true } })).catch(() => null);
-  const onTheList = membership?.role === 'ADMIN' ? { organizationId, active: true } : me?.externalId ? { organizationId, active: true, managerExternalId: me.externalId } : null;
-  const roster: any[] = onTheList ? ((await Promise.resolve().then(() => prisma.person?.findMany?.({ where: onTheList, select: { displayName: true, givenName: true, familyName: true, email: true, phone: true, linkedUserId: true }, take: 200 })).catch(() => [])) ?? []) : [];
+  /* Whoever reads the organisation by their duty reaches everybody on its list too: finance reads an invoice that is late, and asks who runs it to follow up (Busara demo, B4.4). */
+  const readsEveryone = membership?.role === 'ADMIN' || await readsTheOrganisationByDuty(prisma, userId, organizationId);
+  const onTheList = readsEveryone ? { organizationId, active: true } : me?.externalId ? { organizationId, active: true, managerExternalId: me.externalId } : null;
+  const roster: any[] = onTheList ? ((await Promise.resolve().then(() => prisma.person?.findMany?.({ where: onTheList, select: { displayName: true, givenName: true, familyName: true, email: true, phone: true, linkedUserId: true, managerExternalId: true }, take: 200 })).catch(() => [])) ?? []) : [];
   /* And the person they report to, so "send it to Wanjiru, she is my manager" reaches her, in a check-in together or not (D-211). */
   const theirManager: any = me?.managerExternalId ? await Promise.resolve().then(() => prisma.person?.findFirst?.({ where: { organizationId, active: true, externalId: me.managerExternalId }, select: { displayName: true, givenName: true, familyName: true, email: true, phone: true, linkedUserId: true } })).catch(() => null) : null;
+  const reportsToThem = (r: any) => !!me?.externalId && r.managerExternalId === me.externalId;
   for (const r of [...roster, ...(theirManager ? [{ ...theirManager, reportsTo: true }] : [])]) {
     const a = { userId: r.linkedUserId ?? null, email: r.email ?? null };
     if ((a.userId && a.userId === userId) || people.some((p) => same(p, a))) continue;
     const name = String(r.displayName || [r.givenName, r.familyName].filter(Boolean).join(' ')).trim();
-    if (name && (a.email || r.phone)) people.push({ name, first: firstOf(r.givenName || name), userId: a.userId, email: a.email, phone: r.phone ?? null, runs: [], places: {}, how: r.reportsTo ? 'who you report to' : membership?.role === 'ADMIN' ? 'on your organisation\'s list' : 'who reports to you', leads: !r.reportsTo });
+    if (name && (a.email || r.phone)) people.push({ name, first: firstOf(r.givenName || name), userId: a.userId, email: a.email, phone: r.phone ?? null, runs: [], places: {}, how: r.reportsTo ? 'who you report to' : reportsToThem(r) && membership?.role !== 'ADMIN' ? 'who reports to you' : 'on your organisation\'s list', leads: !r.reportsTo && (membership?.role === 'ADMIN' || reportsToThem(r)) });
   }
   /* A first name two of them share is said in full wherever it is said, so a say-back names the one meant ("Musa Kiprono", D-194). */
   const named = people.filter((p) => p.name);
@@ -683,7 +687,7 @@ async function carryIt(doors: TheCarryDoors, job: any, senderFirst: string, now:
   }).catch(() => undefined);
   if (went) {
     /* The lead told of a risk here is not told it again by the same-day sweep or her morning: one message. */
-    for (const l of lines) if (l.riskKey && runs.includes(l.groundId)) await nowToldOnce(prisma, aRiskToldKey(l.itemId, l.riskKey), 'sent', null, Object.values(await theFactsUnder(prisma, l.groundId, [{ itemId: l.itemId, risk: { key: l.riskKey } }]))[0]).catch(() => undefined);
+    for (const l of lines) if (l.riskKey && runs.includes(l.groundId)) await nowToldOnce(prisma, aRiskToldKey(l.itemId), 'sent', null, Object.values(await theFactsUnder(prisma, l.groundId, [{ itemId: l.itemId }]))[0]).catch(() => undefined);
     if (d.words && doors.engine?.extract) void whatTheWordsSentChange(doors, job, d, now).catch(() => undefined);
   }
   return whatWasDoneWithTheCarry(how, { to: toFirst, share: !!d.share, n: lines.length, words: d.atOnce ? d.words ?? null : null, exact: d.exact === true, goesAt, zone, now });

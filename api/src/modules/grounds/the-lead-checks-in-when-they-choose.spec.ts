@@ -1,11 +1,12 @@
 import { CheckInStatus, PartyType } from '@prisma/client';
-import { checksInOnlyWhenTheyChoose, whoASessionCounts } from './the-lead-checks-in-when-they-choose';
+import { checksInOnlyWhenTheyChoose, owesThisSession, whoASessionCounts } from './the-lead-checks-in-when-they-choose';
 import { whoHasAnswered, whoIsInTheRound } from '../reports/how-many-have-answered';
 import { whoIsLeftToCheckIn } from '../email/who-has-not-checked-in-yet';
 import { whoIsStillExpected } from '../conversation/the-last-one-we-are-waiting-for';
 import { whyNotNudge } from '../conversation/who-is-worth-nudging';
 import { recordRoundCompletion } from './round-completion';
 import { AN_ANSWER } from './an-answer-includes-a-refusal';
+import { whenTheirNextCheckInWouldOpen } from './when-the-teams-next-check-in-opens';
 
 /**
  * DECISION 133 (change 5): AFTER THEIR FIRST CHECK-IN THE LEAD CHECKS IN WHEN THEY CHOOSE.
@@ -64,5 +65,37 @@ describe('the lead checks in when they choose', () => {
     /* Since run 6 (20 November) the round asks whoARoundWaitsFor, which keeps this clause and also leaves out whoever has left or was never reached. */
     expect((findMany.mock.calls[0] as any[])[0].where).toMatchObject({ groundId: 'g1', leftAt: null, AND: [whoASessionCounts(2, AN_ANSWER)] });
     expect(whoASessionCounts(2, AN_ANSWER).OR[0]).toEqual({ managingOnly: false, partyType: PartyType.PARTICIPANT });
+  });
+
+  /*
+   * A LEAD WHO ANSWERS ALONE (the Busara run, B2.3). Wairimu set up a weekly check-in to answer by herself and was told she would check in
+   * every Tuesday, and no second session came: the decision is about a lead with a team.
+   */
+  it('a lead who is the only person answering is on the check-in\'s own days, until somebody else answers too', () => {
+    expect(owesThisSession(wairimu(), [wairimu()])).toBe(true);
+    expect(owesThisSession(wairimu(), [wairimu(), brian()])).toBe(false);
+    /* Read from one row, with who else answers on its check-in. */
+    expect(owesThisSession({ ...wairimu(), ground: { participants: [] } })).toBe(true);
+    expect(owesThisSession({ ...wairimu(), ground: { participants: [brian()] } })).toBe(false);
+    /* Somebody who left, or who only reads it, does not answer in it. Somebody in another check-in does not either. */
+    expect(owesThisSession(wairimu(), [wairimu(), { ...brian(), leftAt: new Date() }, { ...brian(), managingOnly: true }])).toBe(true);
+    expect(owesThisSession({ ...wairimu(), groundId: 'g1' }, [{ ...brian(), groundId: 'g2' }])).toBe(true);
+    /* A lead who only runs it answers nothing, alone or not. */
+    expect(checksInOnlyWhenTheyChoose({ partyType: PartyType.INITIATOR, managingOnly: true }, [])).toBe(true);
+  });
+
+  it('a lead who answers alone is counted, waited for and reminded like anybody else', () => {
+    expect(whoHasAnswered([wairimu()] as any, 2)).toMatchObject({ onTheCheckIn: ['p-wairimu'], notYet: ['p-wairimu'], answered: [] });
+    const due = { hasAccepted: true, session: { id: 'ci', status: 'NOT_STARTED' }, stillHere: true, emailNotifications: true, hoursSinceLastNudge: null };
+    expect(whyNotNudge({ ...due, ...wairimu() } as any, [wairimu()])).toBeNull();
+    expect(whyNotNudge({ ...due, ...wairimu() } as any, [wairimu(), brian()])).toBe('they lead this check-in and check in only when they choose');
+  });
+
+  it('a lead who answers alone is told the day the next one opens; the lead of a team is not', () => {
+    const weekly = { status: 'ACTIVE', cadence: 'WEEKLY', cadenceAnchorDay: 2, startsAt: new Date('2027-10-05T05:00:00Z'), createdAt: new Date('2027-10-05T05:00:00Z') };
+    const done = { sessionNumber: 1, availableFrom: new Date('2027-10-05T05:00:00Z') };
+    const now = new Date('2027-10-05T09:00:00Z');
+    expect(whenTheirNextCheckInWouldOpen({ ...weekly, participants: [] }, wairimu(), done, 'Africa/Nairobi', now)).toEqual(new Date('2027-10-12T05:00:00Z'));
+    expect(whenTheirNextCheckInWouldOpen({ ...weekly, participants: [brian()] }, wairimu(), done, 'Africa/Nairobi', now)).toBeNull();
   });
 });

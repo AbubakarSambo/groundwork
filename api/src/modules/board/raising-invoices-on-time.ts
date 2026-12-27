@@ -1,7 +1,8 @@
-import { BILL, F, FOLLOWS_UP_ID, NOT_YET_RAISED, aDay, theCollectionsTypeFor } from './the-collections-record';
+import { daysAfter, BILL, F, FOLLOWS_UP_ID, NOT_YET_RAISED, aDay, theCollectionsTypeFor } from './the-collections-record';
 import { theStagesKept } from './a-deals-stages-are-kept';
 import { DUE_ON_AN_EVENT, theEventWaitedFor, theEventAsSaid, type ALineKept } from './a-fee-note-due-on-an-event';
 import { theWordForTheBill, theBillsPlural } from '../grounds/collect-whats-owed';
+import { withTheMilestoneEachIsFor } from './when-a-milestone-is-paid';
 
 /**
  * RAISING INVOICES ON TIME (release plan, Release 3; Hafsah's brief of 24 October 2026, part 2).
@@ -14,7 +15,8 @@ import { theWordForTheBill, theBillsPlural } from '../grounds/collect-whats-owed
  * WHEN A BILL SHOULD BE RAISED, from what is already kept on it:
  *  - on a date: its "Falls due" day, or the day kept as its due date, once that day has come;
  *  - when an event is reported in a check-in: the day kept by a-fee-note-due-on-an-event when the matter's check-in said it happened;
- *  - when a milestone is accepted: the day kept under `_fromAMilestone` (written by Release 5's projects; nothing writes it yet);
+ *  - when a project's milestone is done: the bill keeps which milestone (`_fromAMilestone`, written by release-5-projects), and the day is
+ *    read from the milestone as it stands now (when-a-milestone-is-paid);
  *  - when a sale is won, for an organisation that invoices after a sale: the day kept under `_fromASale` (a-sale-won-is-an-invoice-to-raise).
  * The earliest of these that has come is the day. A bill with none of them is not "due to raise": the board keeps saying nobody has
  * said when it falls due.
@@ -28,11 +30,25 @@ import { theWordForTheBill, theBillsPlural } from '../grounds/collect-whats-owed
 
 export const FROM_A_SALE = '_fromASale';
 export const FROM_A_MILESTONE = '_fromAMilestone';
+/** On a won deal: the project check-in its contract opened, whose milestones are what is invoiced, so the deal is not billed again whole. */
+export const THE_PROJECT_OF_A_DEAL = '_project';
 /** Days after it fell due beyond which an invoice counts as raised late in the pattern. */
 export const RAISED_LATE_AFTER_DAYS = 5;
 
 export interface ASaleKept { dealId: string; deal: string; day: string; groundId?: string }
-export interface AMilestoneKept { milestone: string; day: string }
+/** Only `milestoneId` and `milestone` are stored on a bill. The rest is the milestone as it stands now (withTheMilestoneEachIsFor). */
+export interface AMilestoneKept {
+  milestone: string;
+  milestoneId?: string;
+  /** The day it was done; none while it is not. */
+  day?: string | null;
+  expectedMonth?: string | null;
+  plannedMonth?: string | null;
+  /** The days the contract gives the client to pay. */
+  paymentDays?: number | null;
+  /** "1 of the project's 3 milestones is done." */
+  progress?: string;
+}
 
 export interface ABillToRead {
   id: string;
@@ -66,6 +82,8 @@ export interface AnInvoiceToRaise {
   why: WhyItIsDue;
   /** Whole days since the day it should have been raised; 0 on the day itself. */
   daysLate: number;
+  /** The project's milestone it is for, where it is for one. */
+  milestone?: AMilestoneKept;
 }
 
 const field = (r: { fields?: Record<string, unknown> | null }, k: string) => String((r.fields ?? {})[k] ?? '').trim();
@@ -98,7 +116,7 @@ export function whenItShouldBeRaised(b: ABillToRead, today: string): WhyItIsDue 
   const sale = f[FROM_A_SALE] as ASaleKept | undefined;
   if (sale?.day && aDay(sale.day)) reasons.push({ day: sale.day, because: `the sale to ${sale.deal} was won on ${aDayInFull(sale.day)}`, what: `the sale to ${sale.deal} was won`, source: 'sale' });
   const milestone = f[FROM_A_MILESTONE] as AMilestoneKept | undefined;
-  if (milestone?.day && aDay(milestone.day)) reasons.push({ day: milestone.day, because: `${milestone.milestone} was accepted on ${aDayInFull(milestone.day)}`, what: `${milestone.milestone} was accepted`, source: 'milestone' });
+  if (milestone?.day && aDay(milestone.day)) reasons.push({ day: milestone.day, because: `${milestone.milestone} was done on ${aDayInFull(milestone.day)}`, what: `${milestone.milestone} was done`, source: 'milestone' });
   const onADate = theDayKeptAsDue(b);
   if (onADate) reasons.push({ day: onADate, because: `it was due to go out on ${aDayInFull(onADate)}`, what: null, source: 'date' });
   const due = reasons.filter((r) => r.day <= today).sort((a, c) => (a.day < c.day ? -1 : a.day > c.day ? 1 : 0));
@@ -144,6 +162,7 @@ export function theInvoicesToRaise(bills: ABillToRead[], today: string): AnInvoi
       ordinal: at > 0 && at < ORDINALS.length ? ORDINALS[at] : null,
       why,
       daysLate: Math.max(0, daysBetween(why.day, today)),
+      ...(why.source === 'milestone' ? { milestone: (b.fields ?? {})[FROM_A_MILESTONE] as AMilestoneKept } : {}),
     });
   }
   return out.sort((a, c) => c.daysLate - a.daysLate);
@@ -167,11 +186,27 @@ const theBillNamed = (i: Pick<AnInvoiceToRaise, 'client' | 'ordinal' | 'matter'>
 export function whatToRaise(i: AnInvoiceToRaise, billWord: string): string {
   const bill = theWordForTheBill({ billWord });
   const when = i.daysLate === 0 ? 'today' : `now, because it is ${lateWords(i.daysLate)} late`;
-  return `Raise ${theBillNamed(i, bill)} ${when}.${i.amount ? ` It is for ${i.amount}.` : ''} ${whenItWasDue(i.why)}`;
+  return `Raise ${theBillNamed(i, bill)} ${when}.${i.amount ? ` It is for ${i.amount}.` : ''} ${whenItWasDue(i.why)}${i.milestone?.progress ? ` ${i.milestone.progress}` : ''}`;
 }
+
+/**
+ * A MILESTONE DONE MAKES ITS INVOICE READY, said in the same words until it is late (RAISED_LATE_AFTER_DAYS), so the morning, which never says a
+ * line again that it has said, tells whoever runs the invoices once. Null for a bill of no milestone, and once it is late.
+ */
+export function itIsReadyToRaise(i: AnInvoiceToRaise, billWord: string): string | null {
+  if (!i.milestone || i.daysLate > RAISED_LATE_AFTER_DAYS) return null;
+  const named = `${i.milestone.milestone.charAt(0).toUpperCase()}${i.milestone.milestone.slice(1)}`;
+  const bill = theWordForTheBill({ billWord });
+  return `${named} is done. ${i.number ? `${bill.charAt(0).toUpperCase()}${bill.slice(1)} ${i.number}` : `The ${bill}`} to ${i.client}${i.amount ? ` for ${i.amount}` : ''} is ready to go out.${i.milestone.progress ? ` ${i.milestone.progress}` : ''}`;
+}
+
+/** Whether the lead is told of it: a day late, or a milestone's that is ready. */
+export const theLeadIsToldOf = (i: AnInvoiceToRaise): boolean => i.daysLate >= 1 || !!i.milestone;
 
 /** The lead's line, under Needs you, for one that is late to raise. */
 export function whatIsLateToRaise(i: AnInvoiceToRaise, billWord: string, raiser: string | null): string {
+  const ready = itIsReadyToRaise(i, billWord);
+  if (ready) return ready;
   const bill = theWordForTheBill({ billWord });
   const named = theBillNamed(i, bill);
   const first = i.daysLate === 0
@@ -230,17 +265,18 @@ export function theInvoicesToRaiseBlock(lines: string[]): string {
   return `${INVOICES_TO_RAISE_HEADING}
 This person raises the invoices. These are due to go out now, most overdue first:
 ${lines.map((l) => `- ${l}`).join('\n')}
-Bring up the first one early, once, in your own words, with the client, the amount and why it is due now. Ask them to tell you when it is raised, and to add the invoice or say its number, amount and the day it went out. Do not ask about one they have said is raised. Groundwork never raises or writes an invoice; they raise it in their own system.`;
+Bring up the first one early, once, in your own words, with the client, the amount and why it is due now. Ask them to tell you when it is raised, and to add the invoice or say its number, amount and the day it went out. Where the line says how many days the client has to pay, never ask when it falls due: once they say it went out, say the day it falls due, counted from the day it went out. Do not ask about one they have said is raised. Groundwork never raises or writes an invoice; they raise it in their own system.`;
 }
 
 /** Every bill kept in the organisation's "Collect what's owed" check-ins, for the readers below. */
-export async function theOrganisationsBills(prisma: any, organizationId: string): Promise<ABillToRead[]> {
+export async function theOrganisationsBills(prisma: any, organizationId: string, now: Date = new Date()): Promise<ABillToRead[]> {
   const grounds = ((await Promise.resolve(prisma?.ground?.findMany?.({ where: { organizationId, scenario: 'COLLECTIONS' }, select: { id: true } })).catch(() => [])) ?? []) as any[];
   if (!grounds.length) return [];
-  return ((await Promise.resolve(prisma?.workItem?.findMany?.({
+  const bills = ((await Promise.resolve(prisma?.workItem?.findMany?.({
     where: { groundId: { in: grounds.map((g) => g.id) }, kind: BILL },
     select: { id: true, groundId: true, name: true, stage: true, dueAt: true, fields: true, ownerParticipantId: true, createdAt: true },
   })).catch(() => [])) ?? []) as ABillToRead[];
+  return withTheMilestoneEachIsFor(prisma, bills, now);
 }
 
 /** Release 3's switch, read from the organisation. */
@@ -276,12 +312,12 @@ export async function whatThisPersonShouldRaise(prisma: any, checkIn: { groundId
   const g = await Promise.resolve(prisma?.ground?.findUnique?.({ where: { id: checkIn.groundId }, select: { organizationId: true, scenario: true } })).catch(() => null);
   if (!g || g.scenario !== 'COLLECTIONS' || !(await theRelease3InvoicesIsOn(prisma, g.organizationId))) return empty;
   const people = await thePeopleWhoMayRaise(prisma, checkIn.groundId);
-  const bills = (await theOrganisationsBills(prisma, g.organizationId)).filter((b) => b.groundId === checkIn.groundId);
+  const bills = (await theOrganisationsBills(prisma, g.organizationId, now)).filter((b) => b.groundId === checkIn.groundId);
   const today = now.toISOString().slice(0, 10);
   const billWord = (await theCollectionsTypeFor(prisma, checkIn.groundId).catch(() => null))?.billWord ?? '';
   const lines = theInvoicesToRaise(bills, today)
     .filter((i) => whoRaisesInvoices(people, field(bills.find((b) => b.id === i.billId)!, FOLLOWS_UP_ID) || null) === checkIn.participantId)
-    .map((i) => whatToRaise(i, billWord));
+    .map((i) => `${whatToRaise(i, billWord)}${i.milestone?.paymentDays ? ` The client has ${i.milestone.paymentDays} days to pay, so if it goes out today it falls due on ${aDayInFull(daysAfter(today, i.milestone.paymentDays))}.` : ''}`);
   return { block: theInvoicesToRaiseBlock(lines), lines };
 }
 
@@ -305,7 +341,7 @@ export async function aSaleWonIsAnInvoiceToRaise(prisma: any, groundId: string, 
   const already = new Set(bills.map((b) => String(((b.fields ?? {}) as any)[FROM_A_SALE]?.dealId ?? '')).filter(Boolean));
   let wrote = 0;
   for (const d of won) {
-    if (already.has(d.id)) continue;
+    if (already.has(d.id) || (d.fields as any)?.[THE_PROJECT_OF_A_DEAL]) continue;
     const wonOn = theStagesKept(d.fields).filter((s) => s.stage === 'Won').map((s) => new Date(s.on).toISOString().slice(0, 10))[0] ?? now.toISOString().slice(0, 10);
     const value = String(((d.fields ?? {}) as any).Value ?? '').trim();
     const sale: ASaleKept = { dealId: d.id, deal: String(d.name ?? '').trim(), day: wonOn, groundId };
@@ -318,17 +354,17 @@ export async function aSaleWonIsAnInvoiceToRaise(prisma: any, groundId: string, 
 }
 
 /**
- * THE LEAD'S LINES: in the check-ins she runs, each invoice at least a day late to raise, said once, most overdue first. Release 3 off,
+ * THE LEAD'S LINES: in the check-ins she runs, each invoice at least a day late to raise and each a done milestone made ready, said once, most overdue first. Release 3 off,
  * none. Read by the morning summary (engagement/the-leads-daily-nudge) under Needs you.
  */
 export async function theInvoicesLateToRaiseFor(prisma: any, organizationId: string, groundIds: string[], now: Date = new Date()): Promise<{ billId: string; groundId: string; daysLate: number; text: string }[]> {
   if (!groundIds.length || !(await theRelease3InvoicesIsOn(prisma, organizationId))) return [];
   const today = now.toISOString().slice(0, 10);
-  const bills = (await theOrganisationsBills(prisma, organizationId)).filter((b) => groundIds.includes(b.groundId));
+  const bills = (await theOrganisationsBills(prisma, organizationId, now)).filter((b) => groundIds.includes(b.groundId));
   const out: { billId: string; groundId: string; daysLate: number; text: string }[] = [];
   for (const gid of [...new Set(bills.map((b) => b.groundId))]) {
     const here = bills.filter((b) => b.groundId === gid);
-    const late = theInvoicesToRaise(here, today).filter((i) => i.daysLate >= 1);
+    const late = theInvoicesToRaise(here, today).filter(theLeadIsToldOf);
     if (!late.length) continue;
     const billWord = (await theCollectionsTypeFor(prisma, gid).catch(() => null))?.billWord ?? '';
     const people = await thePeopleWhoMayRaise(prisma, gid);

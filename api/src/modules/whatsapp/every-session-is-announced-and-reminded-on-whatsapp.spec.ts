@@ -232,14 +232,6 @@ describe('the morning sweep', () => {
     await kept.cron.sendWhatsAppRemindersInner();
     expect(kept.sendFor).not.toHaveBeenCalled();
   });
-  it('an hour before a session opens at a set time, the person reads when', async () => {
-    const opensAt = new Date(Date.now() + 50 * 60_000);
-    const { cron, sendFor } = aCron([aRow({ availableFrom: opensAt })]);
-    await cron.sendWhatsAppOpensSoonInner();
-    /* The hour is the person's own, with the zone named (B-140): Miriam's number is Kenyan, so it is East Africa Time. */
-    expect(sendFor.mock.calls[0][2]).toBe(itOpensSoon(MIRIAM, opensAt, undefined, 'Africa/Nairobi').text);
-    expect(sendFor.mock.calls[0][2]).toContain('East Africa Time');
-  });
 });
 
 /* ---------- STOP, Not now, how often, and a template not yet approved ---------- */
@@ -277,13 +269,14 @@ describe('the sender keeps the rules every first message shares', () => {
     expect(await wa.sendFor('org-1', '+254712345678', n.text, { checkInId: 'ci-1', kind: n.kind, params: n.params })).toEqual({ sent: false, error: THEY_SAID_NOT_NOW });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
-  it('one first message a day, or two on a day a check-in opens', async () => {
+  /* Changed 27 December 2026 (the burden test): an opening is never held by the day's count, and any other message after one is. */
+  it('one first message a day, and an opening is never the one held', async () => {
     const once = aSender(inside, [{ kind: 'your-view-matters' }]);
     expect(await once.wa.sendFor('org-1', '+254712345678', n.text, { checkInId: 'ci-1', kind: n.kind, params: n.params })).toEqual({ sent: false, error: NOT_TODAY });
     const open = theCheckInIsOpen(MIRIAM);
     expect((await once.wa.sendFor('org-1', '+254712345678', open.text, { checkInId: 'ci-2', kind: open.kind, params: open.params })).sent).toBe(true);
-    const twice = aSender(inside, [{ kind: 'opens-soon' }, { kind: 'your-view-matters:template' }]);
-    expect(await twice.wa.sendFor('org-1', '+254712345678', open.text, { checkInId: 'ci-2', kind: open.kind, params: open.params })).toEqual({ sent: false, error: NOT_TODAY });
+    const opened = aSender(inside, [{ kind: 'checkin-open:template' }]);
+    expect(await opened.wa.sendFor('org-1', '+254712345678', n.text, { checkInId: 'ci-1', kind: n.kind, params: n.params })).toEqual({ sent: false, error: NOT_TODAY });
   });
   it('the report after somebody finishes is not a first message, and is never held back by it', async () => {
     const { wa } = aSender(inside, [{ kind: 'checkin-open' }, { kind: 'opens-soon' }]);

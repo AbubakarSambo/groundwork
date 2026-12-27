@@ -78,6 +78,18 @@ describe('the kind of work, read at setup (request 76)', () => {
     expect(g.kindOfWork).toBe('distribution operations');
   });
 
+  it('leaves a check-in whose type was agreed as it is, and never moves one it reads as collecting what is owed to another situation', async () => {
+    const agreed: any = { label: 'Client invoices', brief: 'The invoices our clients owe us.', scenario: 'COLLECTIONS', kindOfWork: null, kindOfWorkSetBy: null, checkInType: 'invoices or fee notes', checkInTypeConfirmedAt: new Date() };
+    const one = build(agreed, { kind: "an office's open items" });
+    await one.svc.readTheKindOfWork('g1');
+    expect(one.anthropic.extract).not.toHaveBeenCalled();
+    const open: any = { label: 'Client invoices', brief: 'The invoices our clients owe us.', scenario: 'COLLECTIONS', kindOfWork: null, kindOfWorkSetBy: null };
+    const other = build(open, { scenario: 'COLLECTIONS', confidence: 'high', kind: "an office's open items" });
+    await other.svc.readTheKindOfWork('g1');
+    expect([...one.updates, ...other.updates]).toEqual([]);
+    expect(open.scenario).toBe('COLLECTIONS');
+  });
+
   it('never overwrites a kind the lead chose while the reading was still being worked out', async () => {
     const g: any = { label: 'Freezer sales, Q3', brief: 'Our reps sell freezers.', kindOfWork: null, kindOfWorkSetBy: null };
     const { svc, updates, anthropic } = build(g, { kind: 'sales org' });

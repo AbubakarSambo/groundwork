@@ -52,3 +52,31 @@ describe('a figure said with no deal written down, beside the target', () => {
     expect((o.saidBy ?? []).map((s: any) => s.says)).toEqual([]);
   });
 });
+
+describe('the line a count was last read from, beside it', () => {
+  const SAID = 'We ran four sessions today. 36 participants came out of 40 who were booked.';
+  const STUDY = { ...LANTERNS, id: 'o-people', name: 'Participants', target: 180, count: 36, suggestedSaid: SAID, suggestedAtSession: 1, dueOn: '2026-12-10T00:00:00.000Z' };
+  const mine = (who: string) => [line('l-a', who, SAID, '2026-11-04T09:00:00Z')];
+  const study = async (who: readonly [string, string], by: string, figuresSaid: any[] = []) =>
+    (await boardAs({ kindOfWork: 'a funded project', objectives: [STUDY], items: [], lines: mine(by), recordLines: mine(by), figuresSaid }, who[0], who[1])) as any;
+
+  it('its lead reads the target, how far it has got and what came of the last session, and no milestone is made of it', async () => {
+    const b = await study(AMINA, 'p-amina');
+    expect(b.objectives[0]).toMatchObject({ target: 180, count: 36 });
+    expect(b.objectives[0].countCameFrom).toBe('You said on Wednesday 4 November, “We ran four sessions today. 36 participants came out of 40 who were booked.”');
+    expect(b.project.plan).toEqual([]);
+  });
+  it('a thing to deliver by a day is still a milestone, with its day', async () => {
+    const report = { ...STUDY, id: 'o-report', name: 'The final report', target: null, count: 0, suggestedSaid: null, suggestedAtSession: null };
+    const b = (await boardAs({ kindOfWork: 'a funded project', objectives: [STUDY, report], items: [], lines: [], recordLines: [] }, AMINA[0], AMINA[1])) as any;
+    expect(b.project.plan.map((r: any) => `${r.title}. ${r.says}`)).toEqual(['Milestone 1, The final report. Due 10 December.']);
+  });
+  it('a colleague reads the count and never whose words it came from', async () => {
+    expect((await study(RUKIA, 'p-amina')).objectives[0]).toMatchObject({ count: 36, countCameFrom: null });
+  });
+  it('a line that is in the count is never also called not counted', async () => {
+    const o = (await study(AMINA, 'p-rukia', [{ groundId: 'g-1', objectiveId: 'o-people', participantId: 'p-rukia', count: 31, said: SAID, sessionNumber: 1 }])).objectives[0];
+    expect((o.saidBy ?? []).map((s: any) => s.says).filter(Boolean)).toEqual([]);
+    expect(o.countCameFrom).toMatch(/^Rukia Mwangi said on Wednesday 4 November/);
+  });
+});

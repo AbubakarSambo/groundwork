@@ -1,12 +1,13 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import type { TheReading } from './who-a-message-is-for';
+import type { ThePoliciesRead } from './the-policies-pasted';
 
 /**
  * THE READING OF THE MESSAGE BEING ANSWERED, KEPT FOR THE LENGTH OF ONE ANSWER (Halden round 3, group 5; M11). A message was read by the door and
  * then again inside Ask, and again when a say-back stepped aside and answered it as itself. Now the reading a door made is handed in, and any
  * part of Ask that needs it for the same message gets that one; only a message with no reading yet is read, once.
  */
-const store = new AsyncLocalStorage<{ message: string; reading: Promise<TheReading> | null; written: string }>();
+const store = new AsyncLocalStorage<{ message: string; reading: Promise<TheReading> | null; written: string; policies?: Promise<ThePoliciesRead | null> }>();
 
 /**
  * Answers one message with the reading the door made of it, where it made one. A door whose reading never reached the model hands it on
@@ -33,8 +34,43 @@ export function theReadingOfThisMessage(message: string, read: () => Promise<The
   return here.reading;
 }
 
+/** The policies this message holds, read once for the message, however many suites and waiting steps look for them in it. */
+export function thePoliciesInThisMessage(message: string, read: () => Promise<ThePoliciesRead | null>): Promise<ThePoliciesRead | null> {
+  const here = store.getStore();
+  if (!here || here.message !== message) return read();
+  here.policies ??= read();
+  return here.policies;
+}
+
 /** The reading already made of this message, if a door made one; never a new model call. Null otherwise. */
 export function theReadingAlreadyMade(message: string): Promise<TheReading> | null {
   const here = store.getStore();
   return here && here.message === message ? here.reading : null;
+}
+
+/**
+ * A PART OF WHAT THEY WROTE, ANSWERED AS A MESSAGE OF ITS OWN: one answer split between two of their check-ins
+ * (conversation/what-is-about-their-other-check-ins.ts). "As you wrote it" is then this part alone, so the words for one check-in are never
+ * quoted in the other.
+ */
+export function asAMessageOfItsOwn<T>(part: string, fn: () => Promise<T>): Promise<T> {
+  return store.run({ message: part, reading: null, written: part }, fn);
+}
+
+/**
+ * A MESSAGE THAT CAME WITH A FILE, ANSWERED FOR ITS WORDS (Busara demo, B8.1: a strategy document sent with "Please set our direction for the
+ * year from it."). What they wrote decides what is done; the file's words are given to the thing that does it, as if pasted under theirs, so
+ * no lane is ever chosen by what a document happens to say.
+ */
+const theFile = new AsyncLocalStorage<{ fileName: string; words: string }>();
+export function withTheFileTheySent<T>(file: { fileName: string; words: string }, fn: () => Promise<T>): Promise<T> {
+  return theFile.run(file, fn);
+}
+export function withTheWordsOfItsFile(message: string): string {
+  const f = theFile.getStore();
+  return f ? theirWordsAndTheFile(message, f) : message;
+}
+/** Their words, and the file under them, as the same words pasted. */
+export function theirWordsAndTheFile(message: string, f: { fileName: string; words: string }): string {
+  return [message.trim(), `The file I sent, ${f.fileName}:`, f.words.trim()].filter(Boolean).join('\n\n');
 }

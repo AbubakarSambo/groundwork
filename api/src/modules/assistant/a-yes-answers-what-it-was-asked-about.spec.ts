@@ -172,6 +172,27 @@ describe('B3: a set-up finds everybody already in the organisation, and the lead
     expect(roster.map((r) => r.displayName)).not.toContain('Gone Person');
   });
 
+  it('a named team is the People page\'s: each person\'s line shows their team and who they report to, with or without a roster row', async () => {
+    const { theRosterASetUpReads } = await import('./the-roster-a-set-up-reads');
+    const { theTurnForTheModel, NOTHING_YET } = await import('./a-check-in-set-up-by-talking');
+    const people = {
+      person: { findMany: async () => [
+        { externalId: 'x-amani', displayName: 'Amani Mwita', email: 'amani@tana.test', linkedUserId: 'u-amani', active: true },
+        { externalId: 'x-baraka', displayName: 'Baraka Juma', email: 'baraka@tana.test', linkedUserId: 'u-baraka', department: 'Old department', active: true },
+        { externalId: 'x-neema', displayName: 'Neema Said', email: 'neema@tana.test', department: 'Sales', managerExternalId: 'x-baraka', active: true },
+      ] },
+      organizationMembership: { findMany: async () => [
+        { userId: 'u-amani', team: 'Water', reportsToUserId: null, user: { firstName: 'Amani', lastName: 'Mwita', email: 'amani@tana.test' } },
+        { userId: 'u-baraka', team: 'Water', reportsToUserId: 'u-amani', user: { firstName: 'Baraka', lastName: 'Juma', email: 'baraka@tana.test' } },
+        { userId: 'u-kito', team: 'Water', reportsToUserId: 'u-baraka', user: { firstName: 'Kito', lastName: 'Mwangi', email: 'kito@tana.test' } },
+      ] },
+    };
+    const said = theTurnForTheModel(NOTHING_YET, await theRosterASetUpReads(people, 'org-t'), 'x-amani', 'Please open a weekly check-in with my Water team');
+    expect(said).toContain('- id x-baraka: Baraka Juma, Water, reports to you');
+    expect(said).toContain('- id member:u-kito: Kito Mwangi, Water, reports to Baraka Juma');
+    expect(said).toContain('- id x-neema: Neema Said, Sales, reports to Baraka Juma');
+  });
+
   it('D-08-01: the lead named among the people is in it as its lead, never held as somebody with no address', async () => {
     const { theRosterASetUpReads, withoutTheLeadAsSomebodyToInvite } = await import('./the-roster-a-set-up-reads');
     const roster = await theRosterASetUpReads(prisma, 'org-t');

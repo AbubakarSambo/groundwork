@@ -8,7 +8,7 @@ import { whatWasDone } from './what-was-done';
  */
 describe('Brian confirms the check-in Wanjiru set up for him', () => {
   const live = [
-    { id: 'g-release', label: 'D2R release check', brief: null, cadence: 'FORTNIGHTLY', waitsForHer: true, people: [] },
+    { id: 'g-release', label: 'D2R release check', brief: null, cadence: 'FORTNIGHTLY', waitsForHer: true, people: [{ participantId: 'p-faith', name: 'Faith Wanjala', email: 'faith@demo.test', joined: false, isHer: false }] },
     { id: 'g-other', label: 'Release board', brief: null, cadence: 'WEEKLY', people: [] },
   ];
   const nothing = { newOnes: [], changes: [], asked: 'talking', said: [] } as any;
@@ -40,5 +40,24 @@ describe('Brian confirms the check-in Wanjiru set up for him', () => {
   /* D-365M (retest 9, mail 318): Kwabena read "the people in it are sent their invitations now" at night in Accra, while the WhatsApp ones were held until 7. */
   it('at night, says the WhatsApp invitations go at 7 in the morning', () => {
     expect(whatWasDone({ kind: 'confirmed', groundId: 'g-tax', label: 'D2V2 Tax clearance', whatsAppWaits: true })).toBe('You have confirmed "D2V2 Tax clearance", so it has started. The invitations by email go now, and any on WhatsApp go at 7 in the morning.');
+  });
+
+  /* "I confirm the Mavuno project. Please add Amani Chebarus and Kito Wendari to it.": both on one yes, the people by name from People. */
+  it('confirmed with people added is one change, said back once, with each person found by name', () => {
+    const project = [{ id: 'g-savings', label: 'Savings groups', brief: null, cadence: 'WEEKLY', waitsForHer: true, client: 'Mavuno Demo Trust', people: [{ participantId: 'p1', name: 'Rafiki Odenyo', email: 'rafiki@demo.test', joined: true, isHer: true, runsIt: true }] }];
+    const people = [
+      { externalId: 'amani', displayName: 'Amani Chebarus', email: 'amani@demo.test' },
+      { externalId: 'kito', displayName: 'Kito Wendari', email: 'kito@demo.test' },
+    ] as any;
+    const words = 'I confirm the Mavuno project. Please add Amani Chebarus and Kito Wendari to it.';
+    expect(theTurnForTheModel(nothing, people, 'rafiki', words, { live: project as any, herNumberIsMissing: false })).toContain('1. "Savings groups", for the client Mavuno Demo Trust, every week, set up for them to run and waiting for them to confirm it');
+    const taken = theModelsTurn({ reply: 'x', changes: [{ checkIn: 1, confirm: true, addPeople: [{ id: 'amani', name: 'Amani' }, { id: 'kito', name: 'Kito' }] }] }, nothing, people, 'rafiki', words, project as any);
+    expect(taken!.so.changes).toHaveLength(1);
+    expect(taken!.so.changes[0]).toMatchObject({ confirm: true, add: [{ email: 'amani@demo.test' }, { email: 'kito@demo.test' }] });
+    /* How each will be reached is worked out by the sender before the say-back (howTheInvitationGoes). */
+    for (const p of taken!.so.changes[0].add) p.invited = { byEmail: true, onWhatsApp: false };
+    expect(saidBack(taken!.so)).toBe('You confirm "Savings groups" as it is, so I will start it now. I will add Amani Chebarus (amani@demo.test) and Kito Wendari (kito@demo.test) to "Savings groups", and each of them will be invited by email. Shall I make this change?');
+    expect(itIsHersAlone(taken!.so)).toBe(false);
+    expect(whatWasDone({ kind: 'confirmed', groundId: 'g-savings', label: 'Savings groups', nobodyInItYet: true })).toBe('You have confirmed "Savings groups", so it has started.');
   });
 });

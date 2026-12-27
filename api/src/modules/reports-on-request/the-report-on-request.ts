@@ -1,3 +1,4 @@
+import type { ATable } from './writing-the-report';
 import { theShortName } from '../assistant/ask-name';
 import { createHash } from 'crypto';
 /**
@@ -31,7 +32,7 @@ export type TheChannel = 'chat' | 'email' | 'whatsapp';
  * `document` is a document already in a check-in the reader runs or takes part in; `material` is what they added for this report; `message` is
  * what somebody sent with no check-in to hold it, as Ask reads it (R9-30).
  */
-export type AKindOfSource = 'check_in' | 'desk' | 'references' | 'document' | 'material' | 'message' | 'stock';
+export type AKindOfSource = 'check_in' | 'desk' | 'references' | 'document' | 'material' | 'message' | 'stock' | 'money';
 
 /** One thing the report may draw on, as this reader may read it. `text` goes to the model only; `label` is what the person reads. */
 export interface ASource {
@@ -42,6 +43,8 @@ export interface ASource {
   /** The short name used in a list of check-ins: `"Sales weekly"`. */
   name: string;
   text: string;
+  /** Tables worked out by code. They go into the report as they are, never copied out by the model (aWrittenReportFromTheReadings). */
+  tables?: Omit<ATable, 'sources'>[];
   /** A document's one full reading, once it has been read (reading-a-document.ts). Every later step reads this, not `text`. */
   reading?: import('./reading-a-document').TheReading | null;
 }
@@ -244,6 +247,8 @@ export interface WhatItCanDrawOn {
   messagesFrom?: string[];
   /** The office stock list, as Ask reads it (the 19 December demo run, F3.7). */
   stock?: boolean;
+  /** The payments, spending and likely deals, for whoever holds the chief executive or finance duty (the-money-ahead.ts). */
+  money?: boolean;
 }
 
 /** How to add more, in the words of the place they asked. The address is the organisation's assistant address. */
@@ -260,7 +265,7 @@ export function howToAddMore(channel: TheChannel, address: string | null, haveDo
 export function theOpening(d: WhatItCanDrawOn, channel: TheChannel, address: string | null, period: APeriod | null = null): string {
   const lines: string[] = [];
   const from = d.messagesFrom ?? [];
-  const also = [from.length ? `what ${aFew(from, 'others')} sent you outside the check-ins` : '', d.desk ? 'the Desk' : '', d.stock ? 'the office stock list' : '', d.references ? 'the files in the check-ins you run' : '', 'anything you add'].filter(Boolean);
+  const also = [from.length ? `what ${aFew(from, 'others')} sent you outside the check-ins` : '', d.desk ? 'the Desk' : '', d.stock ? 'the office stock list' : '', d.money ? 'the payments expected, the spending and the likely deals' : '', d.references ? 'the files in the check-ins you run' : '', 'anything you add'].filter(Boolean);
   if (d.checkIns.length) {
     lines.push(`I can put that report together for you. I can draw on the check-ins you can read, which ${d.checkIns.length === 1 ? 'is' : 'are'} ${aList(d.checkIns.map(quoted))}. I can also use ${aList(also)}.`);
   } else {
@@ -511,6 +516,7 @@ export function anOutlineWithoutTheModel(sources: ASource[]): ASection[] {
     ...(of('document').length ? [{ heading: 'What the documents in your check-ins say', sourceIds: of('document') }] : []),
     ...(of('message').length ? [{ heading: 'What people sent you outside the check-ins', sourceIds: of('message') }] : []),
     ...(of('stock').length ? [{ heading: 'The office stock list', sourceIds: of('stock') }] : []),
+    ...(of('money').length ? [{ heading: 'The money expected, spent and at risk', sourceIds: of('money') }] : []),
     ...(of('material').length ? [{ heading: 'What the emails and documents you added say', sourceIds: of('material') }] : []),
   ];
 }

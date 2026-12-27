@@ -91,6 +91,9 @@ export function searchOwnQuestions(
   );
 }
 
+/** How far back one conversation with Ask goes. */
+export const ONE_CONVERSATION_MS = 6 * 60 * 60 * 1000;
+
 /**
  * WHAT THIS PERSON AND ASK SAID JUST BEFORE: their last few turns from the last six hours, oldest first, their own words and Groundwork's to
  * them only. One reader for the message reading and for a report asked for in Ask, so "make that into a proper report" is read with the answer
@@ -103,7 +106,7 @@ export async function whatWasSaidInAskJustBefore(prisma: any, organizationId: st
       ? await prisma.person.findFirst({ where: { id: who.personId, organizationId }, select: { externalId: true } })
       : who.userId ? await prisma.person.findFirst({ where: { linkedUserId: who.userId, organizationId }, select: { externalId: true } }) : null;
     if (!me?.externalId) return [];
-    const since = Date.now() - 6 * 60 * 60 * 1000;
+    const since = Date.now() - ONE_CONVERSATION_MS;
     const turns: any[] = (await Promise.resolve(ownAskTurns(prisma, organizationId, me.externalId, { select: { role: true, content: true, createdAt: true }, take: 4 }))) ?? [];
     return turns.filter((t) => t?.content && new Date(t.createdAt ?? 0).getTime() >= since).reverse()
       .map((t) => ({ from: t.role === 'assistant' ? 'groundwork' as const : 'them' as const, said: String(t.content) }));

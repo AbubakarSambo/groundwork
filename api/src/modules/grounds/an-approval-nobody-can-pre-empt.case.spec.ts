@@ -80,6 +80,12 @@ describe('a ground created by somebody who is not an admin', () => {
 
   const dto: any = { label: 'A ground', scenario: 'NEW_PROJECT', moment: 'Starting' };
 
+  it('keeps the type agreed at the yes of a set-up by talking as confirmed, while it waits', async () => {
+    const { service, created } = makeService({ member: { role: 'LEAD' } });
+    await service.create('org1', 'u1', { ...dto, scenario: 'COLLECTIONS' }, { theTypeAgreed: 'invoices or fee notes' });
+    expect(created[0]).toMatchObject({ status: GroundStatus.AWAITING_APPROVAL, checkInType: 'invoices or fee notes', checkInTypeConfirmedAt: expect.any(Date) });
+  });
+
   it('waits for an admin to accept it', async () => {
     const { service, created } = makeService({ member: { role: 'LEAD' } });
     await service.create('org1', 'u1', dto);

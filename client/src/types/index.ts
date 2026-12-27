@@ -197,6 +197,8 @@ export interface LeadContextNote {
 export interface Ground {
   id: string
   initiatorId: string
+  /** This reader is outside the check-in and reads its board and reports because they hold the chief executive or finance duty. */
+  readsByDuty?: boolean
   /**
    * WHO THE VIEWER IS TO THIS CHECK-IN, from the side that enforces it. The client rebuilt these
    * from initiatorId and role in three places and disagreed with the server at the edges (A12).
@@ -264,6 +266,8 @@ export interface Ground {
   leadFirstName?: string | null
   /** Whether the lead is a party who answers a check-in herself, not only someone who manages it. */
   leadAnswersToo?: boolean
+  /** The lead is the only person who answers it, so it opens for them on its own days. */
+  leadAnswersAlone?: boolean
   /**
    * Whether more than one party answers this check-in - a plain yes/no, never a count, so a check-in
    * that hides peers from each other does not learn its own size from this field (U.8 fifth review).

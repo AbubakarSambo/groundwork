@@ -1,3 +1,7 @@
+import { theHighestStageMet, theStagesMet } from './a-deals-four-criteria';
+import { theSalesStages } from './a-sales-aim-is-counted-from-the-deals';
+import { THE_DEAL_STAGES } from './the-kind-of-work';
+import { theReferencesTemplateFor } from '../grounds/the-references-template';
 import { withTheStageKept, theStagesKept, theStagesOnRecord, theMovesBetween, theDayItWasWon, theStagesToKeep, withoutTheStagesItsLinesPut, whereItStands } from './a-deals-stages-are-kept';
 import { plainFields } from './the-kind-of-work';
 import { aLineNamesTheCustomer } from './one-deal-per-customer';
@@ -104,5 +108,22 @@ describe('the stage of an item, from the lines and the files in the order they h
     const certificate = withTheStageKept({}, 'Done', LETTER, 'document');
     expect(whereItStands(withTheStageKept(certificate, 'Waiting on someone else', new Date('2027-01-12T09:00:00Z'), 'check-in'))).toBe('Done');
     expect(whereItStands(withTheStageKept(certificate, 'Waiting on someone else', new Date('2027-01-12T09:00:00Z'), 'board'))).toBe('Waiting on someone else');
+  });
+});
+
+/* The 27 December Busara recording: "We are now negotiating the price and the dates" left the deal at Quoted, because no stage said it. */
+describe('a deal being negotiated has a stage of its own, and every reader counts by the one list', () => {
+  const deal = (stage: string, shown: boolean) => theStagesMet({ stage, fields: {}, buyingDate: null, contactOnRecord: true, shown, paymentRecord: false }, null);
+
+  it('sits between Quoted and Won on the board, and in what Ask and the set-up read', () => {
+    expect(theSalesStages(null)).toEqual([...THE_DEAL_STAGES]);
+    expect(THE_DEAL_STAGES.slice(-3)).toEqual(['Quoted', 'Negotiating', 'Won']);
+    expect(theReferencesTemplateFor('sales team').stages).toEqual([...THE_DEAL_STAGES]);
+  });
+
+  it('rests on the proof its quote rests on, and is never proof of a sale', () => {
+    expect(theHighestStageMet(deal('Negotiating', true))).toBe('Negotiating');
+    expect(theHighestStageMet(deal('Negotiating', false))).toBe('Contacted');
+    expect(deal('Negotiating', true).has('Won')).toBe(false);
   });
 });

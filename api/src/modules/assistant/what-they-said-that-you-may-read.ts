@@ -24,7 +24,8 @@ import { theRoundOn, theAccountsGiven } from '../grounds/this-sessions-count';
  * against those tables in this file, and a test reads this file's source to keep it that way.
  */
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
-import { whatTheyMayRead } from '../grounds/who-may-read-this-check-in';
+import { readsByTheirDuty, whatTheyMayRead } from '../grounds/who-may-read-this-check-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { quotedThenEnding } from './a-quote-takes-no-second-mark';
 import { aCheckInSource } from './a-source-says-where-it-came-from';
 import { Reply, SourceBlock, rules, text } from './a-reply-is-a-payload-not-a-string';
@@ -124,7 +125,7 @@ export async function checkInsTheyMayRead(db: WhatItReads, reader: AReaderAsking
   const grounds = await db.ground.findMany({
     where: { organizationId: reader.organizationId },
     select: {
-      id: true, label: true, organizationId: true, scenario: true, initiatorId: true, createdByUserId: true,
+      id: true, label: true, organizationId: true, scenario: true, initiatorId: true, createdByUserId: true, mode: true, status: true,
       participants: { select: { userId: true } },
     },
     orderBy: { createdAt: 'desc' },
@@ -143,10 +144,13 @@ export async function checkInsTheyMayRead(db: WhatItReads, reader: AReaderAsking
     for (const p of people) departments.set(p.linkedUserId, p.department?.trim() || null);
   }
 
-  const viewer = { userId: reader.userId, role: reader.role, organizationId: reader.organizationId, department: departments.get(reader.userId) ?? null };
+  const viewer = { userId: reader.userId, role: reader.role, organizationId: reader.organizationId, department: departments.get(reader.userId) ?? null, readsByDuty: await readsTheOrganisationByDuty(db, reader.userId, reader.organizationId) };
   /* Each with the level the one rule gives this reader, so a caller reads it at that level and no wider (a report on request, S8). */
   const readable = grounds
-    .map((g) => ({ ...g, level: whatTheyMayRead(reader.userId, viewer, { ...g, leadDepartment: g.initiatorId ? departments.get(g.initiatorId) ?? null : null }) }))
+    .map(({ mode, status, ...g }) => {
+      const byDuty = readsByTheirDuty(viewer, { ...g, mode, status });
+      return { ...g, byDuty, level: whatTheyMayRead(reader.userId, viewer, { ...g, leadDepartment: g.initiatorId ? departments.get(g.initiatorId) ?? null : null }) ?? (byDuty ? 'shared' as const : null) };
+    })
     .filter((g) => g.level !== null);
   /*
    * EVERY ONE THEY RUN OR ARE IN, AND THE NEWEST OF THE REST (20-day run, D-09-R5-03, D-08-R6-01). The twelve newest the reader may read were

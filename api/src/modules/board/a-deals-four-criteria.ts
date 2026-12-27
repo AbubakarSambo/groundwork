@@ -1,3 +1,4 @@
+import { THE_DEAL_STAGES } from './the-kind-of-work';
 import { BUYING_DATE, aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theContactOf } from './a-deal-that-has-stalled';
 import { aLineNamesTheCustomer } from './one-deal-per-customer';
@@ -21,6 +22,7 @@ import { A_NUMBER } from '../../common/a-number-as-written';
  *  - Pitched: the offer presented to the decision maker or the buyer.
  *  - Qualified: the need, a budget the customer stated, the decision maker and a buying date. All four.
  *  - Quoted: a quote the customer received, with a photo or the sent email.
+ *  - Negotiating: the price, the dates or the terms being worked out after the quote, so it rests on the same proof as Quoted.
  *  - Won: a signed order or a payment (a deposit counts), each with its document (Hafsah, 18 October, answer 2: "Drop Access counts
  *    a sale as Won with a signed order or a payment, both as proof. Count proof of payment separately"). Without either, Won is
  *    said, not met. "With proof of payment" counts the payment records alone.
@@ -176,9 +178,7 @@ export function theCriteriaAsked(
 
 /* ------------------------------------------------------------------------------------------- the stage met */
 
-/** The kit's six stages, in order. */
-export const THE_KITS_STAGES = ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Won'] as const;
-const stageIndex = (s: string | null | undefined) => THE_KITS_STAGES.findIndex((k) => k.toLowerCase() === String(s ?? '').trim().toLowerCase());
+const stageIndex = (s: string | null | undefined) => THE_DEAL_STAGES.findIndex((k) => k.toLowerCase() === String(s ?? '').trim().toLowerCase());
 
 /** A payment or a deposit, as a document or a line says it: an M-Pesa message, a receipt, money received. Not a purchase order. */
 /* And a bank's own record of money moved: "EQUITY BANK - REMITTANCE ADVICE", "KCB BANK - FUNDS TRANSFER CONFIRMATION" (Drop Access run 1). */
@@ -237,13 +237,14 @@ export function theStagesMet(d: WhatADealShows, range: ARangeAnswer): Set<string
   if (offer && toTheBuyer && reported >= stageIndex('Pitched')) met.add('Pitched');
   if (c.need && theBudgetCounts(c.budget, range) && c['decision maker'] && c['buying date']) met.add('Qualified');
   if (reported >= stageIndex('Quoted') && d.shown) met.add('Quoted');
+  if (reported >= stageIndex('Negotiating') && d.shown) met.add('Negotiating');
   if (reported >= stageIndex('Won') && (d.paymentRecord || d.signedOrder)) met.add('Won');
   return met;
 }
 
 /** The highest of the kit's stages whose rules are met, or null. */
 export function theHighestStageMet(met: Set<string>): string | null {
-  for (let i = THE_KITS_STAGES.length - 1; i >= 0; i--) if (met.has(THE_KITS_STAGES[i])) return THE_KITS_STAGES[i];
+  for (let i = THE_DEAL_STAGES.length - 1; i >= 0; i--) if (met.has(THE_DEAL_STAGES[i])) return THE_DEAL_STAGES[i];
   return null;
 }
 

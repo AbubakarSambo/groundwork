@@ -98,6 +98,8 @@ export class ConversationController {
   @Post(':id/messages')
   @ApiOperation({ summary: 'Send a message and get the AI reply' })
   async send(@Param('id') id: string, @CurrentUser('id') userId: string, @Body() dto: SendMessageDto) {
+    const toTheHours = await this.conversation.theirAnswerToTheHours(id, userId, dto.message);
+    if (toTheHours) return toTheHours;
     return this.conversation.sendMessage(id, userId, dto.message, { answering: dto.answering ?? null });
   }
 
@@ -110,6 +112,8 @@ export class ConversationController {
     res.flushHeaders?.();
     const write = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     try {
+      const toTheHours = await this.conversation.theirAnswerToTheHours(id, userId, dto.message);
+      if (toTheHours) { write({ type: 'done', ...toTheHours }); return; }
       for await (const evt of this.conversation.sendMessageStream(id, userId, dto.message, dto.answering ?? null)) {
         write(evt);
       }

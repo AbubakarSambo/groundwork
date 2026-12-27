@@ -80,7 +80,7 @@ function aMorning(o: Opts = {}) {
   };
   const email: any = { sendTheLeadsDailyNudge: jest.fn(async (...a: any[]) => { mails.push(a); return 'sent'; }) };
   const boards: any = { leave: { board: jest.fn(async () => ({ waiting: o.waiting === false ? [] : [{ id: 'l-1', name: 'Amina Yusuf', startsOn: '2026-10-14', endsOn: '2026-10-16', mayDecide: true }] })) } };
-  const run = () => sendTheLeadsDailyNudges({ prisma, whatsapp, email, boards, frontendUrl: 'https://myground.work' }, NOW);
+  const run = (at = NOW) => sendTheLeadsDailyNudges({ prisma, whatsapp, email, boards, frontendUrl: 'https://myground.work' }, at);
   return { prisma, run, whats, mails };
 }
 
@@ -105,6 +105,26 @@ describe('what Wairimu reads on her phone, outside the 24 hours (the template, o
       /* The sentences are longer since 8 October (the due day is its own sentence), so the fourth no longer fits in Meta's limit and the paragraph says there is more. */
       + 'There is more, and the link shows all of it.',
     );
+  });
+
+  /* The Busara run, B2.3: "On a day when nothing needs them, they get nothing." A day more late is not news, though the words change with it. */
+  it('goes again only when something is new: not for the same late things a day later, and once for one more', async () => {
+    const m = aMorning();
+    const kept = new Map<string, any>([['at', { at: '2026-09-01T00:00:00Z' }]]);
+    m.prisma.platformSetting = {
+      findUnique: jest.fn(async ({ where }: any) => (kept.has(where.key) ? { key: where.key, value: kept.get(where.key) } : where.key.startsWith('engagement.once.') ? null : { value: kept.get('at') })),
+      create: jest.fn(async ({ data }: any) => { kept.set(data.key, data.value); }), update: jest.fn(async ({ where, data }: any) => { kept.set(where.key, data.value); }),
+    };
+    for (const d of ['12', '13', '14', '15']) await m.run(new Date(`2026-10-${d}T06:00:00Z`));
+    expect(m.whats).toHaveLength(1);
+    const late = [...await m.prisma.personObjective.findMany(), promise({ text: 'visit the Thika depot', dueDate: day('2026-10-15') })];
+    m.prisma.personObjective.findMany = jest.fn(async () => late);
+    await m.run(new Date('2026-10-16T06:00:00Z'));
+    await m.run(new Date('2026-10-19T06:00:00Z'));
+    expect(m.whats).toHaveLength(2);
+    const said = m.whats[1].context.params[1] as string;
+    expect(said).toMatch(/^Your team: Omar committed to “visit the Thika depot”\. That was due by Thursday 15 October and is one day late\./);
+    expect(said).toContain('things from before are still open, and your board has them all.');
   });
 
   it('is one paragraph with no line break, in whole sentences, and fits Meta\'s limit with the template\'s own words around it', async () => {
@@ -535,5 +555,21 @@ describe('the subject', () => {
     };
     expect(theNudgeSubject(o)).toBe('The team is measuring sales in different units, and two other things are open');
     expect(theNudgeSubject({ needsYou: [{ text: 'Asha is waiting on you since Monday for a price.' }], overdueOnYourTeam: [], risks: [] })).toBe('Asha is waiting on you since Monday for a price');
+  });
+});
+
+/* Busara demo, B8.2: a lead who heads a team reads in the morning summary, and not in a message of its own, that the new direction waits for her. */
+describe('the new direction waiting for a lead to agree to it', () => {
+  it('is in what needs her today, in the words Today says it, until she agrees', async () => {
+    const read = async (approvedAt: string | null) => {
+      const m = aMorning({ waiting: false } as any);
+      const before = m.prisma.organization?.findUnique;
+      m.prisma.organization = { ...m.prisma.organization, findUnique: jest.fn(async (q: any) => ({ ...(before ? await before(q) : {}), release6DirectionOn: true })) };
+      m.prisma.directionVersion = { findFirst: jest.fn(async () => ({ version: 1, setAt: NOW, setByUserId: 'u-zawadi', now: { achieve: 'Win fewer, larger projects' }, whatChanged: {}, whoMustAgreeSetAt: NOW, teams: [{ key: 'team:FARM', for: 'team', team: 'FARM', leadUserId: 'u-wairimu', leadName: 'Wairimu', approvedAt }] })) };
+      await m.run();
+      return String(m.whats[0]?.context.params[1] ?? '');
+    };
+    expect(await read(null)).toMatch(/^Needs you today: .*has set a new direction for the company, and it waits for you to agree to what it means for FARM\./);
+    expect(await read(NOW.toISOString())).not.toContain('new direction');
   });
 });

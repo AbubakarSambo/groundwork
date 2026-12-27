@@ -4,11 +4,11 @@ import { aCheckInToAccept, aLeaveRequest, aSeatRequest, aSpendRequest, anHoursRe
 export interface TheBoards {
   leave?: { board(reader: { userId: string; organizationId: string }): Promise<{ waiting: { id: string; name: string; startsOn: string; endsOn: string; mayDecide: boolean; beforeTheYes?: string | null }[] }> };
   timeSheets?: { board(reader: { userId: string; organizationId: string }): Promise<any> };
-  spending?: { board(reader: { userId: string; organizationId: string }): Promise<{ currency: string | null; waiting: { id: string; firstName: string; amount: number; what: string; mayDecide: boolean }[] }> };
+  spending?: { board(reader: { userId: string; organizationId: string }): Promise<{ currency: string | null; waiting: { id: string; firstName: string; amount: number; what: string; mayDecide: boolean; beforeTheYes?: string | null }[] }> };
   /** People waiting to be let in, for an admin only: the list People shows (who-is-waiting-at-the-door.service.ts). */
   door?: { waitingFor(reader: { userId: string; organizationId: string }): Promise<{ organisationName: string; waiting: { id: string; name: string | null; email: string }[] }> };
   /** Check-ins a lead set up, waiting for an admin to accept them, for an admin only: the list Today shows (grounds.service listAwaitingApproval). */
-  checkIns?: { waitingFor(reader: { userId: string; organizationId: string }): Promise<{ id: string; label: string; leadName: string }[]> };
+  checkIns?: { waitingFor(reader: { userId: string; organizationId: string }): Promise<{ id: string; label: string; leadName: string; leadConfirmsNext?: boolean }[]> };
 }
 
 /**
@@ -29,9 +29,9 @@ export async function whatWaitsForYouToDecide(reader: { userId: string; organiza
     }
   }
   const spend = boards.spending ? await boards.spending.board(reader).catch(() => null) : null;
-  for (const w of spend?.waiting ?? []) if (w.mayDecide) out.push(aSpendRequest(w.id, null, w.firstName, w.amount, spend?.currency ?? null, w.what));
+  for (const w of spend?.waiting ?? []) if (w.mayDecide) out.push(aSpendRequest(w.id, null, w.firstName, w.amount, spend?.currency ?? null, w.what, w.beforeTheYes ?? null));
   const door = boards.door ? await boards.door.waitingFor(reader).catch(() => null) : null;
   for (const w of door?.waiting ?? []) out.push(aSeatRequest(w.id, null, first(w.name || w.email.split('@')[0]), door!.organisationName));
-  for (const g of (boards.checkIns ? await boards.checkIns.waitingFor(reader).catch(() => []) : [])) out.push(aCheckInToAccept(g.id, g.leadName, g.label));
+  for (const g of (boards.checkIns ? await boards.checkIns.waitingFor(reader).catch(() => []) : [])) out.push(aCheckInToAccept(g.id, g.leadName, g.label, g.leadConfirmsNext));
   return out;
 }

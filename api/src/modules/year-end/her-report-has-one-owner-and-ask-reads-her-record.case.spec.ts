@@ -73,6 +73,89 @@ describe('R1: for a senior person, the year-end draft is her report', () => {
   });
 });
 
+describe('the chief executive asks for the annual report of the whole organisation', () => {
+  /** Ebele holds the duty and has no year-end job. Tunde runs three check-ins she is not in: one shared, one he keeps private, and one about a person. */
+  async function anOrganisationWithAChiefExecutive() {
+    const w = aYearEndWorld(NOW);
+    w.t.principalMaterial = w.aTable([], 'pm');
+    w.t.reportOnRequest = w.aTable([], 'rr');
+    w.t.organization = w.aTable([{ id: w.ORG, name: 'Baridi Research' }], 'o');
+    const suite = { organizationId: w.ORG, answers: { chiefExecutive: 'u-ebele' } as any };
+    w.t.organizationSuite = { findUnique: async () => suite, findFirst: async () => suite, findMany: async () => [suite] };
+    const shared = { mode: 'SHARED', status: 'ACTIVE', scenario: 'CLIENT_ENGAGEMENT', peersVisibleToEachOther: true };
+    for (const g of w.t.ground.rows as any[]) Object.assign(g, shared, { participants: [], report: null });
+    (w.t.ground.rows as any[]).find((g) => g.id === 'g-tunde').mode = 'PRIVATE';
+    const tunde = (id: string, label: string, more: object, says: string) => {
+      w.t.ground.rows.push({ id, organizationId: w.ORG, initiatorId: 'u-tunde', label, ...shared, participants: [], report: { id: `rep-${id}`, sharedAs: 'NAMED', releasedAt: NOW, releasedSessions: [1] }, ...more });
+      w.t.groundParticipant.rows.push({ id: `gp-${id}`, groundId: id, userId: 'u-ibrahim', email: 'ibrahim@example.com' });
+      w.t.groundCommitment.rows.push({ id: `c-${id}`, groundId: id, participantId: `gp-${id}`, text: `EXACT-WORDS ${says}`, saidWordForWord: true, action: says, whenSaid: null, status: 'DONE', source: 'CHECK_IN', settledBy: 'PROVEN', settledAt: NOW, createdAt: NOW, updatedAt: NOW });
+    };
+    tunde('g-survey', 'Household survey', {}, 'Deliver the survey data to the funder.');
+    tunde('g-review', 'Ibrahim’s review', { scenario: 'PIP' }, 'Improve the late reports.');
+    w.t.reportRound = w.aTable([
+      { id: 'r1', groundId: 'g-survey', sessionNumber: 1, takenAt: NOW, sharedPicture: 'The survey reached every household in the plan.' },
+      { id: 'r2', groundId: 'g-survey', sessionNumber: 2, takenAt: NOW, sharedPicture: 'NOT-SHARED-YET The second survey is late.' },
+    ], 'rnd');
+    const asks = (userId: string, message: string, readings?: any) => handleTheDraftWords(w.prisma, w.ports, { organizationId: w.ORG, userId, message, channel: 'chat', now: NOW, ...(readings ? { readTheRequest: async () => readings } : {}) });
+    const newest = async () => (await (w.prisma as any).yearEndDraft.findFirst({ where: { principalUserId: 'u-ebele' }, orderBy: { version: 'desc' } }));
+    return { w, suite, asks, newest };
+  }
+
+  it('is made and emailed when she asks, from what every shared check-in has on record, and holds nothing private, unshared, about a person, or in anybody\'s exact words', async () => {
+    const { w, asks, newest } = await anOrganisationWithAChiefExecutive();
+    const said = await asks('u-ebele', 'Please send me the annual report pack for this year.');
+    console.log(`WHAT THE CHIEF EXECUTIVE READS\n${said}\n\n${w.mails[0]?.subject}\n${w.mails[0]?.text}`);
+    expect(said).toBe('I have made the 2026 annual report and presentation for the whole of Baridi Research, from what its check-ins have on record. I have emailed version 1 to you.');
+    expect(w.mails.map((m) => m.to)).toEqual(['ebele@example.com']);
+    const c = (await newest()).content;
+    const all = JSON.stringify(c);
+    console.log(thePagesOfHerRecord(await newest(), 'own').map((p) => `${p.fileName}\n${p.content}`).join('\n\n'));
+    expect(all).toContain('Deliver the survey data to the funder');
+    expect(all).toContain('The survey reached every household in the plan.');
+    /* Her own check-ins are in it as before. */
+    expect(all).toContain('committee minutes');
+    expect(all).not.toMatch(/EXACT-WORDS|NOT-SHARED-YET|severance|Tunde private matter|Improve the late reports|Ibrahim’s review|retirement/);
+    /* Nobody was asked anything for it. */
+    expect(w.mails).toHaveLength(1);
+    expect(c.questions.join(' ')).not.toMatch(/survey/i);
+  });
+
+  it('she edits a part by replying, and the change is a new version of the same report', async () => {
+    const { asks, newest } = await anOrganisationWithAChiefExecutive();
+    await asks('u-ebele', 'Please send me the annual report pack for this year.');
+    const said = await asks('u-ebele', 'This is wrong: the survey data went to the funder in two parts.');
+    console.log(`WHAT THE CHIEF EXECUTIVE READS AFTER AN EDIT\n${said}`);
+    const row = await newest();
+    expect(row.version).toBe(2);
+    expect(row.content.wholeOrganisation).toBe('Baridi Research');
+    expect(JSON.stringify(row.content)).toContain('the survey data went to the funder in two parts');
+    expect(JSON.stringify(row.content)).toContain('Deliver the survey data to the funder');
+  });
+
+  it('leaves every other report to a report on request, and a change after one of those is about that one', async () => {
+    const { w, asks } = await anOrganisationWithAChiefExecutive();
+    expect(await asks('u-ebele', 'Send me the quarterly board update.')).toBeNull();
+    await asks('u-ebele', 'Please send me the annual report pack for this year.');
+    expect(await theirReportIsTheYearEndDraft(w.prisma, w.ORG, 'u-ebele')).toBe(false);
+    w.t.reportOnRequest.findFirst = async () => ({ id: 'rr-1' });
+    expect(await asks('u-ebele', 'Shorten this')).toBeNull();
+  });
+
+  it('is nobody else\'s: not for a lead without the duty, not for the person who acts for her, and not for her once the duty is somebody else\'s', async () => {
+    const { w, suite, asks } = await anOrganisationWithAChiefExecutive();
+    expect(await asks('u-tunde', 'Please send me the annual report pack for this year.')).toBeNull();
+    await asks('u-ebele', 'Please send me the annual report pack for this year.');
+    await grantADelegate(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Amina Yusuf', via: 'admin' });
+    expect(await asks('u-amina', 'Send me the year-end report.')).toBe('This report covers the whole of Baridi Research, so only Ebele can read it or change it.');
+    expect(JSON.stringify(await herYearEndRecordForAsk(w.prisma, { organizationId: w.ORG, userId: 'u-amina', now: NOW }))).not.toContain('survey');
+    expect(JSON.stringify(await herYearEndRecordForAsk(w.prisma, { organizationId: w.ORG, userId: 'u-ebele', now: NOW }))).toContain('survey');
+    suite.answers = { chiefExecutive: 'u-tunde' };
+    expect(JSON.stringify(await herYearEndRecordForAsk(w.prisma, { organizationId: w.ORG, userId: 'u-ebele', now: NOW }))).not.toContain('survey');
+    expect(await asks('u-ebele', 'Send me the year-end report.')).toBeNull();
+    expect(w.mails).toHaveLength(1);
+  });
+});
+
 describe('R2: Ask reads her record, with how far each line is proven', () => {
   it('serves her own record to her, the same record to the person she lets act for her, and nothing to anybody else', async () => {
     const w = await aDraftExists();

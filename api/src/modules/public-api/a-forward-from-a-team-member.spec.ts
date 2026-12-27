@@ -1,5 +1,6 @@
 import { WHAT_A_MESSAGE_IS_PROMPT } from '../assistant/who-a-message-is-for';
 import { whatTheDocumentSays } from '../assistant/a-document-for-the-whole-organisation';
+import { theChannel } from '../assistant/a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
 import { AForwardFromATeamMemberService, ASK_COULD_NOT_ANSWER } from './a-forward-from-a-team-member.service';
 import { DeliveryService } from '../email/delivery.service';
 import { LocalInboundMailController } from './local-inbound-mail.controller';
@@ -580,6 +581,26 @@ describe('a 2027 plan attached to a reply, from a lead with a check-in open to h
     expect(w.sent[0].text).toContain(DESK);
     expect(w.sent[0].text).toContain('If you say yes, it goes on');
     expect(w.sent[0].text).not.toMatch(/added it to your check-in/i);
+  });
+
+  /* What Ask offers from a file waits on the channel it was said back on, so her "Yes." by email finds it: with a check-in open, a plan, or material about the past. */
+  it('Ask answers her files as by email, whichever way each is decided', async () => {
+    const answeredOn: string[] = [];
+    const answers = (more: any) => jest.fn(async () => { answeredOn.push(theChannel()); return { blocks: [{ type: 'text', body: 'Shall I?' }], ...more }; });
+    const open = withTheDecision('set-up', 'Shall I?').w;
+    (open.service as any).assistant.aFileArrived = jest.fn(async () => { answeredOn.push(theChannel()); return { for: 'set-up', reply: { blocks: [{ type: 'text', body: 'Shall I?' }] } }; });
+    expect(await open.service.handle(aReplyWithThePlan())).toBe('set up');
+    for (const [decided, status] of [['set-up', 'set up'], ['history', 'kept as history']]) {
+      const { w } = withTheDecision(decided);
+      delete w.open['u-amina'];
+      (w.service as any).assistant = {
+        whatEachFileIsFor: jest.fn(async () => [{ for: decided }]),
+        setUpFromAnEmailedFile: answers({}),
+        filesAboutThePast: jest.fn(async () => { answeredOn.push(theChannel()); return { reply: { blocks: [{ type: 'text', body: 'Shall I also put it on the Desk?' }] }, left: [] }; }),
+      };
+      expect(await w.service.handle(aReplyWithThePlan())).toBe(status);
+    }
+    expect(answeredOn).toEqual(['email', 'email', 'email']);
   });
 
   it('a file the model says is for her check-in is still kept there, as before', async () => {

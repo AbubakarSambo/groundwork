@@ -78,7 +78,7 @@ import { WhatTheTargetAssumes } from '@/components/gw/TargetsBand'
 import { whenTheBoardLastChanged, whenTheBoardLastChangedInShort, whenItRanOutOfTime } from './when-the-board-last-changed'
 import { TheDirectMorning, useTheDirectMorning, isTheDirectMorningOn } from '@/lib/the-direct-morning'
 import { ThePicturedSalesBoard, theScheduleInWords, ThePicturedOwnDeals, GroundworkRecommends, StillOpen } from './pictured/ThePicturedSalesBoard'
-import { PROJECT_ORDER } from './release-5-orders'
+import { PROJECT_ORDER, withTheTargets } from './release-5-orders'
 import { theSituationsOrder } from './pictured/TheSituationsSections'
 import { ThePicturedBoard, TheTemplateSection } from './pictured/ThePicturedBoard'
 import { TheBoardFrame, TheBoardActions } from './TheBoardFrame'
@@ -2899,7 +2899,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
             runsIt={viewerRunsThisCheckIn && !isParticipantView}
             /* Release 4: the first screen is the headline with each target and what needs you; the rest is folded under its own heading. */
             /* A founder's own check-in has one person in it (founder-board.jpg): no team today, no areas, no row per person. */
-            order={((picturedSituation
+            order={(withTheTargets((picturedSituation
               ? theSituationsOrder((b as any).situation, viewerRunsThisCheckIn && !isParticipantView)
               : (b as any).kindOfWork === 'a government programme'
               /* A programme across levels (gov-board.jpg): what each level understood, the visit log, the counties. */
@@ -2927,7 +2927,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
               ? ['headlineTargets', 'needsYou', 'everySale', 'teamToday', 'womenAndDropOff', 'byTeam', 'whoCheckedIn', 'blockers', 'patterns', 'overTime', 'reports', 'otherBoards', 'heading', 'recommends']
               : (b as any).kindOfWork === "founder's own check-in"
               ? ['headlineTargets', 'needsYou', 'everySale', 'saidVersusDone', 'founderFigures', 'reported', 'blockers', 'patterns', 'overTime', 'reports', 'otherBoards', 'heading', 'recommends']
-              : ['headlineTargets', 'needsYou', 'everySale', 'teamToday', 'reported', 'themes', 'byTeam', 'whoCheckedIn', 'blockers', 'patterns', 'overTime', 'reports', 'otherBoards', 'heading', 'recommends'])
+              : ['headlineTargets', 'needsYou', 'everySale', 'teamToday', 'reported', 'themes', 'byTeam', 'whoCheckedIn', 'blockers', 'patterns', 'overTime', 'reports', 'otherBoards', 'heading', 'recommends']), b)
               /* With no piece of work on record yet, the kind of work's own empty table says so and offers to add one, in place of the table. */
               .flatMap((k) => (k === 'everySale' && !(b.workRecords ?? []).some((x: any) => (x.section === 'Deal grid' || x.section === 'Work plan') && (x.rows ?? []).length) ? ['kindOfWork', 'otherRecords'] : [k]))
               /* The lead's person-by-person part goes after the team today, or before where this is heading when there is no team today. */

@@ -124,12 +124,12 @@ import { GroundworksOwnNumber, OurNumber } from './groundworks-own-number';
 import { aSignInsNumberChanged } from './one-number-for-a-person';
 import { type SomebodyOnThePhone, thePersonsKey, theAnswerStillHolds, THIS_MESSAGE_IS_FOR } from './a-phone-several-people-share';
 import { FIRST_CONTACT, FIRST_CONTACT_NOT_APPROVED, theFirstContactLine } from './the-first-message-to-a-number';
-import { aRoutineWhatsApp, theirRoutineMessagesToday } from '../engagement/one-routine-message-a-day';
+import { whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
 import { heldUntilTheMorning, QUIET_HOURS_HELD } from './quiet-hours-are-the-organisations';
 import { giveTheAskBack, theAskWent } from '../executive-onboarding/information-gaps';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { GROUNDWORK_IS_PAUSED_THERE, CHECK_INS_ARE_PAUSED, thisOrganisationIsPaused } from '../billing/the-trial-grace';
-import { ATemplate, TEMPLATES, insideTheServiceWindow, isBusinessInitiated, WENT_BEFORE_THIS_RELEASE, templateFor, theTemplateToUse, OUTSIDE_THE_WINDOW, THEY_SAID_STOP, FIRST_MESSAGES, APPROVALS, ONLY_HELD_BY_NOT_NOW, OPENING_OR_CLOSING, NOT_TODAY, THEY_SAID_NOT_NOW, NEVER_THE_FIRST_MESSAGE } from './a-message-outside-the-window';
+import { ATemplate, TEMPLATES, insideTheServiceWindow, isBusinessInitiated, WENT_BEFORE_THIS_RELEASE, templateFor, theTemplateToUse, OUTSIDE_THE_WINDOW, THEY_SAID_STOP, FIRST_MESSAGES, APPROVALS, ONLY_HELD_BY_NOT_NOW, NOT_TODAY, THEY_SAID_NOT_NOW, NEVER_THE_FIRST_MESSAGE } from './a-message-outside-the-window';
 
 /**
  * Single Groundwork-owned WhatsApp Business number, shared across every org -
@@ -1155,8 +1155,8 @@ export class WhatsAppService implements OnModuleInit {
 
   /**
    * HOW OFTEN GROUNDWORK HAS WRITTEN FIRST TODAY (decision 83, alongside decision 13). The one place
-   * every first message goes through: at most one a day to a person, or two on a day one of their
-   * check-ins opens or closes, and none after they replied "Not now" today. Null when this one may go.
+   * every first message goes through: at most one a day to a person, across email and WhatsApp, and
+   * none after they replied "Not now" today. Null when this one may go.
    * Read from the send record, by the person's number in every form it is kept in. The day is the
    * UTC day. A message held back here is not written down: it was not attempted, and the sweep that
    * wanted it tries again another day.
@@ -1174,21 +1174,8 @@ export class WhatsAppService implements OnModuleInit {
     if ((rows ?? []).some((r) => r.kind === 'not-now')) return THEY_SAID_NOT_NOW;
     /* Approvals go straight away (decision 92): only the person's own "Not now" holds them, never how many they have had. */
     if (APPROVALS.has(kind) || ONLY_HELD_BY_NOT_NOW.has(kind) || askedFor) return null;
-    /*
-     * THE LEAD'S DAILY SUMMARY IS HER ONE ROUTINE MESSAGE OF THE DAY, AND IT WINS (standing decision, 18 October; Drop Access run 1,
-     * item 16). On 21 and 22 October Grace's summary was held back by routine mail sent earlier those mornings ("runs out in 7 days",
-     * "session 8 is complete"). Other routine mail to a lead now waits for the summary and folds into it (email.service.ts), so the
-     * summary is held only by a summary already sent, or by Friday's weekly insight, which takes its place (decision 105 item 2).
-     */
-    if (kind === 'lead-summary') {
-      return (rows ?? []).some((r) => /^(?:lead-summary|anchor-weekly-insight)(?::|$)/.test(r.kind ?? '')) ? NOT_TODAY : null;
-    }
-    const went = (rows ?? []).filter((r) => r.kind && FIRST_MESSAGES.has(r.kind.split(':')[0])).length;
-    if (went >= (OPENING_OR_CLOSING.has(kind) ? 2 : 1)) return NOT_TODAY;
-    /* ONE ROUTINE MESSAGE A DAY ACROSS EMAIL AND WHATSAPP (decision 109, item 6): a routine message does not go to somebody who has had a routine
-       email today. A check-in opening or closing is an exception, as it always was. */
-    if (aRoutineWhatsApp(kind) && (await theirRoutineMessagesToday(this.prisma as any, { phone: to })).email >= 1) return NOT_TODAY;
-    return null;
+    /* Everything else is one message a person a day across email and WhatsApp, decided in one place for both doors (one-routine-message-a-day.ts). */
+    return (await whatBecomesOfIt(this.prisma as any, kind, { phone: to }, now)) === 'goes' ? null : NOT_TODAY;
   }
 
   /** "Not now": nothing more is written first to this person today. Kept in the send record, which the rule above reads. */

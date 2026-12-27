@@ -19,6 +19,8 @@ const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 /** "#4812, Double charge after a plan change" is a number and a name: the name leads. */
 const nameAndNumber = (n: string): [string, string | null] => { const m = /^(#\S+?),\s*(.+)$/.exec(n); return m ? [cap(m[2]), m[1]] : [cap(n), null] }
 const Chev = () => <svg className="nl-chev" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+/** What a deal is for and the country it is in, as said: "A savings groups study, Uganda". */
+const whatItIsFor = (r: Any): string => { const need = String(r.fields?.Need ?? '').trim(), country = String(r.fields?.Country ?? '').trim(); return cap([need, need.toLowerCase().includes(country.toLowerCase()) ? '' : country].filter(Boolean).join(', ')) }
 const QUIET_AFTER = 7, YOURS = ' yours'
 /** Somebody said it is won, and nothing on record shows it: no payment, no signed order, no document. It is never drawn as finished. */
 const onlySaidWon = (r: Any) => r.group === 'said-won' || (r.group !== 'won' && /^(won|paid|closed)$/i.test(String(r.stage ?? '')) && r.mark !== 'proven' && !r.paymentRecord && !r.signedOrder)
@@ -86,11 +88,12 @@ export function TheWorkList({ section, today, me, groundId, one, many, more, wan
                   <span className="nl-tile" aria-hidden>{nameAndNumber(r.name)[0].replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w: string) => w[0]?.toUpperCase()).join('')}</span>
                   <span className="nl-deal-main">
                     <span className="nl-deal-top"><b>{nameAndNumber(r.name)[0]}</b>{(r.valueLine ?? r.value) && <span className="nl-amount">{r.valueLine ?? r.value}</span>}</span>
+                    {whatItIsFor(r) && <span className="nl-deal-next">{whatItIsFor(r)}</span>}
                     <span className="nl-deal-next">{done ? (r.paymentRecord ? 'Paid' : r.signedOrder ? 'Signed order' : 'Won') : saidOnly ? whoSaysWon(r) : next ?? (at >= 0 && at === stages.length - 1 && !byGroup ? 'Finished' : 'No next step yet')}</span>
                     <span className="nl-deal-foot">
                       {/* How far along it is: one piece for each stage, filled up to the one it is at. */}
                       {at >= 0 && <span className="nl-along" role="img" aria-label={saidOnly ? whoSaysWon(r) : `${r.stage}, step ${at + 1} of ${stages.length}`}>{stages.map((s, i) => <i key={s} className={(saidOnly ? i < at : i <= at) ? 'on' : ''} />)}</span>}
-                      <span>{[nameAndNumber(r.name)[1], byGroup ? null : saidOnly ? null : r.stage, r.owner ? (me && r.ownerParticipantId === me ? 'You' : firstName(r.owner)) : 'Nobody has it'].filter(Boolean).join(', ')}</span>
+                      <span>{[nameAndNumber(r.name)[1], saidOnly || (byGroup && done) ? null : r.stage, r.owner ? (me && r.ownerParticipantId === me ? 'You' : firstName(r.owner)) : 'Nobody has it'].filter(Boolean).join(', ')}</span>
                       {quiet != null && !done && <span className={quiet > QUIET_AFTER ? 'nl-quiet' : ''}>{noReply != null && noReply > 0 ? `No reply for ${noReply} ${noReply === 1 ? 'day' : 'days'}` : quiet > QUIET_AFTER ? `No update for ${quiet} days` : `${one === 'deal' || one === 'sale' ? 'Spoke' : 'Updated'} ${howLongAgo(today, String(r.lastSaidOn))}`}</span>}
                     </span>
                   </span>

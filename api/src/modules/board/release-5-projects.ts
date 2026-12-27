@@ -6,8 +6,9 @@
  * brief drawn from the record, and the next milestone's invoice), and what is off track. Every line is read from the project's own
  * records (work items: milestone, money, stakeholder). Nothing is guessed; a part with no records says so.
  */
-import { BILL, F, NOT_YET_RAISED, aDay } from './the-collections-record';
+import { BILL, F, NOT_YET_RAISED } from './the-collections-record';
 import { FROM_A_MILESTONE, type AMilestoneKept } from './raising-invoices-on-time';
+import { aMilestoneNamed } from './when-a-milestone-is-paid';
 import { whatItCounts } from './a-target-said-again-is-that-target';
 
 /** ALWAYS ON (Hafsah, 15 November 2026: everything has a board; reverses the October hide, decisions 88 and 91). The column is no longer read and nothing stored is changed. */
@@ -19,6 +20,10 @@ export const THE_PROJECT_KIND = 'a funded project';
 /** The kinds of work that are projects: a funded project, and client delivery (Hafsah, 25 October: client delivery is a type of project). */
 export const THE_PROJECT_KINDS: readonly string[] = [THE_PROJECT_KIND, 'client delivery'];
 export const isAProject = (kind: string | null | undefined): boolean => THE_PROJECT_KINDS.includes(String(kind ?? ''));
+
+/** Where a milestone is, after "It is": a state in its own word, and a stage the lead or the organisation named as the stage it is at. */
+const A_STATE: ReadonlySet<string> = new Set(['Planned', 'Started', 'At risk', 'Delivered', 'Accepted', 'Paid for']);
+const whereItIs = (m: Pick<ARecord, 'stage' | 'stageSays'>): string => (m.stageSays || A_STATE.has(String(m.stage)) ? lower(String(m.stageSays ?? m.stage)) : `at the ${lower(String(m.stage))} stage`);
 
 export interface ARecord { id: string; kind: string; name: string; stage: string | null; owner?: string | null; keptBy?: string | null; due?: string | null; partOf?: string | null; stageSays?: string | null; fields: Record<string, string> }
 export interface ARow { id: string; title: string; says: string; tone: 'rec' | 'att' | 'act' | 'con' }
@@ -78,6 +83,13 @@ export function theGoalsAsMilestones(records: ARecord[], goals: { id: string; na
   return [...records, ...asMilestones];
 }
 
+/**
+ * A NUMBER THE WHOLE TEAM IS REACHING ("Participants, 180 by 10 December") is drawn at the top of the board with how far it has got (the
+ * client's headlineTargets), so it is never also a milestone of the plan, which has no place for a count.
+ */
+export const aNumberTheTeamIsReaching = (o: { target?: number | null; direction?: string | null; ownerParticipantId?: string | null }): boolean =>
+  !o.ownerParticipantId && typeof o.target === 'number' && o.target > 1 && o.direction !== 'DEADLINE';
+
 /** The id a milestone read from a goal carries, so it is never taken for a work record. */
 export const A_GOAL = 'goal-';
 
@@ -116,7 +128,7 @@ export function theMilestones(records: ARecord[]): ARecord[] {
   return records.filter((r) => r.kind === 'milestone').sort((a, b) => String(iso(a.due ?? f(a, 'Due')) ?? '9999').localeCompare(String(iso(b.due ?? f(b, 'Due')) ?? '9999')));
 }
 
-export function theProjectBoard(records: ARecord[], today: string, opts: { invoicesFollow?: boolean; financeName?: string | null; moneyTargets?: string[]; /** Every milestone, before this reader's cut: a milestone's number is its place in the whole plan (D-08-R30-01). */ wholePlan?: ARecord[] } = {}): AProjectBoard {
+export function theProjectBoard(records: ARecord[], today: string, opts: { invoicesFollow?: boolean; financeName?: string | null; moneyTargets?: string[]; /** Where a milestone's payment moved from the month the contract planned, by the milestone's id, in a sentence. */ movedPayments?: ReadonlyMap<string, string>; /** Every milestone, before this reader's cut: a milestone's number is its place in the whole plan (D-08-R30-01). */ wholePlan?: ARecord[] } = {}): AProjectBoard {
   const milestones = theMilestones(records);
   const numberOf = new Map(theMilestones(opts.wholePlan ?? records).map((m, i) => [m.id, i + 1]));
   const no = (m: ARecord, i: number) => numberOf.get(m.id) ?? i + 1;
@@ -128,9 +140,10 @@ export function theProjectBoard(records: ARecord[], today: string, opts: { invoi
       /* Finished work says it is finished, and nothing of when it is due: "Nobody has said when it is due. It is delivered." (D-08-R9-02), and
          Chemka 1, inspected and passed, read "Due on 25 January" (D-12-R11-03). */
       DONE.has(String(m.stage)) ? '' : due ? `Due ${dayAndMonth(due)}.` : 'Nobody has said when it is due.',
-      share ? `${share} of the contract is paid when it is accepted.` : '',
+      share ? `${share} of the contract is paid ${DONE.has(String(m.stage)) ? 'for it' : 'when it is done'}.` : '',
       /* A finished stage nobody has shown is said as said (stageSays, Y5: D-03-R19-03). */
-      m.stage && m.stage !== 'Planned' ? `It is ${lower(String(m.stageSays ?? m.stage))}${overdue ? ', and it is late' : ''}.` : overdue ? 'It is late.' : '',
+      m.stage && m.stage !== 'Planned' ? `It is ${whereItIs(m)}${overdue ? ', and it is late' : ''}.` : overdue ? 'It is late.' : '',
+      opts.movedPayments?.get(m.id) ?? '',
     ].filter(Boolean);
     return { id: m.id, title: `Milestone ${no(m, i)}, ${m.name}`, says: parts.join(' '), tone: overdue ? 'con' : ACCEPTED.has(String(m.stage)) ? 'rec' : m.stage === 'At risk' ? 'att' : 'act' };
   });
@@ -177,13 +190,13 @@ export function theProjectBoard(records: ARecord[], today: string, opts: { invoi
       tone: 'act', brief: theFundersBrief(records, s, today), rehearse: true,
     });
   }
-  const nextMilestone = milestones.find((m) => !ACCEPTED.has(String(m.stage)));
+  const nextMilestone = milestones.find((m) => !DONE.has(String(m.stage)));
   /* An invoice only where the record puts money on the milestone: "Write the copy, and its invoice" was said with no money or invoice on
      record (D-08-R2-01). */
   if (nextMilestone && opts.invoicesFollow && (f(nextMilestone, 'Share') || f(nextMilestone, 'Amount'))) {
     comingUp.push({
       id: `invoice-${nextMilestone.id}`, title: `${nextMilestone.name.charAt(0).toUpperCase()}${nextMilestone.name.slice(1)}, and its invoice`,
-      says: `When it is accepted, ${opts.financeName ?? 'whoever raises invoices'} is told the amount and terms, so the invoice goes out the same day.`, tone: 'act',
+      says: `When it is done, ${opts.financeName ?? 'whoever raises invoices'} is told that its invoice is ready to go out.`, tone: 'act',
     });
   }
 
@@ -230,7 +243,7 @@ export function theFundersBrief(records: ARecord[], s: ARecord, today: string): 
   for (const [i, m] of ms.entries()) {
     const due = iso(m.due ?? f(m, 'Due'));
     const late = !!due && due < today && !DONE.has(String(m.stage));
-    lines.push(`Milestone ${i + 1}, ${m.name}, is ${lower(String(m.stage ?? 'planned'))}${due ? `, due ${dayAndMonth(due)}` : ''}${late ? ', and it is late' : ''}.`);
+    lines.push(`Milestone ${i + 1}, ${m.name}, is ${whereItIs({ stage: m.stage ?? 'Planned' })}${due ? `, due ${dayAndMonth(due)}` : ''}${late ? ', and it is late' : ''}.`);
   }
   const tight = theTightestMonth(records).tightestSays;
   if (tight) lines.push(tight);
@@ -239,28 +252,33 @@ export function theFundersBrief(records: ARecord[], s: ARecord, today: string): 
   return lines.join(' ');
 }
 
+/** The check-in where a project's invoices wait: the organisation's latest "Collect what's owed", with Releases 3 and 5 on. Null where there is none. */
+export async function whereInvoicesWait(prisma: any, organizationId: string): Promise<{ id: string; label: string } | null> {
+  const o = await Promise.resolve(prisma?.organization?.findUnique?.({ where: { id: organizationId }, select: { release3InvoicesOn: true, release5ProjectsOn: true } })).catch(() => null);
+  if (o?.release3InvoicesOn !== true || o?.release5ProjectsOn !== true) return null;
+  return ((await Promise.resolve(prisma?.ground?.findMany?.({ where: { organizationId, scenario: 'COLLECTIONS' }, select: { id: true, label: true }, orderBy: { createdAt: 'desc' }, take: 1 })).catch(() => [])) ?? [])[0] ?? null;
+}
+
 /**
- * A MILESTONE ACCEPTED IS AN INVOICE TO RAISE (release plan, Release 5: "a milestone accepted leads to invoice raising (Release 3),
- * then COLLECTIONS (Release 2)"). With Release 5 and Release 3 on, a milestone at Accepted becomes, once, a bill at "Not yet raised"
- * in the organisation's latest "Collect what's owed" check-in, due from the day it was accepted, for its amount where one is on record.
+ * EACH MILESTONE THE CONTRACT PAYS FOR HAS ITS INVOICE, WAITING FOR IT. With Release 5 and Release 3 on, a milestone with an amount on it
+ * becomes, once, a bill at "Not yet raised" in the organisation's latest "Collect what's owed" check-in: that is the invoice schedule. The
+ * bill keeps only which milestone it is for, so when it is ready and when it is paid are read from the project (when-a-milestone-is-paid).
+ * A milestone with no amount on it has an invoice only once the client accepts it, as before.
  */
-export async function aMilestoneAcceptedIsAnInvoiceToRaise(prisma: any, groundId: string, now: Date = new Date()): Promise<number> {
+export async function eachMilestoneHasItsInvoice(prisma: any, groundId: string): Promise<number> {
   const g = await Promise.resolve(prisma?.ground?.findUnique?.({ where: { id: groundId }, select: { organizationId: true, scenario: true, kindOfWork: true, label: true } })).catch(() => null);
   if (!g?.organizationId || g.scenario === 'COLLECTIONS' || !isAProject(g.kindOfWork)) return 0;
-  const o = await Promise.resolve(prisma?.organization?.findUnique?.({ where: { id: g.organizationId }, select: { release3InvoicesOn: true, release5ProjectsOn: true } })).catch(() => null);
-  if (o?.release3InvoicesOn !== true || o?.release5ProjectsOn !== true) return 0;
-  const accepted = ((await Promise.resolve(prisma?.workItem?.findMany?.({ where: { groundId, kind: 'milestone', stage: { in: ['Accepted'] } }, select: { id: true, name: true, fields: true, updatedAt: true } })).catch(() => [])) ?? []) as any[];
-  if (!accepted.length) return 0;
-  const target = ((await Promise.resolve(prisma?.ground?.findMany?.({ where: { organizationId: g.organizationId, scenario: 'COLLECTIONS' }, select: { id: true }, orderBy: { createdAt: 'desc' }, take: 1 })).catch(() => [])) ?? [])[0];
+  const target = await whereInvoicesWait(prisma, g.organizationId);
   if (!target) return 0;
-  const bills = ((await Promise.resolve(prisma?.workItem?.findMany?.({ where: { groundId: target.id, kind: BILL }, select: { fields: true } })).catch(() => [])) ?? []) as any[];
+  const milestones = ((await Promise.resolve(prisma?.workItem?.findMany?.({ where: { groundId, kind: 'milestone' }, select: { id: true, name: true, stage: true, fields: true }, orderBy: { dueAt: 'asc' } })).catch(() => [])) ?? []) as any[];
+  const invoiced = milestones.filter((m) => m.stage === 'Accepted' || (m.stage !== 'Paid for' && amount(String((m.fields as any)?.Amount ?? '')) != null));
+  if (!invoiced.length) return 0;
+  const bills = ((await Promise.resolve(prisma?.workItem?.findMany?.({ where: { ground: { organizationId: g.organizationId, scenario: 'COLLECTIONS' }, kind: BILL }, select: { fields: true } })).catch(() => [])) ?? []) as any[];
   const already = new Set(bills.map((b) => String(((b.fields ?? {}) as any)[FROM_A_MILESTONE]?.milestoneId ?? '')).filter(Boolean));
   let wrote = 0;
-  for (const m of accepted) {
-    if (already.has(m.id)) continue;
+  for (const m of invoiced.filter((x) => !already.has(x.id))) {
     const fields = (m.fields ?? {}) as Record<string, unknown>;
-    const day = aDay(String(fields['Accepted on'] ?? '')) ? String(fields['Accepted on']).slice(0, 10) : new Date(m.updatedAt ?? now).toISOString().slice(0, 10);
-    const kept: AMilestoneKept & { milestoneId: string } = { milestone: `${String(g.label ?? 'The project')}'s ${String(m.name ?? '').trim()}`, day, milestoneId: m.id };
+    const kept: AMilestoneKept = { milestone: aMilestoneNamed(m.name, g.label), milestoneId: m.id };
     const value = String(fields.Amount ?? '').trim();
     await prisma.workItem.create({
       data: { groundId: target.id, kind: BILL, name: `${String(g.label ?? 'Project')}, ${String(m.name ?? '').trim()}`, stage: NOT_YET_RAISED, fields: { [F.client]: String(fields.Client ?? g.label ?? '').trim(), ...(value ? { [F.amount]: value } : {}), [FROM_A_MILESTONE]: kept } },

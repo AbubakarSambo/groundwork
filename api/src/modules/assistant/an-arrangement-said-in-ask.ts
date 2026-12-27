@@ -1,3 +1,4 @@
+import { theStageNamesFrom } from '../board/the-organisations-stage-names';
 import { thePeopleNamed, thePersonNamed } from './the-role-map-said-in-chat';
 import { theZoneNamed } from '../../common/a-time-zone-said-in-words';
 import type { APersonHere } from '../suites/the-people-and-their-lines';
@@ -39,7 +40,8 @@ export const AN_ARRANGEMENT_PROMPT = `An admin is telling Groundwork, their work
 - seniorPerson: somebody senior, such as a chair, a director or a board member, whom they want added and who will not sign in, or who is already here and whose standing work they want set up. Give their first name, their last name, their email address and their WhatsApp number exactly as typed, and their role in their own words ("chair"). Leave out an address or a number they did not type. Set yearEndWork when what they want prepared for that person, in any words, is an account of the department's work over a year or part of one, or a list of the matters still open; and yearEndFor to the year it covers when they say it ("the 2026 year-end report" is 2026). Give as brief what they say that person wants from Groundwork, in their words, as the words that would follow "wants" ("the quarterly water points report"); leave it out when they say nothing of it. A principal, such as an MP, a minister or a chief executive the organisation works for, is a senior person too. When they name that person's assistant, PA or secretary, who may prepare or draft for them but not approve or sign, give the assistant as delegate, with their first name, last name and email address exactly as typed.
 - duties: who holds a duty, by the name they used: finance (looks after finance, the money, checks and pays approved spending: "Tomas looks after finance", "make him the person who checks spending"), hr (looks after HR or people matters), chiefExecutive (the chief executive or managing director), departmentHead (heads a team, with the team) or budgetOwner (holds a team's budget, with the team). Looking after finance or HR is a duty, never a team: "Set Tomas as the person who looks after finance" is a duty, not the Finance team. Saying who does a kind of work so that Groundwork can ask them something, such as "Tomas does our finance" after "Ask finance every Friday", names who to ask and sets no duty.
 - standIn: somebody who is to approve, decide or cover for another person while that person is away or on leave ("Brian should approve spending requests while I am away"). Give who is away and who stands in (write "me" for the person writing, in either), the kinds of request they named in steps (leave, spending, hours; leave steps out when they named no kind, such as "approvals"), the days as they said them, and the first and the last day as YYYY-MM-DD in from and until, worked out from today's date. Leave from and until out when they did not say which days.
-- budgets: each team's budget for a month that they want set ("The Sales team's budget for this month is 30 million shillings"). Give the team, the whole amount as a plain number with every zero written out ("30 million" is 30000000, "2.5m" is 2500000, "800k" is 800000), and the month as YYYY-MM, worked out from today's date ("this month" is today's month, "February" is the next February). Saying who holds a team's budget is a duty, not a budget.`;
+- budgets: each team's budget for a month that they want set ("The Sales team's budget for this month is 30 million shillings"). Give the team, the whole amount as a plain number with every zero written out ("30 million" is 30000000, "2.5m" is 2500000, "800k" is 800000), and the month as YYYY-MM, worked out from today's date ("this month" is today's month, "February" is the next February). Saying who holds a team's budget is a duty, not a budget.
+- stages: what they call the stages their projects go through, in the order they gave them, each name as they wrote it ("We call our project stages design, pilot and report" gives design, pilot, report). Leave it out when they name no stages.`;
 
 export const AN_ARRANGEMENT_SCHEMA = {
   name: 'the_arrangement',
@@ -52,6 +54,7 @@ export const AN_ARRANGEMENT_SCHEMA = {
       seniorPerson: { type: 'object', properties: { firstName: { type: 'string' }, lastName: { type: 'string' }, email: { type: 'string' }, whatsapp: { type: 'string' }, role: { type: 'string' }, brief: { type: 'string' }, yearEndWork: { type: 'boolean' }, yearEndFor: { type: 'integer' }, delegate: { type: 'object', properties: { firstName: { type: 'string' }, lastName: { type: 'string' }, email: { type: 'string' } } } } },
       duties: { type: 'array', items: { type: 'object', properties: { duty: { type: 'string', enum: ['finance', 'hr', 'chiefExecutive', 'departmentHead', 'budgetOwner'] }, person: { type: 'string' }, team: { type: 'string' } }, required: ['duty', 'person'] } },
       standIn: { type: 'object', properties: { away: { type: 'string' }, standsIn: { type: 'string' }, steps: { type: 'array', items: { type: 'string', enum: ['leave', 'spending', 'hours'] } }, days: { type: 'string' }, from: { type: 'string' }, until: { type: 'string' } } },
+      stages: { type: 'array', items: { type: 'string' } },
       budgets: { type: 'array', items: { type: 'object', properties: { team: { type: 'string' }, amount: { type: 'number' }, month: { type: 'string' } }, required: ['team', 'amount'] } },
     },
   },
@@ -75,6 +78,8 @@ export interface TheArrangementSaid {
   standIn?: AStandInSaid | null;
   timeZone: string | null;
   seniorPerson: ASeniorPersonSaid | null;
+  /** What they call the stages of their projects, in order (board/the-organisations-stage-names.ts). */
+  stages?: string[];
   /** Names they gave for a team that are nobody here, said back so nothing is guessed. */
   nobodyHere: string[];
   /** A place they named that is no time zone. */
@@ -120,7 +125,7 @@ export function theArrangementChecked(raw: any, message: string, here: Pick<APer
     const userIds: string[] = [];
     for (const name of Array.isArray(t.people) ? t.people : []) {
       if (typeof name !== 'string' || !name.trim()) continue;
-      const id = thePersonNamed(name, here);
+      const id = thePersonNamed(name, here, writerUserId);
       if (id) { if (!userIds.includes(id)) userIds.push(id); } else nobodyHere.push(name.trim());
     }
     const same = teams.find((x) => x.team.toLowerCase() === team.toLowerCase());
@@ -147,7 +152,7 @@ export function theArrangementChecked(raw: any, message: string, here: Pick<APer
     if (!DUTY_NAMES[d?.duty as ADuty] || typeof d.person !== 'string' || !d.person.trim()) continue;
     const forATeam = d.duty === 'departmentHead' || d.duty === 'budgetOwner';
     const team = typeof d.team === 'string' && d.team.trim() ? d.team.replace(/\s+/g, ' ').trim().replace(/\s+team$/i, '') : null;
-    const id = thePersonNamed(d.person, here);
+    const id = thePersonNamed(d.person, here, writerUserId);
     if (!id) { nobodyHere.push(d.person.trim()); continue; }
     if (forATeam && !team) continue;
     if (!duties.some((x) => x.duty === d.duty && x.team === team)) duties.push({ duty: d.duty, userId: id, team: forATeam ? team : null });
@@ -161,7 +166,7 @@ export function theArrangementChecked(raw: any, message: string, here: Pick<APer
   const suites = Array.isArray(st?.steps) ? [...new Set(st.steps.map((x: unknown) => SUITE_OF[String(x)]).filter(Boolean))] as AStandInsSuite[] : [];
   let standIn: AStandInSaid | null = null;
   if (standsIn) {
-    const standInUserId = theWriter(standsIn) ? writerUserId : thePersonNamed(standsIn, here);
+    const standInUserId = thePersonNamed(standsIn, here, writerUserId);
     const awayUserId = awaySaid ? thePersonNamed(awaySaid, here) : null;
     if (!standInUserId) nobodyHere.push(standsIn);
     if (awaySaid && !awayUserId) nobodyHere.push(awaySaid);
@@ -179,8 +184,9 @@ export function theArrangementChecked(raw: any, message: string, here: Pick<APer
     if (!team || !Number.isFinite(amount) || amount < 0 || amount > 1e12) continue;
     budgets.push({ team, amount, month: /^\d{4}-\d{2}$/.test(String(b.month ?? '')) ? String(b.month) : null });
   }
-  if (!teams.length && !timeZone && !saidZone && !seniorPerson && !duties.length && !standIn && !budgets.length && !nobodyHere.length) return null;
-  return { teams, timeZone, seniorPerson, nobodyHere: [...new Set(nobodyHere)], notAZone: saidZone && !timeZone ? saidZone : null, duties, standIn, budgets };
+  const stages = theStageNamesFrom(raw.stages).filter((s) => typed.includes(s.toLowerCase()));
+  if (!stages.length && !teams.length && !timeZone && !saidZone && !seniorPerson && !duties.length && !standIn && !budgets.length && !nobodyHere.length) return null;
+  return { teams, timeZone, seniorPerson, nobodyHere: [...new Set(nobodyHere)], notAZone: saidZone && !timeZone ? saidZone : null, duties, standIn, budgets, ...(stages.length ? { stages } : {}) };
 }
 
 type Engine = { extract: (p: string, h: { role: 'user' | 'assistant'; content: string }[], t: any, o?: any) => Promise<any> };
@@ -204,15 +210,18 @@ const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -
 const nameOf = (here: Pick<APersonHere, 'userId' | 'name'>[], id: string) => here.find((p) => p.userId === id)?.name || 'somebody';
 
 /** Whether anything in it can be saved on a yes. */
-export const somethingToSave = (a: TheArrangementSaid) => a.teams.some((t) => t.userIds.length) || !!a.timeZone || !!a.seniorPerson || !!a.duties?.length || !!(a.standIn?.from && a.standIn.until) || !!a.budgets?.length;
+export const somethingToSave = (a: TheArrangementSaid) => a.teams.some((t) => t.userIds.length) || !!a.timeZone || !!a.seniorPerson || !!a.duties?.length || !!(a.standIn?.from && a.standIn.until) || !!a.budgets?.length || !!a.stages?.length;
 
 /** Whether all it asks is a stand-in for the writer themselves, which anybody here may name (SuitesService.setStandIn). */
-export const onlyTheirOwnStandIn = (a: TheArrangementSaid) => !!a.standIn && !a.standIn.awayUserId && !a.teams.some((t) => t.userIds.length) && !a.timeZone && !a.seniorPerson && !a.duties?.length && !a.budgets?.length;
+export const onlyTheirOwnStandIn = (a: TheArrangementSaid) => !!a.standIn && !a.standIn.awayUserId && !a.teams.some((t) => t.userIds.length) && !a.timeZone && !a.seniorPerson && !a.duties?.length && !a.budgets?.length && !a.stages?.length;
 
 /** The month of a budget in words: "January 2027", or "this month" when they did not say one. */
 export const theBudgetsMonth = (month: string | null) => (month ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`)) : 'this month');
 /** A budget in one sentence, before ("will be") or after ("is now"). */
 export const aBudgetSaid = (b: ABudgetSaid, done: boolean) => `The ${b.team} team’s budget for ${theBudgetsMonth(b.month)} ${done ? 'is now' : 'will be'} ${money(b.currency ?? null, b.amount)}.`;
+
+/** The stages of the organisation's projects in one sentence, before or after. */
+export const theStagesSaid = (stages: string[], done: boolean) => `Your projects ${done ? 'now' : 'will'} go through these stages, ${listed(stages.map((s) => s.toLowerCase()))}. A piece of work can still be planned, at risk, delivered, accepted or paid for.`;
 
 /** What it will do, said back before anything changes. */
 export function theArrangementSaidBack(a: TheArrangementSaid, here: Pick<APersonHere, 'userId' | 'name'>[]): string {
@@ -245,6 +254,7 @@ export function theArrangementSaidBack(a: TheArrangementSaid, here: Pick<APerson
   }
   if (a.standIn) lines.push(aStandInSaid(a.standIn, here));
   for (const b of a.budgets ?? []) lines.push(aBudgetSaid(b, false));
+  if (a.stages?.length) lines.push(theStagesSaid(a.stages, false));
   if (somethingToSave(a)) lines.push('Shall I do this? Nothing changes until you say yes.');
   return lines.join(' ');
 }

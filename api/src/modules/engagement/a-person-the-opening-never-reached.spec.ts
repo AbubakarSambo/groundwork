@@ -1,7 +1,7 @@
 import { GroundsCron } from '../grounds/grounds.cron';
 import { theOpeningNeverReachedThem, itHasBeenOpenLongEnough, CATCH_UP_KIND } from './a-person-the-opening-never-reached';
 import { theCheckInIsOpen, theCheckInIsStillOpen } from '../whatsapp/what-goes-to-a-phone';
-import { TEMPLATES, templateFor, FIRST_MESSAGES, OPENING_OR_CLOSING } from '../whatsapp/a-message-outside-the-window';
+import { TEMPLATES, templateFor, FIRST_MESSAGES } from '../whatsapp/a-message-outside-the-window';
 import { aRoutineWhatsApp } from './one-routine-message-a-day';
 
 /**
@@ -63,7 +63,6 @@ describe('the catch-up is the opening notice\'s own words and its own template, 
   });
   it('is counted as a routine message, and is not an opening, so it never makes a second message in a day', () => {
     expect(FIRST_MESSAGES.has(CATCH_UP_KIND)).toBe(true);
-    expect(OPENING_OR_CLOSING.has(CATCH_UP_KIND)).toBe(false);
     expect(aRoutineWhatsApp(`${CATCH_UP_KIND}:template`)).toBe(true);
     expect(aRoutineWhatsApp('checkin-open')).toBe(false);
   });

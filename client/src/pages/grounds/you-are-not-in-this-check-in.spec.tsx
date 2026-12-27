@@ -32,8 +32,8 @@ const GROUND = {
   signals: [],
 }
 
-function renderPage() {
-  ;(groundsApi.get as any).mockResolvedValue(GROUND)
+function renderPage(more: Record<string, unknown> = {}) {
+  ;(groundsApi.get as any).mockResolvedValue({ ...GROUND, ...more })
   ;(reportsApi.get as any).mockResolvedValue(null)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
@@ -52,6 +52,13 @@ describe('somebody who is not a party to this check-in', () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'You’re not in this check-in' })).toBeTruthy()
     expect(screen.getByText('Wairimu runs it and can add you.')).toBeTruthy()
+  })
+
+  it('the chief executive or finance, reading by their duty, is offered the team board', async () => {
+    renderPage({ readsByDuty: true })
+    expect(await screen.findByText('Wairimu runs it. You can read its board and its reports, and it asks you nothing.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open the team board' })).toBeTruthy()
+    expect(screen.queryByText('Wairimu runs it and can add you.')).toBeNull()
   })
 
   it('offers no "Ask to join" while the server would refuse it, and sends nothing', async () => {

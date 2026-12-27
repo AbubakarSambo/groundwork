@@ -143,4 +143,10 @@ describe('what approving gives, read from the one seat count', () => {
     const b = approvalBox([{ email: 'peter@nimbushosting.test', nameGiven: 'Peter Otieno' }], { everyone: 6, guests: 5 });
     expect(await b.service.whatApprovingGives('g-nimbus', 'org-kodi')).toBe('Approving it gives a seat to Peter Otieno, who is new here.');
   });
+
+  it('one its lead confirms first says so while it waits for an admin, so the yes hands it to the lead', async () => {
+    const k = kodi('LEAD');
+    await k.service.createForLead('org-kodi', 'u-kevin', OPEN_ONE, { theLeadConfirmsFirst: true });
+    expect(k.created[0]).toMatchObject({ status: GroundStatus.AWAITING_APPROVAL, groundAuditLog: { leadConfirmsNext: true } });
+  });
 });

@@ -24,7 +24,7 @@ describe('Grace, an admin, sets up performance reviews by talking', () => {
   it('is asked only what is missing, and a job the suite cannot use is asked again plainly', async () => {
     const o = anOrganisationToSetUp();
     expect(await o.talk('u-grace', ['Set up performance reviews', 'Twice a year', 'HR', 'Their manager'])).toEqual([
-      theOpening('performance reviews', 'How often is each person reviewed, every 6 months or every 12 months?'),
+      theOpening('performance reviews', 'How often is each person reviewed, every quarter, every 6 months or every 12 months?'),
       'Who writes each review with the person, their manager or an admin?',
       'A review can be written with the person by their manager or by an admin. Which should it be?',
       SAID_BACK('every 6 months'),
@@ -51,6 +51,15 @@ describe('Grace, an admin, sets up performance reviews by talking', () => {
     expect(page.groups.flatMap((g: any) => g.suites).find((s: any) => s.key === 'reviews')).toMatchObject({ on: true, answers: { every: 'Every 12 months', writer: 'Their manager' } });
     expect((await o.assistant.theSetUpAsStored(grace, 'reviews')).join(' ')).toBe(THE_RULES_SAID('every 12 months'));
     expect((await o.suites.rulesHistory(grace)).changes.map((c) => c.said)).toEqual(['Grace switched on performance reviews on 3 October.']);
+  });
+
+  it.each(['Every quarter', 'Quarterly', 'every three months'])('"%s" is every quarter, said back and kept as that', async (said) => {
+    const o = anOrganisationToSetUp();
+    expect((await o.talk('u-grace', ['Set up performance reviews', said, 'Their manager'])).slice(-1)[0]).toBe(SAID_BACK('every quarter'));
+    await o.says('u-grace', 'yes');
+    const page: any = await o.suites.forReader(o.as('u-grace'));
+    expect(page.groups.flatMap((g: any) => g.suites).find((s: any) => s.key === 'reviews').answers.every).toBe('Every quarter');
+    expect((await o.assistant.theSetUpAsStored(o.as('u-grace'), 'reviews')).join(' ')).toBe(THE_RULES_SAID('every quarter'));
   });
 
   it('a no before the yes changes nothing', async () => {

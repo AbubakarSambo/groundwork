@@ -64,7 +64,8 @@ import { checkTheCorrection, type APromiseTheyMade, type WhatTheRecordHolds, typ
 import { settleAPromiseByACorrection } from './a-commitment-has-one-writer';
 import { thePromisesOfReplacedLinesGo } from '../conversation/a-promise-goes-with-its-line';
 import { aDocumentsName } from '../documents/a-documents-name';
-import { oneOfTheKinds, RECORDS_FOR_EACH_KIND, stagesFor } from '../board/the-kind-of-work';
+import { oneOfTheKinds, RECORDS_FOR_EACH_KIND, theStagesALineMayGive } from '../board/the-kind-of-work';
+import { keepTheStageNames, withTheOrganisationsStages } from '../board/the-organisations-stage-names';
 import { withTheStageKept, whereItStands } from '../board/a-deals-stages-are-kept';
 import { thePromisesOf, thePromisesCounted } from '../grounds/the-promises-counted-once';
 import { theTargetsNow, thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
@@ -82,7 +83,7 @@ import { namesTheyCanTellApart } from '../../common/check-ins-you-can-tell-apart
 import { whatWasSaid } from './what-was-said-is-what-is-kept';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ownAskTurns, oneOwnAskTurn, keptQuestionsWaiting, whatWasSaidInAskJustBefore } from './a-persons-own-ask-turns';
+import { ownAskTurns, ONE_CONVERSATION_MS, oneOwnAskTurn, keptQuestionsWaiting, whatWasSaidInAskJustBefore } from './a-persons-own-ask-turns';
 import { AN_ANSWER_IS_LATE } from '../conversation/a-late-answer-is-sent-when-ready';
 import { contextIsInAskGroundwork } from '../admin/what-is-hidden-at-release';
 import { DependencyStatus, Prisma } from '@prisma/client';
@@ -97,6 +98,7 @@ import { ReportsService } from '../reports/reports.service';
 import { WHAT_THEY_SAID_OPENS_WHEN_SHARED } from '../reports/the-session-report';
 import { theirNewestWaitingRequest } from '../suites/the-spend-requests-read-elsewhere';
 import { checkInsTheyMayRead, latestRounds } from './what-they-said-that-you-may-read';
+import { inOurWordsOn } from '../reports/who-reads-their-exact-words';
 import { theOpenSession as theOpenSessionOfACheckIn, whereOneStands } from '../engagement/heres-what-is-new';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT, leadsACheckInHere } from '../grounds/a-ground-that-has-ended';
 import { NO_SIGN_IN_FOR_A_HISTORY } from './a-persons-history-by-asking';
@@ -140,6 +142,9 @@ import { keptForTheOrganisation, keptThatTouches, mayReadWhatIsKept } from '../k
 import { LeaveBoardService } from '../suites/the-leave-board.service';
 import { LEAVE_NOT_SENT, LEAVE_NOTHING_WAITING, LEAVE_WHICH_DAYS, LEAVE_IS_NOT_ON, LEAVE_IS_NOT_ON_YET_FOR_YOU, plainlyAsksForLeave, whenNoDaysAreSaid, readLeaveDates, sayBackLeave, sendLeave, soundsLikeLeave } from '../suites/leave-said-in-chat';
 import { TimeSheetsService } from '../suites/the-time-sheets.service';
+import { lagosMonday } from '../suites/the-time-sheet-rules';
+import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
+import { theHoursTheySaidThisWeek, type HoursTheySaid } from '../suites/hours-said-in-their-check-ins';
 import { StockService } from '../suites/the-stock.service';
 import { NOT_READ_FOR_THE_STOCK, ONLY_THE_KEEPER, readWhatTheStockSays, whatWasDoneSaidInBlocks, WHAT_THE_STOCK_LIST_KEEPS } from '../suites/the-stock-said';
 import { SpendingService } from '../suites/the-spending.service';
@@ -154,8 +159,14 @@ import {
   SET_UP_DONE, SET_UP_NOT_DONE, SET_UP_STOPPED, SET_UP_CHANGED, SET_UP_STILL_WAITS, SET_UP_REFUSED, SUITE_IN_WORDS, SET_UP_SUITES,
   type Plan as ASetUpPlan, type SetUpSuite, type WhatIsKnown as WhatIsKnownToSetUp,
 } from './a-suite-set-up-by-talking';
+import { COLLECT_WHATS_OWED, theBillsPlural, theWordForTheBill } from '../grounds/collect-whats-owed';
+import { theTypeOfferedFor } from '../grounds/people-and-setup';
+import { whereInvoicesWait, THE_FINISHED_STAGES, THE_PROJECT_KINDS } from '../board/release-5-projects';
+import { ResolutionService } from '../resolution/resolution.service';
+import { endStatesFor, theEndingsAreOf } from '../resolution/end-states';
+import { thePoliciesPasted, thePoliciesSaid, theRulesNotHeld, thePoliciesSet, withThemPutIn, withTheUsualForTheRest, type ThePoliciesToSet } from './the-policies-pasted';
 import { reportingLinesIn, theLinesSaid, theLinesSaidBack, numbersForSomePeopleIn, theGroupsNamedIn, theNumbersSaid, thePeopleNamed, type ALine, type ANumberSaid } from './the-role-map-said-in-chat';
-import { theArrangementSaid, theArrangementSaidBack, somethingToSave, onlyTheirOwnStandIn, theDutyAsWritten, DUTY_NAMES, aBudgetSaid, type TheArrangementSaid } from './an-arrangement-said-in-ask';
+import { theArrangementSaid, theArrangementSaidBack, somethingToSave, onlyTheirOwnStandIn, theDutyAsWritten, DUTY_NAMES, aBudgetSaid, theStagesSaid, type TheArrangementSaid } from './an-arrangement-said-in-ask';
 import { aStandInDone } from '../suites/somebody-approves-in-their-place';
 import { thePeopleHere, type APersonHere } from '../suites/the-people-and-their-lines';
 import { howTheInvitationGoes, howThisPersonIsInvited } from '../grounds/the-lead-adds-a-whatsapp-number';
@@ -183,7 +194,7 @@ import { whoHasNotJoinedYet, WHAT_SAYS_SOMEBODY_JOINED } from '../grounds/invite
 import { theLatestReleasedSession } from '../reports/each-sessions-picture-is-released-on-its-own';
 /** The parked kinds that belong to the app's setup conversation (Add context), never to a message on WhatsApp. */
 import { itMovesMoney, opensWithTheFixedYes, theFixedYes, theMoneyQuestionAgain } from './a-yes-that-moves-money';
-import { aDecisionIn, onlyTheDecision, aDecisionSaidBack, aDecisionDone, aDecisionNotMade, whichDecision, NOTHING_TO_DECIDE, nothingFiledToDecide, HOURS_ARE_NOT_DECLINED, NOTHING_TO_PAY, whichToPay, aPaymentSaidBack, aPaymentRecorded, spendInWords, whose, aSuitesRequest, type AWaitingRequest, type AWaitingDecision } from '../suites/a-request-in-words';
+import { aDecisionIn, onlyTheDecision, aDecisionSaidBack, aDecisionDone, aDecisionNotMade, severalCheckInsSaidBack, severalCheckInsDone, severalCheckInsNotDecided, whichDecision, NOTHING_TO_DECIDE, nothingFiledToDecide, HOURS_ARE_NOT_DECLINED, NOTHING_TO_PAY, whichToPay, aPaymentSaidBack, aPaymentRecorded, spendInWords, whose, aSuitesRequest, type AWaitingRequest, type AWaitingDecision } from '../suites/a-request-in-words';
 import { whatWaitsForYouToDecide } from '../suites/what-waits-for-you-to-decide';
 import { whoApprovesFor } from '../suites/who-approves';
 import {
@@ -194,7 +205,7 @@ import {
 import { LEAVE_ANSWER_KIND, LEAVE_QUESTION_KIND, LONGEST, NO_QUESTION_WAITING, QUESTION_REFUSED, aDeclineWithAReasonSaidBack, anAnswerNotSent, anAnswerSaidBack, anAnswerSent, noQuestionWaiting, type AQuestionWaiting, type QuestionSuite } from '../suites/a-question-about-a-request';
 import { HOURS_NOT_SENT, HOURS_NOTHING_WAITING, HOURS_SUITE_OFF, hoursSaidBack, hoursSent, readHours, soundsLikeHours, type HoursSaid } from '../suites/hours-said-in-chat';
 import { billableSaidBack, billableSaidIn, type TimeRules } from '../suites/the-time-sheet-rules';
-import { DRAFT_CHANGE_NOT_READ, DRAFT_NOT_SENT, HOURS_WEEK_DRAFT_KIND, aLineRemoved, asksToDraftMyWeek, theClientNamedIn, theDraftChanged, theDraftSaidBack, theDraftSent, type ADraftEntry } from '../suites/a-week-drafted-from-the-record';
+import { DRAFT_CHANGE_NOT_READ, DRAFT_NOT_SENT, HOURS_WEEK_DRAFT_KIND, aLineRemoved, asksToDraftMyWeek, theClientNamedIn, theDraftChanged, theDraftSaidBack, theHoursAtTheEndOfTheWeek, theDraftSent, type ADraftEntry } from '../suites/a-week-drafted-from-the-record';
 import { aReasonInASentence, SPEND_PURPOSE_KIND, SPEND_MISSING_KIND, SPEND_NOT_SENT, SPEND_NOTHING_WAITING, SPEND_SUITE_OFF, readSpending, soundsLikeSpending, spendingSaidBack, spendingSent, aFileWentWithTheRequest, money, type SpendSaid } from '../suites/spend-said-in-chat';
 import { A_FILE_SENT_KIND, theFile, whatAFileIsFor, whereAFileGoes, type AnotherCheckIn, type WhereAFileGoes, whatIsItFor, nothingItCanGoWith, SHALL_I_ATTACH, NOT_ATTACHED, ATTACHED, KEPT_FOR_THE_REQUEST, type AFileIsFor, type AFileThatArrived, type WhereAFileCouldGo } from './what-a-file-is-for';
 import { theCategoryCalled, whichCategory, whichCategoryAgain, type SpendRules } from '../suites/the-spending-rules';
@@ -252,13 +263,15 @@ import { whatTheyWantToCallIt } from './what-they-want-to-call-it';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConversationService } from '../conversation/conversation.service';
 import { readTheSituationAndTheKind, whatTheReadingSets } from '../entry/which-situation-this-is';
+import { keepTheUsualDaysToPay, theClientsOf, theContractIsOpened, theContractSoFar, theUsualDaysToPay, whatTheContractSettles } from './a-contract-in-the-set-up';
+import { THE_PROJECT_KIND } from '../board/release-5-projects';
 import { keepWhatTheLeadTyped, readTheTargetsSheGaveAtSetUp } from '../grounds/what-the-lead-said-at-set-up';
 import { keepTheTargetsGiven } from './the-targets-given-at-set-up';
 import { theNewYearMessageWaitingFor } from '../engagement/the-new-year';
 import { ModuleRef } from '@nestjs/core';
-import { PEOPLE_BY_ASKING_KIND, PEOPLE_BY_ASKING_PROMPT, PEOPLE_BY_ASKING_SCHEMA, INVITING_TO_CHECK_INS, WHO_SHOULD_I_INVITE, nobodyIsNamedIn, theyAreInvitedToCheckIns, theChangeChecked, thePeopleChangeDone, thePeopleChangeSaidBack, theTurnForThePeopleChange, type APeopleChange, type PeopleByAskingKey } from './the-people-page-by-asking';
+import { PEOPLE_BY_ASKING_KIND, PEOPLE_BY_ASKING_PROMPT, PEOPLE_BY_ASKING_SCHEMA, INVITING_TO_CHECK_INS, WHO_SHOULD_I_INVITE, nobodyIsNamedIn, theyAreInvitedToCheckIns, theChangeChecked, thePeopleChangeDone, thePeopleChangeSaidBack, theTurnForThePeopleChange, linesToInvite, type APersonOnTheList, type APeopleChange, type PeopleByAskingKey } from './the-people-page-by-asking';
 import { whatAPersonMayReadOf } from '../../common/what-a-person-may-read-of-an-error';
-import { aTargetSaid, aDateSaid, theDayMoved, theTimeMoved, theChangesSoFar, theQuestionsLeftOut, CHECK_IN_SETUP_KIND, keepWhatTheSetUpSuggested, whatTheSetUpMayNotOffer, theChasingSaid, type TheChasing, setUpsHere, waitingHere, stampedHere, CHECK_IN_SETUP_PROMPT, CHECK_IN_SETUP_PROMPT_KEY, CHECK_IN_SETUP_SCHEMA, NOTHING_YET, SETUP_STOPPED, readyToSayBack, saidBack, theReadyPart, stillToAskAbout, itIsHersAlone, theSetUpSetAsideIn, theSetUpWaitingOn, aSayBackWaitingFor, notASayBack, THE_APPS_OWN_SETUP_KINDS, theBriefOf, theModelsTurn, theNameFor, theSituationFor, theTurnForTheModel, whatToSayWithNoModel, type AChange, type ALiveCheckIn, type ANewCheckIn, type APerson, type OnTheRosterForSetUp, type TheSetupSoFar, type WhatSheRuns, waitsWhileParked } from './a-check-in-set-up-by-talking';
+import { aTargetSaid, aDateSaid, theDayMoved, theTimeMoved, theChangesSoFar, theQuestionsLeftOut, CHECK_IN_SETUP_KIND, keepWhatTheSetUpSuggested, whatTheSetUpMayNotOffer, theChasingSaid, type TheChasing, setUpsHere, waitingHere, stampedHere, CHECK_IN_SETUP_PROMPT, CHECK_IN_SETUP_PROMPT_KEY, CHECK_IN_SETUP_SCHEMA, NOTHING_YET, SETUP_STOPPED, readyToSayBack, saidBack, theReadyPart, stillToAskAbout, itIsHersAlone, theSetUpSetAsideIn, theSetUpWaitingOn, aSayBackWaitingFor, whatWaitsForTheirAnswer, notASayBack, THE_APPS_OWN_SETUP_KINDS, theBriefOf, theModelsTurn, theNameFor, theSituationFor, theTurnForTheModel, whatToSayWithNoModel, type AChange, type ALiveCheckIn, type ANewCheckIn, type APerson, type OnTheRosterForSetUp, type TheSetupSoFar, type WhatSheRuns, waitsWhileParked } from './a-check-in-set-up-by-talking';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { whenTheTeamsNextCheckInOpens } from '../grounds/when-the-teams-next-check-in-opens';
 import { theInvitationsThatLapsed } from '../engagement/the-direct-morning';
@@ -291,12 +304,15 @@ import { runsIt, groundsAViewerMayList, NOT_SHARED_YET } from '../grounds/who-ma
 import { connectingSaid, whichPlatform, ONLY_AN_ADMIN_CONNECTS } from './connecting-a-platform-by-asking';
 import { theRoleMapSaid, ASKS_TO_CHANGE_THE_MAP, THE_MAP_IS_NOT_CHANGED_HERE } from './the-role-map-by-asking';
 import { RoleInterviewService } from '../suites/the-role-interview.service';
-import { DirectionService, theCurrentDirection } from '../direction/direction.service';
+import { DirectionService, theCurrentDirection, WHO_SETS_THE_DIRECTION } from '../direction/direction.service';
+import { readTheDirection, theBriefInSentences, theDirectionSaidBack, type ABriefVerb } from '../direction/the-direction';
 import { theChoices, theListFrom, theListSaidBack, theListKept, theListLeftAsItWas, readWhoMustAgree, WHO_MUST_AGREE_QUESTION, type AChoice } from '../direction/who-must-agree';
-import { SUITES_OFFER_KIND, theSuitesOfferedAtTheStart, theSuitesTheyWant, LEFT_OFF as SUITES_LEFT_OFF } from './the-suites-offered-at-the-start';
+import { theNextStep, NEXT_YOU_CAN } from './the-next-step-offered';
+import { whoIsOnWhichProject } from './who-is-on-which-project';
+import { SUITES_OFFER_KIND, theyAreOfferedTheSuites, theSuitesOfferedAtTheStart, theSuitesTheyWant, type TheSuitesWanted, LEFT_OFF as SUITES_LEFT_OFF } from './the-suites-offered-at-the-start';
 import { whereTheyStandWithNothingRunning } from './said-with-no-check-in-running';
 import { SUITE_SWITCH_ASK_KIND, SUITE_SWITCH_KIND, readTheSwitch, thisSuiteSays, ONLY_WHO_MAY_SWITCH, theNextQuestion, thePersonNamed, thePeopleTheyNamed, theSayBack as theSwitchSaidBack, NOT_DONE as SWITCH_NOT_DONE, STOPPED as SWITCH_STOPPED, DONE as SWITCH_DONE, COULD_NOT as SWITCH_COULD_NOT, whoDoesIt, type SwitchableSuite } from './a-suite-switched-by-talking';
-import { suiteOf, type SuiteKey } from '../suites/the-ten-suites';
+import { suiteOf, SUITES, type SuiteKey } from '../suites/the-ten-suites';
 import { anAwayNote } from './an-away-note-when-asking';
 import { RoleMapService, whoReadsTheRoleMap } from '../suites/the-role-map.service';
 import { parseContextLine, parseLeadNote, labelForContextKind, parseChangeContextLine, parseAskAPerson } from './a-line-or-a-note-typed-in-chat';
@@ -309,7 +325,7 @@ import { theAsksSheGaveSaid } from '../team-loop/standing-instructions';
 import { A_SIGN_IN_WAITS_FOR_AN_ADDRESS_KIND, aSignInMadeByChat, aSignInMadeSaid, aSignInToLetInSaid, theAddressIn, whatIsYourAddress } from './a-sign-in-made-by-chat';
 import { NOT_FOUND_TO_TAKE_BACK, takenBackSaid } from '../conversation/what-was-meant-for-them-only';
 import { whatTheyDoWithTheStep, theirReplyToTheStep, type TheirReplyToTheStep, whatTheyDoWithTheSayBack, whatTheMessageIs, whereItGoes, itIsForACheckIn, type TheReading, type WhatTheReadingIsGiven, type SomethingWaiting, type TheGuideForTheReading } from './who-a-message-is-for';
-import { withTheReadingOf, theReadingOfThisMessage, theReadingAlreadyMade, theWordsTheyWrote } from './the-reading-of-this-message';
+import { withTheReadingOf, theReadingOfThisMessage, theReadingAlreadyMade, withTheFileTheySent, withTheWordsOfItsFile, theirWordsAndTheFile, theWordsTheyWrote, thePoliciesInThisMessage } from './the-reading-of-this-message';
 import { theirSessionsNow } from '../grounds/the-session-for-a-day';
 import { readIntoTheSetUp, whatWasHeard, thePolicyOnTheDesk, SEND_ME_THE_POLICY, READ_FROM_THE_DESK } from './a-policy-read-into-the-set-up';
 import { readTheDesk, readOneDocument } from '../knowledge/the-desk';
@@ -413,7 +429,9 @@ const ROLE_INTERVIEW_ONLY_AN_ADMIN = 'Only an admin sends the role interview. As
 const DIRECTION_WHO_AGREES_ASK_KIND = 'direction_who_agrees_ask';
 const DIRECTION_WHO_AGREES_KIND = 'direction_who_agrees';
 const DIRECTION_AGREE_KIND = 'direction_agree';
-const DIRECTION_ONLY_AN_ADMIN = 'Only an admin says who must agree to the company direction. Nothing has changed.';
+const DIRECTION_SET_KIND = 'direction_set';
+/* What the model read as about the direction is the direction's, before any reader of a check-in's targets or of news (B8.2). */
+const ABOUT_THE_DIRECTION: ReadonlySet<string> = new Set(['set_the_direction', 'who_agrees_to_the_direction', 'agree_to_the_direction']);
 
 @Injectable()
 export class AssistantService {
@@ -533,6 +551,8 @@ export class AssistantService {
    * yes, a question somebody asked them about their own request, and requests waiting for their decision. Never throws.
    */
   async whatTheMessageIs(organizationId: string, personId: string | null, input: WhatTheReadingIsGiven): Promise<TheReading> {
+    /* Read on the door it came by: a step waiting there is seen only there, so a reply on WhatsApp was read as though no set-up waited (the Busara run, B3.4). */
+    if (input.channel === 'whatsapp' && !askedOnWhatsApp()) return onWhatsApp(() => this.whatTheMessageIs(organizationId, personId, input));
     const read = await this.readTheMessage(organizationId, personId, input);
     const reading = personId && !input.writtenBy ? await this.aReplyToWhatWaits(organizationId, personId, input.message, read).catch(() => read) : read;
     /*
@@ -550,7 +570,7 @@ export class AssistantService {
    * A REPLY TO WHAT WAITS FOR THEIR ANSWER IS NEVER PUT IN A CHECK-IN (20-day run day 01, D-132). Wanjiru, setting up leave on WhatsApp, was
    * asked what happens when the head of the team does not respond, wrote "It comes to me after two days.", and the reading took it for a note
    * for the record: it was offered to one of the check-ins she runs ("Which check-in do you mean?") and the set-up was lost. The same words on
-   * the web, and on a second try, went into the set-up. Whatever the one reader of waiting work says waits for their answer (aSayBackWaitingFor)
+   * the web, and on a second try, went into the set-up. Whatever the one reader of waiting work says waits for their answer (whatWaitsForTheirAnswer)
    * is read beside a message the reading would put in a check-in, by the model that reads a reply to a step; a reply to it is their reply to
    * something said back, which is a request, and goes to Ask, where the set-up hears it. When that read cannot be had it counts as a reply, so
    * a flaky read never drops what waits.
@@ -558,8 +578,8 @@ export class AssistantService {
   private async aReplyToWhatWaits(organizationId: string, personId: string, message: string, reading: TheReading): Promise<TheReading> {
     if (!itIsForACheckIn(reading)) return reading;
     const me = await this.prisma.person.findFirst({ where: { id: personId, organizationId }, select: { externalId: true } }).catch(() => null);
-    const waiting = me?.externalId ? await aSayBackWaitingFor(this.prisma, organizationId, me.externalId).catch(() => null) : null;
-    if (!waiting || !(await this.itAnswersTheQuestion(message, waiting.said ?? waiting.line))) return reading;
+    const waiting = me?.externalId ? await whatWaitsForTheirAnswer(this.prisma, organizationId, me.externalId).catch(() => null) : null;
+    if (!waiting || waiting.aside || !(await this.itAnswersTheQuestion(message, waiting.said ?? waiting.line))) return reading;
     return { is: 'request', checkInId: null, stops: false, ...(reading.language ? { language: reading.language } : {}) };
   }
 
@@ -638,6 +658,21 @@ export class AssistantService {
        do that anyway" was split in two, each part read as a question, and each answered in full: the refusal and the price list, twice. Where
        every part reads as a question, the message is answered once, whole, as the reading's own rule says. */
     if ((await Promise.all(readings)).every((r) => r.is === 'question')) return this.respondInner(organizationId, personId, message, groundId, openedFromSetup, true);
+    /*
+     * SEVERAL SUITES ASKED FOR IN ONE MESSAGE ARE ONE ASK (the Busara brief, B1.2 and B1.5). "Please switch on leave, time sheets, spending and
+     * reviews" was split in four, and each part began a set-up of its own, over suites already on, and left the others waiting unfinished.
+     */
+    const read = await Promise.all(readings);
+    const forASuite = read.map((r) => ['set_up_a_suite', 'switch_a_suite'].includes(r.means?.guide ?? ''));
+    if (forASuite.filter(Boolean).length > 1) {
+      const together = await this.theSuitesAskedForTogether(organizationId, personId, message);
+      if (together) {
+        const others = asks.filter((a, i) => !forASuite[i] && !together.covers(a, read[i]));
+        if (!others.length) return together.reply;
+        const rest = await this.eachAskAnswered(organizationId, personId, message, others, groundId, openedFromSetup);
+        return { ...together.reply, blocks: [...rest.blocks, ...together.reply.blocks] };
+      }
+    }
     const answerIt = async (i: number) => withTheReadingOf(asks[i], await readings[i], () => this.respondInner(organizationId, personId, asks[i], groundId, openedFromSetup, true));
     /* What asks for nothing to be done is answered as soon as it is read, and looks at nothing waiting (answer, answersNothingWaiting). */
     const others = asks.map(async (_, i) => ((await readings[i]).is === 'request' ? null : answerIt(i)));
@@ -667,6 +702,20 @@ export class AssistantService {
     const last = inOrder[inOrder.length - 1];
     const forTheCheckIn = replies.map((r) => r.forTheCheckIn).filter(Boolean).join(' ');
     return { ...last, composedBy: inOrder.some((r) => r.composedBy === 'model') ? 'model' : 'rules', blocks: inOrder.flatMap((r) => r.blocks), ...(forTheCheckIn ? { forTheCheckIn } : {}) };
+  }
+
+  /** The suites one message asks for, answered as one, with which of its other parts that answer covers. Null when it cannot be read, so each part is answered as before. */
+  private async theSuitesAskedForTogether(organizationId: string, personId: string, message: string): Promise<{ reply: Reply; covers: (ask: string, read: TheReading) => boolean } | null> {
+    const me = await this.prisma.person.findFirst({ where: { id: personId, organizationId }, select: { externalId: true, linkedUserId: true, email: true } });
+    const who = me?.externalId && !isAGuestsKey(me.externalId) ? me.externalId : null;
+    const userId = await theirSignIn(this.prisma, organizationId, me).catch(() => me?.linkedUserId ?? null);
+    if (!who || !userId || !this.suites) return null;
+    const pasted = await this.thePoliciesPastedRead(organizationId, who, userId, [], message);
+    /* A line of the policies is not an ask of its own, because every one of them is in what is said back. A question, or something else to be done, still is. */
+    if (pasted) return { reply: pasted, covers: (_, read) => read.is !== 'question' && !read.means?.guide };
+    const wants = await theSuitesTheyWant(this.extractOrNothing(), SUITES.map((s) => s.key), message);
+    if (!wants?.suites.length) return null;
+    return { reply: await this.theSuitesAskedFor(organizationId, who, userId, message, wants), covers: (ask, read) => wants.invoices && read.is !== 'question' && /\binvoic/i.test(ask) };
   }
 
   /**
@@ -784,6 +833,10 @@ export class AssistantService {
       }
       const mine = await this.prisma.person.findFirst({ where: { id: personId, organizationId }, select: { linkedUserId: true, email: true } }).catch(() => null);
       const userId = await theirSignIn(this.prisma, organizationId, mine).catch(() => mine?.linkedUserId ?? null);
+      /* A check-in somebody set up for them to run waits until they confirm it, named with its client, as they would name it. */
+      const toConfirm: any[] = userId ? ((await Promise.resolve().then(() => this.prisma.ground.findMany({ where: { organizationId, initiatorId: userId, status: 'AWAITING_LEAD' as any }, select: { id: true, label: true } })).catch(() => [])) ?? []) : [];
+      const clients = await theClientsOf(this.prisma, toConfirm.map((g) => g.id));
+      for (const g of toConfirm) out.push({ for: 'ask', what: `The check-in "${g.label}"${clients.has(g.id) ? `, for the client ${clients.get(g.id)},` : ''} was set up for them to run, and waits for them to confirm it. Nobody in it is invited until they do.` });
       const report = userId && this.reportsOnRequest ? await this.reportsOnRequest.openRequestOf(organizationId, userId).catch(() => null) : null;
       if (report) out.push({ for: 'document', what: whatTheReportWaitsOn(report) });
       /* The year-end offer or the welcome back (engagement/the-new-year.ts): "year-end report" asks for that report, and priorities or a plan set up check-ins. */
@@ -791,6 +844,8 @@ export class AssistantService {
       if (newYear) out.push({ for: 'ask', what: `Groundwork wrote to them on ${newYear.at.toDateString()}. ${newYear.asked}` });
       const draft = me?.externalId ? await Promise.resolve().then(() => this.prisma.objectiveDraft?.findFirst?.({ where: { organizationId, initiatorExternalId: me.externalId, state: { in: ['DRAFTING', 'CONTESTED'] } }, orderBy: { updatedAt: 'desc' }, select: { workingTitle: true } })).catch(() => null) : null;
       if (draft) out.push({ for: 'ask', what: `A goal they are setting up, "${draft.workingTitle}", waits for their next answer.` });
+      /* The direction waiting for them to agree to what it means for their team, so what they say it means is read as that, never as news or a target (B8.2). */
+      for (const t of userId ? await this.theDirectionWaitingFor(organizationId, userId) : []) out.push({ for: 'ask', what: `The company has a new direction, and it waits for them to agree to what it means for ${t.for === 'person' ? 'them' : t.title}. When they agree to it, or say what it means for ${t.for === 'person' ? 'them' : t.title} and what will be done under it, that is one request, agree_to_the_direction, and never news about the work or a target for a check-in.` });
       const question = await this.aQuestionWaitsForYourAnswer(organizationId, personId);
       if (question) out.push({ for: 'ask', what: `${question.askedBy} asked them a question about ${question.about}, and is waiting for their answer.` });
       if (await this.somethingWaitsForYouToDecide(organizationId, personId).catch(() => false)) out.push({ for: 'ask', what: 'A request from somebody on their team is waiting for them to approve or decline it.' });
@@ -955,6 +1010,39 @@ export class AssistantService {
     if (!userId) return reply;
     const says = await theSuitesOfferedAtTheStart(this.prisma as any, this.extractOrNothing(), { organizationId, userId, who });
     return says ? { ...reply, blocks: [...reply.blocks, text(says)] } : reply;
+  }
+
+  /**
+   * THE REPLY THAT CONFIRMS A FINISHED SET-UP STEP, WITH THE NEXT STEP AS ITS LAST SENTENCE (the-next-step-offered.ts decides which). Not beside
+   * something that waits for their answer, nor where the suites are about to be offered in the same reply, which is their next step.
+   */
+  private async withTheNextStep(organizationId: string, who: string, userId: string, reply: Reply): Promise<Reply> {
+    if (reply.blocks.some((b) => b.type === 'proposal')) return reply;
+    try {
+      const reader = { userId, organizationId };
+      if (await this.prisma.assistantProposal.findFirst({ where: { organizationId, personExternalId: who, state: 'PARKED' }, select: { id: true } })) return reply;
+      if (!['set_up_a_suite', 'switch_a_suite', 'start_a_check_in'].includes(reply.lane) && (await theyAreOfferedTheSuites(this.prisma as any, { organizationId, userId, who }))) return reply;
+      const [isAdmin, people, duties, rows, may, runs] = await Promise.all([
+        this.isAnAdminHere(organizationId, userId),
+        this.prisma.organizationMembership.count({ where: { organizationId, role: { not: 'GUEST' }, user: { isActive: true, deletedAt: null } } }),
+        this.suites?.duties(reader).catch(() => null) ?? null,
+        this.prisma.organizationSuite.findMany({ where: { organizationId, isOn: true }, select: { suite: true } }),
+        this.grounds.mayOpenHere(organizationId, userId),
+        this.prisma.ground.findFirst({ where: { organizationId, initiatorId: userId, status: { notIn: [...A_GROUND_IS_OVER] } }, select: { id: true } }),
+      ]);
+      const offered = ((await ownAskTurns(this.prisma as any, organizationId, who, { select: { content: true, createdAt: true }, take: 12, role: 'assistant', saying: NEXT_YOU_CAN })) as any[])
+        .filter((t) => new Date(t.createdAt).getTime() >= Date.now() - ONE_CONVERSATION_MS).map((t) => String(t.content));
+      const theirs = await Promise.all(SET_UP_SUITES.filter((k) => !rows.some((x) => x.suite === k)).map(async (k) => ((await this.maySetUpHere(organizationId, userId, k)) ? k : null)));
+      const headsWhoCannotOpenOne: string[] = [];
+      for (const t of isAdmin ? duties?.teams ?? [] : []) {
+        if (t.head && !headsWhoCannotOpenOne.includes(t.head.name) && !(await this.grounds.mayOpenHere(organizationId, t.head.id)).may) headsWhoCannotOpenOne.push(t.head.name);
+      }
+      const says = theNextStep({ isAdmin, people, duties, headsWhoCannotOpenOne, suitesOff: theirs.filter((k): k is SetUpSuite => !!k), mayOpenACheckIn: may.may, runsACheckIn: !!runs }, offered);
+      return says ? { ...reply, blocks: [...reply.blocks, text(says)] } : reply;
+    } catch (err: any) {
+      this.logger.warn(`The next step could not be read, so the reply says none: ${err?.message ?? err}`);
+      return reply;
+    }
   }
 
   /** The model's extract, or nothing when this engine has none. */
@@ -1331,7 +1419,9 @@ export class AssistantService {
     /* Asked in any form, too: "can you change the D2R Tax hours targets. 120 billable hours by 15 February ..." was read as a question, so the
        goal reader never saw it, and Kwabena read "I cannot change those targets for you here" for what one message later was said back and set
        (D-287M). The goal reader says itself whether a message changes a goal; only a message that holds nothing to do is kept from it. */
-    if (userId && who && !forceAddContext && !(understood && ['greeting', 'thanks', 'agreement', 'finished', 'help', 'how_to'].includes(understood.kind))) {
+    /* What is said about the direction is the direction's (ABOUT_THE_DIRECTION), also after a say-back was dropped, when only the kept reading knows it. */
+    const theGuideMeant = (understood ?? (await Promise.resolve(theReadingAlreadyMade(message)).catch(() => null))?.means)?.guide ?? '';
+    if (userId && who && !forceAddContext && !ABOUT_THE_DIRECTION.has(theGuideMeant) && !(understood && ['greeting', 'thanks', 'agreement', 'finished', 'help', 'how_to'].includes(understood.kind))) {
       const proposed = await this.theGoalChangeSaidBackFirst(organizationId, who, userId, groundId ?? null, message);
       if (proposed) return proposed;
     }
@@ -1785,6 +1875,7 @@ export class AssistantService {
     for (const p of places) {
       const kind = oneOfTheKinds(p.ground?.kindOfWork);
       if (!kind) continue;
+      const ownStages = (await withTheOrganisationsStages(db, p.ground))?.workStages;
       const runsIt = p.ground?.initiatorId === userId;
       const checkIn = label.get(p.groundId) ?? 'a check-in';
       const rows = await theItemsThatStand(db, ((await Promise.resolve(db.workItem?.findMany?.({ where: { groundId: p.groundId, ...(runsIt ? {} : { ownerParticipantId: p.id }) }, select: { id: true, kind: true, name: true, stage: true, ownerParticipantId: true, sourceEntryId: true }, orderBy: { updatedAt: 'desc' }, take: runsIt ? 60 : 30 })).catch(() => [])) ?? []) as any[]);
@@ -1796,7 +1887,7 @@ export class AssistantService {
       for (const x of theirPeople) { const n = nameOf(x.id); if (n) people.push({ id: String(x.id), name: n, checkIn }); }
       for (const i of rows) {
         const section = RECORDS_FOR_EACH_KIND[kind].find((x) => x.itemKinds.includes(i.kind));
-        const stages = section ? stagesFor(section, p.ground?.workStages) ?? [] : [];
+        const stages = section ? theStagesALineMayGive(section, ownStages) : [];
         if (!stages.length && !runsIt) continue;
         const keeper = i.ownerParticipantId === p.id ? 'you' : nameOf(i.ownerParticipantId);
         items.push({ id: i.id, name: String(i.name), stage: i.stage ?? null, stages, checkIn, kind: String(i.kind ?? ''), keeper, runsIt, groundId: p.groundId });
@@ -2372,6 +2463,9 @@ export class AssistantService {
       },
       checkIn: { findMany: (args: any) => prisma.checkIn.findMany({ ...args, where: { ...(args?.where ?? {}), AND: [...(args?.where?.AND ?? []), { ground: notAKeptCheckIn(kept) }] } }) },
       person: { findMany: (args: any) => prisma.person.findMany(args) },
+      /* Who holds the chief executive and finance duties, for whoever reads by theirs (readsTheOrganisationByDuty). */
+      organizationSuite: prisma.organizationSuite,
+      organizationMembership: prisma.organizationMembership,
     };
   }
 
@@ -2775,15 +2869,15 @@ export class AssistantService {
 
   /**
    * A FILE SENT ON WHATSAPP, AND WHAT IT IS FOR (what-a-file-is-for.ts). One decision, from what waits for this person and what they wrote
-   * with it; each path is the one that exists, and nothing is attached, added or kept for the Desk before a yes. `check-in` is the caller's to
-   * do, with the file it holds; everything else is said here.
+   * with it; each path is the one that exists, and nothing is attached, added or kept for the Desk before a yes. With no reply it is the
+   * caller's to do with the file it holds: put it on the check-in, or ask which. Everything else is said here.
    */
   async aFileArrived(
     organizationId: string,
     personId: string,
     userId: string,
     f: AFileThatArrived & { mimeType: string; buffer: Buffer | null },
-    where: { checkIn: { label: string; about?: string | null } | null },
+    where: { checkIn: { label: string; about?: string | null } | null; asksWhich?: boolean },
   ): Promise<{ for: AFileIsFor; reply: Reply | null; into?: AnotherCheckIn }> {
     const me = await this.prisma.person.findFirst({ where: { id: personId, organizationId }, select: { externalId: true } }).catch(() => null);
     const who = me?.externalId && !isAGuestsKey(me.externalId) ? me.externalId : null;
@@ -2792,13 +2886,16 @@ export class AssistantService {
     const goes = await whereAFileGoes((this.engine as any)?.extract?.bind(this.engine), could, f);
     /* On the check-in open here, or on the one of theirs it is about (`into`), which the caller puts it on. */
     if (goes.for === 'check-in') return { for: 'check-in', reply: null, ...(goes.checkIn ? { into: goes.checkIn } : {}) };
+    /* Not clear, with several check-ins open: the caller asks which, and keeps the file for the answer. */
+    if (goes.for === 'unclear' && where.asksWhich) return { for: 'unclear', reply: null };
     const reply = await this.putTheFileWhereItIsFor(organizationId, personId, who, userId, f, goes.for, could);
     /*
      * WHAT WAS SAID TO THEM ABOUT THE FILE IS KEPT WITH WHAT ASK SAID (the 21 December demo run, F4.D5). The file's question went out on the
      * phone and mail doors and was never kept, so Ngozi's "Yes." was met against the message before it ("nothing is waiting for an answer
      * from you") and answered "Sounds good. Have a good day." Every door's reply about a file is kept here, by the one place files arrive.
      */
-    await this.remember(organizationId, who, String(f.caption ?? '').trim() || `I sent ${theFile(f)}.`, reply).catch(() => undefined);
+    /* What went to Ask is kept already, by the one place every Ask turn is kept (respond). */
+    if (goes.for !== 'ask') await this.remember(organizationId, who, String(f.caption ?? '').trim() || `I sent ${theFile(f)}.`, reply).catch(() => undefined);
     return { for: goes.for, reply };
   }
 
@@ -2846,8 +2943,12 @@ export class AssistantService {
    * before their yes, and a set-up begun as a reply to the year-end offer keeps the start day it offered.
    */
   private async setUpFromAFile(organizationId: string, personId: string, who: string, f: { fileName: string; caption?: string | null; words?: string | null }): Promise<Reply> {
-    const words = [String(f.caption ?? '').trim(), `The plan I sent, ${f.fileName}:`, String(f.words ?? '').trim()].filter(Boolean).join('\n\n');
-    return this.offerToOpenOne(organizationId, personId, who, words);
+    return this.offerToOpenOne(organizationId, personId, who, theirWordsAndTheFile(String(f.caption ?? ''), { fileName: f.fileName, words: withoutBankDetails(String(f.words ?? '')) }));
+  }
+
+  /** A file whose words ask for something: Ask answers the words, and what it does reads the file (withTheFileTheySent), on every door. */
+  private async askedWithAFile(organizationId: string, personId: string, f: { fileName: string; caption?: string | null; words?: string | null }): Promise<Reply> {
+    return withTheFileTheySent({ fileName: f.fileName, words: withoutBankDetails(String(f.words ?? '')) }, () => this.respond(organizationId, personId, String(f.caption ?? '').trim()));
   }
 
   /** Each purpose through its own existing path, said back, and done only on a yes (the report takes it because it asked for it). */
@@ -2862,6 +2963,7 @@ export class AssistantService {
     }
     if (purpose === 'desk') return this.sayBackADocumentForTheOrganisation(organizationId, personId, file.fileName, aTitleFor(file.fileName), file.words);
     if (purpose === 'set-up') return this.setUpFromAFile(organizationId, personId, who, file);
+    if (purpose === 'ask') return this.askedWithAFile(organizationId, personId, file);
     if (purpose === 'stock') return this.theStockList(organizationId, who, userId, file.caption || 'Our current stock list.', { name: file.fileName, words: file.words });
     if (purpose === 'history') {
       const kept = await this.keepAsHistory(organizationId, userId, [{ fileName: file.fileName, name: file.named ? aTitleFor(file.fileName) : aTitleFor(file.fileName).replace(/^./, (c) => c.toLowerCase()), words: file.words }], file.caption);
@@ -2996,6 +3098,7 @@ export class AssistantService {
     for (const [i, f] of files.entries()) {
       /* A plan to set check-ins up from, by email as on WhatsApp: the same set-up by talking, and the other files are said as before. */
       if (purposes[i] === 'set-up') return { reply: await this.setUpFromAFile(organizationId, personId, who, { fileName: f.fileName, caption: theirWords, words: f.words }), left: [], setUp: true };
+      if (purposes[i] === 'ask') return { reply: await this.askedWithAFile(organizationId, personId, { fileName: f.fileName, caption: theirWords, words: f.words }), left: [], placed: true };
       /* A stock sheet goes into the office stock list, and is said back as the list it made (the 19 December demo recording, issue 10). */
       if (purposes[i] === 'stock') return { reply: await this.theStockList(organizationId, who, userId, theirWords || 'Our current stock list.', { name: f.fileName, words: f.words }), left: [], placed: true };
       if (purposes[i] === 'history') past.push({ fileName: f.fileName, name: aTitleFor(f.fileName), words: f.words }); else left.push(aTitleFor(f.fileName));
@@ -3442,11 +3545,21 @@ export class AssistantService {
    * had nothing on it. Everything she said is read, with the check-in it is for named, so four check-ins asked for at once are each read
    * as their own work. Where the reading gives nothing, the situation is read from what they want updates on, as before.
    */
-  private async theSituationAndKindSheMeans(said: TheSetupSoFar['said'], n: ANewCheckIn): Promise<Pick<ANewCheckIn, 'scenario' | 'kindOfWork'>> {
+  private async theSituationAndKindSheMeans(organizationId: string, said: TheSetupSoFar['said'], n: ANewCheckIn): Promise<Pick<ANewCheckIn, 'scenario' | 'kindOfWork' | 'itsType'>> {
+    /* A signed contract is a project, whatever else her words are about. */
+    if (n.contract) return { scenario: 'WORKPLAN_BUDGET', kindOfWork: THE_PROJECT_KIND, itsType: undefined };
     const words = [...(said ?? []).map((s) => s.words), `The check-in this is for: ${theNameFor(n)}. ${n.updatesOn ? `Updates on ${n.updatesOn}.` : ''} ${n.brief ?? ''}`].map((w) => String(w ?? '').trim()).filter(Boolean).join('\n');
     const read = words ? await readTheSituationAndTheKind(this.engine as any, words).catch(() => null) : null;
     const set = whatTheReadingSets(read);
-    return { scenario: set?.scenario ?? theSituationFor(n.updatesOn ?? '').scenario, kindOfWork: set?.kind ?? undefined };
+    const scenario = set?.scenario ?? theSituationFor(n.updatesOn ?? '').scenario;
+    return { scenario, kindOfWork: set?.kind ?? undefined, itsType: scenario === 'COLLECTIONS' ? await this.whatIsOwedHere(organizationId, words, set?.kind) : undefined };
+  }
+
+  /** What is owed to them, for a check-in that collects it: the type its People page would offer, from her words and then the organisation's record, or invoices where neither says. */
+  private async whatIsOwedHere(organizationId: string, brief: string, kindOfWork?: string): Promise<NonNullable<ANewCheckIn['itsType']>> {
+    const org: any = await Promise.resolve(this.prisma.organization.findUnique({ where: { id: organizationId }, select: { billWord: true } })).catch(() => null);
+    const type = (await theTypeOfferedFor(this.prisma, { organizationId, scenario: 'COLLECTIONS', kindOfWork, brief }, org?.billWord ?? null)).type ?? 'invoices or fee notes';
+    return { type, boardFor: type === 'loans' ? type : theBillsPlural(theWordForTheBill(org)) };
   }
 
   /**
@@ -3502,15 +3615,18 @@ export class AssistantService {
       }
       return out;
     };
+    const clients = await theClientsOf(this.prisma, grounds.map((g) => g.id));
     const questions = new Map(await Promise.all(grounds.map(async (g) => [g.id, await itsQuestions(g.id)] as const)));
     /* Whoever set each up for somebody else to run, by name, so a hand-over says who it reports to (the 21 December demo run, F1.4). */
     const setters = [...new Set(grounds.map((g) => g.createdByUserId).filter((id: any) => id && id !== userId))];
     const setUp: any[] = setters.length ? ((await Promise.resolve(this.prisma.user.findMany({ where: { id: { in: setters } }, select: { id: true, firstName: true, lastName: true } })).catch(() => [])) ?? []) : [];
     const setUpBy = (g: any): string | null => !g.createdByUserId || g.createdByUserId === g.initiatorId ? null : g.createdByUserId === userId ? 'you'
       : [setUp.find((u) => u.id === g.createdByUserId)?.firstName, setUp.find((u) => u.id === g.createdByUserId)?.lastName].filter(Boolean).join(' ').trim() || null;
+    const closing = await this.whatClosingEachProjectNeeds(organizationId, userId);
     const live: ALiveCheckIn[] = grounds.map((g) => ({
+      ...(closing.get(g.id)?.closing ? { closing: closing.get(g.id)!.closing } : {}),
       id: g.id, label: String(g.label ?? ''), brief: g.brief ?? null, cadence: g.cadence ?? null, day: g.cadenceAnchorDay ?? theDayItOpens(g), opensAt: g.opensAt ?? null,
-      questions: questions.get(g.id) ?? [], changedBefore: theChangesSoFar(g.groundAuditLog, zone), setUpBy: setUpBy(g),
+      questions: questions.get(g.id) ?? [], changedBefore: theChangesSoFar(g.groundAuditLog, zone), setUpBy: setUpBy(g), client: clients.get(g.id) ?? null,
       ...(opens(g) && opens(g)! > now ? { nextAsksAt: opens(g) } : { lastAskedAt: opens(g) }),
       onHold: A_GROUND_IS_HELD.includes(g.status),
       /* A reply to the mail about one check-in waiting for her answers that one: the others are not offered beside it (D-342M: a lone reply
@@ -3521,6 +3637,8 @@ export class AssistantService {
         name: [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || String(p.nameGiven ?? '').trim() || String(p.email ?? '').split('@')[0] || 'Somebody',
       })),
     }));
+    /* A project whose run is over asks nobody anything, and still waits for her to close it. */
+    for (const [id, p] of closing) if (p.runIsOver) live.push({ id, label: p.label, brief: null, cadence: null, people: [], client: p.client, runIsOver: true, closing: p.closing });
     const whatsAppIsOn = !!this.whatsapp && (await this.whatsapp.isEnabled().catch(() => false));
     const signIn: any = me?.phone ? null : await Promise.resolve(this.prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } })).catch(() => null);
     /* The lists switched on here that somebody keeps, with who keeps each now, so somebody invited for that work is given it (F4.D3, F5.D3). */
@@ -3532,6 +3650,51 @@ export class AssistantService {
       return { key: String(r.suite), name: `the ${suiteOf(String(r.suite))!.name.toLowerCase()}`, keptBy: k ? [k.firstName, k.lastName].filter(Boolean).join(' ').trim() || null : null };
     });
     return { live, herNumberIsMissing: whatsAppIsOn && !me?.phone && !signIn?.phoneNumber, userId, lists };
+  }
+
+  /**
+   * EACH PROJECT SHE RUNS THAT SHE CAN CLOSE, with the endings its own page offers and its milestones still open (the 27 December Busara recording).
+   * Only whoever runs it may close it, as on the page (ResolutionService.propose), so an admin is offered nobody else's. "Not settled yet" is no
+   * ending. One whose run is over is read here too: Rafiki asked to close his after its last day, and it was on no list Ask read.
+   */
+  private async whatClosingEachProjectNeeds(organizationId: string, userId: string): Promise<Map<string, { label: string; client: string | null; runIsOver: boolean; closing: NonNullable<ALiveCheckIn['closing']> }>> {
+    const projects: any[] = (await Promise.resolve((this.prisma as any).ground?.findMany?.({
+      where: { organizationId, initiatorId: userId, kindOfWork: { in: [...THE_PROJECT_KINDS] }, status: { notIn: [...A_GROUND_IS_OVER, ...NOT_SHARED_YET] }, participants: { some: { userId } } },
+      orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, label: true, status: true, scenario: true, kindOfWork: true },
+    })).catch(() => [])) ?? [];
+    const ids = projects.map((g) => g.id);
+    const [targets, milestones, clients] = await Promise.all([
+      /* Which of them count towards a target, because that decides how each can end (theEndingsAreOf). */
+      ids.length ? theTargetsNow<{ groundId: string }>(this.prisma, { groundId: { in: ids } }, { select: { groundId: true } }) : ([] as { groundId: string }[]),
+      ids.length ? Promise.resolve((this.prisma as any).workItem?.findMany?.({ where: { groundId: { in: ids }, kind: 'milestone', mergedIntoId: null }, orderBy: { dueAt: 'asc' }, select: { id: true, groundId: true, name: true, stage: true } })).catch(() => []) : [],
+      theClientsOf(this.prisma, ids),
+    ]);
+    return new Map(projects.map((g) => [g.id, {
+      label: String(g.label ?? ''), client: clients.get(g.id) ?? null, runIsOver: A_GROUND_HAS_STOPPED.includes(g.status),
+      closing: {
+        endings: endStatesFor(theEndingsAreOf({ ...g, objectives: targets.filter((t) => t.groundId === g.id) })).filter((e) => e.value !== 'NOT_YET').map((e) => ({ value: e.value, label: e.label })),
+        open: ((milestones ?? []) as any[]).filter((m) => m.groundId === g.id && !THE_FINISHED_STAGES.has(String(m.stage ?? ''))).map((m) => ({ id: m.id, name: String(m.name ?? '') })),
+      },
+    }]));
+  }
+
+  /** Her yes to closing a project: the milestones she said are finished through the board's one writer, then the page's own way to close it. */
+  private async closeTheProject(userId: string, c: AChange & { closing: NonNullable<AChange['closing']> }): Promise<AWrite> {
+    const marked: string[] = [];
+    try {
+      for (const m of c.closing.finished) {
+        await this.board.updateWorkItem(c.checkInId, m.id, userId, { stage: m.accepted ? 'Accepted' : 'Delivered' });
+        marked.push(m.name);
+      }
+      const resolution = this.moduleRef?.get(ResolutionService, { strict: false });
+      if (!resolution) throw new Error('No way to close it here');
+      await resolution.propose(c.checkInId, userId, c.closing.ending.value, c.closing.why);
+      return { kind: 'project closed', groundId: c.checkInId, label: c.label, ending: c.closing.ending.label, finished: marked };
+    } catch (err: any) {
+      /* What was marked before it failed stays marked, so it is said. */
+      const why = `It was not closed. ${whatAPersonMayReadOf(err, 'Something went wrong on our side.')}${marked.length ? ` ${saidAsAList(marked).replace(/^./, (x) => x.toUpperCase())} ${marked.length === 1 ? 'is' : 'are'} still marked as finished.` : ''}`;
+      return { kind: 'not changed', label: c.label, why };
+    }
   }
 
   /**
@@ -3577,8 +3740,8 @@ export class AssistantService {
        restart said back fifteen days earlier never compared equal, and Nafula's question was answered with the say-back again (channels month, run 6, R6-19). */
     const aPerson = (p: APerson) => [p.name, p.email ?? '', p.phone ?? ''];
     const whatItHolds = (x: TheSetupSoFar) => JSON.stringify([
-      x.newOnes.map((n) => [n.name ?? '', n.updatesOn ?? '', n.cadence ?? '', n.day ?? '', n.startsOn ?? '', (n.workingDays ?? []).join(), n.endsOnByDefault ? '' : n.endsOn ?? '', n.lead ? aPerson(n.lead) : '', n.people.map(aPerson), (n.targets ?? []).map((t) => [t.name, t.target ?? '', t.unit ?? '', t.whose, t.dueOn ?? '', !!t.limit]), JSON.stringify(n.chasing ?? null), n.timeAsked ?? '', n.opensAt ?? '']),
-      x.changes.map((c) => [c.checkInId, c.brief ?? '', c.cadence ?? '', c.day?.to ?? '', c.opensAt?.to ?? '', c.name ?? '', (c.workingDays?.days ?? []).join(), c.startsOn ?? '', (c.add ?? []).map(aPerson), c.handTo ? [c.handTo.participantId ?? '', c.handTo.email ?? ''] : '', !!c.resume, !!c.confirm, !!c.close, JSON.stringify(c.chasing ?? null), (c.remove ?? []).map((p) => p.participantId), (c.sendAgain ?? []).map((p) => p.participantId), (c.leaveOut ?? []).map((q) => q.itemId)]),
+      x.newOnes.map((n) => [n.name ?? '', (n.questions ?? []).join(), n.updatesOn ?? '', n.cadence ?? '', n.day ?? '', n.startsOn ?? '', (n.workingDays ?? []).join(), n.endsOnByDefault ? '' : n.endsOn ?? '', n.lead ? aPerson(n.lead) : '', n.people.map(aPerson), (n.targets ?? []).map((t) => [t.name, t.target ?? '', t.unit ?? '', t.whose, t.dueOn ?? '', !!t.limit]), JSON.stringify(n.chasing ?? null), n.timeAsked ?? '', n.opensAt ?? '', n.contract ? theContractSoFar(n.contract) : '']),
+      x.changes.map((c) => [c.checkInId, c.brief ?? '', c.cadence ?? '', c.day?.to ?? '', c.opensAt?.to ?? '', c.name ?? '', (c.workingDays?.days ?? []).join(), c.startsOn ?? '', (c.add ?? []).map(aPerson), c.handTo ? [c.handTo.participantId ?? '', c.handTo.email ?? ''] : '', !!c.resume, !!c.confirm, !!c.close, JSON.stringify(c.closing ?? null), JSON.stringify(c.chasing ?? null), (c.remove ?? []).map((p) => p.participantId), (c.sendAgain ?? []).map((p) => p.participantId), (c.leaveOut ?? []).map((q) => q.itemId)]),
       x.myPhone ?? '',
       (x.invite ?? []).map(aPerson),
     ]);
@@ -3606,7 +3769,7 @@ export class AssistantService {
       const { ready, later } = theReadyPart(next);
       /* The organisation's time zone, so a time she asked for is answered with the hour it opens in it (D-233). */
       const zone = (await Promise.resolve().then(() => theOrganisationsZone(this.prisma as any, organizationId)).catch(() => null)) ?? undefined;
-      const newOnes = await Promise.all(ready.newOnes.map(async (n) => itsEndSaidBack({ ...n, ...(zone && n.timeAsked ? { zone } : {}), ...(await this.theSituationAndKindSheMeans(said, n)) })));
+      const newOnes = await Promise.all(ready.newOnes.map(async (n) => itsEndSaidBack({ ...n, ...(zone && n.timeAsked ? { zone } : {}), ...(await this.theSituationAndKindSheMeans(organizationId, said, n)), ...(n.contract && runs.userId ? { contract: { ...n.contract, paymentDays: n.contract.paymentDays ?? (await theUsualDaysToPay(this.prisma, organizationId)), settles: await whatTheContractSettles(this.prisma, organizationId, runs.userId, n.contract) } } : {}) })));
       const told = await this.howEachIsInvited(organizationId, { ...ready, newOnes }, !!mayOpen?.waits);
       says = saidBack(told, runs);
       next = { ...next, newOnes: [...told.newOnes, ...later], changes: told.changes, asked: 'confirm' };
@@ -3870,7 +4033,9 @@ export class AssistantService {
    * because every write goes through SuitesService, which refuses anybody else. Anybody else is told
    * plainly who sets it up, and nothing is parked or changed.
    */
-  private async setUpASuite(organizationId: string, who: string, userId: string | null, suite: SetUpSuite, message: string, first = ''): Promise<Reply> {
+  private async setUpASuite(organizationId: string, who: string, userId: string | null, suite: SetUpSuite, message: string, first = '', then: SuiteKey[] = [], justThese = false): Promise<Reply> {
+    const pasted = userId && this.suites ? await this.thePoliciesPastedRead(organizationId, who, userId, [suite, ...then], message, { justThese }) : null;
+    if (pasted) return pasted;
     if (!userId || !(await this.maySetUpHere(organizationId, userId, suite))) {
       return rules('set_up_a_suite', text(await this.whoSetsThisUp(organizationId, suite)));
     }
@@ -3886,7 +4051,7 @@ export class AssistantService {
       ? `Before we start, here is what is missing. ${check.said.join(' ')} You can tell me now, or carry on and I will set up the rest.`
       : undefined;
     /* A written policy on the Desk is read first, and only what it does not say is asked; with none, the admin is offered to give one (Hafsah, 20 November 2026). */
-    let plan = startPlan(suite, message, known);
+    let plan: ASetUpPlan = { ...startPlan(suite, message, known), ...(then.length ? { then: { suites: then, words: message } } : {}) };
     /* The first message is read as every later answer is, so what it already says is never asked (20-day run, D-057: "21 days" and "their manager approves" were asked again);
        and as a change, so what she says now wins over what is stored (D-091: "18 days of holiday" was said back as the 21 stored). */
     plan = (await readIntoTheSetUp(this.engine as any, this.prompts as any, plan, message, known, true).catch(() => ({ plan, used: 0 }))).plan;
@@ -3902,6 +4067,103 @@ export class AssistantService {
     return this.askOrSayBack(organizationId, who, plan, known, { lead: opening });
   }
 
+  /**
+   * THE POLICIES IN THE SAME MESSAGE (the-policies-pasted.ts): every suite they cover is read from them, and said back for one yes. A suite that
+   * cannot work without something they do not say is asked about after that yes, or now when it is the only one. Null when the message holds no
+   * policy. `justThese`: the suites left from policies already said back. `several`: only policies for more than one suite, while one is being set up.
+   */
+  private async thePoliciesPastedRead(organizationId: string, who: string, userId: string, named: SuiteKey[], message: string, how: { justThese?: boolean; several?: boolean } = {}): Promise<Reply | null> {
+    const reader = { userId, organizationId };
+    const readIn = async (words: string) => {
+      const people = await Promise.resolve().then(() => this.suites!.duties(reader)).then((d) => d.people).catch(() => [] as { name: string }[]);
+      return thePoliciesPasted(this.extractOrNothing(), words, people);
+    };
+    let read = await thePoliciesInThisMessage(message, () => readIn(message));
+    /* None in this message, and the suites they name are still to be set up: what they pasted as they set the organisation up is kept with the
+       suites offered then, whatever became of that offer, so it is read and never asked for again. */
+    if (!read && named.length && !how.several) {
+      const kept = await this.wordsKeptFromTheStart(organizationId, who, named);
+      const from = kept && !message.includes(kept) ? await readIn(kept) : null;
+      const suites = from?.suites.filter((s) => named.includes(s)) ?? [];
+      if (from && suites.length) { read = { ...from, suites }; message = `${kept}\n\n${message}`; }
+    }
+    if (!read || (how.several && read.suites.length < 2)) return null;
+    const theirs: SetUpSuite[] = [];
+    for (const s of read.suites) if ((!how.justThese || named.includes(s)) && (await this.maySetUpHere(organizationId, userId, s))) theirs.push(s);
+    if (!theirs.length) return null;
+    const plans = await Promise.all(theirs.map(async (s) => {
+      const known = await this.whatIsKnownToSetUp(reader, s);
+      const begun = startPlan(s, message, known);
+      /* Annual leave alone unless the policy names other types, so the notice all leave needs is among the questions it is read for. */
+      const start: ASetUpPlan = { ...begun, fromAPolicy: true, ...(s === 'leave' ? { policy: { ...(begun.policy ?? {}), kinds: begun.policy?.kinds ?? [] } } : {}) };
+      const said = (await readIntoTheSetUp(this.engine as any, this.prompts as any, start, message, known, true).catch(() => ({ plan: start, used: 0 }))).plan;
+      const plan = withTheUsualForTheRest(said, known, read);
+      return { plan, known, ready: !nextQuestion(plan, known) };
+    }));
+    const ready = plans.filter((p) => p.ready);
+    const then = [...plans.filter((p) => !p.ready).map((p) => p.plan.suite as SuiteKey), ...named.filter((s) => !(theirs as SuiteKey[]).includes(s))];
+    if (!ready.length) return this.askOrSayBack(organizationId, who, { ...plans[0].plan, ...(then.length > 1 ? { then: { suites: then.slice(1), words: message } } : {}) }, plans[0].known);
+    const set: ThePoliciesToSet = { plans: ready.map((p) => p.plan), then, words: message, pasted: true, notHere: read.notHere, paymentDays: read.paymentDays, cannotKeep: [] };
+    set.cannotKeep = await theRulesNotHeld(this.extractOrNothing(), message, thePoliciesSaid(set, (s) => plans.find((p) => p.plan.suite === s)!.known));
+    return this.sayThePoliciesBack(organizationId, who, userId, set);
+  }
+
+  /** What this admin typed as they set the organisation up, kept with the suites offered then; null once any suite they now name is on, because its rules are its own. */
+  private async wordsKeptFromTheStart(organizationId: string, who: string, named: SuiteKey[]): Promise<string | null> {
+    const on = await Promise.resolve().then(() => this.prisma.organizationSuite.findMany({ where: { organizationId, isOn: true, suite: { in: named } }, select: { suite: true, isOn: true } })).catch(() => null);
+    if (!on || on.some((r) => r.isOn && named.includes(r.suite as SuiteKey))) return null;
+    const offer: any = await Promise.resolve().then(() => this.prisma.assistantProposal.findFirst({ where: { organizationId, personExternalId: who, kind: SUITES_OFFER_KIND }, orderBy: { createdAt: 'desc' }, select: { payload: true } })).catch(() => null);
+    return typeof offer?.payload?.words === 'string' && offer.payload.words.trim() ? offer.payload.words.trim() : null;
+  }
+
+  private async sayThePoliciesBack(organizationId: string, who: string, userId: string, set: ThePoliciesToSet, lead = ''): Promise<Reply> {
+    const known = new Map(await Promise.all(set.plans.map(async (p) => [p.suite, await this.whatIsKnownToSetUp({ userId, organizationId }, p.suite)] as const)));
+    const say = `${lead}${thePoliciesSaid(set, (s) => known.get(s)!)}`;
+    await this.unfinishedSetUpsEnd(organizationId, who, set.plans.map((p) => p.suite));
+    const proposal = await this.prisma.assistantProposal.create({
+      data: { organizationId, personExternalId: who, kind: SUITE_SETUP_CONFIRM_KIND, summary: say, payload: { ...set.plans[0], policies: set } as never },
+    });
+    return rules('set_up_a_suite', text(say), { type: 'proposal', proposalId: proposal.id, summary: say });
+  }
+
+  /** A set-up of one of these suites left unfinished is over once all of it is said back or set together, so it never waits, or takes a message, after. */
+  private async unfinishedSetUpsEnd(organizationId: string, who: string, suites: SetUpSuite[]): Promise<void> {
+    const waiting: any[] = (await Promise.resolve().then(() => this.prisma.assistantProposal.findMany({ where: { organizationId, personExternalId: who, state: 'PARKED', kind: { in: [SUITE_SETUP_KIND, SUITE_SETUP_CONFIRM_KIND] } }, select: { id: true, payload: true } })).catch(() => [])) ?? [];
+    for (const w of waiting) if (suites.includes((w.payload as ASetUpPlan | null)?.suite as SetUpSuite)) await this.prisma.assistantProposal.update({ where: { id: w.id }, data: { state: 'DROPPED', resolvedAt: new Date() } });
+  }
+
+  /** The one yes: each suite written by the writer every set-up uses, then the days to pay, and the reply says only what was really set. */
+  private async writeThePolicies(organizationId: string, userId: string, parked: any, set: ThePoliciesToSet): Promise<Reply> {
+    const reader = { userId, organizationId };
+    const done: SetUpSuite[] = [];
+    const not: string[] = [];
+    for (const plan of set.plans) {
+      const why = await this.whyItCannotBeSetUp(reader, plan, await this.whatIsKnownToSetUp(reader, plan.suite), false);
+      if (why === null) done.push(plan.suite);
+      else not.push(why === 403 ? await this.whoSetsThisUp(organizationId, plan.suite) : SET_UP_REFUSED(plan.suite, why));
+    }
+    const paymentDays = set.paymentDays && (await this.isAnAdminHere(organizationId, userId)) ? set.paymentDays : null;
+    if (paymentDays) await keepTheUsualDaysToPay(this.prisma, organizationId, userId, paymentDays);
+    await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'ACCEPTED', resolvedAt: new Date() } });
+    await this.unfinishedSetUpsEnd(organizationId, parked.personExternalId, done);
+    const reply = rules('set_up_a_suite', text([thePoliciesSet(done, { notHere: set.notHere, paymentDays }), ...not].filter(Boolean).join('\n\n')));
+    return this.thenTheRestOrTheNextStep(organizationId, parked.personExternalId, userId, reply, set.then, set.words);
+  }
+
+  /** Somebody the spending policy named before they were here is put in once they are, and it is said. Steps set since by anybody are left as they are. */
+  private async theApproverThePolicyNamed(organizationId: string, userId: string, invited: { name: string; email: string }[]): Promise<string> {
+    const kept: any[] = await this.prisma.assistantProposal.findMany({ where: { organizationId, kind: SUITE_SETUP_CONFIRM_KIND, state: 'ACCEPTED' }, orderBy: { resolvedAt: 'desc' }, take: 20, select: { payload: true } }).catch(() => []);
+    const waiting = (kept ?? []).map((k) => (k.payload as ASetUpPlan | null)?.policies).find((p) => !!p)?.notHere;
+    const them = waiting ? invited.find((p) => p.name.trim().toLowerCase() === waiting.name.toLowerCase()) : undefined;
+    if (!waiting || !them || !this.suites) return '';
+    const member = await this.prisma.organizationMembership.findFirst({ where: { organizationId, user: { email: them.email, deletedAt: null } }, select: { userId: true } }).catch(() => null);
+    const reader = { userId, organizationId };
+    const now = member ? withThemPutIn((await this.suites.spendRules(reader).catch(() => null))?.rules?.thresholds ?? [], waiting, member.userId) : null;
+    if (!now) return '';
+    try { await this.suites.setSpendRules(reader, { thresholds: now }); } catch { return ''; }
+    return `${waiting.name} now approves spending above ${waiting.above.toLocaleString('en-GB')} after the manager, as your spending policy says.`;
+  }
+
   // ------------------------------------ the role map and numbers for some people (Batch S) ------------------------------------
 
   /**
@@ -3914,7 +4176,7 @@ export class AssistantService {
     const t = tidy(message);
     const here = await thePeopleHere(this.prisma, organizationId).catch(() => [] as APersonHere[]);
     if (!here.length) return null;
-    const lines = reportingLinesIn(t, here);
+    const lines = reportingLinesIn(t, here, userId);
     let say: string;
     let payload: Record<string, unknown>;
     if (lines) {
@@ -4013,6 +4275,10 @@ export class AssistantService {
         said.push(aBudgetSaid(b, true));
       } catch (e: any) { said.push(`I could not set the ${b.team} team’s budget, so it has not changed.${e?.response?.message ? ` ${e.response.message}` : ''}`); }
     }
+    if (a.stages?.length) {
+      try { said.push(theStagesSaid(await keepTheStageNames(this.prisma, organizationId, userId, a.stages), true)); }
+      catch { said.push('I could not keep the names of your stages, so they have not changed.'); }
+    }
     if (a.seniorPerson) {
       const s = a.seniorPerson;
       /* The one path a senior person is added by (POST /executives): her sign-in record, her roster entry with her number, and both introductions. Approving the introductions is the admin's yes; nothing else is approved here. */
@@ -4065,7 +4331,9 @@ export class AssistantService {
         said.push(await this.anArrangementDone(organizationId, userId, (x.payload as any).arrangement, here));
         await this.prisma.assistantProposal.update({ where: { id: x.id }, data: { state: 'ACCEPTED', resolvedAt: new Date() } }).catch(() => undefined);
       }
-      return rules('set_up_a_suite', text(`${said.join(' ')}${await this.backToTheSetUp(organizationId, who)}`));
+      const done = rules('set_up_a_suite', text(`${said.join(' ')}${await this.backToTheSetUp(organizationId, who)}`));
+      /* Somebody standing in for a few days is no step of setting up. */
+      return onlyTheirOwnStandIn(p.arrangement) ? done : this.withTheNextStep(organizationId, who, userId, done);
     }
     if (p.lines?.length) {
       if (!(await this.isAnAdminHere(organizationId, userId))) { await close('DROPPED'); return rules('set_up_a_suite', text(ONLY_AN_ADMIN_SETS_LINES)); }
@@ -4077,7 +4345,7 @@ export class AssistantService {
       }
       await close('ACCEPTED');
       const said = done.length ? `I have saved it. ${theLinesSaid(done, here, true)} Their leave requests, hours and requests to spend now go to that manager first.` : 'Nothing has changed.';
-      return rules('set_up_a_suite', text(`${said}${refused.length ? ` ${refused.join(' ')}` : ''}${await this.backToTheSetUp(organizationId, who)}`));
+      return this.withTheNextStep(organizationId, who, userId, rules('set_up_a_suite', text(`${said}${refused.length ? ` ${refused.join(' ')}` : ''}${await this.backToTheSetUp(organizationId, who)}`)));
     }
     const numbers = p.numbers ?? [];
     try {
@@ -4111,7 +4379,7 @@ export class AssistantService {
     const parked: any = await this.prisma.assistantProposal.findFirst({ where: { organizationId, personExternalId: who, state: 'PARKED', kind: { in: [SUITE_SETUP_KIND, SUITE_SETUP_CONFIRM_KIND] } }, orderBy: { createdAt: 'desc' } }).catch(() => null);
     const plan = parked?.payload as ASetUpPlan | undefined;
     if (!plan?.suite || !this.suites) return '';
-    if (parked.kind === SUITE_SETUP_CONFIRM_KIND) return ` ${SET_UP_STILL_WAITS(plan.suite)}`;
+    if (parked.kind === SUITE_SETUP_CONFIRM_KIND) return ` ${SET_UP_STILL_WAITS(plan.policies ? 'your policies' : plan.suite)}`;
     const userId = await this.signedInAs(organizationId, who);
     if (!userId) return '';
     const q = nextQuestion(plan, await this.whatIsKnownToSetUp({ userId, organizationId }, plan.suite));
@@ -4179,11 +4447,7 @@ export class AssistantService {
      * something else. Only "stop" stops it. The question is answered alone, as a question beside the say-back is (D-06-R1-04), and the set-up
      * keeps its question for when she comes back to it. A reporting line said in passing is said back on its own, and the set-up waits.
      */
-    if (step === 'something_else') {
-      const understood = await understandTheMessage(this.engine as any, this.prompts as any, typed, parked.summary ?? null).catch(() => null);
-      const line = understood?.kind === 'arrangement' ? await this.theRoleMapSaid(organizationId, who, userId, typed, 'lines') : null;
-      return line ?? this.answer(organizationId, personId, who, message, true);
-    }
+    if (step === 'something_else') return this.answeredWhileItWaits(organizationId, personId, who, message, { userId });
     const known = await this.whatIsKnownToSetUp({ userId, organizationId }, plan.suite);
     /* Numbers for some people: the model reads which job titles each group means (Batch S, round 2, T1). */
     if (plan.asking === 'forSome') known.titlesMeant = await this.theTitlesMeant(typed, known.here ?? []);
@@ -4198,9 +4462,23 @@ export class AssistantService {
     if (!('again' in read)) return this.askOrSayBack(organizationId, who, read.plan, known, { parkedId: parked.id });
     /* An answer the set-up cannot take is met by the model's reply to what they said, kept as the last thing said, so the next reply is written
        beside it: "No." to "Which of these are you approving it as?" got the same question back twelve times (20-day run, D-099). */
+    if (await this.isAnotherInstruction(organizationId, personId, message)) return this.answeredWhileItWaits(organizationId, personId, who, message, { userId });
     const say = understood.said ?? read.again;
     await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { summary: say } }).catch(() => undefined);
     return rules('set_up_a_suite', text(say));
+  }
+
+  /** A message that is not for the set-up waiting, answered as itself by its own reading, while the set-up stays as it is. */
+  private async answeredWhileItWaits(organizationId: string, personId: string, who: string, message: string, where?: { groundId?: string; userId?: string | null; forceAddContext?: boolean }): Promise<Reply> {
+    const means = (await this.theReadingOf(organizationId, personId, message).catch(() => null))?.means ?? null;
+    const arranged = where?.userId && means?.kind === 'arrangement' ? await this.theRoleMapSaid(organizationId, who, where.userId, message) : null;
+    return arranged ?? this.answer(organizationId, personId, who, message, true, where?.groundId, where?.userId, where?.forceAddContext, means, true);
+  }
+
+  /** Whether words a waiting set-up found nothing in are an instruction of their own ("Jabali heads FARM"), from the one reading of the message. */
+  private async isAnotherInstruction(organizationId: string, personId: string, message: string): Promise<boolean> {
+    const means = (await this.theReadingOf(organizationId, personId, message).catch(() => null))?.means;
+    return !!means && (['arrangement', 'delegate', 'report', 'follow_up'].includes(means.kind) || (!!means.guide && means.guide !== 'set_up_a_suite'));
   }
 
   /**
@@ -4216,18 +4494,18 @@ export class AssistantService {
     const does = read?.does ?? (plain === 'accept' ? 'yes' : plain === 'decline' ? 'no' : 'changes');
     if (does === 'no') {
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DECLINED', resolvedAt: new Date() } });
-      return rules('set_up_a_suite', text(SET_UP_NOT_DONE(plan.suite)));
+      return rules('set_up_a_suite', text(SET_UP_NOT_DONE(plan.policies ? 'your policies' : plan.suite)));
     }
-    const stillWaits = (reply: Reply): Reply => ({ ...reply, blocks: [...reply.blocks, text(SET_UP_STILL_WAITS(plan.suite))] });
+    const stillWaits = (reply: Reply): Reply => ({ ...reply, blocks: [...reply.blocks, text(SET_UP_STILL_WAITS(plan.policies ? 'your policies' : plan.suite))] });
     /* Something else said beside the say-back is answered as itself, and the say-back still waits, said last (D-127). */
-    if (does === 'something_else') return stillWaits(await this.answer(organizationId, personId, who, message, true, where?.groundId, where?.userId, where?.forceAddContext, null, true));
+    if (does === 'something_else') return stillWaits(await this.answeredWhileItWaits(organizationId, personId, who, message, where));
     const userId = await this.signedInAs(organizationId, who);
     if (!userId || !this.suites || !(await this.maySetUpHere(organizationId, userId, plan.suite))) {
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DROPPED', resolvedAt: new Date() } });
       return rules('set_up_a_suite', text(await this.whoSetsThisUp(organizationId, plan.suite)));
     }
     if (does === 'yes') {
-      const written = await this.writeTheSetUp(organizationId, userId, parked, plan);
+      const written = plan.policies ? await this.writeThePolicies(organizationId, userId, parked, plan.policies) : await this.writeTheSetUp(organizationId, userId, parked, plan);
       /* Something else said beside the yes is answered after it, never lost (D-211). */
       return read?.besides ? this.withWhatElseTheySaid(organizationId, personId, read.besides, written, where?.groundId) : written;
     }
@@ -4236,6 +4514,23 @@ export class AssistantService {
      * what waits for her answer (aSayBackWaitingFor), and the say-back still waits.
      */
     if (does === 'asks') return stillWaits(await this.aQuestionAnsweredFromTheDocuments(organizationId, who, userId, null, message));
+    /* A change to policies said back together is read against each of them, and all of it is said back again. */
+    if (plan.policies) {
+      const set = plan.policies;
+      let anyChange = false;
+      const plans = await Promise.all(set.plans.map(async (p) => {
+        const known = await this.whatIsKnownToSetUp({ userId, organizationId }, p.suite);
+        const r = await readIntoTheSetUp(this.engine as any, this.prompts as any, p, tidy(message), known, true, parked.summary ?? null).catch(() => null);
+        if (!r?.used || nextQuestion(r.plan, known) || JSON.stringify(theSetUpSaid(r.plan, known)) === JSON.stringify(theSetUpSaid(p, known))) return p;
+        anyChange = true;
+        return { ...r.plan, heard: {}, filled: {} };
+      }));
+      if (!anyChange && (await this.isAnotherInstruction(organizationId, personId, message))) return stillWaits(await this.answeredWhileItWaits(organizationId, personId, who, message, { ...where, userId }));
+      if (!anyChange) return stillWaits(rules('set_up_a_suite', text('I did not understand what to change. Could you say it another way? Nothing has changed yet.')));
+      if ((read as { andYes?: boolean } | null)?.andYes === true) return this.writeThePolicies(organizationId, userId, parked, { ...set, plans });
+      await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DROPPED', resolvedAt: new Date() } });
+      return this.sayThePoliciesBack(organizationId, who, userId, { ...set, plans }, 'I have changed that.\n\n');
+    }
     /*
      * A CHANGE, READ WHOLE (D-137, D-144). The model reads every change in the message into the set-up's own answers, over what was said back,
      * and the set-up's rules read those; the fixed reading of one change is used only when the model cannot be read. "Make it 20 days and
@@ -4260,6 +4555,7 @@ export class AssistantService {
     if (andYes && taken?.used) return this.writeTheSetUp(organizationId, userId, parked, plan);
     if (!read) return stillWaits(await this.aQuestionAnsweredFromTheDocuments(organizationId, who, userId, null, message));
     /* A change it could not read is said plainly, and the say-back still waits; it never says it cannot change the draft. */
+    if (await this.isAnotherInstruction(organizationId, personId, message)) return stillWaits(await this.answeredWhileItWaits(organizationId, personId, who, message, { ...where, userId }));
     const say = taken?.said ?? `I did not understand what to change. Could you say it another way? Nothing has changed yet.`;
     return stillWaits(rules('set_up_a_suite', text(say)));
   }
@@ -4276,7 +4572,8 @@ export class AssistantService {
     if (refused === null) {
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'ACCEPTED', resolvedAt: new Date() } });
       const lines = plan.lines?.length ? await this.theLinesSetOnTheYes(organizationId, userId, plan.lines) : '';
-      return rules('set_up_a_suite', text(`${SET_UP_DONE(plan.suite, await this.theSetUpAsStored(reader, plan.suite), changed)}${lines ? `\n\n${lines}` : ''}`));
+      const done = rules('set_up_a_suite', text(`${SET_UP_DONE(plan.suite, await this.theSetUpAsStored(reader, plan.suite), changed)}${lines ? `\n\n${lines}` : ''}`));
+      return this.thenTheRestOrTheNextStep(organizationId, parked.personExternalId, userId, done, plan.then?.suites, plan.then?.words);
     }
     if (refused === 403) {
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DROPPED', resolvedAt: new Date() } });
@@ -4334,6 +4631,7 @@ export class AssistantService {
       steps: wf?.steps ?? null, escalateAfter: wf?.escalateAfter ?? null,
       tellHr: leave?.rules.tellHr ?? null,
       thresholds: (spend ? spend.rules.thresholds : leave?.rules.thresholds) ?? null,
+      evidence: spend?.rules.evidence ?? null,
       hoursAWeek: time?.rules.hoursAWeek ?? null,
       cutOff: time?.rules.cutOff && typeof time.rules.cutOff.day === 'string' ? { day: time.rules.cutOff.day as Weekday, time: time.rules.cutOff.time } : null,
       forWhom,
@@ -4852,6 +5150,15 @@ export class AssistantService {
      * A SUITE BEING SET UP BY TALKING (decision 85): what is typed answers the question asked, and
      * after the said-back it may be a change as well as a yes or a no, so both are read here first.
      */
+    if (parked.kind === SUITE_SETUP_KIND || parked.kind === SUITE_SETUP_CONFIRM_KIND) {
+      /* Policies for several suites pasted while one is being set up are all of them, never the answer to its one question. */
+      const userId = this.suites ? where?.userId ?? (await this.signedInAs(organizationId, who)) : null;
+      const pasted = userId ? await this.thePoliciesPastedRead(organizationId, who, userId, [], message, { several: true }) : null;
+      if (pasted) {
+        await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DROPPED', resolvedAt: new Date() } });
+        return pasted;
+      }
+    }
     if (parked.kind === SUITE_SETUP_KIND) {
       return this.resolveParkedSuiteSetUp(organizationId, personId, who, parked, message);
     }
@@ -4906,8 +5213,11 @@ export class AssistantService {
     /* WHO MUST AGREE, SAID AGAIN IN PLACE OF THE NO (20-day run, retest 10, D-07-R10-02). "No, that's not right, every team has a head. Sipho
        runs payables, ... Those five must agree." answers the question this say-back put to her, so it is read as that answer first, as the
        question asked before it is (L4). Only where the read finds nobody in it does the message go on as anything else. */
-    if (parked.kind === DIRECTION_WHO_AGREES_KIND && decision === 'drop') {
-      const again = await this.whoMustAgreeSaid(organizationId, who, where?.userId ?? (await this.signedInAs(organizationId, who)), message, { orNothing: true });
+    if ((parked.kind === DIRECTION_WHO_AGREES_KIND || parked.kind === DIRECTION_SET_KIND) && decision === 'drop') {
+      const theirs = where?.userId ?? (await this.signedInAs(organizationId, who));
+      const again = parked.kind === DIRECTION_SET_KIND
+        ? await this.settingTheDirection(organizationId, who, theirs, message, String(parked.summary ?? ''))
+        : await this.whoMustAgreeSaid(organizationId, who, theirs, message, { orNothing: true });
       if (again) {
         await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DECLINED', resolvedAt: new Date() } }).catch(() => undefined);
         return again;
@@ -4993,6 +5303,9 @@ export class AssistantService {
     }
     if (parked.kind === ROLE_INTERVIEW_SEND_KIND) {
       return this.resolveParkedRoleInterview(organizationId, who, parked, decision);
+    }
+    if (parked.kind === DIRECTION_SET_KIND) {
+      return this.resolveParkedDirection(organizationId, who, parked, decision);
     }
     if (parked.kind === DIRECTION_WHO_AGREES_KIND) {
       return this.resolveParkedWhoMustAgree(organizationId, who, parked, decision);
@@ -5212,7 +5525,8 @@ export class AssistantService {
     const after = stillToAskAbout(later);
     if (after) await Promise.resolve(this.prisma.assistantProposal.create({ data: { organizationId, personExternalId: who, kind: CHECK_IN_SETUP_KIND, summary: after, payload: stampedHere({ ...NOTHING_YET, newOnes: later, said: so.said ?? [] }) as never, state: 'DROPPED' as never, resolvedAt: new Date() } })).catch(() => undefined);
     /* What they asked that the set-up cannot do is said after what was done, so a "Done" never hides it (the 20 December demo run, F2.9). */
-    return rules('start_a_check_in', text([whatWasDone(writes), so.cannotDo, after].filter(Boolean).join(' ')));
+    const done = rules('start_a_check_in', text([whatWasDone(writes), so.cannotDo, after].filter(Boolean).join(' ')));
+    return !after && writes.some((w) => w.kind === 'opened' || w.kind === 'invited here') ? this.withTheNextStep(organizationId, who, userId, done) : done;
   }
 
   /**
@@ -5233,7 +5547,7 @@ export class AssistantService {
       const rows: any[] = Array.isArray(result?.rows) ? result.rows : [];
       const theRowOf = (p: APerson) => rows.find((r) => String(r.email ?? '').toLowerCase() === String(p.email ?? '').toLowerCase());
       const why: Record<string, string> = { 'already here': 'is already here, so no invitation went', 'no seat': 'has no seat on your plan, so the invitation is kept and will go out when there is room', repeated: 'was named twice, so one invitation went', 'not an email': 'could not be invited, because there is no address or number to send it to' };
-      const notInvited = people.filter((p) => theRowOf(p) && theRowOf(p).result !== 'invited').map((p) => `${p.name} ${why[theRowOf(p).result] ?? 'was not invited'}.`);
+      const notInvited = people.filter((p) => theRowOf(p) && theRowOf(p).result !== 'invited').map((p) => `${p.name} ${why[theRowOf(p).result] ?? 'was not invited'}.${theRowOf(p).numberSaid ? ` ${theRowOf(p).numberSaid}` : ''}`);
       /* A list they keep is theirs from their invitation, through the one writer of a keeper, which tells them (F4.D3, F5.D3). */
       const keeps: AWrite[] = [];
       for (const p of people.filter((x) => x.keeps?.length && theRowOf(x)?.result === 'invited')) {
@@ -5271,7 +5585,7 @@ export class AssistantService {
     const left = new Set(((await Promise.resolve().then(() => this.prisma.person.findMany({ where: { organizationId, active: false, email: { in: n.people.map((p) => p.email as string) } }, select: { email: true } })).catch(() => [])) as any[]).map((r) => String(r.email).toLowerCase()));
     const gone = n.people.filter((p) => left.has(String(p.email))).map((p) => p.name);
     if (gone.length && gone.length >= n.people.length) return { kind: 'not opened', label, why: 'None of those people can be reached now, so nothing was sent.' };
-    let ground: { id: string };
+    let ground: { id: string; status?: string };
     try {
       const what = {
         label,
@@ -5291,15 +5605,15 @@ export class AssistantService {
          invitation until they do (createForLead, confirmLead; D-163). */
       /* The kind of work is known at the save, never after it (D-359M: D2W2 Engagement fees, set up by email, had no kind after the yes, so its board
          was the generic one until a later read). Read with the say-back; read again here where that read gave none. Both save paths keep it. */
-      const kindOfWork = n.kindOfWork ?? (await this.theSituationAndKindSheMeans(said, n).catch(() => null))?.kindOfWork;
+      const kindOfWork = n.kindOfWork ?? (n.itsType ? undefined : (await this.theSituationAndKindSheMeans(organizationId, said, n).catch(() => null))?.kindOfWork);
       const withTheKind = { ...what, ...(kindOfWork ? { kindOfWork } : {}) };
       /* The kind said back with the board ("It gets the board for distribution operations") is the one she said yes to, so it is kept as her
          choice and no later read takes it away (D-03-R4-01: Patrick's was read again after the save and left empty). */
-      const theKindWasAgreed = !!n.kindOfWork;
+      const agreed = { theKindWasAgreed: !!n.kindOfWork, ...(n.itsType ? { theTypeAgreed: n.itsType.type } : {}) };
       ground = n.lead
-        ? await this.grounds.createForLead(organizationId, userId, { ...withTheKind, leadEmail: n.lead.email as string, leadName: n.lead.name, participants: [] } as never, { theLeadConfirmsFirst: true, theKindWasAgreed })
+        ? await this.grounds.createForLead(organizationId, userId, { ...withTheKind, leadEmail: n.lead.email as string, leadName: n.lead.name, participants: [] } as never, { theLeadConfirmsFirst: true, ...agreed })
         /* She takes part herself where the model read her among its people (withoutTheLeadAsSomebodyToInvite): her own side is asked (D-08-04). */
-        : await this.grounds.create(organizationId, userId, { ...withTheKind, ...((n as any).takesPart ? { managingOnly: false } : {}) } as never, { theKindWasAgreed });
+        : await this.grounds.create(organizationId, userId, { ...withTheKind, ...((n as any).takesPart ? { managingOnly: false } : {}) } as never, agreed);
       /* The people in it read what it is for in the words she was shown before her yes, never a rewrite of them (D-146; the rule a paste follows). */
       await Promise.resolve().then(() => this.prisma.ground.update({ where: { id: ground.id }, data: { toldToParticipants: withoutAPromiseOfWhoSees(theBriefOf(n)) } as any })).catch(() => undefined);
       /* The part she said she handles herself is kept on her own place in it, the one the check-in reads to leave it to her when it talks with
@@ -5311,6 +5625,9 @@ export class AssistantService {
       return { kind: 'not opened', label, why: `${whatAPersonMayReadOf(err, 'Something went wrong on our side.')} Nothing was sent.` };
     }
     const invited = await this.inviteToIt(organizationId, userId, ground.id, n.people.filter((q) => !left.has(String(q.email))));
+    /* The questions she typed and read back before her yes, kept as /start keeps them. */
+    if (n.questions?.length) await this.grounds.keepTheQuestionsSetUpAsked(ground.id, userId, n.questions.map((question) => ({ who: 'everyone', question, sheSaidYes: true })))
+      .catch((err: any) => this.logger.warn(`The questions for ${ground.id} could not be kept: ${err?.message ?? err}`));
     if (gone.length) invited.notInvited.unshift(`${saidAsAList(gone)} ${gone.length === 1 ? 'is' : 'are'} no longer on the roster, so they were left out.`);
     /*
      * AND WHAT SHE SAID IS READ, AS ON /start (22 November 2026). Her words are kept by the one writer, then read by the same readers a
@@ -5319,7 +5636,9 @@ export class AssistantService {
      */
     const herWords = (said ?? []).map((s) => String(s.words ?? '').trim()).filter(Boolean);
     await keepWhatTheLeadTyped(this.prisma, ground.id, userId, herWords.join('\n\n'), this.logger);
-    if (this.conversation) void readTheTargetsSheGaveAtSetUp({ prisma: this.prisma, conversation: this.conversation as any, grounds: this.grounds as any, events: this.events, logger: this.logger }, ground.id, {
+    const contract = n.contract ? await theContractIsOpened(this.prisma, { organizationId, userId, groundId: ground.id, label }, n.contract) : null;
+    /* A contract's milestones are on the board already, so its words are not read again for targets. */
+    if (this.conversation && !contract) void readTheTargetsSheGaveAtSetUp({ prisma: this.prisma, conversation: this.conversation as any, grounds: this.grounds as any, events: this.events, logger: this.logger }, ground.id, {
       words: herWords,
       asked: (said ?? []).filter((s) => String(s.words ?? '').trim()).map((s) => s.asked),
       given: [
@@ -5330,7 +5649,7 @@ export class AssistantService {
     }).catch((err: any) => this.logger.warn(`What the lead said setting up ${ground.id} could not be read: ${err?.message ?? err}`));
     /* How it reminds people, as she said it, through its own reminder writer. One set up for somebody else to run is theirs to set (setChasing is theirs). */
     const reminders = n.chasing && !n.lead ? await this.itsReminders(ground.id, userId, null, n.chasing) : null;
-    return { kind: 'opened', groundId: ground.id, label, ...invited, ...(n.lead ? { forTheLead: n.lead.name } : {}), ...(await this.keepTheTargetsSheGave(ground.id, userId, n)), ...(reminders ? { reminders } : {}) };
+    return { kind: 'opened', groundId: ground.id, label, ...invited, ...(ground.status === 'AWAITING_APPROVAL' ? { waits: true } : {}), ...(n.lead ? { forTheLead: n.lead.name } : {}), ...(await this.keepTheTargetsSheGave(ground.id, userId, n)), ...(reminders ? { reminders } : {}), ...(contract ? { contract } : {}) };
   }
 
   /** How a check-in reminds people, written through setChasing, and said from what it returned (D-180, D-204). */
@@ -5354,7 +5673,10 @@ export class AssistantService {
     const people = n.people.map((p) => ({ name: p.name, participantId: rows.find((r) => p.email && String(r.email ?? '').toLowerCase() === p.email.toLowerCase())?.id ?? '' })).filter((p) => p.participantId);
     /* Her own place in it, which holds the part she handles herself (D-08-R8-01). */
     const hers = rows.find((r) => r.userId === userId && r.partyType === 'INITIATOR')?.id ?? null;
-    return keepTheTargetsGiven(this.board, groundId, userId, n.targets, people, (m) => this.logger.warn(m), hers);
+    /* One set up for somebody else to run: its targets are written as theirs, who reads and confirms it, because only whoever runs a check-in sets
+       what it aims for. The contract's own limit on field costs was refused, and said not to be on the board (the Busara run, B2.6). */
+    const runsIt = rows.find((r) => r.partyType === 'INITIATOR')?.userId ?? userId;
+    return keepTheTargetsGiven(this.board, groundId, runsIt, n.targets, people, (m) => this.logger.warn(m), hers);
   }
 
   /** Each person invited through the screen's own writers, with their number kept by the one writer for a number. One reason is said once, with everybody it stopped. */
@@ -5453,12 +5775,13 @@ export class AssistantService {
         return [{ kind: 'not changed', label: c.label, why: why(err) }];
       }
     }
+    if (c.closing) return [await this.closeTheProject(userId, { ...c, closing: c.closing })];
     /* How it reminds people, through the one writer its own reminder setting uses (D-180). */
     if (c.chasing) out.push(await this.itsReminders(c.checkInId, userId, c.label, c.chasing));
     if (c.confirm) {
       try {
         await this.grounds.confirmLead(c.checkInId, userId);
-        out.push({ kind: 'confirmed', groundId: c.checkInId, label: c.label, whatsAppWaits: await this.anyWhatsAppInvitationWaits(organizationId, c.checkInId) });
+        out.push({ kind: 'confirmed', groundId: c.checkInId, label: c.label, ...(c.nobodyInItYet ? { nobodyInItYet: true } : { whatsAppWaits: await this.anyWhatsAppInvitationWaits(organizationId, c.checkInId) }) });
       } catch (err: any) {
         out.push({ kind: 'not changed', label: c.label, why: why(err) });
       }
@@ -6612,21 +6935,58 @@ export class AssistantService {
    * it says what was found and asks for the hours instead, and nothing is parked. Hours are for billing
    * only (decision 10): nothing here is kept anywhere but the parked proposal until the yes.
    */
-  private async proposeAWeekDraft(organizationId: string, who: string, userId: string): Promise<Reply> {
+  private async proposeAWeekDraft(organizationId: string, who: string, userId: string, atTheEndOfTheWeek = false): Promise<Reply> {
     if (!this.timeSheets?.draftAWeek) return rules('log_hours', text(HOURS_SUITE_OFF));
-    let facts: { approverFirstName: string | null };
+    let facts: Awaited<ReturnType<TimeSheetsService['forChat']>>;
+    let theySaid: HoursTheySaid[] | null;
     let drafted: Awaited<ReturnType<TimeSheetsService['draftAWeek']>>;
     try {
       facts = await this.timeSheets.forChat(organizationId, userId);
-      drafted = await this.timeSheets.draftAWeek({ userId, organizationId });
+      /* The hours they said in this week's check-ins, used as they said them; what could not be read is never taken for hours they did not say. */
+      theySaid = await theHoursTheySaidThisWeek(this.prisma, this.engine as any, this.prompts as any, { organizationId, userId, clients: facts.clients, partners: facts.partners });
+      drafted = await this.timeSheets.draftAWeek({ userId, organizationId }, new Date(), theySaid ?? []);
     } catch { return rules('log_hours', text(HOURS_SUITE_OFF)); }
-    const { say, canSend } = theDraftSaidBack(drafted, facts.approverFirstName);
+    const atTheEnd = atTheEndOfTheWeek && theySaid ? theHoursAtTheEndOfTheWeek(drafted, facts.approverFirstName) : null;
+    const { say, canSend } = atTheEndOfTheWeek ? { say: atTheEnd ?? '', canSend: !!atTheEnd } : theDraftSaidBack(drafted, facts.approverFirstName);
     if (!canSend) return rules('log_hours', text(say));
     const row = await this.prisma.assistantProposal.create({
       data: { organizationId, personExternalId: who, kind: HOURS_WEEK_DRAFT_KIND, summary: say, payload: { weekOf: drafted.weekOf, entries: drafted.entries } as never },
       select: { id: true },
     });
     return { lane: 'log_hours', composedBy: 'rules', blocks: [text(say), { type: 'proposal', proposalId: row.id, summary: say }] };
+  }
+
+  /**
+   * THE WEEK'S HOURS AT THE END OF ITS LAST CHECK-IN (Hafsah, the Busara brief, B3.5: "At the end of the week, each person's hours are drafted from
+   * what they said. Each replies "yes"."). The closing reply of that conversation ends with this, on every door, so no message of its own is sent.
+   * It is the same draft Ask gives, parked for the same yes, and kept with what Ask said to them so their next words are read as the answer to it.
+   * Once a week: a draft already offered this week is not offered again. Null with time sheets off, nothing to draft, or what they said not read.
+   */
+  async theWeeksHoursOffered(organizationId: string, userId: string): Promise<string | null> {
+    const me = await theirRosterEntry(this.prisma, organizationId, userId, { externalId: true }).catch(() => null);
+    const who = me?.externalId as string | undefined;
+    if (!who || isAGuestsKey(who) || !(await Promise.resolve(this.timeSheets?.forChat(organizationId, userId)).catch(() => null))) return null;
+    const weekOf = lagosMonday(new Date());
+    const before = await this.prisma.assistantProposal.findMany({ where: { organizationId, personExternalId: who, kind: HOURS_WEEK_DRAFT_KIND }, orderBy: { createdAt: 'desc' }, take: 5, select: { payload: true } });
+    if (before.some((p) => (p.payload as any)?.weekOf === weekOf)) return null;
+    const reply = await this.proposeAWeekDraft(organizationId, who, userId, true);
+    if (!reply.blocks.some((b: any) => b.type === 'proposal')) return null;
+    await this.prisma.assistantTurn.create({ data: { organizationId, personExternalId: who, role: 'assistant', content: whatWasSaid(reply), lane: reply.lane, composedBy: reply.composedBy } });
+    return whatWasSaid(reply);
+  }
+
+  /**
+   * THEIR ANSWER TO THE WEEK'S HOURS, TYPED WHERE THEY READ THEM. On WhatsApp and by email the one reading already sends a reply to what waits to
+   * Ask; the page of a check-in had no such reading, so "yes" would have gone into the check-in as something they said. Null when the
+   * hours are not the last thing waiting for them, were offered before `offeredSince` (the check-in's last words), or these words are about something else.
+   */
+  async theirAnswerToTheWeeksHours(organizationId: string, userId: string, message: string, offeredSince: Date): Promise<string | null> {
+    const me = await theirRosterEntry(this.prisma, organizationId, userId, { id: true, externalId: true }).catch(() => null);
+    const waiting = me?.externalId ? await aSayBackWaitingFor(this.prisma, organizationId, me.externalId as string).catch(() => null) : null;
+    if (!waiting?.said) return null;
+    const theirs = await this.prisma.assistantProposal.findFirst({ where: { id: waiting.id, organizationId, personExternalId: me!.externalId as string, state: 'PARKED', kind: HOURS_WEEK_DRAFT_KIND, createdAt: { gte: offeredSince } }, select: { id: true } });
+    if (!theirs || !(await this.itAnswersTheQuestion(message, waiting.said))) return null;
+    return whatWasSaid(await this.respond(organizationId, me!.id as string, message)) || null;
   }
 
   private async resolveParkedWeekDraft(organizationId: string, personId: string, who: string, parked: any, message: string): Promise<Reply> {
@@ -6660,8 +7020,9 @@ export class AssistantService {
     }
     /* A change to one line, said back with the whole draft before the yes. */
     let next: ADraftEntry[] | null = null;
+    /* From the draft's first day, which is before its Monday where hours with no day were put on the days since their last time sheet. */
     const weekOf = typeof parked.payload?.weekOf === 'string' ? parked.payload.weekOf : entries[0].onDay;
-    const inTheDraftsWeek = (day: string) => day >= weekOf && new Date(`${day}T00:00:00.000Z`).getTime() < new Date(`${weekOf}T00:00:00.000Z`).getTime() + 7 * 86_400_000;
+    const inTheDraftsWeek = (day: string) => (day >= weekOf || day >= entries[0].onDay) && new Date(`${day}T00:00:00.000Z`).getTime() < new Date(`${weekOf}T00:00:00.000Z`).getTime() + 7 * 86_400_000;
     const removed = aLineRemoved(typed, entries);
     if (removed) next = entries.filter((e) => !(e.client === removed.client && e.onDay === removed.onDay));
     else {
@@ -6921,7 +7282,7 @@ export class AssistantService {
     /* Check-ins a lead set up, waiting for an admin to accept them: the same list the admin's Today reads (D-169). */
     const checkIns = {
       waitingFor: async () => !(await anAdmin()) ? [] : (await this.grounds.listAwaitingApproval(organizationId, userId)).map((g: any) => ({
-        id: g.id, label: String(g.label ?? 'a check-in'), leadName: String(g.createdBy),
+        id: g.id, label: String(g.label ?? 'a check-in'), leadName: String(g.createdBy), leadConfirmsNext: !!g.leadConfirmsNext,
       })),
     };
     return whatWaitsForYouToDecide({ userId, organizationId }, { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending as any, door, checkIns });
@@ -6987,6 +7348,7 @@ export class AssistantService {
       managesSomebody: !isAGuest && !!userId && (await read(() => theDirectReportsOf(this.prisma, { organizationId, userId }), { userIds: [] as string[], unsigned: [] as string[] })).userIds.length > 0,
       isAnAdmin: role === 'ADMIN',
       looksAfterHr: !isAGuest && !!userId && duties.hr === userId,
+      isTheChiefExecutive: !isAGuest && !!userId && duties.chiefExecutive === userId,
       isAPrincipal: yearEnd.own,
       actsForSomebody: yearEnd.forSomebody,
       runsOne: links.some((l) => l.partyType === 'INITIATOR'),
@@ -7201,6 +7563,7 @@ export class AssistantService {
   }
 
   private async doItForYou(organizationId: string, personId: string, who: string, userId: string | null, key: string, message = '', about: string | null = null, wanted: string | null = null): Promise<Reply | null> {
+    message = withTheWordsOfItsFile(message);
     switch (key) {
       /* One set-up conversation over the check-ins she runs (Halden round 3, group 6): a new one, people added, a change, or handing one over. */
       case 'set_up_a_check_in':
@@ -7217,7 +7580,7 @@ export class AssistantService {
         /* A decision said in any words ("ok approve peters fuel") goes to the decision rules with the model's reading of which and how; they say it back. */
         const draft = message ? await this.theDraftOf(message, userId, organizationId) : {};
         if (draft.decision === 'paid') return this.proposeAPayment(organizationId, who, userId, draft);
-        if (draft.decision) return this.proposeADecision(organizationId, who, userId, message, draft.decision === 'approve' ? 'approved' : 'declined', false, draft.which);
+        if (draft.decision) return this.proposeADecision(organizationId, who, userId, message, draft.decision === 'approve' ? 'approved' : 'declined', false, draft);
         return rules('your_requests', text(whatWaitsForYouSaid((await this.waitingForYouToDecide(organizationId, userId).catch(() => [])).map((w) => w.thing))));
       }
       /* A question put to somebody word for word, or one waiting confirmed or dropped: the check-in's own store of questions, said back first (D-167). */
@@ -7259,6 +7622,7 @@ export class AssistantService {
       case 'next_check_in': return rules('when_is_my_next_check_in', text(await whenIsMyNextCheckIn(this.prisma, organizationId, userId, new Date(), message)));
       case 'my_check_in_for': return rules('what_my_check_in_is_for', text(await whatMyCheckInIsFor(this.prisma, organizationId, userId, this.theTeamsGoalsAsTheirBoardShowsThem(userId), { question: message, engine: this.engine as any })));
       case 'company_priorities': return this.withTheDirectionQuestionWaiting(organizationId, who, rules('company_priorities', text(await theCompanysPriorities(this.prisma, this.grounds, await this.readerOfTheCompany(organizationId, userId)))));
+      case 'set_the_direction': return this.settingTheDirection(organizationId, who, userId, message);
       case 'who_agrees_to_the_direction': return this.whoMustAgreeSaid(organizationId, who, userId, message);
       case 'agree_to_the_direction': return this.agreeingToTheDirection(organizationId, who, userId, message);
       /* The team's goal, from the record every reader's question is answered from: the goal rows, as this reader may read them (theGoalsOnRecord). */
@@ -7280,6 +7644,9 @@ export class AssistantService {
       case 'set_up_a_suite': {
         /* Which suite is the model's reading (about), or the opening's own words; never leave by default when reviews were meant (D-16-01). */
         const named = (SET_UP_SUITES as string[]).find((s) => s === about?.trim().toLowerCase()) as SetUpSuite | undefined;
+        const wants = who && userId && this.suites ? await theSuitesTheyWant(this.extractOrNothing(), SUITES.map((s) => s.key), message) : null;
+        /* One suite alone is gone through again when it is asked for, from what is stored or a policy on the Desk, as before. */
+        if (who && userId && wants?.suites.length && (wants.suites.length > 1 || wants.invoices)) return this.theSuitesAskedFor(organizationId, who, userId, message, wants);
         return this.setUpASuite(organizationId, who, userId, named ?? asksToSetUpASuite(message) ?? 'leave', message);
       }
       case 'switch_a_suite': return this.switchASuiteByTalking(organizationId, who, userId, message, about);
@@ -7330,6 +7697,37 @@ export class AssistantService {
     return { lane, composedBy: 'rules', blocks: [text(says), { type: 'proposal', proposalId: proposal.id, summary: says }] };
   }
 
+  /**
+   * THE REST OF A PASTED TEAM LIST: each person's title, team and manager, once everybody on it is invited, so a manager lower down the list is
+   * found. The team and the manager by the People page's own writer; a title only where the person has none, because it is theirs to change
+   * (correct-their-job.ts). Only an admin arranges the organisation. Says what was kept and, by name, what was not.
+   */
+  private async theInvitedPutWhereTheySit(organizationId: string, userId: string, people: APersonOnTheList[]): Promise<string> {
+    const more = people.filter((p) => p.title || p.team || p.managerEmail || p.managerUserId);
+    if (!more.length) return '';
+    if (!(await this.isAnAdminHere(organizationId, userId))) return 'Only an admin can set titles, teams and managers, so I have not set those.';
+    const users = await this.theUsers();
+    const here = await this.prisma.organizationMembership.findMany({ where: { organizationId, user: { email: { in: people.flatMap((p) => [p.email, p.managerEmail ?? p.email]) }, deletedAt: null } }, select: { userId: true, user: { select: { email: true } } } });
+    const idOf = (email?: string | null) => here.find((m) => m.user.email.toLowerCase() === email)?.userId ?? null;
+    const done: APersonOnTheList[] = [];
+    const not: string[] = [];
+    for (const p of more) {
+      const id = idOf(p.email);
+      /* Nobody here yet, such as an invitation kept for a seat: the invitation's own line says so. */
+      if (!id) { not.push(p.name); continue; }
+      const manager = p.managerUserId ?? idOf(p.managerEmail);
+      try {
+        if (p.title) await this.prisma.user.updateMany({ where: { id, OR: [{ jobTitle: null }, { jobTitle: '' }] }, data: { jobTitle: p.title } });
+        if (p.team || manager) await users.setWhereTheySit(organizationId, id, { ...(p.team ? { team: p.team } : {}), ...(manager ? { reportsToUserId: manager } : {}) });
+        if ((p.managerEmail || p.managerUserId) && !manager) not.push(p.name); else done.push(p);
+      } catch { not.push(p.name); }
+    }
+    return [
+      done.length ? 'I have also kept the titles, teams and managers you gave.' : '',
+      not.length ? `I could not keep them for ${saidAsAList(not)}, so please set those on the People page.` : '',
+    ].filter(Boolean).join(' ');
+  }
+
   /** The yes: written through the service the web page calls, which checks again who may do it. A no changes nothing. */
   private async resolveParkedPeopleChange(organizationId: string, who: string, parked: any, decision: 'accept' | 'decline'): Promise<Reply> {
     const lane = 'how_do_i';
@@ -7349,22 +7747,39 @@ export class AssistantService {
     const adminOnly = async () => { if (!(await this.isAnAdminHere(organizationId, userId))) throw new Error('Only an admin can do that here, so ask one of your admins.'); };
     try {
       let result: any = null;
+      let sat = '';
       if (c.key === 'change_your_phone_number' && !c.person) result = await service('../auth/auth.service', 'AuthService').updateProfile(userId, { phoneNumber: c.phone });
       else if (c.key === 'change_your_phone_number' && c.person?.userId) { await adminOnly(); result = await users().update(c.person.userId, organizationId, { phoneNumber: c.phone }, userId); }
       else if (c.key === 'invite_someone') {
         const u = users();
         const role = await u.theRoleTheyMayGive(organizationId, userId, c.role);
         /* As People invites them: signed by whoever asked, and a held check-in invitation goes rather than reading "already here". */
-        result = await u.inviteMany(organizationId, await u.organisationName(organizationId), c.emails.join('\n'), false, role, null, await this.isAnAdminHere(organizationId, userId), {
+        result = await u.inviteMany(organizationId, await u.organisationName(organizationId), linesToInvite(c), false, role, null, await this.isAnAdminHere(organizationId, userId), {
           who: (emails: string[]) => this.grounds.theyHaveAHeldInvitation(organizationId, emails),
           send: (emails: string[]) => this.grounds.sendTheHeldInvitationsOf(organizationId, emails, userId),
         }, { userId });
-      } else if (c.key === 'change_someones_role' && c.person.userId) { await adminOnly(); result = await users().update(c.person.userId, organizationId, { role: c.role }, userId); }
+        if (c.people?.length) sat = [await this.theInvitedPutWhereTheySit(organizationId, userId, c.people), await this.theApproverThePolicyNamed(organizationId, userId, c.people)].filter(Boolean).join(' ');
+      } else if (c.key === 'change_someones_role') {
+        await adminOnly();
+        /* One at a time, so somebody who cannot be changed stops nobody else and is named. */
+        const not: string[] = [];
+        const changed: typeof c.people = [];
+        for (const p of c.people) {
+          try { await users().update(p.userId!, organizationId, { role: c.role }, userId); changed.push(p); } catch (err: any) {
+            if (c.people.length === 1) throw err;
+            not.push(`I could not change ${p.name}. ${whatAPersonMayReadOf(err, 'Something went wrong on our side.')}`);
+          }
+        }
+        if (!changed.length) return rules(lane, text(not.join(' ')));
+        c.people = changed;
+        sat = not.join(' ');
+      }
       else if (c.key === 'who_can_join') { await adminOnly(); result = await users().setHowPeopleAreAdded(organizationId, userId, { guestsMayJoin: c.guestsMayJoin, whoMayAddPeople: c.whoMayAddPeople }); }
       else if (c.key === 'share_a_report') { if (!this.reports) throw new Error('I cannot send reports from here yet.'); result = await this.reports.askToShare(c.checkIn.id, userId, organizationId, { as: c.withoutNames ? 'ANONYMOUS' : 'NAMED' }); }
       else if (c.key === 'start_a_review') result = await service('../suites/the-reviews.service', 'ReviewsService').startNow({ userId, organizationId }, c.person.externalId);
       else throw new Error('I could not tell who that is.');
-      return rules(lane, text(thePeopleChangeDone(c, result)));
+      const done = rules(lane, text([thePeopleChangeDone(c, result), sat].filter(Boolean).join(' ')));
+      return c.key === 'invite_someone' || c.key === 'change_someones_role' ? this.withTheNextStep(organizationId, who, userId, done) : done;
     } catch (err: any) {
       const why = whatAPersonMayReadOf(err, 'Something went wrong on our side.');
       return rules(lane, text(`I could not do that. ${why}`));
@@ -7727,15 +8142,11 @@ export class AssistantService {
     return this.saySwitchBack(organizationId, who, userId, suiteKey, on, answers, then);
   }
 
-  /** The suites they named, begun one at a time: the first now, the rest carried with it. */
-  private async startTheSuitesNamed(organizationId: string, who: string, userId: string, named: SuiteKey[], message: string): Promise<Reply> {
-    const [key, ...then] = named;
-    if ((SET_UP_SUITES as string[]).includes(key)) {
-      /* A suite with rules is set up by talking, which carries nothing after it, so the rest are said for the admin to ask for next. */
-      const set = await this.setUpASuite(organizationId, who, userId, key as SetUpSuite, message);
-      const rest = then.map((k) => suiteOf(k)!.name.toLowerCase());
-      return rest.length ? { ...set, blocks: [...set.blocks, text(`When this one is done, ask me to switch on ${saidAsAList(rest)} too.`)] } : set;
-    }
+  /** The suites they named, begun one at a time: the first now, the rest carried with it. Those with rules come first, because their words may hold the rules of each. */
+  private async startTheSuitesNamed(organizationId: string, who: string, userId: string, named: SuiteKey[], message: string, justThese = false): Promise<Reply> {
+    const hasRules = (k: SuiteKey) => (SET_UP_SUITES as string[]).includes(k);
+    const [key, ...then] = [...named.filter(hasRules), ...named.filter((k) => !hasRules(k))];
+    if (hasRules(key)) return this.setUpASuite(organizationId, who, userId, key as SetUpSuite, message, '', then, justThese);
     return this.startTheSwitch(organizationId, who, userId, key as SwitchableSuite, true, then);
   }
 
@@ -7745,10 +8156,51 @@ export class AssistantService {
     const named = await theSuitesTheyWant(this.extractOrNothing(), offered, message);
     if (named === null) return this.theirAnswerWasNotRead();
     const userId = await this.signedInAs(organizationId, who);
-    await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: named.length ? 'ACCEPTED' : 'DECLINED', resolvedAt: new Date() } });
-    if (!named.length) return rules('switch_a_suite', text(SUITES_LEFT_OFF));
-    if (!userId || !this.suites) return rules('switch_a_suite', text(ONLY_WHO_MAY_SWITCH(named[0] as SwitchableSuite)));
-    return this.startTheSuitesNamed(organizationId, who, userId, named, message);
+    await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: named.suites.length || named.invoices ? 'ACCEPTED' : 'DECLINED', resolvedAt: new Date() } });
+    if (!named.suites.length && !named.invoices) return rules('switch_a_suite', text(SUITES_LEFT_OFF));
+    if (!userId || !this.suites) return rules('switch_a_suite', text(named.suites.length ? ONLY_WHO_MAY_SWITCH(named.suites[0] as SwitchableSuite) : SUITES_LEFT_OFF));
+    return this.theSuitesAskedFor(organizationId, who, userId, [(parked.payload as any)?.words, message].filter(Boolean).join('\n\n'), named);
+  }
+
+  /**
+   * THE SUITES THEY NAMED, HOWEVER THEY STAND (the Busara brief, B1.5). One already on keeps its rules: only what the message says differently is
+   * said back for a yes, and nothing is asked again. One that is off is begun. Invoices are a check-in, not a suite, and that is said.
+   */
+  private async theSuitesAskedFor(organizationId: string, who: string, userId: string, message: string, wants: TheSuitesWanted): Promise<Reply> {
+    const lane = 'set_up_a_suite';
+    const pasted = await this.thePoliciesPastedRead(organizationId, who, userId, wants.suites, message);
+    if (pasted) return pasted;
+    const reader = { userId, organizationId };
+    const rows: { suite: string; isOn: boolean }[] = (await Promise.resolve().then(() => this.prisma.organizationSuite.findMany({ where: { organizationId }, select: { suite: true, isOn: true } })).catch(() => [])) ?? [];
+    const read = await Promise.all(SET_UP_SUITES.filter((s) => wants.suites.includes(s) && rows.some((r) => r.suite === s && r.isOn)).map(async (s) => {
+      if (!(await this.maySetUpHere(organizationId, userId, s))) return null;
+      const known = await this.whatIsKnownToSetUp(reader, s);
+      if (!known.stored) return null;
+      const now: ASetUpPlan = { ...known.stored, fromAPolicy: true };
+      const said = (await readIntoTheSetUp(this.engine as any, this.prompts as any, now, message, known, true).catch(() => ({ plan: now }))).plan;
+      const plan = withTheUsualForTheRest(said, known, { notHere: null, evidence: null });
+      return { suite: s, plan, changes: !nextQuestion(plan, known) && JSON.stringify(theSetUpSaid(plan, known)) !== JSON.stringify(theSetUpSaid(now, known)) };
+    }));
+    const standing = read.filter((r): r is NonNullable<typeof r> => !!r);
+    const same = standing.filter((r) => !r.changes).map((r) => SUITE_IN_WORDS[r.suite]);
+    const says = [
+      same.length ? `${same[0].charAt(0).toUpperCase()}${saidAsAList(same).slice(1)} are already switched on with their rules set, so I have not changed anything in them. If you want a rule to be different, tell me which one and what it should be.` : '',
+      wants.invoices ? await this.whereInvoicesAreFollowed(organizationId, reader) : '',
+    ].filter(Boolean).map((s) => text(s));
+    const rest = wants.suites.filter((k) => !standing.some((r) => r.suite === k));
+    const plans = standing.filter((r) => r.changes).map((r) => r.plan);
+    const next = plans.length ? await this.sayThePoliciesBack(organizationId, who, userId, { plans, then: rest, words: message, pasted: false, notHere: null, paymentDays: null, cannotKeep: [] })
+      : rest.length ? await this.startTheSuitesNamed(organizationId, who, userId, rest, message) : null;
+    return next ? { ...next, blocks: [...says, ...next.blocks] } : this.withTheNextStep(organizationId, who, userId, { ...rules(lane, text('')), blocks: says });
+  }
+
+  /** Where invoices are followed, or, with nowhere yet, the words that open the check-in for whoever looks after finance. */
+  private async whereInvoicesAreFollowed(organizationId: string, reader: { userId: string; organizationId: string }): Promise<string> {
+    const there = await whereInvoicesWait(this.prisma, organizationId);
+    if (there) return `Invoices are followed in “${there.label}”, so there is nothing more to switch on for them.`;
+    const finance = (await this.suites!.duties(reader).catch(() => null))?.organisation.find((d) => d.key === 'finance')?.holder ?? null;
+    const forWhom = finance && finance.id !== reader.userId ? `, run by ${finance.name}` : '';
+    return `Invoices are not one of the suites. They are followed in a “${COLLECT_WHATS_OWED}” check-in, and there is none yet. You can say “Open a weekly check-in to collect what we are owed${forWhom}”, and I will set it up with you.`;
   }
 
   private async saySwitchBack(organizationId: string, who: string, userId: string, suiteKey: SwitchableSuite, on: boolean, answers: Record<string, unknown>, then: SuiteKey[] = []): Promise<Reply> {
@@ -7819,10 +8271,13 @@ export class AssistantService {
     const people = p.on ? await this.suites.duties(reader).then((d) => d.people).catch(() => [] as { id: string; name: string }[]) : [];
     const kept = p.on ? suiteOf(p.suite)!.questions.map((q) => (q.kind === 'person' && typeof p.answers[q.id] === 'string' ? whoDoesIt(q, people.find((x) => x.id === p.answers[q.id])?.name ?? 'Somebody') : '')).filter(Boolean) : [];
     const done = rules('switch_a_suite', text(SWITCH_DONE(p.suite, p.on, kept)));
-    /* The next of the suites they named at the start is begun in the same reply. */
-    if (!p.then?.length) return done;
-    const next = await this.startTheSuitesNamed(organizationId, who, userId, p.then, '').catch(() => null);
-    return next ? { ...next, blocks: [...done.blocks, ...next.blocks] } : done;
+    return this.thenTheRestOrTheNextStep(organizationId, who, userId, done, p.then);
+  }
+
+  /** After one suite is done: the next of the suites they named is begun in the same reply, read from the words they gave for all of them; with none left, the next step. */
+  private async thenTheRestOrTheNextStep(organizationId: string, who: string, userId: string, done: Reply, rest: SuiteKey[] = [], words = ''): Promise<Reply> {
+    const next = rest.length ? await this.startTheSuitesNamed(organizationId, who, userId, rest, words, true).catch(() => null) : null;
+    return next ? { ...next, blocks: [...done.blocks, ...next.blocks] } : this.withTheNextStep(organizationId, who, userId, done);
   }
 
 
@@ -7883,10 +8338,10 @@ export class AssistantService {
   private async whoMustAgreeSaid(organizationId: string, who: string | null, userId: string | null, message: string, opts?: { orNothing: true }): Promise<Reply | null> {
     const lane = 'who_agrees_to_the_direction';
     if (!who || !userId) return rules(lane, text('I cannot do that without knowing who you are.'));
-    if (!(await this.isAnAdminHere(organizationId, userId))) return rules(lane, text(DIRECTION_ONLY_AN_ADMIN));
-    const page: any = await new DirectionService(this.prisma as any).read({ userId, organizationId, role: 'ADMIN' }).catch(() => null);
+    const page = await this.theDirectionPage(organizationId, userId);
     if (!page?.on) return rules(lane, text('That could not be found.'));
-    if (!page.direction) return rules(lane, text('There is no company direction yet, so there is nobody to agree to it. Set the direction on the Direction page first.'));
+    if (!page.mayChange) return rules(lane, text(WHO_SETS_THE_DIRECTION));
+    if (!page.direction) return rules(lane, text('There is no company direction yet, so there is nobody to agree to it. Tell me the direction first, or send me the document it is in.'));
     const d = await theCurrentDirection(this.prisma, organizationId);
     const choices = await theChoices(this.prisma, organizationId, d?.setBy ?? null);
     /* Her words may change the list said back to her, or the list kept (D-07-R11-01), or leave it as it was (D-07-R11-03). */
@@ -7916,14 +8371,14 @@ export class AssistantService {
     }
     const userId = await this.signedInAs(organizationId, who);
     try {
-      if (!userId) throw Object.assign(new Error(DIRECTION_ONLY_AN_ADMIN), { status: 403 });
-      const page: any = await new DirectionService(this.prisma as any).setWhoMustAgree({ userId, organizationId, role: (await this.isAnAdminHere(organizationId, userId)) ? 'ADMIN' : 'MEMBER' }, parked.payload as AChoice);
+      if (!userId) throw Object.assign(new Error(WHO_SETS_THE_DIRECTION), { status: 403 });
+      const page: any = await new DirectionService(this.prisma as any).setWhoMustAgree(await this.theDirectionsReader(organizationId, userId), parked.payload as AChoice);
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'ACCEPTED', resolvedAt: new Date() } });
       const d = await theCurrentDirection(this.prisma, organizationId);
       return rules(lane, text(page?.direction ? theListKept(d?.teams ?? []) : 'I could not keep it just now. Nothing has changed.'));
     } catch (e: any) {
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DROPPED', resolvedAt: new Date() } });
-      if (e?.status === 403) return rules(lane, text(DIRECTION_ONLY_AN_ADMIN));
+      if (e?.status === 403) return rules(lane, text(WHO_SETS_THE_DIRECTION));
       this.logger.warn(`Who must agree to the direction, said by talking, stopped: ${e?.message ?? e}`);
       return rules(lane, text('I could not keep it just now. Nothing has changed.'));
     }
@@ -7931,8 +8386,55 @@ export class AssistantService {
 
   /** The entries on the direction's list that wait for this reader's agreement, as the Direction page serves them to the reader. */
   private async theDirectionWaitingFor(organizationId: string, userId: string): Promise<any[]> {
-    const page: any = await new DirectionService(this.prisma as any).read({ userId, organizationId, role: (await this.isAnAdminHere(organizationId, userId)) ? 'ADMIN' : 'MEMBER' }).catch(() => null);
-    return (page?.direction?.teams ?? []).filter((t: any) => t.youLeadIt && !t.approved);
+    return ((await this.theDirectionPage(organizationId, userId))?.direction?.teams ?? []).filter((t: any) => t.youLeadIt && !t.approved);
+  }
+  private async theDirectionsReader(organizationId: string, userId: string) {
+    return { userId, organizationId, role: (await this.isAnAdminHere(organizationId, userId)) ? 'ADMIN' : 'MEMBER' };
+  }
+  private async theDirectionPage(organizationId: string, userId: string): Promise<any> {
+    return new DirectionService(this.prisma as any).read(await this.theDirectionsReader(organizationId, userId)).catch(() => null);
+  }
+
+  /**
+   * THE COMPANY'S DIRECTION, SET BY SAYING SO OR FROM THE DOCUMENT IT IS IN (Busara demo, B8.1). For an admin or whoever holds the chief executive
+   * duty, by the one rule the Direction page follows (maySetTheDirection). The model reads it, every part is said back with the heads of the teams
+   * who will be asked to agree, and only the yes sets it, through the page's own writer (DirectionService.setNew). `readBack` is a say-back still
+   * waiting, which their words may change; null then when the words are about something else.
+   */
+  private async settingTheDirection(organizationId: string, who: string | null, userId: string | null, message: string, readBack: string | null = null): Promise<Reply | null> {
+    const lane = 'set_the_direction';
+    if (!who || !userId) return rules(lane, text('I cannot do that without knowing who you are.'));
+    const page = await this.theDirectionPage(organizationId, userId);
+    if (!page?.on) return rules(lane, text('That could not be found.'));
+    if (!page.mayChange) return rules(lane, text(WHO_SETS_THE_DIRECTION));
+    const read = await readTheDirection((this.engine as any).extract.bind(this.engine), message, readBack);
+    if (!read && readBack) return null;
+    if (!read) return rules(lane, text('I could not find a direction in what you sent. Tell me what the company is trying to achieve, in a sentence or two, or send me the document. I will read it back to you before anything is set.'));
+    const choices = await theChoices(this.prisma, organizationId, userId);
+    const { list, nobodyHeads } = theListFrom(choices, { teams: choices.teams.map((t) => t.team) });
+    const say = theDirectionSaidBack(read, list, nobodyHeads);
+    const proposal = await this.prisma.assistantProposal.create({ data: { organizationId, personExternalId: who, kind: DIRECTION_SET_KIND, summary: say, payload: { ...read, whoMustAgree: { teams: list.map((t) => t.team) } } as never } });
+    return rules(lane, text(say), { type: 'proposal', proposalId: proposal.id, summary: say });
+  }
+
+  private async resolveParkedDirection(organizationId: string, who: string, parked: any, decision: 'accept' | 'decline'): Promise<Reply> {
+    const lane = 'set_the_direction';
+    const letGo = (state: 'ACCEPTED' | 'DECLINED' | 'DROPPED') => this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state, resolvedAt: new Date() } });
+    if (decision === 'decline') { await letGo('DECLINED'); return rules(lane, text('All right. I have not set it, and nothing has changed. You can tell me what to change, and I will read it back to you again.')); }
+    const userId = await this.signedInAs(organizationId, who);
+    try {
+      if (!userId) throw Object.assign(new Error(WHO_SETS_THE_DIRECTION), { status: 403 });
+      await new DirectionService(this.prisma as any).setNew(await this.theDirectionsReader(organizationId, userId), parked.payload);
+      await letGo('ACCEPTED');
+      const asked = ((await theCurrentDirection(this.prisma, organizationId))?.teams ?? []).map((t) => t.leadName).filter(Boolean) as string[];
+      const names = asked.length > 1 ? `${asked.slice(0, -1).join(', ')} and ${asked[asked.length - 1]}` : asked[0];
+      return this.withTheDirectionQuestionWaiting(organizationId, who, rules(lane, text(`The direction is set, and everybody here can read it on the Direction page. ${names ? `${names} ${asked.length > 1 ? 'are' : 'is'} asked to agree to what it means for ${asked.length > 1 ? 'their teams' : 'the team'}.` : WHO_MUST_AGREE_QUESTION}`)));
+    } catch (e: any) {
+      await letGo('DROPPED');
+      if (typeof e?.status === 'number' && e.status < 500 && e?.message) return rules(lane, text(e.message));
+      this.logger.warn(`The company direction, said by talking, stopped: ${e?.message ?? e}`);
+      return rules(lane, text('I could not set the direction just now. Nothing has changed.'));
+    }
   }
 
   /**
@@ -7944,7 +8446,7 @@ export class AssistantService {
   private async agreeingToTheDirection(organizationId: string, who: string | null, userId: string | null, message: string): Promise<Reply> {
     const lane = 'agree_to_the_direction';
     if (!who || !userId) return rules(lane, text('I cannot do that without knowing who you are.'));
-    const page: any = await new DirectionService(this.prisma as any).read({ userId, organizationId, role: (await this.isAnAdminHere(organizationId, userId)) ? 'ADMIN' : 'MEMBER' }).catch(() => null);
+    const page = await this.theDirectionPage(organizationId, userId);
     if (!page?.direction) return rules(lane, text('There is no company direction here yet, so there is nothing to agree to.'));
     const yours: any[] = (page.direction.teams ?? []).filter((t: any) => t.youLeadIt);
     const waiting = yours.filter((t) => !t.approved);
@@ -7953,16 +8455,20 @@ export class AssistantService {
       return rules(lane, text(yours.length ? `You have already agreed to what the direction means for ${yours.map(forWhat).join(' and ')}. Nothing else on it waits for you.` : 'You are not one of the people asked to agree to the company direction, so nothing on it waits for your agreement.'));
     }
     const out: any = await Promise.resolve((this.engine as any).extract?.(
-      'Somebody is agreeing to what their company\'s new direction means for them. Say which of the entries below they agree to, and what they said it means, in their own words as they wrote them, without a greeting or a request to record it. Leave the meaning empty when they did not say what it means.',
+      'Somebody is agreeing to what their company\'s new direction means for them. Say which of the entries below they agree to, and what they said it means, in their own words as they wrote them, without a greeting or a request to record it. Leave the meaning empty when they did not say what it means. Then give each thing they said their team will do, stop or carry on with as a line of the team\'s brief, every number and date as they wrote it. Give no line for anything they did not say.',
       [{ role: 'user', content: `Entries waiting for their agreement:\n${waiting.map((t, i) => `${i + 1}. What it means for ${t.for === 'person' ? 'their own work' : t.title}${t.written ? `, written as "${t.says}"` : ', not written yet'}`).join('\n')}\n\nWhat they said: ${String(message).slice(0, 1500)}` }],
-      { name: 'their_agreement', description: 'Which entry they agree to, and what it means in their words.', input_schema: { type: 'object', properties: { entry: { type: 'integer' }, means: { type: 'string' } }, required: ['entry', 'means'] } },
+      { name: 'their_agreement', description: 'Which entry they agree to, and what it means in their words.', input_schema: { type: 'object', properties: { entry: { type: 'integer' }, means: { type: 'string' }, brief: { type: 'array', items: { type: 'object', properties: { verb: { type: 'string', enum: ['Start', 'Continue', 'Stop'] }, what: { type: 'string', description: 'What it is, worded to follow the verb, such as "signing 200,000 dollars of new work by June".' } }, required: ['verb', 'what'] } } }, required: ['entry', 'means', 'brief'] } },
       { fast: true, temperature: 0 },
     )).catch(() => null);
     const t = waiting[(Number.isInteger(out?.entry) && out.entry >= 1 && out.entry <= waiting.length ? out.entry : 1) - 1];
     const means = String(out?.means ?? '').trim().slice(0, 600);
     const said = means ? `in your words, “${means.replace(/[.]+$/, '')}”` : t.written ? `as it is written, “${String(t.says).replace(/[.]+$/, '')}”` : 'with nothing written yet about what it means';
-    const say = `You agree to what the direction means for ${forWhat(t)}, ${said}. Shall I keep this as your agreement?`;
-    const proposal = await this.prisma.assistantProposal.create({ data: { organizationId, personExternalId: who, kind: DIRECTION_AGREE_KIND, summary: say, payload: { key: t.key, means: means || null } as never } });
+    /* THEIR WORDS ARE THE TEAM'S BRIEF (Busara demo, B8.2: each director writes and approves the team's brief): each line said back as the team will
+       read it, and written and approved by the same yes. A person asked by name has no team, so there is no brief. */
+    const brief = t.for === 'person' ? [] : ((Array.isArray(out?.brief) ? out.brief : []) as any[])
+      .map((i) => ({ verb: String(i?.verb ?? '') as ABriefVerb, what: String(i?.what ?? '').trim().slice(0, 200) })).filter((i) => ['Start', 'Continue', 'Stop'].includes(i.verb) && i.what);
+    const say = `You agree to what the direction means for ${forWhat(t)}, ${said}.${brief.length ? ` The brief for ${t.title} will say this. ${theBriefInSentences(brief)} Shall I keep your agreement, and the brief as approved by you?` : ' Shall I keep this as your agreement?'}`;
+    const proposal = await this.prisma.assistantProposal.create({ data: { organizationId, personExternalId: who, kind: DIRECTION_AGREE_KIND, summary: say, payload: { key: t.key, means: means || null, ...(brief.length ? { brief } : {}) } as never } });
     return rules(lane, text(say), { type: 'proposal', proposalId: proposal.id, summary: say });
   }
 
@@ -7972,14 +8478,17 @@ export class AssistantService {
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DECLINED', resolvedAt: new Date() } });
       return rules(lane, text('All right. I have not kept your agreement. It still waits for you on the Direction page.'));
     }
-    const p = (parked.payload ?? {}) as { key?: string; means?: string | null };
+    const p = (parked.payload ?? {}) as { key?: string; means?: string | null; brief?: { verb: ABriefVerb; what: string }[] };
     const userId = await this.signedInAs(organizationId, who);
     try {
       if (!userId) throw Object.assign(new Error('I cannot do that without knowing who you are.'), { status: 403 });
-      const page: any = await new DirectionService(this.prisma as any).approve({ userId, organizationId, role: (await this.isAnAdminHere(organizationId, userId)) ? 'ADMIN' : 'MEMBER' }, String(p.key ?? ''), p.means ? { means: p.means } : {});
+      const direction = new DirectionService(this.prisma as any);
+      const reader = await this.theDirectionsReader(organizationId, userId);
+      if (p.brief?.length) await direction.setBrief(reader, String(p.key ?? ''), { items: p.brief });
+      const page: any = await direction.approve(reader, String(p.key ?? ''), p.means ? { means: p.means } : {});
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'ACCEPTED', resolvedAt: new Date() } });
       const t = (page?.direction?.teams ?? []).find((x: any) => x.key === p.key);
-      return rules(lane, text(`I have kept it. You have agreed to what the direction means for ${t?.for === 'person' ? 'you' : t?.title ?? 'you'}, and the Direction page shows it.`));
+      return rules(lane, text(`I have kept it. You have agreed to what the direction means for ${t?.for === 'person' ? 'you' : t?.title ?? 'you'}, and ${p.brief?.length ? 'the brief is written and approved by you. The Direction page shows both.' : 'the Direction page shows it.'}`));
     } catch (e: any) {
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DROPPED', resolvedAt: new Date() } });
       if (typeof e?.status === 'number' && e.status < 500 && e?.message) return rules(lane, text(`I have not kept it. ${e.message}`));
@@ -8255,7 +8764,7 @@ export class AssistantService {
     }
   }
 
-  private async proposeADecision(organizationId: string, who: string, userId: string, message: string, outcomeAlreadySaid?: ReturnType<typeof aDecisionIn>, answeringWhich = false, meant?: string): Promise<Reply | null> {
+  private async proposeADecision(organizationId: string, who: string, userId: string, message: string, outcomeAlreadySaid?: ReturnType<typeof aDecisionIn>, answeringWhich = false, meant?: TheDraft): Promise<Reply | null> {
     const outcome = (aDecisionIn(message) ?? outcomeAlreadySaid)!;
     const all = await this.waitingForYouToDecide(organizationId, userId);
     /*
@@ -8271,7 +8780,10 @@ export class AssistantService {
     const kinds = { leave: /\b(leave|time off|days? off)\b/, hours: /\b(hours?|time ?sheets?)\b/, spend: /\b(spend|spending|money|budget|expense)\b/, seat: /\b(seats?|let (?:\w+ )?in|place|join(?:ing)?|them)\b/ };
     const byKind = named.filter((r) => r.kind !== 'check-in' && kinds[r.kind].test(said));
     /* The one the model already read from every kind of waiting item, check-ins waiting to be accepted included, when it read one (D-169). */
-    const read = meant ? all.filter((r) => r.ref === meant) : [];
+    const read = meant?.which ? all.filter((r) => r.ref === meant.which) : [];
+    /* Several check-ins waiting to be accepted, named together ("Accept both check-ins"), are one decision with one yes. Check-ins only: money, leave, hours and seats are each decided on their own. */
+    const together = (d?: TheDraft) => { const rs = all.filter((r) => d?.whichOnes?.includes(r.ref)); return rs.length > 1 && rs.every((r) => r.kind === 'check-in') ? rs : null; };
+    let several = together(meant);
     let left = read.length === 1 ? read : byKind.length ? byKind : named;
     let draft: TheDraft | null = null;
     const theDraft = async () => (draft ??= await this.theDraftOf(message, userId, organizationId).catch(() => ({} as TheDraft)));
@@ -8282,11 +8794,17 @@ export class AssistantService {
      * describes a request (an amount, what it is for, days) and the model finds none of the waiting ones in it, nothing is offered: it is said
      * plainly that no such request waits for this reader. Only a bare "approve it" still takes the one that waits.
      */
-    if (read.length !== 1 && (left.length > 1 || !byName.length)) {
+    if (!several && read.length !== 1 && (left.length > 1 || !byName.length)) {
       const d = await theDraft();
+      several = together(d);
       const picked = d.which ? left.filter((r) => r.ref === d.which) : [];
       if (picked.length === 1) left = picked;
-      else if (!byName.length && (d.amount || d.purpose || d.startsOn)) return rules('decide_a_request', text(noSuchRequestWaits(outcome, all.map((r) => r.thing))));
+      else if (!several && !byName.length && (d.amount || d.purpose || d.startsOn)) return rules('decide_a_request', text(noSuchRequestWaits(outcome, all.map((r) => r.thing))));
+    }
+    if (several) {
+      const say = severalCheckInsSaidBack(several, outcome);
+      const row = await this.prisma.assistantProposal.create({ data: { organizationId, personExternalId: who, kind: 'request_decision', summary: say, payload: { requests: several, outcome } as never }, select: { id: true } });
+      return { lane: 'decide_a_request', composedBy: 'rules', blocks: [text(say), { type: 'proposal', proposalId: row.id, summary: say }] };
     }
     if (left.length > 1 && answeringWhich) return null;
     if (left.length > 1) {
@@ -8419,6 +8937,7 @@ export class AssistantService {
    * person what was decided. A no changes nothing.
    */
   private async resolveParkedDecision(organizationId: string, who: string, parked: any, decision: 'accept' | 'decline'): Promise<Reply> {
+    if (parked.payload?.requests?.length) return this.resolveSeveralCheckIns(organizationId, who, parked, decision);
     const { request, outcome, reason, evidence, reference, code } = (parked.payload ?? {}) as { request: AWaitingDecision; outcome: 'approved' | 'declined' | 'paid'; reason?: string; evidence?: 'receipt' | 'quote' | null; reference?: string | null; code?: string | null };
     if (decision === 'decline' || !request?.ref) {
       await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'DECLINED', resolvedAt: new Date() } });
@@ -8473,6 +8992,25 @@ export class AssistantService {
     }
     await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: 'ACCEPTED', resolvedAt: new Date() } });
     return rules('decide_a_request', text(reply));
+  }
+
+  /** The one yes to several check-ins: each accepted or declined by the same two calls as one alone, so one that cannot be stops no other and is named. */
+  private async resolveSeveralCheckIns(organizationId: string, who: string, parked: any, decision: 'accept' | 'decline'): Promise<Reply> {
+    const { requests, outcome } = parked.payload as { requests: AWaitingDecision[]; outcome: 'approved' | 'declined' };
+    const userId = decision === 'accept' ? (await this.theSignInOf(organizationId, who)).linkedUserId : null;
+    await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: decision === 'accept' ? 'ACCEPTED' : 'DECLINED', resolvedAt: new Date() } });
+    if (decision === 'decline') return rules('decide_a_request', text(severalCheckInsNotDecided(requests)));
+    if (!userId) return rules('decide_a_request', text(NOTHING_TO_DECIDE));
+    const done: AWaitingDecision[] = [];
+    const not: string[] = [];
+    for (const r of requests) {
+      try {
+        if (outcome === 'approved') await this.grounds.approve(r.ref, organizationId, userId);
+        else await this.grounds.declineGround(r.ref, organizationId, userId);
+        done.push(r);
+      } catch (err: any) { not.push(`I could not ${outcome === 'approved' ? 'accept' : 'decline'} ${r.thing}. ${whatAPersonMayReadOf(err, 'Something went wrong on our side.')}`); }
+    }
+    return rules('decide_a_request', text([done.length > 1 ? severalCheckInsDone(done, outcome) : done.length ? aDecisionDone(done[0], outcome) : '', ...not].filter(Boolean).join(' ')));
   }
 
   /**
@@ -8884,20 +9422,18 @@ export class AssistantService {
     if (who) block('WHAT YOU SAID YOU WOULD DO, AND WHAT IS DUE', await safely(async () => whatWasSaid(await this.whatIsDue(organizationId, who, userId))));
     if (who) block('YOUR TO-DOS', await safely(async () => whatWasSaid(await this.myToDos(organizationId, who))));
     /* Invitations to the check-ins they run that lapsed before anybody joined, as their morning says them: the reason "nothing happened". */
-    block('INVITATIONS TO CHECK-INS YOU RUN THAT LAPSED BEFORE THEY JOINED', await safely(async () => {
+    block('INVITATIONS TO CHECK-INS YOU RUN THAT LAPSED BEFORE THEY JOINED, ONLY FOR A QUESTION ABOUT THE INVITATIONS, WHO HAS JOINED OR WHY NOTHING CAME IN. In any other answer say nothing of them, and never offer to send them again', await safely(async () => {
       if (!userId) return null;
       const runs: any[] = await this.prisma.ground.findMany({ where: { ...await this.theCheckInsReadHere(organizationId), initiatorId: userId }, select: { id: true, label: true }, take: 20 });
       const lines = (await Promise.all(runs.map(async (g) => { const l = await theInvitationsThatLapsed(this.prisma, g.id, theQuietHoursNow(), true); return l ? `In "${g.label}": ${l.text}` : null; }))).filter(Boolean);
       return lines.length ? lines.join('\n') : null;
     }));
     block('YOUR NEXT CHECK-IN', await safely(() => whenIsMyNextCheckIn(this.prisma, organizationId, userId)));
-    /* What waits for their answer, the say-back by the one reader (aSayBackWaitingFor), or else a check-in they are still setting up (channels
+    /* What waits for their answer, the say-back or else a check-in they are still setting up, by the one reader (whatWaitsForTheirAnswer; channels
        week 1, run 3: "What should I ask about first today?" was answered "nothing on record" while his heads' check-in waited for two addresses). */
     if (who) block('WHAT WAITS FOR YOUR ANSWER', await safely(async () => {
-      const sayBack = await aSayBackWaitingFor(this.prisma, organizationId, who);
-      if (sayBack) return [sayBack.line, sayBack.setUp ? `It was said back like this: ${sayBack.setUp}` : null].filter(Boolean).join(' ');
-      const waiting: any = await theSetUpWaitingOn(this.prisma, organizationId, who);
-      return waiting?.summary ? `Groundwork last said this to you about a check-in you are setting up, and waits for your answer: ${String(waiting.summary)}` : null;
+      const waiting = await whatWaitsForTheirAnswer(this.prisma, organizationId, who);
+      return waiting ? [waiting.line, waiting.setUp ? `It was said back like this: ${waiting.setUp}` : null].filter(Boolean).join(' ') : null;
     }));
     block('YOUR COACHING STEP', await safely(() => this.theirCoachingStep(organizationId, who)));
     if (who) {
@@ -8981,6 +9517,11 @@ export class AssistantService {
        while both are in one (D-05-02). Only those shared: each person's load across check-ins is theirs. */
     const shared = await this.theCheckInsYouShareWith(organizationId, userId, question).catch(() => null);
     if (shared) out.push(shared);
+    const projects = await (async () => {
+      const role = await this.roleHere(organizationId, userId);
+      return whoIsOnWhichProject(this.prisma, { userId, organizationId, role }, await checkInsTheyMayRead(await this.theCheckInsItMayRead(organizationId), { userId, organizationId, role }));
+    })().catch((err: any) => { this.logger.warn(`Ask could not read who is on which project: ${err?.message ?? err}`); return null; });
+    if (projects) out.push({ fileName: 'WHO IS ON WHICH PROJECT, AS FAR AS YOU MAY READ', content: projects, mayBeQuoted: [] });
     const thread = theMailTheyRepliedTo();
     if (thread) out.push({ fileName: 'THE EMAIL THEY ARE REPLYING TO', content: thread });
     const turns = who ? (((await Promise.resolve().then(() => ownAskTurns(this.prisma, organizationId, who, { take: 8, select: { role: true, content: true, createdAt: true } })).catch(() => [])) ?? []) as any[]) : [];
@@ -8993,21 +9534,22 @@ export class AssistantService {
       const reports = await this.theReportsItMayRead(organizationId);
       /* Only the check-ins they run or are in (fix round 25, D-02-R25-02). An admin outside one reads what the account's cut for them holds, its
          questions and who answered (theRecordTheyMayRead; Hafsah, 22 December), never its stored report: Rashid was read session 1's summary,
-         people waiting on Achieng whose waits had ended two days before. */
-      const theirs = (await checkInsTheyMayRead(await this.theCheckInsItMayRead(organizationId), { userId, organizationId, role }))
-        .filter((g: any) => g.initiatorId === userId || (g.participants ?? []).some((p: any) => p.userId === userId));
+         people waiting on Achieng whose waits had ended two days before. The chief executive and finance read them by their duty (readsByTheirDuty),
+         as anybody they are shared with does, in Groundwork's own words. */
+      const isIn = (g: any) => g.initiatorId === userId || (g.participants ?? []).some((p: any) => p.userId === userId);
+      const theirs = (await checkInsTheyMayRead(await this.theCheckInsItMayRead(organizationId), { userId, organizationId, role })).filter((g: any) => isIn(g) || g.byDuty);
       const kept = ((await Promise.resolve((this.prisma as any).ground?.findMany?.({ where: { id: { in: theirs.map((g: any) => g.id) } }, select: { id: true, report: { select: { releasedAt: true, releasedSessions: true } } } })).catch(() => [])) ?? []) as any[];
       const served = await Promise.all(theirs.map(async (g: any) => {
         const [held] = await latestRounds(this.prisma as any, g.id).catch(() => []);
         const session = held ? theLatestReleasedSession(kept.find((k) => k.id === g.id)?.report ?? null, held.sessionNumber) : null;
         if (!session) return null;
         const report = await reports.sessionReport(g.id, session, userId, organizationId).catch(() => null);
-        const words = report ? theReportInWords(report, g.level) : '';
+        const words = !report ? '' : isIn(g) ? theReportInWords(report, g.level) : theReportInWords(await inOurWordsOn(this.prisma, g.id, report), 'shared');
         return words ? { fileName: `THE LATEST REPORT OF ${g.label}, session ${session}`, content: words } : null;
       }));
       out.push(...served.filter((x): x is ADocumentToAnswerFrom => !!x));
       /* What the documents do not agree on (the cash book against the bank statement, a sheet's total, a bill's lines), from the Difference rows, as this reader may read them (group 10, round 3b). */
-      for (const g of theirs as any[]) {
+      for (const g of theirs.filter(isIn) as any[]) {
         const words = await theDifferencesThisReaderMayRead(this.prisma, g.id, { userId, level: g.level }).catch(() => '');
         if (words) out.push({ fileName: `WHAT THE DOCUMENTS IN ${g.label} DO NOT AGREE ON, worked out line by line with code`, content: words });
       }
@@ -10372,6 +10914,9 @@ function toldApart<T extends { id: string; label: string; createdAt?: Date | nul
  */
 function itsEndSaidBack(n: ANewCheckIn): ANewCheckIn {
   if (n.endsOn && !n.endsOnByDefault) return n;
+  /* A signed contract's project runs until its last milestone is due. */
+  const last = n.contract?.milestones.map((m) => m.due ?? '').sort().pop();
+  if (last) return { ...n, endsOn: last, endsOnByDefault: true };
   const days = DEFAULT_TIMELINE_DAYS[n.scenario as keyof typeof DEFAULT_TIMELINE_DAYS];
   /* A one-time check-in has the same usual length, and its invitation says the day it closes: Kevin's contract check-in was emailed to Neema
      as "closing Wednesday 17 March", a day nobody said to him (D-01-R7-02). */

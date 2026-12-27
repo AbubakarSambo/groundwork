@@ -48,7 +48,8 @@ export function whatMattersMost(c: YearEndContent): string {
   /* The months with a monthly note, not the months that have a section: a month she asked to add, an email about a month and a payments tracker do not make a month covered by a note. */
   const months = (c.noteMonths ?? monthSections(c).map((x) => x.id.slice(6))).map((m) => MONTHS[Number(m.slice(5)) - 1]).filter((m) => !missing.includes(m));
   const out: string[] = [];
-  out.push(months.length ? `The monthly notes cover ${months.length === 1 ? 'one month' : `${months.length} months`} of ${c.year}${missing.length ? `, and no note covers ${listOf(missing)}` : ''}.` : `No monthly notes have been forwarded yet, so this report has little to say about the year.`);
+  /* The whole organisation's year is read from its check-ins, so with no notes there is nothing to say about notes. */
+  if (months.length || !c.wholeOrganisation) out.push(months.length ? `The monthly notes cover ${months.length === 1 ? 'one month' : `${months.length} months`} of ${c.year}${missing.length ? `, and no note covers ${listOf(missing)}` : ''}.` : `No monthly notes have been forwarded yet, so this report has little to say about the year.`);
   out.push(done ? `${many(done, 'matter is', 'matters are')} settled with proof.` : 'Nothing is settled with proof yet, so nothing is claimed as achieved.');
   if (said) out.push(`${many(said, 'matter was', 'matters were')} said to be done, with nothing yet to show it.`);
   if (decide) out.push(`${many(decide, 'matter waits', 'matters wait')} for ${first}'s decision.`);
@@ -67,10 +68,14 @@ export function aDraftHasSomethingToSay(c: YearEndContent): boolean {
   return matters || (c.noteMonths ?? []).length > 0 || monthSections(c).length > 0;
 }
 
+/** Whose year this is: hers, or the whole organisation's; and who it is prepared for, which every file says at its top. */
+const whoseRecord = (c: YearEndContent): string => c.wholeOrganisation ?? c.principalFirstName;
+const preparedFor = (c: YearEndContent): string => `Prepared for ${c.principalName}${c.wholeOrganisation ? `, about the whole of ${c.wholeOrganisation}` : ''}`;
+
 /** The record's counts in one sentence short enough for a slide, naming only the kinds that hold something. The first number carries the noun. */
 const theCounts = (c: YearEndContent, done: number, said: number, open: number) => {
   const parts = ([[done, 'proven'], [said, 'said to be done but not shown'], [open, 'still open']] as const).filter(([n]) => n > 0);
-  return `In ${c.year}, ${c.principalFirstName}'s record shows ${listOf(parts.map(([n, what], i) => (i === 0 ? `${many(n, 'matter', 'matters')} ${what}` : `${n} ${what}`)))}.`;
+  return `In ${c.year}, ${whoseRecord(c)}'s record shows ${listOf(parts.map(([n, what], i) => (i === 0 ? `${many(n, 'matter', 'matters')} ${what}` : `${n} ${what}`)))}.`;
 };
 
 /** The year in two or three sentences, from what the content holds. Both the report and the presentation say it. */
@@ -81,13 +86,13 @@ export function theYearInWords(c: YearEndContent): string[] {
   const months = (c.noteMonths ?? monthSections(c).map((x) => x.id.slice(6))).map((m) => MONTHS[Number(m.slice(5)) - 1]);
   const carried = c.register.filter((r) => r.carryForward && r.status !== 'completed' && r.status !== 'cancelled').length;
   const out = [
-    done + said + open === 0 ? `Nothing has been promised, paid or approved on ${c.principalFirstName}'s record for ${c.year} yet, so what follows is what the notes say.` : theCounts(c, done, said, open),
+    done + said + open === 0 ? `Nothing has been promised, paid or approved on ${whoseRecord(c)}'s record for ${c.year} yet${c.wholeOrganisation ? '' : ', so what follows is what the notes say'}.` : theCounts(c, done, said, open),
     months.length ? `Monthly notes were forwarded for ${listOf(months)}, and what they say is set out month by month.` : 'No monthly notes have been forwarded yet, so there is no month-by-month account.',
   ];
   /* When the narrative was written, the opening paragraph says what the notes say, so the line that only counts the months is not needed. */
-  if (c.narrative?.opening.length) out.splice(1, 1);
+  if (c.narrative?.opening.length || (c.wholeOrganisation && !months.length)) out.splice(1, 1);
   if (carried) out.push(`${many(carried, 'open matter is', 'open matters are')} marked to carry into ${c.year + 1}.`);
-  if (c.gaps.length) out.push(`Nothing has been forwarded for ${listOf(c.gaps.map((g) => MONTHS[Number(g.slice(5)) - 1]))}.`);
+  if (c.gaps.length) out.push(`${c.wholeOrganisation ? 'Nothing is on the record' : 'Nothing has been forwarded'} for ${listOf(c.gaps.map((g) => MONTHS[Number(g.slice(5)) - 1]))}.`);
   return out;
 }
 
@@ -128,7 +133,7 @@ const A_MONTH_IN_THE_BRIEFING = 3;
 export function reportBlocks(c: YearEndContent, v: TheVersion): Block[] {
   const out: Block[] = [
     { t: 'h1', text: `${c.year} year-end report` },
-    { t: 'p', text: `Prepared for ${c.principalName}. This is version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}.` },
+    { t: 'p', text: `${preparedFor(c)}. This is version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}.` },
     { t: 'h2', text: 'What matters most' },
     { t: 'p', text: whatMattersMost(c) },
     ...(v.status === 'draft' || v.status === 'revised' ? [{ t: 'p' as const, text: `This is a draft. It is not final until ${c.principalFirstName} approves it.` }] : []),
@@ -182,7 +187,7 @@ export function registerBlocks(c: YearEndContent, v: TheVersion): Block[] {
   const open = c.register.filter((r) => r.status !== 'completed' && r.status !== 'cancelled');
   const out: Block[] = [
     { t: 'h1', text: `${c.year} outstanding matters and ${c.year + 1} carry-forward register` },
-    { t: 'p', text: `Prepared for ${c.principalName}. This is version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}. There ${open.length === 1 ? 'is' : 'are'} ${open.length} ${open.length === 1 ? 'matter' : 'matters'} still open and ${c.register.length - open.length} completed or cancelled.` },
+    { t: 'p', text: `${preparedFor(c)}. This is version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}. There ${open.length === 1 ? 'is' : 'are'} ${open.length} ${open.length === 1 ? 'matter' : 'matters'} still open and ${c.register.length - open.length} completed or cancelled.` },
     { t: 'p', text: 'Each matter says which record it is taken from, or that it is unverified. The full table with every column is in the spreadsheet.' },
     { t: 'h2', text: 'Still open' },
   ];
@@ -223,7 +228,7 @@ function whatASourceSays(e: YearEndContent['evidence'][number], most = 400): str
 export function indexBlocks(c: YearEndContent, v: TheVersion): Block[] {
   const out: Block[] = [
     { t: 'h1', text: `${c.year} evidence index` },
-    { t: 'p', text: `Prepared for ${c.principalName}. This is version ${v.version}, ${theStatus(v)}. The first part lists each statement in the report and the source it rests on, with the day the source arrived. The second part lists each source once and what it says.` },
+    { t: 'p', text: `${preparedFor(c)}. This is version ${v.version}, ${theStatus(v)}. The first part lists each statement in the report and the source it rests on, with the day the source arrived. The second part lists each source once and what it says.` },
     { t: 'h2', text: 'Each statement and its source' },
   ];
   for (const o of c.narrative?.opening ?? []) out.push({ t: 'li', text: oneLine(`${firstSentence(o.text)} ${sourceWords(c, [o.ref])}`) });
@@ -254,7 +259,7 @@ export function registerXlsx(c: YearEndContent, v: TheVersion): Buffer {
     before: [{
       name: 'About this file', head: false, widths: [120], rows: [
         [`${c.year} outstanding matters and ${c.year + 1} carry-forward register`],
-        [`Prepared for ${c.principalName}`],
+        [preparedFor(c)],
         [`Version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}`],
         ['Every row names the record it is taken from, or says unverified. An owner nobody confirmed is shown as unconfirmed. A due date worked out from words is marked. The sheet "How many, by status" counts the register by formula.'],
       ],
@@ -306,7 +311,7 @@ export function slidesOf(c: YearEndContent, v: TheVersion): ASlide[] {
     return out;
   };
   const head: ASlide[] = [
-    { title: `${c.year} year-end review`, lines: [`Prepared for ${c.principalName}`, `Version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}`] },
+    { title: `${c.year} year-end review`, lines: [preparedFor(c), `Version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}`] },
     { title: 'The year in one slide', lines: theYearOnASlide(c) },
   ];
   const body: ASlide[] = [];

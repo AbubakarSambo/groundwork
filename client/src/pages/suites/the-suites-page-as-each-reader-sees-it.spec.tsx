@@ -16,13 +16,8 @@ import type { SuitesForAnAdmin, SuitesForALead, SuitesForADutyHolder, AdminSuite
    switched on): the fault 2 tests below set it explicitly, and every other test here never reads
    "Your own leave and spending requests" at all, so its absence by default changes nothing they
    check. */
-/* B-140: SuitesPage now asks GET /suites/reviews/board for the reviews suite's own card
-   (reviewsLineFor), the same call ReviewsBoardPage already reads `every` from - mocked here so
-   every existing test keeps its default (no override) unless a test sets it. */
-const reviewsBoard: any = vi.fn(() => Promise.resolve({ every: null as string | null, next: [] as any[] }))
 vi.mock('@/api/suites', () => ({
   suitesApi: { get: vi.fn(), switch: vi.fn(), mine: vi.fn(async () => ({ leave: true, spend: true, time: true, reviews: true, any: true, says: '', maySeeSuites: true, mayOpenTheLeaveBoard: true })) }, /* Changed 22 November 2026: whether the page opens is served on /suites/mine. */
-  reviewsApi: { board: () => reviewsBoard() },
   /* The spending card says the whole route in the server's words (Hafsah's plan of 2 November, step 0). */
   spendRulesApi: { get: vi.fn(async () => ({ rules: {}, people: [], said: [
     'Up to KES 10,000, the person’s manager approves, or else an admin.',
@@ -62,7 +57,7 @@ const GRACES: SuitesForAnAdmin = {
       suite('onboard', 'Onboarding', 'A new person’s to-dos, and what each helper must do to set them up.'),
       suite('leave', 'Leave requests', 'People ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.', { questions: LEAVE_QS }),
       suite('time', 'Time sheets', 'People say how many hours they spent, and on which client or project. Used for billing only.'),
-      suite('reviews', 'Performance reviews', 'A review every 6 months, built from what each person did and proved, with their own view beside it.'),
+      suite('reviews', 'Performance reviews', 'A review is built from what each person did and proved, with their own view beside it.'),
       suite('leaving', 'When someone leaves', 'Handover, returning equipment, removing access and final pay, each with an owner.'),
       suite('roles', 'Role map', 'Every role, what it owns, and who holds it. Shows jobs nobody owns.'),
     ] },
@@ -368,26 +363,13 @@ describe('Grace, an admin, reads the Suites page', () => {
   })
 })
 
-/**
- * B-140: Kijani Foods has switched performance reviews on but never set how often, and the
- * switchboard still said "A review every 6 months..." as if it had - the same made-up cadence
- * B-119 already fixed on the reviews board itself. This asks the one extra call the reviews board
- * already makes (`GET /suites/reviews/board`) and swaps the sentence the same way.
- */
+/** B-140: the reviews card never states how often, since the server's one line says no number nobody set. How often is on the reviews board. */
 describe('B-140: the reviews card never states a cadence nobody has set', () => {
-  it('drops the made-up "every 6 months" once the reviews suite is on and nothing was set', async () => {
-    reviewsBoard.mockResolvedValue({ every: null, next: [] })
-    open(GRACE, withOn('reviews'))
+  it.each([['off', GRACES], ['on', withOn('reviews')]])('reads the same true sentence while the suite is %s', async (_how, served) => {
+    open(GRACE, served)
     const reviews = await screen.findByRole('region', { name: 'Performance reviews' })
-    await waitFor(() => expect(within(reviews).queryByText(/A review every 6 months/)).toBeNull())
     expect(within(reviews).getByText('A review is built from what each person did and proved, with their own view beside it.')).toBeTruthy()
-  })
-
-  it('keeps the organisation’s own cadence once one has been set', async () => {
-    reviewsBoard.mockResolvedValue({ every: 'Every 6 months', next: [] })
-    open(GRACE, withOn('reviews'))
-    const reviews = await screen.findByRole('region', { name: 'Performance reviews' })
-    expect(await within(reviews).findByText('A review every 6 months, built from what each person did and proved, with their own view beside it.')).toBeTruthy()
+    expect(reviews.textContent).not.toMatch(/every \d+ months/i)
   })
 })
 
@@ -437,7 +419,7 @@ const JOYS: SuitesForADutyHolder = {
   people: [{ id: 'u-g', name: 'Grace Achieng' }, { id: 'u-k', name: 'Kamau Njenga' }],
   youSetUp: [
     suite('leave', 'Leave requests', 'People ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.', { questions: LEAVE_QS }),
-    suite('reviews', 'Performance reviews', 'A review every 6 months, built from what each person did and proved, with their own view beside it.', { on: true }),
+    suite('reviews', 'Performance reviews', 'A review is built from what each person did and proved, with their own view beside it.', { on: true }),
   ],
 }
 const OMARS: SuitesForADutyHolder = {

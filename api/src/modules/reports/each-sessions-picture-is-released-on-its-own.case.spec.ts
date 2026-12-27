@@ -202,6 +202,33 @@ describe('a sales check-in, two sessions answered, only session 1 released', () 
     expect(read.whole).not.toHaveProperty('releaseThisSession');
   });
 
+  it('Zainab, who looks after finance and is not in it, reads the shared picture by her duty, never one not shared or anybody\'s words, and nothing once she loses it', async () => {
+    const { svc, controller, w } = serviceFor('sales');
+    const db = (svc as any).prisma;
+    const duties: any = { finance: 'u-zainab' };
+    db.organizationSuite.findUnique = async () => ({ answers: duties });
+    db.organizationMembership.findUnique = async () => ({ role: 'MEMBER', heldForASeat: false });
+    w.ground.mode = 'SHARED';
+    const readsAll = async () => {
+      const got: any[] = [];
+      for (const f of [() => controller.get('g1', 'u-zainab', 'org1'), () => controller.sessionReport('g1', 1, 'u-zainab', 'org1'), () => controller.sessionReport('g1', 2, 'u-zainab', 'org1'), () => controller.rounds('g1', 'u-zainab', 'org1')]) {
+        got.push(await Promise.resolve().then(f as any).catch((e: any) => ({ refused: e?.constructor?.name })));
+      }
+      return got;
+    };
+    const [whole, one, two, rounds] = await readsAll();
+    expect(whole.sharedPicture).toBe('TEAM-ONE-PICTURE Nothing is signed yet.');
+    expect(one.writtenPicture).toBe('TEAM-ONE-PICTURE Nothing is signed yet.');
+    expect(rounds.rounds.map((r: any) => r.sessionNumber)).toEqual([1]);
+    expect(JSON.stringify(two)).toContain("The team's picture of check-in 2 is not shared yet.");
+    expect(JSON.stringify([whole, one, two, rounds])).not.toMatch(/TEAM-TWO|BRIAN-|AMANI-OWN/);
+    /* Kept private by its lead, or about a person, or the duty given to somebody else: nothing at all. */
+    const nothing = async () => { for (const r of await readsAll()) expect(r.refused).toBeTruthy(); };
+    w.ground.mode = 'PRIVATE'; await nothing();
+    Object.assign(w.ground, { mode: 'SHARED', scenario: 'PIP' }); await nothing();
+    w.ground.scenario = 'OKR_ALIGNMENT'; duties.finance = 'u-somebody-else'; await nothing();
+  });
+
   it('after Wairimu releases session 2, Amani reads both, and the lead is told what was shared', async () => {
     const { svc, controller, w } = serviceFor('sales');
     /* Changed 25 December 2026: the press is a job the server finishes, so this is the work itself; what the press answers is checked below. */

@@ -1,4 +1,6 @@
 import { BoardListener } from './board.listener';
+import { theProjectBoard } from './release-5-projects';
+import { whenAMilestoneIsPaid } from './when-a-milestone-is-paid';
 import { withWhatTheLeadSet } from './what-the-lead-set-stays-set';
 
 /**
@@ -53,6 +55,50 @@ describe('an item made from a line their later word replaced is read again by th
   });
 });
 
+describe('what was said of a deal stays on it until something else is said (the Busara run, B2.3)', () => {
+  const from = (entryId: string, on: string) => ({ kind: 'a line', entryId, documentId: null, by: RUTH, on });
+  const EARLY = { id: 'e-early', checkInId: 'c-1', text: 'Early talks with Savanna Trust about a savings groups study in Uganda. It is around $180,000. We could sign in October.', participantId: RUTH, createdAt: new Date('2027-10-05T07:03:21Z') };
+  const SENT = { id: 'e-sent', checkInId: 'c-ruth', text: 'We sent Savanna Trust the proposal on Monday.', participantId: RUTH, createdAt: new Date('2027-10-12T07:00:09Z'), anchoredDocumentId: null, standing: 'said' };
+  const SAME = { ...SENT, id: 'e-same', text: 'Nothing else has changed.' };
+  const theDeal = (sourceEntryId: string) => ({ id: 'w-deal', kind: 'deal', name: 'Savanna Trust', stage: 'Need established', dueAt: null, sourceEntryId, ownerParticipantId: RUTH, createdAt: EARLY.createdAt,
+    fields: { Need: 'a savings groups study', Country: 'Uganda', Value: 'around $180,000', 'Could sign': 'October', 'Next step': 'Ruth will send the proposal on Monday 11 October.',
+      _from: Object.fromEntries([['Need', 'a savings groups study'], ['Country', 'Uganda'], ['Value', 'around $180,000'], ['Could sign', 'October'], ['Next step', 'Ruth will send the proposal on Monday 11 October.']].map(([k, value]) => [k, [{ value, from: from('e-early', '2027-10-05T07:03:21.000Z') }]])) } });
+  const read = async (item: any, replaced: boolean, answer: any) => {
+    const items = [item];
+    const prisma = theBed(items);
+    prisma.ground.findUnique = jest.fn(async () => ({ kindOfWork: 'sales team', workStages: null, organizationId: null, brief: 'Sales.', participants: [{ id: RUTH, partyType: 'INITIATOR', user: { firstName: 'Ruth', lastName: 'Namubiru' } }] }));
+    prisma.checkIn.findUnique = jest.fn(async () => ({ participantId: RUTH }));
+    prisma.recordEntry.findMany = jest.fn(async ({ where }: any) => (where?.OR?.[0]?.checkInId === 'c-ruth' ? [SENT, SAME, ...(replaced ? [EARLY] : [])] : where?.checkInId === 'c-ruth' ? [SENT, SAME] : []));
+    await new BoardListener(prisma, { extract: jest.fn(async () => answer) } as any).onKindOfWorkRead({ groundId: 'g-sales' });
+    return items;
+  };
+  const ALL = { Need: 'a savings groups study', Country: 'Uganda', Value: 'around $180,000', 'Could sign': 'October' };
+
+  it.each([['made from this week\'s line', 'e-sent', false], ['made from the first line, which a later word replaced', 'e-early', true]])('keeps its topic, country, amount and signing month when the next week only says the proposal went out (%s)', async (_how, source, replaced) => {
+    const [deal] = await read(theDeal(source as string), replaced as boolean, {
+      records: [{ lineId: 'e-sent', kind: 'deal', name: 'Savanna Trust', stage: 'Quoted', sameAs: 'w-deal' }],
+      noLongerSaid: [{ id: 'w-deal', labels: ['Next step', 'Next step by'] }],
+    });
+    expect(deal.stage).toBe('Quoted');
+    expect(deal.fields).toMatchObject(ALL);
+    expect(deal.fields['Next step']).toBeUndefined();
+  });
+
+  it('takes the new amount when one is said, and keeps the rest', async () => {
+    const line = SENT.text;
+    SENT.text = 'We sent Savanna Trust the proposal on Monday, for $150,000.';
+    try {
+      const [deal] = await read(theDeal('e-sent'), false, { records: [{ lineId: 'e-sent', kind: 'deal', name: 'Savanna Trust', stage: 'Quoted', sameAs: 'w-deal', details: [{ label: 'Value', value: '$150,000' }] }] });
+      expect(deal.fields).toMatchObject({ ...ALL, Value: '$150,000' });
+    } finally { SENT.text = line; }
+  });
+
+  it('is still on record when a reading of this week gives nothing about it', async () => {
+    const [deal] = await read(theDeal('e-sent'), false, { records: [] });
+    expect(deal?.fields).toMatchObject(ALL);
+  });
+});
+
 describe('a detail on record that only replaced lines said is no longer kept (fix plan 18, X3: D-02-R18-02)', () => {
   it('D2U2: the reefer incident, made from another line, loses "Downtime 6 hours" once every 6-hour line was replaced, and keeps the rest', async () => {
     const items = [
@@ -76,7 +122,7 @@ describe('a detail on record that only replaced lines said is no longer kept (fi
     await new BoardListener(prisma, { extract } as any).onKindOfWorkRead({ groundId: 'g-d2u2' });
     const asked = String((extract.mock.calls[0] as any[])[1][0].content);
     /* The replaced line is given apart, as no longer true, never among the lines to read. */
-    expect(asked).toContain('Lines the same person later took back, or replaced with a newer word, so they are no longer true');
+    expect(asked).toContain('Lines the same person later took back, or replaced with a newer word, so what they took back or changed is no longer true');
     expect(asked).toContain('Ruth Namubiru had said: She knows, she had 6 hours this week because of the vessels.');
     expect(asked.split('Lines the same person later took back')[0]).not.toContain('6 hours this week');
     const reefer = items.find((i) => i.id === 'w-reefer')!;
@@ -188,5 +234,81 @@ describe('a check-in read again gives its own items whole', () => {
     expect(fridge.dueAt).toEqual(due);
     expect(items.map((i) => i.name)).toEqual(['the fridge at Kigulya clinic', 'Kasiina']);
     expect((items[1] as any).dueAt).toEqual(due);
+  });
+});
+
+/*
+ * A MILESTONE OF THE CONTRACT KEEPS ITS DAY, ITS SHARE AND ITS INVOICE (the Busara demo, B3.3). A participant said she had finished the draft and
+ * would send the design report by Thursday 4 November. The milestone, due 5 November for 20% of the contract, took her day and her line, and the
+ * next reading of her check-in, taking it for an item her line had made, took off its share, its amount and its client.
+ */
+describe('a milestone of the contract, whatever people say of it in a check-in', () => {
+  const [THE_LEAD, AMARA] = ['p-lead', 'p-amara'];
+  const day = (d: string) => new Date(`${d}T00:00:00Z`);
+  const said = (id: string, participantId: string, text: string, on = '2027-11-02') => ({ id, participantId, text, createdAt: new Date(`${on}T07:00:00Z`), anchoredDocumentId: null });
+  const theProject = (lines: any[]) => {
+    const items: any[] = [
+      { id: 'm-design', kind: 'milestone', name: 'the design report', stage: 'Planned', dueAt: day('2027-11-05'), sourceEntryId: null, ownerParticipantId: null, createdAt: day('2027-10-19'), updatedAt: day('2027-10-19'),
+        fields: { Share: '20%', Amount: 'USD 36,000', Client: 'Savanna Trust', _contract: { planned: '2027-11-05', paymentDays: 14, country: 'Uganda' } } },
+    ];
+    const prisma = theBed(items);
+    prisma.ground.findUnique = jest.fn(async () => ({
+      kindOfWork: 'a funded project', workStages: ['Design', 'Pilot', 'Report'], organizationId: null, brief: 'The savings groups project.',
+      participants: [{ id: THE_LEAD, partyType: 'INITIATOR', user: { firstName: 'Wema', lastName: 'Otieno' } }, { id: AMARA, partyType: 'PARTICIPANT', user: { firstName: 'Amara', lastName: 'Kiplagat' } }],
+    }));
+    prisma.recordEntry.findMany = jest.fn(async ({ where }: any) => (where?.checkInId === 'c-ruth' ? lines : []));
+    prisma.recordEntry.findUnique = jest.fn(async ({ where }: any) => lines.find((l) => l.id === where.id) ?? null);
+    const reads = async (records: any[]) => { await new BoardListener(prisma, { extract: jest.fn(async () => ({ records })) } as any).onKindOfWorkRead({ groundId: 'g-savings' }); };
+    const theLeadReads = () => theProjectBoard(items.map((i) => ({ id: i.id, kind: i.kind, name: i.name, stage: i.stage, due: i.dueAt?.toISOString().slice(0, 10), fields: i.fields })) as any, '2027-11-03', { invoicesFollow: true, financeName: 'Faraja' });
+    return { items, reads, theLeadReads };
+  };
+  const DRAFT = said('e-draft', AMARA, 'This week I finished the draft of the design report.');
+  const SEND = said('e-send', AMARA, 'Next I will send the design report to Wema by Thursday.');
+  const HER_READ = (more: any = {}) => [
+    { lineId: 'e-draft', kind: 'milestone', name: 'the design report', stage: 'Design', sameAs: 'm-design', details: [{ label: 'Status', value: 'Amara finished the draft of the design report.' }], ...more },
+    { lineId: 'e-send', kind: 'milestone', name: 'the design report', sameAs: 'm-design', due: '2027-11-04', dueFor: 'sending to Wema', details: [{ label: 'Next step', value: 'Amara will send the design report to Wema by Thursday 4 November.' }, { label: 'Share', value: '10%' }], ...more },
+  ];
+  const WHOLE = { title: 'Milestone 1, the design report', says: 'Due 5 November. 20% of the contract is paid when it is done. It is at the design stage.' };
+
+  it.each([
+    ['named by its id', {}], ['said to be due that day itself', { dueFor: '' }], ['named with no id', { sameAs: undefined }],
+  ])('keeps its day, share and invoice through her check-in and the next reading of it, with what she said on it (%s)', async (_how, more) => {
+    const { items, reads, theLeadReads } = theProject([DRAFT, SEND]);
+    await reads(HER_READ(more));
+    await reads(HER_READ(more));
+    console.log(`WHAT THE LEAD READS\n${JSON.stringify(theLeadReads().plan)}\n${JSON.stringify(theLeadReads().comingUp)}`);
+    expect(theLeadReads().plan).toEqual([expect.objectContaining(WHOLE)]);
+    expect(theLeadReads().comingUp).toEqual([expect.objectContaining({ title: 'The design report, and its invoice', says: 'When it is done, Faraja is told that its invoice is ready to go out.' })]);
+    expect(items[0].fields).toMatchObject({ Amount: 'USD 36,000', Client: 'Savanna Trust', 'Next step': 'Amara will send the design report to Wema by Thursday 4 November.' });
+    expect(items[0].fields._dueFor).toBeUndefined();
+  });
+
+  it('is still there when a later reading of her check-in says nothing of it, and is never folded into another item', async () => {
+    const { items, reads, theLeadReads } = theProject([DRAFT, SEND]);
+    await reads(HER_READ());
+    items.push({ id: 'w-draft', kind: 'milestone', name: 'the draft', stage: null, dueAt: null, sourceEntryId: 'e-elsewhere', ownerParticipantId: AMARA, fields: {} });
+    await reads([{ lineId: 'e-draft', kind: 'milestone', name: 'the draft', sameAs: 'w-draft', merges: ['m-design'] }]);
+    expect(items.find((i) => i.id === 'm-design').mergedIntoId).toBeUndefined();
+    expect(theLeadReads().plan[0].says).toContain('Due 5 November. 20% of the contract is paid when it is done.');
+  });
+
+  it('said to be done, is done from that day, so its invoice is ready', async () => {
+    const { items, reads } = theProject([said('e-done', AMARA, 'The design report is done and delivered.')]);
+    await reads([{ lineId: 'e-done', kind: 'milestone', name: 'the design report', stage: 'Delivered', sameAs: 'm-design' }]);
+    expect(whenAMilestoneIsPaid(items[0], '2027-11-03')).toMatchObject({ done: true, doneOn: '2027-11-02', expectedOn: '2027-11-16' });
+    expect(items[0].fields).toMatchObject({ Share: '20%', Amount: 'USD 36,000' });
+  });
+
+  it('moves to the day its lead says it will be done, and so does its payment, but not to a day anybody else says', async () => {
+    const late = (who: string) => theProject([said('e-late', who, 'The design report is late. It will be done on 26 November instead of 5 November.')]);
+    const read = [{ lineId: 'e-late', kind: 'milestone', name: 'the design report', sameAs: 'm-design', due: '2027-11-26' }];
+    const hers = late(THE_LEAD);
+    await hers.reads(read);
+    await hers.reads(read);
+    expect(whenAMilestoneIsPaid(hers.items[0], '2027-11-03')).toMatchObject({ due: '2027-11-26', expectedMonth: '2027-12', plannedMonth: '2027-11', moved: true });
+    expect(hers.theLeadReads().plan[0].says).toContain('Due 26 November. 20% of the contract is paid when it is done.');
+    const amaras = late(AMARA);
+    await amaras.reads(read);
+    expect(whenAMilestoneIsPaid(amaras.items[0], '2027-11-03')).toMatchObject({ due: '2027-11-05', moved: false });
   });
 });

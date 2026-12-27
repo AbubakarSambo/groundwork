@@ -45,6 +45,11 @@ describe('a check-in waiting for an admin is one of the things waiting for her (
     expect(waiting.filter(aSuitesRequest).map((w) => w.ref)).toEqual(['s1']);
   });
 
+  it('says the lead confirms it before anybody is invited, where it was set up for them to confirm', () => {
+    const waits = aCheckInToAccept('g-savings', 'Rafiki Odenyo', 'Savings groups', true);
+    expect(aDecisionSaidBack(waits, 'approved')).toBe('You are accepting Rafiki Odenyo\'s check-in "Savings groups". The people in the check-in "Savings groups" will be invited once Rafiki confirms it. Is that right?');
+  });
+
   it('is accepted, never approved, in what the admin reads', () => {
     const r = aCheckInToAccept('g-sprint', 'Kevin Otieno', 'D2 sprint check');
     expect(aDecisionSaidBack(r, 'approved')).toBe('You are accepting Kevin Otieno\'s check-in "D2 sprint check". The people in it will be invited as soon as you say yes. Is that right?');
@@ -68,6 +73,50 @@ describe('a check-in waiting for an admin is one of the things waiting for her (
     w.prisma.person.findFirst = jest.fn(async () => ({ id: 'p1', linkedUserId: 'wanjiru', externalId: 'p1' }));
     expect(await w.say('yes')).toBe('Kevin Otieno\'s check-in "D2 sprint check" is accepted now. I have let Kevin know.');
     expect(approve).toHaveBeenCalledWith('g-sprint', 'org-a', 'wanjiru');
+  });
+});
+
+describe('several check-ins waiting for an admin are accepted on one yes', () => {
+  const TWO = [{ id: 'g-sprint', label: 'Sprint check', createdBy: 'Kevin Otieno' }, { id: 'g-sales', label: 'Sales check', createdBy: 'Aisha Abdi' }];
+  const both = 'Accept both check-ins.';
+  const waiting = (read: any, approve = jest.fn(async (_ref: string) => ({})), spending = false) => {
+    const w = asSomebody('wanjiru', 'ADMIN', aModel({ [both]: { kind: 'wants', guide: 'approve_a_request' }, 'Accept them all.': { kind: 'wants', guide: 'approve_a_request' } }, { the_request: read }), { listAwaitingApproval: async () => TWO, approve });
+    if (spending) w.s.spending = { board: async () => ({ currency: 'KES', waiting: [{ id: 's1', firstName: 'Mercy', amount: 3000, what: 'printing flyers', mayDecide: true }] }) };
+    w.prisma.person.findFirst = jest.fn(async () => ({ id: 'p1', linkedUserId: 'wanjiru', externalId: 'p1' }));
+    return { ...w, approve };
+  };
+  const named = 'Kevin Otieno\'s check-in "Sprint check" and Aisha Abdi\'s check-in "Sales check"';
+
+  it('both are said back in one sentence, and her one yes accepts each', async () => {
+    const w = waiting({ decision: 'approve', whichOnes: ['g-sprint', 'g-sales'] });
+    expect(await w.say(both)).toBe(`You are accepting ${named}. The people in them will be invited as soon as you say yes. Is that right?`);
+    expect(w.approve).not.toHaveBeenCalled();
+    expect(await w.say('yes')).toBe(`${named} are accepted now. I have let Kevin and Aisha know.`);
+    expect(w.approve.mock.calls).toEqual([['g-sprint', 'org-a', 'wanjiru'], ['g-sales', 'org-a', 'wanjiru']]);
+  });
+
+  it('a no accepts neither, and one that cannot be accepted stops no other', async () => {
+    const no = waiting({ decision: 'approve', whichOnes: ['g-sprint', 'g-sales'] });
+    await no.say(both);
+    expect(await no.say('no')).toBe(`I have not changed anything. ${named} are still waiting for you.`);
+    expect(no.approve).not.toHaveBeenCalled();
+    const one = waiting({ decision: 'approve', whichOnes: ['g-sprint', 'g-sales'] }, jest.fn(async (ref: string) => { if (ref === 'g-sales') throw new Error('x'); return {}; }));
+    await one.say(both);
+    expect(await one.say('yes')).toMatch(/^Kevin Otieno's check-in "Sprint check" is accepted now\. I have let Kevin know\. I could not accept Aisha Abdi's check-in "Sales check"\./);
+  });
+
+  it('"both", answering which one she meant, is both', async () => {
+    const w = waiting({ decision: 'approve' });
+    expect(await w.say(both)).toContain('Which one do you mean?');
+    const extract = w.s.engine.extract;
+    w.s.engine.extract = jest.fn(async (p: string, h: any[], t: any) => (t?.name === 'the_request' ? { whichOnes: ['g-sprint', 'g-sales'] } : extract(p, h, t)));
+    expect(await w.say('Both')).toContain(`You are accepting ${named}.`);
+  });
+
+  it('money is never decided together with them', async () => {
+    const w = waiting({ decision: 'approve', whichOnes: ['g-sprint', 'g-sales', 's1'] }, undefined, true);
+    expect(await w.say('Accept them all.')).toContain('Which one do you mean?');
+    expect(w.approve).not.toHaveBeenCalled();
   });
 });
 

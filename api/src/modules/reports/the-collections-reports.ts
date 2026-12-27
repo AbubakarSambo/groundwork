@@ -2,7 +2,7 @@ import { theBillsPlural, type ACollectionsType } from '../grounds/collect-whats-
 import { theStagesKept } from '../board/a-deals-stages-are-kept';
 import { F, FOLLOWS_UP_ID, LOAN_OWED, aDay } from '../board/the-collections-record';
 import {
-  buildTheCollectionsBoard, theGroupOf, theDueDay, thePaidDay, theOpenPromise, anAmount, money, aDayInWords, theDayOf,
+  buildTheCollectionsBoard, theGroupOf, theDueDay, thePaidDay, theOpenPromise, anAmount, money, theSumSaid, aDayInWords, theDayOf,
   type ABillOnTheBoard, type ACollectionsPerson, type AGroup,
 } from '../board/the-collections-board';
 import type { AFigure, AThingToDo, WhatChanged } from './the-weekly-report';
@@ -282,8 +282,7 @@ export function theCollectionsWeekServed(week: TheCollectionsWeek, reader: { run
   const bill = loans ? 'loan' : week.billWord;
   const bills = loans ? 'loans' : theBillsPlural(week.billWord);
   const mine = reader.runsIt ? week.bills : week.bills.filter((b) => !!reader.participantId && (b.ownerParticipantId === reader.participantId || b.followsUpParticipantId === reader.participantId));
-  const cur = mine.find((b) => b.amount !== null)?.currency ?? 'KES';
-  const total = (xs: ABillInTheWeek[]) => xs.reduce((a, b) => a + (b.amount ?? 0), 0);
+  const total = (xs: ABillInTheWeek[]) => theSumSaid(xs.map((b) => (b.amount === null ? null : { value: b.amount, currency: b.currency }))) || money(0, mine.find((b) => b.amount !== null)?.currency);
   const inWeek = (d: string | null) => !!d && d >= week.weekStart && d <= week.weekEnd;
   const called = (b: ABillInTheWeek) => (b.kind === LOAN_OWED ? (b.ownerParticipantId === reader.participantId ? 'your loan' : `${nameOf(b.ownerParticipantId)}’s loan`) : b.number ? `${b.number} for ${b.client}` : `the ${bill} for ${b.client} that is not numbered yet`);
   const nOf = (n: number) => `${small(n)} ${n === 1 ? bill : bills}`;
@@ -295,21 +294,20 @@ export function theCollectionsWeekServed(week: TheCollectionsWeek, reader: { run
   const paid = mine.filter((b) => b.group === 'paid');
   const paidProven = paid.filter((b) => b.proven);
 
-  const collected = total(paidThisWeek);
   const inNumbers: AFigure[] = [
     {
-      figure: money(collected, cur), of: 'collected this week',
+      figure: total(paidThisWeek), of: 'collected this week',
       says: !paidThisWeek.length ? 'Nothing was collected this week.'
-        : provenThisWeek.length === paidThisWeek.length ? `${money(collected, cur)} was collected this week, all of it with proof.`
-        : `${money(collected, cur)} was collected this week. ${money(total(provenThisWeek), cur)} of it has proof, and ${money(collected - total(provenThisWeek), cur)} is said to be paid, with no proof yet.`,
+        : provenThisWeek.length === paidThisWeek.length ? `${total(paidThisWeek)} was collected this week, all of it with proof.`
+        : `${total(paidThisWeek)} was collected this week. ${total(provenThisWeek)} of it has proof, and ${total(paidThisWeek.filter((b) => !b.proven))} is said to be paid, with no proof yet.`,
     },
     {
-      figure: money(total(dueThisWeek), cur), of: 'due this week',
-      says: dueThisWeek.length ? `${money(total(dueThisWeek), cur)} falls due this week, on ${nOf(dueThisWeek.length)}.` : `Nothing falls due this week.`,
+      figure: total(dueThisWeek), of: 'due this week',
+      says: dueThisWeek.length ? `${total(dueThisWeek)} falls due this week, on ${nOf(dueThisWeek.length)}.` : `Nothing falls due this week.`,
     },
     {
-      figure: money(total(overdue), cur), of: 'overdue',
-      says: overdue.length ? `${money(total(overdue), cur)} is overdue, on ${nOf(overdue.length)}.` : 'Nothing is overdue.',
+      figure: total(overdue), of: 'overdue',
+      says: overdue.length ? `${total(overdue)} is overdue, on ${nOf(overdue.length)}.` : 'Nothing is overdue.',
     },
     {
       figure: `${paidProven.length} of ${paid.length}`, of: 'paid with proof',

@@ -1,3 +1,5 @@
+import { DUE_FOR } from './what-is-due-on-a-due-date';
+
 /**
  * WHAT THE LEAD SET ON THE BOARD STAYS SET (fix plan 12, step 0; the first principle: once fixed, it stays fixed).
  *
@@ -9,6 +11,9 @@
  * else, and what she set stands. Her stage is already kept that way, with `by: 'board'`.
  */
 export const THE_LEAD_SET = '_theLeadSet';
+
+/** What the contract said of a milestone, kept on it and never served as a detail. Read by when-a-milestone-is-paid.ts. */
+export const THE_CONTRACT = '_contract';
 
 export interface WhatTheLeadSet {
   /** The details she changed, added or took off, by label. */
@@ -22,6 +27,17 @@ const asObject = (v: unknown): Record<string, unknown> => (v && typeof v === 'ob
 export function whatTheLeadSet(fields: unknown): WhatTheLeadSet {
   const s = asObject(asObject(fields)[THE_LEAD_SET]);
   return { details: Array.isArray(s.details) ? s.details.filter((d): d is string => typeof d === 'string') : [], ...(s.due ? { due: true as const } : {}), ...(s.owner ? { owner: true as const } : {}) };
+}
+
+/**
+ * WHAT NO READING OF A CHECK-IN CHANGES: what the lead set, and on a milestone of the contract its day, its share, its amount and its client,
+ * which her yes to the contract settled (the Busara demo, B3.3). Amani said she would send the design report by Thursday; her day became the
+ * milestone's, her line its source, and the next reading, taking the milestone for one her line had made, took off its share and its amount.
+ */
+export const aMilestoneOfTheContract = (fields: unknown): boolean => !!asObject(fields)[THE_CONTRACT];
+export function whatNoReadingChanges(fields: unknown): WhatTheLeadSet {
+  const hers = whatTheLeadSet(fields);
+  return aMilestoneOfTheContract(fields) ? { ...hers, details: [...new Set([...hers.details, 'Share', 'Amount', 'Client'])], due: true } : hers;
 }
 
 /**
@@ -46,11 +62,12 @@ export function withWhatTheLeadSet(
   return { ...next, [THE_LEAD_SET]: set };
 }
 
-/** The fields a reading gives, with every detail the lead set as she set it (one she took off stays off). */
+/** The fields a reading gives, with every detail it may not change as it was (one she took off stays off), and what is due on the day it may not move. */
 export function overWhatTheLeadSet(asSheLeftThem: unknown, read: Record<string, unknown>): Record<string, unknown> {
   const hers = asObject(asSheLeftThem);
   const out = { ...read };
-  for (const k of whatTheLeadSet(hers).details) {
+  const settled = whatNoReadingChanges(hers);
+  for (const k of [...settled.details, ...(settled.due ? [DUE_FOR] : [])]) {
     if (k in hers) out[k] = hers[k]; else delete out[k];
   }
   if (hers[THE_LEAD_SET]) out[THE_LEAD_SET] = hers[THE_LEAD_SET];

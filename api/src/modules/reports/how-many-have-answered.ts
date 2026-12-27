@@ -105,7 +105,7 @@ export function whoHasAnswered<T extends SomebodyWhoMightAnswer>(people: T[], se
        comes after it. Olu, added in session 3, read "Juma, Neema and Olu haven't started yet" about session 2 (release test, 22 November). */
     if (!did && theirSessions(p).length > 0 && theirSessions(p).every((c) => (c.sessionNumber ?? sessionNumber) > sessionNumber)) continue;
     if (p.managingOnly && theLeadOnlyAsks) continue;
-    if (checksInOnlyWhenTheyChoose(p) && !did) continue;
+    if (checksInOnlyWhenTheyChoose(p, people) && !did) continue;
     if (isHeldAtTheDoor(p) && !did) { out.notLetIn.push(p.id); continue; }
     if (p.awayUntil && !did) { out.away[p.id] = p.awayUntil; continue; }
     out.onTheCheckIn.push(p.id);

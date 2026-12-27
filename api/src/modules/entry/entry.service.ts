@@ -491,6 +491,8 @@ export function buildEntrySystemPrompt(
    * there is nothing to work out. See the-scenario-table.ts.
    */
   const scenarioPack = anchorPack ?? buildScenarioPackForParty(scenario, partyType, moment, 'first');
+  /* Who they have named so far, for both blocks below, so one never says nobody is known while the other names them. */
+  const named = (peopleNamed ?? []).filter((p) => p?.trim()).map((label) => ({ label }));
   const runtimeCtx = buildRuntimeContext({
     scenario,
     partyType,
@@ -499,11 +501,12 @@ export function buildEntrySystemPrompt(
     /* Never a key and never a made-up name: the model reads "GROUND:" as the check-in's name and says it back. */
     groundLabel: aNameAPersonGave(groundLabel) ?? 'not named yet',
     trustLevel: 'building',
+    otherParties: named.length ? named : undefined,
   });
   const settled = alreadyEstablished({
     scenario,
     groundLabel: aNameAPersonGave(groundLabel),
-    otherParties: (peopleNamed ?? []).filter((p) => p?.trim()).map((label) => ({ label })),
+    otherParties: named,
     /* The entry chat has no participant row and no admin brief yet - the situation and the people
        are what it knows, and the people are what it was asking for twice. */
     roleAsDescribed: null,
@@ -1942,16 +1945,16 @@ from finishing at all.`;
     const made = await this.commitTheSetup(organizationId, initiatorId, dto);
     await this.keepTheUnfinishedSetup(initiatorId, null).catch(() => undefined);
     /* The end of the setup chat is the start: an admin is offered the suites, once, and their answer is read in Ask (the-suites-offered-at-the-start.ts). */
-    const suitesOffer = (made as any)?.groundId ? await this.theSuitesOffered(organizationId, initiatorId).catch(() => null) : null;
+    const suitesOffer = (made as any)?.groundId ? await this.theSuitesOffered(organizationId, initiatorId, withoutBankDetails((dto.leadsOwnWords ?? []).join('\n\n'))).catch(() => null) : null;
     return suitesOffer ? { ...made, suitesOffer } : made;
   }
 
   /** The suites offered to this admin at the end of the setup chat, parked under the key their Ask uses; null when they are not offered them now. */
-  private async theSuitesOffered(organizationId: string, userId: string): Promise<string | null> {
+  private async theSuitesOffered(organizationId: string, userId: string, words: string): Promise<string | null> {
     /* Their Ask entry, or the key Ask makes one under on their first question (ask.service.ts, whoIsAsking). */
     const mine = await this.prisma.person.findFirst({ where: { organizationId, active: true, linkedUserId: userId }, select: { externalId: true } }).catch(() => null);
     const extract = typeof (this.anthropic as any)?.extract === 'function' ? (...a: any[]) => (this.anthropic as any).extract(...a) : undefined;
-    return theSuitesOfferedAtTheStart(this.prisma as any, extract, { organizationId, userId, who: mine?.externalId ?? userId });
+    return theSuitesOfferedAtTheStart(this.prisma as any, extract, { organizationId, userId, who: mine?.externalId ?? userId, words });
   }
 
   private async commitTheSetup(

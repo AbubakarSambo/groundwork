@@ -281,7 +281,7 @@ export function oneThingToThinkAbout(
 
   /* 1. Down as won, and no payment record by then. A signed order whose customer pays on a day still to come is proof of the sale, and nothing to chase yet (O-7). */
   for (const { d, s } of now) {
-    if (!same(s.stage, last)) continue;
+    if (!same(s.stage, last) || d.paidOnItsProject) continue;
     if (d.paid && d.paidOn && d.paidOn.getTime() <= at.getTime()) continue;
     const paysOn = d.signed ? theDateNamedIn(String((d as any).paysWhen ?? ''), at) : null;
     if (paysOn && paysOn.getTime() + 86_400_000 > at.getTime()) continue;

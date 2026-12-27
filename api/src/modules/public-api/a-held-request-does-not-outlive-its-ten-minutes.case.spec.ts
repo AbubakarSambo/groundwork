@@ -26,6 +26,24 @@ describe('Wanjiku asks for leave in her check-in', () => {
     expect(h.thread()?.requestWords ?? null).toBeNull();
   });
 
+  /* The Busara run, B3.1 and B3.4: Ask's question and the check-in's own came in one message, and her answer went into the check-in. */
+  it.each([['a question about the check-in she is setting up', 'talking', 'Which days are your session days?'], ['a change waiting for her yes', 'confirm', 'Shall I make this change?']])(
+    'while %s waits, her check-in does not open after it; once it is settled, it does', async (_what, asked, question) => {
+      const h = anInboundHarness({ open: [{ ...CHECK_IN, status: 'NOT_STARTED' }] });
+      h.prisma.person.findUnique = jest.fn(async () => ({ whatsappStoppedAt: null, externalId: 'ext-1' }));
+      let waits: any = { id: 'pr-1', kind: 'check_in_setup', state: 'PARKED', summary: question, payload: { asked, channel: 'whatsapp', newOnes: [{ updatesOn: 'the lab study', people: [{ name: 'Mercy Odhiambo', email: 'mercy@demo.test' }], cadence: 'WEEKLY', day: 'Monday' }], changes: [], said: [] }, createdAt: new Date() };
+      h.prisma.assistantProposal = { findFirst: jest.fn(async () => null), findMany: jest.fn(async ({ where }: any) => (waits && where.payload?.equals === 'whatsapp' ? [waits] : [])) };
+      h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'request', checkInId: null, stops: false }));
+      h.assistant.respond.mockResolvedValue({ blocks: [{ type: 'text', body: question }] });
+      await h.service.handle('org-1', h.message('Open a check-in for our lab study.'), 'ours');
+      expect(h.said).toEqual([question]);
+      expect(h.conversation.open).not.toHaveBeenCalled();
+      waits = null;
+      h.assistant.respond.mockResolvedValue({ blocks: [{ type: 'text', body: 'That is done.' }] });
+      await h.service.handle('org-1', h.message('Yes, Tuesdays.'), 'ours');
+      expect(h.said[1]).toBe('That is done.\n\nYour check-in for Sales team daily is open.\n\nWhat moved since last time?');
+    });
+
   it('a voice note the transcriber was unsure of is read at once, with the doubt given to the reading, and nothing is held', async () => {
     const h = anInboundHarness({ open: [CHECK_IN], thread: { checkInId: 'ci1' } });
     h.whatsapp.fetchMediaOn.mockResolvedValue({ buffer: Buffer.from('ogg'), mimeType: 'audio/ogg' });

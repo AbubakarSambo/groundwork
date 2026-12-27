@@ -65,11 +65,11 @@ const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
  */
 export async function theOpenRoundOf(prisma: any, groundId: string): Promise<number> {
   const [people, rows] = await Promise.all([
-    prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, managingOnly: true, partyType: true, userId: true } }).then((rows: any[]) => withWhoIsNotLetInMarked(prisma, rows ?? [])),
+    prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, managingOnly: true, partyType: true, leftAt: true, userId: true } }).then((rows: any[]) => withWhoIsNotLetInMarked(prisma, rows ?? [])),
     prisma.checkIn.findMany({ where: { groundId, isSetup: false }, select: { participantId: true, sessionNumber: true, status: true } }),
   ]);
   /* Decision 133: the clock is the team's; the lead checks in when they choose. */
-  const givers = new Set((people as any[]).filter((p) => owesThisSession(p) && !isNotLetInYet(p)).map((p) => p.id));
+  const givers = new Set((people as any[]).filter((p) => owesThisSession(p, people as any[]) && !isNotLetInYet(p)).map((p) => p.id));
   const mine = (rows as any[]).filter((c) => givers.has(c.participantId));
   return mine.length ? whichRoundIsOpen(mine as any) : Math.max(1, ...(rows as any[]).map((c) => c.sessionNumber ?? 1));
 }

@@ -1,6 +1,6 @@
 import { anOrganisationToSetUp, ORG } from './an-organisation-to-set-up-for-specs';
 import { WHAT_A_MESSAGE_IS_SCHEMA, A_STEP_WAITING_SCHEMA, itIsForACheckIn } from './who-a-message-is-for';
-import { aSayBackWaitingFor } from './a-check-in-set-up-by-talking';
+import { aSayBackWaitingFor, CHECK_IN_SETUP_KIND } from './a-check-in-set-up-by-talking';
 import { theAnswerInItsShape } from './a-question-is-answered-from-the-documents';
 
 /**
@@ -74,5 +74,28 @@ describe('a reply to a waiting set-up stays with it', () => {
     const read = { lead: 'Sick leave of more than two working days needs a sick note.', points: ['Each person has 10 days of paid sick leave a year.'], offer: 'Shall I set it up like this?' };
     expect(theAnswerInItsShape(read, { all: 2000 })).toContain('Shall I set it up like this?');
     expect(theAnswerInItsShape(read, { all: 2000, offers: false })).toBe('Sick leave of more than two working days needs a sick note.\n\nEach person has 10 days of paid sick leave a year.');
+  });
+
+  /* The Busara run, B3.4: Subira was asked which days are her session days; on WhatsApp the reading did not see that a set-up asked on WhatsApp waited. */
+  it('her answer to a question about a check-in she is setting up goes to it, on the door it was asked on', async () => {
+    const o = grace('the_check_in');
+    const setUp = { id: 'pr-lab', state: 'PARKED', kind: CHECK_IN_SETUP_KIND, personExternalId: 'p-grace', summary: 'Which days are your session days?', payload: { asked: 'talking', channel: 'whatsapp' }, createdAt: new Date() };
+    (o.prisma.assistantProposal as any).findMany = jest.fn(async ({ where }: any) => (where?.payload?.equals === setUp.payload.channel && (!where.state || where.state === setUp.state) ? [setUp] : []));
+    expect((await read(o, 'Tuesdays and Thursdays.')).is).toBe('request');
+    /* Set aside, it holds nothing back: news is news. */
+    setUp.state = 'DROPPED';
+    expect((await read(o, 'The office move is done.')).is).toBe('note');
+  });
+
+  it('a check-in waiting for them to confirm it is among what the reading sees, with its client', async () => {
+    const o = grace('ask');
+    o.prisma.ground = { ...(o.prisma.ground ?? {}), findMany: jest.fn(async ({ where }: any) => (where?.status === 'AWAITING_LEAD' ? [{ id: 'g-savings', label: 'Savings groups' }] : [])) };
+    o.prisma.workItem = { ...((o.prisma as any).workItem ?? {}), findMany: jest.fn(async () => [{ groundId: 'g-savings', fields: { Client: 'Mavuno Demo Trust' } }]) };
+    o.prisma.person.findFirst = jest.fn(async () => ({ externalId: 'p-grace', linkedUserId: 'u-grace', email: 'grace@demo.test' }));
+    (o.prisma.assistantProposal as any).findMany = jest.fn(async () => []);
+    const seen: string[] = [];
+    (o.assistant as any).engine.extract = jest.fn(async (_p: string, h: any[], tool: any) => { if (tool?.name === WHAT_A_MESSAGE_IS_SCHEMA.name) { seen.push(h[0].content); return { is: 'request' }; } return null; });
+    await read(o, 'I confirm the Mavuno project.');
+    expect(seen[0]).toContain('- (ask) The check-in "Savings groups", for the client Mavuno Demo Trust, was set up for them to run, and waits for them to confirm it. Nobody in it is invited until they do.');
   });
 });

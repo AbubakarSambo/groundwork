@@ -110,13 +110,13 @@ describe('missed check-ins, told to the person first (decision 136)', () => {
    * "You've missed your last two check-ins" email on one day. The notice now rides inside the opening email, and on a day an
    * opening already went any other way it is not sent separately.
    */
-  it('on a day the WhatsApp opening went to Brian, no separate missed email goes', async () => {
+  /* Changed 27 December 2026: whether it goes on that day is the one-a-day rule's, at the door (one-routine-message-a-day.case.spec.ts, "Mercy's day"). */
+  it('on a day the door holds it back, because the opening was his one message, it is not kept as told and is tried again', async () => {
     const { prisma } = world();
-    prisma.person = { findMany: jest.fn().mockResolvedValue([{ email: 'brian@x.test', phone: '+254700000002' }]) };
-    prisma.whatsAppSend = { findFirst: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(where.phone.in.includes('+254700000002') && where.kind.startsWith === 'checkin-open' ? { id: 's1' } : null)) };
-    const email = { sendMissedCheckIns: jest.fn().mockResolvedValue('sent') };
-    await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW);
-    expect(email.sendMissedCheckIns).not.toHaveBeenCalled();
+    const email = { sendMissedCheckIns: jest.fn().mockResolvedValue('suppressed') };
+    expect(await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW)).toEqual({ tried: 0 });
+    email.sendMissedCheckIns.mockResolvedValue('sent');
+    expect((await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW)).tried).toBeGreaterThan(0);
   });
 
   it('the opening email carries the notice, once, and the separate email is then never sent', async () => {

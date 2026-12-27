@@ -373,6 +373,21 @@ describe('an admin of the organisation who does not run the check-in', () => {
     expect(JSON.stringify(r)).not.toMatch(/second driver|Probation|The work stops|A lot of communicating/);
   });
 
+  it('the chief executive, not in it, reads the team\'s week in numbers by their duty, and nothing about one person', async () => {
+    const c = aCheckIn();
+    Object.assign(await c.prisma.ground.findUnique({}), { mode: 'SHARED', status: 'ACTIVE' });
+    c.prisma.organizationSuite = { findUnique: jest.fn(async () => ({ answers: { chiefExecutive: 'u-zainab' } })) };
+    c.prisma.organizationMembership = { findUnique: jest.fn(async () => ({ role: 'MEMBER', heldForASeat: false })) };
+    await c.svc.build('g1', AT);
+    const r = await c.svc.read('g1', { userId: 'u-zainab', role: 'MEMBER', organizationId: 'org' }, AT);
+    expect(r.inNumbers!.map((n) => n.says)).toContain("The team's freezers sold went from 12 to 17 this week, against the aim of 40.");
+    expect(r.eachPerson).toEqual([]);
+    expect(r).not.toHaveProperty('saying');
+    expect(r).not.toHaveProperty('forNextWeek');
+    expect(JSON.stringify(r)).not.toMatch(/second driver|Probation|The work stops|A lot of communicating/);
+    await expect(c.svc.read('g1', { userId: 'u-somebody', role: 'MEMBER', organizationId: 'org' }, AT)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('reads nothing at all of an evaluation check-in they were not given', async () => {
     const c = aCheckIn('PIP');
     await c.svc.build('g1', AT);
