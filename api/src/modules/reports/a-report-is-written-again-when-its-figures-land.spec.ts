@@ -18,7 +18,8 @@ describe('D-02-R4-01: the report is written again when its figures land', () => 
     const synthesize = jest.fn(async () => undefined);
     await aListener(synthesize).onTheRecordChanged({ groundId: 'g-kitengela' });
     /* Changed for recording 19: the write is told whether people made the change, so only that stops a write under way. */
-    expect(synthesize).toHaveBeenCalledWith('g-kitengela', { peopleChangedIt: true });
+    /* Changed 27 December: and whether it is written whatever moved, so a write that waited may find it has nothing to do. */
+    expect(synthesize).toHaveBeenCalledWith('g-kitengela', { peopleChangedIt: true, whateverMoved: false });
     expect(GroundworkEvents.RECORD_CHANGED).toBe('record.changed');
   });
   /* Fix plan 15, U1 (D-02-R14-01): the weekly report was built at 14:12, the 730 landed after it, and the weekly report kept overtime at 0. */

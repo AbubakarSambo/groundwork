@@ -620,7 +620,7 @@ export interface TheRiskWritersDoors {
   /** The organisation's history as the lead reads it (history.md, through the Librarian). Absent, the writer reads it itself. */
   history?: (organizationId: string, leadUserId: string) => Promise<string | null>;
   /** The story written again (the report, then the week), when the record it was written from moved. Given by the event's follower only. */
-  story?: (groundId: string) => Promise<unknown>;
+  story?: (groundId: string, whateverMoved: boolean) => Promise<unknown>;
   /** What is written from the record by code alone (the running week, with what only the lead can settle), once the waits are read. */
   first?: (groundId: string) => Promise<unknown>;
 }
@@ -1036,7 +1036,7 @@ export function afterTheRecordChanged(doors: TheRiskWritersDoors, groundId: stri
        story is written, it skipped every report whose record had not moved, so the D2U2 report kept the network picture and the shared
        picture the old code wrote, and the run that "wrote all 75 reports again" wrote 13. A history kept by Ask is read by the risks,
        not the story, so it asks for everything but the story. */
-    if (doors.story && now && (said.theStoryToo || now.story !== kept?.story)) await doors.story(groundId).catch(() => null);
+    if (doors.story && now && (said.theStoryToo || now.story !== kept?.story)) await doors.story(groundId, said.theStoryToo).catch(() => null);
     const moved = now && !said.heard && !said.everything ? new Set(Object.keys(now.items).filter((id) => now.items[id] !== kept?.items?.[id])) : null;
     /* The patterns across an office's items rest on the same items, so they are read again when an item moved, before the risks, which read them. */
     if (!moved || moved.size) await readThePatternsInAnOfficesItems({ prisma: doors.prisma, anthropic: engine.anthropic as any }, groundId).catch(() => null);

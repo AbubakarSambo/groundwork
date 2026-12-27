@@ -258,8 +258,9 @@ describe('the record changing does not write a report for an answer its own even
     r.closes['p-kito'] = assessedAt('08:45');
     r.closes['p-tobi'] = assessedAt('08:46');
     await r.service.writeTheStoryAgain('g-spend');
-    /* Changed 26 December (fix round 30, DA): a write the record changing asks for stops if the record changes again before it is stored. */
-    expect(r.service.synthesize).toHaveBeenCalledWith('g-spend', undefined, { stopsWhenTheRecordMovesOn: true });
+    /* Changed 26 December (fix round 30, DA): a write the record changing asks for stops if the record changes again before it is stored.
+       Changed 27 December: and it asks, when its turn comes, whether the report is still behind. */
+    expect(r.service.synthesize).toHaveBeenCalledWith('g-spend', undefined, { stopsWhenTheRecordMovesOn: true, onlyIf: expect.any(Function) });
   });
 });
 

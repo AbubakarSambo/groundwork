@@ -47,7 +47,7 @@ export const theAnswersAReportReads = (groundId: string, sessionNumber?: number)
  * check-in 2 closed while the model was out, its read owed; the share went ahead, as it should, and his close message said the report
  * found the spare parts still waiting on the Ministry since 14 October, beside the risk that said them done on his word since Tuesday.
  */
-export async function theAnswersItHasNotRead(db: any, r: AReportToCatchUp, sessionNumber: number, now: Date = new Date()): Promise<{ beingRead: number; cameInAfter: number; owed: number }> {
+export async function theAnswersItHasNotRead(db: any, r: AReportToCatchUp, sessionNumber?: number, now: Date = new Date()): Promise<{ beingRead: number; cameInAfter: number; owed: number }> {
   const since = r.builtAt ?? null;
   if (!since) return { beingRead: 0, cameInAfter: 0, owed: 0 };
   const rows: { id?: string; completedAt?: Date | string | null; sessionReport?: unknown; writesOwed?: unknown }[] = (await Promise.resolve(db.checkIn?.findMany?.({ where: theAnswersAReportReads(r.groundId, sessionNumber), select: { id: true, completedAt: true, sessionReport: true, writesOwed: true } })).catch(() => [])) ?? [];
@@ -66,8 +66,8 @@ export async function theAnswersItHasNotRead(db: any, r: AReportToCatchUp, sessi
   return { beingRead, cameInAfter, owed };
 }
 
-/** The answers of this session the report, as stored now, was not written from: the share and the close message ask this, and nothing else. */
-export async function whatTheStoredReportHasNotReadOf(db: any, groundId: string, sessionNumber: number): Promise<{ beingRead: number; cameInAfter: number; owed: number }> {
+/** The answers of this session (of every session, given none) the report, as stored now, was not written from: the share and the close message ask this, and nothing else. */
+export async function whatTheStoredReportHasNotReadOf(db: any, groundId: string, sessionNumber?: number): Promise<{ beingRead: number; cameInAfter: number; owed: number }> {
   const report = await Promise.resolve(db?.report?.findUnique?.({ where: { groundId }, select: { builtAt: true } })).catch(() => null);
   return theAnswersItHasNotRead(db, { groundId, builtAt: report?.builtAt ?? null }, sessionNumber);
 }

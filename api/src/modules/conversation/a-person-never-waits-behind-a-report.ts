@@ -15,6 +15,8 @@ export class TheTwoLanes {
   private peopleWaiting = 0;
   private running = 0;
   private readonly queue: (() => void)[] = [];
+  /** The reads nothing waits for: let in only when the queue above is empty. */
+  private readonly last: (() => void)[] = [];
 
   constructor(private readonly room = 3, private readonly roomWhilePeopleWait = 1) {}
 
@@ -50,10 +52,13 @@ export class TheTwoLanes {
    * answer by email waited its full five minutes for it. Every answer, board and report is written from the record, so the
    * read goes in the lane of a call somebody waits on (anthropic.service.ts, `theRecord`): it starts at once and holds the reports to one
    * at a time while it runs. The queue's front door is gone.
+   *
+   * `nothingWaitsForIt` IS LET IN LAST (27 December 2026). Each check-in starts five to ten pattern reads together, and a report's calls came
+   * in one at a time behind them, so with this queue the middle wait for a report went from about 80 seconds to about 240.
    */
-  async inTheBackground<T>(work: () => Promise<T>): Promise<T> {
-    if (this.queue.length === 0 && this.thereIsRoom()) this.running++;
-    else await new Promise<void>((go) => this.queue.push(go));
+  async inTheBackground<T>(work: () => Promise<T>, nothingWaitsForIt = false): Promise<T> {
+    if (this.queued === 0 && this.thereIsRoom()) this.running++;
+    else await new Promise<void>((go) => (nothingWaitsForIt ? this.last : this.queue).push(go));
     try {
       return await work();
     } finally {
@@ -64,7 +69,11 @@ export class TheTwoLanes {
 
   /** What is running and waiting now, for the log and the tests. */
   get now(): { peopleWaiting: number; background: number; queued: number } {
-    return { peopleWaiting: this.peopleWaiting, background: this.running, queued: this.queue.length };
+    return { peopleWaiting: this.peopleWaiting, background: this.running, queued: this.queued };
+  }
+
+  private get queued(): number {
+    return this.queue.length + this.last.length;
   }
 
   private thereIsRoom(): boolean {
@@ -73,9 +82,9 @@ export class TheTwoLanes {
 
   /* The slot is taken here, as the next one is let in, so two that finish together cannot let in more than there is room for. */
   private letTheNextOneIn(): void {
-    while (this.queue.length && this.thereIsRoom()) {
+    while (this.queued && this.thereIsRoom()) {
       this.running++;
-      this.queue.shift()!();
+      (this.queue.shift() ?? this.last.shift())!();
     }
   }
 }

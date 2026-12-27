@@ -693,7 +693,9 @@ export function aCatchAllQuestion(q: string): boolean {
 const theEnginesOwnLines = new WeakMap<object, string[]>();
 
 /** How a report write is asked for: one the record changing asked for stops once the record changes again (fix round 30, DA). */
-interface AStoryWrite { stopsWhenTheRecordMovesOn?: boolean }
+interface AStoryWrite { stopsWhenTheRecordMovesOn?: boolean; /** Asked when its turn comes: false, and nothing is written. */ onlyIf?: () => Promise<boolean> }
+/** One waiting run for each kind of ask: a rewrite that may find nothing to do is never shared with a write that must be made. */
+const theWaitingWrite = (groundId: string, sessionNumber: number | undefined, o: AStoryWrite) => `${groundId}:${sessionNumber ?? ''}${o.onlyIf ? ':where it is behind' : ''}`;
 class TheRecordMovedOn extends Error { constructor(groundId: string) { super(`The record of ${groundId} changed while its report was written.`); } }
 
 @Injectable()
@@ -1150,7 +1152,7 @@ export class ReportsService {
    * was kept on 14 December, the day check-in 1 was answered. With no session (a share, the hourly catch-up), the highest ready round is kept.
    */
   async synthesize(groundId: string, sessionNumber?: number, o: AStoryWrite = {}) {
-    const waitingFor = `${groundId}:${sessionNumber ?? ''}`;
+    const waitingFor = theWaitingWrite(groundId, sessionNumber, o);
     const waiting = this.synthesisWaiting.get(waitingFor);
     if (waiting) return waiting;
     this.synthesesOut?.begin(groundId);
@@ -1162,10 +1164,11 @@ export class ReportsService {
   }
 
   private async synthesizeInTurn(groundId: string, sessionNumber?: number, o: AStoryWrite = {}) {
-    const waitingFor = `${groundId}:${sessionNumber ?? ''}`;
+    const waitingFor = theWaitingWrite(groundId, sessionNumber, o);
     const after = this.synthesisQueue.get(groundId) ?? Promise.resolve();
-    const mine = after.then(() => {
+    const mine = after.then(async () => {
       this.synthesisWaiting.delete(waitingFor);
+      if (o.onlyIf && !(await o.onlyIf())) return undefined;
       return this.synthesizeInTheOrganisationsDay(groundId, sessionNumber, o);
     });
     if (this.synthesisQueue.has(groundId)) this.synthesisWaiting.set(waitingFor, mine);
@@ -5912,11 +5915,10 @@ happened, and what is in the way.`;
      * kept when it closed, so what came in since does not move it.
      */
     if (itIsTheOneHeld) {
-      const [now, kept, notRead] = await Promise.all([theFingerprintsOf(this.prisma, groundId).catch(() => null), theFingerprintsKept(this.prisma, groundId), this.whatItHasNotReadOf(groundId, session)]);
       /* The rewrite is waited for no longer than a model call may take, then shares itself when done (recording 13, F2.6). And an answer
          ready after the report was written is read by writing it again, whether or not it moved the story: an answer that wrote no line
          left the story as it was, and the share below waited for it for ever with nothing writing it (recording 17, ceb8fa64). */
-      if ((now && now.story !== kept?.story) || notRead.cameInAfter > 0) {
+      if (await this.theReportIsBehind(groundId)) {
         const rewrite = this.writeTheStoryAgain(groundId).catch((err: any) => this.logger.warn(`Writing the report of ${groundId} again before sharing it failed: ${err?.message}`));
         const cap = (this.anthropic as { theLongestCall?: number } | null)?.theLongestCall ?? 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -9117,8 +9119,12 @@ A previous attempt had to be discarded in part. Rewrite it so that no field name
    * answer is still being read (the read's one owner, theAnswersStillBeingRead): its lines are on the record minutes before it is ready,
    * and its own finish writes the report (the reports listener, on the assessment being ready), so it is written once, not twice (month
    * run 11, 12 December 2026).
+   *
+   * AND NOT WHERE THE WRITE BEFORE IT READ THE SAME RECORD (27 December 2026). It can wait minutes behind a write under way, and nobody asked
+   * again when its turn came, so everybody finishing wrote one report twice from one record and was told of it minutes later.
+   * `whateverMoved`: asked for after a change the record does not show (who may see targets), so it is always written.
    */
-  async writeTheStoryAgain(groundId: string, o: { peopleChangedIt?: boolean } = {}): Promise<void> {
+  async writeTheStoryAgain(groundId: string, o: { peopleChangedIt?: boolean; whateverMoved?: boolean } = {}): Promise<void> {
     if ((await theAnswersStillBeingRead(this.prisma, groundId).catch(() => [])).length) return;
     /*
      * ONLY A CHANGE PEOPLE MADE STOPS THE WRITE UNDER WAY (recording 19): a line, a correction, a file or a message. Counted before this
@@ -9127,10 +9133,16 @@ A previous attempt had to be discarded in part. Rewrite it so that no field name
      * write of f796676d fourteen times in eighty minutes, and no report was stored.
      */
     if (o.peopleChangedIt) this.theRecordsChanges.set(groundId, (this.theRecordsChanges.get(groundId) ?? 0) + 1);
-    await this.synthesize(groundId, undefined, { stopsWhenTheRecordMovesOn: true }).catch((err) => {
+    await this.synthesize(groundId, undefined, { stopsWhenTheRecordMovesOn: true, ...(o.whateverMoved ? {} : { onlyIf: () => this.theReportIsBehind(groundId) }) }).catch((err) => {
       if (!(err instanceof TheRecordMovedOn)) throw err;
       this.logger.log(`The report for ${groundId} stopped part-way: the record changed again, so it is written from the record as it is now.`);
     });
+  }
+
+  /** Whether the report, as stored now, was written before the record it is on moved, or before an answer it reads was ready. */
+  private async theReportIsBehind(groundId: string): Promise<boolean> {
+    const [now, kept, notRead] = await Promise.all([theFingerprintsOf(this.prisma, groundId).catch(() => null), theFingerprintsKept(this.prisma, groundId), whatTheStoredReportHasNotReadOf(this.prisma, groundId)]);
+    return (!!now && now.story !== kept?.story) || notRead.cameInAfter > 0;
   }
 
   /** How many times each check-in's record has changed, as the record-changed lane counted it: a write it asked for reads this to stop. */
