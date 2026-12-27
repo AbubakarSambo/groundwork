@@ -7,7 +7,7 @@ import { whatYouSentThatNoCheckInHeld } from '../assistant/what-somebody-in-no-c
 import { createHash } from 'crypto';
 import { whatTheReportLeavesOpenOnNoItem } from '../reports/what-the-report-leaves-open';
 import { Logger } from '@nestjs/common';
-import { PLAIN_WORDS, A_DAY_IN_A_SENTENCE } from '../conversation/plain-words';
+import { PLAIN_WORDS, A_DAY_IN_A_SENTENCE, WHEN_TWO_ACCOUNTS_DISAGREE } from '../conversation/plain-words';
 import { targetsFor, UNLESS_SOMEBODY_SAYS } from './whose-number-is-whose-business';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theDifferencesOf } from '../alignment/the-reconciliation-runs';
@@ -15,7 +15,7 @@ import { whenTheDocumentsBeingReadAreDone } from '../conversation/the-read-is-ow
 import { stillOpen, theDifferenceSaid } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { whatWasPassedOnInTheCheckIn } from '../conversation/what-was-sent-through-groundwork';
-import { clearTheWaitsTheRecordEnds } from '../conversation/a-wait-is-over-from-what-it-means';
+import { clearTheWaitsTheRecordEnds, theDaysTheWaitsBeganPutRight } from '../conversation/a-wait-is-over-from-what-it-means';
 import { currencyIn, anAmountAsDocumentsWriteIt, type AMoney } from '../principal-work/the-money';
 import { theyMayReadThisRecord, theyMayReadThisName, theCheckInsWallFor, whoseRecordItIs } from './who-may-read-a-record';
 import { THE_LEAD } from '../conversation/who-may-read-a-line';
@@ -186,7 +186,7 @@ What the lead asked each check-in to give is what a full answer holds where ther
 
 Each item gives the day it is due, from its one owner: the item's own day, or the day of the target it is part of. That is its only due day, whatever its details, the words it came from or a weekday say: never work out, move or add a due day yourself, and never call it due on any other day. An item that says it has no due day has no deadline: it is never late or overdue and nothing is missing from it, so it carries no risk of being late. A notice date or an expiry date in a document filed on an item is that document's own day, never the item's due day. What a promise waits on is read on its own: where it waits on something another person owes, and what was said shows that thing is held up, the wait can be a risk like any other. Where a promise is tied to something that has to happen first (such as "after each audit" or "once the invoice comes"), it is not due before somebody has said that very thing has happened and the time the work needs after it has passed; never take that thing as happened because another item moved or because of a stage. Never make up a day for a promise, and never give it a day before the day it was made.
 
-Read every date and every amount against today's date yourself. A risk is something on one item that will cost money, miss a day that matters, or break one of the lead's own rules, unless somebody acts by a certain day. A difference the documents do not agree on is told to the lead in Groundwork's own words wherever the risks are; write a risk from one only where it is on an item (a sheet's total that is wrong, filed on the budget it counts against). For each risk, give:
+Read every date and every amount against today's date yourself. A risk is something on one item that will cost money, miss a day that matters, or break one of the lead's own rules, unless somebody acts by a certain day. A difference the documents do not agree on is told to the lead in Groundwork's own words wherever the risks are; write a risk from one only where it is on an item (a sheet's total that is wrong, filed on the budget it counts against). Never set two people's words against each other in a risk yourself: where people see a thing differently is the report's differences listed above, and only those. ${WHEN_TWO_ACCOUNTS_DISAGREE} For each risk, give:
 - item: the id of the item it is on: where one thing touches several items, the item it holds up most.
 - also_items: the ids of the other items that same thing touches, such as one reshoot that two pages wait for, or one week's total that trips on two units push over a limit; otherwise an empty list.
 - differences: the ids of the differences listed, from the documents or from the report, that are about this same thing, such as the difference it comes from, or the report's line about the very thing the item needs or about who must act on it, so the risk and each of them are told as one thing; otherwise an empty list.
@@ -1020,6 +1020,8 @@ export function afterTheRecordChanged(doors: TheRiskWritersDoors, groundId: stri
     /* The waits are read again only where something moved since the story was written, or words were heard: an hour with nothing new asks nothing. */
     if (said.heard || said.everything || !now || now.story !== kept?.story) {
       await clearTheWaitsTheRecordEnds(doors.prisma, engine.anthropic as any, null, groundId).catch(() => null);
+      /* And the day a wait began, where the words it was raised in were put right since (retest 34, D-20-R33-01). */
+      await theDaysTheWaitsBeganPutRight(doors.prisma, engine.anthropic as any, groundId).catch(() => 0);
       now = await prints();
     }
     /* After the waits are read and before the risks, so What needs you never keeps an ended wait (recordings 10 and 13). */

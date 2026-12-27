@@ -218,7 +218,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
     sourceIds.length ? Promise.resolve(prisma?.recordEntry?.findMany?.({ where: { id: { in: sourceIds } }, select: { id: true, participantId: true } })).catch(() => []) : [],
     /* A voice note kept with no words yet (theTranscriptKept): it came, and has not been read. */
     userIds.length ? Promise.resolve(prisma?.voiceNote?.findMany?.({ where: { userId: { in: userIds }, transcript: null }, select: { id: true, userId: true, createdAt: true }, orderBy: { createdAt: 'asc' } })).catch(() => []) : [],
-    opts.asOf ? Promise.resolve(prisma?.recordEntry?.findMany?.({ where: { participant: { groundId }, replacedAt: { not: null } }, select: { checkInId: true, createdAt: true, replacedAt: true } })).catch(() => []) : [],
+    Promise.resolve(prisma?.recordEntry?.findMany?.({ where: { participant: { groundId }, replacedAt: { not: null } }, select: { id: true, participantId: true, checkInId: true, createdAt: true, replacedAt: true } })).catch(() => []),
     Promise.resolve(prisma?.groundDocument?.findMany?.({ where: { groundId }, select: { id: true, participantId: true, createdAt: true, fileName: true, holds: true, content: true, evidence: { select: { id: true, shows: true, workItemId: true } } }, orderBy: { createdAt: 'asc' } })).catch(() => []),
     /* The line the numbers read tied to each target, one per person (readTheNumbersOffTheRecord). */
     Promise.resolve(prisma?.groundObjectiveSaid?.findMany?.({ where: { groundId }, select: { objectiveId: true, participantId: true, said: true, count: true } })).catch(() => []),
@@ -248,11 +248,31 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
   const waits = theWaitsAsTheAccountReadsThem(theWaitsAsABoardReadsThem(((waitRows ?? []) as any[]).filter((w) => !opts.asOf || by(w.createdAt, day)), theLeadsParticipantId))
     .map((w) => (opts.asOf && !w.open && w.ended?.on && !by(w.ended.on, day) ? { ...w, open: true, ended: null } : w));
   const lineOf = new Map(lines.map((l) => [l.id, l]));
+  /*
+   * THE LINE THAT TOOK A REPLACED LINE'S PLACE (retest 34, D-20-R33-01). A correction stamps the line replaced and writes the line that takes
+   * its place in the same check-in, by the same person, at that moment. What pointed at the old line (an item's first line, a stage, a
+   * detail) still pointed at it, so the KCB item kept Omari's "on Monday" after he put it right to Tuesday 12 January, and the Reefers item
+   * Wairimu's "Tuesday night". Each pointer is read as the line now in its place, followed to the latest.
+   */
+  const replacedRows = new Map(((replaced ?? []) as any[]).map((r) => [String(r.id), r]));
+  const nowInPlaceOf = (id: string | null | undefined): ALineSaid | null => {
+    let at = id ? String(id) : null;
+    for (let n = 0; at && n < 8; n += 1) {
+      const line = lineOf.get(at);
+      if (line) return line;
+      const r = replacedRows.get(at);
+      if (!r?.replacedAt) return null;
+      const when = new Date(r.replacedAt).getTime();
+      at = lines.find((l) => l.checkInId === r.checkInId && l.participantId === r.participantId && l.createdAt.getTime() === when)?.id
+        ?? [...replacedRows.values()].find((o) => o.checkInId === r.checkInId && o.participantId === r.participantId && new Date(o.createdAt).getTime() === when)?.id ?? null;
+    }
+    return null;
+  };
   const withHistory = items.map((i) => ({ name: String(i.name ?? '').trim(), stage: i.stage ?? null, stages: theStagesKept(i.fields) }));
   const standsNow = new Map(items.map((i) => [String(i.id), (i.stage ?? null) as string | null]));
 
   const itemAccounts: AnItemsAccount[] = items.map((i, n) => {
-    const cameFrom = i.sourceEntryId ? lineOf.get(String(i.sourceEntryId)) ?? null : null;
+    const cameFrom = nowInPlaceOf(i.sourceEntryId);
     const shown = (proof.get(String(i.id)) ?? []) as any[];
     const lead = whatTheLeadSet(i.fields);
     const due = theDayAThingIsDue(i, targets);
@@ -263,7 +283,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
     const writtenDown = i.createdAt ? new Date(i.createdAt).getTime() : Infinity;
     const after = Math.min(cameFrom ? cameFrom.createdAt.getTime() : 0, writtenDown);
     /* And the line each stage was put at by (recording 15, F2.8: Tunde's "Done." moved the packaging certificate to Done and names nothing). */
-    const tied = new Set([i.sourceEntryId, ...theDetailsWithTheirSources(i.fields).map((d) => d.from?.entryId), ...withHistory[n].stages.map((s) => s.from)].filter(Boolean).map(String));
+    const tied = new Set([i.sourceEntryId, ...theDetailsWithTheirSources(i.fields).map((d) => d.from?.entryId), ...withHistory[n].stages.map((s) => s.from)].filter(Boolean).map((id) => nowInPlaceOf(String(id))?.id ?? String(id)));
     const saidSince = [...lines, ...unread].filter((l) => l.createdAt.getTime() > after && (l.id !== cameFrom?.id || l.createdAt.getTime() > writtenDown)
       && (tied.has(l.id) || theItemsALineNames(`${l.answering ?? ''} ${l.text}`, [withHistory[n]]).length)).slice(-3);
     const lastSaidOn = saidSince.length ? aDayInItsZone(saidSince[saidSince.length - 1].createdAt, theDayZone(), true, now) : null;

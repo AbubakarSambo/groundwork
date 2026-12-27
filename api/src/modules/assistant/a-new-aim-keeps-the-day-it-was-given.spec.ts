@@ -81,6 +81,29 @@ describe('Moses asks for his new aim to be written down', () => {
   });
 });
 
+describe('his aim is written in the check-in it belongs to (retest 34, D-03-R34-01)', () => {
+  beforeEach(() => { jest.useFakeTimers({ now: TODAY, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'] }); });
+  afterEach(() => { jest.useRealTimers(); });
+
+  /* Stored apart from R8-03, Ask listed it while his My work read "You have not said you would do anything yet." and his R8-03 board read none. */
+  it('is asked back and written as an R8-03 promise, which My work and the board read, and never kept apart', async () => {
+    const R803 = { groundId: 'g-r803', ground: { label: 'R8-03 Kakumiro water tank repairs' } };
+    const m = moses((content) => ({ ...asTheModelReadsIt(), ...(content.includes('g-r803: the check-in "R8-03 Kakumiro water tank repairs"') ? { which: 'g-r803' } : {}) }));
+    const h: any = (m.service as any).prisma;
+    h.groundParticipant.findMany = jest.fn(async () => [R803, { groundId: 'g-hoima', ground: { label: 'S3-03 Hoima malaria nets' } }]);
+    h.groundParticipant.findFirst = jest.fn(async ({ where }: any) => (where.groundId === 'g-r803' && where.userId === MOSES.linkedUserId ? { id: 'gp-moses' } : null));
+    const inTheCheckIn: any[] = [];
+    h.groundCommitment = { create: jest.fn(async ({ data }: any) => { inTheCheckIn.push(data); return { id: 'gc-new', ...data }; }) };
+    const asked = await m.ask('My old plan of three tanks a week is gone now, good. Please write down my new aim: I will finish the last five rainwater tanks by Monday 15 March.');
+    expect(asked).toBe('Shall I add "Finish the last five rainwater tanks" as something you will do by Monday 15 March, in "R8-03 Kakumiro water tank repairs"?');
+    const done = await m.onWhatsApp('Yes');
+    console.log(`WHAT MOSES READS\n< ${asked}\n> Yes\n< ${done}`);
+    expect(done).toBe('I have added "Finish the last five rainwater tanks" as something you will do by Monday 15 March, in "R8-03 Kakumiro water tank repairs".');
+    expect(inTheCheckIn).toEqual([expect.objectContaining({ groundId: 'g-r803', participantId: 'gp-moses', text: 'Finish the last five rainwater tanks', whenSaid: 'by Monday 15 March', explicit: true, status: 'UNKNOWN' })]);
+    expect(m.written).toEqual([]);
+  });
+});
+
 describe('the draft keeps the day he gave, and only a real one', () => {
   it('keeps a day ahead, and leaves out a day gone or one with no aim', () => {
     expect(theDraftAsChecked({ promise: 'Finish the last five rainwater tanks.', dueOn: '2027-03-15' }, TODAY)).toEqual({ promise: 'Finish the last five rainwater tanks', dueOn: '2027-03-15' });

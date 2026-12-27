@@ -190,21 +190,8 @@ export const THE_NETWORK_REPORT_SCHEMA = {
           required: ['kind', 'whatTheyWant', 'howTheyDifferFromTheRest', 'said'],
         },
       },
-      whereTheyWantDifferentThings: {
-        type: 'array',
-        description: `Real contrasts and disagreements, including ones where both sides are reasonable. ${WHEN_TWO_ACCOUNTS_DISAGREE} Each line gives the day it was said: read each account on its own day.`,
-        items: {
-          type: 'object',
-          properties: {
-            lines: theLinesItRestsOn,
-            topic: { type: 'string' },
-            onePosition: { type: 'string' },
-            theOther: { type: 'string' },
-            whyItMatters: { type: 'string' },
-          },
-          required: ['topic', 'onePosition', 'theOther', 'whyItMatters'],
-        },
-      },
+      /* Where they want different things is the report's differences, served in this shape (theDifferencesAsTheNetworkSaysThem, retest 34):
+         a second list from this read set people against each other with nothing checking its sides. */
       whereThisCouldBeUseful: {
         type: 'array',
         description: 'Where the thing this check-in was asked about could actually help, grounded in what people said rather than in what would be nice to build. Each one names who it serves and what it would take.',
@@ -252,7 +239,7 @@ export function theNetworkInstruction(howManyAnswered: number, theQuestionAsked:
     'WHAT YOU MUST NOT DO.',
     '1. Never write a number, a state, a crop, a volume or a season that nobody said. If three accounts named a state, say three - do not round it into "many" and do not stretch it into "the majority".',
     '2. Never turn an opinion into a fact. "We think the roads are the problem" is what somebody thinks. "We lost a truckload to a fourteen-hour checkpoint delay" is what happened. Keep them apart in how you write them.',
-    `3. Never resolve a contradiction by picking a side. ${WHEN_TWO_ACCOUNTS_DISAGREE} Where two accounts do disagree, that is a finding and it goes in the contrasts.`,
+    `3. Never resolve a contradiction by picking a side. ${WHEN_TWO_ACCOUNTS_DISAGREE}`,
     '4. Never fill a section. An empty array is a true answer and a fabricated entry is not. `whatNobodySaid` is where the gaps go.',
     '5. Never use a personal name or an organisation\'s name. Use the roster labels exactly as they are given to you. The reader\'s own copy puts the real names back where that reader is entitled to them.',
     '',

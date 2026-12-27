@@ -54,7 +54,7 @@ export const A_DAY_IN_A_SENTENCE = 'A day said in words is read against the day 
  * agree on, and its picture said the accounts did not add up on "whether the calibration form was ever signed". Every reader that judges
  * whether two people disagree reads this one sentence.
  */
-export const WHEN_TWO_ACCOUNTS_DISAGREE = 'Two accounts disagree only where both cannot be true at once. A later event after an earlier one (not signed on Wednesday, signed on Friday) is not a disagreement, and neither is a line about a different thing (who runs the drivers\' hours, and who keeps the overtime sheets).';
+export const WHEN_TWO_ACCOUNTS_DISAGREE = 'Two accounts disagree only where both cannot be true at once. A later event after an earlier one (not signed on Wednesday, signed on Friday) is not a disagreement, and neither is a line about a different thing or a different time (who runs the drivers\' hours, and who keeps the overtime sheets; two and a half hours down one week, 40 minutes the next). Each person\'s latest word on a thing is what they say: an earlier word of theirs that they later put right is set against nobody.';
 
 export const PLAIN_WORDS = `HOW TO WRITE ANYTHING A PERSON WILL READ
 

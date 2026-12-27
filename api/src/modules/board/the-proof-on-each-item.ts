@@ -127,9 +127,13 @@ export function theProofOn(
   items: readonly { id: string; sourceEntryId?: string | null; stage?: string | null }[],
   lines: readonly AProvedLine[],
   filings: readonly AFilingRow[],
+  /** The lines items were made from, proved or not: one that carries a document proved lines rest on is shown by that document (D-12-R29-06). */
+  sourceLines: readonly AProvedLine[] = [],
 ): Map<string, AProofOnAnItem[]> {
   const docs = theDocumentsTheyRestOn(lines);
-  const byId = new Map(lines.map((l) => [String(l.id), l]));
+  /* A proved line, or the line an item was made from where it carries a document proved lines rest on: Peter's "here they are again, both Chemka
+     1 and Chemka 3" made the two items, and the signed checklist it carries proves his lines that they passed, so it shows the two items too. */
+  const byId = new Map([...sourceLines.filter((l) => docs.has(String(l.anchoredDocumentId ?? ''))), ...lines].map((l) => [String(l.id), l]));
   const asProof = (f: AFilingRow): AProofOnAnItem => ({
     id: String(f.id ?? f.documentId ?? ''), readAs: String(f.readAs ?? '').trim() || 'A document', name: aFilesName(f), shows: f.shows ?? null, on: new Date(f.createdAt ?? 0), addedBy: f.participantId ?? null, countsAs: f.countsAs ?? null,
   });
@@ -155,14 +159,16 @@ export async function theProofOnEachItem(prisma: any, groundId: string, items: r
   const select = { id: true, workItemId: true, documentId: true, readAs: true, countsAs: true, shows: true, createdAt: true, participantId: true, document: { select: { fileName: true, holds: true } } };
   const when = asOf ? { createdAt: { lte: asOf } } : {};
   const filed = ((await Promise.resolve(prisma?.itemEvidence?.findMany?.({ where: { groundId, workItemId: { in: items.map((i) => i.id) }, ...when }, select })).catch(() => [])) ?? []) as AFilingRow[];
-  /* The document behind a proved source line, where it is filed on no item or another, for what it reads as. */
-  const sources = new Set(items.map((i) => i.sourceEntryId).filter(Boolean).map(String));
-  const behind = [...new Set(lines.filter((l) => sources.has(String(l.id)) && l.anchoredDocumentId).map((l) => String(l.anchoredDocumentId)))]
-    .filter((d) => !filed.some((f) => String(f.documentId ?? '') === d));
+  /* The lines the items were made from that carry a document, none taken back; and that document, where it is filed on no item or another, for what it reads as. */
+  const sources = [...new Set(items.map((i) => i.sourceEntryId).filter(Boolean).map(String))];
+  const sourceLines = (sources.length ? ((await Promise.resolve(prisma?.recordEntry?.findMany?.({
+    where: { id: { in: sources }, anchoredDocumentId: { not: null }, disputedAt: null, replacedAt: null, ...when }, select: { id: true, ...WHAT_PROOF_READS, participantId: true, createdAt: true },
+  })).catch(() => [])) ?? []) : []) as AProvedLine[];
+  const behind = [...new Set(sourceLines.map((l) => String(l.anchoredDocumentId)))].filter((d) => !filed.some((f) => String(f.documentId ?? '') === d));
   const elsewhere = behind.length
     ? (((await Promise.resolve(prisma?.itemEvidence?.findMany?.({ where: { groundId, documentId: { in: behind } }, select })).catch(() => [])) ?? []) as AFilingRow[]).map((f) => ({ ...f, workItemId: null }))
     : [];
-  return theProofOn(items, lines, [...filed, ...elsewhere]);
+  return theProofOn(items, lines, [...filed, ...elsewhere], sourceLines);
 }
 
 /** A document filed on an item of a check-in, with what it was filed as. */

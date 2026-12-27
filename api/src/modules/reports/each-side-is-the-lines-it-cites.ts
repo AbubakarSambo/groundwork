@@ -16,6 +16,7 @@
  * reading of it stands, as each person's own lines.
  */
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
+import { WHEN_TWO_ACCOUNTS_DISAGREE } from '../conversation/plain-words';
 
 /** The positions of a difference, in every report schema: each side is the ids of its lines, and what they say. */
 export const EACH_SIDE_IS_ITS_LINES = {
@@ -32,7 +33,7 @@ export const EACH_SIDE_IS_ITS_LINES = {
 };
 
 /** The rule for the writer, said with the lines. */
-export const CITE_EACH_SIDE = 'EACH SIDE OF A DIFFERENCE IS ITS LINES. Every line below starts with its id, "(line ...)". In divergences, give each person\'s side as the ids of their own lines, with what those lines say in your own words. Who said them and on which day are read from the lines. Set two people\'s lines against each other only where both are about the same thing.';
+export const CITE_EACH_SIDE = `EACH SIDE OF A DIFFERENCE IS ITS LINES. Every line below starts with its id, "(line ...)". In divergences, give each person\'s side as the ids of their own lines, with what those lines say in your own words. Who said them and on which day are read from the lines. Set two people\'s lines against each other only where both are about the same thing and they disagree. ${WHEN_TWO_ACCOUNTS_DISAGREE}`;
 
 export interface ALineCited { id: string; participantId: string | null; text: string; createdAt: Date | string }
 

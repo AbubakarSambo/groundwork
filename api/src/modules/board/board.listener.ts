@@ -287,9 +287,9 @@ export class BoardListener {
         where: { ...(e.checkInId ? { checkInId: e.checkInId } : { checkInId: null, participant: { groundId: e.groundId } }), disputedAt: null, replacedAt: null },
         /* In the order they were said, so a line can go on from the one before it (onlyRecordsTheLinesSay). */
         orderBy: { createdAt: 'asc' },
-        select: { id: true, text: true, summary: true, participantId: true, createdAt: true, ...WHAT_PROOF_READS },
+        select: { id: true, text: true, summary: true, participantId: true, createdAt: true, type: true, ...WHAT_PROOF_READS },
       });
-      const lines = said.map((l: any) => ({ id: l.id, text: cleanText(l.text), meant: cleanText(l.summary ?? ''), participantId: l.participantId, createdAt: l.createdAt ? new Date(l.createdAt) : new Date(), anchoredDocumentId: l.anchoredDocumentId ?? null, standing: l.standing ?? null, confirmedAt: l.confirmedAt ?? null })).filter((l: any) => l.text);
+      const lines = said.map((l: any) => ({ id: l.id, text: cleanText(l.text), meant: cleanText(l.summary ?? ''), participantId: l.participantId, createdAt: l.createdAt ? new Date(l.createdAt) : new Date(), type: l.type ?? null, anchoredDocumentId: l.anchoredDocumentId ?? null, standing: l.standing ?? null, confirmedAt: l.confirmedAt ?? null })).filter((l: any) => l.text);
       /*
        * EVERY LINE ABOUT A THING IS READ BEFORE ITS STAGE IS GIVEN (D-12-R3-02). The reader was given only this check-in's lines, so Peter's
        * "the committee has not opened the bank account", read on its own, put the bank account back at waiting, beside Mercy's line in her own

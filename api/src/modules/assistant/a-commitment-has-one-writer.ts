@@ -32,6 +32,11 @@ export async function addACommitment(
   });
 }
 
+/** One they said yes to in Ask that belongs to a check-in of theirs: that check-in's own promise, which every page reads, as a yes in the check-in writes it (D-03-R34-01). */
+export async function addAPromiseInACheckIn(prisma: PrismaService, args: { groundId: string; participantId: string; text: string; whenSaid: string | null }) {
+  return prisma.groundCommitment.create({ data: { ...args, explicit: true, status: 'UNKNOWN', source: 'CHECK_IN' } });
+}
+
 export async function markACommitmentDone(prisma: PrismaService, id: string) {
   return prisma.commitment.update({ where: { id }, data: { state: 'KEPT', resolvedAt: new Date() } });
 }

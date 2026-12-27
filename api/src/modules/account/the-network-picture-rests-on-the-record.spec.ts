@@ -88,7 +88,7 @@ describe('and the report and the board serve it through the one filler', () => {
   });
 
   it('the filler holds it, and the board reads the read of the answers through the filler', () => {
-    expect(SRC('account/the-facts-said.ts')).toMatch(/networkPicture: theNetworkPictureHeld\(network, cut\)/);
-    expect(SRC('board/board.service.ts')).toMatch(/networkPicture: \(await thePictureFilledFor\(this\.prisma, groundId, \{ networkPicture: \(ground as any\)\.report\.networkPicture \}/);
+    expect(SRC('account/the-facts-said.ts')).toMatch(/networkPicture: \{ \.\.\.theNetworkPictureHeld\(network, cut\)/);
+    expect(SRC('board/board.service.ts')).toMatch(/networkPicture: \(await thePictureFilledFor\(this\.prisma, groundId, \{ networkPicture: \(ground as any\)\.report\.networkPicture, divergences: /);
   });
 });

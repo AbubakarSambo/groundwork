@@ -176,7 +176,7 @@ import { whatTheRecordHoldsForBlame, type WhatTheRecordHoldsForBlame } from '../
 import { quotesBuiltAtTheRead, theRecordAQuoteMayComeFrom, theRecordAQuoteMayComeFromByParticipant } from './a-quote-built-at-the-read';
 import { whatTodayReads } from './what-today-reads-from-the-record';
 import { theAccountOf, type TheAccount } from '../account/the-account';
-import { theFactSaid, theFactsFilledIn, theNetworkPictureAsKept, theSentencesKeptIn, theSentencesGiven, theCheckLogged, theItemsTiedToALine, whatALineIsAboutSaid, theRecordInSentences, thePictureFilledFor, theAccountAndItsFiller, theItemsAsAWriterReadsThem, whatHasEndedSaid, SAY_EACH_FACT_AS_THE_RECORD_DOES, type ASaid } from '../account/the-facts-said';
+import { theFactSaid, theFactsFilledIn, theNetworkPictureAsKept, theSentencesKeptIn, theDifferencesHeld, theSentencesGiven, theCheckLogged, theItemsTiedToALine, whatALineIsAboutSaid, theRecordInSentences, thePictureFilledFor, theAccountAndItsFiller, theItemsAsAWriterReadsThem, whatHasEndedSaid, SAY_EACH_FACT_AS_THE_RECORD_DOES, type ASaid } from '../account/the-facts-said';
 import { type AnAccountsReader } from '../account/the-account-for-this-reader';
 import { theSameThingForTheLead } from '../board/the-same-thing-read-from-the-record';
 import { everyLineIsReadBeforeItIsKept, AReader, REWRITE_THE_LINES, theLinesToRewrite, THE_LINES_REWRITTEN, theRewritesById } from './every-line-is-read-before-it-is-kept';
@@ -1954,7 +1954,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
       await theCheckLogged(`The shared picture of the report on ground ${groundId}`, [{ cut: theSharedAccount, sentences: parts }], this.anthropic, labelById);
       const sides = eachSideFromTheLinesItCites((r as any).divergences, theLinesToCite);
       if (sides.leftOut.length) this.logger?.log?.(`Report for ground ${groundId}: ${sides.leftOut.length} difference(s) whose sides cite no lines about one item left out. First: ${sides.leftOut[0]}`);
-      return { ...r, sharedPicture: theFactsFilledIn(parts, theSharedAccount, labelById), sharedPictureParts: parts, divergences: sides.divergences } as SynthesisResult;
+      /* Each side held to the record as every reader is served it: a side resting on a line put right or taken back is not written. */
+      return { ...r, sharedPicture: theFactsFilledIn(parts, theSharedAccount, labelById), sharedPictureParts: parts, divergences: theDifferencesHeld(sides.divergences, theSharedAccount) } as SynthesisResult;
     };
     result = await thePictureHeld(result);
     if (!result) throw new Error('Report synthesis failed to return structured output');

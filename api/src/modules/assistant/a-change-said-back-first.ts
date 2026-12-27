@@ -139,18 +139,19 @@ export interface AnAddition {
   dueSaid: string | null;
   /** ISO day, where a day was said and could be read. */
   dueISO: string | null;
+  /** The check-in of theirs it belongs to, where it plainly belongs to one: it is written there, as that check-in's promise (D-03-R34-01). */
+  checkIn?: { groundId: string; label: string } | null;
 }
 
+/** "as something you will do by Monday 15 March, in "R8-03 Kakumiro water tank repairs"": what is added, where, said the same before and after the yes. */
+const theAddition = (a: AnAddition) => `"${a.text}" as something you will do${a.dueISO ? ` by ${theDay(new Date(a.dueISO))}` : ''}${a.checkIn ? `, in "${a.checkIn.label}"` : ''}`;
+
 export function additionProposal(a: AnAddition): string {
-  return a.dueISO
-    ? `Shall I add "${a.text}" as something you will do by ${theDay(new Date(a.dueISO))}?`
-    : `Shall I add "${a.text}" as something you will do?`;
+  return `Shall I add ${theAddition(a)}?`;
 }
 
 export function additionDone(a: AnAddition): string {
-  return a.dueISO
-    ? `I have added "${a.text}" as something you will do by ${theDay(new Date(a.dueISO))}.`
-    : `I have added "${a.text}" as something you will do.`;
+  return `I have added ${theAddition(a)}.`;
 }
 
 /* --- marking something done --- */

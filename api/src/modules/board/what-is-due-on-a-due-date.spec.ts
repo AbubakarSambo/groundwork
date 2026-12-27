@@ -36,6 +36,19 @@ describe('what is due on an item\'s due date (recording 18, F4.E1)', () => {
     expect(theDueDaySaid(theDayAThingIsDue({ dueAt: bill.dueAt, fields: bill.fields }, []), NOW)).toBe('is due on Friday 8 January');
   });
 
+  /* Retest 34, D-17-R34-01: George's promise of a photo of the voucher made its day the payment's, and the S12 board read "the payment is due on Monday 25 January". */
+  it('a day given for something else in a line that is a promise is the promise\'s, never the item\'s', () => {
+    const GEORGE = { id: 'e-voucher', text: "I'll get a photo of the voucher on Monday morning.", participantId: 'p-george', createdAt: new Date('2027-01-22T13:48:02Z'), type: 'COMMITMENT' };
+    const offered = { lineId: 'e-voucher', kind: 'office item', name: 'the payment', sameAs: 'w-payment', stage: 'Waiting on someone else', due: '2027-01-25', dueFor: 'a photo of the voucher' };
+    const [payment] = onlyRecordsTheLinesSay("an office's open items", [offered as any], [GEORGE], null, [], [], [{ id: 'w-payment', kind: 'office item', name: 'the payment' }]);
+    expect(payment.dueAt).toBeNull();
+    expect(payment.fields[DUE_FOR]).toBeUndefined();
+    expect(theDueDaySaid(theDayAThingIsDue({ dueAt: payment.dueAt, fields: payment.fields }, []), NOW)).toBeNull();
+    /* The other side asking for something on the item by a day is still the item's due day, with what is due said (the memo, above). */
+    const [bill] = onlyRecordsTheLinesSay("an office's open items", [{ lineId: 'e-memo', kind: 'office item', name: 'National Sugar Development Council (Amendment) Bill', due: '2027-01-08', dueFor: 'the memo' } as any], [{ ...LINE, type: 'WORRY' }], null);
+    expect(bill.fields[DUE_FOR]).toEqual({ day: '2027-01-08', what: 'the memo' });
+  });
+
   it('the matter board\'s Timeline says it from the same owner: the memo is due, never the bill', () => {
     const due = theDayAThingIsDue({ dueAt: new Date('2027-01-08T00:00:00Z'), fields: { [DUE_FOR]: { day: '2027-01-08', what: 'the memo' } } }, [])!;
     const board = { workRecords: [{ section: 'Timeline', rows: [{ id: 'w-bill', kind: 'deadline', name: 'the National Sugar Development Council (Amendment) Bill', due: due.day, dueWhat: due.what }] }] };

@@ -208,7 +208,7 @@ import {
   readACommitment, noCommitmentToRead, additionProposal, additionDone, tickProposal, tickDone,
   type AMove, type AnAddition, type ATick,
 } from './a-change-said-back-first';
-import { addACommitment, markACommitmentDone, moveACommitmentsDeadline } from './a-commitment-has-one-writer';
+import { addACommitment, addAPromiseInACheckIn, markACommitmentDone, moveACommitmentsDeadline } from './a-commitment-has-one-writer';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE, inTheOrganisationsOwnDay, theDayZone } from '../../common/the-organisations-own-day';
 import { theAdminsToAsk } from '../grounds/who-may-open-a-check-in';
 import { SUITE_OF_A_REQUEST } from '../suites/a-request-is-recorded';
@@ -1629,7 +1629,7 @@ export class AssistantService {
       case 'move_a_deadline':
         return this.moveADeadline(organizationId, who, userId ?? null, message);
       case 'add_a_commitment':
-        return this.addACommitmentByChat(organizationId, who, message);
+        return this.addACommitmentByChat(organizationId, who, userId ?? null, groundId, message);
       case 'think_it_through':
         return this.thinkItThrough(organizationId, personId, who, userId ?? null, message);
       case 'set_up_a_suite':
@@ -9751,9 +9751,17 @@ export class AssistantService {
    * mid March" is asked back with 15 March, and "by Monday 15 March" is never read as next Monday (retest 33, D-03-R32-01, D-03-R33-01).
    * The rules' reading stays only for when the model reads nothing.
    */
-  private async addACommitmentByChat(organizationId: string, who: string | null, message: string): Promise<Reply> {
+  private async addACommitmentByChat(organizationId: string, who: string | null, userId: string | null, groundId: string | undefined, message: string): Promise<Reply> {
     if (!who) return rules('add_a_commitment', text('I cannot see you in your organisation records, so I have nowhere to write that.'));
-    const draft = await this.theDraftOf(message, null, organizationId, true);
+    /* The check-in it belongs to, where it plainly belongs to one of theirs, so it is that check-in's promise on every page that reads one: the
+       check-in Ask was opened in, else the one the model reads it as about (retest 34, D-03-R34-01: Moses's new Kakumiro aim was kept apart from
+       R8-03, so Ask listed it while My work and the R8-03 board read none). */
+    const places: any[] = userId ? ((await Promise.resolve((this.prisma as any).groundParticipant?.findMany?.({
+      where: { userId, ground: { organizationId, status: { notIn: ['RESOLVED', 'CLOSED'] } } }, select: { groundId: true, ground: { select: { label: true } } },
+    })).catch(() => [])) ?? []) : [];
+    const draft = await readTheRequest(this.engine as any, this.prompts as any, message, new Date(), places.map((p) => ({ id: String(p.groundId), firstName: null, kind: 'check-in', thing: `the check-in "${p.ground?.label}"` }))).catch(() => ({} as TheDraft));
+    const place = places.find((p) => p.groundId === (groundId ?? draft.which));
+    const checkIn = place ? { groundId: String(place.groundId), label: String(place.ground?.label ?? '') } : null;
     const on = draft.dueOn ? new Date(`${draft.dueOn}T00:00:00Z`) : null;
     const c = draft.promise ? { text: draft.promise, dueSaid: on ? `by ${theDay(on)}` : null } : readACommitment(message);
     if (!c) return rules('add_a_commitment', text(noCommitmentToRead()));
@@ -9763,7 +9771,7 @@ export class AssistantService {
       if ('ask' in day) return rules('add_a_commitment', text(day.ask));
       dueISO = day.date.toISOString();
     }
-    const addition: AnAddition = { text: c.text, dueSaid: c.dueSaid, dueISO };
+    const addition: AnAddition = { text: c.text, dueSaid: c.dueSaid, dueISO, checkIn };
     return this.parkAChange('add_a_commitment', organizationId, who, 'add_commitment', additionProposal(addition), addition);
   }
 
@@ -9999,9 +10007,10 @@ export class AssistantService {
 
     if (parked.kind === 'add_commitment') {
       const a = parked.payload as AnAddition;
-      await addACommitment(this.prisma, {
+      const inCheckIn = a.checkIn ? await Promise.resolve((this.prisma as any).groundParticipant?.findFirst?.({ where: { groundId: a.checkIn.groundId, userId: me.linkedUserId }, select: { id: true } })).catch(() => null) : null;
+      await (inCheckIn ? addAPromiseInACheckIn(this.prisma, { groundId: a.checkIn!.groundId, participantId: String(inCheckIn.id), text: a.text, whenSaid: a.dueSaid }) : addACommitment(this.prisma, {
         organizationId, personExternalId: who, text: a.text, dueSaid: a.dueSaid, dueAt: a.dueISO ? new Date(a.dueISO) : null, source: 'assistant',
-      });
+      }));
       await settle('ACCEPTED');
       return rules(lane, text(additionDone(a)));
     }

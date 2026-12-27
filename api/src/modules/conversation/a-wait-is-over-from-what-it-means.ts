@@ -3,6 +3,8 @@ import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { theMessagesSentThroughGroundwork } from './what-was-sent-through-groundwork';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { theOpenWaits } from '../account/a-wait-is-open';
+import { theAccountOf } from '../account/the-account';
+import { theLinesALaterWordReplaced } from './who-may-read-a-line';
 
 /**
  * A WAIT IS OVER FROM WHAT THE RECORD MEANS, NOT FROM ITS WORDS (Hafsah, 29 October 2026; two-week check, FN-007).
@@ -393,4 +395,51 @@ export async function clearTheWaitsTheRecordEnds(
     }
   }
   return reached ? cleared : null;
+}
+
+/*
+ * THE DAY A WAIT BEGAN, PUT RIGHT WITH THE WORDS IT WAS RAISED IN (retest 34, D-20-R33-01). A wait's first day is read from the words it was
+ * raised in, when it is raised, and kept. Omari raised his wait on Equity as "I sent the bank confirmation requests to KCB and Equity on
+ * Monday", put it right in Ask to "on Tuesday 12 January", and the line was replaced; the wait kept 11 January, so Zuri's board said he
+ * waited on Equity from 11 January. A wait raised in words a correction replaced since it was last written is read again, once, from the
+ * words now in their place, by the same reader of waits.
+ */
+export const THE_DAY_A_WAIT_BEGAN_PROMPT = 'Each wait below was raised in words the person who raised it has since put right. Read the words now in their place, said on the day given, and give the day the wait began as those words say it, as YYYY-MM-DD. Leave the day empty where the words now in their place do not say when it began.';
+export const THE_DAY_A_WAIT_BEGAN_SCHEMA = {
+  name: 'the_day_each_wait_began',
+  description: 'For each wait, its id and the day it began as the words now in place say it.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      began: { type: 'array', items: { type: 'object', properties: { waitId: { type: 'string' }, day: { type: 'string', description: 'YYYY-MM-DD, or empty.' } }, required: ['waitId', 'day'] } },
+    },
+    required: ['began'],
+  },
+} as const;
+
+export async function theDaysTheWaitsBeganPutRight(prisma: any, engine: Engine | null | undefined, groundId: string): Promise<number> {
+  if (!engine?.extract || !groundId) return 0;
+  const replaced = await theLinesALaterWordReplaced(prisma, groundId);
+  if (!replaced.length) return 0;
+  const account = await theAccountOf(prisma, groundId, new Date()).catch(() => null);
+  if (!account) return 0;
+  const asked = account.waits.map((w: any) => {
+    const raisedIn = replaced.filter((r) => r.participantId === w.fromParticipantId && r.on.getTime() === new Date(w.createdAt).getTime()
+      && r.replacedAt.getTime() > new Date(w.updatedAt ?? 0).getTime());
+    const now = raisedIn.flatMap((r) => account.lines.filter((l: any) => l.checkInId === r.checkInId && l.participantId === r.participantId && new Date(l.createdAt).getTime() === r.replacedAt.getTime()));
+    return { w, said: raisedIn[0]?.on ?? null, raisedAs: raisedIn.map((r) => r.text), now: now.map((l: any) => String(l.text)) };
+  }).filter((x) => x.now.length && x.said);
+  if (!asked.length) return 0;
+  const read: any = await engine.extract(THE_DAY_A_WAIT_BEGAN_PROMPT, [{ role: 'user', content: asked.map((x) => `- ${x.w.id}: waiting for "${x.w.what}", raised on ${day(x.said!)} as "${x.raisedAs.join(' ')}". The words now in their place: "${x.now.join(' ')}"`).join('\n') }], THE_DAY_A_WAIT_BEGAN_SCHEMA).catch(() => null);
+  if (!read) return 0;
+  let n = 0;
+  for (const x of asked) {
+    const given = String((Array.isArray(read?.began) ? read.began : []).find((b: any) => String(b?.waitId) === x.w.id)?.day ?? '').trim();
+    const began = /^\d{4}-\d{2}-\d{2}$/.test(given) ? new Date(`${given}T00:00:00.000Z`) : null;
+    /* Never after the day it was said, as when it was raised (D-315A). Read once: the write moves updatedAt past the correction. */
+    const waitingSince = began && !Number.isNaN(began.getTime()) && began.getTime() <= x.said!.getTime() ? began : x.w.waitingSince ?? null;
+    const done = await Promise.resolve(prisma.groundDependency.updateMany({ where: { id: x.w.id }, data: { waitingSince } })).catch(() => null);
+    if (done?.count && began) n += 1;
+  }
+  return n;
 }

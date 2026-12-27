@@ -150,6 +150,16 @@ async function theAccount(opts: { peersSee?: boolean; aCorrection?: boolean; rou
 }
 
 describe('one check-in\'s account, as every reader reads it', () => {
+  /* Retest 34, D-20-R33-01: the KCB item still quoted Omari's "on Monday" after he put it right to Tuesday 12 January, as the item pointed
+     at the line his correction replaced, and the board read that line straight from the table. */
+  it('reads an item that came from a line a correction replaced as coming from the line now in its place', async () => {
+    const r = theRecord({ aCorrection: true });
+    r.items.push({ ...r.items[0], id: 'w-roof', name: 'Depot roof', stage: 'Done', ownerParticipantId: 'p-baraka', sourceEntryId: 'e5', fields: {} } as any);
+    const roof = (await theAccountOf(theDatabase(r), 'g1', NOW)).items.find((i) => i.id === 'w-roof')!;
+    expect(roof.cameFrom?.id).toBe('e6');
+    expect(roof.cameFrom?.text).toBe('The depot roof was mended on Tuesday.');
+  });
+
   it('is built from the record: where each thing stands, its due day in its tense, its file by its one name, its waits, its sources', async () => {
     const a = await theAccount();
     const count = a.items.find((i) => i.id === 'w-count')!;

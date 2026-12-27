@@ -167,6 +167,7 @@ export async function readTheRequest(
     ...(categories.length ? [`The categories spending is kept under here. When they want to spend or claim money, give category as the one it is for, exactly as listed, when one plainly fits: ${categories.join('; ')}.`] : []),
     /* Beside the message too, so a stored version of the prompt still reads it (retest 31, D-13-R31-01). */
     'When they decline a request, give reason as why, in their own words, without anything they tell you to do ("please decline it").',
+    'When they want something they will do written down and the list holds check-ins, give which as the id of the check-in it belongs to, when one plainly does.',
     'When they correct time they gave before ("two hours, not two and a half"), give hours as the right time and replacesHours as the time it corrects.',
     `Their message: ${String(message).slice(0, 1500)}`,
   ].join('\n');

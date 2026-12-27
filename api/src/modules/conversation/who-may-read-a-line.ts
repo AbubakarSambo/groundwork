@@ -97,3 +97,13 @@ export async function theLinesAKeptTextWasWrittenFrom(prisma: any, groundId: str
     id: String(r.id), who: whoIs(String(r.participantId)), on: new Date(r.createdAt), text: String(r.text), takenBack: !!(r.replacedAt || r.disputedAt),
   }));
 }
+
+/** THE MODEL'S READ, for a day a wait began to be read again: each line a person's own later word replaced, with its words, its check-in
+ * and the moment it was replaced. Nothing here is served; the words now in their place are read from the account. */
+export async function theLinesALaterWordReplaced(prisma: any, groundId: string): Promise<{ id: string; participantId: string; checkInId: string | null; on: Date; replacedAt: Date; text: string }[]> {
+  const rows: any[] = (await Promise.resolve(prisma?.recordEntry?.findMany?.({
+    where: { participant: { groundId }, replacedAt: { not: null } },
+    select: { id: true, text: true, participantId: true, checkInId: true, createdAt: true, replacedAt: true },
+  })).catch(() => [])) ?? [];
+  return rows.map((r) => ({ id: String(r.id), participantId: String(r.participantId), checkInId: r.checkInId ?? null, on: new Date(r.createdAt), replacedAt: new Date(r.replacedAt), text: String(r.text ?? '') }));
+}

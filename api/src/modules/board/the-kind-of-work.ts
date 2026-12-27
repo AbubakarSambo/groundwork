@@ -666,7 +666,8 @@ const A_CUSTOMER_NAMED = /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\s+(?:Cafe|Gym|Hotel|S
 export function onlyRecordsTheLinesSay(
   kind: KindOfWork,
   offered: AnOfferedRecord[] | null | undefined,
-  lines: { id: string; text: string; participantId: string; createdAt?: Date | string | null }[],
+  /** `type` is the record's own kind of line: COMMITMENT where it is somebody's promise. */
+  lines: { id: string; text: string; participantId: string; createdAt?: Date | string | null; type?: string | null }[],
   leadsStages: unknown,
   /** The people in the check-in, so a record the speaker says is somebody else's is theirs. See theOwnerTheLineNames. */
   people: readonly APersonALineMayName[] = [],
@@ -728,7 +729,11 @@ export function onlyRecordsTheLinesSay(
     const stages = stagesFor(section, leadsStages) ?? [];
     const stage = stages.find((s) => s.toLowerCase() === (r.stage ?? '').trim().toLowerCase()) ?? null;
     const saidOn = line.createdAt ? new Date(line.createdAt) : new Date();
-    const dueDay = aDayInTheYearItWasSaid((r.due ?? '').trim(), line.text, saidOn);
+    /* A day given for something other than the item, in a line that is somebody's promise, is that promise's own day, kept on the promise: never
+       the item's (retest 34, D-17-R34-01: George's "I'll get a photo of the voucher on Monday morning" made Monday 25 January the payment's due
+       day, and every writer then said "the payment is due on Monday 25 January", after the promise was called off too). */
+    const forTheirPromise = !!String(r.dueFor ?? '').trim() && line.type === 'COMMITMENT';
+    const dueDay = forTheirPromise ? null : aDayInTheYearItWasSaid((r.due ?? '').trim(), line.text, saidOn);
     const due = dueDay ? new Date(`${dueDay}T00:00:00.000Z`) : null;
     let fields: Record<string, any> = plainFields(Object.fromEntries((r.details ?? []).map((d) => [d?.label ?? '', d?.value ?? ''])));
     /* What is due on that day, kept with the day, so a day a later line moves never carries it (theThingDue). */

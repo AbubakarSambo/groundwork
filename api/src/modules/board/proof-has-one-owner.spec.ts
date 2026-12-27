@@ -108,6 +108,28 @@ describe('proof has one owner: the proved lines (D-12-R12-01)', () => {
   });
 
   /*
+   * Retest 34, D-12-R29-06, as the bed holds S3-12. Chemka 1 and Chemka 3 were made from Peter's resend, "here they are again, both Chemka 1
+   * and Chemka 3 ... Please confirm they are there", a worry that carries the signed checklist and is not itself proved. The checklist proves
+   * his lines that both passed, and the board's judgement said so, while Needs you read "Chemka 1 is said to be done, and nothing shows it yet".
+   */
+  it('an item made from a line that carries a document proved lines rest on is shown by that document, for Lilian and for Peter', async () => {
+    const C1 = { ...CHEMKA, sourceEntryId: 'l-again' };
+    const C3 = { ...CHEMKA, id: 'w-chemka3', name: 'Chemka 3', sourceEntryId: 'l-again' };
+    const AGAIN = { id: 'l-again', participantId: 'p-peter', text: 'the county clerk told me my checklists never showed up on your side, so here they are again, both Chemka 1 and Chemka 3, countersigned by Joseph. Please confirm they are there.', standing: 'said', anchoredDocumentId: 'd-checklists', confirmedAt: null, createdAt: new Date('2027-01-16T09:00:17Z'), checkInId: 'c-3' };
+    const lines = [...LINES, AGAIN];
+    for (const reader of [{ runsIt: true, participantId: 'p-lilian' }, { runsIt: false, participantId: 'p-peter' }]) {
+      const rows = await theOfficeItemsOnRecord(theCheckIn([C1, C3], lines), 'g-s312', 'Africa/Nairobi');
+      const b = buildTheOfficeItemsBoard({ rows, people: PEOPLE, now: NOW, zone: 'Africa/Nairobi', reader });
+      console.log(`WHAT ${reader.runsIt ? 'LILIAN' : 'PETER'} READS\n${b.answer}\n${b.needsYou.rows.map((r) => r.title).join('\n')}`);
+      expect(b.answer).toBe('Two items are on record. Two are done, and documents show all of them. None is overdue.');
+      expect(JSON.stringify(b)).not.toContain('nothing shows it yet');
+      expect(b.every.rows.find((r) => r.who === 'Chemka 3')!.proof).toEqual(['The inspection checklists was added on 16 January.']);
+    }
+    /* A document no proved line rests on shows nothing, whatever line carries it. */
+    expect(theProofOn([C1], [], FILED, [AGAIN]).has('w-chemka1')).toBe(false);
+  });
+
+  /*
    * Recording 10 (the 21 December demo run, F2.3, F2.7, F2.8). Tunde's line "This is the ministry's letter for our IDEC on the sugar refinery
    * spare parts." stood proved by the 14 October acknowledgement, filed on the spare parts as the wait it shows. On 5 January he said the
    * Ministry approved it, and the board read "One is done, and a document shows it" and "Done on 5 January, with proof"; the account told

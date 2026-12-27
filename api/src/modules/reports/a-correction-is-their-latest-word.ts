@@ -98,6 +98,10 @@ export function isOnlyACorrection(d: any, corrections: readonly ACorrection[], w
   if (!sides.length || !corrections.length) return false;
   const figures = sides.map((s) => everyFigureIn(everyText(s?.view ?? s?.position ?? s?.says ?? s).join(' ')));
   return sides.some((s, i) => {
+    /* A side that cites its lines is settled by the record, not by its figures: it goes only once a line it cites is put right or taken
+       back (theDifferencesHeld). Read by its figures, Wairimu's 40 minutes against Zawadi's two and a half hours on bay 14 went because a
+       figure of hers that she had put right was in it, and Achieng's board said nobody saw anything differently (retest 34, D-02-R34-01). */
+    if (Array.isArray(s?.lines) && s.lines.length) return false;
     const who = whoIs(String(s?.participantLabel ?? s?.who ?? '').trim());
     if (!who) return false;
     const theirsAlone = figures[i].filter((f) => !figures.some((o, j) => j !== i && o.includes(f)));

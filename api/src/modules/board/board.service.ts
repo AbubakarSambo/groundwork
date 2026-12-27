@@ -1187,7 +1187,7 @@ export class BoardService {
     /* The newest round's picture, its facts filled for this reader as the check-in stood that day, as the report serves the round; its parts are not served. */
     if ((ground as any).reportRounds?.[0]) (ground as any).reportRounds[0] = await thePictureFilledFor(this.prisma, groundId, (ground as any).reportRounds[0], { participantId: me?.id ?? null, runsIt: isInitiator || theyRunIt, outside: !me && !isInitiator && !theyRunIt }, (ground as any).reportRounds[0].takenAt);
     /* The report's read of the answers, held to the account through the same filler the report is served through (D-02-R32-01). */
-    if ((ground as any).report?.networkPicture) (ground as any).report = { ...(ground as any).report, networkPicture: (await thePictureFilledFor(this.prisma, groundId, { networkPicture: (ground as any).report.networkPicture }, { participantId: me?.id ?? null, runsIt: isInitiator || theyRunIt, outside: !me && !isInitiator && !theyRunIt })).networkPicture };
+    if ((ground as any).report?.networkPicture) (ground as any).report = { ...(ground as any).report, networkPicture: (await thePictureFilledFor(this.prisma, groundId, { networkPicture: (ground as any).report.networkPicture, divergences: (ground as any).report.divergences ?? [] }, { participantId: me?.id ?? null, runsIt: isInitiator || theyRunIt, outside: !me && !isInitiator && !theyRunIt })).networkPicture };
     /* Who set its targets when somebody set it up for the lead to run: Baraka set Durban's, and Thabo read "You set these targets" (D-369W). */
     const setUpBySomebodyElse = (ground as any).createdByUserId && (ground as any).createdByUserId !== ground.initiatorId
       ? ((await Promise.resolve(this.prisma.user?.findUnique?.({ where: { id: (ground as any).createdByUserId }, select: { id: true, firstName: true } })).catch(() => null)) as { id: string; firstName: string | null } | null)
@@ -3002,9 +3002,12 @@ export class BoardService {
       const items = kind ? theirs.items.map((i) => i.record).map(await theNextStepsThesePromisesEnded<any>(this.prisma, groundId)) : [];
       for (const i of items as any[]) isAbout(i.id, i.ownerParticipantId);
       const dueOn = new Map(theirs.items.filter((i) => i.due).map((i) => [i.id, i.due!]));
-      const sourceIds = (items as any[]).map((i) => i.sourceEntryId).filter(Boolean);
+      /* The line each record came from, as the account holds it now: the line a correction put in its place, never one taken back or
+         replaced (retest 34, D-20-R33-01: the KCB row quoted Omari's "on Monday" after he put it right to Tuesday 12 January). */
+      const itsLine = new Map((items as any[]).map((i) => [String(i.id), accountOf.get(String(i.id))?.cameFrom?.id ?? null]));
+      const sourceIds = [...itsLine.values()].filter((x): x is string => !!x);
       const sources = sourceIds.length
-        ? await (this.prisma.recordEntry.findMany({ where: { disputedAt: null, id: { in: sourceIds } }, select: { id: true, text: true, disputedAt: true, participantId: true, type: true, createdAt: true, ...WHAT_A_MARK_READS } }) as Promise<any[]>).catch(() => [] as any[])
+        ? await (this.prisma.recordEntry.findMany({ where: { disputedAt: null, replacedAt: null, id: { in: sourceIds } }, select: { id: true, text: true, disputedAt: true, participantId: true, type: true, createdAt: true, ...WHAT_A_MARK_READS } }) as Promise<any[]>).catch(() => [] as any[])
         : [];
       const lineOf = new Map((sources as any[]).map((l) => [l.id, l]));
       /* How each record is known, by the same mark every line carries (request 107 c). */
@@ -3019,7 +3022,7 @@ export class BoardService {
           .map((t) => ({ checkInId: t.checkInId ?? null, participantId: t.checkIn?.participantId ?? null, role: String(t.role), content: String(t.content ?? ''), createdAt: t.createdAt })))
         : [];
       const aboutDeal = promiseTurns.length
-        ? theDealsThePromisesAreAbout(openPromisesAsKept, promiseTurns, (items as any[]).filter((i) => i.kind === 'deal').map((i) => ({ name: String(i.name ?? ''), ownerParticipantId: (i.sourceEntryId ? lineOf.get(i.sourceEntryId)?.participantId : null) ?? i.ownerParticipantId ?? null , contact: String((i.fields as any)?.Contact ?? '').trim() || null})))
+        ? theDealsThePromisesAreAbout(openPromisesAsKept, promiseTurns, (items as any[]).filter((i) => i.kind === 'deal').map((i) => ({ name: String(i.name ?? ''), ownerParticipantId: (itsLine.get(String(i.id)) ? lineOf.get(itsLine.get(String(i.id)))?.participantId : null) ?? i.ownerParticipantId ?? null , contact: String((i.fields as any)?.Contact ?? '').trim() || null})))
         : new Map<string, string>();
       const openPromises = openPromisesAsKept.map((c) => (aboutDeal.has(c.id) ? { ...c, about: aboutDeal.get(c.id) } : c));
       /*
@@ -3043,7 +3046,7 @@ export class BoardService {
       const sourceDocs = await theBackingDocuments(this.prisma, sources as any[]).catch(() => new Map<string, ABackingDocument>());
       const rows: AServedRecord[] = [];
       for (const i of items as any[]) {
-        const line = i.sourceEntryId ? lineOf.get(i.sourceEntryId) : null;
+        const line = itsLine.get(String(i.id)) ? lineOf.get(itsLine.get(String(i.id))) : null;
         const lineMark = line ? theMarkOf({ ...line, text: cleanText(line.text) }, whoAddedTheirs) : null;
         const itsMark = line && i.kind === 'deal' ? theMarkForTheDeal(lineMark, theDocumentBehind(line.anchoredDocumentId, sourceDocs).documentWords, { name: String(i.name ?? ''), fields: detailsOf(i) }) : lineMark;
         /* A record is always owned by the person who said it (run-26), whatever an older row stored: the one rule, who-may-read-a-record.ts. */

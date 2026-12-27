@@ -79,6 +79,7 @@ describe('every round and the report are kept as parts, and served through the o
   });
 
   it('and the filler holds the differences to the account, for the round\'s own day', () => {
-    expect(SRC('account/the-facts-said.ts')).toMatch(/divergences: theDifferencesHeld\(differences, cut\)/);
+    expect(SRC('account/the-facts-said.ts')).toMatch(/const held = differences \? theDifferencesHeld\(differences, cut\)/);
+    expect(SRC('account/the-facts-said.ts')).toMatch(/\.\.\.\(differences \? \{ divergences: held \} : \{\}\)/);
   });
 });

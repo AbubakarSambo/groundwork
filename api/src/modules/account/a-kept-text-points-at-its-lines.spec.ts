@@ -42,7 +42,8 @@ describe('round 1 of S20, kept as words, once pointed at its lines', () => {
 
   it('gives the model every line said by then, the ones since put right marked, and keeps no id it did not give', async () => {
     const parts = (await theTextPointedAtItsLines(model, ROUND_1, [given(MONDAY, 'Participant A', true), given(STOCK, 'Participant A')], anAccount([TUESDAY, STOCK])))!;
-    const asked = String((model.extract as jest.Mock).mock.calls.at(-1)[1][0].content);
+    const calls = (model.extract as jest.Mock).mock.calls;
+    const asked = String(calls[calls.length - 1][1][0].content);
     expect(asked).toContain('(line 82ed96ef) Participant A, on Thursday 14 January 2027, since put right or taken back: "I sent the bank confirmation requests to KCB and Equity on Monday."');
     expect(JSON.stringify(parts)).not.toContain('made-up');
   });

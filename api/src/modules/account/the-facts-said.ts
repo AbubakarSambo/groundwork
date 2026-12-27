@@ -565,12 +565,13 @@ export async function thePictureFilledFor<T extends Record<string, any> | null |
     parties ?? Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { groundId }, ...everybodyTheLettersBelongTo() })).catch(() => []),
   ]);
   const cut = theAccountForThisReader(account, reader);
+  const held = differences ? theDifferencesHeld(differences, cut) : Array.isArray(rest.divergences) ? rest.divergences : null;
   return {
     ...rest,
     ...(fills ? { sharedPicture: theFactsFilledIn(sharedPictureParts as ASentenceKept, cut, labelsForParties((everybody ?? []) as LabelParty[])) } : {}),
     /* And the network picture and the differences, held to the same account in the same pass (D-02-R32-01, D-02-R31-03). */
-    ...(network ? { networkPicture: theNetworkPictureHeld(network, cut) } : {}),
-    ...(differences ? { divergences: theDifferencesHeld(differences, cut) } : {}),
+    ...(network ? { networkPicture: { ...theNetworkPictureHeld(network, cut), ...(held ? { whereTheyWantDifferentThings: theDifferencesAsTheNetworkSaysThem(held) } : {}) } } : {}),
+    ...(differences ? { divergences: held } : {}),
   } as unknown as T;
 }
 
@@ -581,6 +582,21 @@ export async function thePictureFilledFor<T extends Record<string, any> | null |
  * PDF yet", as a round is kept once and never written again. By the rule every sentence is served by (holds), as the account stands for the
  * round's day with every later correction in it. A side kept before sides cited their lines is served as it was.
  */
+/*
+ * WHERE PEOPLE DIFFER HAS ONE OWNER: THE REPORT'S DIFFERENCES (retest 34, D-02-R31-02, D-02-R34-01). The network read wrote a list of its
+ * own, from a second model read with no check on its sides, and the board's "Where they want different things" served it: Achieng's board
+ * set her Friday signing against Kevin's Wednesday "not signed", and her taken-back "Musa has the PDF" against Musa, beside the quick read's
+ * "Nobody sees anything differently", which reads the report's differences. The list is now the report's differences, each side its own
+ * person's lines and held to the record, said in the network picture's shape.
+ */
+export function theDifferencesAsTheNetworkSaysThem(divergences: readonly any[]): { topic: string; onePosition: string; theOther: string; whyItMatters: string | null }[] {
+  const viewOf = (p: any) => String(p?.view ?? p?.position ?? p?.says ?? '').trim();
+  return divergences.filter((d) => d && typeof d === 'object').map((d) => {
+    const sides = (Array.isArray(d.positions) ? d.positions : Array.isArray(d.perspectives) ? d.perspectives : []).map(viewOf).filter(Boolean);
+    return { topic: String(d.topic ?? '').trim(), onePosition: sides[0] ?? '', theOther: sides.slice(1).join(' '), whyItMatters: String(d.atStake ?? d.whyItMatters ?? '').trim() || null };
+  }).filter((d) => d.topic && d.onePosition && d.theOther);
+}
+
 const citesLines = (d: any): boolean => (Array.isArray(d?.positions) ? d.positions : []).some((p: any) => Array.isArray(p?.lines) && p.lines.length);
 export function theDifferencesHeld<D>(divergences: readonly D[], a: TheAccount): D[] {
   return divergences.filter((d: any) => (Array.isArray(d?.positions) ? d.positions : [])
