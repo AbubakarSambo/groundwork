@@ -21,7 +21,10 @@ import { A_REMARK_ABOUT_A_PERSON, A_FACT_ABOUT_THE_WORK } from '../conversation/
 
 /** `who`: somebody else's promise, in a check-in they run (retest 21, D-02-R21-01); their own has none. */
 /** `settledOn`: the day a settled promise is kept as done or not done, so a day put wrong can be put right (D-02-R23-02). */
-export interface APromiseTheyMade { id: string; table: 'commitment' | 'todo'; text: string; status: 'DONE' | 'NOT_DONE' | 'UNKNOWN'; checkIn: string; madeOn: string; who?: string; settledOn?: string }
+export interface APromiseTheyMade { id: string; table: 'commitment' | 'todo'; text: string; status: 'DONE' | 'NOT_DONE' | 'UNKNOWN' | 'DROPPED'; checkIn: string; madeOn: string; who?: string; settledOn?: string }
+/** What a correction shows a promise now is: ended one of three ways, or OPEN again, still to do (retest 32, D-17-R32-02). */
+export type WhatAPromiseNowIs = 'DONE' | 'NOT_DONE' | 'DROPPED' | 'OPEN';
+const WHAT_A_PROMISE_NOW_IS: readonly WhatAPromiseNowIs[] = ['DONE', 'NOT_DONE', 'DROPPED', 'OPEN'];
 export interface ALineOfTheirs { id: string; text: string; checkIn: string; on: string; proof: boolean }
 export interface ANumberShownThem { name: string; says: string; howItIsCounted: string }
 /**
@@ -126,10 +129,10 @@ export interface TheCorrectionChecked {
   found: string;
   /**
    * Only on "backed": every promise of theirs whose state the correction shows: done, not done, or called off (DROPPED, the promise store's own
-   * ending for a promise that will not happen and that nobody failed; D-12-R23-04). `on`: the day it happened, where the speaker gave one
-   * (D-02-R23-02: Achieng's "Monday afternoon").
+   * ending for a promise that will not happen and that nobody failed; D-12-R23-04), or OPEN again, where Groundwork showed it ended and they say it
+   * is still to do (D-17-R32-02). `on`: the day it happened, where the speaker gave one (D-02-R23-02: Achieng's "Monday afternoon").
    */
-  promises: { id: string; nowIs: 'DONE' | 'NOT_DONE' | 'DROPPED'; on?: Date }[];
+  promises: { id: string; nowIs: WhatAPromiseNowIs; on?: Date }[];
   /** Only on "backed": every line of theirs they take back or say is not true, which comes off the record. Never a line that only rested on it (fix round 30, DB). */
   linesOff: string[];
   /**
@@ -176,13 +179,13 @@ Whoever runs a check-in decides what its board holds: when they say an item ther
 
 How their own work stands now, in their own words (how far it has got, that it will be late, that it is done or did not happen), is their word about their own work, as they would give it in a check-in, so it is backed and needs no proof. It is news, not a correction: what they said before was true when they said it, and it stays. Put each piece of news in news, as a new line about the promise, line or item it is about (its id), in one full sentence that says what they told you, by their name, with everybody in it named ("Moses says he has fixed two more of the nine tanks, and that he will not finish them all by 26 February.", "Achieng says she handed Faith a new gate book on Wednesday, and Faith is already writing seal numbers in it."). It is the record's sentence about what they said, never their words: it never starts with "I", and never says "her" or "him" for somebody it has not named. Give it with the kind its own words are: PROGRESS for what happened or how far it has got, COMMITMENT only for a new promise of what they will do, ASK for something they need from somebody, WORRY for a risk. Name a promise in promises only when the news settles it: done, or did not happen. A promise that is not yet due and that they say will be late is still open: it stays as it is, and the news says where it stands. A remark about somebody other than the person speaking, rather than a fact about the work, is never news, nor anything else you name below: ${A_REMARK_ABOUT_A_PERSON}. It is what they think of that person, told to Groundwork alone, so it goes on no record anybody else reads. A fact about the work is news even when it names somebody or it is their work: ${A_FACT_ABOUT_THE_WORK}.
 When the lead says somebody on her team did what they promised, or that it did not happen, from what she saw or received herself (the customer's signed delivery note in her hand, the call she took), she is the person who received it, as with what other people said that reached her: it is backed, and that promise is settled on her word. Name it, and in found ask her to add what shows it (the signed delivery note), so it is proven.
-A promise ends three ways: DONE, NOT_DONE when it was due and did not happen, and DROPPED when it is called off, because the plan changed or what it rested on was taken back, so nobody failed it. Where they say the day it happened ("on Monday afternoon", "yesterday"), give that day as a date, from today's date below, in on. Where they give no day, give none.
+A promise ends three ways: DONE, NOT_DONE when it was due and did not happen, and DROPPED when it is called off, because the plan changed or what it rested on was taken back, so nobody failed it. A promise Groundwork shows as ended that they say is still to do ("I never called that off, I'll still send the photo on Monday") is OPEN again: what they will still do is their word about their own work, so it is backed. Where they say the day it happened ("on Monday afternoon", "yesterday"), give that day as a date, from today's date below, in on. Where they give no day, give none.
 
 Only when they say a line Groundwork showed is wrong (they may quote it), or take back what it says, is it a correction: name each such line's id and what it should say instead in lines, on any verdict, with the kind the new words are. Each is kept as unproven unless the verdict is backed. A disagreement the correction settles is one of these lines. News about how the work has moved on since is never a line here.
 
 What they told Groundwork before is below, with the waits as they stand, open or ended. A wait that has ended is settled: nobody waits for it now, so never ask for proof of it, never say it is still owed, and never treat a line asking for it as still open. Something they already told Groundwork is not asked about again as if it were new.
 
-Only on "backed", name everything the correction settles, from the lists you are given, never only the first: each promise whose state is now known (its id, DONE, NOT_DONE or DROPPED, and on where they gave a day), each line of theirs they take back or say is not true (its id, and no other line), each item whose stage it shows (its id, and one of that item's own stages), each item in a check-in they run whose name or keeper they correct (its id, and its right name, or the id of the person who keeps it, from the people of that check-in), each item in a check-in they run that they say is not a piece of work at all or should not be there (its id, and off), each ask still open in a check-in they run that they say is settled (its id), each line somebody else said in a check-in they run that they say reached them or that they have (its id, in received), and each file they sent whose reading it puts right (its id, in documents, with what is true about it in one full sentence that names the file and the true fact). Never any other id.
+Only on "backed", name everything the correction settles, from the lists you are given, never only the first: each promise whose state is now known (its id, DONE, NOT_DONE, DROPPED or OPEN, and on where they gave a day), each line of theirs they take back or say is not true (its id, and no other line), each item whose stage it shows (its id, and one of that item's own stages), each item in a check-in they run whose name or keeper they correct (its id, and its right name, or the id of the person who keeps it, from the people of that check-in), each item in a check-in they run that they say is not a piece of work at all or should not be there (its id, and off), each ask still open in a check-in they run that they say is settled (its id), each line somebody else said in a check-in they run that they say reached them or that they have (its id, in received), and each file they sent whose reading it puts right (its id, in documents, with what is true about it in one full sentence that names the file and the true fact). Never any other id.
 
 Write found to them as "you", in short, plain, full sentences that people with basic English understand. Use names. No lists, no colons, no work jargon. Never more than four sentences. Each wait is given to you as a sentence a person would say ("You have been waiting for the ministry's approval since 14 October 2026"): when you name one, say it that way, never as "your wait for" something "starting on" a day.`;
 
@@ -194,7 +197,7 @@ export const CORRECTION_SCHEMA = {
     properties: {
       verdict: { type: 'string', enum: ['backed', 'already_held', 'contradicted', 'needs_proof', 'unclear'] },
       found: { type: 'string', description: 'What you checked and what the record shows, in plain sentences. Never what was or will be changed.' },
-      promises: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, is: { type: 'string', enum: ['DONE', 'NOT_DONE', 'DROPPED'] }, on: { type: 'string', description: 'The day it happened, as YYYY-MM-DD, from their words and today\'s date: the day it was done ("they received it on Monday the 18th" is that Monday), the day it was due and did not happen, or the day it was called off ("I took that back on Tuesday" is that Tuesday); an empty string only where they give no day.' } }, required: ['id', 'is', 'on'] } },
+      promises: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, is: { type: 'string', enum: [...WHAT_A_PROMISE_NOW_IS] }, on: { type: 'string', description: 'The day it happened, as YYYY-MM-DD, from their words and today\'s date: the day it was done ("they received it on Monday the 18th" is that Monday), the day it was due and did not happen, or the day it was called off ("I took that back on Tuesday" is that Tuesday); an empty string only where they give no day.' } }, required: ['id', 'is', 'on'] } },
       linesOff: { type: 'array', items: { type: 'string' }, description: 'Only the lines they take back or say are not true. Never a line that only rested on what they corrected.' },
       items: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, stage: { type: 'string' }, name: { type: 'string' }, keeper: { type: 'string' }, off: { type: 'boolean' } }, required: ['id'] } },
       lines: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, nowSays: { type: 'string' }, kind: { type: 'string', enum: [...THE_KINDS_OF_A_LINE] } }, required: ['id', 'nowSays', 'kind'] } },
@@ -212,7 +215,7 @@ const MOST_OF_THEIR_FILES = 6_000;
 
 /** What the model is handed: the message, and their own record, numbered by id. */
 export function theCorrectionAsked(message: string, r: WhatTheRecordHolds): string {
-  const promises = r.promises.map((p) => `- ${p.id}: ${p.who ? `${p.who} promised ` : ''}"${p.text}", said in ${p.checkIn} on ${p.madeOn}, now ${p.status === 'DONE' ? 'done' : p.status === 'NOT_DONE' ? 'not done' : 'open'}${p.settledOn ? `, kept as settled on ${p.settledOn}` : ''}`).join('\n') || '- none';
+  const promises = r.promises.map((p) => `- ${p.id}: ${p.who ? `${p.who} promised ` : ''}"${p.text}", said in ${p.checkIn} on ${p.madeOn}, now ${p.status === 'DONE' ? 'done' : p.status === 'NOT_DONE' ? 'not done' : p.status === 'DROPPED' ? 'called off' : 'open'}${p.settledOn ? `, kept as settled on ${p.settledOn}` : ''}`).join('\n') || '- none';
   const lines = r.lines.map((l) => `- ${l.id}: "${l.text}", in ${l.checkIn} on ${l.on}${l.proof ? ', with a document' : ''}`).join('\n') || '- none';
   const numbers = r.numbers.map((n) => `- ${n.name}: ${n.says} Counted from ${n.howItIsCounted}`).join('\n') || '- none';
   /* What each file holds, as much as the room allows, newest first: what a correction rests on is nearly always the newest. */
@@ -234,7 +237,7 @@ export function theCorrectionAsked(message: string, r: WhatTheRecordHolds): stri
 What they told Groundwork before this, in Ask, newest first:
 ${toldBefore}
 
-Their promises, and, in the check-ins they run, every promise somebody else made (named by who made it), open or settled. A lead who says one of these is done or did not happen, or on which day it was done, is correcting the record about her team, as she would her own:
+Their promises, and, in the check-ins they run, every promise somebody else made (named by who made it), open, settled or called off. A lead who says one of these is done or did not happen, or on which day it was done, is correcting the record about her team, as she would her own:
 ${promises}
 
 What they said in their check-ins. When they take back something they said themselves ("I was wrong about the burnt board, forget the 11,200"), that is their word about their own words, and it is backed: it needs no proof. A correction changes only what their words are about. Name in linesOff only each line they take back or say is not true; where they say what is true instead, name each line Groundwork showed in lines with what it now says. Every other line stays as it is, even one that rested on what they corrected, such as a plan for what to do if something did not happen, or somebody's approval of it: it was true when it was said. A promise of theirs that rested on what they took back is called off (their promise to forward the 11,200 quote they withdrew: DROPPED in promises), but only when it cannot be kept now. A promise that can still be kept stays as it is, even when it is about the same thing: a promise to send a photo of a payment voucher stands when they say the payment has not gone through yet, because the voucher is still there:
@@ -273,8 +276,8 @@ export function theVerdictMadeSafe(raw: any, r: WhatTheRecordHolds): TheCorrecti
   const list = (x: unknown): any[] => (backed && Array.isArray(x) ? x : []);
   const once = <T extends { id: string }>(xs: T[]): T[] => xs.filter((x, i) => xs.findIndex((y) => y.id === x.id) === i);
   const promises = once(list(raw.promises)
-    .filter((p) => typeof p?.id === 'string' && r.promises.some((x) => x.id === p.id) && ['DONE', 'NOT_DONE', 'DROPPED'].includes(p.is))
-    .map((p) => { /* The day it happened, a day said in words is the speaker's, and the store keeps it (D-02-R23-02). */ const on = theDayTheReadingGave(p.on); return { id: p.id as string, nowIs: p.is as 'DONE' | 'NOT_DONE' | 'DROPPED', ...(on ? { on } : {}) }; }));
+    .filter((p) => typeof p?.id === 'string' && r.promises.some((x) => x.id === p.id) && WHAT_A_PROMISE_NOW_IS.includes(p.is))
+    .map((p) => { /* The day it happened, a day said in words is the speaker's, and the store keeps it (D-02-R23-02). */ const on = theDayTheReadingGave(p.on); return { id: p.id as string, nowIs: p.is as WhatAPromiseNowIs, ...(on ? { on } : {}) }; }));
   const kindOf = (k: unknown): AKindOfLine => ((THE_KINDS_OF_A_LINE as readonly string[]).includes(String(k)) ? (k as AKindOfLine) : 'PROGRESS');
   const linesOff = [...new Set(list(raw.linesOff).filter((id) => typeof id === 'string' && r.lines.some((l) => l.id === id)) as string[])];
   /* A stage only from the item's own stages; a name, a keeper or a take-off only in a check-in they run, a keeper only from its people. */

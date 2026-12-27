@@ -27,12 +27,12 @@ describe('Today as Rukia, who runs the sales team', () => {
   it('before: Faraji, declined at the door, was counted and named', () => {
     // The list counts him as waiting until Today is told he was not let in.
     const r = whatNeedsYou([sales(undefined)], { userId: RUKIA, role: 'MEMBER', organizationId: 'org' }, [], NOW);
-    expect(r.line).toBe('In Sales team, Q3, 4 of 6 have checked in for the second check-in. Brian and Faraji have not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 6 have answered the second check-in. Brian and Faraji have not checked in yet.');
   });
 
   it('after: he is neither counted nor named, in full sentences', () => {
     const r = whatNeedsYou([sales({ notLetIn: true })], { userId: RUKIA, role: 'MEMBER', organizationId: 'org' }, [], NOW);
-    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have checked in for the second check-in. Brian has not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have answered the second check-in. Brian has not checked in yet.');
     expect(r.line).not.toMatch(/Faraji|session|;/);
   });
 
@@ -63,6 +63,6 @@ describe('the service reads who an admin declined, through the one function the 
     };
     const svc = new WhatNeedsYouService(prisma, { list: async () => list, listAwaitingApproval: async () => [] } as any);
     const r = await svc.forReader(RUKIA, 'rukia@example.test', 'org', 'MEMBER');
-    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have checked in for the second check-in. Brian has not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have answered the second check-in. Brian has not checked in yet.');
   });
 });

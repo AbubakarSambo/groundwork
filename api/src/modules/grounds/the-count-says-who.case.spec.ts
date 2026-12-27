@@ -31,7 +31,7 @@ describe('the one count, by name', () => {
       { sent: null, participants: PEOPLE, checkIns: ROWS, scenario: 'NEW_PROJECT', cadence: 'DAILY', runsUntilEnded: true },
       { now: new Date('2026-11-01T12:00:00Z'), names: { readerUserId: 'u-juma' } },
     );
-    expect(count.says).toBe('2 of 4 have checked in; David has started and not finished yet, and Neema hasn’t started yet.')
+    expect(count.says).toBe('2 of 4 have answered the first check-in; David has started and not finished yet, and Neema hasn’t started yet.')
     expect(count.whoSays).toBe('David has started and not finished yet, and Neema hasn’t started yet.')
     /* Aisha has answered, so there is somebody else's account to read in this session. */
     expect(count.othersHaveAnswered).toBe(true);
@@ -76,6 +76,6 @@ describe('right after the save, who was invited, by name', () => {
     );
     /* Changed on wip/plan: the four invited are counted now (wip/assessment's one count, Hafsah, 1 November 2026), so the count is
        "one of the five", and the lead is said once, as "you", among the people it names; the four are said once, as not joined. */
-    expect(count.says).toBe('1 of 5 has checked in; Kwame, Fatuma, David and Grace haven’t joined yet.' /* F5: the approved journey's words, who is missing named once */);
+    expect(count.says).toBe('1 of 5 has answered the first check-in; Kwame, Fatuma, David and Grace haven’t joined yet.' /* F5: the approved journey's words, who is missing named once */);
   });
 });

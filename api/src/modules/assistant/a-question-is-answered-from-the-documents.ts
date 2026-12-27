@@ -47,6 +47,7 @@ import { theDealsOnRecord, theAimsTheDealsCount, theSalesStages, theSalesAnswer,
 import { aDepositSaid } from '../board/a-deals-proof-is-about-that-deal';
 import { aNumberPeopleCanRead } from '../board/an-aim-is-a-sentence-about-somebody';
 import { herYearEndRecordForAsk } from '../year-end/her-year-end-record';
+import { theStandingJobsSaid } from '../outstanding/the-persistent-jobs';
 import { isOneOfThem, sayThePeopleTheyLead, thePeopleTheAskerIsResponsibleFor, type ThePeopleTheyLead } from './the-people-the-asker-is-responsible-for';
 import { theGoalChangesOn, theChangeThatMadeThisGoal, theChangeAsASentence } from '../grounds/a-goal-changed-by-its-lead';
 import { whichRoundIsOpen } from '../board/which-round-is-open';
@@ -791,6 +792,9 @@ export async function theRecordTheyMayRead(
    */
   const stock = await new StockService(prisma).theStockListSaid(input.organizationId, input.userId).catch(() => null);
   if (stock) out.push({ fileName: 'the record of the office stock list', content: stock, standing: stock, mayBeQuoted: [] });
+  /* The standing jobs, from their own rows, for her, whoever acts for her, and an admin, who starts them (D-17-R32-01). */
+  const jobs = await theStandingJobsSaid(prisma, { organizationId: input.organizationId, userId: input.userId, anAdmin }).catch(() => null);
+  if (jobs) out.push({ fileName: 'the standing jobs Groundwork runs for senior people', content: jobs, standing: jobs, mayBeQuoted: [] });
   /* A SENIOR PERSON'S OWN YEAR (Batch D, R2): the record her year-end draft is built from, for her and for whoever acts for her, and for nobody else. */
   out.push(...(await herYearEndRecordForAsk(prisma, { organizationId: input.organizationId, userId: input.userId, now, question: input.question }).catch(() => [])));
   return out;

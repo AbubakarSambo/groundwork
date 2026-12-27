@@ -72,7 +72,7 @@ export function theWhatIsNewWords(firstName: string | null | undefined, checkIns
   if (!follow) return null;
   /* The count, in the one count's own words (theCountSaid), the same count the body says. */
   const subject = checkIns.length === 1
-    ? `${theCountSaid(checkIns[0].answered, checkIns[0].ofHowMany, checkIns[0].started ?? 0) || 'Nobody has checked in yet'} on "${checkIns[0].label}", and here is what is new`
+    ? `${theCountSaid(checkIns[0].answered, checkIns[0].ofHowMany, checkIns[0].started ?? 0, checkIns[0].round ?? 1) || 'Nobody has checked in yet'} on "${checkIns[0].label}", and here is what is new`
     : `Here is where your ${aNumberInWords(checkIns.length + andMore)} check-ins stand, and what is new`;
   const lines = [
     `Hello ${firstName?.trim() || 'there'}. Here is where your check-ins stand today.`,

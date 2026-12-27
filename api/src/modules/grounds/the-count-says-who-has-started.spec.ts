@@ -22,13 +22,13 @@ const said = (people: any[], rows: any[]) => theSessionAndItsCount({ sent: null,
 describe('the count, as the lead reads it, while somebody has answered and not finished', () => {
   it('Kevin reads that Wanza has started, never that nobody has checked in', () => {
     const says = said([KEVIN, person('wanza')], [{ ...row('kevin', 'COMPLETED', true), isSetup: true }, row('wanza', 'IN_PROGRESS', true)]);
-    expect(says).toBe('The one person in it has started and not finished yet.');
+    expect(says).toBe('The one person in it has started the first check-in and not finished yet.');
   });
   it('with more than one, the lead reads who has started by name', () => {
     const says = said([KEVIN, person('wanza'), person('baraka')], [{ ...row('kevin', 'COMPLETED', true), isSetup: true }, row('wanza', 'IN_PROGRESS', true), row('baraka', 'NOT_STARTED', false)]);
-    expect(says).toBe('Nobody has finished checking in yet; Wanza has started and not finished yet, and Baraka hasn’t started yet.');
+    expect(says).toBe('Nobody has finished the first check-in yet; Wanza has started and not finished yet, and Baraka hasn’t started yet.');
   });
   it('nobody with an answer of their own still reads that nobody has checked in', () => {
-    expect(said([KEVIN, person('wanza')], [{ ...row('kevin', 'COMPLETED', true), isSetup: true }, row('wanza', 'NOT_STARTED', false)])).toBe('Nobody has checked in yet.');
+    expect(said([KEVIN, person('wanza')], [{ ...row('kevin', 'COMPLETED', true), isSetup: true }, row('wanza', 'NOT_STARTED', false)])).toBe('Nobody has answered the first check-in yet.');
   });
 });

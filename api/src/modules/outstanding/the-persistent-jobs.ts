@@ -21,6 +21,8 @@
  */
 import { buildTheRegister } from './the-outstanding-register';
 import { theFilesSheKept, whatHerMaterialCovers } from '../executive-onboarding/the-months-a-document-covers';
+import { whoThisPersonActsFor } from './a-delegate-acts-for-a-principal';
+import { dayWords } from '../year-end/the-year-end-content';
 
 export const THE_TWO_JOBS = (year: number): { kind: 'annual_report' | 'outstanding_register'; title: string }[] => [
   { kind: 'annual_report', title: `${year} annual report and presentation` },
@@ -147,4 +149,26 @@ export async function advanceThePersistentJobs(prisma: any, now: Date = new Date
     }
   }
   return done;
+}
+
+/**
+ * THE STANDING JOBS AS ASK READS THEM (retest 32, D-17-R32-01). Janet, the admin who started Rose's two jobs, asked whether any of it had started and
+ * was told "Nothing about Rose Chepkemoi ... has come to you here": Ask read the year-end draft, which does not exist until the record holds something,
+ * and never the jobs. Each job is said from its own row, for the senior person herself, whoever acts for her, and an admin of the organisation, who
+ * starts them. Only what the setup already told the admin: its title, whether it is collecting or has a draft, its deadline and when something last
+ * reached it. Never its next step or coverage, which name the team's own matters. Null when there is none for this reader.
+ */
+export async function theStandingJobsSaid(prisma: any, a: { organizationId: string; userId: string; anAdmin: boolean }): Promise<string | null> {
+  const grants = a.anAdmin ? [] : await whoThisPersonActsFor(prisma, a.organizationId, a.userId).catch(() => []);
+  const whose = a.anAdmin ? {} : { principalUserId: { in: [a.userId, ...grants.map((g) => g.principalUserId)] } };
+  const jobs: any[] = (await prisma.persistentJob.findMany({ where: { organizationId: a.organizationId, kind: { in: THE_TWO_KINDS }, ...whose }, orderBy: { createdAt: 'asc' } }).catch(() => [])) ?? [];
+  if (!jobs.length) return null;
+  const users: any[] = (await prisma.user.findMany({ where: { id: { in: [...new Set(jobs.map((j) => j.principalUserId))] } }, select: { id: true, firstName: true, lastName: true } }).catch(() => [])) ?? [];
+  const nameOf = (id: string) => (id === a.userId ? 'you' : [users.find((u) => u.id === id)?.firstName, users.find((u) => u.id === id)?.lastName].filter(Boolean).join(' ') || 'a senior person');
+  return jobs.map((j) => [
+    `"${j.title}" is a standing job Groundwork runs for ${nameOf(j.principalUserId)}, started on ${dayWords(j.createdAt)}.`,
+    j.state === 'draft_ready' ? 'The record holds enough for a draft.' : 'It is collecting what the team says and shows, and has no draft yet.',
+    j.lastMeaningfulContactAt ? `The last thing that reached it came on ${dayWords(j.lastMeaningfulContactAt)}.` : 'Nothing has reached it yet.',
+    j.deadline ? `It is due by ${dayWords(j.deadline)}.` : '',
+  ].filter(Boolean).join(' ')).join('\n');
 }

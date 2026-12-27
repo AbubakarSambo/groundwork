@@ -36,10 +36,10 @@ describe('what Wairimu reads', () => {
       to: 'wairimu@baridi.test',
       /* Changed 19 October (messages test, finding 17): the subject says which check-in its count is about, as the body does. */
       /* Changed 3 November (F5 part 3): the one count's own sentence (grounds/this-sessions-count.ts). */
-      subject: '5 of 6 have checked in on "Sales team, Q4", and here is what is new',
+      subject: '5 of 6 have answered the third check-in on "Sales team, Q4", and here is what is new',
       lines: [
         'Hello Wairimu. Here is where your check-ins stand today.',
-        'In "Sales team, Q4", 5 of 6 have checked in; Omar hasn’t started yet.',
+        'In "Sales team, Q4", 5 of 6 have answered the third check-in; Omar hasn’t started yet.',
         'What is new is that Groundwork now follows up with each person about the thing they said they would do, in their own words and only to them.',
         'On Fridays, when your team has done something that week, Groundwork also sends you a short letter about it. The email that tells you a shared picture is ready now says what the picture found.',
         'The link at the bottom of any of these emails stops the ones I decide to send. So does Settings, where you can also turn them back on.',
@@ -65,7 +65,7 @@ describe('what Wairimu reads', () => {
 
   it('the subject never says nobody has checked in while somebody has answers of their own in it (D-01-R5-01: the one count\'s started)', () => {
     const w = theWhatIsNewWords('Kevin', [{ label: 'R5-01 Office printer lease', ofHowMany: 1, answered: 0, started: 1, notYet: [], moreToCome: true, says: 'The one person in it has started and not finished yet.' }]);
-    expect(w!.subject).toBe('The one person in it has started and not finished yet on "R5-01 Office printer lease", and here is what is new');
+    expect(w!.subject).toBe('The one person in it has started the first check-in and not finished yet on "R5-01 Office printer lease", and here is what is new');
     expect(w!.subject).not.toContain('Nobody has checked in yet');
   });
 
@@ -115,10 +115,10 @@ describe('who is not written to', () => {
 
 describe('the subject and the lead\'s own line', () => {
   it('nobody has checked in', () => {
-    expect(theWhatIsNewWords('W', [{ label: 'Sales team, Q4', ofHowMany: 5, answered: 0, notYet: [], moreToCome: true, says: 'Nobody has checked in yet.' }])!.subject).toBe('Nobody has checked in yet on "Sales team, Q4", and here is what is new');
+    expect(theWhatIsNewWords('W', [{ label: 'Sales team, Q4', ofHowMany: 5, answered: 0, notYet: [], moreToCome: true, says: 'Nobody has checked in yet.' }])!.subject).toBe('Nobody has answered the first check-in yet on "Sales team, Q4", and here is what is new');
   });
   it('one of five has', () => {
-    expect(theWhatIsNewWords('W', [{ label: 'Sales team, Q4', ofHowMany: 5, answered: 1, notYet: ['Omar'], moreToCome: true, says: '1 of 5 has checked in; Omar hasn’t started yet.' }])!.subject).toBe('1 of 5 has checked in on "Sales team, Q4", and here is what is new');
+    expect(theWhatIsNewWords('W', [{ label: 'Sales team, Q4', ofHowMany: 5, answered: 1, notYet: ['Omar'], moreToCome: true, says: '1 of 5 has checked in; Omar hasn’t started yet.' }])!.subject).toBe('1 of 5 has answered the first check-in on "Sales team, Q4", and here is what is new');
   });
   it('the lead who has not checked in is "you", with the right verb', () => {
     expect(whereOneStands({ label: 'X', ofHowMany: 3, answered: 2, notYet: ['you'], says: '2 of 3 have checked in; you haven’t started yet.' })).toBe('In "X", 2 of 3 have checked in; you haven’t started yet.');

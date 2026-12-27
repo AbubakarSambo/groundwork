@@ -1186,6 +1186,8 @@ export class BoardService {
     const theSwitchboardsPicked = await this.theSwitchboardsPick(ground as any);
     /* The newest round's picture, its facts filled for this reader as the check-in stood that day, as the report serves the round; its parts are not served. */
     if ((ground as any).reportRounds?.[0]) (ground as any).reportRounds[0] = await thePictureFilledFor(this.prisma, groundId, (ground as any).reportRounds[0], { participantId: me?.id ?? null, runsIt: isInitiator || theyRunIt, outside: !me && !isInitiator && !theyRunIt }, (ground as any).reportRounds[0].takenAt);
+    /* The report's read of the answers, held to the account through the same filler the report is served through (D-02-R32-01). */
+    if ((ground as any).report?.networkPicture) (ground as any).report = { ...(ground as any).report, networkPicture: (await thePictureFilledFor(this.prisma, groundId, { networkPicture: (ground as any).report.networkPicture }, { participantId: me?.id ?? null, runsIt: isInitiator || theyRunIt, outside: !me && !isInitiator && !theyRunIt })).networkPicture };
     /* Who set its targets when somebody set it up for the lead to run: Baraka set Durban's, and Thabo read "You set these targets" (D-369W). */
     const setUpBySomebodyElse = (ground as any).createdByUserId && (ground as any).createdByUserId !== ground.initiatorId
       ? ((await Promise.resolve(this.prisma.user?.findUnique?.({ where: { id: (ground as any).createdByUserId }, select: { id: true, firstName: true } })).catch(() => null)) as { id: string; firstName: string | null } | null)

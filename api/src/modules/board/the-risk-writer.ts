@@ -550,24 +550,30 @@ const firstName = (p: any) => String(p?.user?.firstName ?? p?.nameGiven ?? '').t
  * THE RISKS ON ONE CHECK-IN, AS THIS READER READS THEM: walled (whoever runs it reads all; anybody else only those on their own items) and
  * said for them (names put in now, "you" for themselves). The one read the morning, Today, the board, Ask and the check-in all use.
  */
-export async function theRisksAsThisReaderReadsThem(db: any, groundId: string, reader: ARiskReader, now: Date = new Date()): Promise<ARiskForAReader[]> {
+/**
+ * `asOf`: when an earlier session closed (D-20-R32-03). S20's report for check-in 1 (14 January) said Kilifi was at risk in its picture and
+ * "reported as delivered" in its risks, read from the risk written on 23 January. Its report reads the risks written by then, filled from
+ * the account as it stood then.
+ */
+export async function theRisksAsThisReaderReadsThem(db: any, groundId: string, reader: ARiskReader, now: Date = new Date(), asOf: Date | null = null): Promise<ARiskForAReader[]> {
   const ground: any = await Promise.resolve(db?.ground?.findUnique?.({
     where: { id: groundId },
     select: { organizationId: true, initiatorId: true, scenario: true, peersVisibleToEachOther: true, participants: { select: { id: true, userId: true, nameGiven: true, partyType: true, managingOnly: true, createdAt: true, user: { select: { firstName: true } } } } },
   })).catch(() => null);
   const wall = theCheckInsWallFor(ground, { participantId: reader.participantId, isLead: reader.runsIt });
-  const rows = theRisksThisReaderMayRead(await theRisksOn(db, groundId), reader, wall);
+  /* Only one risk is kept on an item, the latest written. A risk written after the cut is the record as it stood later, so it is not read for then. */
+  const rows = theRisksThisReaderMayRead((await theRisksOn(db, groundId)).filter((r) => !asOf || new Date(r.risk.writtenOn).getTime() <= asOf.getTime()), reader, wall);
   if (!rows.length) return [];
   const people = ((ground?.participants ?? []) as any[]);
   const leadsRow = people.find((p) => p.userId && p.userId === ground?.initiatorId);
   const leadUser: any = leadsRow ? null : await Promise.resolve(db?.user?.findUnique?.({ where: { id: ground?.initiatorId ?? '' }, select: { firstName: true } })).catch(() => null);
   const theLead = firstName(leadsRow) ?? (String(leadUser?.firstName ?? '').trim() || 'The person who runs this check-in');
   const zone = (ground?.organizationId ? await theOrganisationsZone(db, ground.organizationId).catch(() => null) : null) ?? THE_PRODUCTS_OWN_ZONE;
-  const today = theDayIn(now, zone);
+  const today = theDayIn(asOf ?? now, zone);
   /* A colleague is named only where this reader may read their name: never where people in the check-in do not see each other. */
   const nameOf = (pid: string) => (theyMayReadThisName({ participantId: reader.participantId, isLead: reader.runsIt }, pid, wall) ? firstName(people.find((p) => p.id === pid)) : null);
   /* Each fact a risk points at is filled in from the account as this reader's cut holds it, when it is read (the one wrapper). */
-  const { account, fill: filler } = await theAccountAndItsFiller(db, groundId, now);
+  const { account, fill: filler } = await theAccountAndItsFiller(db, groundId, now, asOf);
   const fill = (s: ASentenceKept) => filler(reader as AnAccountsReader, s) ?? '';
   /* A risk whose own words this reader's cut leaves out is not read at all: its day and who acts never stand alone over the next one (recording 13, F4.E1). */
   /*

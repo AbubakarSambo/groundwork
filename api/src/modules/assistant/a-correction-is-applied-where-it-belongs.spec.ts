@@ -178,3 +178,42 @@ describe('a file put right by a correction', () => {
     expect(asked).not.toContain('Nothing was changed');
   });
 });
+
+/*
+ * A NEW AIM IN PLACE OF A PROMISE CALLED OFF IS WRITTEN TOO (retest 32, D-03-R32-01). Moses wrote in Chat "That plan is finished ... the real
+ * aim now is the last five by mid March. Please take the old one off." His promise was called off, and he read that his new aim "did not go
+ * through": the news is written after the promise is called off in the same turn, and the news writer looked the promise up only among those
+ * that still stand. Every channel's correction comes here (Chat, Ask, WhatsApp, email), so this is what each of them reads.
+ */
+describe('a correction that replaces a promise', () => {
+  it('calls the old promise off and writes the new aim, and Moses reads both', async () => {
+    const { theReplyWithoutTheModel, whatTheCheckFoundAndDidNotWrite } = await import('./the-reply-to-a-correction');
+    const OLD = 'Do three a week from now, so the other nine are finished by 26 February.';
+    const moses: WhatTheRecordHolds = {
+      numbers: [], firstName: 'Moses', lines: [], facts: [], items: [], documents: [],
+      promises: [{ id: 'pr-tanks', table: 'commitment', text: OLD, status: 'UNKNOWN', checkIn: 'Kakumiro water tank repairs', madeOn: 'Saturday 16 January' }],
+    };
+    const NEW_AIM = 'Moses says his aim now is to finish the last five rainwater tanks by mid-March.';
+    const checked = theVerdictMadeSafe({ verdict: 'backed', found: 'Your plan to do three a week is open on your record.', promises: [{ id: 'pr-tanks', is: 'DROPPED' }], news: [{ about: 'pr-tanks', says: NEW_AIM, kind: 'COMMITMENT' }] }, moses)!;
+    const promise: any = { id: 'pr-tanks', groundId: 'g-kakumiro', participantId: 'gp-moses', status: 'UNKNOWN' };
+    const lines: any[] = [];
+    const svc = Object.create(AssistantService.prototype) as any;
+    svc.prisma = new Proxy({
+      /* As the database does: only the rows in the states asked for. */
+      groundCommitment: {
+        findMany: async ({ where }: any) => (where.id === promise.id && (where.status?.in ?? [where.status]).includes(promise.status) ? [{ ...promise }] : []),
+        update: async ({ data }: any) => Object.assign(promise, data),
+      },
+      groundParticipant: { findFirst: async () => ({ id: 'gp-moses', ground: { label: 'Kakumiro water tank repairs' } }), findMany: async () => [] },
+      recordEntry: { findUnique: async () => null, create: async ({ data }: any) => { lines.push(data); return { id: 'l-new-aim' }; } },
+    } as any, { get: (t, table: string) => t[table] ?? new Proxy({}, { get: () => async () => null }) });
+    const written = await svc.putTheCorrectionOnRecord(moses, checked, 'u-moses', 'That plan is finished. The real aim now is the last five by mid March. Please take the old one off.');
+    expect(promise.status).toBe('DROPPED');
+    expect(lines).toEqual([expect.objectContaining({ participantId: 'gp-moses', checkInId: null, type: 'COMMITMENT', text: NEW_AIM })]);
+    const notWritten = whatTheCheckFoundAndDidNotWrite(checked, written, moses);
+    const reads = theReplyWithoutTheModel({ verdict: 'backed', written, notWritten });
+    console.log(`WHAT MOSES READS\n${reads}`);
+    expect(reads).toBe(`Your promise "${OLD}" in Kakumiro water tank repairs is now marked called off. I have added a new line to your record in Kakumiro water tank repairs. It says "${NEW_AIM}"`);
+    expect(notWritten).toEqual([]);
+  });
+});

@@ -696,7 +696,7 @@ describe('the check-ins made this week, and the one count', () => {
     const { count } = theSessionAndItsCount({ sent: null, participants: PARTIES, checkIns: CHECK_INS, scenario: 'SALES_TEAM_CHECK', cadence: 'WEEKLY', timelineDays: null }, { now: AT });
     expect(count.session).toBe(5);
     expect([count.answered, count.ofPeople]).toEqual([2, 3]);
-    expect(count.says).toBe('2 of 3 have checked in.'); /* F5: the approved journey's words */
+    expect(count.says).toBe('2 of 3 have answered the fifth check-in.'); /* F5: the approved journey's words, naming the check-in it counts (D-12-R31-05) */
     expect(r.inNumbers![0]).toEqual({ figure: '67%', of: 'of check-ins made this week', says: '2 of the 3 check-ins due this week were made.' });
   });
 
@@ -786,7 +786,7 @@ describe('the week and the board count the same check-ins', () => {
     ];
     const { r, count } = await week(rows, AT);
     console.log(`THE LEAD READS (D2U2)\nThe board: ${count.says}\nThe week: ${r.inNumbers?.[0]?.says}`);
-    expect(count.says).toBe('1 of 3 has checked in.');
+    expect(count.says).toBe('1 of 3 has answered the second check-in.');
     expect(r.inNumbers![0]).toEqual({ figure: '33%', of: 'of check-ins made this week', says: '1 of the 3 check-ins due this week was made.' });
   });
 
@@ -800,7 +800,7 @@ describe('the week and the board count the same check-ins', () => {
     ];
     const { r, count } = await week(rows, AT);
     console.log(`THE LEAD READS (R8-03)\nThe board: ${count.says}\nThe week: ${r.inNumbers?.[0]?.says}`);
-    expect(count.says).toBe('2 of 3 have checked in.');
+    expect(count.says).toBe('2 of 3 have answered the first check-in.');
     expect(r.inNumbers![0]).toEqual({ figure: '67%', of: 'of check-ins made this week', says: '2 of the 3 check-ins due this week were made.' });
   });
 });

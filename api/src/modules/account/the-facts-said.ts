@@ -528,9 +528,9 @@ export async function theFillerFor(prisma: any, groundId: string, now: Date = ne
 }
 
 /** The same, with the account it fills from, for a reader that also reads the account itself (a numbered thing's stage history). */
-export async function theAccountAndItsFiller(prisma: any, groundId: string, now: Date = new Date()): Promise<{ account: TheAccount; fill: (reader: AnAccountsReader, stored: ASentenceKept | null | undefined) => string; stillOpen: (reader: AnAccountsReader) => string[] }> {
+export async function theAccountAndItsFiller(prisma: any, groundId: string, now: Date = new Date(), asOf: Date | null = null): Promise<{ account: TheAccount; fill: (reader: AnAccountsReader, stored: ASentenceKept | null | undefined) => string; stillOpen: (reader: AnAccountsReader) => string[] }> {
   const [account, ground, parties] = await Promise.all([
-    theAccountOf(prisma, groundId, now),
+    theAccountOf(prisma, groundId, now, asOf ? { asOf } : {}),
     Promise.resolve(prisma?.ground?.findUnique?.({ where: { id: groundId }, select: { peersVisibleToEachOther: true } })).catch(() => null),
     Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { groundId }, ...everybodyTheLettersBelongTo() })).catch(() => []),
   ]);
@@ -554,16 +554,126 @@ export async function theAccountAndItsFiller(prisma: any, groundId: string, now:
  * never served.
  */
 export async function thePictureFilledFor<T extends Record<string, any> | null | undefined>(prisma: any, groundId: string, row: T, reader: AnAccountsReader, asOf?: Date | null, parties?: readonly LabelParty[]): Promise<T> {
-  if (!row || typeof row !== 'object' || !('sharedPictureParts' in row)) return row;
+  if (!row || typeof row !== 'object') return row;
   const { sharedPictureParts, ...rest } = row as Record<string, any>;
-  if (!Array.isArray(sharedPictureParts) || !sharedPictureParts.length) return rest as T;
+  const fills = Array.isArray(sharedPictureParts) && sharedPictureParts.length > 0;
+  const network = rest.networkPicture && typeof rest.networkPicture === 'object' ? rest.networkPicture : null;
+  const differences = Array.isArray(rest.divergences) && rest.divergences.some(citesLines) ? rest.divergences : null;
+  if (!fills && !network && !differences) return ('sharedPictureParts' in row ? rest : row) as T;
   const [account, everybody] = await Promise.all([
     theAccountOf(prisma, groundId, new Date(), asOf ? { asOf: new Date(asOf) } : {}),
     parties ?? Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { groundId }, ...everybodyTheLettersBelongTo() })).catch(() => []),
   ]);
-  return { ...rest, sharedPicture: theFactsFilledIn(sharedPictureParts as ASentenceKept, theAccountForThisReader(account, reader), labelsForParties((everybody ?? []) as LabelParty[])) } as unknown as T;
+  const cut = theAccountForThisReader(account, reader);
+  return {
+    ...rest,
+    ...(fills ? { sharedPicture: theFactsFilledIn(sharedPictureParts as ASentenceKept, cut, labelsForParties((everybody ?? []) as LabelParty[])) } : {}),
+    /* And the network picture and the differences, held to the same account in the same pass (D-02-R32-01, D-02-R31-03). */
+    ...(network ? { networkPicture: theNetworkPictureHeld(network, cut) } : {}),
+    ...(differences ? { divergences: theDifferencesHeld(differences, cut) } : {}),
+  } as unknown as T;
+}
+
+/*
+ * A DIFFERENCE IS SERVED ONLY WHILE THE RECORD HOLDS THE LINES ITS SIDES CITE (retest 31, D-02-R31-03). Each side of a difference is the
+ * lines it cites (each-side-is-the-lines-it-cites), and a line its person put right or took back is no longer on the record. Achieng took
+ * back "the certificate itself landed yesterday afternoon, Friday", and round 1 still set it against Musa's "the broker has not released the
+ * PDF yet", as a round is kept once and never written again. By the rule every sentence is served by (holds), as the account stands for the
+ * round's day with every later correction in it. A side kept before sides cited their lines is served as it was.
+ */
+const citesLines = (d: any): boolean => (Array.isArray(d?.positions) ? d.positions : []).some((p: any) => Array.isArray(p?.lines) && p.lines.length);
+export function theDifferencesHeld<D>(divergences: readonly D[], a: TheAccount): D[] {
+  return divergences.filter((d: any) => (Array.isArray(d?.positions) ? d.positions : [])
+    .every((p: any) => (Array.isArray(p?.lines) ? p.lines : []).every((id: unknown) => typeof id !== 'string' || holds(a, A_LINE(id)))));
 }
 
 export async function servedTo(prisma: any, reader: AnAccountsReader, groundId: string, stored: ASentenceKept | null | undefined, now: Date = new Date()): Promise<string> {
   return stored == null ? '' : (await theFillerFor(prisma, groundId, now))(reader, stored);
+}
+
+/*
+ * THE NETWORK PICTURE RESTS ON THE RECORD'S LINES, AND IS SERVED ONLY WHERE THE RECORD STILL HOLDS THEM (retest 32, D-02-R32-01).
+ *
+ * The network picture was kept as words with nothing pointing at the record, so a line put right or taken back after it was written was
+ * still said until the next write landed: Wairimu put the plug heads right to Wednesday, and for the ten minutes the report's write took,
+ * and longer on a busy day, the report and the board's read of the answers still said "the following Thursday". The shared picture had
+ * no such gap, as each of its sentences lists what it is about and is served only where the account holds it (theSentenceSaid). The
+ * network read now lists, for each sentence of its picture and each entry, the lines it is read from; they are kept as `about`, and served
+ * by the same rule (holds): a sentence or an entry resting on a line the record no longer holds is not served.
+ */
+const A_LINE = (ref: string): AFactPart => ({ fact: 'said', ref });
+const theLinesOf = (x: any, inThe: TheAccount): AFactPart[] => (Array.isArray(x?.lines) ? x.lines : [])
+  .filter((id: unknown): id is string => typeof id === 'string' && !!id.trim()).map((id: string) => A_LINE(id.trim())).filter((p: AFactPart) => holds(inThe, p));
+
+/** As the network read is kept: its picture as sentences beside the words, and each entry with the lines it rests on, those the record holds. */
+export function theNetworkPictureAsKept(read: any, inThe: TheAccount): any {
+  if (!read || typeof read !== 'object') return read;
+  const kept: any = {};
+  for (const [k, v] of Object.entries(read)) {
+    if (k === 'thePicture' && Array.isArray(v)) {
+      const sentences: ASaid[] = v.filter((s: any) => typeof s?.says === 'string' && s.says.trim()).map((s: any) => ({ about: theLinesOf(s, inThe), says: s.says.trim() }));
+      kept.thePicture = sentences.map((s) => ended(s.says)).join(' ');
+      kept.thePictureSentences = sentences;
+    } else if (Array.isArray(v)) {
+      kept[k] = v.map((e: any) => {
+        if (!e || typeof e !== 'object') return e;
+        const { lines: _lines, ...rest } = e;
+        return Array.isArray(_lines) ? { ...rest, about: theLinesOf(e, inThe) } : rest;
+      });
+    } else kept[k] = v;
+  }
+  return kept;
+}
+
+/** The network picture as this reader's account holds it: a sentence or an entry resting on a line it no longer holds is left out. */
+export function theNetworkPictureHeld(kept: any, a: TheAccount): any {
+  if (!kept || typeof kept !== 'object') return kept;
+  const stands = (about: unknown) => !Array.isArray(about) || (about as AFactPart[]).every((p) => holds(a, p));
+  const served: any = {};
+  for (const [k, v] of Object.entries(kept)) {
+    if (k === 'thePictureSentences') continue;
+    if (k === 'thePicture' && Array.isArray(kept.thePictureSentences)) {
+      served.thePicture = (kept.thePictureSentences as ASaid[]).filter((s) => stands(s?.about)).map((s) => ended(String(s.says ?? ''))).filter(Boolean).join(' ');
+    } else if (Array.isArray(v)) {
+      served[k] = v.filter((e: any) => !e || typeof e !== 'object' || stands(e.about)).map((e: any) => (e && typeof e === 'object' && 'about' in e ? (({ about: _about, ...rest }) => rest)(e) : e));
+    } else served[k] = v;
+  }
+  return served;
+}
+
+/*
+ * WHAT A CHECK CHANGED KEEPS WHAT ITS SENTENCES WERE ABOUT (retest 31, D-02-R31-03). The checks that run after a writer (the quotes, the
+ * numbers, a correction's figures, the reader's side) change words in the picture. Where one did, the picture was kept as the words it was
+ * left in, with no pointer at the record: 50 of the 84 reports and 13 of the 41 rounds on the 20-day bed, round 1 of D2U2 among them, so a
+ * line taken back after was still said there, as nothing tied the sentence to it. Now each sentence the checks left as written is kept as
+ * written, and the words a check changed are kept as one sentence about everything the sentences they came from were about, so they are
+ * served only while the record holds all of it. A sentence a check took out, with nothing in its place, goes. Where no sentence of the
+ * writer's is left as written, the picture is no longer theirs, and null says it is kept as words.
+ */
+export function theSentencesKeptIn(final: string, written: readonly ASaid[], a: TheAccount): ASaid[] | null {
+  const kept: ASaid[] = [];
+  let at = 0;
+  let matched = 0;
+  let changed: AFactPart[] = [];
+  /* The words between two sentences left as written, with the space around them kept as its own part, so a paragraph stays one. */
+  const between = (text: string) => {
+    const [, before, words, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? ['', '', text, ''];
+    if (before) kept.push({ about: [], says: before });
+    if (words) kept.push({ about: [...new Map(changed.map((p) => [JSON.stringify(p), p])).values()], says: words });
+    if (after && words) kept.push({ about: [], says: after });
+    changed = [];
+  };
+  for (const s of written) {
+    if (!s.says.trim()) continue;
+    const said = theSentenceSaid(s, a);
+    const core = said?.trimEnd() ?? '';
+    const found = core ? final.indexOf(core, at) : -1;
+    if (found < 0) { changed.push(...s.about); continue; }
+    between(final.slice(at, found));
+    kept.push({ about: s.about, says: core });
+    at = found + core.length;
+    matched += 1;
+  }
+  between(final.slice(at));
+  return matched ? kept : null;
 }

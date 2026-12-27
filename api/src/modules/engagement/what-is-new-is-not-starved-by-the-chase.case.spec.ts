@@ -54,9 +54,9 @@ describe('two check-ins with the same name are told apart in words the lead alre
     await w.run();
     const lines: string[] = w.sent[0].lines;
     /* Changed 3 November (F5 part 3): each line says the one count's own sentence (grounds/this-sessions-count.ts). */
-    expect(lines).toContain('In "Sales team, Q4", which you started on 12 September, 1 of 2 has checked in; Omar hasn’t started yet.');
-    expect(lines).toContain('In "Sales team, Q4", which you started on 3 September, 1 of 2 has checked in; Omar hasn’t started yet.');
-    expect(lines.find((l) => l.startsWith('In "Kenya launch"'))).toMatch(/^In "Kenya launch", 1 of 2 has checked in/);
+    expect(lines).toContain('In "Sales team, Q4", which you started on 12 September, 1 of 2 has answered the first check-in; Omar hasn’t started yet.');
+    expect(lines).toContain('In "Sales team, Q4", which you started on 3 September, 1 of 2 has answered the first check-in; Omar hasn’t started yet.');
+    expect(lines.find((l) => l.startsWith('In "Kenya launch"'))).toMatch(/^In "Kenya launch", 1 of 2 has answered the first check-in/);
   });
 });
 

@@ -98,6 +98,6 @@ describe('Aisha, on Wanjiru’s Today, the evening of Wednesday 14 October', () 
     const waiting = { ...lit, checkIns: [...(lit.checkIns as any[]).filter((c) => c.id !== 'a3' && c.id !== 'a4'), row('a3', 'p-aisha', 3, 'NOT_STARTED', '2026-10-14T05:00:00Z', null, null)], glance: { progress: { ...lit.glance!.progress, openRound: 3 } } } as any;
     waiting.checkIns.push(row('b3', 'p-brian', 3, 'COMPLETED', '2026-10-14T05:00:00Z', '2026-10-14T11:13:00Z', '2026-10-14T11:10:20Z'), row('n3', 'p-njeri', 3, 'COMPLETED', '2026-10-14T05:00:00Z', '2026-10-14T11:19:16Z', '2026-10-14T11:16:40Z'));
     const today = whatNeedsYou([waiting], { userId: 'u-wanjiru', role: 'MEMBER', organizationId: 'org-mu' }, [], NOW);
-    expect(today.line).toBe('In Litigation team daily, 2 of 3 have checked in for the third check-in. Aisha has not checked in yet.');
+    expect(today.line).toBe('In Litigation team daily, 2 of 3 have answered the third check-in. Aisha has not checked in yet.');
   });
 });

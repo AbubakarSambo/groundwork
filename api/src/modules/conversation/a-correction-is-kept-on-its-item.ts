@@ -8,7 +8,7 @@
  * changes nothing anybody reads. Counted from here and nowhere else (correctionsMade).
  */
 import { theLinesThisReaderMayRead, THE_LEAD } from './who-may-read-a-line';
-import { thePromisesNow } from '../board/where-each-thing-stands-now';
+import { thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 import { theAssessmentIn, theColumnWith, THE_ITEM_SECTIONS, type AHistoryStep, type AnItem, type TheAssessment } from './the-assessment';
 
 function theItem(a: TheAssessment, itemId: string): AnItem | null {
@@ -158,7 +158,8 @@ export async function aLineOfNewsWritten(
   n: { about: string; says: string; kind: string; userId: string | null; on: Date },
 ): Promise<{ id: string; checkIn: string } | null> {
   if (!n.userId || !n.says.trim()) return null;
-  const [promise] = await thePromisesNow<{ id: string; groundId: string; participantId: string | null }>(prisma, { id: n.about }, { select: { id: true, groundId: true, participantId: true } }).catch(() => []);
+  /* About a promise in any state: the same correction may have just called it off, and the new aim said in place of it was lost (retest 32, D-03-R32-01). */
+  const [promise] = await thePromisesNow<{ id: string; groundId: string; participantId: string | null }>(prisma, { id: n.about, status: { in: EVERY_STATE_A_PROMISE_IS_IN } }, { select: { id: true, groundId: true, participantId: true } }).catch(() => []);
   const line = promise ? null : await Promise.resolve(prisma.recordEntry?.findUnique?.({ where: { id: n.about }, select: { participantId: true, participant: { select: { groundId: true } } } })).catch(() => null);
   const session = promise || line || !n.about.includes('#') ? null : await Promise.resolve(prisma.checkIn?.findUnique?.({ where: { id: n.about.split('#')[0] }, select: { groundId: true, participantId: true } })).catch(() => null);
   const item = promise || line || session ? null : await Promise.resolve(prisma.workItem?.findUnique?.({ where: { id: n.about }, select: { groundId: true } })).catch(() => null);

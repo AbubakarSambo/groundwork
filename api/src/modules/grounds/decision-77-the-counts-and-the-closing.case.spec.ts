@@ -134,7 +134,7 @@ describe('decision 77 on Today, as Rukia', () => {
 
   it('with Brian still to answer, reads "4 of 5" (not "4 of 6"), and names only Brian', () => {
     const r = whatNeedsYou([listed(true, true)], { userId: 'u-rukia', role: 'MEMBER', organizationId: 'org' }, [], NOW);
-    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have checked in for the first check-in. Brian has not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have answered the first check-in. Brian has not checked in yet.');
   });
 
   it('with everybody let in answered, is not told anybody is missing', () => {
@@ -153,7 +153,7 @@ describe('decision 77 on Today, as Rukia', () => {
     };
     const svc = new WhatNeedsYouService(prisma, { list: async () => [g], listAwaitingApproval: async () => [] } as any);
     const r = await svc.forReader('u-rukia', 'rukia@example.test', 'org', 'MEMBER');
-    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have checked in for the first check-in. Brian has not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have answered the first check-in. Brian has not checked in yet.');
   });
 });
 

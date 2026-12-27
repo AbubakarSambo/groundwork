@@ -11,6 +11,7 @@
  */
 import { PrismaService } from '../prisma/prisma.service';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
+import type { WhatAPromiseNowIs } from './a-correction-is-checked-like-a-claim';
 
 export async function addACommitment(
   prisma: PrismaService,
@@ -103,7 +104,7 @@ export async function settleAPromiseFromTheirWords(
  */
 export async function settleAPromiseByACorrection(
   prisma: PrismaService,
-  p: { id: string; table: 'commitment' | 'todo'; nowIs: 'DONE' | 'NOT_DONE' | 'DROPPED'; words?: string | null; byUserId?: string | null },
+  p: { id: string; table: 'commitment' | 'todo'; nowIs: WhatAPromiseNowIs; words?: string | null; byUserId?: string | null },
   now: Date = new Date(),
 ): Promise<number> {
   const db = prisma as any;
@@ -111,10 +112,12 @@ export async function settleAPromiseByACorrection(
   if (p.table === 'commitment') {
     const [row] = await thePromisesNow<{ groundId: string; status: string }>(prisma, { id: p.id }, { select: { groundId: true, status: true } }).catch(() => []);
     const by = row?.groundId && p.byUserId ? await Promise.resolve(db.groundParticipant?.findFirst?.({ where: { groundId: row.groundId, userId: p.byUserId }, select: { id: true } })).catch(() => null) : null;
+    /* Open again is said and not yet settled, as a promise is before anybody settles it: nothing of how it ended is kept (D-17-R32-02). */
+    const open = p.nowIs === 'OPEN';
     /* Already so, how it was settled (proven, confirmed) stays. */
     await db.groundCommitment.update({ where: { id: p.id }, data: {
-      status: p.nowIs, settledAt: now, settledInCheckInId: null, settledWords: p.words?.trim() || null, settledByParticipantId: by?.id ?? null,
-      ...(row?.status === p.nowIs ? {} : { settledBy: 'SAID' }),
+      status: open ? 'UNKNOWN' : p.nowIs, settledAt: open ? null : now, settledInCheckInId: null, settledWords: open ? null : p.words?.trim() || null, settledByParticipantId: open ? null : by?.id ?? null,
+      ...(open ? { settledBy: null } : row?.status === p.nowIs ? {} : { settledBy: 'SAID' }),
     } });
     return 1;
   }

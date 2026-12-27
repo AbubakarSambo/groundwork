@@ -126,6 +126,6 @@ describe('the one count: a session finished and opened again for more is an acco
     expect(c.answered).toEqual(['peter', 'mercy']);
     expect(c.declined).toEqual(['mercy']);
     expect(whoGaveAnAccount(c as any)).toEqual(['peter']);
-    expect(`${theCountSaid(c.answered.length, c.onTheCheckIn.length)}.`).toBe('All 2 have checked in.');
+    expect(`${theCountSaid(c.answered.length, c.onTheCheckIn.length, 0, 1)}.`).toBe('All 2 have answered the first check-in.');
   });
 });

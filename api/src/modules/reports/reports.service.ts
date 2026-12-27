@@ -176,7 +176,7 @@ import { whatTheRecordHoldsForBlame, type WhatTheRecordHoldsForBlame } from '../
 import { quotesBuiltAtTheRead, theRecordAQuoteMayComeFrom, theRecordAQuoteMayComeFromByParticipant } from './a-quote-built-at-the-read';
 import { whatTodayReads } from './what-today-reads-from-the-record';
 import { theAccountOf, type TheAccount } from '../account/the-account';
-import { theFactSaid, theFactsFilledIn, theSentencesGiven, theCheckLogged, theItemsTiedToALine, whatALineIsAboutSaid, theRecordInSentences, thePictureFilledFor, theAccountAndItsFiller, theItemsAsAWriterReadsThem, whatHasEndedSaid, SAY_EACH_FACT_AS_THE_RECORD_DOES, type ASaid } from '../account/the-facts-said';
+import { theFactSaid, theFactsFilledIn, theNetworkPictureAsKept, theSentencesKeptIn, theSentencesGiven, theCheckLogged, theItemsTiedToALine, whatALineIsAboutSaid, theRecordInSentences, thePictureFilledFor, theAccountAndItsFiller, theItemsAsAWriterReadsThem, whatHasEndedSaid, SAY_EACH_FACT_AS_THE_RECORD_DOES, type ASaid } from '../account/the-facts-said';
 import { type AnAccountsReader } from '../account/the-account-for-this-reader';
 import { theSameThingForTheLead } from '../board/the-same-thing-read-from-the-record';
 import { everyLineIsReadBeforeItIsKept, AReader, REWRITE_THE_LINES, theLinesToRewrite, THE_LINES_REWRITTEN, theRewritesById } from './every-line-is-read-before-it-is-kept';
@@ -1814,22 +1814,15 @@ Close the report by framing - neutrally, without recommending one - the choice n
         .map((l) => `- ${labelById.get(l.participantId) ?? 'a party'} took this back on ${aDaySaidInFull(l.on)}: ${aNameInTheirWordsIsTheLabel(withoutPrivateFileNames(l.text, privateFileNames), namesInThisCheckIn)}`)
         .join('\n')}\n\n`
       : '';
-    const corpus =
-      groundContextHeader +
-      roster +
-      (theCountsFromTheItems ? `${theCountsFromTheItems}\n\n` : '') +
-      (theWholeCheckInSays ? `${theWholeCheckInSays}\n\n` : '') +
-      deferralNotice +
-      leadContextSection +
-      documentsNotice +
-      takenBackNotice +
-      thinNotice +
-      header +
-      longitudinalNotice +
-      overAgreementNotice +
-      evidenceAbsenceNotice +
-      patternNotice +
-      doesNotAddUpPerPerson +
+    /*
+     * THE RECORD'S LINES, AS EVERY WRITER OF THIS REPORT READS THEM (retest 31, D-02-R31-02): each line with its check-in, the week it was
+     * said in, how it stands, the assessment's reading of it and what it is about as the account says it now, then what each person said as
+     * their assessment holds it, then what has ended. The shared picture's writer read this; the network read was given each line's bare
+     * words, with no day and nothing it was about, so Kevin's "still wasn't signed" on the Wednesday and Achieng's "signed on Friday" read as
+     * two accounts that cannot both be right, and the report said "Several accounts contradict one another" beside a shared picture that
+     * said nobody disagreed. Both read this one rendering now.
+     */
+    const theLinesAsWritersReadThem =
       records.map((r) => {
         const label = labelById.get(r.participant.id) ?? 'a party';
         const session = r.checkIn?.sessionNumber ? ` check-in ${inTheTeams(r.participant.id, r.checkIn.sessionNumber)}` : '';
@@ -1857,6 +1850,23 @@ Close the report by framing - neutrally, without recommending one - the choice n
       /* WHAT HAS ENDED, FROM THE ACCOUNT (fix round 25, cause E, D-02-R25-03, D-12-R25-01; fix round 26, K): each wait that ended and how
          each promise that ended ended, so a corrected or called-off thing in the lines is never asked for again. */
       (() => { const ended = whatHasEndedSaid(account, (pid) => labelById.get(String(pid)) ?? null, (t) => aNameInTheirWordsIsTheLabel(t, namesInThisCheckIn)); return ended ? `\n\n${ended}` : ''; })();
+    const corpus =
+      groundContextHeader +
+      roster +
+      (theCountsFromTheItems ? `${theCountsFromTheItems}\n\n` : '') +
+      (theWholeCheckInSays ? `${theWholeCheckInSays}\n\n` : '') +
+      deferralNotice +
+      leadContextSection +
+      documentsNotice +
+      takenBackNotice +
+      thinNotice +
+      header +
+      longitudinalNotice +
+      overAgreementNotice +
+      evidenceAbsenceNotice +
+      patternNotice +
+      doesNotAddUpPerPerson +
+      theLinesAsWritersReadThem;
 
     const NEW_STARTING_SCENARIOS: GroundScenario[] = [
       GroundScenario.NEW_HIRE,
@@ -2700,10 +2710,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
         const began = Date.now();
         networkPicture = await this.anthropic.extract<any>(
           theNetworkInstruction(howManyAnswered, asked),
-          [{ role: 'user', content: `${roster}\n\n${records.map((r) => {
-            const label = labelById.get(r.participant.id) ?? 'a party';
-            return `[${label}] (${r.type}) ${r.text}`;
-          }).join('\n')}` }],
+          /* The record as the shared picture's writer reads it, where each thing stands now and each line with its week (D-02-R31-02). */
+          [{ role: 'user', content: [roster, theWholeCheckInSays, theLinesAsWritersReadThem].filter(Boolean).join('\n\n') }],
           THE_NETWORK_REPORT_SCHEMA as any,
           /* Nobody is sitting in front of this, and a hundred accounts do not fit in a minute.
              See A_HUNDRED_ACCOUNTS_WAIT - it timed out three times at sixty seconds and the
@@ -2875,7 +2883,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
     });
 
     const { howManyAnswered, networkPicture: networkRead0 } = await networkRead;
-    let networkPicture: any = networkRead0;
+    /* Each sentence and entry kept with the lines it rests on, so it is served only while the record holds them (D-02-R32-01). */
+    let networkPicture: any = theNetworkPictureAsKept(networkRead0, theSharedAccount);
 
     /*
      * EVERY QUOTE IS THE RECORD'S WORDS, OR IS NOT A QUOTE, BEFORE ANYTHING IS STORED.
@@ -3106,23 +3115,14 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const inferencesKept = keptWithEachSessionsOwn((priorReport as any)?.inferences, inferences, holdsNow, heldWhenLastWritten);
 
     /*
-     * THE PICTURE IS KEPT AS PARTS where the checks above left the writer's sentences as they were: what the product wrote around them (the
-     * finding per person before them) is kept as words of its own. Where a check changed or cut one of the writer's sentences, the picture is
-     * kept as the words it was left in, and served as before.
+     * THE PICTURE IS KEPT AS PARTS, always: what the product wrote around the writer's sentences (the finding per person before them) as its
+     * own, and where a check changed or cut one of the writer's sentences, the words it was left in, about what those sentences were about
+     * (theSentencesKeptIn; D-02-R31-03).
      */
     const thePictureAsParts = ((): ASaid[] | null => {
       const parts = (result as any).sharedPictureParts as ASaid[] | undefined;
       if (!parts?.length) return null;
-      const said = theFactsFilledIn(parts, theSharedAccount, labelById);
-      const final = String(result.sharedPicture ?? '');
-      const at = said ? final.indexOf(said) : -1;
-      if (at < 0) {
-        this.logger?.warn?.(`Ground ${groundId}: a check changed the shared picture's sentences, so it is kept as the words it was left in.`);
-        return null;
-      }
-      const before = final.slice(0, at);
-      const product = productHalf && before === `${productHalf}\n\n` ? [...productHalfParts, { about: [], says: '\n\n' }] : [{ about: [], says: before }];
-      return [...product, ...parts, { about: [], says: final.slice(at + said.length) }].filter((p) => p.about.length || p.says);
+      return theSentencesKeptIn(String(result.sharedPicture ?? ''), [...productHalfParts, ...parts], theSharedAccount);
     })();
     stopIfTheRecordMovedOn();
     const report = await this.prisma.report.upsert({
@@ -3594,6 +3594,9 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const theReadersCut = this.theReaderOfTheAccount(ground as any, requestingUserId, isOrgAdmin);
     snapshot = await thePictureFilledFor(this.prisma, groundId, snapshot, theReadersCut, snapshot?.takenAt, ground.participants as any[]);
     previousSnapshot = await thePictureFilledFor(this.prisma, groundId, previousSnapshot, theReadersCut, previousSnapshot?.takenAt, ground.participants as any[]);
+    /* A session before the one the report holds now is read as the record stood when it closed: its picture, its waits, what is still open and its risks (D-20-R32-03). */
+    const periodOfThisSession = periodOf({ sessionNumber, when: snapshot?.takenAt }, ground as any);
+    const closedAsOf = await this.whereThisSessionIsCut(groundId, sessionNumber, snapshot?.takenAt ?? null, periodOfThisSession).catch(() => undefined);
 
     /*
      * THE TEAM'S PICTURE OF A SESSION NOT RELEASED IS NOT SENT (decision 76, item 4).
@@ -3832,7 +3835,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
       othersWordsAreNotYetOpen: !(released || viewerIsLead),
       agreements: (snapshot?.agreements ?? ground.report?.agreements ?? []) as unknown[],
       /* What is still open is the account's, cut for this reader and said by the one renderer, with the names they may read (the 21 December demo run, E). */
-      stillOpenSaid: pictureWithheld ? [] : (await theAccountAndItsFiller(this.prisma, groundId).catch(() => null))?.stillOpen({ participantId: me?.id ?? null, runsIt: viewerIsLead, outside: !me && !viewerIsLead }) ?? [],
+      stillOpenSaid: pictureWithheld ? [] : (await theAccountAndItsFiller(this.prisma, groundId, new Date(), closedAsOf ? new Date(closedAsOf.at) : null).catch(() => null))?.stillOpen({ participantId: me?.id ?? null, runsIt: viewerIsLead, outside: !me && !viewerIsLead }) ?? [],
       /* The marks the build stored, only for the live report: a closed round's lines were kept as they were. */
       marksOnItsLines: snapshot ? null : ((ground.report as any)?.engagement?.marksOnItsLines ?? null),
       /*
@@ -4173,7 +4176,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
        daily ground `seenInSessions` holds calendar-week period numbers, not session numbers (see
        period-of.ts), so "as of this session" has to ask in the same units: the period this
        session's own report was taken in, not its raw session number. */
-    const periodOfThisSession = periodOf({ sessionNumber, when: snapshot?.takenAt }, ground as any);
     const patternRowsAsOfThisSession = (patternRowsForPage as APatternRow[]).map((r) => patternRowAsOfSession(r, periodOfThisSession));
     const namesForPatterns = whoIsWhoIn(ground.participants as any, ground.initiatorId, (ground as any).cadence);
     /* Decision 58: narrower than viewerIsLead (which counts every admin of the organisation) - a
@@ -4229,7 +4231,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * had been cleared since. For a session before the one the report holds now, the waits are those
      * raised by the day it closed and not cleared by then, taken further only if that was by then.
      */
-    const closedAsOf = await this.whereThisSessionIsCut(groundId, sessionNumber, snapshot?.takenAt ?? null, periodOfThisSession).catch(() => undefined);
     if (closedAsOf) {
       const at = new Date(closedAsOf.at).getTime();
       const by = (d: unknown) => !!d && new Date(d as any).getTime() <= at;
@@ -4300,7 +4301,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * rebuilt by opening the report. Whoever runs it (or an admin standing for her) reads every one; a person in it reads only those on their
      * own items. They are not put into the shared synthesis, which everybody in the check-in reads.
      */
-    const risks = (await theRisksAsThisReaderReadsThem(this.prisma, groundId, { runsIt: viewerIsLead, participantId: me?.id ?? null }).catch(() => []))
+    const risks = (await theRisksAsThisReaderReadsThem(this.prisma, groundId, { runsIt: viewerIsLead, participantId: me?.id ?? null }, new Date(), closedAsOf ? new Date(closedAsOf.at) : null).catch(() => []))
       .map((r) => ({ item: r.itemName, says: r.text, actBy: r.risk.actBy }));
 
     return {

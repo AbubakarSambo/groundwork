@@ -53,7 +53,7 @@ describe('one session, one count, whoever reads it', () => {
     expect(count).toMatchObject({ session: 1, answered: 3, ofPeople: 6, everyoneIn: false });
     expect(count.waitingOn.sort()).toEqual(['adwoa', 'kofi', 'yaw']);
     /* F5's words, less "was invited": before an admin approves a check-in nobody is invited, so the line says only what is known (D-113). */
-    expect(count.says).toBe('3 of 6 have checked in. One of them has not joined yet.');
+    expect(count.says).toBe('3 of 6 have answered the first check-in. One of them has not joined yet.');
   });
 
   it('the board reads the same numbers for the same session', () => {
@@ -67,16 +67,16 @@ describe('one session, one count, whoever reads it', () => {
     /* Changed 3 November (F5 part 3): Ask says the one count's own sentence, by name, not a count of its own. */
     const said = whereOneStands({ ...asked!, label: 'Farmer Training' });
     expect(said).toBe(`In "Farmer Training", ${asked!.says.charAt(0).toLowerCase()}${asked!.says.slice(1)}`);
-    expect(said).toContain('3 of 6 have checked in');
+    expect(said).toContain('3 of 6 have answered the first check-in');
     expect(said).not.toMatch(/all three people/);
   });
 
   it('says everybody only when everybody counted has answered', () => {
     /* Changed in F5: the approved journey's words, "2 of 4 have checked in", with no session number. */
-    expect(theCountSaid(0, 4)).toBe('Nobody has checked in yet');
-    expect(theCountSaid(4, 4)).toBe('All 4 have checked in');
-    expect(theCountSaid(1, 1)).toBe('The one person in it has checked in');
-    expect(theCountSaid(2, 4)).toBe('2 of 4 have checked in');
+    expect(theCountSaid(0, 4, 0, 1)).toBe('Nobody has answered the first check-in yet');
+    expect(theCountSaid(4, 4, 0, 2)).toBe('All 4 have answered the second check-in');
+    expect(theCountSaid(1, 1, 0, 1)).toBe('The one person in it has answered the first check-in');
+    expect(theCountSaid(2, 4, 0, 12)).toBe('2 of 4 have answered the 12th check-in');
   });
 });
 
@@ -92,7 +92,7 @@ describe('who the one count counts', () => {
     const rows = [{ ...row('baraka', 'COMPLETED'), isSetup: true }, row('kito', 'NOT_STARTED'), row('lerato', 'NOT_STARTED')];
     const { count } = theSessionAndItsCount({ sent: null, participants: anchor(), checkIns: rows, ...GROUND, scenario: 'HELP_TEAM_UNDERSTAND' }, { now: NOW });
     expect([count.answered, count.ofPeople]).toEqual([0, 2]);
-    expect(count.says).toBe('Nobody has checked in yet.');
+    expect(count.says).toBe('Nobody has answered the first check-in yet.');
   });
 
   it('an anchor lead alone has no count to say, never "one of zero"', () => {
@@ -114,7 +114,7 @@ describe('who the one count counts', () => {
     const { clock, count } = theSessionAndItsCount({ sent: null, participants: people, checkIns: rows, ...GROUND, scenario: 'NEW_PROJECT' }, { now: NOW });
     expect(clock.currentSession).toBe(1);
     expect([count.answered, count.ofPeople]).toEqual([1, 3]);
-    expect(count.says).toBe('1 of 3 has checked in. Three more people are not counted yet, because an admin has not let them in.');
+    expect(count.says).toBe('1 of 3 has answered the first check-in. Three more people are not counted yet, because an admin has not let them in.');
   });
 
   /* The check-in page's header reads this clock and nothing else (its own client-side count is gone, fix plan group 2), so somebody

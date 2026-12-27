@@ -67,7 +67,7 @@ import { aDocumentsName } from '../documents/a-documents-name';
 import { oneOfTheKinds, RECORDS_FOR_EACH_KIND, stagesFor } from '../board/the-kind-of-work';
 import { withTheStageKept, whereItStands } from '../board/a-deals-stages-are-kept';
 import { thePromisesOf, thePromisesCounted } from '../grounds/the-promises-counted-once';
-import { theTargetsNow, thePromisesNow } from '../board/where-each-thing-stands-now';
+import { theTargetsNow, thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 import { forHumans } from '../presentation/outbound';
 import { aDeskKeyFor, mayAddToTheDesk, answerFromTheDesk, aReadableTitle } from '../knowledge/the-desk';
 import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
@@ -1723,10 +1723,15 @@ export class AssistantService {
      */
     const runsIds = places.filter((p) => p.ground?.initiatorId === userId).map((p) => p.groundId);
     /* Settled ones too, with how they stand, so "she did it on Monday afternoon" can put right the day of one already settled (D-02-R23-02). */
-    const theTeams: any[] = runsIds.length ? await thePromisesNow(db, { groundId: { in: runsIds }, participantId: { notIn: ids } }, {
-      select: { id: true, text: true, groundId: true, createdAt: true, status: true, settledAt: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+    /* And every promise called off, theirs or their team's: one called off wrongly is put back by a correction, and the list of what stands holds none
+       (George's photo of the voucher, retest 32, D-17-R32-02). */
+    const theTeams: any[] = await thePromisesNow(db, { status: { in: EVERY_STATE_A_PROMISE_IS_IN }, OR: [
+      ...(runsIds.length ? [{ groundId: { in: runsIds }, participantId: { notIn: ids } }] : []),
+      { participantId: { in: ids }, status: 'DROPPED' },
+    ] }, {
+      select: { id: true, text: true, groundId: true, participantId: true, createdAt: true, status: true, settledAt: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
       orderBy: { createdAt: 'desc' }, take: 40,
-    }).catch(() => [] as any[]) : [];
+    }).catch(() => [] as any[]);
     const lines = ((await Promise.resolve(db.recordEntry?.findMany?.({
       where: { disputedAt: null, ...theirOwnLinesWhereverTheyAre(places.map((p) => ({ participantId: p.id, runsIt: p.ground?.initiatorId === userId }))) },
       select: { id: true, text: true, createdAt: true, ...WHAT_PROOF_READS, participant: { select: { groundId: true } } },
@@ -1870,9 +1875,9 @@ export class AssistantService {
       promises: [
         ...(promises as any[]).slice(-40).map((p) => ({ id: p.id, table: commitmentIds.has(p.id) ? 'commitment' as const : 'todo' as const, text: String(p.raw ?? ''), status: p.status, checkIn: label.get(p.groundId) ?? 'a check-in', madeOn: day(p.createdAt) })),
         ...theTeams.map((c) => ({
-          id: String(c.id), table: 'commitment' as const, text: String(c.text ?? ''), status: (c.status === 'DONE' || c.status === 'NOT_DONE' ? c.status : 'UNKNOWN') as APromiseTheyMade['status'], checkIn: label.get(c.groundId) ?? 'a check-in', madeOn: day(c.createdAt),
+          id: String(c.id), table: 'commitment' as const, text: String(c.text ?? ''), status: (['DONE', 'NOT_DONE', 'DROPPED'].includes(c.status) ? c.status : 'UNKNOWN') as APromiseTheyMade['status'], checkIn: label.get(c.groundId) ?? 'a check-in', madeOn: day(c.createdAt),
           ...(c.settledAt && c.status !== 'UNKNOWN' ? { settledOn: day(c.settledAt) } : {}),
-          who: [c.participant?.user?.firstName, c.participant?.user?.lastName].filter(Boolean).join(' ') || String(c.participant?.nameGiven ?? '').trim() || 'Somebody',
+          ...(ids.includes(c.participantId) ? {} : { who: [c.participant?.user?.firstName, c.participant?.user?.lastName].filter(Boolean).join(' ') || String(c.participant?.nameGiven ?? '').trim() || 'Somebody' }),
         })),
       ],
       lines: lines.map((l) => ({ id: l.id, text: cleanText(String(l.text ?? '')).slice(0, 300), checkIn: label.get(l.participant?.groundId) ?? 'a check-in', on: day(l.createdAt), proof: aLineIsProved(l) })),
@@ -2043,9 +2048,9 @@ export class AssistantService {
     for (const settled of checked.promises) {
       const p = record.promises.find((x) => x.id === settled.id);
       if (!p || !await settleAPromiseByACorrection(this.prisma, { id: p.id, table: p.table, nowIs: settled.nowIs, words, byUserId: userId }, settled.on ?? now).catch(() => 0)) continue;
-      const is = settled.nowIs === 'DONE' ? 'done' : settled.nowIs === 'DROPPED' ? 'called off' : 'not done';
+      const is = settled.nowIs === 'DONE' ? 'done' : settled.nowIs === 'DROPPED' ? 'called off' : settled.nowIs === 'OPEN' ? 'open again, still to do' : 'not done';
       const it = `${p.who ? `${p.who}'s promise` : 'Your promise'} "${p.text}" in ${p.checkIn}`;
-      const onTheDay = settled.on ? ` on ${aDaySaidInFull(settled.on)}` : '';
+      const onTheDay = settled.on && settled.nowIs !== 'OPEN' ? ` on ${aDaySaidInFull(settled.on)}` : '';
       out.push({ id: p.id, what: it, before: null, now: null, said: `${it} is now marked ${is}${onTheDay}.` });
     }
     /* How their work stands now is a new line about it, beside what they said before, never in its place (D-03-R23-01). */

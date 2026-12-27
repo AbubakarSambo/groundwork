@@ -12,6 +12,7 @@ import { theAwayLine } from '../suites/who-is-away';
 import { isNotLetInYet } from './who-an-admin-did-not-let-in';
 import { theNotJoinedYetLine } from './invited-not-joined-yet';
 import { theCheckIn, yourCheckIn } from './which-check-in-it-is';
+import { theCountSaid } from './this-sessions-count';
 import { wasAQuietClose, AN_ANSWER } from './an-answer-includes-a-refusal';
 import { checksInOnlyWhenTheyChoose } from './the-lead-checks-in-when-they-choose';
 import { isShut } from './a-ground-that-has-ended';
@@ -278,8 +279,6 @@ function whoDidNotCheckIn(missed: { name: string | null; isMe: boolean }[]): str
   return missed.length === 1 ? '1 person did not check in before it closed.' : `${missed.length} people did not check in before it closed.`;
 }
 
-const theSession = theCheckIn;
-
 export function whatNeedsYou(
   listAsGiven: ListedCheckIn[],
   reader: Reader,
@@ -544,9 +543,8 @@ export function whatNeedsYou(
           text: served
             /* Where the count names who is missing (whoSays), it is the whole line; where it names nobody, who it waits on is said after it. */
             ? `In ${g.label}, ${g.theCount!.said!.says.charAt(0).toLowerCase()}${g.theCount!.said!.says.slice(1)}${g.theCount!.said!.whoSays ? '' : [whoHasNotYet(missing), whoDidNotCheckIn(missed)].filter(Boolean).map((x) => ` ${x}`).join('')}`
-            : answered === 0
-            ? `In ${g.label}, nobody has checked in for ${theSession(n)}${missing.length ? ' yet' : ''}.${missed.length ? ` ${whoDidNotCheckIn(missed)}` : ''}${notJoined ? ` ${notJoined}` : ''}`
-            : `In ${g.label}, ${answered} of ${total} have checked in for ${theSession(n)}. ${said}`,
+            /* Otherwise the one count's own words for the session, then who it waits on. */
+            : `In ${g.label}, ${theCountSaid(answered, total, 0, n).charAt(0).toLowerCase()}${theCountSaid(answered, total, 0, n).slice(1)}. ${answered === 0 ? [whoDidNotCheckIn(missed), notJoined].filter(Boolean).join(' ') : said}`.trim(),
         };
       }
     }

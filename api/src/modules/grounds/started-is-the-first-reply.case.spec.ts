@@ -28,7 +28,7 @@ describe('started is the first reply', () => {
       { sent: null, participants: PEOPLE, checkIns: ROWS, scenario: 'NEW_PROJECT', cadence: 'DAILY', runsUntilEnded: true },
       { now: new Date('2026-11-03T12:00:00Z'), names: { readerUserId: 'u-juma' } },
     );
-    expect(count.says).toBe('1 of 4 has checked in; Aisha has started and not finished yet, and David and Neema haven’t started yet.');
+    expect(count.says).toBe('1 of 4 has answered the first check-in; Aisha has started and not finished yet, and David and Neema haven’t started yet.');
   });
 
   it('one rule for it, read from their turns', () => {

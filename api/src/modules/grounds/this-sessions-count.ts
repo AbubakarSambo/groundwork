@@ -8,6 +8,7 @@ import { isNotLetInYet, whoIsNotLetInYet, markedNotLetIn } from './who-an-admin-
 import { whoHasNotJoinedYet } from './invited-not-joined-yet';
 import { howACheckInIsGoing } from './how-a-check-in-is-going';
 import { totalSessionsFor } from './session-count';
+import { theCheckIn } from './which-check-in-it-is';
 import { whoHasAnswered, eachSessionsServedCount, type TheServedCount, type HowManyHaveAnswered } from '../reports/how-many-have-answered';
 import { awayUntilOn, type Stretch } from '../suites/who-is-away';
 import { nameToCall, SOMEONE } from '../engagement/a-name-to-call-them';
@@ -84,19 +85,23 @@ export interface WhatTheCountReads {
 }
 
 /**
- * THE COUNT, AS THE APPROVED JOURNEY SAYS IT (stage 8, Hafsah, 1 November 2026): "2 of 4 have checked in", counting everyone on the
- * check-in, with no session number (the report's header says which session it is about). The same words on Today, the board, Ask and
- * What's new, which all read `says`.
+ * THE COUNT, AS THE APPROVED JOURNEY SAYS IT (stage 8, Hafsah, 1 November 2026): "2 of 4 have answered the second check-in", counting
+ * everyone on the check-in. The same words on Today, the board, Ask and What's new, which all read `says`.
+ *
+ * IT NAMES THE CHECK-IN IT COUNTS (retest 32, D-12-R31-05). Lilian's Today said "In S2-12 Ndovu pipeline leak, nobody has checked in yet;
+ * Esther and Baraka haven't started yet." Baraka had finished the first check-in on 14 January; the count was of the second. The count is of
+ * one check-in, so its words say which, as "which check-in it is" says it everywhere (which-check-in-it-is.ts).
  */
-export function theCountSaid(answered: number, ofPeople: number, started = 0): string {
+export function theCountSaid(answered: number, ofPeople: number, started: number, session: number): string {
   /* Nobody in the session yet (an anchor lead alone, before her team is in): there is no count to say, never "0 of 0". */
   if (ofPeople <= 0) return '';
+  const which = theCheckIn(session);
   /* Somebody with answers of their own in it, not finished or still being read, has not said nothing: the one count's `started` (Wanza's
      emailed answers read "Nobody has checked in yet", D-01-R5-01). */
-  if (answered <= 0 && started > 0) return ofPeople === 1 ? 'The one person in it has started and not finished yet' : 'Nobody has finished checking in yet';
-  if (answered <= 0) return 'Nobody has checked in yet';
-  if (answered >= ofPeople) return ofPeople === 1 ? 'The one person in it has checked in' : `All ${ofPeople} have checked in`;
-  return `${answered} of ${ofPeople} ${answered === 1 ? 'has' : 'have'} checked in`;
+  if (answered <= 0 && started > 0) return ofPeople === 1 ? `The one person in it has started ${which} and not finished yet` : `Nobody has finished ${which} yet`;
+  if (answered <= 0) return `Nobody has answered ${which} yet`;
+  if (answered >= ofPeople) return ofPeople === 1 ? `The one person in it has answered ${which}` : `All ${ofPeople} have answered ${which}`;
+  return `${answered} of ${ofPeople} ${answered === 1 ? 'has' : 'have'} answered ${which}`;
 }
 
 /**
@@ -173,9 +178,9 @@ export function whoSaid(people: any[], startedIds: readonly string[], notAnswere
 /** Clauses that may hold an "and" of their own, joined so they still read apart: "a, b, and c". */
 const theClauses = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')}, and ${xs[xs.length - 1]}`);
 
-/** The count and who is missing, as one sentence: "2 of 4 have checked in; Peter and Mary haven't joined yet." */
-export function theCountWithWhoIsMissing(answered: number, ofPeople: number, missing: string[], started = 0): string {
-  const count = theCountSaid(answered, ofPeople, started);
+/** The count and who is missing, as one sentence: "2 of 4 have answered the second check-in; Peter and Mary haven't joined yet." */
+export function theCountWithWhoIsMissing(answered: number, ofPeople: number, missing: string[], started: number, session: number): string {
+  const count = theCountSaid(answered, ofPeople, started, session);
   if (!count) return '';
   return missing.length ? `${count}; ${theClauses(missing)}.` : `${count}.`;
 }
@@ -260,7 +265,7 @@ export function theSessionAndItsCount(
     notCountedSays,
     notJoinedSays: progress.notJoinedSays ?? null,
     /* Each person once: where they are named, who has not joined is named among them, so the count's own not-joined sentence is not said too. */
-    says: inAPause ? 'Check-ins are paused, so nobody is being asked to check in.' : [theCountWithWhoIsMissing(one.answered, one.ofPeople, opts.names ? missing : [], (theClocks.started ?? []).length), opts.names ? null : progress.notJoinedSays, notCountedSays].filter(Boolean).join(' '),
+    says: inAPause ? 'Check-ins are paused, so nobody is being asked to check in.' : [theCountWithWhoIsMissing(one.answered, one.ofPeople, opts.names ? missing : [], (theClocks.started ?? []).length, clock.currentSession), opts.names ? null : progress.notJoinedSays, notCountedSays].filter(Boolean).join(' '),
     whoSays: inAPause ? null : whoSays,
     othersHaveAnswered,
   };
