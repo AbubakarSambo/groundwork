@@ -304,6 +304,8 @@ export interface ASheet {
   widths?: number[];
   head?: boolean;
   totals?: number[];
+  /** Columns of figures that are not added up: each is a number a reader can sort and add, with no Total under it. */
+  figures?: number[];
   difference?: { of: number; less: number; into?: number | null; heading?: string } | null;
   /** Cells that are formulas, by their A1 address, each with the value code worked out for it, so a phone or a preview shows it too. */
   formulas?: { at: string; formula: string; value: number }[];
@@ -326,7 +328,7 @@ function sheetOf(s: ASheet) {
   const rows = s.rows.map((r) => [...r]);
   const last = rows.length - 1;
   const d = s.difference ?? null;
-  const figures = new Set([...(s.totals ?? []), ...(d ? [d.of, d.less] : [])]);
+  const figures = new Set([...(s.totals ?? []), ...(s.figures ?? []), ...(d ? [d.of, d.less] : [])]);
   for (let r = first; r <= last; r += 1) for (const c of figures) { const f = asAFigure(rows[r][c]); if (f !== null) rows[r][c] = f; }
   const width = Math.max(0, ...rows.map((r) => r.length));
   const into = d ? (d.into ?? width) : null;
@@ -448,8 +450,9 @@ export interface ARegisterBook {
     head: string[];
     rows: (string | number)[][];
     widths?: number[];
-    /** The column of amounts, totalled under the register. */
+    /** The column of amounts, totalled under the register unless `noTotal`. */
     amount?: number | null;
+    noTotal?: boolean;
     /** The column the register is counted by on a sheet of its own. */
     countBy?: number | null;
   };
@@ -461,7 +464,8 @@ const inAFormula = (s: string) => String(s).replace(/"/g, '""');
 export function aRegisterWorkbookOf(b: ARegisterBook): Buffer {
   const r = b.register;
   const sheets: ASheet[] = [...(b.before ?? [])];
-  sheets.push({ name: r.name, rows: [r.head, ...r.rows], widths: r.widths, totals: r.amount !== null && r.amount !== undefined && r.amount >= 0 ? [r.amount] : [] });
+  const amounts = r.amount !== null && r.amount !== undefined && r.amount >= 0 ? [r.amount] : [];
+  sheets.push({ name: r.name, rows: [r.head, ...r.rows], widths: r.widths, [r.noTotal ? 'figures' : 'totals']: amounts });
   const by = r.countBy;
   if (by !== null && by !== undefined && by >= 0 && r.rows.length) {
     const said = (x: (string | number)[]) => String(x[by] ?? '').trim();

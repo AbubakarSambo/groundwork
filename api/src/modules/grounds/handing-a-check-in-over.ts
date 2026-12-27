@@ -1,5 +1,8 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CheckInStatus, PartyType } from '@prisma/client';
+import { isEvaluationCheckIn, theSubjectOfAnEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
+import { NOT_SHARED_YET } from './who-may-read-this-check-in';
+import { isTheLeadsOwnToSetUp } from './who-may-confirm-setup';
 
 /**
  * HANDING A CHECK-IN TO SOMEBODY IN IT (Halden round 3, group 6; D3, Hafsah, 1 December 2026: "Musa should lead the IDEC one, not me").
@@ -26,13 +29,17 @@ import { CheckInStatus, PartyType } from '@prisma/client';
  * office and asked to make Hajiya Fatima, not yet in either, the lead; he could only add her. An admin of the organisation hands any of its
  * check-ins over, and somebody not in it, or not joined yet, is given their sign-in by the caller's `theirSignIn` (the one way a named lead is
  * made, createForLead's) and is told they run it.
+ *
+ * A PERFORMANCE CHECK-IN IS HANDED OVER BY ITS LEAD, OR BY AN ADMIN ONCE THE LEAD HAS LEFT, and the person it is about is told who runs it now
+ * (Hafsah, 26 December 2026). Nobody is told of one they were never invited to.
  */
 export const ONLY_THE_LEAD_HANDS_IT_OVER = 'Only the person who runs a check-in, or an admin of the organisation, can hand it to somebody else.';
+export const ONLY_ITS_LEAD_HANDS_THIS_ONE_OVER = 'Only the person who runs this check-in can hand it to somebody else. An admin can only do that once that person has left the organisation.';
 export const NOT_IN_IT = 'That person is not in this check-in, so add them to it first.';
 export const NOT_JOINED_YET = (name: string) => `${name} has not accepted the invitation yet, so ${name} cannot run it yet.`;
 export const SET_UP_BY_SOMEBODY_ELSE = 'Somebody else set this check-in up for you, so they decide who runs it. Ask them, or an admin.';
 
-export type HandedOver = { groundId: string; label: string; to: string; toUserId: string };
+export type HandedOver = { groundId: string; label: string; to: string; toUserId: string; tell: { email: string; firstName: string | null } | null };
 
 export async function handTheCheckInTo(
   prisma: any,
@@ -41,12 +48,16 @@ export async function handTheCheckInTo(
 ): Promise<HandedOver> {
   const ground = await prisma.ground.findFirst({
     where: { id: input.groundId, organizationId: input.organizationId },
-    select: { id: true, label: true, initiatorId: true, createdByUserId: true },
+    select: { id: true, label: true, initiatorId: true, createdByUserId: true, scenario: true, status: true },
   });
   if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
   const byTheLead = ground.initiatorId === input.userId;
   if (!byTheLead && !input.anAdmin) throw new ForbiddenException(ONLY_THE_LEAD_HANDS_IT_OVER);
   if (byTheLead && !input.anAdmin && ground.createdByUserId && ground.createdByUserId !== input.userId) throw new ForbiddenException(SET_UP_BY_SOMEBODY_ELSE);
+  if (!byTheLead && isTheLeadsOwnToSetUp(ground) && ground.initiatorId) {
+    const lead = await prisma.user.findUnique({ where: { id: ground.initiatorId }, select: { isActive: true } });
+    if (lead?.isActive !== false) throw new ForbiddenException(ONLY_ITS_LEAD_HANDS_THIS_ONE_OVER);
+  }
 
   const email = input.email?.trim().toLowerCase() || null;
   const him = input.participantId
@@ -69,5 +80,11 @@ export async function handTheCheckInTo(
     ...(him ? [prisma.checkIn.deleteMany({ where: { participantId: him.id, status: CheckInStatus.NOT_STARTED, turns: { none: {} }, recordEntries: { none: {} } } })] : []),
     ...before.map((r: { id: string }) => prisma.groundParticipant.update({ where: { id: r.id }, data: { partyType: PartyType.PARTICIPANT, managingOnly: true, leftAt: new Date() } })),
   ]);
-  return { groundId: ground.id, label: ground.label, to: name, toUserId };
+  /* The person it is about, read once it is handed over, so never the new lead. */
+  const people = isEvaluationCheckIn(ground.scenario) && !NOT_SHARED_YET.includes(ground.status)
+    ? await prisma.groundParticipant.findMany({ where: { groundId: ground.id, leftAt: null }, select: { id: true, userId: true, email: true, partyType: true, managingOnly: true, createdAt: true, invitedAt: true, user: { select: { firstName: true } } } })
+    : [];
+  const about = people.find((p: { id: string }) => p.id === theSubjectOfAnEvaluationCheckIn(people));
+  const tell = about?.email && (about.userId || about.invitedAt) ? { email: about.email, firstName: about.user?.firstName ?? null } : null;
+  return { groundId: ground.id, label: ground.label, to: name, toUserId, tell };
 }

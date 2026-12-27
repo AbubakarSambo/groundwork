@@ -244,7 +244,7 @@ const aTableAsASheet = (t: ATable, heading: string): ASheet => {
   };
 };
 
-/** The report's workbook, in the one register layout (aRegisterWorkbookOf): its amounts totalled and its actions counted by priority, by formula. */
+/** The report's workbook, in the one register layout (aRegisterWorkbookOf): its amounts as figures and its actions counted by priority, by formula. */
 export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
   return aRegisterWorkbookOf({
     before: [
@@ -255,7 +255,7 @@ export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
     register: {
       /* No total under Amount: an action's amount is what its item has at stake, so two actions on one item counted it twice, and the annual
          register's 1,242,500,000 added the same ₦185,000,000 and ₦92,500,000 over and over (recording 22, F2.8A). */
-      name: 'Actions register', widths: [6, 60, 16, 28, 14, 10, 14, 40, 40], amount: null, countBy: 5,
+      name: 'Actions register', widths: [6, 60, 16, 28, 14, 10, 14, 40, 40], amount: 6, noTotal: true, countBy: 5,
       head: ['ID', 'Action', 'Area', 'Owner', 'Due', 'Priority', 'Amount', 'Evidence', 'Documents'],
       rows: w.register.map((r) => [r.id, r.action, r.area, r.owner, r.due, r.priority, r.amount, r.evidence, r.sources.map(nameOf).join('; ') || 'Unverified']),
     },

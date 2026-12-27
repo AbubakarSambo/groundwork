@@ -71,6 +71,13 @@ describe('request 104: who is offered "Rewrite", as each reader is sent it', () 
     expect((await getAs(KWAME, { scenario: 'PIP', leadHasLeft: true })).mayChangeSetup).toBe(false);
   });
 
+  /* Hafsah, 26 December 2026: the screen offers an admin nothing the server refuses on a performance check-in. */
+  it('on a performance plan, Neema, the admin who set it up, may only once Wanjiru has left', async () => {
+    expect((await getAs(SETUP, { scenario: 'PIP' })).mayChangeSetup).toBe(false);
+    expect((await getAs(WANJIRU, { scenario: 'PIP' })).mayChangeSetup).toBe(true);
+    expect((await getAs(SETUP, { scenario: 'PIP', leadHasLeft: true })).mayChangeSetup).toBe(true);
+  });
+
   it('once Wanjiru has left, an admin of the organisation may, the admin who set it up included', async () => {
     expect((await getAs(OTIENO, { leadHasLeft: true })).mayChangeSetup).toBe(true);
     expect((await getAs(SETUP, { leadHasLeft: true })).mayChangeSetup).toBe(true);

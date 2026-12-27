@@ -1901,6 +1901,19 @@ export class EmailService implements OnModuleInit {
     }, undefined, 'sendLateCorrectionNotice');
   }
 
+  /** To the person a performance check-in is about, when it is handed to somebody else to run (Hafsah, 26 December 2026). */
+  async sendWhoRunsItNow(email: string, firstName: string | null, groundLabel: string, leadName: string, groundUrl: string): Promise<void> {
+    await this.sendEmail({
+      to: email,
+      subject: `${leadName} now runs "${groundLabel}"`,
+      html: this.layout(
+        `<p>Hello${firstName ? ` ${escapeHtml(firstName)}` : ''},</p>
+         <p>${escapeHtml(leadName)} now runs your check-in <strong>${escapeHtml(groundLabel)}</strong>. What you have said in it is kept, and ${escapeHtml(leadName)} can read it.</p>
+         <p><a href="${groundUrl}" style="${MAIL_BUTTON}">Open the check-in</a></p>`,
+      ),
+    }, undefined, 'sendWhoRunsItNow');
+  }
+
   /** Reminder to the admin that a generated report is waiting to be activated. */
   async sendActivationReminder(email: string, groundLabel: string, groundUrl: string): Promise<void> {
     await this.sendEmail({

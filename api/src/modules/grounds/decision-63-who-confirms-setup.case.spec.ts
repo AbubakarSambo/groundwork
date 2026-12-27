@@ -28,8 +28,8 @@ const ADMIN_ID = 'admin-1';
 const PARTICIPANT_ID = 'participant-user-1';
 const ORG_ID = 'org-1';
 
-function makeService(opts: { leadIsActive: boolean }) {
-  const groundRow = { id: GROUND_ID, initiatorId: LEAD_ID, organizationId: ORG_ID, status: 'ACTIVE', endState: null };
+function makeService(opts: { leadIsActive: boolean; scenario?: string }) {
+  const groundRow = { id: GROUND_ID, initiatorId: LEAD_ID, organizationId: ORG_ID, status: 'ACTIVE', endState: null, scenario: opts.scenario ?? 'PULSE_CHECK' };
   const users: Record<string, any> = {
     [LEAD_ID]: { isActive: opts.leadIsActive, firstName: 'Tunde', lastName: 'Ade', role: 'LEAD', organizationId: ORG_ID },
     [ADMIN_ID]: { isActive: true, firstName: 'Ngozi', lastName: 'Bello', role: 'ADMIN', organizationId: ORG_ID },
@@ -45,7 +45,8 @@ function makeService(opts: { leadIsActive: boolean }) {
     confirmedByAdminNote: null as string | null,
   };
   const prisma: any = {
-    ground: { findUnique: jest.fn(async () => groundRow) },
+    /* As the database answers: only what was asked for, so a writer that does not ask what kind of check-in it is finds none. */
+    ground: { findUnique: jest.fn(async ({ select }: any) => (select ? Object.fromEntries(Object.entries(groundRow).filter(([k]) => select[k])) : groundRow)) },
     user: { findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) },
     groundContextItem: {
       create: jest.fn(async ({ data }: any) => {
@@ -55,7 +56,7 @@ function makeService(opts: { leadIsActive: boolean }) {
       }),
       findFirst: jest.fn(async ({ where }: any) => {
         if (where.kind === ContextItemKind.QUESTION_FOR_PERSON && where.id === questionLine.id) return { ...questionLine };
-        return null;
+        return where.kind ? null : { id: where.id, kind: ContextItemKind.NOTE };
       }),
       update: jest.fn(async ({ where, data }: any) => {
         Object.assign(questionLine, data);
@@ -152,6 +153,24 @@ describe('decision 63: who may confirm setup on a check-in', () => {
         .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
       await expect(leadGone.service.declineQuestionForPerson(GROUND_ID, PARTICIPANT_ID, 'q1'))
         .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
+    });
+  });
+
+  /* Hafsah, 26 December 2026. Changing a line and leaving a question out let an admin through on a performance plan, because neither read what
+     kind of check-in it is. */
+  describe('a performance check-in is the lead\'s alone to set up while they are here', () => {
+    const doors: [string, (s: GroundsService, who: string) => Promise<unknown>][] = [
+      ['add a line', (s, who) => s.addContextLine(GROUND_ID, who, { kind: 'NOTE', text: 'We are pausing the pilot.' })],
+      ['change a line', (s, who) => s.changeContextLine(GROUND_ID, who, 'line-1', { text: 'We are not pausing the pilot.' })],
+      ['confirm a question', (s, who) => s.confirmQuestionForPerson(GROUND_ID, who, 'q1', {})],
+      ['leave a question out', (s, who) => s.declineQuestionForPerson(GROUND_ID, who, 'q1')],
+    ];
+    it.each(doors)('to %s: the lead may, an admin may not, and an admin may once the lead has left', async (_door, open) => {
+      const here = { leadIsActive: true, scenario: 'PIP' };
+      await expect(open(makeService(here).service, LEAD_ID)).resolves.toBeTruthy();
+      await expect(open(makeService(here).service, ADMIN_ID)).rejects.toMatchObject({ message: onlyTheLeadConfirmsSetup('Tunde Ade', true) });
+      await expect(open(makeService({ leadIsActive: false, scenario: 'PIP' }).service, ADMIN_ID)).resolves.toBeTruthy();
+      await expect(open(makeService({ leadIsActive: true }).service, ADMIN_ID)).resolves.toBeTruthy();
     });
   });
 });

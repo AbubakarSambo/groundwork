@@ -1,3 +1,6 @@
+import type { GroundScenario } from '@prisma/client';
+import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
+
 /**
  * WHO MAY CONFIRM SETUP ON THIS CHECK-IN: ONE RULE (decision 63, 30 September 2026).
  *
@@ -27,6 +30,8 @@
 
 export interface CheckInForSetupConfirm {
   initiatorId: string | null;
+  /** What kind of check-in it is. Asked of every caller, so none can forget it: a performance check-in is the lead's own (below). */
+  scenario: GroundScenario | null;
 }
 
 export interface LeadAccountState {
@@ -52,6 +57,9 @@ export function fullNameOr(person: { firstName?: string | null; lastName?: strin
   const full = [person?.firstName, person?.lastName].filter(Boolean).join(' ').trim();
   return full || fallback;
 }
+
+/** Whether what is being changed is the lead's alone while they are here: their private things, and everything on a performance check-in. */
+export const isTheLeadsOwnToSetUp = (checkIn: Pick<CheckInForSetupConfirm, 'scenario'>, theLeadsOwn = false): boolean => theLeadsOwn || isEvaluationCheckIn(checkIn.scenario);
 
 /**
  * The decision itself, from what the caller has already looked up.
@@ -79,7 +87,12 @@ export function whoMayConfirmSetup(
    * are now an admin's to change as well as the lead's, and who did it is said, as before. The lead's own private things (her notes about people,
    * and sharing them, and who sees whose answers) stay hers alone until she has left (`theLeadsOwn`), as decision 63 had them.
    */
-  if (opts.theLeadsOwn && !leadHasLeft) return { allowed: false };
+  /*
+   * A PERFORMANCE CHECK-IN IS THE LEAD'S OWN TO SET UP (Hafsah, 26 December 2026): a performance plan, a contract renewal, a promotion or
+   * recognition, and a new hire or probation. An admin changes one only once the lead has left. Decided here, from the kind, so a writer and
+   * the screens that offer the change cannot answer differently.
+   */
+  if (isTheLeadsOwnToSetUp(checkIn, opts.theLeadsOwn) && !leadHasLeft) return { allowed: false };
   return {
     allowed: true,
     as: 'admin',
