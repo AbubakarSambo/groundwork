@@ -47,8 +47,8 @@ export async function ensureThePrincipalsJobs(prisma: any, a: { organizationId: 
           organizationId: a.organizationId, principalUserId: a.principalUserId, kind: job.kind, title: job.title, state: 'collecting',
           nextAction: 'Gather what the team has said and shown so far.',
           authorisedActorUserId: a.principalUserId,
-          /* A default of the end of the year the job is for. The principal can move it by saying so. */
-          deadline: new Date(Date.UTC(year, 11, 31)),
+          /* No deadline nobody gave (retest 35, D-17-R33-01): the end of the year a report covers is not when it is due, so Rose's jobs, started on
+             23 January 2027, read "due by 31 December 2026". */
           coverage: {},
         },
       })
@@ -155,7 +155,7 @@ export async function advanceThePersistentJobs(prisma: any, now: Date = new Date
  * THE STANDING JOBS AS ASK READS THEM (retest 32, D-17-R32-01). Janet, the admin who started Rose's two jobs, asked whether any of it had started and
  * was told "Nothing about Rose Chepkemoi ... has come to you here": Ask read the year-end draft, which does not exist until the record holds something,
  * and never the jobs. Each job is said from its own row, for the senior person herself, whoever acts for her, and an admin of the organisation, who
- * starts them. Only what the setup already told the admin: its title, whether it is collecting or has a draft, its deadline and when something last
+ * starts them. Only what the setup already told the admin: its title, whether it is collecting or has a draft, and when something last
  * reached it. Never its next step or coverage, which name the team's own matters. Null when there is none for this reader.
  */
 export async function theStandingJobsSaid(prisma: any, a: { organizationId: string; userId: string; anAdmin: boolean }): Promise<string | null> {
@@ -169,6 +169,5 @@ export async function theStandingJobsSaid(prisma: any, a: { organizationId: stri
     `"${j.title}" is a standing job Groundwork runs for ${nameOf(j.principalUserId)}, started on ${dayWords(j.createdAt)}.`,
     j.state === 'draft_ready' ? 'The record holds enough for a draft.' : 'It is collecting what the team says and shows, and has no draft yet.',
     j.lastMeaningfulContactAt ? `The last thing that reached it came on ${dayWords(j.lastMeaningfulContactAt)}.` : 'Nothing has reached it yet.',
-    j.deadline ? `It is due by ${dayWords(j.deadline)}.` : '',
-  ].filter(Boolean).join(' ')).join('\n');
+  ].join(' ')).join('\n');
 }

@@ -1,3 +1,4 @@
+import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { saidPlainly } from './new/in-plain-words'
 import { SEE_WHAT_EACH_PERSON_SAID } from '@/lib/see-what-each-person-said'
 import { howATargetStands, isALimit } from '@/lib/how-a-target-stands'
@@ -1964,7 +1965,7 @@ export function BoardPage({ groundId }: { groundId?: string } = {}) {
             REQUEST 112 (b): EVERY ITEM GETS ITS OWN ACTION, FROM THE ENGINE'S OWN (board-as-lead.txt: "Yes, it counts" / "No",
             "Ask him"). A row from the board's own rows carries the board's buttons (`boardAction`); every other row its link.
           */}
-          {rows.map((n: Need) => (
+          {rows.map((n: Need) => ({ ...n, ...aSentenceAsARow(n.title, n.detail) })).map((n) => (
             <EdgeRow
               key={n.key}
               kind={n.kind === 'decide' ? 'decide' : 'look'}

@@ -67,7 +67,8 @@ export interface AnItemsAccount {
   known: HowItIsKnown;
   /** A claim that it is somebody's, waiting for the lead's yes. */
   claimedBy: string | null;
-  due: ADueDay | null; dueSaid: string | null;
+  /** The due day as one whole sentence about it (theDueSentence): "The end of free storage for two 40-foot containers is due today, Thursday 7 January". */
+  due: ADueDay | null; dueSaid: string;
   details: ADetail[];
   waits: AWaitInTheAccount[];
   files: AFileInTheAccount[];
@@ -150,11 +151,10 @@ export interface TheAccount {
   readByAnAdminOutside?: true;
 }
 
-/** The due day in words, with its tense against today worked out once, so no writer says a day that has passed as still to come. */
+/** The due day in words, with its tense against today worked out once, so no writer says a day that has passed as still to come. Said of the thing
+    that is due; a whole sentence about an item is theDueSentence's. */
 export function theDueDaySaid(due: ADueDay | null, now: Date): string | null {
   if (!due) return null;
-  /* What is due on it, where it is not the item itself: "has the memo due on Friday 8 January", never "is due" (recording 18, F4.E1). */
-  if (due.what) return theDueDaySaid({ ...due, what: null }, now)!.replace(/^was due/, `had ${due.what} due`).replace(/^is due/, `has ${due.what} due`);
   const zone = theDayZone();
   const day = new Date(`${due.day}T12:00:00Z`);
   const said = aDayInItsZone(day, zone, true, now);
@@ -162,6 +162,21 @@ export function theDueDaySaid(due: ADueDay | null, now: Date): string | null {
   if (due.day < today) return `was due on ${said}, which has passed`;
   if (due.day === today) return `is due today, ${said}`;
   return `is due on ${said}`;
+}
+
+/**
+ * AN ITEM'S DUE DAY AS ONE WHOLE SENTENCE, THE ONE OWNER (recording 22, F2.5 and F2.1A). What is due on an item, where it is not the item itself, was
+ * said after the item's name: "Two 40-foot containers of sugar refinery spare parts has the end of free storage due today", with "has" against a
+ * plural name and the thing due read as the item's. It is said as its own subject now: "The end of free storage for two 40-foot containers of
+ * sugar refinery spare parts is due today, Thursday 7 January", or "The written memo for National Sugar Development Council (Amendment) Bill
+ * 2026 is due on Friday 8 January". Where the item itself is due: "Import Duty Exemption Certificate for the packaging machinery was due on
+ * Tuesday 5 January, which has passed". `subject` is the item as the sentence names it. Without a full stop, so a writer may add to it.
+ */
+export function theDueSentence(subject: string, due: ADueDay | null, now: Date): string {
+  const it = String(subject ?? '').trim();
+  const when = theDueDaySaid(due ? { ...due, what: null } : null, now);
+  const said = !when ? `${it} has no due day` : due?.what ? `${String(due.what).trim()} for ${it} ${when}` : `${it} ${when}`;
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
 }
 
 /** Each wait as the account reads it: its row, with whether it is open, when it began and when it ended, from the one wait owner. */
@@ -296,7 +311,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
       stage: i.stage ?? null, standsSaid: whereItStandsInWords(i.stage, lastSaidOn), lastSaidOn, isDone: i.stage === STAGE_DONE, stood: withHistory[n].stages,
       known: shown.length ? 'shown by a file' : lead.details.length || lead.due || lead.owner ? 'settled by the lead' : 'their word',
       claimedBy: theClaimOn(i.fields)?.participantId ?? null,
-      due, dueSaid: theDueDaySaid(due, day),
+      due, dueSaid: theDueSentence(withHistory[n].name, due, day),
       details: theDetailsWithTheirSources(i.fields, takenBack),
       waits: waits.filter((w) => w.workItemId === String(i.id)),
       /* A file its sender took back is on no item: it shows nothing, to any reader (fix round 26, K: D-12-R24-06, the bank letters Mercy took

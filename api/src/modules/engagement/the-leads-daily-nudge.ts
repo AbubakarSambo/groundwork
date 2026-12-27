@@ -121,6 +121,8 @@ export interface AThingOutstanding {
   dueSaid?: string;
   /** For a wait: what is waited for, as it was said, so the board's sentence about the same wait is not said again (the-summary-reads-the-board). Never said. */
   waitFor?: string;
+  /** A risk's one short sentence, from its writer (inShort): what will be lost and when, the title a row is drawn with. */
+  short?: string;
 }
 
 const THE_PLACE_MARK = '{in}';
@@ -141,7 +143,8 @@ export function withPlacesWhereTheyTellApart(o: WhatIsOutstanding): WhatIsOutsta
 }
 
 /** What a sentence is about. A risk's ids are its item's first, then the waits the risk writer read as about that same item. */
-export interface TheAbout { kind: string; ids: string[]; groundId?: string }
+/** `short` is a risk's own short sentence, where its writer gave one, for a row's title (recording 22, F2.1A). */
+export interface TheAbout { kind: string; ids: string[]; groundId?: string; short?: string }
 
 export interface WhatIsOutstanding {
   needsYou: AThingOutstanding[];
@@ -407,7 +410,7 @@ async function whatIsOutstandingInHerDay(prisma: any, lead: TheLeadsCheckIns, de
   for (const g of grounds) {
     const risks = await theRisksAsThisReaderReadsThem(prisma, g.id, { runsIt: true, participantId: null }, now).catch(() => [] as Awaited<ReturnType<typeof theRisksAsThisReaderReadsThem>>);
     for (const r of risks) {
-      out.needsYou.push({ text: r.text, group: -1, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, about: { kind: 'risk', ids: everythingARiskIsAbout(r.itemId, r.risk) }, onceKey: r.risk.actBy <= theDayIn7(now, herZone) ? aRiskToldKey(r.itemId, r.risk.key) : undefined });
+      out.needsYou.push({ text: r.text, group: -1, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, about: { kind: 'risk', ids: everythingARiskIsAbout(r.itemId, r.risk) }, ...(r.risk.inShort ? { short: r.risk.inShort } : {}), onceKey: r.risk.actBy <= theDayIn7(now, herZone) ? aRiskToldKey(r.itemId, r.risk.key) : undefined });
     }
     /*
      * AND WHAT THE DOCUMENTS DO NOT AGREE ON, AS THE BOARD'S RISKS SAY IT (Msingi rounds 5 to 7, R5-6). The Ledgerline invoice charges KES
@@ -725,7 +728,7 @@ export async function everythingOutstandingFor(
   const said = withPlacesWhereTheyTellApart(found);
   const lines = (things: AThingOutstanding[]) => things.map((t) => sentence(t.text));
   /* One entry for each sentence, in the same order: what it is about, so Today can match a sentence to its own row by the thing and not by the words (request 205). */
-  const about = (things: AThingOutstanding[]): TheAbout[] => things.map((t) => ({ kind: t.about?.kind ?? 'other', ids: t.about?.ids ?? [], ...(t.groundId ? { groundId: t.groundId } : {}) }));
+  const about = (things: AThingOutstanding[]): TheAbout[] => things.map((t) => ({ kind: t.about?.kind ?? 'other', ids: t.about?.ids ?? [], ...(t.groundId ? { groundId: t.groundId } : {}), ...(t.short ? { short: sentence(t.short) } : {}) }));
   return { needsYou: lines(said.needsYou), overdueOnYourTeam: lines(said.overdueOnYourTeam), risks: lines(said.risks), about: { needsYou: about(said.needsYou), overdueOnYourTeam: about(said.overdueOnYourTeam), risks: about(said.risks) } };
 }
 
@@ -815,8 +818,16 @@ async function theRecordBesideTheBoard(prisma: any, groundId: string, leadUserId
 export function theBoardTheMessageIsAbout(base: string, grounds: { id: string }[], facts: WhatIsOutstanding): string {
   const inOrder = [...facts.needsYou, ...(facts.dueToday ?? []), ...facts.overdueOnYourTeam, ...facts.risks];
   const about = [...new Set(inOrder.map((t) => t.groundId).filter((g): g is string => !!g))];
-  const one = about.length ? about[0] : grounds.length === 1 ? grounds[0].id : null;
-  return one ? `${base}/grounds/${one}/board` : `${base}/today`;
+  return about.length ? theLinkForTheMorning(base, about) : grounds.length === 1 ? theLinkForTheMorning(base, [grounds[0].id]) : `${base}/today`;
+}
+
+/**
+ * THE ONE LINK IN A MORNING: the board of the one check-in it is about, or, where it is about several, the list of her boards, where each of
+ * them is (recording 21, F2.1A: Fatima's morning about two check-ins linked the first one's board alone).
+ */
+export function theLinkForTheMorning(base: string, groundIds: string[]): string {
+  const ids = [...new Set(groundIds.filter(Boolean))];
+  return ids.length === 1 ? `${base}/grounds/${ids[0]}/board` : `${base}/boards`;
 }
 
 /**
@@ -1018,7 +1029,9 @@ export async function sendTheDirectMorningTo(
   }
   mornings.splice(0, mornings.length, ...fresh);
   const base = (deps.frontendUrl || '').replace(/\/$/, '');
-  const link = `${base}/grounds/${mornings[0].groundId}/board`;
+  /* One link: her board where the morning is about one check-in, else the list of her boards, where every one of them is; it went to the first
+     check-in's board alone, so Fatima's link about two check-ins opened only the National Assembly's (recording 21, F2.1A). */
+  const link = theLinkForTheMorning(base, mornings.map((m) => m.groundId));
   const subject = theSubject(user.firstName, mornings);
   const body = TEMPLATES[NUDGE_KIND].body;
   const first = user.firstName?.trim() || 'there';
@@ -1046,7 +1059,8 @@ export async function sendTheDirectMorningTo(
      * today: / Closing: / Your team:" paragraph. Both now say the template's words, with the same paragraph.
      */
     /* The same words; inside the 24 hours each numbered thing starts its own line, so the list reads as a list (the 19 December demo recording, issue 8). */
-    const window = body.replace(/\{\{(\d+)\}\}/g, (_m, n) => (Number(n) === 2 ? listed : params[Number(n) - 1]) ?? '');
+    /* The list stands apart from the template's opening and closing sentences, with a blank line each side (recording 21, F2.1A). */
+    const window = body.replace(/\s*\{\{2\}\}\s*/, '\n\n{{2}}\n\n').replace(/\{\{(\d+)\}\}/g, (_m, n) => (Number(n) === 2 ? listed : params[Number(n) - 1]) ?? '');
     const result: any = await deps.whatsapp.sendFor(lead.organizationId, phone, window, { kind: NUDGE_KIND, params, paramsFor: { groundwork_first_contact: [firstContact] } } as any);
     if (result?.sent !== false) { await nowToldOnce(prisma, key, 'sent'); await rememberWhatTheMorningSaid(prisma, key, saidToday, result?.template === 'groundwork_first_contact' ? short.numbered : numbered); for (const m of forAPhone) await markWhatTheMorningTold(prisma, onlyWhatWasSaid(m.toldWhenItGoes, result?.template === 'groundwork_first_contact' ? short.said : saidOnThePhone), now); return 'sent'; }
     if (THE_DAYS_OWN_LIMITS.has(String(result?.error ?? ''))) { await nowToldOnce(prisma, key, 'held'); return 'not-now'; }

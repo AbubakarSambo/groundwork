@@ -205,7 +205,7 @@ How the sentences are written, because people read them as they are, on this day
 - in_short_once_passed: in_short as it reads once that day has passed, in the same words where they still hold, such as "The Sugar Bill memo missed its deadline on Friday 8 January." Where the day has passed already, the same as in_short. Groundwork says one or the other, read against the day the list is read.
 - rests_on: the id of the rule or lesson it rests on, from those given, or "record" where it rests only on the dates and figures on record.
 - rests_on_says_to_the_lead: one plain, full sentence to the lead, as "you", that says that rule or lesson, such as "Your own rule is that no order goes out before its terms are signed." Leave it empty where it rests on the record alone.
-- who_acts: the id of the person in the check-in who should act, the person who runs it included.
+- who_acts: the id of the person in the check-in who should act: the item's owner, as the record gives it, unless the record says the next step on it is somebody else's (a decision or a signature the lead must give, a colleague asked for something), the person who runs it included. Never the lead only because they run the check-in. What you write in says names the same person as who_acts, or nobody.
 - from_what_was_just_said: true only where this risk comes from what was just said or sent, given at the end; false for every other risk.
 
 A person's answers that keep leaving out where their own work stands are a risk too, on the item of theirs the lead can no longer see clearly, where "WHAT TO COACH EACH PERSON TOWARDS" names it: say what happened with its days, and give its small step as what the lead can do, in its words. Never a label or a verdict on the person.

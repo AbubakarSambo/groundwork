@@ -38,6 +38,13 @@ const SENTENCES: Record<string, (v: string) => string> = {
   type: (v) => `It is ${/^[aeiou]/i.test(v) ? 'an' : 'a'} ${v} problem.`,
   downtime: (v) => `It was down for ${v}.`,
   'on time': (v) => `The site's on-time record is ${v}.`,
+  /* An office item's own fixed labels (an-offices-open-items.ts, OFFICE_F), kept bare so its board can add up what is at stake: the
+     ₦40,000,000 on the boiler parts application had no sentence, so no row said it, and check-in 2's "What moved" quoted Tunde's "40m
+     naira" instead (recording 22, F2.6). */
+  'amount at stake': (v) => `The amount at stake is ${v}.`,
+  'business unit': (v) => `It is for ${v}.`,
+  from: (v) => `It came from ${v}.`,
+  'raised by': (v) => `It was raised by ${v}.`,
   /* Written as one plain sentence about the item (the kind's own rule, the-kind-of-work.ts), so it is said as written: "The where it
      stands are repeat." read on Freight operations (D-355W, retest 9), and "The fix is The technician came on Wednesday ..." and "The
      impact is hit the cold room." on the incidents (N2: D-02-R9-03, D-03-R10-02). Never put inside a sentence of ours. */

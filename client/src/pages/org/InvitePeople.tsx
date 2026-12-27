@@ -6,6 +6,7 @@ import { apiClient } from '@/api/client'
 import { Section, Panel, Stack, FlexRow, TextArea, Select, Button, Note, Tag } from '@/components/gw/ui'
 import { ATeamPicker } from './ATeamPicker'
 import { groundsApi } from '@/api/grounds'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 /**
  * "INVITE PEOPLE" (A4 people.txt): one per line, a name and an email, or a list from a spreadsheet,
@@ -39,7 +40,7 @@ import { groundsApi } from '@/api/grounds'
  * address so the admin sees what was actually read, since the invitation itself begins with it
  * ("Hi Дмитрий,").
  */
-interface PastedRow { email: string; result: string; name?: string | null; phone?: string | null; phoneNotSaved?: string | null }
+interface PastedRow { email: string; result: string; name?: string | null; phone?: string | null; phoneNotSaved?: string | null; didYouMean?: string | null }
 interface PasteAnswer { preview: boolean; seatsLeft: number | null; rows: PastedRow[]; summary: string }
 
 /*
@@ -87,9 +88,9 @@ export function ThePlacesOnYourPlan() {
   const unnamed = Math.max(0, people.count - named.length)
   const byWhom = people.inTheSeats ? 'A guest from another company has' : 'Somebody has'
   const free = Math.max(0, people.cap - people.count)
-  /* Each person's phone number is always shown under People (recording 18, F4.D1). */
+  /* Each person's phone number is always shown under People (recording 18, F4.D1), written as a number reads (+234 700 000 0310). */
   const rows: { says: (n: number) => string; phone?: string }[] = [
-    ...named.map((p) => ({ says: (n: number) => `${p.name} has place ${n}.`, phone: p.phone ? `Their phone number is ${p.phone}.` : 'They have no phone number yet.' })),
+    ...named.map((p) => ({ says: (n: number) => `${p.name} has place ${n}.`, phone: p.phone ? `Their phone number is ${aNumberAsItReads(p.phone)}.` : 'They have no phone number yet.' })),
     ...Array.from({ length: unnamed }, () => ({ says: (n: number) => `${byWhom} place ${n}.` })),
   ]
   /* How many places, as one bar that fills. Who has them opens with a tap. */
@@ -146,7 +147,8 @@ export function InvitePeople() {
     mutationFn: () => pasteMany(pasted, true, role, team, checkIns),
     onSuccess: (a) => {
       /* Every line can go: send, as the prototype's one button does. Anything else: show it first. */
-      if (a.rows.length > 0 && a.rows.every((r) => r.result === 'invited') && !nextSeat.data?.needsAYes) send.mutate()
+      /* An address that looks mistyped is shown first, once (recording 22, F1.6); Send there sends it as typed. */
+      if (a.rows.length > 0 && a.rows.every((r) => r.result === 'invited' && !r.didYouMean) && !nextSeat.data?.needsAYes) send.mutate()
       else setAnswer(a)
     },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'I could not read that list. Try again.'),

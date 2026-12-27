@@ -91,7 +91,7 @@ DATES. Where the document says something is due, give it in the document's own w
 
 WHAT IT IS. One full plain sentence, starting "It is" or "This is", saying what kind of document this is, for somebody choosing between files in a list. Never a label or a noun phrase on its own, such as "A Q4 sales target sheet" - write "It is a Q4 sales target sheet."
 
-WHAT TO CALL IT. A few words a colleague would call it by, starting with the kind of thing it is and saying what it is about: "photo of the 029 certificate", "IDEC tracker for week 10", "letter from the Ministry of Finance about HB 1423". Never the file's own name, and never a number the file was stored under.
+WHAT TO CALL IT. A few words a colleague would call it by, starting with the kind of thing it is and saying what it is about: "photo of the 029 certificate", "IDEC tracker for week 10", "letter from the Ministry of Finance about HB 1423". It is said inside a sentence ("I have your ..."), so it must read as whole English there: every verb keeps its object ("letter inviting the office to the public hearing", never "letter inviting to the public hearing"). Never the file's own name, and never a number the file was stored under.
 
 WHAT KIND OF RECORD IT IS. Where the document is a bank statement or a cash book, give ledger: its kind ("bank statement" or "cash book") and the period it covers, from and to, as YYYY-MM-DD, from its own heading ("Week 3: 14/09/2026 to 20/09/2026" is 2026-09-14 to 2026-09-20). Where it is any other list of amounts that states its own total (a spend sheet, an expense claim, a stock valuation), give ledger with the kind "a sheet with a total". Where it is a bill (an invoice, a quote, a fee note), give ledger with the kind "a bill". For those two, give the period it covers, or the day it is dated as both from and to, where it says one. Leave ledger out for any other document.
 
@@ -104,7 +104,7 @@ export const WHAT_A_DOCUMENT_HOLDS_SCHEMA = {
     type: 'object',
     properties: {
       whatItIs: { type: 'string', description: 'One full plain sentence, starting "It is" or "This is", saying what kind of document this is. Never a bare noun phrase.' },
-      called: { type: 'string', description: 'A few words a colleague would call it by, starting with the kind of thing it is: "photo of the 029 certificate". Never the file name.' },
+      called: { type: 'string', description: 'A few words a colleague would call it by, starting with the kind of thing it is: "photo of the 029 certificate", and whole English inside a sentence, every verb with its object. Never the file name.' },
       forOnePerson: {
         type: 'array',
         items: {

@@ -17,6 +17,9 @@ import {
   Button, TextField, FieldLabel, SubHeading,
 } from '@/components/gw/ui'
 import { PhoneBox } from '@/components/gw/PhoneNumberField'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
+import { groundsApi } from '@/api/grounds'
+import { whatWhatsAppAsksYou } from '@/pages/grounds/ground-tabs'
 
 /**
  * SETTINGS (A4, #/settings, group 1 of the screens rebuilt from the shared parts). Wording copied
@@ -136,6 +139,9 @@ export function SettingsPage() {
   const whatsappOn = useWhatsAppIsOn()
   const navigate = useNavigate()
   const user = useAuthStore(s => s.user)
+  /* What WhatsApp asks you, from the check-ins you are in, by the one answer the check-in's own pages read (whatWhatsAppAsksYou). */
+  const yourCheckIns = useQuery({ queryKey: ['grounds'], queryFn: groundsApi.list, enabled: whatsappOn })
+  const whatsAppAsks = whatWhatsAppAsksYou(yourCheckIns.data, user?.id)
   /* When the month's WhatsApp messages are used up, a lead or a member reads it here in the server's own sentence. An admin reads it on Plan and billing. */
   const { data: whatsappBilling } = useQuery({ queryKey: ['billing-whatsapp', 'settings'], queryFn: billingApi.getWhatsApp, enabled: whatsappOn && !!user && user.role !== 'ADMIN', retry: false })
   const whatsAppOffSays = whatsappBilling && !isWhatsAppBillingAdmin(whatsappBilling) ? whatsappBilling.says : null
@@ -370,8 +376,8 @@ export function SettingsPage() {
               label="Phone number"
               value={!editingPhone ? (
                 <span>
-                  {user?.phoneNumber || 'Not set'}
-                  {whatsappOn && <span className="gwui-field-help">{whatsAppOffSays ?? 'You can check in by replying on WhatsApp.'}</span>}
+                  {aNumberAsItReads(user?.phoneNumber) || 'Not set'}
+                  {whatsappOn && (whatsAppOffSays ?? whatsAppAsks) && <span className="gwui-field-help">{whatsAppOffSays ?? whatsAppAsks}</span>}
                   {/*
                    * "CONNECT WHATSAPP" (decision 106, 5 October, night): an optional convenience,
                    * never something a person must do to get their check-ins. Groundwork already

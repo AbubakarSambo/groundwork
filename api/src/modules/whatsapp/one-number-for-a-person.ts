@@ -20,6 +20,23 @@
 type Db = any;
 
 /**
+ * A NUMBER AS PEOPLE READ IT, THE SAME ON EVERY PAGE AND IN EVERY SENTENCE (the 21 December demo run, recording 22). People, Settings and
+ * the places list read "+2347000000114", and the setup panel "+234 700 000 0114", as typed. A number with its country code is shown with
+ * the country code apart, by the ITU's table of how long each code is, and the rest in threes with the last four together; anything
+ * else is shown as given. The client's a-number-as-it-reads.ts is this same function, because the client cannot import the API.
+ */
+export function aNumberAsItReads(number: string | null | undefined): string {
+  const given = String(number ?? '').trim();
+  const digits = given.replace(/[^\d]/g, '');
+  if (!given.startsWith('+') || digits.length < 8) return given;
+  const two = /^(2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58])/;
+  const cc = /^[17]/.test(digits) ? 1 : two.test(digits) ? 2 : 3;
+  const rest = digits.slice(cc);
+  const groups = rest.length > 7 ? [rest.slice(0, 3), rest.slice(3, 6), rest.slice(6)] : [rest.slice(0, 3), rest.slice(3)];
+  return `+${digits.slice(0, cc)} ${groups.filter(Boolean).join(' ')}`;
+}
+
+/**
  * WHO THIS IS, BY THEIR SIGN-IN (round 5, the family business: "a loop trying to add phone numbers that I had already given the system").
  *
  * A person is their sign-in. Somebody on a check-in who has not opened their invitation yet has no sign-in linked to that place

@@ -6,8 +6,8 @@
  * the one place the mail's look is decided, in the same values the screens use (client/src/index.css):
  *
  * - the page cream (#FDFBF6), a white card with the warm rule line (#EDE5D6) and 12px corners;
- * - Atkinson Hyperlegible for what a person reads and Literata for a heading, each with a safe
- *   fallback for the mail programs that do not load a web font (most of Outlook, some of Gmail);
+ * - Arial for what a person reads and Literata for a heading, with a safe fallback for the mail
+ *   programs that do not load a web font (most of Outlook, some of Gmail);
  * - ink text (#1A1916), secondary text in the kit's warm brown (#4E4236), small print never below
  *   13px and never grey;
  * - the kit's primary button: flat navy (#0C447C), white bold words, 8px corners, no border and
@@ -25,14 +25,16 @@ export const MAIL_PAGE = '#FDFBF6';
 export const MAIL_RULE = '#EDE5D6';
 export const MAIL_FILL = '#F7F1E5';
 
-/** Atkinson Hyperlegible where the program loads it; Arial, which every mail program has, where it does not. */
-/* Written without quotes (valid CSS for a name of several words), so it can sit inside a style="" in any JS string. */
-export const MAIL_FONT_UI = 'Atkinson Hyperlegible,Arial,Helvetica,sans-serif';
+/**
+ * Arial, which every mail program has. Not Atkinson Hyperlegible: it draws every zero with a slash, and in a report mail "2026" read as
+ * "2Ø26" (recording 21, F2.8A).
+ */
+export const MAIL_FONT_UI = 'Arial,Helvetica,sans-serif';
 /** Literata where loaded; Georgia otherwise. Headings only. */
 export const MAIL_FONT_NAME = 'Literata,Georgia,Times New Roman,serif';
 
 export const MAIL_FONTS_LINK =
-  'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap';
+  'https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&display=swap';
 
 /**
  * THE KIT'S PRIMARY BUTTON, for an `<a>` in a mail. 12px above and below a 20px line is the 44px a

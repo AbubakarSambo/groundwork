@@ -27,7 +27,7 @@ export type RowResult =
   | 'not an email' /* Kept out here rather than failing at the send. */
   | 'no seat';     /* The plan has no room. The whole reason a preview exists. */
 
-export interface Row { email: string; result: RowResult; /** The name typed beside the address, so the preview can show what was read. */ name?: string; /** The phone number typed on the same line (Hafsah, 30 October 2026). */ phone?: string; /** Why that number was not saved, in the refusal's own words, when it was not. */ phoneNotSaved?: string; /** Whether their welcome to the organisation went on WhatsApp, as its sender returned it. */ welcomedOnWhatsApp?: boolean }
+export interface Row { email: string; result: RowResult; /** The name typed beside the address, so the preview can show what was read. */ name?: string; /** The phone number typed on the same line (Hafsah, 30 October 2026). */ phone?: string; /** Why that number was not saved, in the refusal's own words, when it was not. */ phoneNotSaved?: string; /** Whether their welcome to the organisation went on WhatsApp, as its sender returned it. */ welcomedOnWhatsApp?: boolean; /** The address it looks mistyped from, asked about once before it goes (aMistypedAddress). */ didYouMean?: string }
 
 /**
  * How many addresses one paste may carry.
@@ -165,6 +165,8 @@ export function planFor(
   pasted: string,
   alreadyHere: (email: string) => boolean,
   seats: number | null,
+  /* The domains of the addresses this organisation already has, so a near miss of one is asked about (aMistypedAddress). */
+  domainsHere: readonly string[] = [],
 ): Row[] {
   const seen = new Set<string>();
   let left = seats;
@@ -184,9 +186,35 @@ export function planFor(
     /* Only a new person consumes a seat, which is the same rule `canInviteMember` applies. */
     if (left !== null && left <= 0) { rows.push(withName('no seat')); continue; }
     if (left !== null) left -= 1;
-    rows.push(withName('invited'));
+    const meant = aMistypedAddress(email, domainsHere);
+    rows.push({ ...withName('invited'), ...(meant ? { didYouMean: meant } : {}) });
   }
   return rows;
+}
+
+/**
+ * AN ADDRESS THAT LOOKS MISTYPED IS ASKED ABOUT ONCE (recording 22, F1.6). Patience typed Tunde's address as federal@dil-demo.tset while
+ * everybody else here is at dil-demo.test, and nothing pointed it out. Read against the organisation's own record: a domain nobody here
+ * uses that is one or two letters away from one somebody here does is said back as the address it probably is. The admin fixes it, or sends
+ * it as typed. Null where it reads as written.
+ */
+export function aMistypedAddress(email: string, domainsHere: readonly string[]): string | null {
+  const [local, domain] = email.toLowerCase().split('@');
+  if (!local || !domain || domainsHere.includes(domain)) return null;
+  const near = domainsHere.find((d) => d.length > 3 && lettersApart(domain, d) <= 2);
+  return near ? `${local}@${near}` : null;
+}
+
+/** How many letters apart two words are: one changed, added, left out, or two side by side swapped. */
+function lettersApart(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
 }
 
 /** One line an admin can read before they email their company. */
@@ -206,6 +234,8 @@ export function summarise(rows: Row[], sent = false): string {
       ? (one(invited) ? '1 person was invited.' : `${invited} people were invited.`)
       : (one(invited) ? '1 person will be invited.' : `${invited} people will be invited.`));
   }
+  const meant = rows.filter((x) => x.didYouMean && x.result === 'invited');
+  if (!sent) for (const m of meant) said.push(`${m.email} looks like a typing mistake for ${m.didYouMean}. Correct it above, or send it as it is.`);
   const here = n('already here');
   if (here) said.push(one(here) ? '1 person is already here.' : `${here} people are already here.`);
   const twice = n('repeated');

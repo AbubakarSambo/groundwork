@@ -1694,7 +1694,7 @@ export class ConversationService {
     /* Told, the opening is the words that were sent: the draft, or the fact line with the record's own question (the-one-thing-today, aTeamMembersOpeningFor). */
     const prepared = fromTheRecord?.kind === 'prepared' ? fromTheRecord.text
       : theyWroteFirst && fromTheRecord?.kind === 'fresh' && fromTheRecord.asks ? theOpeningAsRead(fromTheRecord.line, fromTheRecord.asks) : null;
-    if (theyWroteFirst && !(prepared && await theOpeningWasToldThem(this.prisma, checkIn as any))) {
+    if (theyWroteFirst && !(prepared && await theOpeningWasToldThem(this.prisma, checkIn as any, (fromTheRecord as any)?.line || prepared))) {
       await underWay();
       return { reply: '', groundId: checkIn.groundId, brief: this.briefFor(ground, this.whoIsReadingIt(ground as any, checkIn as any), await this.untoldGoalsOn(checkIn.groundId)) };
     }

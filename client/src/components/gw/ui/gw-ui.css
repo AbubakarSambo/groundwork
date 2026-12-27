@@ -201,8 +201,10 @@ body.gwui-cover-open .gw-feedback-btn { display: none !important; }
 .gwui-panel-text-muted { font-size: var(--ds-text-secondary); line-height: 21px; color: var(--gw-sub); margin: 0; }
 /* A plain list inside a Panel - the You board's own "Your goals"/"Your to-dos"/"What you contributed". */
 .gwui-panel-list { list-style: none; margin: 0; padding: 0; }
-.gwui-panel-list li { padding: 8px 0; border-top: 1px solid var(--gw-border); font-size: var(--ds-text-secondary); line-height: 20px; color: var(--gw-text); }
-.gwui-panel-list li:first-child { border-top: none; padding-top: 0; }
+/* Each row of a list is its own line, an <li> or a row marked role="listitem" (recording 22, F3: the stock history's rows were <p>s with no
+   space between them, one dense block). */
+.gwui-panel-list :is(li, [role="listitem"]) { padding: 8px 0; border-top: 1px solid var(--gw-border); font-size: var(--ds-text-secondary); line-height: 20px; color: var(--gw-text); }
+.gwui-panel-list :is(li, [role="listitem"]):first-child { border-top: none; padding-top: 0; }
 
 /* ── FINE PRINT (prototype: the sentence under a button, e.g. "About two minutes…") ─────── */
 .gwui-fine { font-size: var(--ds-text-meta); line-height: 20px; color: var(--gw-sub); margin: 0; }

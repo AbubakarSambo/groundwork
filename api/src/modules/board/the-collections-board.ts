@@ -662,5 +662,16 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
    * lead's loans board only. They are left off what is served to a borrower, not hidden on the screen; whoever runs it still reads both.
    */
   const aBorrower = loans && !reader.runsIt;
-  return { type, billWord: bill, question, answer, answerFrom, bar, needsYou, stand, every, patterns, followUp: aBorrower ? null : followUp, systems: aBorrower ? null : systems, heading, ...(input.raising ? { raisingInvoices: true as const } : {}) };
+  return withNothingOfWhatItDoesNotHold({ type, billWord: bill, question, answer, answerFrom, bar, needsYou, stand, every, patterns, followUp: aBorrower ? null : followUp, systems: aBorrower ? null : systems, heading, ...(input.raising ? { raisingInvoices: true as const } : {}) }, rows.length > 0);
+}
+
+/**
+ * A BOARD WITH NO ITEMS SHOWS NONE OF THE PARTS ABOUT ITEMS (recording 22, the empty Federal requests board). Its headline already says
+ * there are none, or that they are being put on it; under it, the list of items had a heading over nothing, the patterns said "Nothing has
+ * come up again and again", the follow-up said "Nobody has followed up yet", and the systems spoke of systems in general. The one owner for
+ * every collections-kind board, the office's included: with no items, the list, the patterns, the follow-up and the systems are not served.
+ */
+export function withNothingOfWhatItDoesNotHold(b: TheCollectionsBoard, hasItems: boolean): TheCollectionsBoard {
+  if (hasItems) return b;
+  return { ...b, every: { ...b.every, empty: null, foot: null }, patterns: { ...b.patterns, rows: [], empty: null, foot: null }, followUp: null, systems: null };
 }

@@ -22,7 +22,7 @@ const SAID: Record<string, string> = {
 /* The check-in's People tab names its first part by the prototype's heading for it, "Who’s in it", never "People" again inside a tab
    already called People (recording 15, F1.2). */
 const PAGES = [
-  page(/^\/company$/, [['Goals', /^(What we’re working|Change a goal|Where the strategy|What you say|Named by|Your goals|Goals)/], ['Documents', /^Policies/], ['People', /^Who works/], ['More', /./]], 2),
+  page(/^\/company$/, [['Goals', /^(What we’re working|The check-ins you run|Change a goal|Where the strategy|What you say|Named by|Your goals|Goals)/], ['Documents', /^Policies/], ['People', /^Who works/], ['More', /./]], 2),
   page(/^\/you$/, [['To do', /^(What you said|Everything asked|Your turn|Your to-dos)/, true], ['Goals', /^(Your board|Your goals|Coaching|Where you stand|Your record|What keeps|Worth knowing|What you contributed|Your performance|Your running)/], ['Check-ins', /^(Your work in each|Your own reports|Your reports|Your check-ins)/], ['Requests', /^(Your leave|Your requests|Your hours|Your spending)/], ['About', /./]]),
   page(/^\/grounds\/[^/]+$/, [['Who’s in it', /^Who’s in it|^Who's in it|^Waiting|^Asked/], ['Settings', /^(How it runs|What it is|Who sees)/], ['Pause or end', /./]], 3, /people|settings|setup|sessions/),
   page(/^\/grounds\/[^/]+$/, [['Files', /^(Documents|Evidence|Proof)/], ['About', /^(About|Suggested|Add these)/], ['How we work', /^How we work/], ['Questions', /^Questions/], ['Notes', /./]], 3, /docs|references|context/),

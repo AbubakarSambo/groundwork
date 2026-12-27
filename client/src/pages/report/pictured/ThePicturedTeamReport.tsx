@@ -4,6 +4,7 @@ import { saidPlainly, theGoalIs } from '@/pages/board/new/in-plain-words'
 import { theZoneDatesAreIn } from '@/lib/a-date-reads-the-same-everywhere'
 import { namesToCallAmong } from '@/lib/names-that-tell-people-apart'
 import { ThatsNotRight } from '@/components/gw/ThatsNotRight'
+import { sessionAndWhoCheckedIn } from '@/lib/session-and-who-checked-in'
 import { useTheDirectMorning, isTheDirectMorningOn } from '@/lib/the-direct-morning'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -20,6 +21,7 @@ import '../../board/pictured/pictured-board.css'
 import { TheCheckInsOwnHeader } from './TheCheckInsOwnHeader'
 import { TheCollectionsTeamReportSections } from '../../board/pictured/TheCollectionsBoard'
 import type { TheCollectionsTeamReport } from '@/lib/collect-whats-owed'
+import { theDetailsAsSentences } from '@/lib/a-detail-as-a-sentence'
 
 /**
  * THE TEAM'S REPORT FOR ONE SESSION, AS PICTURED, FOR WHOEVER RUNS THE CHECK-IN (screen match, 16 October;
@@ -87,8 +89,10 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
   const closedOn = (b?.phaseSpine?.sessions ?? []).find((s: Any) => s.n === sessionNumber)?.closedOn ?? null
   /* In the team's numbering (inTheTeams), as the header and the board number the check-in: R9-08's check-in 1 report was "last updated ... when
      Neema checked in" on 17 January, from the six rows stored as 1, while the round ran to 18 January (retest 20, D-08-R20-01). */
-  const mine = ((ground?.checkIns ?? []) as Any[]).filter((c) => inTheTeams(c) === sessionNumber && c.completedAt)
-  const lastIn = mine.sort((a, c) => String(c.completedAt).localeCompare(String(a.completedAt)))[0] ?? null
+  /* When each checked in is served (checkedInAt: their first answer), never completedAt, which is midnight for a check-in the clock closed
+     (recording 22, F2.1A: "Last updated on Tuesday 5 January at 12:04am, when Tunde checked in", who answered on Monday morning). */
+  const mine = ((ground?.checkIns ?? []) as Any[]).filter((c) => inTheTeams(c) === sessionNumber && c.checkedInAt)
+  const lastIn = mine.sort((a, c) => new Date(c.checkedInAt).getTime() - new Date(a.checkedInAt).getTime())[0] ?? null
   const lastInName = lastIn ? firstName(((ground?.participants ?? []) as Any[]).find((p) => p.id === lastIn.participantId)?.user?.firstName) : ''
   const counting: Any[] = rep.counting ?? []
   /* Each person by first name, and by the whole name where somebody else in this check-in has the same first name (page audit, 24 November, rows 9 and 11). */
@@ -144,7 +148,7 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
         {/* faith90-team-report.jpg: the check-in's own header as the board draws it, "Your check-in" and the tabs, above the first report's note. */}
         <TheCheckInsOwnHeader groundId={groundId} ground={ground} sessionNumber={sessionNumber} label={label} />
         {lastIn && (
-          <p className="pb-updated">{`Last updated on ${aDay(lastIn.completedAt)} at ${aTime(lastIn.completedAt)}${lastInName ? `, when ${lastInName} checked in` : ''}.`}</p>
+          <p className="pb-updated">{`Last updated on ${aDay(lastIn.checkedInAt)} at ${aTime(lastIn.checkedInAt)}${lastInName ? `, when ${lastInName} checked in` : ''}.`}</p>
         )}
         <Panel className="pb-first-report">
           <h3 className="pb-card-h">The first team report</h3>
@@ -168,11 +172,12 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
           {teamsDay?.lastUpdated
             ? <p className="pb-updated">{teamsDay.lastUpdated}</p>
             : lastIn && (
-              <p className="pb-updated">{`Last updated on ${aDay(lastIn.completedAt)} at ${aTime(lastIn.completedAt)}${lastInName ? `, when ${lastInName} checked in` : ''}.`}</p>
+              <p className="pb-updated">{`Last updated on ${aDay(lastIn.checkedInAt)} at ${aTime(lastIn.checkedInAt)}${lastInName ? `, when ${lastInName} checked in` : ''}.`}</p>
             )}
           <p className="pb-report-count">
-            {`Check-in ${sessionNumber}. ${answered.length} of ${counting.length} people checked in.`}
-            {notIn.length > 0 && ` ${listed(notIn)} had not checked in${lastIn ? ` by ${aTime(lastIn.completedAt)}` : ' yet'}.`}
+            {/* The one sentence every session's report says it in (sessionAndWhoCheckedIn). */}
+            {sessionAndWhoCheckedIn(sessionNumber, null, answered.length, counting.length)}
+            {notIn.length > 0 && ` ${listed(notIn)} had not checked in${lastIn ? ` by ${aTime(lastIn.checkedInAt)}` : ' yet'}.`}
           </p>
         </div>
         <div className="pb-report-links">
@@ -316,7 +321,9 @@ export function ThePicturedTeamReport({ groundId, sessionNumber, ground }: { gro
               return (
                 <div className="pb-person-deal pb-moved" key={row.id}>
                   <div><b>{row.name}</b><div className="pb-sub">{firstName(row.owner)}</div></div>
-                  <span>{teamsDay ? (row.movedSays ?? '') : (row.theirRead?.words ?? row.said ?? '')}</span>
+                  {/* What the record holds about it now, in house form, never a line quoted: the item's line is its owner's latest word about it
+                      (board.listener, theLineMoves), so the boiler parts row read Tunde's bare "40m naira" (recording 22, F2.6). */}
+                  <span>{teamsDay ? (row.movedSays ?? '') : theDetailsAsSentences(Object.entries(row.fields ?? {}).map(([l, v]) => [l, String(v ?? '')] as [string, string])).join(' ')}</span>
                   <div className="pb-track" aria-label={`${row.name}: ${row.stage ?? 'no stage yet'}`}>
                     {stages.map((s, i) => (
                       <span key={s} className="pb-track-step">
@@ -395,8 +402,8 @@ export function TheTeamReportIsNotSharedYet({ groundId, sessionNumber, ground }:
   const lead = parties.find((p) => p.partyType === 'INITIATOR')
   const leadFirst = firstName(lead?.user?.firstName ?? ground?.leadFirstName) || 'The person who runs it'
   const mine = parties.find((p) => p.userId === me?.id)
-  const done = ((ground?.checkIns ?? []) as Any[]).filter((c) => inTheTeams(c) === sessionNumber && c.completedAt)
-  const lastIn = [...done].sort((a, c) => String(c.completedAt).localeCompare(String(a.completedAt)))[0] ?? null
+  const done = ((ground?.checkIns ?? []) as Any[]).filter((c) => inTheTeams(c) === sessionNumber && c.checkedInAt)
+  const lastIn = [...done].sort((a, c) => new Date(c.checkedInAt).getTime() - new Date(a.checkedInAt).getTime())[0] ?? null
   const lastInName = lastIn ? firstName(parties.find((p) => p.id === lastIn.participantId)?.user?.firstName) : ''
   const myCheckIn = done.find((c) => c.participantId === mine?.id) ?? null
   /* When it will reach them, in the server's words (Hafsah's answers 1 and 5): it shares itself at its set time unless the lead holds it. */
@@ -405,7 +412,7 @@ export function TheTeamReportIsNotSharedYet({ groundId, sessionNumber, ground }:
     <Page>
       <PageTitle crumbs={[{ label: 'Check-ins', to: '/grounds' }, { label, to: `/grounds/${groundId}/board` }]} title="The team’s report isn’t shared yet" />
       {lastIn && (
-        <p className="pb-updated">{`Last updated on ${aDay(lastIn.completedAt)} at ${aTime(lastIn.completedAt)}${lastInName ? `, when ${lastInName === firstName(me?.firstName) ? 'you' : lastInName} checked in` : ''}.`}</p>
+        <p className="pb-updated">{`Last updated on ${aDay(lastIn.checkedInAt)} at ${aTime(lastIn.checkedInAt)}${lastInName ? `, when ${lastInName === firstName(me?.firstName) ? 'you' : lastInName} checked in` : ''}.`}</p>
       )}
       <Panel>
         <p className="gwui-panel-text">{sharing?.says ?? `${leadFirst} has not shared it yet. You’ll get an email when ${leadFirst} does.`}</p>

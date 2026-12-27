@@ -62,6 +62,7 @@ import { Button, Callout, Note, Section, TextField, TextArea, Bubble, Composer, 
 import { whatTheServerSaid } from '@/lib/what-the-server-said'
 import { GETTING_YOUR_FIRST_QUESTION_READY } from '@/lib/opening-is-slow'
 import { WAITS_FOR_AN_ADMIN } from '@/lib/a-check-in-waits-for-an-admin'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 /*
  * A COLLEAGUE ON THE INVITE LIST, BY ID (U.4). The list of colleagues carries no addresses, so a
@@ -3731,7 +3732,7 @@ export function EntryChatPage() {
         /* The number the lead gave is shown with the person, so the list she saves reads "5 people" with five numbers, not names alone. */
         const head = e.split(' - ')[0].trim()
         const number = phones[head] ?? phones[head.toLowerCase()]
-        return aLineWithTheirCompany(number ? `${shownEntry(e)} Their number is ${number}.` : shownEntry(e), onboardingSelections.peopleOrganisations)
+        return aLineWithTheirCompany(number ? `${shownEntry(e)} Their number is ${aNumberAsItReads(number)}.` : shownEntry(e), onboardingSelections.peopleOrganisations)
       }), ...lines.filter(reachable).map((l) => aLineWithTheirCompany(l, onboardingSelections.peopleOrganisations))],
       noEmailYet: lines.filter((l) => !reachable(l)).map(named),
     }

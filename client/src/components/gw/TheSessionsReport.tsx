@@ -1,3 +1,4 @@
+import { sessionAndWhoCheckedIn } from '@/lib/session-and-who-checked-in'
 import { SharingNow, useHowTheSharingIsGoing } from '@/components/gw/HowTheSharingIsGoing'
 import { useTheDirectMorning } from '@/lib/the-direct-morning'
 import { createContext, useContext, useState } from 'react'
@@ -269,11 +270,7 @@ function Row({ label, children, style }: {
  */
 export const SHARED_WITH_THE_TEAM = 'Shared with the team when this check-in closed.'
 
-export function sessionAndWhoCheckedIn(n: number, planned: number | null, answered: number, of: number): string {
-  const session = planned ? `Check-in ${n} of ${planned}.` : `Check-in ${n}.`
-  if (!of) return session
-  return `${session} ${answered} of ${of} ${of === 1 ? 'person' : 'people'} checked in.`
-}
+export { sessionAndWhoCheckedIn } from '@/lib/session-and-who-checked-in'
 
 /*
  * WHO HAS NOT CHECKED IN, NAMED ONCE (page audit, 24 November, row 6, approved by Hafsah). Under "7 of 13 people checked in." the

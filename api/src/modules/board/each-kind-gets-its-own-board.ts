@@ -1,5 +1,5 @@
 import { aDayPeopleRead } from './one-count-for-the-sessions';
-import { theDueDaySaid } from '../account/the-account';
+import { theDueSentence } from '../account/the-account';
 import { someOfThemHave } from '../reports/some-of-them-has-or-have';
 import { WHAT_A_NUMBER_IS_NOT } from '../public-api/a-number-does-not-argue';
 import type { KindOfWork } from './the-kind-of-work';
@@ -86,7 +86,6 @@ export interface WhatTheKindsBoardIsBuiltFrom {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const listed = (ns: string[]) => (ns.length <= 1 ? ns.join('') : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`);
-const atTheStart = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 const sectionOf = (board: any, name: string) => ((board.workRecords ?? []) as any[]).find((s) => s.section === name);
 const rowsOf = (board: any, name: string, kind?: string) => ((sectionOf(board, name)?.rows ?? []) as any[]).filter((r) => !kind || r.kind === kind);
 
@@ -257,7 +256,7 @@ function whereTheMatterStands(i: WhatTheKindsBoardIsBuiltFrom, now: Date) {
   /* Every dated row of the Timeline, a check-in's dated goals among them (D-19-R6-01). */
   const deadlines = rowsOf(i.board, 'Timeline').filter((d) => d.due).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   /* Said by the account's one owner of a due day, with what is due on it where that is not the thing itself (recording 18, F4.E1). */
-  for (const d of deadlines) says.push(`${atTheStart(String(d.name).trim())} ${theDueDaySaid({ day: String(d.due).slice(0, 10), fromTarget: null, ...(d.dueWhat ? { what: d.dueWhat } : {}) }, now)}.`);
+  for (const d of deadlines) says.push(`${theDueSentence(String(d.name).trim(), { day: String(d.due).slice(0, 10), fromTarget: null, ...(d.dueWhat ? { what: d.dueWhat } : {}) }, now)}.`);
   const open = ((i.board.blockers ?? []) as any[]).length;
   says.push(open ? `${plural(open, 'thing is', 'things are')} in the way and not cleared yet.` : 'Nothing is in the way that has not been cleared.');
   const toDecide = whatNeedsDeciding(i).length;

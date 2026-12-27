@@ -103,7 +103,7 @@ export class EmailService implements OnModuleInit {
       const connect = await connectWhatsAppFor(this.prisma, this.configService, { organizationId: checkIn.organizationId, email, keptInTheApp: keptOffThePhone(checkIn), forTheInvitation });
       if (!connect) return '';
       return `<p>${escapeHtml(youCanAlsoAnswerOnWhatsApp(connect.number))}</p>
-         <p><a href="${connect.link}" style="display:inline-block;background:#FFFFFF;color:#1A1916;padding:10.5px 18.5px;border:1.5px solid #DFD3BE;border-radius:8px;text-decoration:none;font-weight:700;font-size:16px;line-height:20px;font-family:Atkinson Hyperlegible,Arial,Helvetica,sans-serif;">${connect.says}</a></p>`;
+         <p><a href="${connect.link}" style="display:inline-block;background:#FFFFFF;color:#1A1916;padding:10.5px 18.5px;border:1.5px solid #DFD3BE;border-radius:8px;text-decoration:none;font-weight:700;font-size:16px;line-height:20px;font-family:${MAIL_FONT_UI};">${connect.says}</a></p>`;
     } catch {
       return '';
     }
@@ -1568,11 +1568,11 @@ export class EmailService implements OnModuleInit {
   }
 
   /** The moment of value: everybody answered, and here is the one report. */
-  async sendTeamUpdateAllIn(email: string, theOneLine: string, whoAnswered: readonly (string | null)[] | number, reportUrl: string, sharedByAnAdminSentence?: string, runsIt?: boolean, label?: string | null): Promise<void> {
+  async sendTeamUpdateAllIn(email: string, theOneLine: string, whoAnswered: readonly (string | null)[] | number, reportUrl: string, sharedByAnAdminSentence?: string, runsIt?: boolean, label?: string | null, whatCameIn?: string | null): Promise<void> {
     /* Who answered, by name, to whoever runs it; to anybody else their own words, with how many answered. Not said to be the one who runs it, a reader gets a person's words. */
     /* A person who was asked is never told the lead's sentence about them (R9-8). */
     const theLine = runsIt === true ? theOneLine : (unlessItIsAboutTheReader(theOneLine, await whoThisAddressIs(this.prisma, email)) ?? '');
-    const { subject, lines } = whatTheLeadGets({ theOneLine: theLine, whoAnswered: typeof whoAnswered === 'number' ? Array.from({ length: whoAnswered }, () => null) : whoAnswered, runsIt: runsIt === true, label });
+    const { subject, lines } = whatTheLeadGets({ theOneLine: theLine, whoAnswered: typeof whoAnswered === 'number' ? Array.from({ length: whoAnswered }, () => null) : whoAnswered, runsIt: runsIt === true, label, whatCameIn: runsIt === true ? whatCameIn : null });
     const [allIn, question, ...rest] = lines;
     await this.sendEmail({
       to: email,

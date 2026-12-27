@@ -1,3 +1,5 @@
+import { useWhereYouCameFrom } from '@/lib/where-you-came-from'
+import { ShowAFew } from '@/components/gw/a-long-list-is-not-a-page'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { stockApi, type AStockItemsDetails, type StockBoard } from '@/api/suites'
@@ -64,6 +66,8 @@ export function StockPage() {
   const askName = useAskName()
   /* Back to Suites only for whoever has Suites in their menu (nav-items.tsx); a member who keeps the stock goes back to Today (recording 15, F3.4). */
   const mayOpenSuites = user?.role === 'ADMIN' || user?.role === 'LEAD'
+  /* Back where she came from, where the link that opened it said (recording 21, F3.7A: from her Desk, the link said "Today"). */
+  const back = useWhereYouCameFrom(mayOpenSuites ? { label: 'Suites', to: '/settings/suites' } : { label: 'Today', to: '/today' })
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['suite-stock'],
     queryFn: stockApi.get,
@@ -79,7 +83,7 @@ export function StockPage() {
   return (
     <Page>
       <PageTitle
-        crumbs={[mayOpenSuites ? { label: 'Suites', to: '/settings/suites' } : { label: 'Today', to: '/today' }, { label: 'Stock list' }]}
+        crumbs={[back, { label: 'Stock list' }]}
         title="Stock list"
       />
       {/* On the page, never folded into a "?": it is how the list is kept (recording 15, F3.1). */}
@@ -106,7 +110,10 @@ export function StockPage() {
       {data && (data.moves ?? []).length > 0 && (
         <Section heading="What came in and went out">
           <Panel>
-            <ul className="gwui-panel-list">{data.moves.map(m => <li key={m.id}>{m.said}</li>)}</ul>
+            {/* The newest ten, and the rest behind "Show more", as a board's lists are (recording 21, F3.6A). */}
+            <div className="gwui-panel-list" role="list">
+              <ShowAFew rows={data.moves} few={10} what="lines">{m => <p key={m.id} role="listitem" className="gwui-panel-text">{m.said}</p>}</ShowAFew>
+            </div>
           </Panel>
         </Section>
       )}

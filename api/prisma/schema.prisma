@@ -3084,6 +3084,8 @@ model StockItem {
   name           String   @db.VarChar(120)
   count          Int?
   unit           String?  @db.VarChar(40)
+  /// How one of it is said after "1", such as "box of A4 printer paper" or "shredder", so a count of one reads right.
+  oneSaid        String?  @map("one_said") @db.VarChar(160)
   place          String?  @db.VarChar(120)
   lowAt          Int?     @map("low_at")
   details        Json     @default("{}")
@@ -3112,6 +3114,8 @@ model StockMove {
   countAfter     Int      @map("count_after")
   /// Where it went or came from, in their words, such as "to the front desk".
   note           String?  @db.VarChar(200)
+  /// What was first said for this move, where it was corrected after ("we used 2 toner, not 4"): the move says the right amount, and this.
+  correctedFrom  Int?     @map("corrected_from")
   byUserId       String?  @map("by_user_id")
   at             DateTime @default(now())
 
