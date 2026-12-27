@@ -1,3 +1,4 @@
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { howManyPromisesNow } from '../board/where-each-thing-stands-now';
 import { GroundStatus } from '@prisma/client';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
@@ -94,7 +95,7 @@ export async function sendTheReportFollowUps(
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const reports: any[] = await everyRowAPageAtATime((page: any) => prisma.report.findMany({
     where: { releasedAt: { gte: release, lte: new Date(now.getTime() - A_WEEK * DAY) }, ground: { status: { notIn: TERMINAL }, ...inThisRunsOrganisation() } },
-    select: { groundId: true, releasedAt: true, releasedSessions: true, ground: { select: { label: true, scenario: true, initiatorId: true, organizationId: true, initiator: { select: { email: true, firstName: true, deletedAt: true, isActive: true } } } } },
+    select: { groundId: true, releasedAt: true, releasedSessions: true, ground: { select: { label: true, scenario: true, initiatorId: true, organizationId: true, initiator: { select: { email: true, firstName: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE } } } } },
     orderBy: { releasedAt: 'asc' },
     ...page,
   }), 500);
@@ -103,7 +104,7 @@ export async function sendTheReportFollowUps(
   for (const r of reports) {
     try {
       const lead = r.ground?.initiator;
-      if (!lead?.email || lead.deletedAt || lead.isActive === false) continue;
+      if (!lead?.email || theyHaveLeft(lead, r.ground.organizationId)) continue;
       const once = `report-follow-up:${r.groundId}`;
       if (await hasBeenToldOnce(prisma, once) || await isAlreadyHeld(prisma, REPORT_FOLLOW_UP_SENDER, lead.email)) continue;
       /* She has opened a next session: the work went on, so there is nothing to follow up. */

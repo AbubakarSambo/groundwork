@@ -1,3 +1,4 @@
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { GroundStatus } from '@prisma/client';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
@@ -130,7 +131,7 @@ export async function sendWhatGroundworkIsDoing(
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
     where: { status: { notIn: TERMINAL }, createdAt: { gte: release }, chasingStopped: false, tellTheLead: true, ...inThisRunsOrganisation() },
-    select: { ...WHAT_WAITING_READS, initiator: { select: { email: true, firstName: true, deletedAt: true, isActive: true } } },
+    select: { ...WHAT_WAITING_READS, initiator: { select: { email: true, firstName: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE } } },
     orderBy: { id: 'asc' },
     ...page,
   }), 500);
@@ -139,7 +140,7 @@ export async function sendWhatGroundworkIsDoing(
   for (const g of grounds) {
     try {
       const lead = g.initiator;
-      if (!lead?.email || lead.deletedAt || lead.isActive === false) continue;
+      if (!lead?.email || theyHaveLeft(lead, g.organizationId)) continue;
       const facts = await whoIsWaitedOn(prisma, g, now);
       if (!facts) continue;
       const once = `waiting-on-the-people:${g.id}`;

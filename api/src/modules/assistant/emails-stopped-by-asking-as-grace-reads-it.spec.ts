@@ -71,7 +71,7 @@ describe('stopping the emails Groundwork decides to send, by asking, as Grace re
         'You will still get anything you ask for.',
         'If you want them back, ask me to turn them back on.',
       ].join(' '),
-      'If you leave, you will lose access to Baridi straight away. What you said in your check-ins stays on the record. Are you sure you want to leave Baridi?',
+      'If you leave, you will lose access to Baridi straight away, and your sign-in will be turned off, because it is the only organisation you belong to. What you said in your check-ins stays on the record. Are you sure you want to leave Baridi?',
     ].join('\n'));
     /* The long list of what still arrives stays on the link's page only (R6-16): the reply is short. */
     expect(said).not.toContain(WHAT_STILL_ARRIVES);

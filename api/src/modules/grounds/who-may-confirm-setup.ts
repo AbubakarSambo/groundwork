@@ -18,15 +18,15 @@ import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
  *     was still here - the opposite defect: a lead mid-check-in could be silently overridden by any
  *     admin who felt like it.
  *
- * "THE LEAD HAS LEFT" IS THE SAME FLAG THE REST OF THE PRODUCT ALREADY USES:
- * `User.isActive === false` - the flag both `leaveOrg` and the admin's `remove` set
- * (users.service.ts), and the one `who-shared-it-because-the-lead-left.ts` reads for the same
- * question about releasing a report (decision 53). Read here rather than invented again, so "has the
+ * "THE LEAD HAS LEFT" HAS ONE ANSWER: they are no longer in this check-in's organisation
+ * (still-in-this-organisation.ts), the same answer sharing a report reads (decision 53), so "has the
  * lead left" never has two different answers in the same product.
  *
  * Every one of the eight writers above now calls `whoMayConfirmSetup`, so "who may confirm setup
  * here" is decided once.
  */
+
+import { theyHaveLeft } from '../users/still-in-this-organisation';
 
 export interface CheckInForSetupConfirm {
   initiatorId: string | null;
@@ -34,8 +34,11 @@ export interface CheckInForSetupConfirm {
   scenario: GroundScenario | null;
 }
 
+/** The lead as read with WHAT_SAYS_THEY_ARE_STILL_HERE. */
 export interface LeadAccountState {
-  isActive: boolean;
+  isActive?: boolean | null;
+  deletedAt?: Date | string | null;
+  memberships?: { organizationId: string }[];
   firstName?: string | null;
   lastName?: string | null;
 }
@@ -79,7 +82,7 @@ export function whoMayConfirmSetup(
   const { lead, confirmer, organizationId } = opts;
   const isAdminHere = confirmer?.role === 'ADMIN' && !!organizationId && confirmer.organizationId === organizationId;
   if (!isAdminHere) return { allowed: false };
-  const leadHasLeft = !!lead && !lead.isActive;
+  const leadHasLeft = theyHaveLeft(lead, organizationId);
   /*
    * AN ADMIN OF THE ORGANISATION KEEPS ITS CHECK-INS RIGHT, WHILE THE LEAD IS THERE TOO (the 19 December demo run, issue 8; an exception to
    * decision 63 for Hafsah to confirm). Patience, the office's admin, changed a check-in's time, then could not put it back or remove a question

@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { BoardService } from './board.service';
@@ -92,7 +93,7 @@ function boardRatedAs(rating: keyof typeof RATINGS) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(ground))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(checkIns))) }),
     recordEntry: model({
       findMany: jest.fn(async (args: any) => {

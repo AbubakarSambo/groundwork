@@ -32,9 +32,20 @@ export async function addACommitment(
   });
 }
 
-/** One they said yes to in Ask that belongs to a check-in of theirs: that check-in's own promise, which every page reads, as a yes in the check-in writes it (D-03-R34-01). */
-export async function addAPromiseInACheckIn(prisma: PrismaService, args: { groundId: string; participantId: string; text: string; whenSaid: string | null }) {
-  return prisma.groundCommitment.create({ data: { ...args, explicit: true, status: 'UNKNOWN', source: 'CHECK_IN' } });
+/**
+ * A PROMISE THEY SAID OUTSIDE A CHECK-IN IS KEPT IN THE CHECK-IN IT BELONGS TO (D-03-R34-01), whether they said yes to it in Ask or said it in
+ * passing in Chat or on WhatsApp. There it is that check-in's own promise, as a yes in the check-in writes one, which Ask, My work and the board
+ * all read. Only one that belongs to no check-in they are still in is kept on the organisation's list. Which check-in is the caller's reading.
+ */
+export async function keepAPromise(
+  prisma: PrismaService,
+  args: { organizationId: string; personExternalId: string; userId: string | null; groundId: string | null; text: string; dueSaid: string | null; dueAt: Date | null; source: string },
+) {
+  const inCheckIn = args.groundId && args.userId
+    ? await Promise.resolve((prisma as any).groundParticipant?.findFirst?.({ where: { groundId: args.groundId, userId: args.userId, leftAt: null }, select: { id: true } })).catch(() => null)
+    : null;
+  if (inCheckIn) return prisma.groundCommitment.create({ data: { groundId: args.groundId!, participantId: String(inCheckIn.id), text: args.text, whenSaid: args.dueSaid, explicit: true, status: 'UNKNOWN', source: 'CHECK_IN' } });
+  return addACommitment(prisma, { organizationId: args.organizationId, personExternalId: args.personExternalId, text: args.text, dueSaid: args.dueSaid, dueAt: args.dueAt, source: args.source });
 }
 
 export async function markACommitmentDone(prisma: PrismaService, id: string) {

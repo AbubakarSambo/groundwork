@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { Logger } from '@nestjs/common';
 import { ReportsService } from './reports.service';
 import { ReportsController } from './reports.controller';
@@ -108,7 +109,7 @@ function serviceFor(kind: 'sales' | 'review') {
       aggregate: async () => ({ _max: { sessionNumber: 2 } }),
     },
     recordEntry: { ...none, findMany: async ({ where }: any) => w.entries.filter((e) => matches(e, where)) },
-    user: { ...none, findUnique: async ({ where }: any) => users[where.id] ?? null },
+    ...usersWhoBelongAtHome({ ...none, findUnique: async ({ where }: any) => users[where.id] ?? null }),
   } as any, { get: (t: any, k: string) => (typeof k === 'string' && !k.startsWith('$') ? (t[k] ??= { ...none }) : t[k]) });
   const svc = Object.create(ReportsService.prototype) as any;
   svc.prisma = prisma;

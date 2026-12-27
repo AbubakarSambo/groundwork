@@ -3003,8 +3003,9 @@ export class BoardService {
       for (const i of items as any[]) isAbout(i.id, i.ownerParticipantId);
       const dueOn = new Map(theirs.items.filter((i) => i.due).map((i) => [i.id, i.due!]));
       /* The line each record came from, as the account holds it now: the line a correction put in its place, never one taken back or
-         replaced (retest 34, D-20-R33-01: the KCB row quoted Omari's "on Monday" after he put it right to Tuesday 12 January). */
-      const itsLine = new Map((items as any[]).map((i) => [String(i.id), accountOf.get(String(i.id))?.cameFrom?.id ?? null]));
+         replaced (retest 34, D-20-R33-01: the KCB row quoted Omari's "on Monday" after he put it right to Tuesday 12 January). Its own line
+         where the account holds none, since a line that repeats an earlier one is not in the account and is still what the record came from. */
+      const itsLine = new Map((items as any[]).map((i) => [String(i.id), accountOf.get(String(i.id))?.cameFrom?.id ?? i.sourceEntryId ?? null]));
       const sourceIds = [...itsLine.values()].filter((x): x is string => !!x);
       const sources = sourceIds.length
         ? await (this.prisma.recordEntry.findMany({ where: { disputedAt: null, replacedAt: null, id: { in: sourceIds } }, select: { id: true, text: true, disputedAt: true, participantId: true, type: true, createdAt: true, ...WHAT_A_MARK_READS } }) as Promise<any[]>).catch(() => [] as any[])

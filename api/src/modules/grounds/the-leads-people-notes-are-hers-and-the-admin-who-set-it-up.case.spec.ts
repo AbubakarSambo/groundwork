@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { readsTheLeadsPeopleNotes } from './who-may-read-this-check-in';
 import { theAdminsWhoAlsoReadYourPeopleNotes, whoReadsAPlan, theLeadActsOnAPerson } from '../board/your-team-person-by-person';
@@ -54,7 +55,7 @@ function servedTo(userId: string, ground = theCheckIn()) {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    user: { findUnique: jest.fn(async () => ({ role: ROLE[userId], organizationId: 'org-drop', email: `${FIRST[userId].toLowerCase()}@dropaccess.test` })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: ROLE[userId], organizationId: 'org-drop', email: `${FIRST[userId].toLowerCase()}@dropaccess.test` })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },

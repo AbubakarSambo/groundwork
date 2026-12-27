@@ -1,3 +1,4 @@
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
@@ -288,7 +289,7 @@ export async function whatWentWrongYesterday(prisma: any, now: Date = new Date()
   const grounds: any[] = await Promise.resolve(prisma.ground.findMany({
     where: { organizationId: { in: orgIds }, status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, createdAt: { lt: summaryAt } },
     select: { id: true, label: true, organizationId: true, initiatorId: true, workingDays: true, status: true, createdAt: true,
-      initiator: { select: { id: true, firstName: true, lastName: true, email: true, phoneNumber: true, deletedAt: true, isActive: true } },
+      initiator: { select: { id: true, firstName: true, lastName: true, email: true, phoneNumber: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE } },
       participants: { select: { partyType: true, leftAt: true, erasedFrom: true, managingOnly: true } } },
   })).catch(() => []);
   const leads = new Map<string, { organizationId: string; user: any; grounds: any[] }>();
@@ -303,7 +304,7 @@ export async function whatWentWrongYesterday(prisma: any, now: Date = new Date()
   }
   for (const lead of leads.values()) {
     const u = lead.user;
-    if (u.deletedAt || u.isActive === false) continue;
+    if (theyHaveLeft(u, lead.organizationId)) continue;
     /* Only on a day one of their check-ins works, where their organisation is (one calendar for each check-in, 29 October). */
     const zoneHere = await theOrganisationsZone(prisma, lead.organizationId).catch(() => null);
     if (!lead.grounds.some((g) => isAWorkingDay(summaryAt, g.workingDays, zoneHere))) continue;

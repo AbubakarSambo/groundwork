@@ -52,7 +52,7 @@ function amani(role = 'ADMIN', otherAdmins = 1) {
   h.prisma.ground.findMany = jest.fn(async () => [HEADS]);
   h.prisma.organization.findUnique = jest.fn(async () => ({ name: 'Tumaini Water Services', guestsMayJoin: false, whoMayAddPeople: 'ANYONE', whatsappAddOnOn: true }));
   h.prisma.organizationMembership.findUnique = jest.fn(async () => ({ role }));
-  h.prisma.user.count = jest.fn(async ({ where }: any = {}) => (where?.role === 'ADMIN' && where?.id?.not ? otherAdmins : 0));
+  h.prisma.organizationMembership.count = jest.fn(async ({ where }: any = {}) => (where?.role === 'ADMIN' ? otherAdmins : 4));
   (h.service as any).truth = { forPerson: async () => ({ person: { externalId: 'amani' }, sessions: { value: [] } }) };
   const calls: any[] = [];
   const users = {
@@ -111,10 +111,11 @@ describe('the only admin who asks to leave is offered somebody made an admin in 
     const a = amani('ADMIN', 0);
     const asked = await a.say('I want to stop using Groundwork.');
     expect(asked).toBe([
-      "You are the only admin in Tumaini Water Services. Once you leave, nobody there will be able to do what only an admin can do, such as adding people, changing the organisation's settings or making somebody else an admin.",
-      'If somebody should take over, tell me who, and I will make them an admin before you go.',
-      'If you leave, you will lose access to Tumaini Water Services straight away. What you said in your check-ins stays on the record.',
-      'Are you sure you want to leave Tumaini Water Services?',
+      /* Changed 27 December 2026 (Hafsah): the only admin cannot leave until somebody else is one, so nobody asks if she is sure. */
+      'You are the only admin of Tumaini Water Services, so you cannot leave it yet.',
+      "Once you leave, nobody there would be able to add people, change the organisation's settings or make somebody else an admin.",
+      'Make somebody else an admin first, and then you can leave.',
+      'If somebody should take over, tell me who, and I will make them an admin.',
     ].join(' '));
     expect(asked).not.toMatch(/People page|on the web/);
     expect(await a.say('Make Halima an admin.')).toBe('I will make Halima Said an admin. Shall I make this change?');

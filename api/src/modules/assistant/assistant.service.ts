@@ -18,8 +18,8 @@ import { aCheckInWasSpecific } from '../board/a-day-they-checked-in';
 import { theRolesTheyMayGive, howPeopleJoinHere } from '../users/the-role-an-invitation-gives';
 import { cleanText } from '../reports/what-the-record-actually-holds';
 import { understandTheMessage, theTitlesTheyMean, type TheMessageUnderstood } from './ask-understands-with-the-model';
-import { A_PRIVATE_NOTE_KEPT, GUIDE_BY_KEY, isSwitchedOn, LEAVING_KIND, mayUse, NOTHING_TO_LEAVE, theDescriptionFor, whatLeavingMeans, whyTheyMayNot, youHaveLeft, youHaveNotLeft, type TheReader } from './what-the-assistant-can-do';
-import { isTheOnlyAdmin, leaveGroundwork } from '../users/leaving-groundwork';
+import { A_PRIVATE_NOTE_KEPT, ARE_YOU_SURE, GUIDE_BY_KEY, isSwitchedOn, LEAVING_KIND, mayUse, NOTHING_TO_LEAVE, theDescriptionFor, WHO_SHOULD_TAKE_OVER, whyTheyMayNot, youHaveLeft, youHaveNotLeft, type TheReader } from './what-the-assistant-can-do';
+import { leaveGroundwork, whatLeavingMeans } from '../users/leaving-groundwork';
 import { NO_ADDRESS_TO_STOP, TheWaysToStopMail, whatTheySeeWhenTheyAskForThemBack, whatTheySeeWhenTheyAskToStop } from '../engagement/the-ways-to-stop-mail';
 import { REPORT_GAPS_KIND, ReportsOnRequestService, REPORT_ON_REQUEST_KIND, type WhatWasSaid } from '../reports-on-request/reports-on-request.service';
 import { whatTheReportWaitsOn } from '../reports-on-request/the-report-on-request';
@@ -208,7 +208,7 @@ import {
   readACommitment, noCommitmentToRead, additionProposal, additionDone, tickProposal, tickDone,
   type AMove, type AnAddition, type ATick,
 } from './a-change-said-back-first';
-import { addACommitment, addAPromiseInACheckIn, markACommitmentDone, moveACommitmentsDeadline } from './a-commitment-has-one-writer';
+import { keepAPromise, markACommitmentDone, moveACommitmentsDeadline } from './a-commitment-has-one-writer';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE, inTheOrganisationsOwnDay, theDayZone } from '../../common/the-organisations-own-day';
 import { theAdminsToAsk } from '../grounds/who-may-open-a-check-in';
 import { SUITE_OF_A_REQUEST } from '../suites/a-request-is-recorded';
@@ -1176,7 +1176,7 @@ export class AssistantService {
      */
     const checkedUpdate = understood?.kind === 'update' && userId && !inNoCheckIn ? await this.aCorrectionChecked(organizationId, userId, message) : null;
     if (checkedUpdate && (checkedUpdate.written.length || checkedUpdate.verdict === 'needs_proof' || checkedUpdate.verdict === 'contradicted' || checkedUpdate.verdict === 'already_held')) {
-      const promised = who ? await this.maybePropose(organizationId, who, message).catch(() => null) : null;
+      const promised = who ? await this.maybePropose(organizationId, who, message, groundId ?? null).catch(() => null) : null;
       return { ...rules('a_correction', text(checkedUpdate.reply)), blocks: [text(checkedUpdate.reply), ...(promised?.blocks ?? [])] };
     }
     /*
@@ -1574,7 +1574,7 @@ export class AssistantService {
        run 3): the record knows why, so it answers, never "I cannot answer that one yet". */
     if (userId && (isAQuestion(message) || understood?.kind === 'question' || understood?.kind === 'other')) return this.aQuestionAnsweredFromTheDocuments(organizationId, who, userId, groundId ?? null, message);
     if (who) {
-      const proposal = await this.maybePropose(organizationId, who, message);
+      const proposal = await this.maybePropose(organizationId, who, message, groundId ?? null);
       if (proposal) return proposal;
     }
     /*
@@ -2478,8 +2478,8 @@ export class AssistantService {
    * somebody decide this thing is going to be a problem.
    */
   /** Something they said they will do, in passing: written down as they said it, and said back as written (aPromiseKeptAsSaid, R9-17). */
-  private async maybePropose(organizationId: string, who: string, message: string): Promise<Reply | null> {
-    const said = await this.aPromiseKeptAsSaid(organizationId, who, message, null);
+  private async maybePropose(organizationId: string, who: string, message: string, groundId: string | null = null): Promise<Reply | null> {
+    const said = await this.aPromiseKeptAsSaid(organizationId, who, message, null, groundId);
     return said ? rules('confirm_commitment', text(said)) : null;
   }
 
@@ -7069,13 +7069,16 @@ export class AssistantService {
    * week?" was answered "You have not said you will do anything". What somebody says they will do is what they said, so it is written at once,
    * in their words, and said back as written. A "you" in it meant who they were writing to (`toWhom`), and is said as that person (R6-22).
    * Still found by the rules (something-said-in-passing.ts): a missed promise is one they can still say. Null when there is none.
+   * Kept in the check-in it belongs to, by the one keeper of a promise said outside one, and the check-in is named (D-03-R34-01).
    */
-  private async aPromiseKeptAsSaid(organizationId: string, who: string | null, message: string, toWhom: string | null): Promise<string | null> {
+  private async aPromiseKeptAsSaid(organizationId: string, who: string | null, message: string, toWhom: string | null, groundId: string | null = null): Promise<string | null> {
     const caught = who ? catchCommitment(message) : null;
     if (!who || !caught) return null;
     const text = whatTheyWouldDo(caught.text, toWhom);
-    await addACommitment(this.prisma, { organizationId, personExternalId: who, text, dueSaid: caught.dueSaid, dueAt: null, source: 'said_in_a_message' });
-    return `${aPromiseAsASentence(text, caught.dueSaid).replace(/\.$/, '')}, and I have written that down.`;
+    const userId: string | null = (await Promise.resolve(this.prisma.person.findFirst({ where: { organizationId, externalId: who, active: true }, select: { linkedUserId: true } })).catch(() => null) as any)?.linkedUserId ?? null;
+    const { checkIn } = await this.theCheckInAPromiseBelongsTo(organizationId, userId, groundId, message);
+    await keepAPromise(this.prisma, { organizationId, personExternalId: who, userId, groundId: checkIn?.groundId ?? null, text, dueSaid: caught.dueSaid, dueAt: null, source: 'said_in_a_message' });
+    return `${aPromiseAsASentence(text, caught.dueSaid).replace(/\.$/, '')}, and I have written that down${checkIn ? ` in "${checkIn.label}"` : ''}.`;
   }
 
   private async whatYouCanAsk(organizationId: string, personId: string, userId: string | null, message = ''): Promise<Reply> {
@@ -7376,9 +7379,11 @@ export class AssistantService {
     const lane = 'stop_using_groundwork';
     const id = userId ?? (await this.signedInAs(organizationId, who));
     if (!id) return rules(lane, text(NOTHING_TO_LEAVE));
-    const org = await Promise.resolve(this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } })).catch(() => null);
-    const organisation = org?.name?.trim() || 'your organisation';
-    const summary = whatLeavingMeans(organisation, await isTheOnlyAdmin(this.prisma as any, organizationId, id).catch(() => false));
+    const means = await whatLeavingMeans(this.prisma, organizationId, id);
+    const organisation = means.organisation;
+    /* Somebody who may not leave yet is told why and what to do, and nothing waits for a yes. */
+    if (!means.mayLeave) return rules(lane, text(means.whyNot === 'theOnlyAdmin' ? `${means.says} ${WHO_SHOULD_TAKE_OVER}` : means.says));
+    const summary = `${means.says} ${ARE_YOU_SURE(organisation)}`;
     const proposal = await this.prisma.assistantProposal.create({ data: { organizationId, personExternalId: who, kind: LEAVING_KIND, summary, payload: { userId: id, organisation } as never } });
     return { lane, composedBy: 'rules', blocks: [text(summary), { type: 'proposal', proposalId: proposal.id, summary }] };
   }
@@ -7389,8 +7394,10 @@ export class AssistantService {
     const p = parked.payload as { userId: string; organisation: string };
     await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: decision === 'accept' ? 'ACCEPTED' : 'DECLINED', resolvedAt: new Date() } });
     if (decision !== 'accept') return rules(lane, text(youHaveNotLeft(p.organisation)));
-    await leaveGroundwork(this.prisma as any, p.userId);
-    return rules(lane, text(youHaveLeft(p.organisation)));
+    /* Left from the organisation the question was asked in; anything that changed since (they became the only admin) is said, not done. */
+    const left = await leaveGroundwork(this.prisma, p.userId, organizationId).catch((err: any) => ({ refused: String(err?.response?.message ?? err?.message ?? '') }));
+    if ('refused' in left) return rules(lane, text(left.refused));
+    return rules(lane, text(youHaveLeft(left.organisation, left.keptIn)));
   }
 
   /** The address they are known by here: their sign-in's, else their roster entry's. */
@@ -9754,17 +9761,24 @@ export class AssistantService {
    * mid March" is asked back with 15 March, and "by Monday 15 March" is never read as next Monday (retest 33, D-03-R32-01, D-03-R33-01).
    * The rules' reading stays only for when the model reads nothing.
    */
-  private async addACommitmentByChat(organizationId: string, who: string | null, userId: string | null, groundId: string | undefined, message: string): Promise<Reply> {
-    if (!who) return rules('add_a_commitment', text('I cannot see you in your organisation records, so I have nowhere to write that.'));
-    /* The check-in it belongs to, where it plainly belongs to one of theirs, so it is that check-in's promise on every page that reads one: the
-       check-in Ask was opened in, else the one the model reads it as about (retest 34, D-03-R34-01: Moses's new Kakumiro aim was kept apart from
-       R8-03, so Ask listed it while My work and the R8-03 board read none). */
+  /**
+   * THE CHECK-IN A PROMISE BELONGS TO, where it plainly belongs to one of theirs, so it is that check-in's promise on every page that reads one:
+   * the check-in Ask was opened in, else the one the model reads it as about, with their running check-ins listed beside the message (retest 34,
+   * D-03-R34-01: Moses's new Kakumiro aim, and then the job cards he said he would bring, were kept apart from R8-03, so Ask, My work and the
+   * R8-03 board read none). Null where it belongs to none. The model's draft of the message comes back with it, so it is read once.
+   */
+  private async theCheckInAPromiseBelongsTo(organizationId: string, userId: string | null, groundId: string | null, message: string): Promise<{ draft: TheDraft; checkIn: { groundId: string; label: string } | null }> {
     const places: any[] = userId ? ((await Promise.resolve((this.prisma as any).groundParticipant?.findMany?.({
-      where: { userId, ground: { organizationId, status: { notIn: ['RESOLVED', 'CLOSED'] } } }, select: { groundId: true, ground: { select: { label: true } } },
+      where: { userId, leftAt: null, ground: { organizationId, status: { notIn: A_GROUND_IS_OVER } } }, select: { groundId: true, ground: { select: { label: true } } },
     })).catch(() => [])) ?? []) : [];
     const draft = await readTheRequest(this.engine as any, this.prompts as any, message, new Date(), places.map((p) => ({ id: String(p.groundId), firstName: null, kind: 'check-in', thing: `the check-in "${p.ground?.label}"` }))).catch(() => ({} as TheDraft));
     const place = places.find((p) => p.groundId === (groundId ?? draft.which));
-    const checkIn = place ? { groundId: String(place.groundId), label: String(place.ground?.label ?? '') } : null;
+    return { draft, checkIn: place ? { groundId: String(place.groundId), label: String(place.ground?.label ?? '') } : null };
+  }
+
+  private async addACommitmentByChat(organizationId: string, who: string | null, userId: string | null, groundId: string | undefined, message: string): Promise<Reply> {
+    if (!who) return rules('add_a_commitment', text('I cannot see you in your organisation records, so I have nowhere to write that.'));
+    const { draft, checkIn } = await this.theCheckInAPromiseBelongsTo(organizationId, userId, groundId ?? null, message);
     const on = draft.dueOn ? new Date(`${draft.dueOn}T00:00:00Z`) : null;
     const c = draft.promise ? { text: draft.promise, dueSaid: on ? `by ${theDay(on)}` : null } : readACommitment(message);
     if (!c) return rules('add_a_commitment', text(noCommitmentToRead()));
@@ -10010,10 +10024,7 @@ export class AssistantService {
 
     if (parked.kind === 'add_commitment') {
       const a = parked.payload as AnAddition;
-      const inCheckIn = a.checkIn ? await Promise.resolve((this.prisma as any).groundParticipant?.findFirst?.({ where: { groundId: a.checkIn.groundId, userId: me.linkedUserId }, select: { id: true } })).catch(() => null) : null;
-      await (inCheckIn ? addAPromiseInACheckIn(this.prisma, { groundId: a.checkIn!.groundId, participantId: String(inCheckIn.id), text: a.text, whenSaid: a.dueSaid }) : addACommitment(this.prisma, {
-        organizationId, personExternalId: who, text: a.text, dueSaid: a.dueSaid, dueAt: a.dueISO ? new Date(a.dueISO) : null, source: 'assistant',
-      }));
+      await keepAPromise(this.prisma, { organizationId, personExternalId: who, userId: me.linkedUserId ?? null, groundId: a.checkIn?.groundId ?? null, text: a.text, dueSaid: a.dueSaid, dueAt: a.dueISO ? new Date(a.dueISO) : null, source: 'assistant' });
       await settle('ACCEPTED');
       return rules(lane, text(additionDone(a)));
     }

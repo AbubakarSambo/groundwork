@@ -32,6 +32,8 @@ export interface OrgMember {
   /** The other organisations they belong to, by name. Removing them here leaves those untouched. */
   alsoIn?: string[]
   role: string
+  /** Groundwork's own staff, here for setup and support (Hafsah, 27 December 2026). Read from GET /users, the one place it is worked out. */
+  fromGroundwork?: boolean
   isActive: boolean
   isEmailVerified: boolean
   createdAt: string
@@ -186,6 +188,16 @@ export function theRoleLine(m: OrgMember, ownerId: string | null): string | null
      Comfort read "Takes part" beside "On no check-in yet", now "Not in a check-in yet"). */
   if (youAre === theRoleWord('MEMBER') && (m.checkInsOn ?? 0) === 0) return null
   return youAre === statusWord(m) ? null : youAre
+}
+
+/**
+ * SOMEBODY FROM GROUNDWORK IS SAID TO BE (Hafsah, 27 December 2026). The organisation could not tell that the setup team's admin was
+ * Groundwork's, so it could not tell who could read its check-ins. Their row and their page say so, beside their role; they are removed
+ * like anybody else. With a name it is a whole sentence, for their page.
+ */
+export function fromGroundworkSays(m: Pick<OrgMember, 'fromGroundwork'>, name?: string): string | null {
+  if (m.fromGroundwork !== true) return null
+  return name ? `${name} is from Groundwork, for setup and support.` : 'From Groundwork, for setup and support.'
 }
 
 export function needsSomething(m: OrgMember): boolean {

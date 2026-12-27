@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../../participants/users-who-belong-at-home-for-specs';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
 import { labelsForParties } from '../../reports/party-labels';
 
@@ -138,7 +139,7 @@ export function prismaFor(which: 'sales' | 'contract', viewerRole = 'MEMBER') {
     ground: model({ findUnique: jest.fn(async () => structuredClone(ground)) }),
     /* The waits are their own table, read by the check-in's account (one-source plan, step 1). */
     groundDependency: model({ findMany: jest.fn(async () => structuredClone(ground.dependencies ?? [])) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async () => structuredClone(ground.checkIns)) }),
     /* Where the target stood when the first round closed. */
     groundObjectiveSnapshot: model({ findMany: jest.fn(async () => (ground.objectives as any[]).map((o) => ({ objectiveId: o.id, count: 0, sessionNumber: 1 }))) }),

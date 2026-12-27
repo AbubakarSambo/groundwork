@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { PartyType, GroundMode, GroundScenario } from '@prisma/client';
@@ -55,7 +56,7 @@ function prismaFor(g: any, role: string) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own, create: jest.fn(async () => ({})), update: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})), upsert: jest.fn(async () => ({})) });
   return new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(g))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(g.checkIns))) }),
   } as any, { get(t: any, k: string) { if (!(k in t) && typeof k === 'string' && !k.startsWith('$')) t[k] = model(); return t[k]; } });
 }

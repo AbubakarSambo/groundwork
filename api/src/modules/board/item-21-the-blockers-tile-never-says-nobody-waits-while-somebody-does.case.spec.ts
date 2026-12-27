@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { Logger } from '@nestjs/common';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
 import { BoardService } from './board.service';
@@ -59,7 +60,7 @@ function prismaFor(role: string) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   return new Proxy({
     ground: model({ findUnique: jest.fn(async () => structuredClone(ground)) }),
-    user: model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async (args: any) => structuredClone(CHECK_INS).filter((c: any) => args?.where?.sessionNumber == null || c.sessionNumber === args.where.sessionNumber)) }),
     groundDependency: model({ findMany: jest.fn(async (args: any) => structuredClone(theWaitsAsAsked(args))) }),
     recordEntry: model({ findMany: jest.fn(async (args: any) => (args?.where?.type?.in?.includes?.('WORRY') || (args?.where?.participant && !args?.where?.type) ? structuredClone(WORRIES) : [])) }),

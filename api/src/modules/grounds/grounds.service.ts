@@ -27,7 +27,7 @@ import { withoutTheLeadsSetUpForAMember } from './the-leads-set-up-is-the-leads-
 import { aShortQuestionForAPerson, askedBackToTheLead, theQuestionTheyWereShown } from './a-short-question-for-a-person-in-the-old-chat';
 import { aFindingThatReadsRight } from './a-finding-reads-right';
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
-import { refuseSomeoneHeldForASeat, theCheckInsHeldForASeat, theHeldPersonWhoHasAnswered, whatSomeoneHeldForASeatReads } from '../participants/held-for-a-seat';
+import { refuseSomeoneHeldForASeat, theCheckInsHeldForASeat, theHeldPersonWhoHasAnswered, theyBelongToItsOrganisation, whatSomeoneHeldForASeatReads } from '../participants/held-for-a-seat';
 import { isAnAdminOf, howTheyStandIn, THIS_CHECK_IN_IS_NOT_APPROVED_YET } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
 import { theRoomForThisReader } from '../board/the-room-for-this-reader';
 import { aGoalTheLeadSetAndHasNotTold, goalsThisReaderMaySee, notToldYet, withoutGoalsNotToldIn, theConversationPointForTheLead, aWeekHasPassedSinceNotTold, whatThePersonReadsAfterAWeek } from './a-goal-not-told-stays-with-the-lead';
@@ -149,6 +149,7 @@ import { theLeadsWordsAbout } from './the-leads-words-about-someone';
 import { timelineDaysForAChosenEnd } from './session-count';
 import { adminsThisOrg, askedToApproveIt, readsAsAnAdmin, readsTheLeadsPeopleNotes, maySee, groundsAViewerMayList, WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS, NOT_SHARED_YET } from './who-may-read-this-check-in';
 import { EVALUATION_SCENARIOS, isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { whoMayConfirmSetup, confirmedByAnAdminSentence, briefChangedByAnAdminSentence, ONLY_THE_LEAD_CONFIRMS_SETUP, onlyTheLeadConfirmsSetup, isTheLeadsOwnToSetUp, type CheckInForSetupConfirm, type SetupConfirmDecision } from './who-may-confirm-setup';
 import { inviteExpiryFrom } from '../participants/how-long-an-invite-lasts';
 import { theCountAsServed } from './the-count-as-served';
@@ -512,7 +513,7 @@ export class GroundsService {
    * only run once that fast path has already failed.
    */
   private async mayConfirmSetupOn(
-    checkIn: CheckInForSetupConfirm & { organizationId?: string | null },
+    checkIn: CheckInForSetupConfirm & { organizationId: string | null },
     requestingUserId: string,
     how: { theLeadsOwn?: boolean } = {},
   ): Promise<Extract<SetupConfirmDecision, { allowed: true }>> {
@@ -520,16 +521,15 @@ export class GroundsService {
     if (fastPath.allowed) return fastPath;
     const [lead, confirmer] = await Promise.all([
       checkIn.initiatorId
-        ? this.prisma.user.findUnique({ where: { id: checkIn.initiatorId }, select: { isActive: true, firstName: true, lastName: true, organizationId: true } })
+        ? this.prisma.user.findUnique({ where: { id: checkIn.initiatorId }, select: { ...WHAT_SAYS_THEY_ARE_STILL_HERE, firstName: true, lastName: true } })
         : Promise.resolve(null),
       this.prisma.user.findUnique({ where: { id: requestingUserId }, select: { role: true, organizationId: true, firstName: true, lastName: true } }),
     ]);
-    /* A lead whose account says nothing either way counts as present: nobody is let in on a guess. The organisation is the check-in's (or its
-       lead's where the caller did not read it), never the caller's own, so an admin of another organisation is never let in. */
+    /* The organisation is the check-in's, never the caller's own, so an admin of another organisation is never let in. */
     const decision = whoMayConfirmSetup(requestingUserId, checkIn, {
-      lead: lead ? { ...lead, isActive: (lead as any).isActive !== false } : null,
+      lead: lead as any,
       confirmer,
-      organizationId: checkIn.organizationId ?? (lead as any)?.organizationId ?? null,
+      organizationId: checkIn.organizationId,
       theLeadsOwn: how.theLeadsOwn,
     });
     if (!decision.allowed) throw new ForbiddenException(onlyTheLeadConfirmsSetup([lead?.firstName, lead?.lastName].filter(Boolean).join(' '), isTheLeadsOwnToSetUp(checkIn, how.theLeadsOwn)));
@@ -558,7 +558,7 @@ export class GroundsService {
   async mayOpenSetupChatFor(groundId: string, requestingUserId: string, organizationId: string, how: { theLeadsOwn: boolean } = { theLeadsOwn: true }): Promise<boolean> {
     const checkIn = await this.prisma.ground.findFirst({
       where: { id: groundId, organizationId },
-      select: { initiatorId: true, scenario: true },
+      select: { initiatorId: true, organizationId: true, scenario: true },
     });
     if (!checkIn) return false;
     try {
@@ -1554,7 +1554,7 @@ export class GroundsService {
     }
     const leadAccounts = new Map<string, any>();
     if (adminLeadIds.size) {
-      const found = await Promise.resolve((this.prisma as any).user?.findMany?.({ where: { id: { in: [...adminLeadIds] } }, select: { id: true, isActive: true, firstName: true, lastName: true } })).catch(() => []);
+      const found = await Promise.resolve((this.prisma as any).user?.findMany?.({ where: { id: { in: [...adminLeadIds] } }, select: { id: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE, firstName: true, lastName: true } })).catch(() => []);
       for (const l of found ?? []) leadAccounts.set(l.id, l);
     }
     /* When each organisation paused, if it is paused now: the one owner of when a round could be answered reads it (a-round-that-could-be-answered.ts). */
@@ -1563,10 +1563,9 @@ export class GroundsService {
       if (userId && g.initiatorId === userId) return { leadHasLeft: false, mayChangeSetup: true };
       const lead = g.initiatorId && g.organizationId === organizationId && mayAdminHere(g) ? leadAccounts.get(g.initiatorId) : null;
       if (!lead) return { leadHasLeft: false, mayChangeSetup: false };
-      const leadState = { ...lead, isActive: lead.isActive !== false };
       return {
-        leadHasLeft: !leadState.isActive,
-        mayChangeSetup: whoMayConfirmSetup(userId, g, { lead: leadState, confirmer: { role: userRole, organizationId } as any, organizationId: g.organizationId ?? null }).allowed,
+        leadHasLeft: theyHaveLeft(lead, g.organizationId),
+        mayChangeSetup: whoMayConfirmSetup(userId, g, { lead, confirmer: { role: userRole, organizationId } as any, organizationId: g.organizationId ?? null }).allowed,
       };
     };
     /* Each newest round's picture, its facts filled for this reader as the check-in stood that day, as the report serves the round (one-source plan, step 4). */
@@ -2366,10 +2365,10 @@ export class GroundsService {
       ? true
       : viewerAdminsThisOrg && ground.initiatorId
         ? await (async () => {
-          const lead = await (this.prisma as any).user.findUnique({ where: { id: ground.initiatorId }, select: { isActive: true, firstName: true, lastName: true } }).catch(() => null);
-          leadHasLeft = !!lead && lead.isActive === false;
+          const lead = await (this.prisma as any).user.findUnique({ where: { id: ground.initiatorId }, select: { ...WHAT_SAYS_THEY_ARE_STILL_HERE, firstName: true, lastName: true } }).catch(() => null);
+          leadHasLeft = theyHaveLeft(lead, (ground as any).organizationId);
           return whoMayConfirmSetup(requestingUserId, ground as any, {
-            lead: lead ? { ...lead, isActive: lead.isActive !== false } : null,
+            lead,
             confirmer: viewer as any,
             organizationId: (ground as any).organizationId ?? null,
           }).allowed;
@@ -5476,7 +5475,7 @@ export class GroundsService {
     requestingUserId: string,
     dto: { participantId: string; leadWords: string; exactQuestion: string; everyRound?: boolean },
   ) {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, status: true, endState: true, scenario: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, status: true, endState: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const confirm = await this.mayConfirmSetupOn(ground, requestingUserId);
     const refused = whyItRefuses(ground.status, ground.endState, confirm.as === 'lead' ? 'the lead' : 'anybody else', ground.scenario);
@@ -5620,7 +5619,7 @@ export class GroundsService {
     itemId: string,
     dto: { exactQuestion?: string | null } = {},
   ): Promise<AQuestionForAPerson & { say: string; everyRound: boolean }> {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, status: true, endState: true, scenario: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, status: true, endState: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 63: the lead, or - only once the lead has left the organisation - an admin standing
        in for them. See mayConfirmSetupOn and who-may-confirm-setup.ts. */
@@ -5674,7 +5673,7 @@ export class GroundsService {
 
   /** Not now: the question is left out, and is asked of nobody. Kept rather than deleted, like every line. */
   async declineQuestionForPerson(groundId: string, requestingUserId: string, itemId: string): Promise<{ id: string; status: 'left out'; say: string }> {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, scenario: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 63: the lead, or - only once the lead has left the organisation - an admin standing
        in for them. */
@@ -7336,6 +7335,8 @@ export class GroundsService {
     const viewer = { ...user, department: user?.role === 'LEAD' ? await this.departmentOf(userId, ground.organizationId) : null };
     const leadDepartment = user?.role === 'LEAD' && ground.initiatorId ? await this.departmentOf(ground.initiatorId, ground.organizationId) : null;
     if (!maySee(userId, { ...viewer, userId }, { ...ground, leadDepartment })) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    /* Nobody reads an organisation's check-in without belonging to it, Groundwork's own staff included (held-for-a-seat.ts). */
+    if ((await theyBelongToItsOrganisation(this.prisma as any, groundId, userId)) === false) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     return { ...ground, viewerRole: user?.role ?? null };
   }
 

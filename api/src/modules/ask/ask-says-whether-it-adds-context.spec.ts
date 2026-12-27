@@ -20,7 +20,7 @@ function world(opts: { setting?: unknown; grounds: { id: string; initiatorId: st
     platformSetting: { findUnique: jest.fn(async ({ where }: any) => (where.key === 'release.contextInAskGroundwork' && opts.setting !== undefined ? { value: opts.setting } : null)) },
     ground: {
       findMany: jest.fn(async ({ where }: any) => {
-        if (where.initiator) return live.filter((g) => g.leadActive === false).map((g) => ({ id: g.id }));
+        if (where.NOT?.initiator) return live.filter((g) => g.leadActive === false).map((g) => ({ id: g.id }));
         return live.filter((g) => g.initiatorId === where.OR?.[0]?.initiatorId).map((g) => ({ id: g.id, label: g.id, initiatorId: g.initiatorId, createdByUserId: null }));
       }),
       findFirst: jest.fn(async ({ where }: any): Promise<Row | null> => (live.find((g) => g.initiatorId === where.initiatorId) ? { id: 'own' } : null)),

@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { ReportsService } from './reports.service';
 
 /**
@@ -28,7 +29,7 @@ describe('each movement carries its session', () => {
     svc.prisma = new Proxy({
       ground: { ...reads, findUnique: async () => ground, findFirst: async () => ground },
       reportRound: { ...reads, findMany: async () => kept },
-      user: { ...reads, findUnique: async () => ({ id: reader, platformRole: null }) },
+      ...usersWhoBelongAtHome({ ...reads, findUnique: async () => ({ id: reader, platformRole: null, organizationId: 'org-1' }) }),
     } as any, { get: (t: any, k: string) => t[k] ?? reads });
     svc.isAnAdminOf = async () => admin;
     return JSON.parse(JSON.stringify(await svc.rounds('g-1', reader, 'org-1')));
@@ -70,7 +71,7 @@ describe('each movement is dated by its own check-ins (D-067)', () => {
       ground: { ...reads, findUnique: async () => ({ ...ground, checkIns: answers }), findFirst: async () => ground },
       reportRound: { ...reads, findMany: async () => kept },
       checkIn: { ...reads, findMany: async () => answers },
-      user: { ...reads, findUnique: async () => ({ id: reader, platformRole: null }) },
+      ...usersWhoBelongAtHome({ ...reads, findUnique: async () => ({ id: reader, platformRole: null, organizationId: 'org-1' }) }),
     } as any, { get: (t: any, k: string) => t[k] ?? reads });
     svc.isAnAdminOf = async () => admin;
     return JSON.parse(JSON.stringify(await svc.rounds('g-1', reader, 'org-1')));

@@ -46,7 +46,7 @@ import { thePeopleHere } from '../suites/the-people-and-their-lines';
 import { groundsAViewerMayList } from '../grounds/who-may-read-this-check-in';
 import { fullNameToCall } from '../engagement/a-name-to-call-them';
 import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS } from '../whatsapp/a-connection-that-works';
-import { leaveGroundwork } from './leaving-groundwork';
+import { leaveGroundwork, theOtherAdmins, whatLeavingMeans } from './leaving-groundwork';
 
 /**
  * WHERE SOMEBODY ON PEOPLE GOT TO, FROM THEIR ROWS IN THIS ORGANISATION'S CHECK-INS (the 21 December demo run, F1.6). On check-ins and joined
@@ -625,7 +625,8 @@ export class UsersService {
           role: true,
           /* A guest added with no seat for them reads "No seat on your plan" (U.4 re-review). */
           heldForASeat: true,
-          user: { select: { id: true, email: true, firstName: true, lastName: true, isActive: true, isEmailVerified: true, createdAt: true, phoneNumber: true } },
+          /* Whether they are Groundwork's own staff, read once here and served as `fromGroundwork`, never by its own name (27 December 2026). */
+          user: { select: { id: true, email: true, firstName: true, lastName: true, isActive: true, isEmailVerified: true, createdAt: true, phoneNumber: true, isPlatformAdmin: true } },
         },
       }),
       this.prisma.organizationMembership.count({ where: inThisOrganisation }),
@@ -637,9 +638,19 @@ export class UsersService {
     /* Somebody whose place is held with a request for an admin reads "Waiting to be let in" (or "Not let in" once declined), not "No seat on
        your plan": nobody ran out of seats (26 November 2026). The same fact every reader of waiting reads (third review, item 6). */
     const askedFor = await whoIsNotLetInYet(this.prisma, rows.map((r) => ({ id: r.user.id, userId: r.user.id })), organizationId);
-    const users = rows.map((r) => askedFor.has(r.user.id)
-      ? { ...r.user, role: r.role as string, waitingToBeLetIn: true, heldForASeat: false }
-      : { ...r.user, role: r.role as string, waitingToBeLetIn: false, heldForASeat: !!r.heldForASeat || overThePlan.held.has(r.user.id) });
+    /*
+     * SOMEBODY FROM GROUNDWORK IS SHOWN AS ONE (Hafsah, 27 December 2026). The setup team's Abubakar was an admin of DIL and nobody there
+     * knew he was Groundwork's, so nobody knew he could read their check-ins. The organisation's own people list says so, and its admins
+     * can remove him as they would anybody.
+     */
+    const users = rows.map(({ role, heldForASeat, user: { isPlatformAdmin, ...user } }) => ({
+      ...user,
+      role: role as string,
+      fromGroundwork: isPlatformAdmin === true,
+      ...(askedFor.has(user.id)
+        ? { waitingToBeLetIn: true, heldForASeat: false }
+        : { waitingToBeLetIn: false, heldForASeat: !!heldForASeat || overThePlan.held.has(user.id) }),
+    }));
 
     /*
      * WHERE EACH PERSON ACTUALLY GOT TO, which is the only question an admin has at any scale
@@ -1228,11 +1239,13 @@ export class UsersService {
     return { message: 'Invite resent' };
   }
 
-  async leaveOrg(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('I could not find that sign-in, so sign in again and try once more.');
-    /* The one action, shared with leaving by asking (leaving-groundwork.ts). */
-    return leaveGroundwork(this.prisma as any, userId);
+  /* The one action, shared with leaving by asking (leaving-groundwork.ts): what leaving means, said before they confirm, then leaving. */
+  whatLeavingMeans(userId: string, organizationId: string) {
+    return whatLeavingMeans(this.prisma, organizationId, userId);
+  }
+
+  leaveOrg(userId: string, organizationId: string) {
+    return leaveGroundwork(this.prisma, userId, organizationId);
   }
 
   /**
@@ -1288,13 +1301,8 @@ export class UsersService {
     if (!allowedToRemove.may) throw new ForbiddenException(allowedToRemove.because);
 
     // Last-admin safeguard - see update() above for the same rule. Counted by membership here.
-    if (roleHere === 'ADMIN') {
-      const otherActiveAdmins = await this.prisma.organizationMembership.count({
-        where: { organizationId, role: 'ADMIN', userId: { not: id }, user: { isActive: true, deletedAt: null } },
-      });
-      if (otherActiveAdmins === 0) {
-        throw new BadRequestException('This is the only active admin here, so make somebody else an admin first.');
-      }
+    if (roleHere === 'ADMIN' && (await theOtherAdmins(this.prisma, organizationId, id)) === 0) {
+      throw new BadRequestException('This is the only active admin here, so make somebody else an admin first.');
     }
 
     return theirWayInEnds(this.prisma, user, organizationId);

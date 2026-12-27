@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { ContextItemKind } from '@prisma/client';
 import { onlyTheLeadConfirmsSetup } from './who-may-confirm-setup';
@@ -28,10 +29,10 @@ const ADMIN_ID = 'admin-1';
 const PARTICIPANT_ID = 'participant-user-1';
 const ORG_ID = 'org-1';
 
-function makeService(opts: { leadIsActive: boolean; scenario?: string }) {
+function makeService(opts: { leadIsActive: boolean; scenario?: string; leadBelongsTo?: string[] }) {
   const groundRow = { id: GROUND_ID, initiatorId: LEAD_ID, organizationId: ORG_ID, status: 'ACTIVE', endState: null, scenario: opts.scenario ?? 'PULSE_CHECK' };
   const users: Record<string, any> = {
-    [LEAD_ID]: { isActive: opts.leadIsActive, firstName: 'Tunde', lastName: 'Ade', role: 'LEAD', organizationId: ORG_ID },
+    [LEAD_ID]: { isActive: opts.leadIsActive, ...(opts.leadBelongsTo ? { memberships: opts.leadBelongsTo.map((organizationId) => ({ organizationId })) } : {}), firstName: 'Tunde', lastName: 'Ade', role: 'LEAD', organizationId: ORG_ID },
     [ADMIN_ID]: { isActive: true, firstName: 'Ngozi', lastName: 'Bello', role: 'ADMIN', organizationId: ORG_ID },
     [PARTICIPANT_ID]: { isActive: true, firstName: 'Femi', lastName: 'Okoro', role: 'MEMBER', organizationId: ORG_ID },
   };
@@ -46,8 +47,9 @@ function makeService(opts: { leadIsActive: boolean; scenario?: string }) {
   };
   const prisma: any = {
     /* As the database answers: only what was asked for, so a writer that does not ask what kind of check-in it is finds none. */
-    ground: { findUnique: jest.fn(async ({ select }: any) => (select ? Object.fromEntries(Object.entries(groundRow).filter(([k]) => select[k])) : groundRow)) },
-    user: { findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) },
+    ground: { findUnique: jest.fn(async ({ select }: any) => (select ? Object.fromEntries(Object.entries(groundRow).filter(([k]) => select[k])) : groundRow)),
+      findFirst: jest.fn(async ({ select }: any) => Object.fromEntries(Object.entries(groundRow).filter(([k]) => select[k]))) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) }),
     groundContextItem: {
       create: jest.fn(async ({ data }: any) => {
         const row = { id: `line-${createdLines.length + 1}`, ...data };
@@ -154,6 +156,16 @@ describe('decision 63: who may confirm setup on a check-in', () => {
       await expect(leadGone.service.declineQuestionForPerson(GROUND_ID, PARTICIPANT_ID, 'q1'))
         .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
     });
+  });
+
+  /* Leaving one organisation of two leaves its check-ins (27 December 2026), and Ask offers the setup to whoever this rule lets (28 December 2026:
+     the page's rule was not told which organisation the check-in is in, so no admin was ever let in). */
+  it('Ask opens the setup for an admin once the lead has left, also where the lead still belongs to another organisation, and never before', async () => {
+    const opens = (opts: Parameters<typeof makeService>[0], who = ADMIN_ID) => makeService(opts).service.mayOpenSetupChatFor(GROUND_ID, who, ORG_ID);
+    expect(await opens({ leadIsActive: false })).toBe(true);
+    expect(await opens({ leadIsActive: true, leadBelongsTo: ['org-2'] })).toBe(true);
+    expect(await opens({ leadIsActive: true, leadBelongsTo: [ORG_ID, 'org-2'] })).toBe(false);
+    expect(await opens({ leadIsActive: false }, PARTICIPANT_ID)).toBe(false);
   });
 
   /* Hafsah, 26 December 2026. Changing a line and leaving a question out let an admin through on a performance plan, because neither read what

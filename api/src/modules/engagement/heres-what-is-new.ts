@@ -1,3 +1,4 @@
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { whatEachPersonSent } from '../board/did-they-say-anything';
 import { withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
@@ -144,17 +145,17 @@ export async function sendHeresWhatIsNew(
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
     /* Made before the release, and still going: stalled, ended and held ones are never mentioned. */
     where: { status: { notIn: TERMINAL }, createdAt: { lt: release }, ...inThisRunsOrganisation() },
-    select: { id: true, label: true, initiatorId: true, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true },
+    select: { id: true, label: true, initiatorId: true, organizationId: true, initiator: { select: WHAT_SAYS_THEY_ARE_STILL_HERE }, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true },
     ...page,
   }), 1000);
   const byLead = new Map<string, any[]>();
-  for (const g of grounds) byLead.set(g.initiatorId, [...(byLead.get(g.initiatorId) ?? []), g]);
+  for (const g of grounds) if (!theyHaveLeft(g.initiator, g.organizationId)) byLead.set(g.initiatorId, [...(byLead.get(g.initiatorId) ?? []), g]);
   const link = `${(deps.frontendUrl || '').replace(/\/$/, '')}/grounds`;
   let tried = 0;
   for (const [leadId, theirs] of byLead) {
     try {
-      const user = await prisma.user.findUnique({ where: { id: leadId }, select: { email: true, firstName: true, deletedAt: true, isActive: true, organizationId: true } });
-      if (!user?.email || user.deletedAt || user.isActive === false) continue;
+      const user = await prisma.user.findUnique({ where: { id: leadId }, select: { email: true, firstName: true } });
+      if (!user?.email) continue;
       const had = await prisma.notification.findFirst({ where: { channel: 'email', sender: WHATS_NEW_SENDER, toAddress: user.email.trim().toLowerCase(), outcome: 'sent' }, select: { id: true } });
       if (had || await isAlreadyHeld(prisma, WHATS_NEW_SENDER, user.email)) continue;
       const stands: AnExistingCheckIn[] = [];

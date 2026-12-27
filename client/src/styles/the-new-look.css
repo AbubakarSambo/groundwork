@@ -714,8 +714,8 @@ div.nl-or-head { cursor: default; }
 }
 /* What to know first, under the goal. */
 .nl-look { margin: 10px 0 2px; border-top: 1px solid var(--ds-rule); }
-.nl-look p { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 0; min-height: 40px; font: 400 13.5px/19px var(--ds-font-ui); color: var(--ds-ink); }
-.nl-look > * + * p { border-top: 1px solid var(--ds-rule); } .nl-look i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #B3261E; } .nl-look i.nl-look-next { background: var(--ds-navy); } .nl-look i.nl-look-team { background: #C98A2B; } .nl-look i.nl-look-quiet { background: #8A93A3; }
+.nl-look button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 0; min-height: 40px; background: none; border: 0; text-align: left; font: 400 13.5px/19px var(--ds-font-ui); color: var(--ds-ink); cursor: pointer; }
+.nl-look > * + * button { border-top: 1px solid var(--ds-rule); } .nl-look i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #B3261E; } .nl-look i.nl-look-next { background: var(--ds-navy); } .nl-look i.nl-look-team { background: #C98A2B; } .nl-look i.nl-look-quiet { background: #8A93A3; }
 .nl-look span { flex: 1; min-width: 0; } .nl-look .nl-chev { flex: none; color: var(--ds-muted); }
 /* Their number. */
 .nl-ask-number { position: fixed; inset: 0; z-index: 400; background: rgba(16, 32, 56, .38); display: flex; align-items: flex-end; justify-content: center; } @media (min-width: 641px) { .nl-ask-number { align-items: center; } }
@@ -737,7 +737,7 @@ div.nl-or-head { cursor: default; }
 .gwui-split-body form .gwui-stack-8, .gwui-auth-card form > .gwui-stack-10 > .btn { margin-top: 12px; }
 @media (max-width: 480px) { .nl .ds-tabs-row .gwui-boards-switcher { display: none; } }
 .nl-any .nl-part + .nl-part { margin-top: 20px; }
-.nl-look > :last-child p { padding-bottom: 2px; min-height: 0; }
+.nl-look > :last-child button { padding-bottom: 2px; min-height: 0; }
 .nl-deal-foot > span { white-space: nowrap; }
 /* A line under a heading belongs to it; and a heading that only repeats the open tab is not said twice. */
 .nl-any .sec-h { row-gap: 1px !important; align-items: baseline; }
