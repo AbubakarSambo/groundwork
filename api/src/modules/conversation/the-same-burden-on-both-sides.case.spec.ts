@@ -118,8 +118,7 @@ describe('and it reaches the assembled prompt', () => {
    * existing guard refuses, correctly. The count comes from a stamp written at the time.
    */
   it('counts with a groupBy, which cannot return content at all', () => {
-    /* Changed 20 December 2026: the line after the burden was renamed from "const toPut =" (446a28be4), so the slice ends at its new name. */
-    const q = SRC.slice(SRC.indexOf('const burden ='), SRC.indexOf('const putThisToThem ='));
+    const q = SRC.slice(SRC.indexOf('const burden ='), SRC.indexOf('const toPut ='));
     expect(q).toMatch(/conversationTurn\.groupBy\(\{/);
     expect(q).toMatch(/by: \['checkInId', 'askedFor'\]/);
     /* The point of the groupBy: there is no shape of it that returns a turn's words, so this cannot

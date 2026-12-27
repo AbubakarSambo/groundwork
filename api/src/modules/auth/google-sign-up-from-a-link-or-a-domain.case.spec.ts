@@ -1,7 +1,5 @@
 import { ExecutionContext } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
-
 import { GoogleStartGuard } from './google-callback.guard';
 
 /**
@@ -44,11 +42,11 @@ function service(opts: { linkOrg?: any; domainOrgs?: any[]; pending?: any } = {}
     },
     organizationMembership: { count: jest.fn(async () => 0) },
     emailVerificationToken: { create: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})) },
-    $transaction: jest.fn(async (fn: any) => fn(whatTheOwnerOfAPlaceNeeds(tx))),
+    $transaction: jest.fn(async (fn: any) => fn(tx)),
   };
   const svc = new AuthService(
     prisma, { sign: () => 'a-session' } as any, { get: () => undefined } as any, {} as any, {} as any,
-    { theSeatsThePlanIncludes: async () => null } as any, { emit: () => undefined } as any,
+    { canInviteMember: jest.fn(async () => ({ allowed: true })) } as any, { emit: () => undefined } as any,
   );
   return { svc, made };
 }

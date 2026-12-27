@@ -1,5 +1,4 @@
 import { person, type Setup } from './the-switchboards-sections-harness';
-import { aLineAsWrittenToday } from './the-persons-record-bed';
 import { PartyType } from '@prisma/client';
 import * as RUN from './__fixtures__/drop-access-short-run.json';
 
@@ -17,16 +16,8 @@ export const userOf = (pid: string) => R.participants.find((p: any) => p.id === 
 export const SHORT_PEOPLE = R.participants.map((p: any) => person(p.id, p.userId, p.user.firstName, p.user.lastName, p.partyType as PartyType));
 export const pidOf = (first: string) => R.participants.find((p: any) => p.user.firstName === first).id;
 export const reader = (first: string) => [userOf(pidOf(first)).userId, 'MEMBER'] as const;
-export const SHORT_LINES = R.lines.map((l: any) => ({ ...aLineAsWrittenToday(l), createdAt: at(l.createdAt), confirmedAt: at(l.confirmedAt), disputedAt: null }));
-/* Changed 21 December (fix plan 15, U2): the run wrote Mercy's wait for Joseph's samples twice, "the sample units he promised" on 12 October
-   and "the samples for Tuskys Westgate" on 13 October. The reading now carries the one row on when the same thing is said again
-   (the assessment's `sameAs`), and the duplicate-waits data step folds rows written before it, so the board no longer folds rows by their words.
-   The record here is as that step leaves it: one row, with its newest words, waited for since the first day. */
-const theSamplesSaidFirst = R.dependencies.find((d: any) => d.id.startsWith('f0342531'));
-export const SHORT_WAITS = R.dependencies
-  .filter((d: any) => d !== theSamplesSaidFirst)
-  .map((d: any) => (d.id.startsWith('fb872558') && theSamplesSaidFirst ? { ...d, createdAt: theSamplesSaidFirst.createdAt } : d))
-  .map((d: any) => ({ ...d, createdAt: at(d.createdAt), updatedAt: at(d.updatedAt), clearedAt: at(d.clearedAt), escalatedAt: at(d.escalatedAt), dueOn: at(d.dueOn) }));
+export const SHORT_LINES = R.lines.map((l: any) => ({ ...l, createdAt: at(l.createdAt), confirmedAt: at(l.confirmedAt), disputedAt: null }));
+export const SHORT_WAITS = R.dependencies.map((d: any) => ({ ...d, createdAt: at(d.createdAt), updatedAt: at(d.updatedAt), clearedAt: at(d.clearedAt), escalatedAt: at(d.escalatedAt), dueOn: at(d.dueOn) }));
 const waitsModel = (waits: any[]) => ({
   findMany: jest.fn(async (args: any) => structuredClone(waits
     .filter((d) => !args?.where?.status?.in || args.where.status.in.includes(d.status))

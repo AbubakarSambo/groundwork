@@ -15,12 +15,12 @@ const REPORT = {
 
 describe('the WhatsApp messages after "finish"', () => {
   it('say what they always said with the switch off', () => {
-    expect(theCheckInIsCompleteSaying()).toBe('Your check-in is finished. Your answers are in. Your record is being written.');
+    expect(theCheckInIsCompleteSaying()).toBe('Your check-in is complete and on record.');
     expect(theCheckInIsCompleteSaying(false)).toBe(theCheckInIsCompleteSaying());
     expect(enoughToCloseSaying(false)).toBe('That is enough to close this check-in. Reply "finish" to complete it, or keep going.');
   });
   it('say it in short plain sentences with the switch on', () => {
-    expect(theCheckInIsCompleteSaying(true)).toBe('Your check-in is finished. Your answers are in. Your record is being written.');
+    expect(theCheckInIsCompleteSaying(true)).toBe('Your check-in is finished, and your answers are saved.');
     expect(enoughToCloseSaying(true)).toBe('You have said enough to finish. Write "finish" to end this check-in, or keep talking.');
   });
 });
@@ -63,12 +63,12 @@ describe('an email about a check-in', () => {
     expect(THE_EMAILS.nudge(false).stillOpen).toBe('is still open. It takes about ten minutes, and your answers go into the report everyone reads.');
     /* Changed 18 October (Drop Access run 1, item 11): a check-in's length is said wherever an opening is, "about ten minutes" (release plan Part 0). */
     expect(THE_EMAILS.nextCheckInOpen(false).after).toBe('. It takes about ten minutes, and your answers keep the report you and your team read up to date.');
-    expect(THE_EMAILS.nudge(false).theOtherHasAnswered).toBe('They have already shared their side. Yours is the last one I am waiting for.');
+    expect(THE_EMAILS.nudge(false).theOtherHasAnswered).toBe('They have already shared their side. Yours is the last one we are waiting for.');
     expect(THE_EMAILS.nextCheckInOpen().before).toBe('A new check-in is ready for');
   });
   it('says it in plain sentences with the switch on', () => {
     expect(THE_EMAILS.nudge(true).stillOpen).toBe('is still open. It takes about ten minutes. Your answers go into the report.');
-    expect(THE_EMAILS.nudge(true).theOtherHasAnswered).toBe('The other person has already answered. Yours is the last answer I need.');
+    expect(THE_EMAILS.nudge(true).theOtherHasAnswered).toBe('The other person has already answered. Yours is the last answer we need.');
     expect(THE_EMAILS.nextCheckInOpen(true)).toEqual({ before: 'Your next check-in for', after: ' is open. It takes about ten minutes. Your answers go into the report.' });
   });
 });

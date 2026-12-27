@@ -173,23 +173,3 @@ describe('run-26: Musa\'s "I signed for the loan", stored under Sunday', () => {
     expect(await names('u-juma', 'ADMIN')).toEqual([['the loan', 'Musa Danjuma']]);
   });
 });
-
-/*
- * A STAKEHOLDER IS WHOEVER DEALS WITH THEM, THE SPEAKER INCLUDED (20-day run, retest 14, D-08-R14-05). Four people said Halima at the
- * guesthouse answers only Amani, and the board read "Shela Dunes Guesthouse. Faith Achieng keeps in touch with them." The owner was read
- * only where it was somebody other than the speaker, so Amani's own "Halima only answers me" could never move it from Faith, who named
- * the guesthouse first. The reading now names who deals with a stakeholder even when that is the speaker, and a named owner moves it.
- */
-describe('a stakeholder the speaker deals with', () => {
-  const PEOPLE = [{ id: 'p-amani', firstName: 'Amani', lastName: 'Odhiambo' }, { id: 'p-faith', firstName: 'Faith', lastName: 'Achieng' }];
-  const LINE = { id: 'e-amani', participantId: 'p-amani', text: 'Halima at Shela Dunes Guesthouse only answers me, so I will ask her for the rates.' };
-  it('is read as named by the speaker, so it can move to them', () => {
-    const [named] = onlyRecordsTheLinesSay('a funded project', [{ lineId: 'e-amani', kind: 'stakeholder', name: 'Shela Dunes Guesthouse', owner: 'Amani' }] as any, [LINE], null, PEOPLE);
-    expect([named.ownerParticipantId, named.ownerNamed]).toEqual(['p-amani', true]);
-    const [unnamed] = onlyRecordsTheLinesSay('a funded project', [{ lineId: 'e-amani', kind: 'stakeholder', name: 'Shela Dunes Guesthouse' }] as any, [LINE], null, PEOPLE);
-    expect([unnamed.ownerParticipantId, unnamed.ownerNamed]).toEqual(['p-amani', false]);
-  });
-  it('the reader is told to name who deals with a stakeholder, the speaker included', () => {
-    expect(theRecordsPrompt('a funded project' as any)).toContain('for a stakeholder, give the person who deals with them even when that is the speaker');
-  });
-});

@@ -135,15 +135,13 @@ describe('the trace stored when something new comes in', () => {
   const service = (answer: any, had: any = null) => {
     const stored: any[] = [];
     const extract = jest.fn(async () => answer);
-    /* Changed 24 December 2026 (one-source plan, step 4): the writer reads every wait from the account of each running check-in in the
-       organisation, rather than querying the waits itself, so the fixture gives the check-ins and each one's waits. */
     const prisma: any = {
-      ground: {
-        findUnique: jest.fn(async () => ({ organizationId: 'org-baridi' })),
-        findMany: jest.fn(async () => [{ id: 'sales' }, { id: 'finance' }, { id: 'leadership' }]),
-      },
       groundDependency: {
-        findMany: jest.fn(async ({ where }: any) => open.filter((h) => h.groundId === where?.groundId).map((h) => ({ ...h, status: 'WAITING', clearedAt: null }))),
+        findMany: jest.fn(async ({ where }: any) => {
+          if (where?.id?.in) return [{ ...anchor, status: 'WAITING', clearedAt: null, ground: { organizationId: 'org-baridi' } }];
+          if (where?.waitingOnGroundId) return [];
+          return open.map((h) => ({ ...h, status: 'WAITING', clearedAt: null }));
+        }),
       },
       groundParticipant: { findMany: async () => people },
       blockerTrace: {
@@ -162,7 +160,7 @@ describe('the trace stored when something new comes in', () => {
 
   it('is stored without a single name, with the prompt version that wrote it', async () => {
     const { svc, stored, extract } = service(good());
-    await svc.followTheBlockersAcrossCheckIns('sales', ['h-terms']);
+    await svc.followTheBlockersAcrossCheckIns(['h-terms']);
     expect(stored).toHaveLength(1);
     expect(stored[0].promptVersionId).toBe('pv-7');
     expect((extract.mock.calls as any[][])[0][0]).toBe('the stored instructions');
@@ -172,7 +170,7 @@ describe('the trace stored when something new comes in', () => {
 
   it('is not built again when the record has not changed', async () => {
     const { svc, extract, prisma } = service(good(), { inputKey: theInputKey(theChainFrom(anchor, open).handoffs) });
-    await svc.followTheBlockersAcrossCheckIns('sales', ['h-terms']);
+    await svc.followTheBlockersAcrossCheckIns(['h-terms']);
     expect(extract).not.toHaveBeenCalled();
     expect(prisma.blockerTrace.upsert).not.toHaveBeenCalled();
   });
@@ -180,7 +178,7 @@ describe('the trace stored when something new comes in', () => {
   it('stores nothing when the model\'s chain does not hold against the record', async () => {
     const bad = good(); bad.steps[1].sourceId = 'h-invented';
     const { svc, stored, prisma } = service(bad);
-    await svc.followTheBlockersAcrossCheckIns('sales', ['h-terms']);
+    await svc.followTheBlockersAcrossCheckIns(['h-terms']);
     expect(stored).toEqual([]);
     expect(prisma.blockerTrace.deleteMany).toHaveBeenCalled();
   });

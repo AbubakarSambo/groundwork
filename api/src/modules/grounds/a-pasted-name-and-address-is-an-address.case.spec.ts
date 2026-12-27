@@ -1,4 +1,3 @@
-import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { GroundsService } from './grounds.service';
 import { theAddressAndNameIn } from '../../common/an-email-domain';
 
@@ -46,12 +45,9 @@ function makeService(membershipsById: Record<string, { email: string; firstName:
   };
   const email: any = { sendParticipantInvite: jest.fn(async () => ({})) };
   const usage: any = { emit: () => Promise.resolve() };
-  /* The organisation's lock and the reads of the one owner of a place (group C third review). */
-  whatTheOwnerOfAPlaceNeeds(prisma);
-  whatTheOwnerOfAPlaceNeeds(tx);
   const service = new GroundsService(
     prisma, email,
-    { seatsIncludedFor: async () => null, theSeatsThePlanIncludes: async () => null } as any,
+    { seatsIncludedFor: async () => null } as any,
     { emit: () => Promise.resolve() } as any,
     usage, {} as any,
     { respond: async () => '' } as any,
@@ -77,13 +73,6 @@ describe('a pasted "Name <address>" line adds the address, with the name beside 
     const data = (tx.groundParticipant.create as jest.Mock).mock.calls[0][0].data;
     expect(data.email).toBe('pia@brightloom.test');
     expect(data.nameGiven).toBe('Pia Alpha');
-  });
-
-  /* D-258A: Halima's role read "contracts manager at Safi Cleaners", and nothing wrote Safi Cleaners where the board reads it first. */
-  it('keeps the company a guest answers for, as the set-up heard it, on her place in the check-in', async () => {
-    const { service, tx } = makeService({});
-    await service.addParticipant('g1', 'org1', 'admin', { email: 'halima@safi.test', displayName: 'Halima Said', organisationGiven: ' Safi Cleaners ' } as any);
-    expect((tx.groundParticipant.create as jest.Mock).mock.calls[0][0].data.organisationGiven).toBe('Safi Cleaners');
   });
 
   it('refuses something that is still not an address, in a full sentence', async () => {

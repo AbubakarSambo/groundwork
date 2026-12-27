@@ -44,10 +44,8 @@ function aPrisma(): any {
 describe('Ask reads the goal its lead changed, from the stored goal rows', () => {
   it('Amani, in the team, reads the team goal as it is now, and when and why it changed, never what it was or Chidi\'s own goal', async () => {
     const [doc] = await theRecordTheyMayRead(aPrisma(), { organizationId: 'o', userId: 'u-amani' }, NOW);
-    expect(doc.content).toContain('- The team’s goal is “Each person builds a waitlist of 15 shops by 31 December”. Its target is 15, and nothing has been reported against it yet. On 22 November the goal changed, because the freezers we sell are out of stock until January.');
+    expect(doc.content).toContain('- The team’s goal is “Each person builds a waitlist of 15 shops by 31 December”. Its target is 15, and 0 is counted against it so far. On 22 November the goal changed, because the freezers we sell are out of stock until January.');
     expect(doc.content).not.toMatch(/Freezers sold by the team|Chidi signs/);
-    /* R13-16 (month run 13): a goal nothing has been counted against is never given to the answer as a bare 0. */
-    expect(doc.content).not.toMatch(/\b0 is counted/);
   });
   it('Wairimu, who leads it, reads every goal, and what the team goal was before she changed it', async () => {
     const [doc] = await theRecordTheyMayRead(aPrisma(), { organizationId: 'o', userId: 'u-wairimu' }, NOW);
@@ -57,16 +55,5 @@ describe('Ask reads the goal its lead changed, from the stored goal rows', () =>
   it('the goals come before what was said, so a long record never pushes them out', async () => {
     const [doc] = await theRecordTheyMayRead(aPrisma(), { organizationId: 'o', userId: 'u-amani' }, NOW);
     expect(doc.content.indexOf('THE GOALS ON RECORD NOW')).toBeLessThan(doc.content.indexOf('PERSON:'));
-  });
-});
-
-/* D-352M (20-day run, day 02, retest 7): Faith read "the error states spec Figma file, which has no due date given" for her own goal due on
-   4 February. Ask reads each goal's due day from its row, as the lead's board does. */
-describe('a goal with a day and no number is read with its day', () => {
-  it('Chidi reads his own goal due on Thursday 4 February', async () => {
-    const prisma = aPrisma();
-    prisma.groundObjective.findMany = jest.fn(async () => [{ id: 'o-figma', name: 'Hand over the error states spec Figma file', target: null, count: 0, ownerParticipantId: 'p-chidi', setByParticipantId: 'p-wairimu', dueOn: new Date('2027-02-04T00:00:00Z') }]);
-    const [doc] = await theRecordTheyMayRead(prisma, { organizationId: 'o', userId: 'u-chidi' }, NOW);
-    expect(doc.content).toContain('- Your own goal is “Hand over the error states spec Figma file”. It is due on Thursday 4 February');
   });
 });

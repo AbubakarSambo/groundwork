@@ -15,7 +15,7 @@ const NOW = new Date('2026-10-28T10:00:00Z');
 const S2 = new Date('2026-10-12T08:00:00Z');
 const S1 = new Date('2026-10-05T08:00:00Z');
 
-const who = (id: string, first: string, extra: any = {}) => ({ userId: `u-${id}`, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: null }, ...extra });
+const who = (id: string, first: string, extra: any = {}) => ({ userId: `u-${id}`, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, ...extra });
 const row = (pid: string, first: string, session: number, status: string, created = session === 1 ? S1 : S2, extra: any = {}) => ({ participantId: pid, sessionNumber: session, status, createdAt: created, participant: who(pid, first, extra) });
 
 const salesRows = [

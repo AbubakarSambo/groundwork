@@ -114,7 +114,7 @@ describe('the rules the three writes used to carry', () => {
      * expectations ABOUT other people only ever runs for the lead. A person's own promises take a
      * different route and land on themselves.
      */
-    /* A person's own promises are kept from their assessment (writeWhatTheyPromised), and what they say is never a target of theirs (D-08-R7-01), so this read returns. */
+    /* Since 2 November 2026 a person's own aims are kept from their assessment (keepTheAimsTheySetThemselves), so this read returns. */
     expect(EXTRACT).toMatch(/if \(me\.partyType !== PartyType\.INITIATOR\) return;/);
   });
 

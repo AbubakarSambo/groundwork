@@ -57,10 +57,8 @@ describe('one settings change, as one sentence', () => {
  * sessions" label - a bare number, not a sentence.
  */
 describe('"your sessions", as one sentence', () => {
-  /* Changed for D-335W/D-365W (retest 10): how many times you checked in is never set against the team's sessions, because a lead's own
-     extra check-ins are hers but not the team's. */
-  it('says how many times you checked in, in a sentence', () => {
-    expect(yourSessionsSentence(1, 12)).toBe('You have checked in once so far.')
+  it('names both numbers in a sentence', () => {
+    expect(yourSessionsSentence(1, 12)).toBe('You have checked in for 1 of the 12 sessions.')
   })
 
   it('reads correctly for exactly one planned session', () => {
@@ -72,8 +70,7 @@ describe('"your sessions", as one sentence', () => {
     expect(yourSessionsSentence(1, null)).toBe('You have checked in once so far.')
   })
 
-  it('B-012: never reads as more sessions done than are planned, because it is not a count of the sessions', () => {
-    expect(yourSessionsSentence(9, 6)).toBe('You have checked in 9 times so far.')
-    expect(yourSessionsSentence(9, 6)).not.toMatch(/of the 6/)
+  it('B-012: never says more are done than are planned', () => {
+    expect(yourSessionsSentence(9, 6)).toBe('You have checked in for 6 of the 6 sessions.')
   })
 })

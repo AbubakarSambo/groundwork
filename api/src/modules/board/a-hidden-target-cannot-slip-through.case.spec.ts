@@ -186,8 +186,6 @@ function prismaFor(viewerRole: string, ground: any, checkIns: any[]) {
   const copy = () => JSON.parse(JSON.stringify(ground), (k, v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? new Date(v) : v));
   return new Proxy({
     ground: model({ findUnique: jest.fn(async () => copy()), findFirst: jest.fn(async () => copy()), findMany: jest.fn(async () => [copy()]) }),
-    /* The targets as the database holds them, which the pages read from where each thing stands (R3). */
-    groundObjective: model({ findMany: jest.fn(async () => copy().objectives.map((o: any) => ({ ...o, groundId: ground.id }))) }),
     user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
     checkIn: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(checkIns))) }),
     organization: model({ findUnique: jest.fn(async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false })) }),
@@ -230,7 +228,7 @@ for (const [target, inWords, leak] of [
     const groundsFor = (role: string) => {
       const prisma = prismaFor(role, ground, checkIns);
       const reports = new ReportsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-      return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, { get: (what: any) => (what?.name === 'WhatsAppService' ? { isEnabled: async () => false } : reports) } as any);
+      return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, { get: () => reports } as any);
     };
 
     describe.each(READERS)('as %s', (_who, userId, role, mayRead) => {

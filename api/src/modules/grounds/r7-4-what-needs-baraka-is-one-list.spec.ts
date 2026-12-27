@@ -129,13 +129,6 @@ describe('what needs Baraka is one list: Today, each board and Team boards (R7-4
     expect(once.filter((n) => n.about?.includes('o-depots')).map((n) => n.title)).toEqual(['The depots target has no owner yet.']);
   });
 
-  /* D-291M: Achieng's Today asked whose "The team is aiming to keep fuel spend under 2,000 dollars per truck a week." was, beside the three
-     people's own. A total the team holds together is the team's, and nobody is asked for its holder. */
-  it('never asks for the holder of a target the team holds together', () => {
-    const board = { ...STOCK_BOARD, objectives: [{ id: 'o-team', name: 'The team is aiming to keep fuel spend under 2,000 dollars per truck a week.', target: 2000, ownerParticipantId: null }, { id: 'o-thabo', name: 'Keep fuel spend per truck under 2,000 dollars a week', target: 2000, ownerParticipantId: 'p-kito' }] };
-    expect(whatTheBoardAsksOfTheLead(board, { id: STOCK, organizationId: 'o-msingi' }).filter((n) => n.key.startsWith('board-targets-nobody-owns'))).toEqual([]);
-  });
-
   it('gives the row about people not told their target the prototype’s button, "Open" (reviewer finding 10)', () => {
     const board = { leadActions: [{ id: 'tell-p-kito', says: 'You need to talk Kito through their target.' }, { id: 'tell-p-tobi', says: 'You need to talk Tobi through their target.' }], participants: [{ id: 'p-kito', name: 'Kito Dube' }, { id: 'p-tobi', name: 'Tobi Adeyemi' }] };
     const row = whatTheBoardAsksOfTheLead(board, { id: STOCK, organizationId: 'o-msingi' }).find((n) => n.key.startsWith('board-untold'))!;
@@ -184,7 +177,7 @@ describe('a person who checks in never gets this list (privacy)', () => {
   it('Kito’s Today reads no board for him and holds none of the lead’s items', async () => {
     const listRow = { id: STOCK, label: 'Depot move to Ledgerline', status: 'ACTIVE', organizationId: 'o-msingi', initiatorId: 'u-baraka', participants: [{ id: 'p-kito', userId: 'u-kito', user: { firstName: 'Kito', lastName: 'Dube' } }, { id: 'p-baraka', userId: 'u-baraka', user: { firstName: 'Baraka', lastName: 'Mutua' } }], checkIns: [] };
     const grounds: any = { list: jest.fn(async () => [listRow]), listAwaitingApproval: jest.fn(async () => []) };
-    const prisma: any = { organizationMembership: { findMany: jest.fn(async () => []) }, user: { findUnique: jest.fn(async () => ({})) } };
+    const prisma: any = { organizationMembership: { findMany: jest.fn(async () => []) }, user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false })) } };
     const boards = { get: jest.fn(async () => STOCK_BOARD) };
     const svc = new WhatNeedsYouService(prisma, grounds, undefined, undefined, undefined, undefined, undefined, { get: jest.fn(() => boards) } as any);
     const kito = await svc.forReader('u-kito', 'kito@msingi.test', 'o-msingi', 'MEMBER');

@@ -9,21 +9,8 @@ function guard(modelSays: string) {
   const svc = Object.create(EntryService.prototype) as any;
   svc.anthropic = { respond: jest.fn(async () => modelSays) };
   svc.logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
-  /* Changed 17 December 2026 (D-341W): saying they are done ends their own check-in (chat, endedByThem), and no longer the set-up's
-     conversation, which shares the guard; their check-in is driven here as chat drives it. */
-  return async (messages: { role: 'user' | 'assistant'; content: string }[]) => svc.endedByThem(await svc.guardedReplyWithClose('system', messages), messages);
+  return (messages: { role: 'user' | 'assistant'; content: string }[]) => svc.guardedReplyWithClose('system', messages);
 }
-
-/* D-341W: Achieng's "That's all, no targets." in her set-up of the Friday word closed it on her first message, under the check-in's
-   "That's all for today. Below is what I wrote down from your answers." with nothing below. Setup is ended by the model, not a word. */
-it('a set-up is not closed by "That\'s all, no targets.", and never says "Below is what I wrote down"', async () => {
-  const svc = Object.create(EntryService.prototype) as any;
-  svc.anthropic = { respond: jest.fn(async () => 'You want me to ask Musa, Wairimu and Hamid every Friday, “What got in your way this week?”, with no targets. Is anything wrong?') };
-  svc.logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
-  const r = await svc.guardedReplyWithClose('system', [{ role: 'user', content: 'D2W2 Friday word. Every Friday just ask Musa, Wairimu and Hamid one thing: "What got in your way this week?" That\'s all, no targets.' }]);
-  expect(r.closed).toBe(false);
-  expect(r.reply).not.toMatch(/Below is what I wrote down|That’s all for today/);
-});
 
 describe('the first check-in inside set-up keeps the check-in’s rules', () => {
   it('"I have to go" closes it, with nothing more asked and their leaving not said back', async () => {

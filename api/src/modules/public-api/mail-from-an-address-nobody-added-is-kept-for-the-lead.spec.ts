@@ -64,11 +64,10 @@ describe('Sokoware, a company nobody here writes from', () => {
   it('is kept with that check-in where only its lead can see it, and Baraka is told', async () => {
     const w = msingi();
     await w.mail('Sokoware Renewals <renewals@sokoware.test>', RENEWAL(1));
-    /* Changed for the 21 December demo run (F5.E2): one email is one thing on record, so the email's words, with who wrote it, go with its quote. */
     expect(w.uploads.map((u) => ({ groundId: u.groundId, userId: u.userId, name: u.name, shared: u.shared }))).toEqual([
+      { groundId: 'g-stock', userId: 'u-baraka', name: 'Email from someone at Sokoware.txt', shared: false },
       { groundId: 'g-stock', userId: 'u-baraka', name: 'StockPro renewal quote.pdf', shared: false },
     ]);
-    expect(w.uploads[0].note).toContain('An email from someone at Sokoware, written from renewals@sokoware.test, an address nobody has added to Groundwork.');
     expect(w.forwards[0]).toMatchObject({ status: 'KEPT_FOR_THE_LEAD', groundId: 'g-stock', subject: 'StockPro licence renewal' });
     const toBaraka = w.sent.find((x) => x.to === 'baraka@msingi.test')!;
     console.log(`WHAT BARAKA READS\nSubject: ${toBaraka.subject}\n${toBaraka.text}`);
@@ -79,7 +78,7 @@ describe('Sokoware, a company nobody here writes from', () => {
       'An email came in from someone at Sokoware, from renewals@sokoware.test. Nobody has added that address to Groundwork, so I do not know who wrote it.',
       WHAT_THE_FIRST_MEANS,
       'I have kept it, with StockPro renewal quote.pdf, with your check-in “Stock and suppliers”, and I read it as from someone at Sokoware.',
-      'Tell me if this person works with you. I will add them, so their next email is theirs, and I will ask them for their updates in a check-in.',
+      'If this person should be on your team, add them on People, and their next email will be theirs.',
     ].join('\n'));
     /* Wanjiku, who runs the other check-in, is told nothing. */
     expect(w.sent.filter((x) => x.to === 'wanjiku@msingi.test')).toEqual([]);
@@ -90,7 +89,7 @@ describe('Sokoware, a company nobody here writes from', () => {
     await w.mail('renewals@sokoware.test', RENEWAL(1));
     const toSokoware = w.sent.find((x) => x.to === 'renewals@sokoware.test')!;
     console.log(`WHAT SOKOWARE READS\n${toSokoware.text}`);
-    expect(toSokoware.text).toBe('Hello,\n\nThank you for writing. Your message has reached Msingi Foods, and I have passed it on to the person it is for.');
+    expect(toSokoware.text).toBe('Hello,\n\nThank you for writing. Your message has reached Msingi Foods, and I have passed it on.');
     expect(toSokoware.text).not.toMatch(/Baraka|Stock and suppliers|check-in/);
   });
 
@@ -123,13 +122,11 @@ describe('Sokoware, a company nobody here writes from', () => {
       '',
       'An email came in from someone at Sokoware, from renewals@sokoware.test. Nobody has added that address to Groundwork, so I do not know who wrote it.',
       WHAT_THE_FIRST_MEANS,
-      'It came with StockPro renewal quote.pdf, which I could not keep without a check-in, so ask for it again if you need it.',
-      '',
-      'Here is what it says.',
+      'I could not tell which of your check-ins it belongs to, so here is what it says. It came with StockPro renewal quote.pdf. I could not keep that file without a check-in, so ask the sender for it again if you need it.',
       '',
       RENEWAL(1).text,
       '',
-      'Tell me if this person works with you. I will add them, so their next email is theirs, and I will ask them for their updates in a check-in.',
+      'If this person should be on your team, add them on People, and their next email will be theirs.',
     ].join('\n'));
     expect(w.sent.filter((x) => x.to === 'wanjiku@msingi.test')).toEqual([]);
   });
@@ -162,6 +159,6 @@ describe('Tunde, from a Halden Cement address nobody added', () => {
     const toEbele = w.sent.find((x) => x.to === 'ebele@halden-abuja.test')!;
     expect(toEbele.text).toContain('I have kept it with your check-in “Federal Government liaison”, and I read it as from someone at Halden Cement.');
     const toTunde = w.sent.find((x) => x.to === 't.adeyemi@halden-cement.test')!;
-    expect(toTunde.text).toBe('Hello,\n\nThank you for writing. Your message has reached Halden Abuja Office, and I have passed it on to the person it is for.');
+    expect(toTunde.text).toBe('Hello,\n\nThank you for writing. Your message has reached Halden Abuja Office, and I have passed it on.');
   });
 });

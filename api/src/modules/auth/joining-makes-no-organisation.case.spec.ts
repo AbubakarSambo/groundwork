@@ -36,24 +36,6 @@ function service(opts: { pending: any; linkOrg?: any; domainOrgs?: any[]; room?:
     groundParticipant: { updateMany: jest.fn(async () => ({})) },
     pendingSignup: { delete: jest.fn(async () => { made.pendingDeleted += 1; return {}; }) },
   };
-  /*
-   * Updated 15 December 2026 (20-day run, group C third review): joining by the link or the domain places the person through the one
-   * owner of a place (theirPlaceHereOnceAdded), which makes their sign-in and their membership, counts the seats under the organisation's
-   * lock, and is undone whole when there is no seat. So the transaction answers what that owner reads and writes, and undoes on a throw.
-   */
-  tx.$executeRaw = jest.fn(async () => 1);
-  tx.user.findUnique = jest.fn(async ({ where }: any) => made.users.find((u) => (where.email ? u.email === where.email : u.id === where.id)) ?? null);
-  tx.user.update = jest.fn(async ({ where, data }: any) => Object.assign(made.users.find((u) => u.email === where.email), data));
-  tx.user.count = jest.fn(async () => 0);
-  tx.organizationMembership.findUnique = jest.fn(async () => null);
-  tx.organizationMembership.upsert = jest.fn(async ({ create }: any) => { made.memberships.push(create); return create; });
-  tx.organizationMembership.updateMany = jest.fn(async () => ({ count: 1 }));
-  tx.membershipRequest = { updateMany: jest.fn(async () => ({ count: 0 })) };
-  tx.person = { findFirst: jest.fn(async () => null), create: jest.fn(async ({ data }: any) => data) };
-  const inOneStep = async (fn: any) => {
-    const before = { users: [...made.users], memberships: [...made.memberships] };
-    try { return await fn(tx); } catch (err) { made.users.splice(0, made.users.length, ...before.users); made.memberships.splice(0, made.memberships.length, ...before.memberships); throw err; }
-  };
   const prisma: any = {
     pendingSignup: { findUnique: jest.fn(async () => opts.pending), delete: jest.fn(async () => ({})) },
     user: { findUnique: jest.fn(async () => null) },
@@ -66,10 +48,9 @@ function service(opts: { pending: any; linkOrg?: any; domainOrgs?: any[]; room?:
     },
     organizationMembership: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
     emailVerificationToken: { create: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})) },
-    $transaction: jest.fn(inOneStep),
+    $transaction: jest.fn(async (fn: any) => fn(tx)),
   };
-  /* What the plan includes: no limit, or none left for one more of Coamana's own people. */
-  const billing: any = { theSeatsThePlanIncludes: jest.fn(async () => ((opts.room ?? true) ? null : 0)) };
+  const billing: any = { canInviteMember: jest.fn(async () => ({ allowed: opts.room ?? true })) };
   const svc = new AuthService(
     prisma, { sign: () => 'a-session' } as any, { get: () => undefined } as any,
     { sendMagicLinkEmail: jest.fn() } as any, {} as any, billing, { emit: () => undefined } as any,

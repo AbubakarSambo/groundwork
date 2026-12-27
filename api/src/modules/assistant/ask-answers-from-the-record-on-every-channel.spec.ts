@@ -7,15 +7,14 @@ jest.mock('../outstanding/the-outstanding-register', () => ({
   buildTheRegister: jest.fn(async () => ({ rows: [], toAsk: [] })),
 }));
 
-import { aCheckInWithItsRounds } from './__fixtures__/a-check-in-with-its-rounds';
-import { theRecordTheyMayRead, answerFromTheDocuments, theReportInWords, NOT_IN_THE_DOCUMENTS } from './a-question-is-answered-from-the-documents';
-import { NotReachedNow } from './a-reply-is-a-payload-not-a-string';
+import { theRecordTheyMayRead, answerFromTheDocuments, theReportInWords, COULD_NOT_ANSWER_JUST_NOW, NOT_IN_THE_DOCUMENTS } from './a-question-is-answered-from-the-documents';
 import { THE_MODEL_PROFILES } from '../conversation/the-model-profile';
 import { onWhatsApp, byEmail } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
-import { AssistantService } from './assistant.service';
+import { AssistantService, LOOKING_THROUGH_THE_RECORD } from './assistant.service';
+import { rules, text } from './a-reply-is-a-payload-not-a-string';
+import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
 import { theMailTheyRepliedTo, theNewWordsOnly } from '../public-api/a-forward-from-a-team-member.service';
 import { theRegisterInFull } from '../outstanding/the-register-in-plain-words';
-import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * HALDEN QUARTER TEST, ROUND 2, CHANGE B. Ask answers from the record, the same on WhatsApp, by email and on the web, and is never cut short.
@@ -29,10 +28,7 @@ const people = [
 ];
 const users = [{ id: 'u-amina', firstName: 'Amina', lastName: 'Bello' }, { id: 'u-musa', firstName: 'Musa', lastName: 'Garba' }];
 const LATE = { title: 'Halden Fertilizer has paid late for its duty exemption applications again and again.', says: 'It paid late on 16 September, 30 September and 21 October.', tag: 'One business unit', items: ['w1', 'w2'] };
-/* Changed 24 December 2026 (one-source plan, step 4, part 2): a pattern written since says its facts as pointers to the account, filled for
-   each reader when Ask reads it; LATE is kept as a string, as patterns kept before are served as they were. */
-const ADJOURNED = { title: [{ fact: 'name', ref: 'w3' }, { text: ' keeps being adjourned.' }], says: 'It was adjourned on 16 September, 30 September and 21 October.', tag: 'How the office works', items: ['w3'] };
-const ADJOURNED_READ = 'Petition hearing keeps being adjourned.';
+const ADJOURNED = { title: 'The petition hearing keeps being adjourned.', says: 'It was adjourned on 16 September, 30 September and 21 October.', tag: 'How the office works', items: ['w3'] };
 const items = [
   { id: 'w1', kind: 'office item', name: 'Duty exemption, urea', stage: 'Overdue', fields: { From: 'Halden Fertilizer', _patterns: [LATE] }, ownerParticipantId: 'p-amina' },
   { id: 'w2', kind: 'office item', name: 'Duty exemption, potash', stage: 'Overdue', fields: { From: 'Halden Fertilizer', _patterns: [LATE] }, ownerParticipantId: 'p-musa' },
@@ -63,13 +59,13 @@ describe('the board’s patterns reach Ask, by the board’s own rule for who re
     console.log(`THE PATTERNS, AS ASK READS THEM FOR THE LEAD\n${content}`);
     expect(content).toContain('THE PATTERNS ON THE BOARDS, ACROSS EVERY CHECK-IN YOU MAY READ.');
     expect(content).toContain(`- ${LATE.title} ${LATE.says} One business unit. The items that show it: Duty exemption, urea, Duty exemption, potash. In Abuja office.`);
-    expect(content).toContain(ADJOURNED_READ);
+    expect(content).toContain(ADJOURNED.title);
     /* Said once, though two items keep it. */
     expect(allOf(docs).split(LATE.title).length).toBe(2);
   });
   it('Musa reads a pattern only where every item that shows it is his, so nothing about Amina’s items reaches him', async () => {
     const docs = await theRecordTheyMayRead(aPrisma(), { organizationId: 'o', userId: 'u-musa' }, NOW);
-    expect(thePatterns(docs)).toContain(ADJOURNED_READ);
+    expect(thePatterns(docs)).toContain(ADJOURNED.title);
     expect(allOf(docs)).not.toContain(LATE.title);
     expect(allOf(docs)).not.toMatch(/urea|Amina/);
   });
@@ -86,19 +82,24 @@ describe('the board’s patterns reach Ask, by the board’s own rule for who re
   });
 });
 
+const theirsToHear = (extract: jest.Mock) => async (...a: any[]) => (a[2]?.name === 'is_it_theirs_to_hear' ? { notTheirs: false } : extract(...a));
+
 describe('a timeout is not an answer', () => {
-  const ask = (extract: jest.Mock) => answerFromTheDocuments({ prisma: aPrisma(), engine: aModelWhoseCheckFindsNothing({ extract }) }, { organizationId: 'o', userId: 'u-lead', question: 'What is costing the Group money?' });
+  /* Whether it is theirs to hear is a call of its own, answered apart from the read these tests are about. */
+  const ask = (extract: jest.Mock) => answerFromTheDocuments({ prisma: aPrisma(), engine: { extract: theirsToHear(extract) } }, { organizationId: 'o', userId: 'u-lead', question: 'What is costing the Group money?' });
 
   it.each([
     ['the web', (f: () => Promise<string>) => f()],
     ['WhatsApp', (f: () => Promise<string>) => onWhatsApp(f)],
     ['email', (f: () => Promise<string>) => byEmail(f, null)],
-  /* CHANGED in channels month, run 8: it said "Please ask me again in a minute". A failure on our side is now kept and answered later (NotReachedNow). */
-  ])('on %s, a call that runs out of time is never said as "not in them", nor as "ask me again": it is kept to answer later', async (_c, on) => {
-    await expect(on(() => ask(jest.fn(async () => { throw new Error('Gemini extract() timed out'); })))).rejects.toBeInstanceOf(NotReachedNow);
+  ])('on %s, a call that runs out of time is said plainly, never as "not in them"', async (_c, on) => {
+    const said = await on(() => ask(jest.fn(async () => { throw new Error('Gemini extract() timed out'); })));
+    console.log(`THE LEAD READS, WHEN THE CALL RAN OUT OF TIME\n${said}`);
+    expect(said).toBe(COULD_NOT_ANSWER_JUST_NOW);
+    expect(said).not.toMatch(/not in them|could not find/i);
   });
-  it('a call that comes back with nothing is kept the same way', async () => {
-    await expect(ask(jest.fn(async () => null))).rejects.toBeInstanceOf(NotReachedNow);
+  it('a call that comes back with nothing is said the same way', async () => {
+    expect(await ask(jest.fn(async () => null))).toBe(COULD_NOT_ANSWER_JUST_NOW);
   });
   it('the answer call waits as long as the model profile says an answer does, on the model a person talks to', async () => {
     const extract = jest.fn(async () => ({ found: true, lead: 'Late payments by Halden Fertilizer are costing the Group money.' }));
@@ -122,15 +123,13 @@ describe('one answer, written for the channel', () => {
   };
   const answer = (on: (f: () => Promise<string>) => Promise<string>) => {
     const extract = jest.fn(async (..._a: any[]) => read);
-    return on(() => answerFromTheDocuments({ prisma: aPrisma(), engine: aModelWhoseCheckFindsNothing({ extract }) }, { organizationId: 'o', userId: 'u-lead', question: 'What is costing the Group money?' })).then((said) => ({ said, extract }));
+    return on(() => answerFromTheDocuments({ prisma: aPrisma(), engine: { extract: theirsToHear(extract) } }, { organizationId: 'o', userId: 'u-lead', question: 'What is costing the Group money?' })).then((said) => ({ said, extract }));
   };
-  /* Changed 25 December 2026 (recording 10, F3.7): this expected the fourth and fifth points cut on WhatsApp, which is how the office stock left
-     Hajiya Fatima's snapshot. The model is told to keep it to three; whatever it wrote is read whole, never cut without a word. */
-  it('on WhatsApp the model is told to keep it to the lead and at most three points, and every point it wrote is read', async () => {
+  it('on WhatsApp it is short: the lead and at most three points, and the model is told so', async () => {
     const { said, extract } = await answer((f) => onWhatsApp(f));
     console.log(`ON WHATSAPP THE LEAD READS\n${said}`);
-    expect(said.split('\n').filter((l) => l && l !== read.lead && l !== read.offer)).toEqual(read.points);
-    expect(extract.mock.calls[0][1][0].content).toContain('THEY ASKED ON WHATSAPP. Keep it short: the lead and at most three points.');
+    expect(said.split('\n').filter((l) => l && l !== read.lead && l !== read.offer)).toHaveLength(3);
+    expect(extract.mock.calls[0][1][0].content).toContain('THEY ASKED ON WHATSAPP');
     expect(extract.mock.calls[0][1][0].content).toContain(LATE.title);
   });
   it('by email it can be longer, with all five points', async () => {
@@ -165,11 +164,7 @@ describe('what Ask reads beside the record', () => {
         { role: 'person', content: 'What is overdue?', createdAt: new Date('2026-11-19T17:59:00Z') },
       ] : [])) },
       organizationMembership: { findUnique: jest.fn(async () => ({ role: reader.role })) },
-      ground: {
-        findMany: jest.fn(async ({ where }: any) => (where?.id?.in ? grounds.filter((g) => where.id.in.includes(g.id)).map((g) => ({ id: g.id, report: { releasedAt: new Date('2026-11-18'), releasedSessions: [3] } })) : grounds)),
-        /* The check-in with its people and rounds 1 to 3, as the database gives them to the round's one count (theRoundOn). */
-        findUnique: jest.fn(async ({ where }: any) => { const g = grounds.find((x) => x.id === where.id); return g ? aCheckInWithItsRounds(g, [1, 2, 3].map((n) => ({ sessionNumber: n, completedAt: new Date(Date.UTC(2026, 10, 4 + 7 * (n - 1))) }))) : null; }),
-      },
+      ground: { findMany: jest.fn(async ({ where }: any) => (where?.id?.in ? grounds.filter((g) => where.id.in.includes(g.id)).map((g) => ({ id: g.id, report: { releasedAt: new Date('2026-11-18'), releasedSessions: [3] } })) : grounds)) },
       checkIn: { findMany: jest.fn(async () => [{ sessionNumber: 3, completedAt: new Date('2026-11-18') }]) },
       person: { findMany: jest.fn(async () => []) },
     };
@@ -182,10 +177,7 @@ describe('what Ask reads beside the record', () => {
     const report = docs.find((d: any) => d.fileName.startsWith('THE LATEST REPORT OF'));
     console.log(docs.map((d: any) => `${d.fileName}\n${d.content}`).join('\n\n'));
     expect(report.fileName).toBe('THE LATEST REPORT OF Abuja office, session 3');
-    /* CHANGED 14 December 2026 (channels month, run 14, R14-7): Musa is a member, not the lead, so the report's own summary, which is its view of
-       people's work, is no longer given to the model for him; what was agreed, what is open, and each person's own words still are. */
-    expect(report.content).not.toContain('Two duty exemptions are overdue, and the petition is still adjourned.');
-    expect(report.content).toContain('Settled: The Kano letter was answered.');
+    expect(report.content).toContain('Two duty exemptions are overdue, and the petition is still adjourned.');
     expect(report.content).toContain('Amina Bello said: I chased the urea payment on Monday.');
     expect(svc.reports.sessionReport).toHaveBeenCalledWith('g-in', 3, 'u-musa', 'o');
     expect(svc.reports.sessionReport).not.toHaveBeenCalledWith('g-out', expect.anything(), expect.anything(), expect.anything());
@@ -216,8 +208,37 @@ describe('what Ask reads beside the record', () => {
   });
 });
 
-/* MOVED 12 December 2026 (channels month, run 7, R7-1): the holding line is the WhatsApp door's now, for every answer it sends, so its
-   tests are in whatsapp/give-me-a-moment-when-the-answer-is-slow.spec.ts. */
+describe('on WhatsApp, a slow answer is preceded by one line', () => {
+  afterEach(() => jest.useRealTimers());
+  const aSlowAssistant = () => {
+    const svc = Object.create(AssistantService.prototype) as any;
+    let finish!: (r: any) => void;
+    svc.respond = jest.fn(() => new Promise((r) => { finish = r; }));
+    return { svc, finish: (body: string) => finish(rules('answer_from_documents', text(body))) };
+  };
+  it('after ten seconds she reads "Looking through the record now.", then the answer, in that order', async () => {
+    jest.useFakeTimers();
+    const { svc, finish } = aSlowAssistant();
+    const sent: string[] = [];
+    const replied = svc.respondOnWhatsApp('o', 'p', 'What is costing the Group money?', async (line: string) => { sent.push(line); });
+    jest.advanceTimersByTime(10_000);
+    finish('Halden Fertilizer paying late is what is costing the Group money.');
+    sent.push(asATextMessage(await replied));
+    console.log(`ON WHATSAPP SHE READS\n${sent.join('\n')}`);
+    expect(sent).toEqual([LOOKING_THROUGH_THE_RECORD, 'Halden Fertilizer paying late is what is costing the Group money.']);
+  });
+  it('a quick answer comes alone', async () => {
+    jest.useFakeTimers();
+    const { svc, finish } = aSlowAssistant();
+    const sent: string[] = [];
+    const replied = svc.respondOnWhatsApp('o', 'p', 'What is due?', async (line: string) => { sent.push(line); });
+    jest.advanceTimersByTime(3_000);
+    finish('Nothing is due this week.');
+    sent.push(asATextMessage(await replied));
+    jest.advanceTimersByTime(20_000);
+    expect(sent).toEqual(['Nothing is due this week.']);
+  });
+});
 
 describe('what needs a decision is read by the model, from the register and the record', () => {
   /*

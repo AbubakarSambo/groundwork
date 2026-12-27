@@ -1,6 +1,6 @@
 import { lastValueFrom, of } from 'rxjs';
 import { inTheOrganisationsDay, theOrganisationsZone, TheOrganisationsOwnDay, theDayZone, forgetTheOrganisationsZone } from './the-organisations-own-day';
-import { whenTheWaitBegan } from '../modules/board/the-blockers';
+import { howOftenItWasRaised } from '../modules/board/how-often-it-was-raised';
 import { whatEachSessionSays } from '../modules/board/one-count-for-the-sessions';
 import { theDayInWords } from '../modules/board/the-day-in-words';
 
@@ -13,9 +13,9 @@ const NOW = new Date('2026-10-09T08:00:00Z');
 
 describe('B-094: the day in a sentence', () => {
   it('is 9 October in Nairobi, and was 8 October in the zone the engine always used', () => {
-    expect(whenTheWaitBegan({ createdAt: HALIMA_CHECKED_IN }, NOW)?.says).toBe('This wait began on 8 October.');
+    expect(howOftenItWasRaised([{ at: HALIMA_CHECKED_IN, checkInId: null }] as any, NOW)?.says).toBe('This was raised once, on 8 October.');
     inTheOrganisationsDay('Africa/Nairobi', () => {
-      expect(whenTheWaitBegan({ createdAt: HALIMA_CHECKED_IN }, NOW)?.says).toBe('This wait began on 9 October.');
+      expect(howOftenItWasRaised([{ at: HALIMA_CHECKED_IN, checkInId: null }] as any, NOW)?.says).toBe('This was raised once, on 9 October.');
       expect(theDayInWords(HALIMA_CHECKED_IN, NOW)).toBe('9 October');
       const rows = [{ sessionNumber: 2, status: 'NOT_STARTED', availableFrom: new Date('2026-10-15T22:57:00Z') }];
       expect(whatEachSessionSays(2, rows as any, 1, NOW).says).toBe('Check-in 2 opens on 16 October.');

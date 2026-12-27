@@ -45,8 +45,6 @@ describe('the release of people waiting for a seat', () => {
     const prisma: any = {
       groundParticipant: { findMany: filtering([held(status)]), update: jest.fn(async () => ({})) },
       organizationMembership: { updateMany: jest.fn(async () => ({ count: 0 })) },
-      /* The lead who signs the invitation is read by the one sender from the check-in (20-day run, D-083). */
-      user: { findUnique: jest.fn(async () => ({ firstName: 'Nandi' })) },
     };
     const service: any = new GroundsService(prisma, email as any, { seatsLeft: async () => null } as any, { emit: () => undefined } as any, { emit: async () => undefined } as any, { get: () => '' } as any, { respond: async () => '' } as any);
     const out = await service.releaseAnyoneWaitingForASeat('org1');

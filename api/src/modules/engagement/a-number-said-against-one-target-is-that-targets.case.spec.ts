@@ -12,7 +12,7 @@ const board = (teamSaid: any[] = []) => ({
     { name: 'Wairimu is aiming for 40 shops', target: 40, count: 0, ownerParticipantId: 'p-wairimu', owner: 'Wairimu Njoroge' },
     {
       name: 'my aim is to get Msingi into 10 new shops in Westlands with our crates by end of december', target: 10, count: 0, ownerParticipantId: 'p-olu', owner: 'Olu Adeyemi',
-      saidBy: [{ participantId: 'p-olu', name: 'Olu Adeyemi', said: 'Far 3 shops agreed to take a trial', says: 'Olu Adeyemi said on Monday 23 November, Far 3 shops agreed to take a trial. It is not counted until it is shown.' }],
+      saidBy: [{ participantId: 'p-olu', name: 'Olu Adeyemi', count: 3, said: 'Far 3 shops agreed to take a trial', atSession: 1 }],
     },
   ],
   workRecords: [],
@@ -26,8 +26,7 @@ describe('the team target line reads only what was said against the team target'
     expect(text).not.toContain('Olu');
   });
   it('a number said against the team target is still said beside it', () => {
-    /* Fix round 27, AA: what is said beside it is the sentence the board serves from the account's line, the same words on both. */
-    const text = theTargetLines(board([{ participantId: 'p-chidi', name: 'Chidi Okeke', said: 'I got 2 shops ordering this week.', says: 'Chidi Okeke said on Tuesday 24 November, I got 2 shops ordering this week. It is not counted until it is shown.' }]), now, 'Africa/Nairobi').lines[0].text;
-    expect(text).toBe('The team’s goal is “The team is aiming for 40 shops to order every week”. Chidi Okeke said on Tuesday 24 November, I got 2 shops ordering this week. It is not counted until it is shown.');
+    const text = theTargetLines(board([{ participantId: 'p-chidi', name: 'Chidi Okeke', count: 2, said: 'I got 2 shops ordering this week.', atSession: 3 }]), now, 'Africa/Nairobi').lines[0].text;
+    expect(text).toBe('The team’s goal is “The team is aiming for 40 shops to order every week”. Chidi said 2, and none of it is on a deal yet, so none of it is proven.');
   });
 });

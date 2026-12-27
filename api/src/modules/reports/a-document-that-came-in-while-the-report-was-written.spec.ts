@@ -2,8 +2,7 @@ import { ReportsService } from './reports.service';
 import { THE_LINES_REWRITTEN } from './every-line-is-read-before-it-is-kept';
 import { THE_PICTURE_SCHEMA } from './the-picture-in-plain-sentences';
 import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
-import { theFingerprintsOf } from '../account/the-record-changed';
-import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
+import { somethingNewCameIn } from './a-report-is-rebuilt-when-something-new-comes-in';
 
 /**
  * A DOCUMENT THAT CAME IN WHILE THE REPORT WAS BEING WRITTEN IS WRITTEN INTO THE NEXT ONE (Halden round 3, group 15 review; R75).
@@ -15,10 +14,6 @@ import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand
  * Changed 6 December (Msingi round 7, R7-13): stamped with when what it read came in, its newest line or document, read together. A start
  * stamp made a document filed seconds after the start, which the rewrite then read, look newer than the report, and the catch-up wrote it
  * again 20 minutes on. The first case asserted the start stamp; it now asserts the stamp of what was read, and the second case is new.
- *
- * Changed 24 December (one-source plan, step 3): the report keeps the fingerprint of the record it read, taken before anything is read, and
- * the record-changed event writes it again when the record's fingerprint is not that one (account/the-record-changed.ts). The hourly
- * catch-up's timestamp test is gone, so both cases now assert the fingerprint kept; `builtAt` is when the record was read.
  */
 const PARTICIPANTS = ['Ebele', 'Musa', 'Tunde'].map((first, i) => ({
   id: `pid-${i + 1}`, partyType: i === 0 ? 'INITIATOR' : 'PARTICIPANT', createdAt: new Date('2026-11-01'), userId: `uid-${i + 1}`, email: `${first.toLowerCase()}@halden.test`,
@@ -45,9 +40,9 @@ function harness() {
       findFirst: jest.fn(async () => ({ specificityDimensions: null, sessionNumber: 1 })),
     },
     groundDocument: {
-      count: jest.fn(async () => 0), groupBy: jest.fn(async () => []), findFirst: jest.fn(async () => null),
-      /* Tunde's cash book is on the record once it came. */
-      findMany: jest.fn(async () => (documentCameAt ? [{ id: 'd-cash-book', participantId: 'pid-3', createdAt: documentCameAt }] : [])),
+      count: jest.fn(async () => 0), groupBy: jest.fn(async () => []), findMany: jest.fn(async () => []),
+      /* The catch-up's question: is there a document newer than the report? */
+      findFirst: jest.fn(async ({ where }: any) => (documentCameAt && documentCameAt.getTime() > where.createdAt.gt.getTime() ? { id: 'd-cash-book' } : null)),
     },
     adminProfile: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
     report: { findUnique: jest.fn(async () => null), upsert: jest.fn(async (a: any) => { upserts.push(a); return { id: 'r1', groundId: 'g-idec', ...a.create }; }), update: jest.fn(async () => ({})) },
@@ -59,7 +54,7 @@ function harness() {
       return target[prop];
     },
   });
-  const anthropic: any = aModelWhoseCheckFindsNothing({
+  const anthropic: any = {
     respond: jest.fn(async (_s: string, h: any[]) => String(h?.[0]?.content ?? '')),
     extract: jest.fn(async (_s: string, _h: any[], schema: any) => {
       /* Tunde sends his cash book while the model is writing the report. */
@@ -70,32 +65,34 @@ function harness() {
       if (schema === THE_ROOM_JUDGEMENT_SCHEMA || schema === THE_JUDGEMENT_SCHEMA) return { theGap: 'The clearances have not moved.', whatTheNumbersSay: [], whatToDo: [], whatThisCannotTellYou: [], whatWeFailedToAsk: [] };
       return { sharedPicture: 'The clearances are open.', agreements: [], divergences: [], centralQuestion: 'Who owns the clearances?' };
     }),
-  });
+  };
   const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
   return { service, prisma, upserts, documentCameAt: () => documentCameAt };
 }
 
 describe('a document that came in while the report was being written', () => {
-  const kept = (stored: any) => (stored.update.engagement?.readFrom ?? stored.create.engagement?.readFrom)?.story;
-
-  it('is not in the record the report kept, so the next event writes the report again', async () => {
+  it('is newer than the report stored, so the next catch-up writes the report again', async () => {
     const h = harness();
     const before = new Date();
     await h.service.synthesize('g-idec');
     const stored = h.upserts[h.upserts.length - 1];
-    /* One stamp, in both halves of the store, taken when the record was read, before the cash book came. */
-    expect(stored.update.builtAt).toBe(stored.create.builtAt);
-    expect(stored.create.builtAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
-    expect(stored.create.builtAt.getTime()).toBeLessThan(h.documentCameAt()!.getTime());
-    expect(kept(stored)).toBeTruthy();
-    expect((await theFingerprintsOf(h.prisma, 'g-idec')).story).not.toBe(kept(stored));
+    const builtAt: Date = stored.create.builtAt;
+    /* One stamp, in both halves of the store, and it is when what it read came in: the newest line, before the cash book came. */
+    expect(stored.update.builtAt).toBe(builtAt);
+    expect(builtAt.toISOString()).toBe('2026-11-09T10:00:00.000Z');
+    expect(builtAt.getTime()).toBeLessThan(before.getTime());
+    expect(builtAt.getTime()).toBeLessThan(h.documentCameAt()!.getTime());
+    expect(await somethingNewCameIn(h.prisma, { groundId: 'g-idec', builtAt })).toBe(true);
   });
 
-  it('a document the rewrite read is in the record it kept, however late it was filed', async () => {
+  it('a document the rewrite read is never newer than the report, however late it was filed', async () => {
     const h = harness();
     const filed = new Date('2026-11-10T08:15:08Z');
     h.prisma.groundDocument.findMany = jest.fn(async () => [{ id: 'd-invoice', participantId: null, createdAt: filed }]);
+    h.prisma.groundDocument.findFirst = jest.fn(async ({ where }: any) => (filed.getTime() > where.createdAt.gt.getTime() ? { id: 'd-invoice' } : null));
     await h.service.synthesize('g-idec');
-    expect((await theFingerprintsOf(h.prisma, 'g-idec')).story).toBe(kept(h.upserts[h.upserts.length - 1]));
+    const builtAt: Date = h.upserts[h.upserts.length - 1].create.builtAt;
+    expect(builtAt.toISOString()).toBe(filed.toISOString());
+    expect(await somethingNewCameIn(h.prisma, { groundId: 'g-idec', builtAt })).toBe(false);
   });
 });

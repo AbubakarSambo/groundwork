@@ -38,7 +38,7 @@ function serviceFor(peersVisibleToEachOther: boolean) {
   const prisma: any = {
     ground: { findUnique: jest.fn(async () => ground) },
     user: {
-      findUnique: jest.fn(async ({ where }: any) => ({ ...USERS[where.id] })),
+      findUnique: jest.fn(async ({ where }: any) => ({ ...USERS[where.id], awaitingOrgApproval: false })),
     },
     reportActivation: {
       findMany: jest.fn(async () => [{ participantId: 'p-amani', status: 'ACTIVATED' }]),

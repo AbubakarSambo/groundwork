@@ -30,8 +30,7 @@ describe('request 108 (d): where this is heading, as Bisi, who runs it, reads it
     const b = await boardAs(RUN, ...BISI);
     expect(b.whereThisIsHeading).toEqual({
       heading: 'Where this is heading',
-      /* Changed 19 December 2026 (D-19-R5-02): the heading names this check-in, read from it, never the situation's fixed name. */
-      about: 'Credit sales against this quarter target',
+      about: 'Set goals and keep the team on track',
       outcomes: [
         { value: 'ALIGNED', says: 'The team is on course.', more: null },
         { value: 'REACH_WITH_A_CHANGE', says: 'The team can reach it, with a change in how the work is done.', more: null },
@@ -41,14 +40,14 @@ describe('request 108 (d): where this is heading, as Bisi, who runs it, reads it
       outcomesSays: null,
       signals: [
         {
-          says: 'Approved facilities this quarter should reach 40 for the team. If it keeps moving at the pace it has since check-in 1, it would be about 31 by check-in 6, against an aim of 40.',
+          says: 'The team is aiming for 40 approved facilities this quarter. If it keeps moving at the pace it has since check-in 1, it would be about 31 by check-in 6, against an aim of 40.',
           from: 'It was 6 in check-in 1 and 11 in check-in 2, and this check-in runs for 6 check-ins.',
         },
         /* Changed 24 November (page audit, row 11): a blocker is said once, under Blockers, and is not a signal here too. */
       ],
       signalsSays: null,
       whatWouldSettleIt: ['Whether to take the credit committee delays to the Head of Credit.'],
-      whatWouldSettleItSays: 'You raised this as still to decide.',
+      whatWouldSettleItSays: 'You wrote this down as still to decide.',
       whoDecides: 'You decide.',
       recordTheDecision: 'Record the decision',
       decided: null,
@@ -59,10 +58,10 @@ describe('request 108 (d): where this is heading, as Bisi, who runs it, reads it
     const b = await boardAs({ ...RUN, objectives: [], snapshots: [], dependencies: [], contextItems: [] }, ...BISI);
     expect(b.whereThisIsHeading.signals).toEqual([]);
     expect(b.whereThisIsHeading.signalsSays).toBe(NO_SIGNALS_YET);
-    expect(b.whereThisIsHeading.signalsSays).toBe('It is too early to say which way this is going.');
+    expect(b.whereThisIsHeading.signalsSays).toBe('Nothing on record points towards one outcome or another yet.');
     expect(b.whereThisIsHeading.whatWouldSettleIt).toEqual([]);
     expect(b.whereThisIsHeading.whatWouldSettleItSays).toBe(NOTHING_SAYS_WHAT_WOULD_SETTLE_IT);
-    expect(b.whereThisIsHeading.whatWouldSettleItSays).toBe('Nobody has said yet what would settle it.');
+    expect(b.whereThisIsHeading.whatWouldSettleItSays).toBe('Nothing on record says yet what would settle it.');
   });
 
   it('once she has recorded it, says which ending and when, and offers nothing more to record', async () => {
@@ -81,7 +80,7 @@ describe('request 108 (d): who else reads it', () => {
   it('the admin who set it up reads it with Bisi named as the one who decides, and cannot record it', async () => {
     const b = await boardAs({ ...RUN, createdByUserId: 'u-setup' }, ...SETUP_ADMIN);
     expect(b.whereThisIsHeading.whoDecides).toBe('Bisi Adeyemi decides.');
-    expect(b.whereThisIsHeading.whatWouldSettleItSays).toBe('Bisi Adeyemi raised this as still to decide.');
+    expect(b.whereThisIsHeading.whatWouldSettleItSays).toBe('Bisi Adeyemi wrote this down as still to decide.');
     expect(b.whereThisIsHeading.recordTheDecision).toBeNull();
   });
 
@@ -89,7 +88,7 @@ describe('request 108 (d): who else reads it', () => {
   it('Juma, an admin who only reads, reads it as the admin who set it up does, with Bisi named as the one who decides', async () => {
     const b = await boardAs(RUN, ...JUMA);
     expect(b.whereThisIsHeading.whoDecides).toBe('Bisi Adeyemi decides.');
-    expect(b.whereThisIsHeading.whatWouldSettleItSays).toBe('Bisi Adeyemi raised this as still to decide.');
+    expect(b.whereThisIsHeading.whatWouldSettleItSays).toBe('Bisi Adeyemi wrote this down as still to decide.');
     expect(b.whereThisIsHeading.recordTheDecision).toBeNull();
     const bisi = await boardAs(RUN, ...BISI);
     expect(b.whereThisIsHeading.signals).toEqual(bisi.whereThisIsHeading.signals);

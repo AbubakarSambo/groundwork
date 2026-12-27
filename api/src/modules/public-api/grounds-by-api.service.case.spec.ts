@@ -11,11 +11,8 @@ function svc(o: { person?: any; user?: any; people?: Record<string, any> } = {})
     person: { findFirst: async ({ where }: any) =>
       (o.people ? o.people[where.externalId] : undefined) ?? (o.person === undefined
         ? { email: `${where.externalId}@x.com`, displayName: where.externalId, active: true } : o.person) },
-    user: { findFirst: async () => (o.user === undefined ? { id: `u-${Math.min(1,1)}`, email: 'ada@x.com' } : o.user), findUnique: async () => (o as any).signedInElsewhere ?? null },
-    /* Somebody waiting for an admin here (D-103): their place is held with a request. */
-    organizationMembership: { findMany: async () => ((o as any).waiting ? [{ userId: 'u-zuri', user: { email: 'ada@x.com' } }] : []) },
-    membershipRequest: { findMany: async () => ((o as any).waiting ? [{ userId: 'u-zuri', status: 'PENDING', requestedAt: new Date() }] : []) },
-    ground: { findFirst: async () => ({ id: 'g1', participants: [] }) },
+    user: { findFirst: async () => (o.user === undefined ? { id: `u-${Math.min(1,1)}`, email: 'ada@x.com' } : o.user) },
+    ground: { findFirst: async () => ({ id: 'g1' }) },
     groundParticipant: { findMany: async () => [{ email: 'lin@x.com', inviteToken: 'tok-lin', inviteTokenExpiresAt: null }] },
   };
   const grounds: any = { createForLead: async (org: string, uid: string, dto: any) => {
@@ -66,14 +63,7 @@ describe('opening a Groundwork from another product', () => {
     const notPushed = svc({ person: null });
     await expect(notPushed.service.open('org-a', base as any)).rejects.toThrow(/Push them through SCIM first/);
     const neverSignedIn = svc({ user: null });
-    await expect(neverSignedIn.service.open('org-a', base as any)).rejects.toThrow(
-      'is in the directory but has never signed in to Groundwork, so nobody can open a check-in or read a report as them yet. Send their email address to POST /api/v1/auth/member-signin and Groundwork emails them a sign-in link. Once they open it, this works.');
-  });
-
-  it('and says somebody waiting to be let in is waiting, not that they never signed in (D-103)', async () => {
-    const waiting = svc({ user: null, signedInElsewhere: { id: 'u-zuri' }, waiting: true } as any);
-    await expect(waiting.service.open('org-a', base as any)).rejects.toThrow(
-      'has signed in to Groundwork and is waiting for an admin here to let them in, so nobody can open a check-in or read a report as them yet. An admin can let them in on the People page.');
+    await expect(neverSignedIn.service.open('org-a', base as any)).rejects.toThrow(/never signed in/);
   });
 
   it('refuses a deactivated person', async () => {

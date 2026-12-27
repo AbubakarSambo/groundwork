@@ -55,6 +55,6 @@ describe('request 117 (11): a person\'s own aim', () => {
 
   it('a limit and an aim with no thing to name stay plain', () => {
     expect(anAimAsASentence('Spending on fuel', { speaker: 'Participant A', holder: 'Participant A', target: 500, direction: 'LIMIT', setByTheHolder: true }))
-      .toBe("Spending on fuel should stay at no more than 500 for Participant A. Participant A set this limit.");
+      .toBe("Participant A is keeping spending on fuel to no more than 500. Participant A set this limit.");
   });
 });

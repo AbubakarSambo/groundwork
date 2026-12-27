@@ -42,22 +42,21 @@ const run = (more: Partial<Setup> = {}): Setup => ({
 });
 const theEntry = (b: any, name: string) => (b.blockers ?? []).find((x: any) => x.name === name);
 /* What a person reads under the blocker, as the page draws it. */
-/* Changed in fix plan 10 (M2, D-03-R9-03): what would clear a wait is said only where somebody said it; the card already says what it waits for. */
 const wouldClearIt = (b: any, name: string) => {
   const x = theEntry(b, name);
-  return x ? `Would clear it: ${x.wouldClearIt ?? x.wouldClearItSays ?? 'nothing said'}` : null;
+  return x ? `Would clear it: ${x.wouldClearIt ?? x.wouldClearItSays}` : null;
 };
 
 describe('with Release 1\'s sales board on', () => {
   it('Grace reads that nobody has said what would clear the samples wait, never Mercy\'s quote to Peter', async () => {
     const b = await boardAs(run(), ...GRACE);
-    expect(wouldClearIt(b, 'the sample units')).toBe('Would clear it: nothing said');
+    expect(wouldClearIt(b, 'the sample units')).toBe('Would clear it: Nobody has said what would clear it yet.');
     expect(JSON.stringify(b.blockers)).not.toMatch(/Peter the quote|Ali a call/);
   });
 
   it('Mercy reads the same about her own wait', async () => {
     const b = await boardAs(run(), ...MERCY);
-    expect(wouldClearIt(b, 'the sample units')).toBe('Would clear it: nothing said');
+    expect(wouldClearIt(b, 'the sample units')).toBe('Would clear it: Nobody has said what would clear it yet.');
   });
 
   it('Kevin\'s call to Ali is never what would clear his wait on Paul', async () => {

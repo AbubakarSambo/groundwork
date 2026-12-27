@@ -5,7 +5,7 @@ import { howACheckInIsGoing } from './how-a-check-in-is-going';
  * The opening is written once, when the round's report is taken. The count in its first sentence is now the record's own, for whoever runs the check-in,
  * while that round is the open one. The check-ins list never carries a stored count (request 97b), and a round that is no longer the open one keeps its words.
  */
-const person = (id: string, first: string, partyType = 'PARTICIPANT') => ({ id, userId: `u-${id}`, partyType, managingOnly: false, email: `${first}@x.test`, createdAt: new Date('2026-09-01'), user: { firstName: first, lastName: 'Test' } });
+const person = (id: string, first: string, partyType = 'PARTICIPANT') => ({ id, userId: `u-${id}`, partyType, managingOnly: false, email: `${first}@x.test`, createdAt: new Date('2026-09-01'), user: { firstName: first, lastName: 'Test', awaitingOrgApproval: false } });
 const row = (pid: string, n: number, status: string) => ({ participantId: pid, sessionNumber: n, status, isSetup: false, createdAt: new Date('2026-10-01'), availableFrom: new Date('2026-10-01'), completedAt: status === 'COMPLETED' ? new Date('2026-10-02') : null });
 const base = (answered: number, over: any = {}) => ({
   participants: [person('juma', 'Juma'), person('wanjiru', 'Wanjiru')],

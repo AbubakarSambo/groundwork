@@ -30,6 +30,6 @@ describe.each(DOORS)('the close on %s', (door) => {
 });
 
 it('reads, on WhatsApp, as short sentences with the next step first', () => {
-  expect(theCloseFor('whatsapp', true)).toBe('Write "finish" to end this check-in. Your report will come to this chat.');
-  expect(theCloseFor('whatsapp', false)).toBe('Reply "finish" to close this check-in, and your report will come here.');
+  expect(theCloseFor('whatsapp', true)).toBe('That is all for today. Write "finish" to end this check-in. Your report will come to this chat.');
+  expect(theCloseFor('whatsapp', false)).toBe('That’s all for today. Reply "finish" to close this check-in, and your report will come here.');
 });

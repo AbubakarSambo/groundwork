@@ -50,7 +50,7 @@ function baseBoard() {
       bars: [{ objectiveId: 'o-facilities', kind: 'aim' as const, now: 11, target: 40, filled: 15, word: 'Behind' }],
     },
     whereThisIsHeading: {
-      heading: 'What should you do next?',
+      heading: 'Where this is heading',
       about: 'Set goals and keep the team on track',
       outcomes: [
         { value: 'ALIGNED', says: 'OKRs aligned to company direction.', more: null },
@@ -97,18 +97,7 @@ describe('request 108 (a): the headline question, with its answer and its bar', 
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     expect(screen.getByText('Will we reach 40 approved facilities this quarter?')).toBeInTheDocument()
     expect(screen.getByText('So far it is 11 of the 40 approved facilities. 29 more are needed.')).toBeInTheDocument()
-    expect(screen.getAllByText('11 of 40.').length).toBeGreaterThan(0)
-  })
-
-  /* D-322W, retest 9: the whole board read "0 of 1200" where the short board said nothing had been reported. One rule for both. */
-  it('says a limit nobody has reported against as nothing reported, never "0 of 1200"', async () => {
-    const b = baseBoard()
-    b.objectives = [{ ...objectives[0], id: 'o-diesel', name: 'Diesel spend a week', count: 0, target: 1200, direction: 'LIMIT', reported: false } as any]
-    b.headline = { ...b.headline, bars: [{ objectiveId: 'o-diesel', kind: 'aim' as const, now: 0, target: 1200, filled: 0, word: null as any }] }
-    renderBoard(b)
-    await screen.findByRole('heading', { name: 'Sales team, Q3' })
-    expect(screen.getAllByText('At most 1,200. Nothing has been reported yet.').length).toBeGreaterThan(0)
-    expect(screen.queryByText(/0 of 1200/)).toBeNull()
+    expect(screen.getByText('11 of 40')).toBeInTheDocument()
   })
 
   it('draws nothing when the server sends no headline', async () => {
@@ -131,10 +120,10 @@ describe('request 108 (d): "Where this is heading" and "Record the decision"', (
   it('draws the outcomes, the signals, what would settle it, and the lead’s own "Record the decision"', async () => {
     renderBoard(baseBoard())
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
-    expect(screen.getByText('What should you do next?')).toBeInTheDocument()
+    expect(screen.getByText('Where this is heading')).toBeInTheDocument()
     /* 23 November (journey 3): one drawing of this section for every board (WhereThisIsHeadingBody.tsx), with the prototype's short
        name for each ending ("On course", board-as-lead.txt) and without "not yet", which the prototype's boards never list. */
-    expect(screen.getByText('Carry on as you are')).toBeInTheDocument()
+    expect(screen.getByText('On course')).toBeInTheDocument()
     expect(screen.queryByText('Not yet, more check-ins needed.')).not.toBeInTheDocument()
     expect(screen.getByText('Femi Okonkwo is waiting for the bank statements.')).toBeInTheDocument()
     expect(screen.getByText('Whether to take the credit committee delays to the Head of Credit.')).toBeInTheDocument()
@@ -145,7 +134,7 @@ describe('request 108 (d): "Where this is heading" and "Record the decision"', (
   it('draws nothing for a reader the server sends it to as null', async () => {
     renderBoard({ ...baseBoard(), whereThisIsHeading: null })
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
-    expect(screen.queryByText('What should you do next?')).not.toBeInTheDocument()
+    expect(screen.queryByText('Where this is heading')).not.toBeInTheDocument()
   })
 })
 

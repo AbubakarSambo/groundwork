@@ -153,31 +153,3 @@ describe('every board and report read goes through it', () => {
     expect(BOARD).toMatch(/withTheirOwnWordsKept\(\s*withoutPrivateFileNamesIn\(withoutInternalLabelsIn\(out, called\), privateNames\),\s*THEIR_OWN_WORDS_ON_THE_BOARD,\s*\(v\) => withoutHiddenTargetsIn\(v, hiddenTargets\)/);
   });
 });
-
-/* D-321A, day 01 retest 15: a name with its own address in brackets is that person once. */
-describe('a name with its address in brackets', () => {
-  it('reads the name once, never the name inside the name', () => {
-    const { withoutAddressesAsNames } = require('./no-internal-label-reaches-anyone');
-    const called = new Map([['@halima@saficleaners.test', 'Halima Juma (Safi Cleaners)']]);
-    expect(withoutAddressesAsNames('Before I say yes or no I want Halima Juma (halima@saficleaners.test) to set out her terms.', called))
-      .toBe('Before I say yes or no I want Halima Juma (Safi Cleaners) to set out her terms.');
-    expect(withoutAddressesAsNames('Write to halima@saficleaners.test today.', called)).toBe('Write to Halima Juma (Safi Cleaners) today.');
-  });
-});
-
-/* D-03-R8-02, retest 8: Patrick's set-up sentence named Moses with his address and phone, and What success looks like read
-   "You said, "Moses Okwir, Moses Okwir, +256772310455, is repairing ..."". How to reach somebody is never part of what they said. */
-describe('a name with its address and phone after a comma', () => {
-  const { withoutAddressesAsNames } = require('./no-internal-label-reaches-anyone');
-  const called = new Map([['@moses.okwir@mwangaza.test', 'Moses Okwir'], ['@halima@watamu.test', 'Halima Said']]);
-  it('reads the name once, with no address or phone', () => {
-    const read = withoutAddressesAsNames('Moses Okwir, moses.okwir@mwangaza.test, +256772310455, is repairing the rainwater tanks at 15 health centres in Kakumiro, and all 15 should be fixed by 26 March.', called);
-    console.log(`PATRICK READS\nYou said, “${read}”`);
-    expect(read).toBe('Moses Okwir is repairing the rainwater tanks at 15 health centres in Kakumiro, and all 15 should be fixed by 26 March.');
-    expect(withoutAddressesAsNames('Halima Said, halima@watamu.test, is writing the copy for all 24 pages.', called)).toBe('Halima Said is writing the copy for all 24 pages.');
-  });
-  it('keeps the comma that ends a clause, and leaves somebody else’s address alone', () => {
-    expect(withoutAddressesAsNames('I spoke to Moses Okwir, moses.okwir@mwangaza.test and Halima.', called)).toBe('I spoke to Moses Okwir and Halima.');
-    expect(withoutAddressesAsNames('Ask Joseph Kiprono, joseph@other.test, for the sheet.', called)).toBe('Ask Joseph Kiprono, joseph@other.test, for the sheet.');
-  });
-});

@@ -26,7 +26,7 @@ describe('the three rules are in the room judgement, and the pronoun rule in bot
     expect(A_NUMBER_IS_ONE_A_BLOCK_HOLDS).toContain('fired at 02:14');
     expect(A_NUMBER_IS_ONE_A_BLOCK_HOLDS).toContain('never "the 7 AM alerts"');
     expect(A_NUMBER_IS_ONE_A_BLOCK_HOLDS).toContain('never "four activities"');
-    expect(NEVER_A_PRONOUN_FOR_A_PERSON).toContain('what you said does not show that they know it');
+    expect(NEVER_A_PRONOUN_FOR_A_PERSON).toContain('your account does not show that they know it');
     expect(A_PROMISE_IS_ASKED_ABOUT_BY_ITS_DAY).toContain('whether the bundle was filed by Thursday 1 October');
   });
 });
@@ -57,7 +57,7 @@ describe('nothing the prompt had before is lost', () => {
       .replace(`${SOMEBODY_CREDITED_WHO_IS_NOT_IN_THE_ROOM}\n\n`, '')
       .replace(`${EVERY_PIECE_NOT_THE_FIRST_ONE}\n\n`, '');
     const roomOld = strip(theRoomJudgementTemplate());
-    for (const key of ['THE ONE RULE: every sentence names a PERSON', 'NEVER MERGE TWO PEOPLE WHOSE REASONS DIFFER', "NOTHING IS ANYBODY'S FAULT UNLESS SOMEBODY SAYS SO",
+    for (const key of ['THE ONE RULE: every sentence names a PERSON', 'NEVER MERGE TWO PEOPLE WHOSE REASONS DIFFER', "NOTHING IS ANYBODY'S FAULT UNLESS AN ACCOUNT SAYS SO",
       'A REASON IS ONLY A REASON IF SOMEBODY SAID IT', 'TWO FACTS SIDE BY SIDE ARE NOT A CAUSE', 'THE SAME THING IN TWO BLOCKS IS USUALLY THE FINDING',
       'NEVER DECIDE ABOUT A PERSON', 'FIVE THINGS, AND NOTHING ELSE', '{{theLeadLine}}']) expect(roomOld).toContain(key);
     for (const key of ['THE ONE RULE: every sentence you write contains a number that is in the table', 'FIVE THINGS, AND NOTHING ELSE']) expect(theJudgementTemplate()).toContain(key);

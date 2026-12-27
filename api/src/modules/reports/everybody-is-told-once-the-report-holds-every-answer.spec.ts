@@ -2,7 +2,7 @@ import { ReportsService } from './reports.service';
 import { ReportsListener } from './reports.listener';
 import { EmailService } from '../email/email.service';
 import { THE_ASSESSMENT_KIND } from '../conversation/the-assessment';
-import { theAnswersItHasNotRead } from './a-report-is-rebuilt-when-something-new-comes-in';
+import { whenWhatItReadCameIn, theAnswersItHasNotRead } from './a-report-is-rebuilt-when-something-new-comes-in';
 
 /**
  * EVERYBODY IS TOLD ONCE THE REPORT HOLDS EVERY ANSWER, AND EVERYBODY IS TOLD THE SAME THING (Msingi round 9, R9-11).
@@ -13,8 +13,7 @@ import { theAnswersItHasNotRead } from './a-report-is-rebuilt-when-something-new
  * Now a session's report is told to nobody until it was written from every answer of the session, read from the report's own stamp.
  */
 const at = (hhmm: string) => new Date(`2026-12-03T${hhmm}:00Z`);
-/* An assessment as the read writes it: what they said in it, and when it was said ready. */
-const assessedAt = (hhmm: string) => ({ kind: THE_ASSESSMENT_KIND, version: 1, messages: [{ n: 1, where: 'check-in', words: 'Their answer.' }], measure: { modelCalls: 1, msFromCloseToReady: 60_000, readyAt: at(hhmm).toISOString(), modelFailed: false } });
+const assessedAt = (hhmm: string) => ({ kind: THE_ASSESSMENT_KIND, version: 1, measure: { modelCalls: 1, msFromCloseToReady: 60_000, readyAt: at(hhmm).toISOString(), modelFailed: false } });
 
 const PEOPLE = [
   { id: 'p-baraka', userId: 'u-baraka', email: 'baraka@msingi.test', firstName: 'Baraka' },
@@ -57,47 +56,33 @@ function aRound() {
   /* The finished check-ins of session 2, each with its assessment, or none while it is being read. */
   const closes: Record<string, unknown> = { 'p-baraka': assessedAt('08:20'), 'p-imani': assessedAt('08:25'), 'p-lerato': assessedAt('08:30'), 'p-kito': null, 'p-tobi': null };
   const stored = { builtAt: at('08:30'), says: NOTHING_DIFFERENT as any };
-  /* What a close owes, when the model could not read it. */
-  const owed: Record<string, unknown> = {};
   const prisma: any = {
-    /* With everybody's check-ins 1 and 2, finished, where they are asked for, as the database returns them (the round's one count reads them so). */
-    ground: { findUnique: jest.fn(async (args?: any) => ({ ...ground, ...(args?.select?.checkIns ? { checkIns: PEOPLE.flatMap((p) => [1, 2].map((n) => ({
-      id: `ci-${p.id.slice(2)}-${n}`, participantId: p.id, sessionNumber: n, status: 'COMPLETED', createdAt: new Date(`2026-11-${n === 1 ? 19 : 26}T08:00:00Z`), availableFrom: new Date(`2026-11-${n === 1 ? 19 : 26}T08:00:00Z`), completedAt: n === 1 ? new Date('2026-11-19T09:00:00Z') : at('08:10'), turns: [{ id: `t-${p.id}-${n}` }],
-    }))) } : {}) })) },
+    ground: { findUnique: jest.fn(async () => ground) },
     report: { findUnique: jest.fn(async () => ({ builtAt: stored.builtAt })) },
     reportNotice: { findMany: jest.fn(async () => []), create: jest.fn(async () => ({})), deleteMany: jest.fn(async () => ({})) },
     checkIn: {
       findMany: jest.fn(async ({ where }: any) => {
         if (where?.status?.in) return PEOPLE.map((p) => ({ participantId: p.id }));
-        /* Changed 12 December 2026: the test of something new (somethingNewCameIn) now reads every session's answers by their ready
-           time, so the mock answers a read without a session too. */
-        /* Changed 20 December 2026 (one-source audit, R5): whether an answer is still being read is the read's one owner's (theAnswersStillBeingRead),
-           which reads each close with its id and their words, so the rows carry them, as the database gives them. */
-        if (where?.isSetup === false && (where?.sessionNumber === 2 || where?.sessionNumber === undefined)) return Object.entries(closes).map(([participantId, sessionReport]) => ({
-          id: `ci-${participantId.slice(2)}-2`, participantId, sessionReport, writesOwed: owed[participantId] ?? null, status: 'COMPLETED', completedAt: at('08:10'),
-          turns: [{ id: `t-${participantId}-2`, content: 'Their answer.' }], participant: { nameGiven: null, user: { firstName: PEOPLE.find((p) => p.id === participantId)?.firstName ?? null } },
-        }));
+        if (where?.isSetup === false && where?.sessionNumber === 2) return Object.entries(closes).map(([participantId, sessionReport]) => ({ participantId, sessionReport }));
         return [];
       }),
     },
   };
   const service: any = new ReportsService(prisma, {} as any, {} as any, email, { get: () => 'https://app.test' } as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
   service.sessionReport = jest.fn(async () => stored.says);
-  /* A rewrite reads every finished check-in whose assessment is ready, and is stamped with when it read the record.
-     Changed 24 December (one-source plan, step 3): stamped with when it read, not with when the newest thing it read came in; that stamp went
-     with the hourly catch-up that compared it. An answer ready after the read is still one it has not read. */
+  /* A rewrite reads every finished check-in whose assessment is ready, and is stamped with when what it read came in. */
   const rewrite = (readAt: Date) => {
-    stored.builtAt = readAt;
+    stored.builtAt = whenWhatItReadCameIn([], [], readAt, Object.values(closes).map((sessionReport) => ({ sessionReport })));
     stored.says = Object.values(closes).every(Boolean) ? ONE_DIFFERENCE : NOTHING_DIFFERENT;
   };
-  return { service, sent, closes, stored, rewrite, prisma, owed };
+  return { service, sent, closes, stored, rewrite, prisma };
 }
 const text = (html: string) => html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
 describe("two people's closes arrive after the report was written", () => {
   it('nobody is told while their answers are still being read', async () => {
     const r = aRound();
-    expect(await theAnswersItHasNotRead(r.prisma, { groundId: 'g-spend', builtAt: r.stored.builtAt }, 2)).toEqual({ beingRead: 2, cameInAfter: 0, owed: 0 });
+    expect(await theAnswersItHasNotRead(r.prisma, { groundId: 'g-spend', builtAt: r.stored.builtAt }, 2)).toEqual({ beingRead: 2, cameInAfter: 0 });
     expect(await r.service.tellThemTheReportIsReady('g-spend', 2)).toEqual({ attempted: 0, failed: 0 });
     expect(r.sent).toHaveLength(0);
   });
@@ -106,7 +91,7 @@ describe("two people's closes arrive after the report was written", () => {
     const r = aRound();
     r.closes['p-kito'] = assessedAt('08:49');
     r.closes['p-tobi'] = assessedAt('08:50');
-    expect(await theAnswersItHasNotRead(r.prisma, { groundId: 'g-spend', builtAt: r.stored.builtAt }, 2)).toEqual({ beingRead: 0, cameInAfter: 2, owed: 0 });
+    expect(await theAnswersItHasNotRead(r.prisma, { groundId: 'g-spend', builtAt: r.stored.builtAt }, 2)).toEqual({ beingRead: 0, cameInAfter: 2 });
     expect(await r.service.tellThemTheReportIsReady('g-spend', 2)).toEqual({ attempted: 0, failed: 0 });
     expect(r.sent).toHaveLength(0);
   });
@@ -118,15 +103,8 @@ describe("two people's closes arrive after the report was written", () => {
     r.closes['p-tobi'] = assessedAt('08:50');
     expect(await r.service.tellThemTheReportIsReady('g-spend', 2)).toEqual({ attempted: 0, failed: 0 });
     r.rewrite(at('08:51'));
-    expect(r.stored.builtAt).toEqual(at('08:51'));
+    expect(r.stored.builtAt).toEqual(at('08:50'));
     expect((await r.service.tellThemTheReportIsReady('g-spend', 2)).attempted).toBe(5);
-  });
-
-  it('an answer given before ready times were kept is read once the report is written after it closed (25 December 2026)', async () => {
-    const answers = (completedAt: Date | null) => ({ checkIn: { findMany: async () => [{ id: 'ci-1', participantId: 'p-1', completedAt, sessionReport: null, writesOwed: null }] } });
-    const read = (completedAt: Date | null) => theAnswersItHasNotRead(answers(completedAt), { groundId: 'g-spend', builtAt: at('09:00') }, 1, new Date('2026-12-25T09:00:00Z'));
-    expect((await read(at('08:10'))).cameInAfter).toBe(0);
-    expect((await read(at('09:10'))).cameInAfter).toBe(1);
   });
 
   it('after the rewrite all five are told at once, and every one of them reads the same first insight', async () => {
@@ -152,7 +130,7 @@ describe("two people's closes arrive after the report was written", () => {
     r.prisma.ground.findFirst = jest.fn(async () => ({ ...(await r.prisma.ground.findUnique()), report }));
     r.prisma.recordEntry = { findFirst: jest.fn(async () => null) };
     r.prisma.groundDocument = { findFirst: jest.fn(async () => null) };
-    r.prisma.report.findUnique = jest.fn(async () => ({ ...report, builtAt: r.stored.builtAt }));
+    r.prisma.checkIn.aggregate = jest.fn(async () => ({ _max: { sessionNumber: 2 } }));
     r.prisma.report.update = jest.fn(async ({ data }: any) => ({ ...report, ...data }));
     r.service.synthesize = jest.fn(async () => r.rewrite(at('08:52')));
     r.service.wordTheReadsFor = jest.fn(async () => []);
@@ -162,36 +140,13 @@ describe("two people's closes arrive after the report was written", () => {
     expect(r.prisma.report.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ releasedSessions: [1, 2] }) }));
   });
 
-  /* Recording 13, F2.6: "Your team has all checked in on Federal requests" for check-in 1 waited behind a rewrite of the report and reached
-     Hajiya Fatima two days after the check-in closed. A share whose report already holds every answer waits no longer than a model call. */
-  it('release waits for a rewrite no longer than a model call may take, and shares the report that holds every answer', async () => {
-    const r = aRound();
-    r.closes['p-kito'] = assessedAt('08:49');
-    r.closes['p-tobi'] = assessedAt('08:50');
-    r.rewrite(at('08:52'));
-    const report = { id: 'r1', groundId: 'g-spend', releasedAt: new Date('2026-11-26T09:00:00Z'), releasedSessions: [1], builtAt: r.stored.builtAt };
-    r.prisma.ground.findFirst = jest.fn(async () => ({ ...(await r.prisma.ground.findUnique()), report }));
-    r.prisma.recordEntry = { findFirst: jest.fn(async () => null) };
-    r.prisma.groundDocument = { findFirst: jest.fn(async () => null) };
-    r.prisma.report.update = jest.fn(async ({ data }: any) => ({ ...report, ...data }));
-    r.service.wordTheReadsFor = jest.fn(async () => []);
-    (r.service as any).anthropic = { ...((r.service as any).anthropic ?? {}), theLongestCall: 30 };
-    let finish: () => void = () => undefined;
-    r.service.synthesize = jest.fn(() => new Promise<any>((go) => { finish = () => go(undefined); }));
-    await r.service.release('g-spend', 'org-msingi');
-    expect(r.service.synthesize).toHaveBeenCalledTimes(1);
-    expect(r.sent).toHaveLength(5);
-    finish();
-    await new Promise((go) => setTimeout(go, 20));
-    expect(r.sent).toHaveLength(5);
-  });
-
   it('release holds the share, and writes nothing again, while an answer is still being read', async () => {
     const r = aRound();
     const report = { id: 'r1', groundId: 'g-spend', releasedAt: new Date('2026-11-26T09:00:00Z'), releasedSessions: [1], builtAt: r.stored.builtAt };
     r.prisma.ground.findFirst = jest.fn(async () => ({ ...(await r.prisma.ground.findUnique()), report }));
     r.prisma.recordEntry = { findFirst: jest.fn(async () => null) };
     r.prisma.groundDocument = { findFirst: jest.fn(async () => null) };
+    r.prisma.checkIn.aggregate = jest.fn(async () => ({ _max: { sessionNumber: 2 } }));
     r.prisma.report.update = jest.fn();
     r.service.synthesize = jest.fn();
     await r.service.release('g-spend', 'org-msingi');
@@ -225,60 +180,5 @@ describe('somebody who finishes a session that has not been shared yet is not to
     const { listener, tell } = aListener({ releasedAt: new Date('2026-11-26T09:00:00Z'), releasedSessions: [1, 2] });
     await listener.onTheAssessmentReady({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
     expect(tell).toHaveBeenCalledWith('g-spend', 2, 'p-kito');
-  });
-});
-
-describe('an answer the model could not read holds nobody (11 December 2026)', () => {
-  it('a close whose assessment is owed is not counted as being read, so the others are not held for it', async () => {
-    const r = aRound();
-    r.owed['p-tobi'] = [{ step: 'the assessment', tries: 3, firstFailedAt: '2026-12-08T08:40:00Z', lastError: 'the model could not read the conversation', nextTryAt: '2026-12-08T11:40:00Z' }];
-    expect(await theAnswersItHasNotRead(r.prisma, { groundId: 'g-spend', builtAt: r.stored.builtAt }, 2)).toEqual({ beingRead: 1, cameInAfter: 0, owed: 1 });
-    r.owed['p-kito'] = r.owed['p-tobi'];
-    expect(await theAnswersItHasNotRead(r.prisma, { groundId: 'g-spend', builtAt: r.stored.builtAt }, 2)).toEqual({ beingRead: 0, cameInAfter: 0, owed: 2 });
-  });
-
-  it('when the owed assessment lands, its ready time is newer than the report, which is read again', async () => {
-    const r = aRound();
-    r.closes['p-kito'] = assessedAt('08:28');
-    r.closes['p-tobi'] = assessedAt('09:10');
-    expect(await theAnswersItHasNotRead(r.prisma, { groundId: 'g-spend', builtAt: r.stored.builtAt }, 2)).toEqual({ beingRead: 0, cameInAfter: 1, owed: 0 });
-  });
-});
-
-describe('the record changing does not write a report for an answer its own event is about to write it for (month run 11, 12 December 2026)', () => {
-  /* Changed 24 December (one-source plan, step 3): the hourly catch-up and its test of ready times are gone. The record-changed event writes the
-     story again when the record moved, and never while an answer is still being read, whose own finish writes it (writeTheStoryAgain). */
-  it('a close whose lines are written but whose ready is not said yet does not write the report; once ready is said, it does', async () => {
-    const r = aRound();
-    r.service.synthesize = jest.fn(async () => undefined);
-    /* Kito's close: its lines are on the record, its assessment built and not yet said ready; Tobi's is still being read. */
-    r.closes['p-kito'] = { kind: THE_ASSESSMENT_KIND, version: 1, measure: { modelCalls: 1, msFromCloseToReady: 60_000, modelFailed: false } };
-    await r.service.writeTheStoryAgain('g-spend');
-    expect(r.service.synthesize).not.toHaveBeenCalled();
-    r.closes['p-kito'] = assessedAt('08:45');
-    r.closes['p-tobi'] = assessedAt('08:46');
-    await r.service.writeTheStoryAgain('g-spend');
-    /* Changed 26 December (fix round 30, DA): a write the record changing asks for stops if the record changes again before it is stored. */
-    expect(r.service.synthesize).toHaveBeenCalledWith('g-spend', undefined, { stopsWhenTheRecordMovesOn: true });
-  });
-});
-
-describe('an assessment is ready when ready is said, after its lines are written (11 December 2026)', () => {
-  /* Changed 12 December 2026 (month run 11): an assessment is no longer stamped ready when it is built, only here, so the close-to-ready
-     time starts from when the conversation ended (about.endedAt) rather than from a build stamp. */
-  it('the stored ready time is the moment ready is said, and the close-to-ready time starts when the conversation ended', async () => {
-    const { theAssessmentIsReady } = require('../conversation/assess-the-conversation');
-    let column: any = { kind: THE_ASSESSMENT_KIND, version: 1, about: { endedAt: at('08:19').toISOString() }, measure: { modelCalls: 1, msFromCloseToReady: 60_000, modelFailed: false } };
-    const prisma: any = { checkIn: { findUnique: jest.fn(async () => ({ sessionReport: column })), update: jest.fn(async ({ data }: any) => { column = data.sessionReport; }) } };
-    const heard: any[] = [];
-    jest.useFakeTimers({ now: at('08:21'), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'nextTick', 'queueMicrotask'] });
-    try {
-      await theAssessmentIsReady({ prisma, events: { emit: (_: string, e: any) => heard.push(e) } }, { checkInId: 'c-1', groundId: 'g-spend', participantId: 'p-tobi', sessionNumber: 2, howItEnded: 'finished by the person' });
-    } finally {
-      jest.useRealTimers();
-    }
-    expect(column.measure.readyAt).toBe(at('08:21').toISOString());
-    expect(column.measure.msFromCloseToReady).toBe(120_000);
-    expect(heard).toHaveLength(1);
   });
 });

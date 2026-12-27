@@ -39,8 +39,7 @@ async function listAs(userId: string, role: string, over: any = {}) {
   const reports = new ReportsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   const svc = new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, { get: () => reports } as any);
   const [row] = (await svc.list('org1', userId, `${userId}@baridi.test`, role)) as any[];
-  /* No row at all is the list not offering the check-in (D-270W): it reads nothing of it, the strongest answer. */
-  return row ? row.glance.inTheWay : null;
+  return row.glance.inTheWay;
 }
 
 describe('where people see only themselves', () => {
@@ -61,8 +60,8 @@ describe('on an evaluation check-in (Miriam is the person reviewed)', () => {
   it('Omar, a colleague giving a view, reads only his own', async () => {
     expect(await listAs(OMAR, 'MEMBER', pip)).toMatchObject({ count: 1, oldest: 'the new price list' });
   });
-  it('an admin without access reads nobody\'s wait, because the list does not offer them the check-in at all', async () => {
-    expect(await listAs(ADMIN, 'ADMIN', pip)).toBeNull();
+  it('an admin without access reads nobody\'s wait', async () => {
+    expect(await listAs(ADMIN, 'ADMIN', pip)).toMatchObject({ count: 0, oldest: null });
   });
   it('the lead and the admin who set it up read the whole team', async () => {
     expect(await listAs(LEAD, 'MEMBER', pip)).toMatchObject({ count: 2, oldest: 'the new price list' });

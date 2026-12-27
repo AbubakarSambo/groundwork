@@ -52,9 +52,9 @@ describe('the team report, light', () => {
     expect(within(share).getByRole('button', { name: 'Share with the team' })).toBeTruthy()
     expect(within(share).getByRole('button', { name: 'Share without names' })).toBeTruthy()
     // Sharing without names goes through the one call that takes the names out.
-    vi.mocked(reportsApi.sendToEveryone).mockResolvedValue({ state: 'SHARED', says: 'The report is shared with the team.', sessionNumber: 23, sent: 1, failed: 0, alreadyTold: 0, notAsked: 0, sharedAs: 'ANONYMOUS' })
+    vi.mocked(reportsApi.sendToEveryone).mockResolvedValue({ sessionNumber: 23, sent: 1, failed: 0, alreadyTold: 0, notAsked: 0, sharedAs: 'ANONYMOUS' })
     fireEvent.click(within(share).getByRole('button', { name: 'Share without names' }))
-    await vi.waitFor(() => expect(reportsApi.sendToEveryone).toHaveBeenCalledWith('g1', 'ANONYMOUS', 23))
+    await vi.waitFor(() => expect(reportsApi.sendToEveryone).toHaveBeenCalledWith('g1', 'ANONYMOUS'))
 
     expect(screen.getByText('The numbers on record add up to 30, five more than the aim.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'One question to answer' })).toBeTruthy()

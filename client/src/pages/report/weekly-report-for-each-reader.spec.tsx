@@ -9,7 +9,6 @@ vi.mock('@/api/reports', () => ({ reportsApi: { week: vi.fn() } }))
 
 import { groundsApi } from '@/api/grounds'
 import { reportsApi } from '@/api/reports'
-import { useAuthStore } from '@/stores/auth'
 import WeeklyReportPage from './WeeklyReportPage'
 
 /**
@@ -158,9 +157,7 @@ describe('the weekly report as pictured, and the report as it was one tap away',
 
 describe('a week nothing has come into yet (faith90-weekly-report.jpg, screen 58)', () => {
   it('reads as the check-in, "Nothing here yet.", and "It fills in once people start checking in.", with "Your check-in"', async () => {
-    /* Changed in recording 19 (F1): "Your check-in" is for whoever runs it and answers it, so the reader is the lead, in it. */
-    useAuthStore.setState({ user: { id: 'u-lead' } as any })
-    vi.mocked(groundsApi.get).mockResolvedValue({ id: 'g1', label: 'Faith, first 90 days', initiatorId: 'u-lead', cadence: 'WEEKLY', cadenceAnchorDay: 1, participants: [{ userId: 'u-lead', managingOnly: false }, {}], checkIns: [{ sessionNumber: 1 }] } as any)
+    vi.mocked(groundsApi.get).mockResolvedValue({ id: 'g1', label: 'Faith, first 90 days', cadence: 'WEEKLY', cadenceAnchorDay: 1, participants: [{}, {}], checkIns: [{ sessionNumber: 1 }] } as any)
     vi.mocked(reportsApi.week).mockResolvedValue({ weekStart: '2026-09-21', heading: 'This week', eachPerson: [], inNumbers: [], threeInARow: [], saying: 'No check-in has come in this week yet, so there is nothing to say yet about what people named.' } as any)
     renderWeek()
     expect(await screen.findByText('Nothing here yet.')).toBeTruthy()

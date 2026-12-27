@@ -24,7 +24,7 @@ const PROFILE = SRC.slice(SRC.indexOf('async getProfile('), SRC.indexOf('async g
 
 describe('who you are is built in one place', () => {
   it('there is exactly one builder for the user shape', () => {
-    expect((SRC.match(/private async theUserShape\(/g) ?? []).length).toBe(1);
+    expect((SRC.match(/private theUserShape\(/g) ?? []).length).toBe(1);
   });
 
   it('asking who you are uses it', () => {
@@ -35,16 +35,15 @@ describe('who you are is built in one place', () => {
     /* Matched loosely on purpose: this pinned `private buildAuthResponse(` and the exact
        argument list, so making the helper async broke the guard without anything being wrong.
        What it protects is that signing in goes through the one builder, not how it is spelled. */
-    const build = SRC.slice(SRC.indexOf('buildAuthResponse(user: UserWithOrg'), SRC.indexOf('private async theUserShape('));
+    const build = SRC.slice(SRC.indexOf('buildAuthResponse(user: UserWithOrg'), SRC.indexOf('private theUserShape('));
     expect(build).toContain('this.theUserShape(user');
   });
 
   it('so the permission field cannot reach one door and miss the other', () => {
     /* Asserted on the builder rather than on either route, which is the point of there being one. */
-    const shape = SRC.slice(SRC.indexOf('private async theUserShape('));
+    const shape = SRC.slice(SRC.indexOf('private theUserShape('));
     /* The rule is asked once at the top of the shape, and the field reads that answer (bug 95 added its reason beside it). */
-    /* Updated 15 December 2026 (group C third review): from the role they hold here, nobody's while held or unread, so it fails closed. */
-    expect(shape.slice(0, 1600)).toContain('const mayOpenACheckIn = roleHere ? mayOpen({ role: roleHere }');
+    expect(shape.slice(0, 600)).toContain('const mayOpenACheckIn = mayOpen(');
     expect(shape.slice(0, 2400)).toContain('mayOpenCheckIns: mayOpenACheckIn.may');
   });
 

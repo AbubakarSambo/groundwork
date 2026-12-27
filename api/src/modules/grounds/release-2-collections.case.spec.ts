@@ -76,7 +76,7 @@ describe('Groundwork staff switch it on, one organisation at a time', () => {
     const { svc, updates } = service({ id: 'org-muchemi', name: 'Muchemi & Co (test)' });
     const r = await svc.setRelease2Collections('org-muchemi', true);
     expect(updates).toEqual([{ where: { id: 'org-muchemi' }, data: { release2CollectionsOn: true }, select: { id: true, name: true, release2CollectionsOn: true } }]);
-    expect(r.says).toBe('Muchemi & Co (test) can now start a check-in to collect what is owed, and its leads confirm each check-in\'s type on the People page. No existing check-in changes.');
+    expect(r.says).toBe('Muchemi & Co (test) can now start a check-in to collect what is owed, and its leads confirm each check-in\'s type in People and setup. No existing check-in changes.');
   });
 
   it('off returns the organisation to what it had, and says nothing is lost', async () => {

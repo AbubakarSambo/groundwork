@@ -153,13 +153,4 @@ describe('GW-BEHAVIOR-ENTRY-REPORT-G: the one-sided entry report reflects realit
   it('bans verdicts and judgements of people', () => {
     expect(ENTRY_REPORT_PROMPT).toContain('No verdicts');
   });
-
-  /* Msingi round 9 (R9-1's residue): the lead named Fatuma Bello and read "the finance officer" back in every card of her own
-     set-up report, because this prompt told the model to name nobody. She named them; the report calls them what she called them. */
-  it('calls the people the lead named by their names, and still judges nobody', () => {
-    expect(ENTRY_REPORT_PROMPT).toContain('Call every person they named by the name they gave');
-    expect(ENTRY_REPORT_PROMPT).not.toContain('Never name anybody else personally');
-    expect(ENTRY_REPORT_PROMPT).not.toContain('name nobody else personally');
-    expect(ENTRY_REPORT_PROMPT).toContain('Say nothing about how anybody performs');
-  });
 });

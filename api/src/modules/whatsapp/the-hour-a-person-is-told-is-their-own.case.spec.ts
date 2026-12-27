@@ -1,4 +1,3 @@
-import { inTheOrganisationsDay } from '../../common/the-organisations-own-day';
 import { itOpensSoon } from './what-goes-to-a-phone';
 import { theirTimeZone, anHourInTheirZone } from './the-persons-own-time-zone';
 
@@ -32,10 +31,7 @@ describe('the hour a person is told is their own, and the zone is named', () => 
     expect(theirTimeZone(null, '+2348012345678')).toBe('Africa/Lagos');
   });
 
-  /* Changed for D-12-R4-01: a moment given no zone was said in UTC; it is now said in the organisation's own day (theDayZone), which is the
-     product's own zone, Lagos, outside any organisation's request or job. */
-  it('and the same message without a zone is said in the organisation\'s own day', () => {
-    expect(itOpensSoon(ZAWADI, new Date('2026-10-08T16:00:00Z')).text).toContain('opens in an hour, at 5:00 pm.');
-    expect(inTheOrganisationsDay('Africa/Nairobi', () => itOpensSoon(ZAWADI, new Date('2026-10-08T16:00:00Z')).text)).toContain('opens in an hour, at 7:00 pm.');
+  it('and the same message without a zone is what it was', () => {
+    expect(itOpensSoon(ZAWADI, new Date('2026-10-08T16:00:00Z')).text).toContain('opens in an hour, at 4:00 pm.');
   });
 });

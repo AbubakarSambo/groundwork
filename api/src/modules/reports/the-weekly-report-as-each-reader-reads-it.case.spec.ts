@@ -30,8 +30,7 @@ const CHECK_INS = [
 ];
 const ROWS = [
   { participantId: 'p-aisha', type: 'PROGRESS', text: 'I met Green Mart and they want a quote.', anchoredDocumentId: null, recallBased: true },
-  /* Proved by the document behind it, as the one owner of proof reads it (the-proof-on-each-item.ts, its standing; fix plan 14, T4). */
-  { id: 'l-nyama', participantId: 'p-aisha', type: 'PROGRESS', text: 'Nyama Choma Palace bought 12 freezers.', anchoredDocumentId: 'doc-1', recallBased: false, standing: 'proved', createdAt: new Date('2026-09-22T09:00:00Z') },
+  { participantId: 'p-aisha', type: 'PROGRESS', text: 'Nyama Choma Palace bought 12 freezers.', anchoredDocumentId: 'doc-1', recallBased: false },
   { participantId: 'p-aisha', type: 'COMMITMENT', text: 'I will send the quote on Friday.', anchoredDocumentId: null, recallBased: true },
   { participantId: 'p-baraka', type: 'PROGRESS', text: 'Green Mart asked about the price, maybe 30 units.', anchoredDocumentId: null, recallBased: true },
   { participantId: 'p-baraka', type: 'PROGRESS', text: 'We sold 5 units at the market.', anchoredDocumentId: null, recallBased: true },
@@ -78,9 +77,8 @@ const COMMITMENTS = [
 const OPEN_DEPENDENCIES = [
   { id: 'd-1', fromParticipantId: 'p-aisha', onParticipantId: 'p-lead', onLabel: null, what: 'whether a price range counts as a budget', status: 'WAITING', blockerKind: 'DECISION', then: null, createdAt: new Date('2026-09-22T09:00:00Z'), clearedAt: null },
 ];
-/* With the day it was raised, as every wait row has: the week reads its waits as they stood at its end (one-source plan, step 4). */
 const CLEARED = [
-  { fromParticipantId: 'p-baraka', onParticipantId: 'p-lead', onLabel: null, what: 'the price list', status: 'CLEARED', createdAt: new Date('2026-09-16T09:00:00Z'), clearedAt: new Date('2026-09-22T12:00:00Z') },
+  { fromParticipantId: 'p-baraka', onParticipantId: 'p-lead', onLabel: null, what: 'the price list', status: 'CLEARED', clearedAt: new Date('2026-09-22T12:00:00Z') },
 ];
 const PATTERNS = [
   /* Baraka's, seen three times, the last this week, and his turn has passed: the lead reads it. */
@@ -99,8 +97,7 @@ function aCheckIn(scenario = 'SALES_TEAM_CHECK', leave: { userId: string; starts
     whoSeesTargets: null, cadence: 'WEEKLY', participants: PARTIES, objectives: OBJECTIVES, dependencies: OPEN_DEPENDENCIES, personObjectives: [],
   };
   const prisma: any = {
-    /* The check-in's rows with it, as the database gives them to the round's one reader (theRoundOn), read from the same rows as below. */
-    ground: { findUnique: jest.fn(async (q: any) => (q?.select?.checkIns ? { ...ground, checkIns: await prisma.checkIn.findMany({}) } : ground)) },
+    ground: { findUnique: jest.fn(async () => ground) },
     checkIn: {
       findMany: jest.fn(async ({ where, select }: any) =>
         select?.sessionReport
@@ -111,13 +108,8 @@ function aCheckIn(scenario = 'SALES_TEAM_CHECK', leave: { userId: string; starts
     },
     recordEntry: { findMany: jest.fn(async () => ROWS) },
     groundObjectiveSnapshot: { findMany: jest.fn(async () => SNAPSHOTS) },
-    /* The week reads each target through where-each-thing-stands-now.ts (one-source audit R3, 20 December), from its own table. */
-    groundObjective: { findMany: jest.fn(async () => OBJECTIVES.map((o: any) => ({ ...o, groundId: 'g1' }))) },
     groundCommitment: { findMany: jest.fn(async () => COMMITMENTS) },
-    /* Changed 23 December 2026 (one-source plan, step 1): the waits are one table, the open one and the cleared one alike, read by the
-       check-in's account; it used to give only the cleared one here while the open one rode on the check-in's row. */
-    groundDependency: { findMany: jest.fn(async (a: any) => [...OPEN_DEPENDENCIES, ...CLEARED].filter((d: any) =>
-      (!a?.where?.id?.in || a.where.id.in.includes(d.id)) && (!a?.where?.status || (typeof a.where.status === 'string' ? d.status === a.where.status : a.where.status.in.includes(d.status))))) },
+    groundDependency: { findMany: jest.fn(async () => CLEARED) },
     report: { findUnique: jest.fn(async () => ({ divergences: [] })) },
     patternDetection: { findMany: jest.fn(async () => PATTERNS) },
     groundContextItem: { findMany: jest.fn(async () => [LEADS_PRIVATE_NOTE]) },
@@ -159,8 +151,7 @@ describe('what is kept when a check-in comes in', () => {
       const targets = c.stored().eachPerson.targets as any[];
       expect(targets.find((t) => t.id === 'o-visits').count).toBe(14);
       expect(targets.find((t) => t.id === 'o-spend').count).toBe(254000);
-      /* Changed 25 December 2026 (22f22dcc5): the count is also handed the day it is read as of, so a fifth argument is passed. */
-      expect(spy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'g1' }), expect.any(Array), AT, expect.anything());
+      expect(spy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 'g1' }), expect.any(Array), AT);
     } finally { spy.mockRestore(); }
   });
 
@@ -178,13 +169,10 @@ describe('what is kept when a check-in comes in', () => {
     c.prisma.weeklyReport.upsert.mockClear();
     c.prisma.recordEntry.findMany.mockClear();
     c.prisma.groundCommitment.findMany.mockClear();
-    c.prisma.groundDependency.findMany.mockClear();
     await c.svc.read('g1', LEAD, AT);
     expect(c.prisma.weeklyReport.upsert).not.toHaveBeenCalled();
     expect(c.prisma.recordEntry.findMany).not.toHaveBeenCalled();
     expect(c.prisma.groundCommitment.findMany).not.toHaveBeenCalled();
-    /* Nor any wait (one-source plan, step 4): what is kept was built from the account, and is built again when the record changes. */
-    expect(c.prisma.groundDependency.findMany).not.toHaveBeenCalled();
   });
 });
 
@@ -199,7 +187,7 @@ describe('the lead reads the whole week', () => {
     const { r } = await served(LEAD);
     expect(r.inNumbers).toEqual([
       { figure: '67%', of: 'of check-ins made this week', says: '2 of the 3 check-ins due this week were made.' },
-      { figure: '1', of: 'of the 5 things people said this week has a photo or document behind it', says: '1 of the 5 things people said this week has a photo or document behind it.' },
+      { figure: '1', of: 'things people said this week with a photo or document behind them', says: '1 of the 5 things people said this week has a photo or document behind it.' },
       { figure: '17', of: 'freezers sold', says: "The team's freezers sold went from 12 to 17 this week, against the aim of 40." },
       { figure: '254,000', of: 'spending this quarter', says: 'The team\'s spending this quarter went from 200,000 to 254,000 this week, against the limit of 180,000. That is 74,000 over the limit.' },
       { figure: '9', of: "visits made, Aisha's number", says: 'It stayed at 9 this week.' },
@@ -239,7 +227,7 @@ describe('the lead reads the whole week', () => {
       /* Change 4: Baraka's wait on the lead is his account; the lead never promised the price list (night quality run 1, problem 2). */
       'Baraka said the work was waiting on you for the price list, and it is no longer waiting.',
     ]);
-    expect(r.whatChanged!.dropped).toEqual(['Baraka committed to visit Kwik Stores, and it was called off.']);
+    expect(r.whatChanged!.dropped).toEqual(['Baraka committed to visit Kwik Stores, and it has been dropped.']);
     expect(r.whatChanged!.result).toEqual([
       "The team's freezers sold went from 12 to 17 this week, against the aim of 40.",
       "The team's spending this quarter went from 200,000 to 254,000 this week, against the limit of 180,000. That is 74,000 over the limit.",
@@ -250,25 +238,9 @@ describe('the lead reads the whole week', () => {
     /* Hafsah, 2 November 2026: the lead reads the assessment's pattern layer, not stored patterns. */
     const { r } = await served(LEAD);
     expect(r.forNextWeek).toEqual([
-      /* The wait it is about, so Today says it once beside the wait itself (round 8, group E). Changed 25 December 2026 (37683c388): the
-         why is the account's one sentence for the wait, the words the report and Ask read, dated, not this list's own "for it". */
-      { do: 'Decide whether a price range counts as a budget.', why: 'Aisha is waiting on you for whether a price range counts as a budget, since Tuesday 22 September.', comesFrom: 'This comes from a blocker.', aboutIds: ['d-1'] },
-      { do: 'Decide whether to hire a second driver.', why: 'You raised this as still to decide.', comesFrom: 'Decision needed' },
-    ]);
-  });
-
-  /* Retest 22, D-02-R22-03: Otieno's wait ended in Ask at 01:49; the week, Today and the board still said he waited on Achieng at 17:50.
-     Changed 24 December 2026 (one-source plan, step 4): the week no longer reads each wait again when she opens it. The wait ending changes
-     the record, its follower builds the week again from the check-in's account (reports.listener.ts), and what she reads leaves it out. */
-  it('leaves out a wait that has ended since the week was first written, once the week is built again from the record', async () => {
-    const c = aCheckIn();
-    await c.svc.build('g1', AT);
-    const ended = { ...OPEN_DEPENDENCIES[0], status: 'CLEARED', clearedAt: new Date(AT.getTime() - 3_600_000), workItem: null };
-    c.prisma.groundDependency.findMany = jest.fn(async () => [ended, ...CLEARED]);
-    await c.svc.build('g1', AT);
-    const r = await c.svc.read('g1', LEAD, AT);
-    expect(r.forNextWeek).toEqual([
-      { do: 'Decide whether to hire a second driver.', why: 'You raised this as still to decide.', comesFrom: 'Decision needed' },
+      /* The wait it is about, so Today says it once beside the wait itself (round 8, group E). */
+      { do: 'Decide whether a price range counts as a budget.', why: 'Aisha is waiting on you for it.', comesFrom: 'This comes from a blocker.', aboutIds: ['d-1'] },
+      { do: 'Decide whether to hire a second driver.', why: 'You wrote this down as still to decide.', comesFrom: 'Decision needed' },
     ]);
   });
 
@@ -309,7 +281,7 @@ describe('a person reads only what is about them, and the team\'s own counts', (
     expect(r.eachPerson).toEqual([{ who: 'You', isYou: true, says: 'This week you said “Green Mart asked about the price, maybe 30 units” and “We sold 5 units at the market”.' }]);
     expect(r.inNumbers).toEqual([
       { figure: '67%', of: 'of check-ins made this week', says: '2 of the 3 check-ins due this week were made.' },
-      { figure: 'None', of: 'of the 2 things you said this week have a photo or document behind them', says: 'None of the 2 things you said this week have a photo or document behind them yet.' },
+      { figure: '0', of: 'things you said this week with a photo or document behind them', says: 'None of the 2 things you said this week have a photo or document behind them yet.' },
       { figure: '17', of: 'freezers sold', says: "The team's freezers sold went from 12 to 17 this week." },
       { figure: '254,000', of: 'spending this quarter', says: "The team's spending this quarter went from 200,000 to 254,000 this week." },
     ]);
@@ -323,7 +295,7 @@ describe('a person reads only what is about them, and the team\'s own counts', (
     );
     expect(r.whatChanged).toEqual({
       moved: ['You said the work was waiting on Wairimu for the price list, and it is no longer waiting.'],
-      dropped: ['You committed to visit Kwik Stores, and it was called off.'],
+      dropped: ['You committed to visit Kwik Stores, and it has been dropped.'],
       result: [
         "The team's freezers sold went from 12 to 17 this week.",
         "The team's spending this quarter went from 200,000 to 254,000 this week.",
@@ -365,7 +337,7 @@ describe('an admin of the organisation who does not run the check-in', () => {
     expect(r.forNextWeek).toBeUndefined();
     expect(r.inNumbers).toEqual([
       { figure: '67%', of: 'of check-ins made this week', says: '2 of the 3 check-ins due this week were made.' },
-      { figure: '1', of: 'of the 5 things people said this week has a photo or document behind it', says: '1 of the 5 things people said this week has a photo or document behind it.' },
+      { figure: '1', of: 'things people said this week with a photo or document behind them', says: '1 of the 5 things people said this week has a photo or document behind it.' },
       { figure: '17', of: 'freezers sold', says: "The team's freezers sold went from 12 to 17 this week, against the aim of 40." },
       { figure: '254,000', of: 'spending this quarter', says: 'The team\'s spending this quarter went from 200,000 to 254,000 this week, against the limit of 180,000. That is 74,000 over the limit.' },
       { figure: '9', of: "visits made, Aisha's number", says: 'It stayed at 9 this week.' },
@@ -391,7 +363,7 @@ describe('the parts on their own', () => {
 
   it('says "maybe 30 units" as they said it, never as a date or a count of its own', () => {
     const { theSentenceAbout } = jest.requireActual('./the-weekly-sentence-about-each-person');
-    expect(theSentenceAbout({ label: 'Participant A', checkedIn: true, lines: [{ text: 'Green Mart wants maybe 30 units.', type: 'numbers', saidWordForWord: true }] }))
+    expect(theSentenceAbout({ label: 'Participant A', checkedIn: true, lines: [{ text: 'Green Mart wants maybe 30 units.', type: 'numbers', documented: false, saidWordForWord: true }] }))
       .toBe('This week Participant A said “Green Mart wants maybe 30 units”.');
   });
 
@@ -596,11 +568,7 @@ describe('somebody an admin has not let in yet, as the lead reads the week', () 
   async function servedWithChidiHeld(held: boolean) {
     const c = aCheckIn();
     /* Everybody here has signed in once (decision 8 redone reads "joined" from that); only the hold differs. */
-    c.prisma.user = { findMany: jest.fn(async (a: any) => ((a?.where?.id?.in ?? []) as string[]).map((id) => ({ id, passwordHash: 'set' }))) };
-    /* Updated 15 December 2026 (group C fourth review): Chidi waits by the one fact of waiting, his place here held with a request for an
-       admin's yes; the old flag on his sign-in is no longer read by anybody. */
-    c.prisma.organizationMembership = { ...(c.prisma.organizationMembership ?? {}), findMany: jest.fn(async (a: any) => (held && a?.where?.heldForASeat === true ? [{ userId: 'u-chidi' }] : [])) };
-    c.prisma.membershipRequest = { ...(c.prisma.membershipRequest ?? {}), findMany: jest.fn(async () => (held ? [{ userId: 'u-chidi', status: 'PENDING', decidedByUserId: null, decidedAt: null }] : [])) };
+    c.prisma.user = { findMany: jest.fn(async (a: any) => (a?.where?.awaitingOrgApproval ? (held ? [{ id: 'u-chidi', awaitingOrgApproval: true }] : []) : ((a?.where?.id?.in ?? []) as string[]).map((id) => ({ id, passwordHash: 'set' })))) };
     await c.svc.build('g1', AT);
     return c.svc.read('g1', LEAD, AT);
   }
@@ -620,8 +588,8 @@ describe('somebody an admin has not let in yet, as the lead reads the week', () 
     const c = aCheckIn();
     /* Joined means accepted the invitation (13 October): the week page reads that from its own read of the people, as the database returns it. A sign-in is not joining. */
     const ground = await c.prisma.ground.findUnique();
-    c.prisma.ground.findUnique = jest.fn(async () => ({ ...ground, checkIns: CHECK_INS, participants: PARTIES.map((p) => (p.id === 'p-chidi' ? { ...p, cameThroughTheLink: false, acceptedAt: null, checkIns: [] } : { ...p, cameThroughTheLink: false, acceptedAt: new Date('2026-09-01T09:00:00Z'), checkIns: [] })) }));
-    c.prisma.user = { findMany: jest.fn(async (a: any) => ((a?.where?.id?.in ?? []) as string[]).filter((id) => id !== 'u-chidi').map((id) => ({ id, passwordHash: 'set' }))) };
+    c.prisma.ground.findUnique = jest.fn(async () => ({ ...ground, participants: PARTIES.map((p) => (p.id === 'p-chidi' ? { ...p, cameThroughTheLink: false, acceptedAt: null, checkIns: [] } : { ...p, cameThroughTheLink: false, acceptedAt: new Date('2026-09-01T09:00:00Z'), checkIns: [] })) }));
+    c.prisma.user = { findMany: jest.fn(async (a: any) => (a?.where?.awaitingOrgApproval ? [] : ((a?.where?.id?.in ?? []) as string[]).filter((id) => id !== 'u-chidi').map((id) => ({ id, passwordHash: 'set' })))) };
     c.prisma.emailVerificationToken = { findMany: jest.fn(async () => []) };
     await c.svc.build('g1', AT);
     const r = await c.svc.read('g1', LEAD, AT);
@@ -693,21 +661,15 @@ import { theSessionAndItsCount } from '../grounds/this-sessions-count';
 describe('the check-ins made this week, and the one count', () => {
   it('say the same people and the same number for the session this week', async () => {
     const { r } = await served(LEAD);
-    const { count } = theSessionAndItsCount({ sent: null, participants: PARTIES, checkIns: CHECK_INS, scenario: 'SALES_TEAM_CHECK', cadence: 'WEEKLY', timelineDays: null }, { now: AT });
+    const { count } = theSessionAndItsCount({ participants: PARTIES, checkIns: CHECK_INS, scenario: 'SALES_TEAM_CHECK', cadence: 'WEEKLY', timelineDays: null }, { now: AT });
     expect(count.session).toBe(5);
     expect([count.answered, count.ofPeople]).toEqual([2, 3]);
-    expect(count.says).toBe('2 of 3 have answered the fifth check-in.'); /* F5: the approved journey's words, naming the check-in it counts (D-12-R31-05) */
+    expect(count.says).toBe('2 of 3 have checked in.'); /* F5: the approved journey's words */
     expect(r.inNumbers![0]).toEqual({ figure: '67%', of: 'of check-ins made this week', says: '2 of the 3 check-ins due this week were made.' });
   });
 
-  /* Changed for fix plan 23, CC4 (D-08-R23-03): the week counts the check-ins due in the week. Sarah's and David's session opens on Monday
-     28 September, in the next week, so it was not due in this one, and the week says so; the one count still says 1 of 3 for the session,
-     which is the session's count, not the week's. Before, this case had the week read "1 of the 3 check-ins due this week was made" of a
-     week in which two of the three had nothing open. */
-  it('counts only the check-ins due in the week: a session that opens next week is not due in this one, though the one count holds it', async () => {
-    /* Round 3: Aisha (the lead) answered on Saturday; Sarah's and David's session opens on Monday. The week is read on Saturday, so the
-       clock says Saturday: a week is counted up to the moment it is read, never past the clock (D-079, one window). */
-    jest.setSystemTime(new Date('2026-09-26T10:00:00Z'));
+  it('counts somebody whose session has not opened for them yet, as the one count does, never "100%" over one', async () => {
+    /* Round 3: Aisha (the lead) answered on Saturday; Sarah's and David's session opens on Monday. */
     const sat = new Date('2026-09-26T08:00:00Z');
     const rows = [
       { id: 'r1', participantId: 'p-lead', sessionNumber: 1, status: 'COMPLETED', completedAt: sat, availableFrom: sat, createdAt: sat, isSetup: false },
@@ -717,163 +679,11 @@ describe('the check-ins made this week, and the one count', () => {
     const people = PARTIES.filter((p) => p.id !== 'p-chidi');
     const c = aCheckIn();
     c.prisma.checkIn.findMany = jest.fn(async () => rows);
-    /* The ground holds these rows too: the week reads its check-ins due from the account, which reads the board's count over them. */
-    c.prisma.ground.findUnique = jest.fn(async () => ({ ...(await (aCheckIn().prisma.ground.findUnique())), participants: people, checkIns: rows }));
+    c.prisma.ground.findUnique = jest.fn(async () => ({ ...(await (aCheckIn().prisma.ground.findUnique())), participants: people }));
     await c.svc.build('g1', new Date('2026-09-26T10:00:00Z'));
     const week = await c.svc.read('g1', LEAD, new Date('2026-09-26T10:00:00Z'));
-    const { count } = theSessionAndItsCount({ sent: null, participants: people, checkIns: rows, scenario: 'SALES_TEAM_CHECK', cadence: 'WEEKLY', timelineDays: null }, { now: new Date('2026-09-26T10:00:00Z') });
+    const { count } = theSessionAndItsCount({ participants: people, checkIns: rows, scenario: 'SALES_TEAM_CHECK', cadence: 'WEEKLY', timelineDays: null }, { now: new Date('2026-09-26T10:00:00Z') });
     expect([count.answered, count.ofPeople]).toEqual([1, 3]);
-    expect(week.inNumbers![0]).toEqual({ figure: '100%', of: 'of check-ins made this week', says: 'The one check-in due this week was made.' });
-    expect(JSON.stringify(week)).not.toMatch(/has not checked in this week/);
-    jest.setSystemTime(AT);
-  });
-
-  /* D-08-R23-03, the Shela Dunes week of 18 January: check-in 1 was answered before the week began, check-in 2 opens on 28 January, and
-     one person answered it early in the week. Only that one was due; nobody is written up as not having checked in. */
-  it('a week between two check-ins counts only the early answer, and says nobody did not check in', async () => {
-    const wed = new Date('2027-01-20T10:00:00Z');
-    jest.setSystemTime(wed);
-    const rows = [
-      { id: 's1a', participantId: 'p-aisha', sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2027-01-16T09:00:00Z'), availableFrom: new Date('2027-01-14T05:00:00Z'), createdAt: new Date('2027-01-13T05:00:00Z'), isSetup: false },
-      { id: 's1b', participantId: 'p-baraka', sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2027-01-17T09:00:00Z'), availableFrom: new Date('2027-01-14T05:00:00Z'), createdAt: new Date('2027-01-13T05:00:00Z'), isSetup: false },
-      { id: 's1c', participantId: 'p-chidi', sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2027-01-16T12:00:00Z'), availableFrom: new Date('2027-01-14T05:00:00Z'), createdAt: new Date('2027-01-13T05:00:00Z'), isSetup: false },
-      { id: 's2a', participantId: 'p-aisha', sessionNumber: 2, status: 'COMPLETED', completedAt: new Date('2027-01-18T14:00:00Z'), availableFrom: new Date('2027-01-28T05:00:00Z'), createdAt: new Date('2027-01-16T09:00:00Z'), isSetup: false },
-      { id: 's2b', participantId: 'p-baraka', sessionNumber: 2, status: 'NOT_STARTED', completedAt: null, availableFrom: new Date('2027-01-28T05:00:00Z'), createdAt: new Date('2027-01-17T09:00:00Z'), isSetup: false },
-      { id: 's2c', participantId: 'p-chidi', sessionNumber: 2, status: 'NOT_STARTED', completedAt: null, availableFrom: new Date('2027-01-28T05:00:00Z'), createdAt: new Date('2027-01-16T12:00:00Z'), isSetup: false },
-    ];
-    const c = aCheckIn();
-    c.prisma.checkIn.findMany = jest.fn(async ({ where }: any = {}) => (where?.status === 'COMPLETED' && where?.completedAt
-      ? rows.filter((r) => r.status === 'COMPLETED' && r.completedAt! >= where.completedAt.gte) : rows));
-    await c.svc.build('g1', wed);
-    const week = await c.svc.read('g1', LEAD, wed);
-    console.log(`THE LEAD READS THE WEEK OF 18 JANUARY\n${JSON.stringify(week.inNumbers?.[0])}\n${(week.eachPerson ?? []).map((e: any) => `${e.who}: ${e.says}`).join('\n')}`);
-    expect(week.inNumbers![0]).toEqual({ figure: '100%', of: 'of check-ins made this week', says: 'The one check-in due this week was made.' });
-    expect(JSON.stringify(week)).not.toMatch(/has not checked in this week/);
-    jest.setSystemTime(AT);
-  });
-});
-
-/*
- * THE WEEK READS ITS CHECK-INS DUE FROM THE ACCOUNT, BY THE BOARD'S OWN COUNT (retest 28, BD). D2U2's week read "5 of the 10 check-ins due
- * this week were made" beside the board's "3 of 10 have checked in": it counted those who answered last week's check-in late as this week's
- * (D-02-R28-09). And R8-03's week read "The one check-in due this week has not been made yet" beside the board's two answered (D-03-R28-01).
- */
-describe('the week and the board count the same check-ins', () => {
-  const week = async (rows: any[], when: Date) => {
-    jest.setSystemTime(when);
-    const c = aCheckIn();
-    c.prisma.checkIn.findMany = jest.fn(async () => rows);
-    await c.svc.build('g1', when);
-    const r = await c.svc.read('g1', LEAD, when);
-    /* The board's count, as the board reads it (theRoundOn, the one owner); the real one, as another case in this file's group mocks it. */
-    const count = (await jest.requireActual('../grounds/this-sessions-count').theRoundOn(c.prisma, 'g1', { now: when }))!.count;
-    jest.setSystemTime(AT);
-    return { r, count };
-  };
-  const row = (id: string, who: string, n: number, opens: string, answered: string | null) => ({
-    id, participantId: who, sessionNumber: n, status: answered ? 'COMPLETED' : 'NOT_STARTED', completedAt: answered ? new Date(answered) : null,
-    availableFrom: new Date(opens), createdAt: new Date(opens), isSetup: false,
-  });
-
-  it('a check-in from last week answered late this week is not one of this week\'s: the week says what the board says', async () => {
-    const rows = [
-      row('a1', 'p-aisha', 1, '2026-09-14T06:00:00Z', '2026-09-21T09:00:00Z'),
-      row('b1', 'p-baraka', 1, '2026-09-14T06:00:00Z', '2026-09-22T09:00:00Z'),
-      row('c1', 'p-chidi', 1, '2026-09-14T06:00:00Z', '2026-09-15T09:00:00Z'),
-      row('a2', 'p-aisha', 2, '2026-09-22T06:00:00Z', null),
-      row('b2', 'p-baraka', 2, '2026-09-22T06:00:00Z', null),
-      row('c2', 'p-chidi', 2, '2026-09-22T06:00:00Z', '2026-09-22T12:00:00Z'),
-    ];
-    const { r, count } = await week(rows, AT);
-    console.log(`THE LEAD READS (D2U2)\nThe board: ${count.says}\nThe week: ${r.inNumbers?.[0]?.says}`);
-    expect(count.says).toBe('1 of 3 has answered the second check-in.');
-    expect(r.inNumbers![0]).toEqual({ figure: '33%', of: 'of check-ins made this week', says: '1 of the 3 check-ins due this week was made.' });
-  });
-
-  it('a check-in that opens this week and was answered before it opened is made, as the board counts it', async () => {
-    /* Moses's first check-in opened on Thursday 21 January and he answered it on the 16th, before it opened. Here Aisha's opens on Tuesday
-       and she answered it on the Friday before; Baraka answered on Tuesday. */
-    const rows = [
-      { ...row('a1', 'p-aisha', 1, '2026-09-22T06:00:00Z', '2026-09-18T09:00:00Z'), createdAt: new Date('2026-09-15T09:00:00Z') },
-      { ...row('b1', 'p-baraka', 1, '2026-09-22T06:00:00Z', '2026-09-22T10:00:00Z'), createdAt: new Date('2026-09-15T09:00:00Z') },
-      { ...row('c1', 'p-chidi', 1, '2026-09-22T06:00:00Z', null), createdAt: new Date('2026-09-15T09:00:00Z') },
-    ];
-    const { r, count } = await week(rows, AT);
-    console.log(`THE LEAD READS (R8-03)\nThe board: ${count.says}\nThe week: ${r.inNumbers?.[0]?.says}`);
-    expect(count.says).toBe('2 of 3 have answered the first check-in.');
-    expect(r.inNumbers![0]).toEqual({ figure: '67%', of: 'of check-ins made this week', says: '2 of the 3 check-ins due this week were made.' });
-  });
-});
-
-/*
- * THE WEEK'S CHECK-INS ARE THE TEAM'S SESSIONS, BY THE ONE COUNT (fix plan 14, T3: D-02-R14-04, D-12-R14-03). D2U2's week read "19 of the 79
- * check-ins due this week were made": the lead's own extra check-ins were counted as sessions everybody owed, in each person's own numbering.
- * And a session finished and opened again for more is a check-in made.
- */
-describe('the check-ins made this week, with the lead\'s own extra check-ins and a session opened again', () => {
-  it('reads "All 3 check-ins due this week were made.", as the round counts it', async () => {
-    const c = aCheckIn();
-    const extra = Array.from({ length: 6 }, (_, i) => ({ id: `c-l${i}`, participantId: 'p-lead', sessionNumber: i + 2, status: 'COMPLETED', optional: true, completedAt: new Date(`2026-09-2${1 + (i % 2)}T1${i}:00:00Z`), availableFrom: null, createdAt: new Date('2026-09-21T06:00:00Z'), isSetup: false }));
-    const rows = [...CHECK_INS.map((r) => (r.id === 'c-c5' ? { ...r, status: 'IN_PROGRESS', completedAt: new Date('2026-09-22T15:00:00Z') } : r)), ...extra];
-    const assessments = c.prisma.checkIn.findMany;
-    c.prisma.checkIn.findMany = jest.fn(async (a: any) => (a?.select?.sessionReport ? assessments(a) : rows));
-    await c.svc.build('g1', AT);
-    const r = await c.svc.read('g1', LEAD, AT);
-    expect(r.inNumbers![0]).toEqual({ figure: '100%', of: 'of check-ins made this week', says: 'All 3 check-ins due this week were made.' });
-    expect(JSON.stringify(r)).not.toMatch(/of the (?:9|10|11|12) check-ins/);
-  });
-});
-
-/*
- * PROOF IN THE WEEK IS COUNTED BY THING, FROM THE ONE OWNER (fix plan 14, T4: D-12-R14-05). Peter's weekly line read "5 things have proof
- * behind them" beside "3 delivered with proof" on Your team: the week kept its own tally of lines. One file sent three times is one proof.
- */
-describe('the things with proof this week, by thing', () => {
-  it('Baraka\'s three lines on the one price sheet he sent three times are one thing with proof', async () => {
-    const c = aCheckIn();
-    const sheet = (id: string, h: number) => ({ id, participantId: 'p-baraka', type: 'PROGRESS', text: 'Here is the price sheet for Green Mart.', anchoredDocumentId: 'doc-sheet', recallBased: false, standing: 'proved', createdAt: new Date(`2026-09-22T1${h}:00:00Z`) });
-    c.prisma.recordEntry.findMany = jest.fn(async () => [...ROWS, sheet('l-s1', 1), sheet('l-s2', 2), sheet('l-s3', 3)]);
-    await c.svc.build('g1', AT);
-    const r = await c.svc.read('g1', LEAD, AT);
-    /* Changed 21 December (fix plan 16, V2: D-02-R16-07): the things said are the record's lines said (the-lines-said.ts), the five rows and
-       the price sheet once (sent three times, the same words), so 6, where it counted the readings of the check-ins. */
-    expect((r.inNumbers ?? []).find((f: any) => /photo or document/.test(f.of))).toEqual({ figure: '2', of: 'of the 6 things people said this week have a photo or document behind them', says: '2 of the 6 things people said this week have a photo or document behind them.' });
-    /* And the sentence about Baraka reads the same count, never his proved lines (fix plan 15, U4: D-12-R14-05). */
-    const baraka = r.eachPerson.find((e: any) => e.who === 'Baraka')!.says;
-    expect(baraka).toContain('One thing Baraka said has proof behind it.');
-    expect(baraka).not.toMatch(/[0-9]+ things Baraka said have proof/);
-  });
-});
-
-/*
- * EVERY STILL-OPEN LINE THE BOARD LISTS IS IN THE WEEK (fix plan 19, Y5: D-03-R19-04). R8-03's week had no "For you to do next week" at
- * all beside the board's two Still open lines, because the week read only the lines that need the lead. The letter has no board beside it.
- */
-/* Changed 24 December 2026 (the 21 December demo run, E): what is still open is the account's, so the week no longer reads a line the report's model stored as still open. */
-describe('the week holds what the board still has open (Y5)', () => {
-  it('a line the report stored as still open is not read into the week', async () => {
-    const c = aCheckIn();
-    c.prisma.report.findUnique = jest.fn(async () => ({
-      divergences: [], builtAt: new Date('2026-09-23T09:00:00Z'),
-      stillOpen: [{ says: 'No signed job cards have arrived yet for the six repaired tanks.', settledBy: 'The next step is for Participant B to send the six signed job cards.', needsTheLead: false }],
-    }));
-    await c.svc.build('g1', AT);
-    const r = await c.svc.read('g1', LEAD, AT);
-    expect(JSON.stringify(r.forNextWeek ?? [])).not.toMatch(/signed job cards/);
-  });
-});
-
-/* D2U2's week of 11 January read "Zawadi Njeri has not checked in this week" of somebody who joined on 18 January (Y5, D-02-R19-07). */
-describe('somebody who joined after the week is not in it (Y5)', () => {
-  it('the lead reads nothing about them, and the week counts only the people who were in it', async () => {
-    const c = aCheckIn();
-    const zawadi = { ...party('p-zawadi', 'u-zawadi', 'RESPONDENT', 'Zawadi', 9), createdAt: new Date('2026-09-28T09:00:00Z') };
-    const asStored = c.prisma.ground.findUnique;
-    c.prisma.ground.findUnique = jest.fn(async (q: any) => ({ ...(await asStored(q)), participants: [...PARTIES, zawadi] }));
-    await c.svc.build('g1', AT);
-    const withHer = await c.svc.read('g1', LEAD, AT);
-    const before = await served(LEAD);
-    expect(withHer.eachPerson.find((e: any) => e.who === 'Zawadi')).toBeUndefined();
-    expect(withHer.inNumbers).toEqual(before.r.inNumbers);
+    expect(week.inNumbers![0]).toEqual({ figure: '33%', of: 'of check-ins made this week', says: '1 of the 3 check-ins due this week was made.' });
   });
 });

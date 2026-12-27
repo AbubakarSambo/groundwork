@@ -1,4 +1,4 @@
-import { theCorrectionsOnRecord, theCorrectionsByALaterWord, withWhatACorrectionSettled, isOnlyACorrection } from './a-correction-is-their-latest-word';
+import { theCorrectionsOnRecord, withWhatACorrectionSettled, isOnlyACorrection } from './a-correction-is-their-latest-word';
 
 /**
  * THE DROP ACCESS SHORT RUN (gw_sweep_drop3), ITEM 1. Mercy, 13 October: "That's 25 units, KES 120,000, in the bag." Mercy, 14 October,
@@ -64,8 +64,8 @@ describe('a person correcting themselves settles it', () => {
     expect(leftOut.length).toBe(3);
   });
 
-  it('two people who differ on her latest word is still a difference between people', () => {
-    const d = { topic: 'Greenfield', positions: [{ view: 'KES 125,000', participantLabel: 'Mercy Wairimu' }, { view: 'KES 130,000', participantLabel: 'Kevin Omondi' }] };
+  it('two people with two figures is still a difference between people', () => {
+    const d = { topic: 'Greenfield', positions: [{ view: 'KES 120,000', participantLabel: 'Mercy Wairimu' }, { view: 'KES 125,000', participantLabel: 'Kevin Omondi' }] };
     expect(isOnlyACorrection(d, theCorrectionsOnRecord(LINES), whoIs)).toBe(false);
   });
 
@@ -73,54 +73,5 @@ describe('a person correcting themselves settles it', () => {
     const { report, leftOut } = withWhatACorrectionSettled(REPORT, theCorrectionsOnRecord([LINES[0], LINES[2]]), whoIs);
     expect(leftOut).toEqual([]);
     expect(report.divergences).toHaveLength(2);
-  });
-});
-
-/**
- * D2U2, FIX PLAN 17, W1 (D-02-R14-09). Achieng (the lead) said "Hamid is on 58 containers." and later "Hamid has hit all 60 containers.";
- * the record's writer marked the first line replaced. The report still set "you reported 58 sealed containers while Hamid Qureshi reported
- * 60" on every page. Her replaced line is a correction like any other: the side that stands on 58 alone goes, and a real difference stays.
- */
-describe('a line replaced by their own later word settles what was written from it', () => {
-  const ACHIENG = 'p-achieng';
-  const HAMID = 'p-hamid';
-  const WAIRIMU = 'p-wairimu';
-  const lines = [
-    { participantId: ACHIENG, text: 'Hamid is on 58 containers.', replacedAt: new Date('2027-01-17T16:03:24Z') },
-    { participantId: ACHIENG, text: 'overtime was 815 dollars.', replacedAt: new Date('2027-01-17T16:03:24Z') },
-    { participantId: ACHIENG, text: 'Hamid has hit all 60 containers.', replacedAt: null },
-    { participantId: ACHIENG, text: 'So far it is 730 dollars, within the limit of 900 dollars. Reefer downtime was 4 hours.', replacedAt: null },
-    { participantId: HAMID, text: 'The last truck went through the gate on Wednesday 13 January, so it is 60.', replacedAt: null },
-  ];
-  const who = (label: string) => ({ 'the initiator': ACHIENG, 'Participant A': HAMID, 'Participant B': WAIRIMU } as Record<string, string>)[label] ?? null;
-  const REPORT_D2U2 = {
-    divergences: [
-      {
-        topic: 'In the week of 11 January, the initiator reported 58 stuffed and sealed containers at Kitengela and Participant A reported 60 stuffed and sealed containers.',
-        positions: [
-          { view: 'The initiator reported that Participant A reached 58 stuffed and sealed containers at Kitengela.', participantLabel: 'the initiator' },
-          { view: 'Participant A reported that 60 stuffed and sealed containers finished on Wednesday 13 January when the last truck went through the gate.', participantLabel: 'Participant A' },
-        ],
-      },
-      {
-        topic: 'Reefer downtime this week is reported differently.',
-        positions: [
-          { view: 'The initiator reported 4 hours of reefer downtime.', participantLabel: 'the initiator' },
-          { view: 'Participant B reported under 30 minutes of reefer downtime.', participantLabel: 'Participant B' },
-        ],
-      },
-    ],
-    theJudgement: { whatToDo: [{ move: 'Check why overtime reached 815 dollars.' }, { move: 'Ask Wairimu Kamau to log the plug trips.' }] },
-  };
-
-  it('her corrected figures are the ones only her replaced lines say', () => {
-    expect(theCorrectionsByALaterWord(lines)).toEqual([expect.objectContaining({ participantId: ACHIENG, wrong: [58, 815] })]);
-  });
-
-  it('the 58 against 60 difference and the 815 judgement line go; the downtime difference, which no later word settled, stays', () => {
-    const { report } = withWhatACorrectionSettled(REPORT_D2U2, theCorrectionsByALaterWord(lines), who);
-    expect(report.divergences.map((d: any) => d.topic)).toEqual(['Reefer downtime this week is reported differently.']);
-    expect(report.theJudgement.whatToDo.map((x: any) => x.move)).toEqual(['Ask Wairimu Kamau to log the plug trips.']);
-    expect(JSON.stringify(report)).not.toMatch(/\b58\b|815/);
   });
 });

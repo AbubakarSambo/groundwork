@@ -56,8 +56,6 @@ function contextFor(userId: string, o: { releaseOne: boolean; kindOfWork?: strin
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => o.expectations ?? DROP_EXPECTATIONS()) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    /* The targets are read from where each thing stands, beside the check-in (R3). */
-    groundObjective: { findMany: async () => ground.objectives ?? [] },
     user: { findUnique: jest.fn(async () => ({ role: userId === GRACE ? 'ADMIN' : 'MEMBER', organizationId: 'org1' })) },
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'GROWTH', subscriptionStatus: 'active', freeExtensionUsed: false, release1SalesBoardOn: o.releaseOne }) },

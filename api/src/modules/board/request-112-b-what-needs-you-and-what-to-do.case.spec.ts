@@ -46,7 +46,7 @@ describe('request 112 (b): what Bisi, who runs it, can do about each item', () =
   it('somebody waiting on her: reply in her check-in, with the name', async () => {
     const b = await boardAs(RUN, ...BISI);
     expect(leadAction(b, 'waiting-on-the-lead-d-kwame')).toEqual({
-      label: 'Reply in your check-in', says: 'Say in your check-in what you will do for Kwame Mensah, and by when.', goesTo: 'check-in',
+      label: 'Reply in your check-in', says: 'Tell Groundwork in your check-in what you will do for Kwame Mensah, and by when.', goesTo: 'check-in',
     });
   });
 
@@ -59,11 +59,11 @@ describe('request 112 (b): what Bisi, who runs it, can do about each item', () =
     });
   });
 
-  it('a wait on a colleague: "Ask Kwame", on the Files page, where a question for his next check-in is kept', async () => {
+  it('a wait on a colleague: "Ask Kwame", under References and resources, where a question for his next check-in is kept', async () => {
     const b = await boardAs(RUN, ...BISI);
     expect(decision(b, 'Ngozi Eze says the work is waiting on Kwame Mensah for the signed forms')).toEqual({
       label: 'Ask Kwame',
-      says: "Write on the Files page what to ask Kwame Mensah, and it will be asked in Kwame Mensah's next check-in.",
+      says: "Tell Groundwork under References and resources what to ask Kwame Mensah, and it will ask in Kwame Mensah's next check-in.",
       goesTo: 'context',
     });
   });
@@ -90,13 +90,13 @@ describe('request 112 (b): what Bisi, who runs it, can do about each item', () =
   it('a question with two answers of her own is not turned into choices nobody wrote', async () => {
     const b = await boardAs(RUN, ...BISI);
     expect(decision(b, 'Whether the 120m')).toEqual({
-      label: 'Open Files', says: 'Write down what you decided on the Files page, and close this line there.', goesTo: 'context',
+      label: 'Open References and resources', says: 'Write down what you decided under References and resources, and close this line there.', goesTo: 'context',
     });
   });
 
   it('a goal she has not told somebody about: talk it through, then say so in her check-in', async () => {
     const b = await boardAs({ ...RUN, personObjectives: [{ id: 'po-1', groundId: 'g-1', participantId: 'p-ngozi', text: 'Ngozi should close 20 facilities.', authoredBy: 'lead', awareness: 'NOT_TOLD' }] }, ...BISI);
-    expect(leadAction(b, 'tell-p-ngozi')).toEqual({ label: 'Open your check-in', says: 'Talk it through with them first. Then say in your check-in that you have.', goesTo: 'check-in' });
+    expect(leadAction(b, 'tell-p-ngozi')).toEqual({ label: 'Open your check-in', says: 'Talk it through with them first. Then tell Groundwork in your check-in that you have.', goesTo: 'check-in' });
   });
 
   it('every sentence is a full sentence, with no colon, dash or arrow joining pieces', async () => {
@@ -165,7 +165,7 @@ describe('request 112 (b): the lead\'s answer to a question she wrote down', () 
 
   it('a question with two answers of her own is refused in a sentence', async () => {
     const { svc } = service({ ...LINE, id: 'ci-either', text: 'Whether the 120m counts what was approved or what was disbursed.' });
-    await expect(svc.answerADecision('g-1', 'ci-either', 'u-bisi', true)).rejects.toThrow('This is not a question with a yes or a no. Write down what you decided on the Files page.');
+    await expect(svc.answerADecision('g-1', 'ci-either', 'u-bisi', true)).rejects.toThrow('This is not a question with a yes or a no. Write down what you decided under References and resources.');
   });
 
   it('a question already answered is not answered twice', async () => {

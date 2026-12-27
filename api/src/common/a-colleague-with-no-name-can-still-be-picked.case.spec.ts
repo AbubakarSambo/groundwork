@@ -19,7 +19,7 @@ const db: any = {
     findUnique: async () => ({ role: 'LEAD' }),
     findMany: async () => Object.keys(people).filter((id) => id !== 'mira').map((id) => ({ userId: id, role: 'MEMBER', team: team[id], user: people[id] })),
   },
-  user: { findUnique: async () => ({ email: 'mira@riverbank.test' }) },
+  user: { findUnique: async () => ({ awaitingOrgApproval: false, email: 'mira@riverbank.test' }) },
   groundParticipant: { findMany: async () => [] },
 };
 

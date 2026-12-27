@@ -1,7 +1,7 @@
 import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
 
 /**
- * PILOTS, 13 OCTOBER 2026, E11. Brian finished on WhatsApp, read "Your check-in is finished. Your answers are in. Your record is being written. Your report
+ * PILOTS, 13 OCTOBER 2026, E11. Brian finished on WhatsApp, read "Your check-in is complete and on record. Your report
  * follows in a moment." and no report followed: his number was on his sign-in, saved on People, and not on the roster.
  */
 describe('the report follows to the number on the sign-in', () => {

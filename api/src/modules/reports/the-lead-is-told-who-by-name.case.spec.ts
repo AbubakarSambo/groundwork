@@ -30,7 +30,7 @@ import { ReportsListener } from './reports.listener';
 describe('the lead is not told somebody checked in who said nothing', () => {
   const run = async (theySaidSomething: boolean) => {
     const prisma: any = { ground: { findUnique: jest.fn(async (a: any) => {
-      const person = (id: string, first: string, email: string) => ({ id, managingOnly: false, user: { email, firstName: first, lastName: 'Okeke', isActive: true, deletedAt: null }, checkIns: id === 'p-chidi' && !theySaidSomething ? [] : [{ id: 'c' }] });
+      const person = (id: string, first: string, email: string) => ({ id, managingOnly: false, user: { email, firstName: first, lastName: 'Okeke', isActive: true, deletedAt: null, awaitingOrgApproval: false }, checkIns: id === 'p-chidi' && !theySaidSomething ? [] : [{ id: 'c' }] });
       return { label: 'Sales team, Q4', initiator: { email: 'wairimu@x.test' }, participants: [person('p-lead', 'Wairimu', 'wairimu@x.test'), person('p-chidi', 'Chidi', 'chidi@x.test')] };
     }) } };
     const email: any = { sendParticipantCheckedIn: jest.fn(async () => undefined) };

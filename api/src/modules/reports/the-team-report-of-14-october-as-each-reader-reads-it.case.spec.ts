@@ -85,7 +85,7 @@ describe('the team’s report for Wednesday 14 October, as Grace is served it', 
     const listed = theOpenQuestionsThenTheDeals(gaps, pidOf('Grace'), nameOf, grace.whatIsNotKnownYetFromTheDeals, 3);
     expect(listed).toEqual([
       { title: 'Whether Joseph brought the samples for Tuskys Westgate on Thursday 15 October', says: 'Nobody has said since. Next: Mercy will be asked.' },
-      { title: 'When Wanjiru, Ali, Rose and Mr Kariuki will buy', says: 'There is no buying date yet for any of them. Next: Joseph, Kevin and Mercy will be asked.' },
+      { title: 'When Wanjiru, Ali, Rose and Mr Kariuki will buy', says: 'No buying date is on record for any of them. Next: Joseph, Kevin and Mercy will be asked.' },
       { title: 'What Upper Hill Offices needs', says: 'Kevin has not reached Paul since 12 October. Next: Kevin will be asked.' },
     ]);
     expect(JSON.stringify(listed)).not.toMatch(/How are you making your number|asked Grace/);

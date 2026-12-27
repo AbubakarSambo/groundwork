@@ -43,7 +43,7 @@ describe('the outstanding list is told in sentences, with the sourced facts kept
     expect(seenSystem).toMatch(/Never read the matters out one by one/);
     expect(seenFacts.join(' ')).toMatch(/Source: what they told Groundwork on 12 November 2026/);
     expect(seenFacts.join(' ')).toMatch(/Kemi Adebayo said it was done|only what somebody said/);
-    expect(seenFacts.find((f) => /Sahel Print/.test(f))).toMatch(/It (waits|has waited) on Grace Ogunleye/);
+    expect(seenFacts.find((f) => /Sahel Print/.test(f))).toMatch(/It waits on Grace Ogunleye/);
   });
 
   it('says the count in code, the account the model wrote, and how many more it did not mention', async () => {

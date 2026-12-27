@@ -16,7 +16,7 @@ vi.mock('@/components/gw/EachPerson', () => ({ EachPerson: () => null }))
 vi.mock('@/components/gw/DeliveredPanel', () => ({ DeliveredPanel: () => null }))
 
 const cards = [
-  { id: 'c1', kind: 'question', says: 'Your assistant will ask Aisha "Which accounts actually have a buying process?"', heading: 'A question, from Q4 notes.pdf. It would go in questions you want asked.', landsIn: 'Questions you want asked', from: 'Q4 notes.pdf', fromThePlan: 'which accounts actually have a buying process', note: 'This question is not asked until you confirm it. You can confirm it, change it or leave it out.' },
+  { id: 'c1', kind: 'question', says: 'Groundwork will ask Aisha: "Which accounts actually have a buying process?"', heading: 'A question, from Q4 notes.pdf. It would go in questions you want asked.', landsIn: 'Questions you want asked', from: 'Q4 notes.pdf', fromThePlan: 'which accounts actually have a buying process', note: 'This question is not asked until you confirm it. You can confirm it, change it or leave it out.' },
   { id: 'c2', kind: 'decision', says: 'It is not decided yet whether the Lagos target stays at 12m.', heading: 'A decision, from Q4 notes.pdf. It would go in still to decide.', landsIn: 'Still to decide', from: 'Q4 notes.pdf', fromThePlan: 'not decided whether the Lagos target stays at 12m' },
 ]
 const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)

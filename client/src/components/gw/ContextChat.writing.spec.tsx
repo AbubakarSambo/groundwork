@@ -30,13 +30,13 @@ function mount() {
 describe('Context chat: the writing indicator', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('shows "Your assistant is writing…" while the opening turn is being fetched, and clears it once it lands', async () => {
+  it('shows "Groundwork is writing…" while the opening turn is being fetched, and clears it once it lands', async () => {
     let resolveOpening!: (v: unknown) => void
     ;(groundsApi.contextChat as any).mockReturnValue(new Promise((resolve) => { resolveOpening = resolve }))
     mount()
-    expect(await screen.findByText('Your assistant is writing…')).toBeTruthy()
+    expect(await screen.findByText('Groundwork is writing…')).toBeTruthy()
     resolveOpening({ reply: 'What should this check-in be held against?', done: false })
     expect(await screen.findByText('What should this check-in be held against?')).toBeTruthy()
-    expect(screen.queryByText('Your assistant is writing…')).toBeNull()
+    expect(screen.queryByText('Groundwork is writing…')).toBeNull()
   })
 })

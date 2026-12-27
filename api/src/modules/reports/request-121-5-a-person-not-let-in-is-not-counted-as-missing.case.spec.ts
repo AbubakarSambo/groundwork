@@ -15,12 +15,8 @@ function service(awaiting: string[]) {
   svc.prisma = {
     checkIn: { findMany: jest.fn(async () => ['p-rukia', 'p-amani', 'p-neema'].map((participantId) => ({ participantId, sessionNumber: 1 }))) },
     groundParticipant: {
-      findMany: jest.fn(async () => PARTIES.map((p) => ({ id: p.id, userId: `u-${p.id}`, ground: { organizationId: 'org-1' } }))),
+      findMany: jest.fn(async () => PARTIES.map((p) => ({ id: p.id, userId: `u-${p.id}`, user: { awaitingOrgApproval: awaiting.includes(p.id) } }))),
     },
-    /* Updated 15 December 2026 (group C fourth review): somebody waiting is held at the door by their place here, held, with a request
-       for an admin's yes, as the one reader of waiting reads it; the old flag on their sign-in is no longer read by anybody. */
-    organizationMembership: { findMany: jest.fn(async () => awaiting.map((id) => ({ userId: `u-${id}` }))) },
-    membershipRequest: { findMany: jest.fn(async () => awaiting.map((id) => ({ userId: `u-${id}`, status: 'PENDING', decidedByUserId: null, decidedAt: null }))) },
   };
   return svc;
 }

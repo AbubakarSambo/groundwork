@@ -28,13 +28,7 @@ async function theMails(session2: { participantId: string; status: string }[], g
   };
   const service: any = Object.create(ReportsService.prototype);
   service.prisma = {
-    /* With its check-ins where they are asked for, as the database gives them to the round's one count (theRoundOn): everybody's check-in
-       1, answered, and this round's own rows. */
-    ground: { findUnique: jest.fn(async (a: any) => ({ id: 'g', label: 'Sales team, Q4', initiatorId: 'u-grace', scenario: 'GOAL_ALIGNMENT', participants: people, ...ground,
-      ...(a?.select?.checkIns ? { checkIns: [
-        ...people.filter((p) => p.partyType !== 'INITIATOR').map((p) => ({ id: `${p.id}-1`, participantId: p.id, sessionNumber: 1, status: 'COMPLETED', turns: [{ id: `t-${p.id}-1` }] })),
-        ...session2.map((c) => ({ id: `${c.participantId}-2`, ...c, sessionNumber: 2, turns: ['COMPLETED', 'DECLINED'].includes(c.status) ? [{ id: `t-${c.participantId}-2` }] : [] })),
-      ] } : {}) })) },
+    ground: { findUnique: jest.fn(async () => ({ id: 'g', label: 'Sales team, Q4', initiatorId: 'u-grace', scenario: 'GOAL_ALIGNMENT', participants: people, ...ground })) },
     reportNotice: { findMany: jest.fn(async () => []), create: jest.fn(async () => ({})), deleteMany: jest.fn() },
     /* Changed 6 December (Msingi round 7, R6-2): who was asked and who answered is the one count every page reads (howManyHaveAnswered),
        read from each person's rows, no longer the mail's own read of the session, which counted the lead's set-up as an answer. */

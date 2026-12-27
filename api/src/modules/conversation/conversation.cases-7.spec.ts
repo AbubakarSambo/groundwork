@@ -1,73 +1,82 @@
 /* Written by tools/merge-specs/merge.mjs: run it again rather than editing this file. Each case file keeps its
    own describe, so its hooks and variables stay its own; the code under test is loaded once for all of them. */
-describe('a-close-is-never-cut-to-two-words', () => {
-  require('./a-close-is-never-cut-to-two-words.case.spec');
+describe('a-colleagues-target-is-not-given-to-your-check-in', () => {
+  require('./a-colleagues-target-is-not-given-to-your-check-in.case.spec');
 });
-describe('a-commitment-is-read-back-from-a-commitment', () => {
-  require('./a-commitment-is-read-back-from-a-commitment.case.spec');
+describe('a-correction-is-not-a-new-session', () => {
+  require('./a-correction-is-not-a-new-session.case.spec');
 });
-describe('a-date-in-the-middle-is-still-one-promise', () => {
-  require('./a-date-in-the-middle-is-still-one-promise.case.spec');
+describe('a-courtesy-and-a-finish-are-read-by-meaning', () => {
+  require('./a-courtesy-and-a-finish-are-read-by-meaning.case.spec');
 });
-describe('a-difference-is-not-a-mistake', () => {
-  require('./a-difference-is-not-a-mistake.case.spec');
+describe('a-day-is-named-right', () => {
+  require('./a-day-is-named-right.case.spec');
 });
-describe('a-final-report-is-not-editable', () => {
-  require('./a-final-report-is-not-editable.case.spec');
+describe('a-failed-read-is-not-nothing-here', () => {
+  require('./a-failed-read-is-not-nothing-here.case.spec');
 });
-describe('a-last-time-is-their-own-words', () => {
-  require('./a-last-time-is-their-own-words.case.spec');
+describe('a-figure-for-each-one-is-not-a-count', () => {
+  require('./a-figure-for-each-one-is-not-a-count.case.spec');
+});
+describe('a-hedge-is-not-a-fact', () => {
+  require('./a-hedge-is-not-a-fact.case.spec');
+});
+describe('a-hold-must-actually-hold', () => {
+  require('./a-hold-must-actually-hold.case.spec');
+});
+describe('a-late-answer-is-the-answer-for-that-day', () => {
+  require('./a-late-answer-is-the-answer-for-that-day.case.spec');
 });
 describe('a-missed-morning-is-not-a-cancelled-reminder', () => {
   require('./a-missed-morning-is-not-a-cancelled-reminder.case.spec');
 });
-describe('a-number-typed-into-a-check-in-is-hidden', () => {
-  require('./a-number-typed-into-a-check-in-is-hidden.case.spec');
+describe('a-pattern-is-asked-about-never-named', () => {
+  require('./a-pattern-is-asked-about-never-named.case.spec');
 });
-describe('a-persons-session-is-not-handed-the-leads-words', () => {
-  require('./a-persons-session-is-not-handed-the-leads-words.case.spec');
+describe('a-period-before-you-started-is-not-yours', () => {
+  require('./a-period-before-you-started-is-not-yours.case.spec');
 });
-describe('a-promise-reaches-the-interview-whole', () => {
-  require('./a-promise-reaches-the-interview-whole.case.spec');
+describe('a-promise-somebody-else-made', () => {
+  require('./a-promise-somebody-else-made.case.spec');
 });
-describe('a-quotation-is-never-improved', () => {
-  require('./a-quotation-is-never-improved.case.spec');
+describe('a-refusal-that-asks-must-be-answerable', () => {
+  require('./a-refusal-that-asks-must-be-answerable.case.spec');
 });
-describe('a-record-line-with-a-name-nobody-typed', () => {
-  require('./a-record-line-with-a-name-nobody-typed.case.spec');
+describe('a-stand-in-label-never-reaches-the-conversation', () => {
+  require('./a-stand-in-label-never-reaches-the-conversation.case.spec');
 });
-describe('a-request-offered-in-the-check-in', () => {
-  require('./a-request-offered-in-the-check-in.case.spec');
+describe('a-thing-the-lead-listed-is-not-theirs', () => {
+  require('./a-thing-the-lead-listed-is-not-theirs.case.spec');
 });
-describe('a-sentence-with-a-word-missing', () => {
-  require('./a-sentence-with-a-word-missing.case.spec');
+describe('a-tool-schema-the-converter-cannot-read', () => {
+  require('./a-tool-schema-the-converter-cannot-read.case.spec');
 });
-describe('a-stream-that-never-arrives-does-not-wait-for-ever', () => {
-  require('./a-stream-that-never-arrives-does-not-wait-for-ever.case.spec');
+describe('a-transcript-serves-only-what-is-theirs', () => {
+  require('./a-transcript-serves-only-what-is-theirs.case.spec');
 });
-describe('a-turn-still-asking-is-not-a-close', () => {
-  require('./a-turn-still-asking-is-not-a-close.case.spec');
+describe('a-wait-for-a-check-in-is-not-a-wait', () => {
+  require('./a-wait-for-a-check-in-is-not-a-wait.case.spec');
 });
-describe('a-wait-ends-only-on-a-line-that-shows-it', () => {
-  require('./a-wait-ends-only-on-a-line-that-shows-it.case.spec');
+describe('a-wait-is-over-from-what-it-means', () => {
+  require('./a-wait-is-over-from-what-it-means.case.spec');
 });
-describe('acute-shock-pack', () => {
-  require('./acute-shock-pack.case.spec');
+describe('a-wait-said-done-is-cleared', () => {
+  require('./a-wait-said-done-is-cleared.case.spec');
 });
-describe('anchor-ideas-are-served-plainly', () => {
-  require('./anchor-ideas-are-served-plainly.case.spec');
+describe('absence-is-not-a-signal', () => {
+  require('./absence-is-not-a-signal.case.spec');
 });
-describe('b-012-b-111-b-133-the-prompts-say-it', () => {
-  require('./b-012-b-111-b-133-the-prompts-say-it.case.spec');
-});
-describe('chidis-joined-answer-is-in-his-read-back', () => {
-  require('./chidis-joined-answer-is-in-his-read-back.case.spec');
+describe('asking-for-what-they-left-out.wiring', () => {
+  require('./asking-for-what-they-left-out.wiring.case.spec');
 });
 describe('documents-are-bounded-and-it-says-so', () => {
   require('./documents-are-bounded-and-it-says-so.case.spec');
 });
-describe('expectations-are-written-down', () => {
-  require('./expectations-are-written-down.case.spec');
+describe('every-guard-reaches-every-conversation', () => {
+  require('./every-guard-reaches-every-conversation.case.spec');
+});
+describe('groundwork-manages-the-check-in-from-the-night-run', () => {
+  require('./groundwork-manages-the-check-in-from-the-night-run.case.spec');
 });
 describe('hafsahs-approved-wordings-e8', () => {
   require('./hafsahs-approved-wordings-e8.case.spec');
@@ -75,81 +84,75 @@ describe('hafsahs-approved-wordings-e8', () => {
 describe('it-must-not-ask-what-setup-collected', () => {
   require('./it-must-not-ask-what-setup-collected.case.spec');
 });
-describe('microchipshit', () => {
-  require('./microchipshit.case.spec');
+describe('kevins-tuesday-read-back-and-repeat', () => {
+  require('./kevins-tuesday-read-back-and-repeat.case.spec');
 });
-describe('no-goodbye-in-a-turn-that-is-not-the-last', () => {
-  require('./no-goodbye-in-a-turn-that-is-not-the-last.case.spec');
+describe('my-transcript-is-only-mine', () => {
+  require('./my-transcript-is-only-mine.case.spec');
 });
-describe('nothing-sent-presses-or-accuses', () => {
-  require('./nothing-sent-presses-or-accuses.case.spec');
+describe('no-dangling-conditional', () => {
+  require('./no-dangling-conditional.case.spec');
 });
-describe('one-length-for-every-reply', () => {
-  require('./one-length-for-every-reply.case.spec');
+describe('nobody-is-told-what-a-colleague-said-or-that-they-said-it', () => {
+  require('./nobody-is-told-what-a-colleague-said-or-that-they-said-it.case.spec');
 });
-describe('one-voice-i', () => {
-  require('./one-voice-i.case.spec');
+describe('part-of-a-wait-or-an-outside-bodys-answer', () => {
+  require('./part-of-a-wait-or-an-outside-bodys-answer.case.spec');
 });
-describe('people-not-check-ins-have-answered', () => {
-  require('./people-not-check-ins-have-answered.case.spec');
+describe('participant-ground-context', () => {
+  require('./participant-ground-context.case.spec');
 });
-describe('proof-is-asked-for-once', () => {
-  require('./proof-is-asked-for-once.case.spec');
+describe('person-style-wiring', () => {
+  require('./person-style-wiring.case.spec');
 });
-describe('said-it-back-twice', () => {
-  require('./said-it-back-twice.case.spec');
+describe('said-once-is-there', () => {
+  require('./said-once-is-there.case.spec');
 });
-describe('settled-by-proof', () => {
-  require('./settled-by-proof.case.spec');
+describe('scenario-prompt-wiring', () => {
+  require('./scenario-prompt-wiring.case.spec');
+});
+describe('schema-conversion', () => {
+  require('./schema-conversion.case.spec');
+});
+describe('somebody-over-the-plan-takes-no-new-part', () => {
+  require('./somebody-over-the-plan-takes-no-new-part.case.spec');
 });
 describe('thats-all-i-can-do-is-not-leaving', () => {
   require('./thats-all-i-can-do-is-not-leaving.case.spec');
 });
-describe('the-anchor-walls-hold-for-a-check-in-with-its-scenario', () => {
-  require('./the-anchor-walls-hold-for-a-check-in-with-its-scenario.case.spec');
+describe('the-bar-reads-the-last-thing-they-said', () => {
+  require('./the-bar-reads-the-last-thing-they-said.case.spec');
 });
-describe('the-check-ins-read-references-and-resources', () => {
-  require('./the-check-ins-read-references-and-resources.case.spec');
+describe('the-convener-is-not-a-participant', () => {
+  require('./the-convener-is-not-a-participant.case.spec');
 });
-describe('the-date-question-is-asked-once', () => {
-  require('./the-date-question-is-asked-once.case.spec');
+describe('the-end-card-in-simpler-words', () => {
+  require('./the-end-card-in-simpler-words.case.spec');
 });
-describe('the-final-check', () => {
-  require('./the-final-check.case.spec');
+describe('the-extractor-is-handed-both-speakers', () => {
+  require('./the-extractor-is-handed-both-speakers.case.spec');
 });
-describe('the-lead-is-not-the-new-hire', () => {
-  require('./the-lead-is-not-the-new-hire.case.spec');
+describe('the-improvement-does-not-cost-the-continuity', () => {
+  require('./the-improvement-does-not-cost-the-continuity.case.spec');
 });
-describe('the-marker-however-it-is-bracketed', () => {
-  require('./the-marker-however-it-is-bracketed.case.spec');
+describe('the-number-she-said-is-kept', () => {
+  require('./the-number-she-said-is-kept.case.spec');
 });
-describe('the-person-is-told-what-they-gave', () => {
-  require('./the-person-is-told-what-they-gave.case.spec');
+describe('the-record-keeps-what-somebody-else-did', () => {
+  require('./the-record-keeps-what-somebody-else-did.case.spec');
 });
-describe('the-read-back-is-the-assessment', () => {
-  require('./the-read-back-is-the-assessment.case.spec');
+describe('the-same-wait-is-one-row', () => {
+  require('./the-same-wait-is-one-row.case.spec');
 });
-describe('the-same-burden-on-both-sides', () => {
-  require('./the-same-burden-on-both-sides.case.spec');
+describe('what-does-not-add-up', () => {
+  require('./what-does-not-add-up.case.spec');
 });
-describe('the-session-knows-whose-document-it-is', () => {
-  require('./the-session-knows-whose-document-it-is.case.spec');
-});
-describe('the-work-they-mentioned-is-read-from-the-assessment', () => {
-  require('./the-work-they-mentioned-is-read-from-the-assessment.case.spec');
-});
-describe('use-simpler-words-in-the-conversation', () => {
-  require('./use-simpler-words-in-the-conversation.case.spec');
-});
-describe('what-happened-to-a-promise-is-read-from-the-assessment', () => {
-  require('./what-happened-to-a-promise-is-read-from-the-assessment.case.spec');
-});
-describe('what-was-sent-backs-the-line-it-was-sent-for', () => {
-  require('./what-was-sent-backs-the-line-it-was-sent-for.case.spec');
+describe('what-every-check-in-owes', () => {
+  require('./what-every-check-in-owes.case.spec');
 });
 describe('where-the-blocker-started', () => {
   require('./where-the-blocker-started.case.spec');
 });
-describe('why-is-decided-where-the-words-are', () => {
-  require('./why-is-decided-where-the-words-are.case.spec');
+describe('which-blocks-actually-fire', () => {
+  require('./which-blocks-actually-fire.case.spec');
 });

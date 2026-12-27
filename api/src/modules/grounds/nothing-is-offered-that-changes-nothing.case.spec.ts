@@ -71,12 +71,3 @@ describe('through the set-up conversation, as the lead reads it', () => {
     expect(written.join('')).not.toMatch(/FORTNIGHTLY/);
   });
 });
-
-/* D-192: an older check-in said "runs for 105 days" from its stored length while its end said 107 days were left. */
-describe('the length said is the run from its start to its end', () => {
-  it('reads the end date, never the stored length', () => {
-    const older = { timelineDays: 105, timelineStated: true, cadence: 'WEEKLY', createdAt: new Date('2027-01-01T00:00:00Z'), startsAt: new Date('2027-01-01T00:00:00Z'), endsAt: new Date('2027-05-01T00:00:00Z') };
-    expect(alreadyHowItIs(older as any, { kind: 'timeline', days: 120 })).toBe('This check-in already runs for 120 days, so nothing needs to change.');
-    expect(alreadyHowItIs(older as any, { kind: 'timeline', days: 105 })).toBeNull();
-  });
-});

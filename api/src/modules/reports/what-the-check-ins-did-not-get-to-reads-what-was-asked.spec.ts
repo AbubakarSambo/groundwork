@@ -40,12 +40,4 @@ describe('what the check-ins did not get to', () => {
       asked: ['Their check-in 2 is still open, so what it has not asked them yet is still to come and is never something the check-in failed to ask.'] }], [], 2);
     expect(text).toContain('      Their check-in 2 is still open');
   });
-
-  /* Round 8, 11 December 2026: "On 25 November, the check-in did not ask Tobi Adeyemi for a signed job card", when it had, as a request. */
-  it('every turn reaches it whole, a request with no question mark included', () => {
-    const svc = readFileSync(join(__dirname, 'reports.service.ts'), 'utf8');
-    const asked = svc.slice(svc.indexOf('const whatTheyWereAsked'), svc.indexOf('.slice(-30)', svc.indexOf('const whatTheyWereAsked')));
-    expect(asked).not.toMatch(/\\\?/);
-    expect(asked).not.toContain('.slice(-400)');
-  });
 });

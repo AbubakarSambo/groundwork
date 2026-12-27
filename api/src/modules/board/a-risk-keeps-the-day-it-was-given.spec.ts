@@ -1,6 +1,5 @@
 import { writeTheRisks, whatTheRiskWriterReads, theRiskKeptOn, theRisksAsThisReaderReadsThem, onlyTheRisksThatHold, THE_RISK_WRITER_PROMPT, THE_RISK_WRITER_SCHEMA } from './the-risk-writer';
 import { answeringBothReadings } from './the-risk-writers-two-readings.stand-in';
-import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * A RISK KEEPS THE LATEST USEFUL DAY IT WAS FIRST GIVEN (Msingi round 9, R9-14).
@@ -16,10 +15,7 @@ const PEOPLE = [
   { id: 'p-baraka', userId: BARAKA, nameGiven: null, leftAt: null, managingOnly: true, partyType: null, createdAt: new Date('2026-11-01T00:00:00Z'), user: { firstName: 'Baraka' } },
   { id: 'p-imani', userId: 'u-imani', nameGiven: null, leftAt: null, managingOnly: false, partyType: null, createdAt: new Date('2026-11-01T00:00:00Z'), user: { firstName: 'Imani' } },
 ];
-/* Changed 24 December 2026 (one-source plan, step 4): the model's sentence holds no fact of the account in its own words (the depot is the
-   item's own detail, and a figure or a day is said only as a pointer), so it is kept, and read, as it is here. */
-const SAID = 'The cold room has stayed warm since the weekend, and the dairy stock in it could spoil unless the cooling unit is repaired or the stock is moved.';
-const SAYS = [{ about: [], says: SAID }]; /* Changed again the same day: a sentence the model writes is its facts and its own words. */
+const SAYS = 'The Nakuru cold room has stayed at 9 to 11 C since Saturday 7 November, and dairy stock worth about KES 2,300,000 could spoil unless the cooling unit is repaired or the stock is moved.';
 
 function theNakuruCheckIn() {
   const items: any[] = [{ id: 'i-cold', kind: 'office item', name: 'Cold room is a bit warm, 9 to 11', stage: 'Logged', dueAt: null, ownerParticipantId: 'p-imani', sourceEntryId: null, fields: { 'Business unit': 'Nakuru' } }];
@@ -61,45 +57,27 @@ describe('a risk keeps the latest useful day it was first given (R9-14)', () => 
     const { prisma, items } = theNakuruCheckIn();
     seen.length = 0;
     for (const d of ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14']) {
-      await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatGivesToday()), history: async () => null }, 'g-stock', morning(d));
+      await writeTheRisks({ prisma, anthropic: aModelThatGivesToday(), history: async () => null }, 'g-stock', morning(d));
       expect(theRiskKeptOn(items[0].fields)!.actBy).toBe('2026-11-11');
     }
-    expect(seen[0]).not.toContain('itsRiskWasKeptWithTheLatestUsefulDay');
-    expect(seen[3]).toContain('"itsRiskWasKeptWithTheLatestUsefulDay":"Wednesday 11 November"');
+    expect(seen[0]).not.toContain('Its risk was kept with');
+    expect(seen[3]).toContain('Its risk was kept with the latest useful day Wednesday 11 November 2026.');
   });
 
   it('a passed day reads as passed, to the lead and to the person it is on', async () => {
     const { prisma } = theNakuruCheckIn();
-    for (const d of ['2026-11-11', '2026-11-14']) await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatGivesToday()), history: async () => null }, 'g-stock', morning(d));
+    for (const d of ['2026-11-11', '2026-11-14']) await writeTheRisks({ prisma, anthropic: aModelThatGivesToday(), history: async () => null }, 'g-stock', morning(d));
     const [barakas] = await theRisksAsThisReaderReadsThem(prisma, 'g-stock', { runsIt: true, participantId: null }, morning('2026-11-14'));
-    expect(barakas.text).toBe(`${SAID} The latest useful day to act was Wednesday 11 November, so it needs acting on now. Imani is the one to act on it.`);
+    expect(barakas.text).toBe(`${SAYS} The latest useful day to act was Wednesday 11 November, so it needs acting on now. Imani is the one to act on it.`);
     const [imanis] = await theRisksAsThisReaderReadsThem(prisma, 'g-stock', { runsIt: false, participantId: 'p-imani' }, morning('2026-11-14'));
-    expect(imanis.text).toBe(`${SAID} The latest useful day to act was Wednesday 11 November, so it needs acting on now. It is yours to act on.`);
+    expect(imanis.text).toBe(`${SAYS} The latest useful day to act was Wednesday 11 November, so it needs acting on now. It is yours to act on.`);
     expect(barakas.text).not.toMatch(/Today, Saturday 14 November/);
-  });
-
-  /*
-   * AND WHAT IT SAID WAS AT STAKE (recording 18, F2.6). Tunde's spare parts risk was kept with Thursday 7 January, the last day of free storage
-   * at Apapa, and Tuesday's and Wednesday's lists said the demurrage from Friday. On Thursday, after his "approved", the rewrite kept the day
-   * and said only that no approval letter was filed: the writer was told the day, never what the day was for.
-   */
-  it('the next write is shown what the kept risk said was at stake, and told it stands until the record ends it', async () => {
-    const { prisma } = theNakuruCheckIn();
-    seen.length = 0;
-    const withAShortLine: any = answeringBothReadings({ extract: async (_s: string, messages: any[]) => {
-      seen.push(String(messages[0].content));
-      return { risks: [{ item: 'i-cold', says_to_the_lead: SAYS, says_to_the_team: SAYS, in_short: 'The dairy in the Nakuru cold room could spoil by 2026-11-11.', latest_useful_date: '2026-11-11', rests_on: 'record', who_acts: 'p-imani' }] };
-    } });
-    for (const d of ['2026-11-11', '2026-11-12']) await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(withAShortLine), history: async () => null }, 'g-stock', morning(d));
-    expect(seen[0]).not.toContain('whatItsRiskSaidWasAtStake');
-    expect(seen[1]).toContain('"whatItsRiskSaidWasAtStake":"The dairy in the Nakuru cold room could spoil by Wednesday 11 November."');
-    expect(THE_RISK_WRITER_PROMPT).toContain('Where an item shows what its risk said was at stake, that is still at stake, and is said, until something new on the record ends it');
   });
 
   it('a new thing on the record that changes the deadline moves it', async () => {
     const { prisma, items } = theNakuruCheckIn();
-    await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatGivesToday()), history: async () => null }, 'g-stock', morning('2026-11-11'));
-    await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatGivesToday({ day: '2026-11-17', by: 'the stock was moved to the Kisumu cold room until the repair on Tuesday 17 November' })), history: async () => null }, 'g-stock', morning('2026-11-12'));
+    await writeTheRisks({ prisma, anthropic: aModelThatGivesToday(), history: async () => null }, 'g-stock', morning('2026-11-11'));
+    await writeTheRisks({ prisma, anthropic: aModelThatGivesToday({ day: '2026-11-17', by: 'the stock was moved to the Kisumu cold room until the repair on Tuesday 17 November' }), history: async () => null }, 'g-stock', morning('2026-11-12'));
     expect(theRiskKeptOn(items[0].fields)!.actBy).toBe('2026-11-17');
   });
 
@@ -111,6 +89,6 @@ describe('a risk keeps the latest useful day it was first given (R9-14)', () => 
 
   it('the reading hands no kept day for an item with no risk', async () => {
     const r = (await whatTheRiskWriterReads({ prisma: theNakuruCheckIn().prisma, anthropic: null, history: async () => null }, 'g-stock', morning('2026-11-11')))!;
-    expect(r.content).not.toContain('itsRiskWasKeptWithTheLatestUsefulDay');
+    expect(r.content).not.toContain('Its risk was kept with');
   });
 });

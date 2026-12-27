@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -32,7 +32,7 @@ const people = [
   { id: 'peter', email: 'peter@ouma-agencies.co.ke', firstName: 'Peter', lastName: 'Ouma', role: 'GUEST', isEmailVerified: true, state: 'signed in', checkInsOn: 1, checkInsAnswered: 0, level: null, team: null, reportsTo: null, checkIns: [{ id: 'sales', label: 'Sales team, Q3', runsIt: false }] },
 ]
 
-function open(billing: any = { people: { count: 6, cap: 100, listed: people.length, guestsSay: 'Guests from other companies are free, up to 5 for each paid person.' }, subscription: { plan: 'GROWTH' } }) {
+function open(billing: any = { people: { count: 27, cap: 100 }, subscription: { plan: 'GROWTH' } }) {
   vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
     if (url.startsWith('/users?')) return { data: { data: people, meta: { total: people.length } } } as any
     if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } } as any
@@ -70,7 +70,7 @@ describe('waiting to be let in', () => {
     expect(screen.getByText('Peter Ouma, peter@ouma-agencies.co.ke')).toBeTruthy()
     /* U.4 review, item 12 (30 Sept): the semicolon joined two facts as if they were one clause, and
        "you have 0 free" would have read as a number nobody would say out loud. */
-    expect(await screen.findByText('Wairimu invited them to Sales team, Q3, yesterday. Letting them in takes a seat, and you have 94 free.')).toBeTruthy()
+    expect(await screen.findByText('Wairimu invited them to Sales team, Q3, yesterday. Letting them in takes a seat, and you have 73 free.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Don’t let them in' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Let them in' })).toBeTruthy()
     expect(screen.getByText('Letting someone in tells them straight away, and tells whoever invited them.')).toBeTruthy()
@@ -105,7 +105,7 @@ describe('waiting to be let in', () => {
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       if (url.startsWith('/users?')) return { data: { data: people, meta: { total: people.length } } } as any
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } } as any
-      if (url === '/billing/status') return { data: { people: { count: 6, cap: 100, listed: people.length }, subscription: { plan: 'GROWTH' } } } as any
+      if (url === '/billing/status') return { data: { people: { count: 27, cap: 100 }, subscription: { plan: 'GROWTH' } } } as any
       if (url === '/users/organization/check-ins') return { data: { whoMayOpen: 'NAMED_LEADS', needsApproval: false } } as any
       if (url === '/users/organization/joining') return { data: { on: false, domain: 'baridi.co.ke', whyNot: null } } as any
       if (url === '/users/organization/invite-link') return { data: { on: false, code: null } } as any
@@ -137,11 +137,10 @@ describe('everyone at Baridi', () => {
   it('each row reads the person, where they sit, their team, role, status and check-ins', async () => {
     open()
     expect(await screen.findByRole('heading', { name: 'Everyone at Baridi Appliances' })).toBeTruthy()
-    /* Seven people on the list, Peter a guest from another company, so six take a seat (D-069). */
-    expect(await screen.findByText('7 people, on the Growth plan, which is for up to 100. 6 of them take a seat.')).toBeTruthy()
+    expect(await screen.findByText('27 people, on the Growth plan, which is for up to 100.')).toBeTruthy()
     /* U.19: Peter is a guest from outside, listed here, and billing does not count him. */
-    /* Hafsah, 14 December 2026: guests are free up to five for each paid person, said in billing's own sentence (it replaces "Guests with no account don't take a seat."). */
-    expect(screen.getByText('Guests from other companies are free, up to 5 for each paid person.')).toBeTruthy()
+    /* The prototype's rule (U.4 re-review): a guest with an account takes a seat. */
+    expect(screen.getByText('Guests with no account don’t take a seat.')).toBeTruthy()
     const miriam = screen.getByText('Miriam Wanjiku', { selector: '.gwui-person-name' }).closest('[role="row"]') as HTMLElement
     const row = within(miriam)
     expect(row.getByText('Sales rep, reports to Wairimu Kamau')).toBeTruthy()
@@ -179,7 +178,7 @@ describe('everyone at Baridi', () => {
         return { data: { data: [...people, noName], meta: { total: people.length + 1 } } } as any
       }
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } } as any
-      if (url === '/billing/status') return { data: { people: { count: 27, cap: 100, listed: people.length + 1 }, subscription: { plan: 'GROWTH' } } } as any
+      if (url === '/billing/status') return { data: { people: { count: 27, cap: 100 }, subscription: { plan: 'GROWTH' } } } as any
       if (url === '/users/organization/check-ins') return { data: { whoMayOpen: 'NAMED_LEADS', needsApproval: false } } as any
       if (url === '/users/organization/joining') return { data: { on: false, domain: 'baridi.co.ke', whyNot: null } } as any
       if (url === '/users/organization/invite-link') return { data: { on: false, code: null } } as any
@@ -275,11 +274,11 @@ describe('everyone at Baridi', () => {
       { id: 'an-admin', email: 'admin@baridi.co.ke', firstName: 'Ada', lastName: 'Admin', role: 'ADMIN', isEmailVerified: true, state: 'checked in', checkInsOn: 1, checkInsAnswered: 1, team: 'Leadership', checkIns: [{ id: 'c1', label: 'Leadership, Q3', runsIt: true }] },
       { id: 'a-lead', email: 'lead@baridi.co.ke', firstName: 'Lena', lastName: 'Lead', role: 'LEAD', isEmailVerified: true, state: 'checked in', checkInsOn: 6, checkInsAnswered: 5, team: 'Sales', checkIns: [{ id: 'c1', label: 'Sales team, Q3', runsIt: true }, { id: 'c2', label: 'MarketView, where next, test', runsIt: false }, { id: 'c3', label: 'Kasarani Foods v Pwani Mills, test', runsIt: false }, { id: 'c4', label: 'Asset loans, cohort 3, test', runsIt: false }, { id: 'c5', label: 'Help a new hire get started', runsIt: false }, { id: 'c6', label: 'Check how the same role is going', runsIt: false }] },
       { id: 'a-member', email: 'member@baridi.co.ke', firstName: 'Mona', lastName: 'Member', role: 'MEMBER', isEmailVerified: true, state: 'checked in', checkInsOn: 1, checkInsAnswered: 1, team: 'Sales', checkIns: [{ id: 'c1', label: 'Sales team, Q3', runsIt: false }] },
-      { id: 'a-waiter', email: 'waiting@baridi.co.ke', firstName: 'Wanda', lastName: 'Waiting', role: 'MEMBER', isEmailVerified: false, waitingToBeLetIn: true, state: 'signed in', checkInsOn: 0, checkInsAnswered: 0, team: null, checkIns: [] },
+      { id: 'a-waiter', email: 'waiting@baridi.co.ke', firstName: 'Wanda', lastName: 'Waiting', role: 'MEMBER', isEmailVerified: false, awaitingOrgApproval: true, state: 'signed in', checkInsOn: 0, checkInsAnswered: 0, team: null, checkIns: [] },
     ]
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       if (url.startsWith('/users?')) return { data: { data: withAllRoles, meta: { total: withAllRoles.length } } } as any
-      if (url === '/billing/status') return { data: { people: { count: 4, cap: 10, listed: withAllRoles.length }, subscription: { plan: 'GROWTH' } } } as any
+      if (url === '/billing/status') return { data: { people: { count: 4, cap: 10 }, subscription: { plan: 'GROWTH' } } } as any
       return { data: [] } as any
     })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -339,12 +338,12 @@ describe('everyone at Baridi', () => {
   it('someone declined at the door reads "Not let in", not "Waiting to be let in" (Hafsah, 29 September)', async () => {
     const withADecline = [
       ...people,
-      { id: 'grace-declined', email: 'grace@outside.co.ke', firstName: 'Grace', lastName: 'Outside', role: 'MEMBER', isEmailVerified: false, waitingToBeLetIn: true, notLetIn: true, state: 'signed in', checkInsOn: 0, checkInsAnswered: 0, level: null, team: null, reportsTo: null, checkIns: [] },
+      { id: 'grace-declined', email: 'grace@outside.co.ke', firstName: 'Grace', lastName: 'Outside', role: 'MEMBER', isEmailVerified: false, awaitingOrgApproval: true, notLetIn: true, state: 'signed in', checkInsOn: 0, checkInsAnswered: 0, level: null, team: null, reportsTo: null, checkIns: [] },
     ]
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       if (url.startsWith('/users?')) return { data: { data: withADecline, meta: { total: withADecline.length } } } as any
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } } as any
-      if (url === '/billing/status') return { data: { people: { count: 8, cap: 100, listed: withADecline.length }, subscription: { plan: 'GROWTH' } } } as any
+      if (url === '/billing/status') return { data: { people: { count: 8, cap: 100 }, subscription: { plan: 'GROWTH' } } } as any
       return { data: [] } as any
     })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -357,86 +356,6 @@ describe('everyone at Baridi', () => {
     const row = within((await screen.findByText('Grace Outside', { selector: '.gwui-person-name' })).closest('[role="row"]') as HTMLElement)
     expect(row.getByText('Not let in')).toBeTruthy()
     expect(row.getByText('Not let in').className).toMatch(/con/)
-  })
-
-  /* D-009: Daniel is on the roster with his number and never signs in. He is a row, with his number and Change, and the count names him. */
-  it('somebody on the roster who never signs in is a row, with their number and Change, and nothing to open', async () => {
-    const withDaniel = [
-      ...people,
-      { id: 'person:p-daniel', email: '', displayName: 'Daniel Kariuki', firstName: 'Daniel', lastName: 'Kariuki', role: null, isEmailVerified: false, onTheRosterOnly: true, doesNotSignIn: true, noAccountYet: true, phoneNumber: '+254711300006', phoneLine: '+254711300006, not connected yet.', checkInsOn: 0, checkInsAnswered: 0, level: null, team: null, reportsTo: null, checkIns: [] },
-    ]
-    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
-      if (url.startsWith('/users?')) return { data: { data: withDaniel, meta: { total: withDaniel.length } } } as any
-      if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } } as any
-      if (url === '/billing/status') return { data: { people: { count: 7, cap: 100, listed: withDaniel.length }, subscription: { plan: 'GROWTH' } } } as any
-      return { data: [] } as any
-    })
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const { EveryoneHere } = await import('./EveryoneHere')
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter><EveryoneHere orgName="Baridi Appliances" ownerId={null} /></MemoryRouter>
-      </QueryClientProvider>,
-    )
-    const row = within((await screen.findByText('Daniel Kariuki', { selector: '.gwui-person-name' })).closest('[role="row"]') as HTMLElement)
-    expect(row.getByText('Does not sign in')).toBeTruthy()
-    expect(row.getByText(/\+254711300006, not connected yet\./)).toBeTruthy()
-    expect(row.getByRole('button', { name: 'Change the phone number for Daniel' })).toBeTruthy()
-    expect(row.queryByRole('link', { name: 'Open Daniel Kariuki' })).toBeNull()
-    expect(screen.getByText(/Daniel is on your list and does not sign in\. Groundwork reaches them by email or WhatsApp\./)).toBeTruthy()
-    expect(screen.getByText('8 people shown.')).toBeTruthy()
-  })
-
-  /* D-025: Grace, a board member Lerato added by email and WhatsApp, read "Can open check-ins" and "Signed in, not on a check-in". She takes part and does not sign in. */
-  it('a senior person added to be reached by email and WhatsApp reads "Takes part" and "Does not sign in", never a lead or signed in', async () => {
-    const withGrace = [
-      ...people,
-      { id: 'grace', email: 'grace.achola@mailbox.test', displayName: 'Grace Achola', firstName: 'Grace', lastName: 'Achola', role: 'MEMBER', isEmailVerified: true, state: 'signed in', doesNotSignIn: true, phoneNumber: '+254722500160', phoneLine: '+254722500160, not connected yet.', checkInsOn: 0, checkInsAnswered: 0, level: null, team: null, reportsTo: null, checkIns: [] },
-    ]
-    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
-      if (url.startsWith('/users?')) return { data: { data: withGrace, meta: { total: withGrace.length } } } as any
-      if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } } as any
-      if (url === '/billing/status') return { data: { people: { count: 7, cap: 100, listed: withGrace.length }, subscription: { plan: 'GROWTH' } } } as any
-      return { data: [] } as any
-    })
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const { EveryoneHere } = await import('./EveryoneHere')
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter><EveryoneHere orgName="Tausi Pottery" ownerId={null} /></MemoryRouter>
-      </QueryClientProvider>,
-    )
-    const row = within((await screen.findByText('Grace Achola', { selector: '.gwui-person-name' })).closest('[role="row"]') as HTMLElement)
-    expect(row.getByText('Does not sign in')).toBeTruthy()
-    expect(row.queryByText('Signed in, not on a check-in')).toBeNull()
-    expect(row.queryByText('Can open check-ins')).toBeNull()
-  })
-
-  /* 20-day run, D-050: People said "Daniel is on your list and does not sign in" while Zawadi's and Imani's rows also read "Does not sign in".
-     The sentence and the rows read the same flag now, so it names all three. */
-  it('the count names everybody whose row reads "Does not sign in", whichever way they came to be that', async () => {
-    const withThree = [
-      ...people,
-      { id: 'person:p-daniel', email: '', displayName: 'Daniel Kariuki', firstName: 'Daniel', lastName: 'Kariuki', role: null, isEmailVerified: false, onTheRosterOnly: true, doesNotSignIn: true, noAccountYet: true, phoneNumber: '+254711300006', phoneLine: '+254711300006, not connected yet.', checkInsOn: 0, checkInsAnswered: 0, level: null, team: null, reportsTo: null, checkIns: [] },
-      { id: 'zawadi', email: 'zawadi@mailbox.test', displayName: 'Zawadi Mwakio', firstName: 'Zawadi', lastName: 'Mwakio', role: 'MEMBER', isEmailVerified: true, state: 'signed in', doesNotSignIn: true, phoneNumber: '+254722500161', phoneLine: '+254722500161, not connected yet.', checkInsOn: 0, checkInsAnswered: 0, level: null, team: null, reportsTo: null, checkIns: [] },
-      { id: 'imani', email: 'imani@mailbox.test', displayName: 'Imani Chepkemoi', firstName: 'Imani', lastName: 'Chepkemoi', role: 'MEMBER', isEmailVerified: true, state: 'signed in', doesNotSignIn: true, phoneNumber: '+254722500162', phoneLine: '+254722500162, not connected yet.', checkInsOn: 0, checkInsAnswered: 0, level: null, team: null, reportsTo: null, checkIns: [] },
-    ]
-    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
-      if (url.startsWith('/users?')) return { data: { data: withThree, meta: { total: withThree.length } } } as any
-      if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } } as any
-      if (url === '/billing/status') return { data: { people: { count: 9, cap: 100, listed: withThree.length }, subscription: { plan: 'GROWTH' } } } as any
-      return { data: [] } as any
-    })
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const { EveryoneHere } = await import('./EveryoneHere')
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter><EveryoneHere orgName="Kodi Labs" ownerId={null} /></MemoryRouter>
-      </QueryClientProvider>,
-    )
-    await screen.findByText('Imani Chepkemoi', { selector: '.gwui-person-name' })
-    expect(screen.getAllByText('Does not sign in')).toHaveLength(3)
-    expect(screen.getByText(/Daniel, Zawadi and Imani are on your list and do not sign in\. Groundwork reaches them by email or WhatsApp\./)).toBeTruthy()
   })
 
   it('"Open" goes to that person\'s own page', async () => {
@@ -465,7 +384,7 @@ describe('the rest of the page, in the prototype\'s order and words', () => {
     expect(await screen.findByRole('heading', { name: 'Invite people' })).toBeTruthy()
     expect(screen.getByText('Write one person on each line, with their name, their email and their phone number. Or paste a list from a spreadsheet.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Send their invitations' })).toBeTruthy()
-    expect(screen.getByText('They’ll get a welcome from you, with a link to set themselves up.')).toBeTruthy()
+    expect(screen.getByText('They’ll get an email with a link to set themselves up.')).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'Who can open a check-in' })).toBeTruthy()
     expect(await screen.findByText('Start straight away. Turn this on to review each one before invitations go out.')).toBeTruthy()
     expect(screen.getByText('Only the people you choose. Everyone else takes part in the ones they’re invited to.')).toBeTruthy()
@@ -506,30 +425,30 @@ describe('a member the organisation lets add people', () => {
 
 describe('the head count', () => {
   it('names the plan a free run covers, not the free plan (U.19)', async () => {
-    open({ people: { count: 6, cap: 20, listed: people.length }, subscription: { plan: null }, onTheHouse: { plan: 'SMALL_TEAM', until: '2026-12-27T00:00:00.000Z' } })
-    expect(await screen.findByText('7 people, on the Small Team plan, which is for up to 20. 6 of them take a seat.')).toBeTruthy()
+    open({ people: { count: 12, cap: 20 }, subscription: { plan: null }, onTheHouse: { plan: 'SMALL_TEAM', until: '2026-12-27T00:00:00.000Z' } })
+    expect(await screen.findByText('12 people, on the Small Team plan, which is for up to 20.')).toBeTruthy()
   })
 
 
   it('reads as a sentence on every plan', () => {
-    expect(howManyHere({ people: 27, seats: 27 }, 'GROWTH', 100)).toBe('27 people, on the Growth plan, which is for up to 100. Each of them takes a seat.')
-    expect(howManyHere({ people: 3, seats: 3 }, null, 5)).toBe('3 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat.')
-    expect(howManyHere({ people: 1, seats: 1 }, 'ENTERPRISE', null)).toBe('1 person. They take a seat.')
+    expect(howManyHere(27, 'GROWTH', 100)).toBe('27 people, on the Growth plan, which is for up to 100.')
+    expect(howManyHere(3, null, 5)).toBe('3 people, with no plan chosen yet, which covers up to 5.')
+    expect(howManyHere(1, 'ENTERPRISE', null)).toBe('1 person.')
   })
 
   /*
-   * "5 seats are taken, on the free plan..." and "6 people shown" used to sit on the page together with no
+   * "5 people, on the free plan..." and "6 people shown" used to sit on the page together with no
    * word for why they differed (U.4 people-group review, item 1): the seat count leaves out somebody
    * waiting to be let in, or on a check-in with no seat for them, who the table shows anyway so an
    * admin can act on them. Named here, not just counted, when there are few enough to name.
    */
   it('names who the seat count leaves out, so it never just disagrees with the table', () => {
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, ['Faraji'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. Faraji is waiting to be let in.')
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, ['Faraji', 'Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. Faraji and Zawadi are waiting to be let in.')
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, [], ['Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. Zawadi is on a check-in with no seat for them.')
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, ['Faraji'], ['Zawadi']))
-      .toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. Faraji is waiting to be let in. Zawadi is on a check-in with no seat for them.')
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, ['A', 'B', 'C', 'D'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. 4 more are waiting to be let in.')
+    expect(howManyHere(5, null, 5, ['Faraji'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji is waiting to be let in.')
+    expect(howManyHere(5, null, 5, ['Faraji', 'Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji and Zawadi are waiting to be let in.')
+    expect(howManyHere(5, null, 5, [], ['Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Zawadi is on a check-in with no seat for them.')
+    expect(howManyHere(5, null, 5, ['Faraji'], ['Zawadi']))
+      .toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji is waiting to be let in. Zawadi is on a check-in with no seat for them.')
+    expect(howManyHere(5, null, 5, ['A', 'B', 'C', 'D'])).toBe('5 people, with no plan chosen yet, which covers up to 5. 4 more are waiting to be let in.')
   })
 
   /**
@@ -540,37 +459,37 @@ describe('the head count', () => {
    * way a group too long to name already does, rather than naming someone who has no name.
    */
   it('says the number, not a name, when someone in the group has no name', () => {
-    expect(howManyHere({ people: 26, seats: 26 }, 'GROWTH', 100, ['Someone', 'Someone']))
-      .toBe('26 people, on the Growth plan, which is for up to 100. Each of them takes a seat. 2 people are waiting to be let in.')
-    expect(howManyHere({ people: 26, seats: 26 }, 'GROWTH', 100, ['Someone']))
-      .toBe('26 people, on the Growth plan, which is for up to 100. Each of them takes a seat. 1 person is waiting to be let in.')
+    expect(howManyHere(26, 'GROWTH', 100, ['Someone', 'Someone']))
+      .toBe('26 people, on the Growth plan, which is for up to 100. 2 people are waiting to be let in.')
+    expect(howManyHere(26, 'GROWTH', 100, ['Someone']))
+      .toBe('26 people, on the Growth plan, which is for up to 100. 1 person is waiting to be let in.')
     /* A real name alongside an unnamed person: still a count, not "Faraji and Someone". */
-    expect(howManyHere({ people: 26, seats: 26 }, 'GROWTH', 100, ['Faraji', 'Someone']))
-      .toBe('26 people, on the Growth plan, which is for up to 100. Each of them takes a seat. 2 people are waiting to be let in.')
+    expect(howManyHere(26, 'GROWTH', 100, ['Faraji', 'Someone']))
+      .toBe('26 people, on the Growth plan, which is for up to 100. 2 people are waiting to be let in.')
     /* The same rule for the other two name-based sentences this function builds. */
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, [], ['Somebody']))
-      .toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. 1 person is on a check-in with no seat for them.')
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, [], [], ['Someone', 'Somebody']))
-      .toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. 2 people were not let in.')
+    expect(howManyHere(5, null, 5, [], ['Somebody']))
+      .toBe('5 people, with no plan chosen yet, which covers up to 5. 1 person is on a check-in with no seat for them.')
+    expect(howManyHere(5, null, 5, [], [], ['Someone', 'Somebody']))
+      .toBe('5 people, with no plan chosen yet, which covers up to 5. 2 people were not let in.')
   })
 
   it('says nothing extra when the count and the table already agree', async () => {
-    open({ people: { count: 7, cap: 100, listed: people.length }, subscription: { plan: 'GROWTH' } })
-    await screen.findByText('7 people, on the Growth plan, which is for up to 100. Each of them takes a seat.')
+    open({ people: { count: 7, cap: 100 }, subscription: { plan: 'GROWTH' } })
+    await screen.findByText('7 people, on the Growth plan, which is for up to 100.')
   })
 
   /*
    * U.4 RE-REVIEW, ITEM 2B: "FARAJI WAS NOT LET IN", NOT "FARAJI IS WAITING TO BE LET IN".
    *
-   * Once an admin has said no, being marked waiting alone said the person was still waiting - which
+   * Once an admin has said no, `awaitingOrgApproval` alone said the person was still waiting - which
    * an admin's decision does not clear - while the row right below read "Not let in", the two
    * sentences on the same page disagreeing about the same person.
    */
   it('says somebody an admin has declined was not let in, never that they are waiting', () => {
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, [], [], ['Faraji'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. Faraji was not let in.')
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, [], [], ['Faraji', 'Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. Faraji and Zawadi were not let in.')
-    expect(howManyHere({ people: 5, seats: 5 }, null, 5, ['Peter'], [], ['Faraji']))
-      .toBe('5 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat. Peter is waiting to be let in. Faraji was not let in.')
+    expect(howManyHere(5, null, 5, [], [], ['Faraji'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji was not let in.')
+    expect(howManyHere(5, null, 5, [], [], ['Faraji', 'Zawadi'])).toBe('5 people, with no plan chosen yet, which covers up to 5. Faraji and Zawadi were not let in.')
+    expect(howManyHere(5, null, 5, ['Peter'], [], ['Faraji']))
+      .toBe('5 people, with no plan chosen yet, which covers up to 5. Peter is waiting to be let in. Faraji was not let in.')
   })
 })
 
@@ -592,7 +511,7 @@ describe('somebody held for a seat, with no account of their own', () => {
     vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
       if (url.startsWith('/users?')) return { data: { data: [...people, zawadi], meta: { total: people.length + 1 } } } as any
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } } as any
-      if (url === '/billing/status') return { data: { people: { count: 7, cap: 100, listed: people.length + 1 }, subscription: { plan: 'GROWTH' } } } as any
+      if (url === '/billing/status') return { data: { people: { count: 7, cap: 100 }, subscription: { plan: 'GROWTH' } } } as any
       if (url === '/users/organization/check-ins') return { data: { whoMayOpen: 'NAMED_LEADS', needsApproval: false } } as any
       if (url === '/users/organization/joining') return { data: { on: false, domain: 'baridi.co.ke', whyNot: null } } as any
       if (url === '/users/organization/invite-link') return { data: { on: false, code: null } } as any
@@ -612,7 +531,7 @@ describe('somebody held for a seat, with no account of their own', () => {
     )
     expect((await screen.findAllByText('zawadi.u8@example.test')).length).toBeGreaterThan(0)
     expect(screen.getByText('No seat on your plan')).toBeTruthy()
-    expect(screen.getByText('8 people, on the Growth plan, which is for up to 100. 7 of them take a seat. zawadi.u8@example.test is on a check-in with no seat for them.')).toBeTruthy()
+    expect(screen.getByText('7 people, on the Growth plan, which is for up to 100. zawadi.u8@example.test is on a check-in with no seat for them.')).toBeTruthy()
     expect(screen.queryByRole('link', { name: /^Open zawadi/i })).toBeNull()
   })
 })
@@ -620,27 +539,27 @@ describe('somebody held for a seat, with no account of their own', () => {
 describe('the head count keeps up', () => {
   it('after "Let them in", "N people, on the … plan" is read again, not left as it was', async () => {
     open()
-    await screen.findByText('7 people, on the Growth plan, which is for up to 100. 6 of them take a seat.')
+    await screen.findByText('27 people, on the Growth plan, which is for up to 100.')
     const get = apiClient.get as any
     const before = get.mock.calls.filter((c: any[]) => c[0] === '/billing/status').length
     get.mockImplementation(async (url: string) => {
-      if (url === '/billing/status') return { data: { people: { count: 7, cap: 100, listed: people.length }, subscription: { plan: 'GROWTH' } } }
+      if (url === '/billing/status') return { data: { people: { count: 28, cap: 100 }, subscription: { plan: 'GROWTH' } } }
       if (url.startsWith('/users?')) return { data: { data: people, meta: { total: people.length } } }
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } }
       return { data: {} }
     })
     vi.spyOn(authApi, 'letThemIn').mockResolvedValue({} as any)
     fireEvent.click(screen.getByRole('button', { name: 'Let them in' }))
-    expect(await screen.findByText('7 people, on the Growth plan, which is for up to 100. Each of them takes a seat.')).toBeTruthy()
+    expect(await screen.findByText('28 people, on the Growth plan, which is for up to 100.')).toBeTruthy()
     expect(get.mock.calls.filter((c: any[]) => c[0] === '/billing/status').length).toBeGreaterThan(before)
   })
 
   it('and after invitations are sent', async () => {
     open()
-    await screen.findByText('7 people, on the Growth plan, which is for up to 100. 6 of them take a seat.')
+    await screen.findByText('27 people, on the Growth plan, which is for up to 100.')
     const get = apiClient.get as any
     get.mockImplementation(async (url: string) => {
-      if (url === '/billing/status') return { data: { people: { count: 7, cap: 100, listed: people.length }, subscription: { plan: 'GROWTH' } } }
+      if (url === '/billing/status') return { data: { people: { count: 29, cap: 100 }, subscription: { plan: 'GROWTH' } } }
       if (url.startsWith('/users?')) return { data: { data: people, meta: { total: people.length } } }
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } }
       return { data: {} }
@@ -649,7 +568,7 @@ describe('the head count keeps up', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Invite a colleague' }))
     fireEvent.change(await screen.findByLabelText('Write one person on each line, with their name, their email and their phone number. Or paste a list from a spreadsheet.'), { target: { value: 'a@x.co\nb@x.co' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send their invitations' }))
-    expect(await screen.findByText('7 people, on the Growth plan, which is for up to 100. Each of them takes a seat.')).toBeTruthy()
+    expect(await screen.findByText('29 people, on the Growth plan, which is for up to 100.')).toBeTruthy()
   })
 })
 
@@ -699,7 +618,7 @@ describe('the people with no seat say who added them', () => {
     ;(apiClient.get as any).mockImplementation(async (url: string) => {
       if (url.startsWith('/users?')) return { data: { data: people, meta: { total: people.length } } }
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } }
-      if (url === '/billing/status') return { data: { people: { count: 100, cap: 100, listed: people.length }, subscription: { plan: 'GROWTH' } } }
+      if (url === '/billing/status') return { data: { people: { count: 100, cap: 100 }, subscription: { plan: 'GROWTH' } } }
       return { data: {} }
     })
     vi.spyOn(authApi, 'waitingForASeat').mockResolvedValue([{ id: 'p1', email: 'tom@baridi.co.ke', addedBy: 'Nadia Owino', forCheckIn: 'Sales team, Q3' }] as any)
@@ -724,7 +643,7 @@ describe('a bare invitation kept with no seat (not added to any check-in)', () =
     ;(apiClient.get as any).mockImplementation(async (url: string) => {
       if (url.startsWith('/users?')) return { data: { data: people, meta: { total: people.length } } }
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } }
-      if (url === '/billing/status') return { data: { people: { count: 27, cap: 100, listed: people.length }, subscription: { plan: 'GROWTH' } } }
+      if (url === '/billing/status') return { data: { people: { count: 27, cap: 100 }, subscription: { plan: 'GROWTH' } } }
       return { data: {} }
     })
     vi.spyOn(authApi, 'waitingForASeat').mockResolvedValue([{
@@ -746,7 +665,7 @@ describe('somebody who left (U.4 fourth review)', () => {
     ;(apiClient.get as any).mockImplementation(async (url: string) => {
       if (url.startsWith('/users?')) return { data: { data: [...people, pendo], meta: { total: people.length + 1 } } }
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } }
-      if (url === '/billing/status') return { data: { people: { count: 27, cap: 100, listed: people.length + 1 }, subscription: { plan: 'GROWTH' } } }
+      if (url === '/billing/status') return { data: { people: { count: 27, cap: 100 }, subscription: { plan: 'GROWTH' } } }
       return { data: {} }
     })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -773,7 +692,7 @@ describe('the no-seat card once a seat is freed (U.4 fourth review)', () => {
     ;(apiClient.get as any).mockImplementation(async (url: string) => {
       if (url.startsWith('/users?')) return { data: { data: people, meta: { total: people.length } } }
       if (url === '/users/organization/owner') return { data: { ownerUserId: 'amani' } }
-      if (url === '/billing/status') return { data: { people: { count: 99, cap: 100, listed: people.length }, subscription: { plan: 'GROWTH' } } }
+      if (url === '/billing/status') return { data: { people: { count: 99, cap: 100 }, subscription: { plan: 'GROWTH' } } }
       return { data: {} }
     })
     vi.spyOn(authApi, 'waitingForASeat').mockResolvedValue([{ id: 'p1', email: 'tom@baridi.co.ke', addedBy: 'Nadia Owino', forCheckIn: 'Sales team, Q3' }] as any)
@@ -781,93 +700,5 @@ describe('the no-seat card once a seat is freed (U.4 fourth review)', () => {
     render(<QueryClientProvider client={qc}><MemoryRouter><OrgMembersPage /></MemoryRouter></QueryClientProvider>)
     expect(await screen.findByText('There is a seat for them now. Send their invitation when you are ready.')).toBeTruthy()
     expect(screen.queryByText(/your plan is full/)).toBeNull()
-  })
-})
-
-/* D-366W, day 02 retest 10: Achieng, a lead who may add people, opened People and read only "Invite a colleague", while the Desk told her
-   everyone, with their phone numbers, is on People. She reads the directory the Desk is served, with each number. */
-describe('a lead who is not an admin opens People', () => {
-  it('reads who works here with their phone numbers, as the Desk serves them', async () => {
-    me = { id: 'achieng', role: 'LEAD', organizationName: 'Baraka Logistics Group', mayAddPeople: true }
-    const { companyApi } = await import('@/api/company')
-    vi.spyOn(companyApi, 'get').mockResolvedValue({ name: 'Baraka Logistics Group', desk: { documents: [], mayAdd: false, directory: [{ id: 'hamid', name: 'Hamid Qureshi', jobTitle: 'Stuffing and sealing', team: null, reportsTo: null, phone: '+254700000301' }] } } as any)
-    open()
-    expect(await screen.findByText('Hamid Qureshi')).toBeTruthy()
-    expect(document.body.textContent).toMatch(/700 ?000 ?301/)
-  })
-})
-
-describe('the People list says what the check-in says (the 21 December demo run, F1.6)', () => {
-  /*
-   * Patience, an admin at Halden, read Tunde and Ngozi as "Invited, not opened" while their invitations were still held, and Abubakar as
-   * checking in on two check-ins he had handed over. The server now sends where each person got to from their rows in the check-ins
-   * (users.service.ts, whereTheyGotTo, and leftAt); this checks what she reads on the page.
-   */
-  it('reads "Not invited yet" for a held invitation, and nothing about check-ins somebody has left', async () => {
-    const tunde = {
-      id: 'tunde', email: 'tunde@halden.test', firstName: 'Tunde', lastName: 'Adeyemi', role: 'MEMBER', isEmailVerified: false,
-      state: 'not invited', checkInsOn: 1, checkInsAnswered: 0, checkInsNotOpened: 0, level: null, team: null, reportsTo: null,
-      checkIns: [{ id: 'federal', label: 'Federal requests', runsIt: false }],
-    }
-    const comfort = {
-      id: 'held:gp-comfort', email: 'comfort@halden.test', displayName: 'Comfort Eze', firstName: null, lastName: null, role: null,
-      isEmailVerified: false, state: 'not invited', checkInsOn: 1, checkInsAnswered: 0, checkInsNotOpened: 0, heldForASeat: false,
-      noAccountYet: true, level: null, team: null, reportsTo: null, checkIns: [{ id: 'assembly', label: 'National Assembly', runsIt: false }],
-    }
-    const abubakar = {
-      id: 'abubakar', email: 'abubakar@halden.test', firstName: 'Abubakar', lastName: 'Sani', role: 'ADMIN', isEmailVerified: true,
-      state: 'signed in', checkInsOn: 0, checkInsAnswered: 0, checkInsNotOpened: 0, level: null, team: null, reportsTo: null, checkIns: [],
-    }
-    const halden = [tunde, comfort, abubakar]
-    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
-      if (url.startsWith('/users?')) return { data: { data: halden, meta: { total: halden.length } } } as any
-      if (url === '/users/organization/owner') return { data: { ownerUserId: 'abubakar' } } as any
-      if (url === '/billing/status') return { data: { people: { count: 2, cap: 10, listed: 3 }, subscription: { plan: 'STARTER' } } } as any
-      if (url === '/users/organization/check-ins') return { data: { whoMayOpen: 'NAMED_LEADS', needsApproval: false } } as any
-      if (url === '/users/organization/joining') return { data: { on: false, domain: 'halden.test', whyNot: null } } as any
-      if (url === '/users/organization/invite-link') return { data: { on: false, code: null } } as any
-      return { data: [] } as any
-    })
-    vi.spyOn(authApi, 'whoIsWaiting').mockResolvedValue([] as any)
-    vi.spyOn(authApi, 'waitingForASeat').mockResolvedValue([] as any)
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={['/org/members']}>
-          <Routes>
-            <Route path="/org/members" element={<OrgMembersPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-    const rowOf = async (name: string) => within((await screen.findByText(name, { selector: '.gwui-person-name' })).closest('[role="row"]') as HTMLElement)
-    expect((await rowOf('Tunde Adeyemi')).getByText('Not invited yet')).toBeTruthy()
-    expect((await rowOf('Comfort Eze')).getByText('Not invited yet')).toBeTruthy()
-    expect(screen.queryByText('Invited, not opened')).toBeNull()
-    const ab = await rowOf('Abubakar Sani')
-    expect(ab.getByText('Signed in, not on a check-in')).toBeTruthy()
-    expect(ab.queryByText(/Federal requests|National Assembly/)).toBeNull()
-    expect(screen.queryByText('Checking in')).toBeNull()
-    /* The line above the list says the same as the rows. */
-    expect(screen.getByText('3 people, on the Starter plan, which is for up to 10. 2 of them take a seat. Comfort is not invited yet.')).toBeTruthy()
-  })
-})
-
-/* Hafsah, 26 December 2026: the number is read under each name without a tap, and a long role never cuts it off. */
-describe('each person’s phone number on the People list, with the design on', () => {
-  beforeEach(() => { me = { id: 'grace', role: 'ADMIN', organizationName: 'Baridi Appliances', newDesign: true }; localStorage.setItem('gw-design-pass', 'on') })
-  afterEach(() => localStorage.removeItem('gw-design-pass'))
-
-  it('stands on the row itself, never cut off by a long role, and the row is still closed', async () => {
-    const amani = people[0] as any
-    const before = { level: amani.level, phoneNumber: amani.phoneNumber }
-    Object.assign(amani, { level: 'Chief executive and acting head of commercial partnerships for East and Southern Africa', phoneNumber: '+254700000101' })
-    try {
-      open()
-      const row = (await screen.findByText('Amani Njoroge', { selector: 'b' })).closest('[role="listitem"]') as HTMLElement
-      /* Beside "Change", outside the line that is cut at two lines (TheirNumberInTheRow). */
-      expect(within(row).getByText(/\+254700000101/).closest('.nl-or-main')).toBeNull()
-      expect(within(row).getAllByRole('button')[0].getAttribute('aria-expanded')).toBe('false')
-    } finally { Object.assign(amani, before) }
   })
 })

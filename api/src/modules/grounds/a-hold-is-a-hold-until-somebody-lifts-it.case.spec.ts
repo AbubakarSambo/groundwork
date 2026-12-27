@@ -3,7 +3,7 @@ import { GroundStatus, CheckInStatus } from '@prisma/client';
 import { GroundsCron } from './grounds.cron';
 import { GroundsService } from './grounds.service';
 import { ReportsListener } from '../reports/reports.listener';
-/* Changed 26 December 2026 (recording 15): everybody in asks for that session's share through the one share job (shareItself), not release. Changed 1 November 2026: the report is written when the check-in's assessment is ready (onTheAssessmentReady), not on the completion itself; the same release logic, checked the same way. */
+/* Changed 1 November 2026: the report is written when the check-in's assessment is ready (onTheAssessmentReady), not on the completion itself; the same release logic, checked the same way. */
 
 /**
  * A HOLD IS A HOLD UNTIL SOMEBODY LIFTS IT.
@@ -81,9 +81,9 @@ describe('the cron sweeps leave a held ground alone', () => {
 describe('releasing a report leaves a held ground alone', () => {
   const listener = (status: GroundStatus) => {
     /* A one-time check-in, which still shares the moment everyone is in: a check-in that repeats waits for its set time (Hafsah's answer 5, 16 October 2026; a-report-shares-itself.spec). */
-    const prisma: any = { ground: { findUnique: jest.fn(async () => ({ organizationId: 'org', status, cadence: 'ONE_TIME' })), update: jest.fn() }, report: { findUnique: jest.fn(async () => null) } };
+    const prisma: any = { ground: { findUnique: jest.fn(async () => ({ organizationId: 'org', status, cadence: 'ONE_TIME' })), update: jest.fn() } };
     const grounds: any = { isSessionReadyForReport: jest.fn(async () => true) };
-    const reports: any = { synthesize: jest.fn(), shareItself: jest.fn(), tellThemTheReportIsReady: jest.fn(async () => ({ attempted: 0, failed: 0 })) };
+    const reports: any = { synthesize: jest.fn(), release: jest.fn(), tellThemTheReportIsReady: jest.fn(async () => ({ attempted: 0, failed: 0 })) };
     const l = new ReportsListener(prisma, grounds, reports, {} as any, { get: () => undefined } as any);
     return { l, prisma, reports };
   };
@@ -91,7 +91,7 @@ describe('releasing a report leaves a held ground alone', () => {
   it('releases the report and does not set a PAUSED ground ACTIVE', async () => {
     const { l, prisma, reports } = listener(GroundStatus.PAUSED);
     await l.onTheAssessmentReady({ groundId: paused.id, sessionNumber: 1 } as any);
-    expect(reports.shareItself).toHaveBeenCalledWith(paused.id, 1);
+    expect(reports.release).toHaveBeenCalled();
     expect(prisma.ground.update).not.toHaveBeenCalled();
   });
 
@@ -162,14 +162,6 @@ describe('the one way out of a hold', () => {
     expect(prisma.ground.update).toHaveBeenCalledWith(expect.objectContaining({
       data: { status: GroundStatus.AWAITING_PARTIES, pausedAt: null, pausedFromStatus: null },
     }));
-  });
-
-  /* Channels month, run 13, R13-9: Nafula started hers again and was told the people "will be asked at its next check-in", but none was made. */
-  it('starting it again makes each person\'s next check-in, by the writer a reopened check-in uses', async () => {
-    const { svc } = service(paused);
-    const next = jest.spyOn(svc as any, 'theNextSessionsAfterReopening').mockResolvedValue(undefined);
-    await svc.resumeGround(paused.id, 'admin', 'Started again by asking Groundwork');
-    expect(next).toHaveBeenCalledWith(paused.id);
   });
 
   it('a ground paused before the prior status was recorded goes back to ACTIVE', async () => {

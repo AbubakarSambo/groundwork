@@ -169,16 +169,3 @@ describe('what the board and the reports are told', () => {
     }
   });
 });
-
-/* D-17-R2-01: George Omondi's promise kept "Within a week of receiving it." as its words, and the board said "George Omondi committed to
-   within a week of receiving it.". The clause reads the clear action the record keeps. */
-describe('a promise is said from the action the record keeps (D-17-R2-01)', () => {
-  const { whatTheyCommittedTo } = require('./the-switchboards-own-sections');
-  it('says the whole action, not the deadline phrase', () => {
-    expect(whatTheyCommittedTo('Within a week of receiving it.', 'p-george', null, [], 'Pay the Mto Mawe pump supplier within a week of finance receiving the invoice'))
-      .toBe('pay the Mto Mawe pump supplier within a week of finance receiving the invoice');
-  });
-  it('reads their words where no action is kept', () => {
-    expect(whatTheyCommittedTo('I will phone the supplier tomorrow.', 'p-george', null, [])).toBe('phone the supplier tomorrow');
-  });
-});

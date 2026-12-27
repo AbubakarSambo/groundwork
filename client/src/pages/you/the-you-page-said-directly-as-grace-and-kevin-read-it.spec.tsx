@@ -32,14 +32,14 @@ describe.each(['grace', 'kevin'] as const)('the You page, as %s reads it', (who)
   it('off: what the page holds, with no privacy note', async () => {
     open(who, false)
     await screen.findByText('What you said you’d do')
-    expect(screen.getByText('Your goals, what you said you would do, your check-ins and your own reports.')).toBeTruthy()
+    expect(screen.getByText('What’s yours, across your check-ins.')).toBeTruthy()
     expect(text()).not.toMatch(/Only you see this/)
   })
 
   it('on: what the page holds, with no privacy note, and the same sections', async () => {
     open(who, true)
     await screen.findByText('What you said you’d do')
-    expect(screen.getByText('Your goals, what you said you would do, your check-ins and your own reports.')).toBeTruthy()
+    expect(screen.getByText('What’s yours, across your check-ins.')).toBeTruthy()
     expect(text()).not.toMatch(/Only you see this/)
     expect(text()).toContain('Sales team, Q4')
   })

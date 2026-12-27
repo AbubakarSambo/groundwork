@@ -19,10 +19,9 @@ describe('onboarding: the wording faults', () => {
     expect(JSON.stringify(says)).not.toMatch(/0 days/);
   });
 
-  /* Changed (fix plan 15, U7, D-02-R15-05): the board no longer puts "you will" in front of a stored piece, so a piece is not said, and the
-     writer's whole sentence is said as it is. This used to pin "Once it is cleared, questions ... would go to Tobi." */
-  it('questions that would go to somebody are never given "you will"', () => {
-    expect(whatItIsHoldingUp('questions about client needs and contract details would go to Tobi')).toBeNull();
-    expect(whatItIsHoldingUp('Questions about client needs and contract details can go to Tobi.')).toBe('Questions about client needs and contract details can go to Tobi.');
+  it('questions that would go to somebody are not given "you will"', () => {
+    const line = whatItIsHoldingUp('questions about client needs and contract details would go to Tobi', null, 'You');
+    expect(line).toBe('Once it is cleared, questions about client needs and contract details would go to Tobi.');
+    expect(line).not.toMatch(/you will questions/i);
   });
 });

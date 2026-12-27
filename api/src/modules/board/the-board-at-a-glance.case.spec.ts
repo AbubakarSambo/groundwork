@@ -12,7 +12,7 @@ const BOARD = {
   ],
   objectives: [
     { id: 'a', name: 'The team is aiming for 25 freezers sold.', target: 25, count: 21, journey: { now: 21 }, stands: { word: 'On time' }, ownerParticipantId: null, assumes: ['6 reps each close about 4 sales.', 'Supermarkets buy before December.', 'Stock arrives within a week.'] },
-    { id: 'b', name: 'The team is aiming to keep quotes followed up within 48 hours at 90% or more.', target: 90, count: 84, ownerParticipantId: null, assumes: [], assumesSays: 'Nobody has said what this target assumes yet.' },
+    { id: 'b', name: 'The team is aiming to keep quotes followed up within 48 hours at 90% or more.', target: 90, count: 84, ownerParticipantId: null, assumes: [], assumesSays: 'Nothing on record says what this target assumes yet.' },
     { id: 'c', name: 'Freezers sold', target: 5, count: 4, ownerParticipantId: 'miriam', assumes: [] },
   ],
   reportedAgainstCriteria: { stages: [{ stage: 'Quoted', reported: 3, withProof: 2 }, { stage: 'Won', reported: 1, withProof: 1 }] },
@@ -54,7 +54,7 @@ describe('the board at a glance: facts from the board as served', () => {
     expect(g.lines.whoCheckedIn).toBe('Today: 5 of 6 checked in');
     expect(g.lines.yourNextStep).toBe('Only you. You haven’t checked in this check-in');
     expect(g.lines.workPlan).toBe('2 open, 1 done, 1 not done');
-    expect(g.lines.blockers).toBe('2 blocking. The one waiting longest is Price objections');
+    expect(g.lines.blockers).toBe('2 blocking. The biggest: Price objections, raised 9 times');
     expect(g.lines.waitingOnOtherTeams).toBe('2: Operations, Finance');
     expect(g.lines.openIssues).toBe('1 thing people see differently, 2 decisions needed');
     expect(g.lines.reports).toBe('2 check-ins so far, each with its reports');
@@ -62,7 +62,7 @@ describe('the board at a glance: facts from the board as served', () => {
 
   it('gives each box its two most useful facts', () => {
     expect(g.boxes.work).toEqual(['3 deals, each with what shows it', '3 assumptions behind the target']);
-    expect(g.boxes.risk).toEqual(['2 blocking. The one waiting longest is Price objections', '2 things that could stop the goal']);
+    expect(g.boxes.risk).toEqual(['2 blocking. The biggest: Price objections, raised 9 times', '2 things that could stop the goal']);
   });
 
   it('tells an admin what is waiting on the lead, in one line', () => {
@@ -77,15 +77,13 @@ describe('the board at a glance: facts from the board as served', () => {
     expect(g.lines.targetsOverTime).not.toContain('of 5');
   });
 
-  /* Changed 21 December 2026 (fix plan 15, U2b): how often a wait was raised has no source until a row knows the check-ins it was raised in,
-     so the line names the one waiting longest and gives no count. */
-  it('names the one waiting longest, and never says how often it was raised', () => {
-    const one = theBoardAtAGlance({ blockers: [{ name: 'Stock', state: 'blocking', raised: { says: 'This was first raised on 3 September.' } }] }, { readerCheckedInThisRound: true });
-    expect(one.lines.blockers).toBe('1 blocking. The one waiting longest is Stock');
+  it('says "raised once", not "raised 1 times"', () => {
+    const one = theBoardAtAGlance({ blockers: [{ name: 'Stock', state: 'blocking', raised: { times: 1 } }] }, { readerCheckedInThisRound: true });
+    expect(one.lines.blockers).toBe('1 blocking. The biggest: Stock, raised once');
   });
 
   it('gives each target its own fact for "What the target of … assumes", from what is written down', () => {
-    expect(g.assumesEach).toEqual({ a: '3 assumptions behind the target', b: 'Nobody has said what this target assumes yet' });
+    expect(g.assumesEach).toEqual({ a: '3 assumptions behind the target', b: 'Nothing on record says what this target assumes yet' });
   });
 
   it('does not count decisions under "Open issues" for the lead, who reads them under "What needs you"', () => {
@@ -101,7 +99,7 @@ describe('the board at a glance: facts from the board as served', () => {
       coverage: { reads: [{ name: 'Miriam', kind: 'STABLE' }, { name: 'Brian', kind: 'STABLE' }] },
     }, { readerCheckedInThisRound: null });
     expect(g2.lines.likelyEnd).toBe('Groundwork does not keep this yet');
-    expect(g2.lines.byArea).toBe('Nobody has said where each piece of work belongs yet');
+    expect(g2.lines.byArea).toBe('Nothing on record says where each piece of work belongs yet');
     expect(g2.lines.landing).toBe('Nothing is leaking out or piling in');
     const g3 = theBoardAtAGlance({ coverage: { reads: [{ name: 'Miriam', kind: 'LEAKING' }, { name: 'Brian', kind: 'ABSORBING' }] } }, { readerCheckedInThisRound: null });
     expect(g3.lines.landing).toBe('1 person whose work is landing with others, 1 person taking on others’ work');

@@ -79,7 +79,7 @@ describe('a lead who is not signed in sets up her first check-in', () => {
   it('sees the name and the team on the card before she gives her email, as a signed-in lead does', async () => {
     seedEbelesSetup()
     open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish setting up' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'End check-in' }))
 
     expect(await screen.findByLabelText('Your team, one per line')).toBeTruthy()
     expect(screen.getByLabelText('Name this check-in')).toBeTruthy()
@@ -89,7 +89,7 @@ describe('a lead who is not signed in sets up her first check-in', () => {
   it('saves the name she typed, both people with their emails and numbers, and the kind of work, in the press that sends the link', async () => {
     seedEbelesSetup()
     open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish setting up' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'End check-in' }))
     await screen.findByLabelText('Your team, one per line')
 
     fireEvent.change(screen.getByLabelText('Name this check-in'), { target: { value: 'Finance and admin reconciliation' } })
@@ -116,7 +116,7 @@ describe('a lead who is not signed in sets up her first check-in', () => {
   it('sends a change made after the email to the draft as the whole card, kind of work included', async () => {
     seedEbelesSetup()
     open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish setting up' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'End check-in' }))
     await screen.findByLabelText('Your team, one per line')
     addThroughTheTeamBox(TEAM.join('\n'))
     saveWithMyEmail('ebele@halden-abuja.test')

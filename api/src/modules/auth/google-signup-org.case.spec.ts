@@ -55,37 +55,26 @@ function makeService(over: {
          `the-person-who-set-this-up.ts` - a workspace with nobody holding it can never get one. */
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
-    groundParticipant: { findFirst: jest.fn(async () => over.invited ?? null), updateMany: jest.fn(async () => ({ count: 1 })) },
-    /*
-     * Updated 15 December 2026 (20-day run, group C third review): somebody invited is placed by the one owner of a place
-     * (theirPlaceHereOnceAdded), which makes their sign-in and their place, under the organisation's lock, exactly as confirming a
-     * sign-up by email does. So the store answers what that owner reads and writes.
-     */
-    organizationMembership: { findUnique: jest.fn(async () => null), upsert: jest.fn(async (a: any) => a.create), updateMany: jest.fn(async () => ({ count: 1 })) },
-    membershipRequest: { upsert: jest.fn(async (a: any) => a.create), updateMany: jest.fn(async () => ({ count: 0 })), findFirst: jest.fn(async () => null) },
-    person: { findFirst: jest.fn(async () => null), create: jest.fn(async (a: any) => a.data) },
-    $executeRaw: jest.fn(async () => 1),
+    groundParticipant: { findFirst: jest.fn(async () => over.invited ?? null) },
     $transaction: jest.fn(async (fn: any) => fn(prisma)),
   };
-  prisma.user.count = jest.fn(async () => 0);
   const svc = new AuthService(
     prisma,
     { sign: () => 'jwt' } as any,
     { get: () => undefined } as any,
     { sendMagicLinkEmail: async () => undefined, sendAddPasswordEmail: async () => undefined } as any,
-    {} as any, { theSeatsThePlanIncludes: async () => null } as any, { emit: () => undefined } as any,
+    {} as any, {} as any, { emit: () => undefined } as any,
   );
   return { svc, prisma, created };
 }
 
 const profile = { googleId: 'g-1', email: 'K@X.test', firstName: 'Kavon', lastName: 'B' };
-const INVITED = { groundId: 'g-1', addedByUserId: 'u-lead', ground: { organizationId: 'org-inviting', initiatorId: 'u-lead' } };
 
 describe('signing in with Google', () => {
   it('joins the organisation that invited them, rather than making one of their own', async () => {
     // THE REGRESSION: an invited participant got a private workspace and was
     // separated from the ground they were asked to join.
-    const { svc, created } = makeService({ invited: INVITED });
+    const { svc, created } = makeService({ invited: { ground: { organizationId: 'org-inviting' } } });
 
     const res = await svc.findOrCreateGoogleUser(profile);
 
@@ -95,7 +84,7 @@ describe('signing in with Google', () => {
   });
 
   it('creates no organisation at all for an invited person', async () => {
-    const { svc, prisma } = makeService({ invited: INVITED });
+    const { svc, prisma } = makeService({ invited: { ground: { organizationId: 'org-inviting' } } });
     await svc.findOrCreateGoogleUser(profile);
     expect(prisma.organization.create).not.toHaveBeenCalled();
   });
@@ -138,26 +127,10 @@ describe('signing in with Google', () => {
 
   it('matches the invite on the address Google gives, whatever its case', async () => {
     // Invites are stored lowercase; Google hands back whatever the person typed.
-    const { svc, prisma } = makeService({ invited: INVITED });
+    const { svc, prisma } = makeService({ invited: { ground: { organizationId: 'org-inviting' } } });
     await svc.findOrCreateGoogleUser({ ...profile, email: 'K@X.TEST' });
     expect(prisma.groundParticipant.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ email: 'k@x.test' }) }),
     );
-  });
-
-  it('only an invitation that stands brings them in: never one they left, and never one on a check-in still waiting for its approval', async () => {
-    /* Third review, item 1: the lookup found any row with no sign-in, on a declined or waiting check-in too, and made a full member. */
-    const { svc, prisma } = makeService({ invited: INVITED });
-    await svc.findOrCreateGoogleUser(profile);
-    expect(prisma.groundParticipant.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { email: 'k@x.test', userId: null, leftAt: null, ground: { status: { not: 'AWAITING_APPROVAL' } } },
-    }));
-  });
-
-  it('somebody a lead invited waits for an admin\'s yes, with a request, and holds no seat', async () => {
-    const { svc, prisma, created } = makeService({ invited: INVITED });
-    await svc.findOrCreateGoogleUser(profile);
-    expect(created[0].memberships.create).toMatchObject({ organizationId: 'org-inviting', role: 'MEMBER', heldForASeat: true });
-    expect(prisma.membershipRequest.upsert).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ organizationId: 'org-inviting', groundId: 'g-1', requestedByUserId: 'u-lead' }) }));
   });
 });

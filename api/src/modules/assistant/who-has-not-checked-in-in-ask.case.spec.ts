@@ -1,4 +1,3 @@
-import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { AssistantService } from './assistant.service';
 import { route } from './the-router-is-deterministic';
 
@@ -17,15 +16,6 @@ const GROUNDS = [
 const P = (id: string, groundId: string, userId: string, first: string) => ({ id, groundId, userId, email: `${first.toLowerCase()}@msingi.test`, nameGiven: null, partyType: 'PARTICIPANT', leftAt: null, managingOnly: false, user: { firstName: first, lastName: '' } });
 const PEOPLE = [P('p-amani', 'g-sales', 'u-amani', 'Amani'), P('p-juma', 'g-sales', 'u-juma', 'Juma'), P('p-neema', 'g-sales', 'u-neema', 'Neema'), P('p-kito', 'g-ops', 'u-kito', 'Kito')];
 const OPEN = [{ participantId: 'p-juma', groundId: 'g-sales', status: 'NOT_STARTED' }, { participantId: 'p-neema', groundId: 'g-sales', status: 'IN_PROGRESS' }];
-/* Check-in 1 opened on 1 October; everybody else has finished it, as the one count of the round reads each check-in's own rows. */
-const OPENED = new Date('2026-10-01T06:00:00Z');
-const OPEN_NOW = new Map(OPEN.map((c) => [c.participantId, c.status]));
-const withItsCheckIns = (id: string) => {
-  const g = GROUNDS.find((x) => x.id === id);
-  if (!g) return null;
-  const people = PEOPLE.filter((p) => p.groundId === id);
-  return { ...g, organizationId: 'o1', participants: [{ id: `p-lead-${id}`, userId: g.initiatorId, partyType: 'INITIATOR' }, ...people], checkIns: people.map((p: any) => ({ id: `c-${p.id}-1`, participantId: p.id, sessionNumber: 1, status: OPEN_NOW.get(p.id) ?? 'COMPLETED', createdAt: OPENED, availableFrom: OPENED, completedAt: OPEN_NOW.has(p.id) ? null : OPENED, turns: OPEN_NOW.has(p.id) ? [] : [{ id: `t-${p.id}` }] })) };
-};
 
 function svc(me: { userId: string; role: string }) {
   const runs = (userId: string) => GROUNDS.filter((g) => g.initiatorId === userId);
@@ -36,7 +26,6 @@ function svc(me: { userId: string; role: string }) {
     organization: { findUnique: jest.fn(async () => ({ name: 'Msingi', personJudgementsOn: true })) },
     ground: {
       findFirst: jest.fn(async () => null),
-      findUnique: jest.fn(async ({ where }: any) => withItsCheckIns(where.id)),
       findMany: jest.fn(async ({ where }: any) => {
         if (where?.overWhatsApp === false || where?.NOT) return [];
         if (where?.initiatorId && !where?.OR) return runs(where.initiatorId).map((g) => ({ ...g, participants: PEOPLE.filter((p) => p.groundId === g.id) }));
@@ -60,7 +49,7 @@ function svc(me: { userId: string; role: string }) {
   const engine: any = {
     respond: jest.fn(async () => { throw new Error('no composing in this test'); }),
     extract: jest.fn(async (_s: string, history: any[], tool: any) => {
-      if (isTheCheck(tool)) return NOTHING_FOUND;
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'answer_from_the_documents') { given.push(String(history[0].content)); return { found: true, lead: 'Juma and Neema have not answered yet.' }; }
       return null;

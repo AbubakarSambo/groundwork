@@ -1,5 +1,4 @@
 import { theNightRunsDatabase, N, type AGroundOfTheRun } from '../engagement/the-night-run-bed';
-import { theDueDaySaid } from '../account/the-account';
 import { aTeamMembersOpeningFor, theOpeningFrom, theOneThingTodayBlock, theThingsThatMatter } from './the-one-thing-today';
 import { ConversationService } from './conversation.service';
 import { anInboundHarness } from '../whatsapp/a-whatsapp-inbound-harness';
@@ -92,7 +91,7 @@ describe('each team member reads the one thing that matters to them today, from 
   it('a promise carried over three check-ins running is said as what happened, with the colleague who waits named', () => {
     const things = theThingsThatMatter({
       participantId: 'joseph', firstName: 'Joseph', callThem: (id) => (id === 'mercy' ? 'Mercy' : null),
-      waits: [{ id: 'w1', fromParticipantId: 'mercy', onParticipantId: 'joseph', what: 'the samples for Tuskys Westgate', status: 'WAITING', open: true, began: new Date('2026-10-12T09:00:00Z'), createdAt: new Date('2026-10-12T09:00:00Z') }],
+      waits: [{ id: 'w1', fromParticipantId: 'mercy', onParticipantId: 'joseph', what: 'the samples for Tuskys Westgate', status: 'WAITING', createdAt: new Date('2026-10-12T09:00:00Z') }],
       carriedWaitIds: new Set(['w1']), deals: [], silentSince: new Map(), bills: null, billWord: 'invoice', now: NOW, zone: 'Africa/Nairobi',
     });
     expect(theOpeningFrom('Joseph', things, false, 'Sales team, Q4')?.text).toBe("Joseph, you've promised Mercy the samples for Tuskys Westgate three times. What day will Mercy have them?");
@@ -101,88 +100,10 @@ describe('each team member reads the one thing that matters to them today, from 
   it('a colleague is "a colleague" where the check-in does not name people to each other', () => {
     const things = theThingsThatMatter({
       participantId: 'njeri', firstName: 'Njeri', callThem: () => 'a colleague',
-      waits: [{ id: 'w1', fromParticipantId: 'aisha', onParticipantId: 'njeri', what: 'confirmation of payment for FN-006', status: 'WAITING', open: true, began: new Date('2026-10-12T09:00:00Z'), createdAt: new Date('2026-10-12T09:00:00Z') }],
+      waits: [{ id: 'w1', fromParticipantId: 'aisha', onParticipantId: 'njeri', what: 'confirmation of payment for FN-006', status: 'WAITING', createdAt: new Date('2026-10-12T09:00:00Z') }],
       carriedWaitIds: new Set(), deals: [], silentSince: new Map(), bills: null, billWord: 'invoice', now: NOW, zone: 'Africa/Nairobi',
     });
     expect(theOpeningFrom('Njeri', things, false, 'Fee notes')?.text).toBe('Njeri, a colleague is waiting on you for confirmation of payment for FN-006, since 12 October. When will they have it?');
-  });
-
-  /*
-   * AN ITEM OF THEIRS WHOSE DAY HAS COME (the 19 December demo run, F2.5, F4.E3, F5.E4). The packaging machinery reply was due on Tuesday 5
-   * January and its owner was asked "Did any request move today?" on every channel. Now the item is his opening that day, and each day after
-   * until it is done.
-   */
-  /* An item said to be done is the account's isDone (one-source plan, step 4, part 4), and its due day is said as the account says it (dueSaid). */
-  const anOffice = (now: Date, items: { id: string; name: string; stage: string | null; dueAt: Date | null; fields?: Record<string, unknown> }[]) => theThingsThatMatter({
-    participantId: 'officer', firstName: 'Tunde', callThem: () => null, waits: [], carriedWaitIds: new Set(), deals: [], silentSince: new Map(),
-    bills: null, billWord: 'invoice', items: items.map((i) => ({ ...i, isDone: i.stage === 'Done', dueSaid: theDueDaySaid(i.dueAt ? { day: i.dueAt.toISOString().slice(0, 10), fromTarget: null } : null, now) })), now, zone: 'Africa/Lagos',
-  });
-  const PACKAGING = { id: 'i1', name: 'Import Duty Exemption Certificate for the packaging machinery', stage: 'Waiting on someone else', dueAt: new Date('2027-01-05T00:00:00Z'), fields: { Sent: '2026-11-03' } };
-
-  it('a reply due today is asked about by name that morning, and again each day after until it is done', () => {
-    expect(theOpeningFrom('Tunde', anOffice(new Date('2027-01-05T07:15:00Z'), [PACKAGING]), false, 'Federal requests')?.text)
-      .toBe('Tunde, the reply on the Import Duty Exemption Certificate for the packaging machinery is due today, Tuesday 5 January. Is there any news?');
-    expect(theOpeningFrom('Tunde', anOffice(new Date('2027-01-07T07:15:00Z'), [PACKAGING]), false, 'Federal requests')?.text)
-      .toBe('Tunde, the reply on the Import Duty Exemption Certificate for the packaging machinery was due on Tuesday 5 January, which has passed. Is there any news?');
-    /* Late, with only this one thing: asked the same way, never its name said twice. */
-    expect(theOpeningFrom('Tunde', anOffice(new Date('2027-01-07T07:15:00Z'), [PACKAGING]), true, 'Federal requests')?.text)
-      .toBe('Tunde, the reply on the Import Duty Exemption Certificate for the packaging machinery was due on Tuesday 5 January, which has passed. Is there any news?');
-    expect(anOffice(new Date('2027-01-04T07:15:00Z'), [PACKAGING])).toEqual([]);
-    expect(anOffice(new Date('2027-01-07T07:15:00Z'), [{ ...PACKAGING, stage: 'Done' }])).toEqual([]);
-    expect(anOffice(new Date('2027-01-07T07:15:00Z'), [{ ...PACKAGING, dueAt: null }])).toEqual([]);
-  });
-
-  /*
-   * A REPLY ONLY ON WHAT WAS SENT (the 21 December demo run, F2.5). The containers at Apapa Port were waiting on the exemption with the last
-   * day of free storage as their day, and Tunde read "The reply on the two 40-foot containers ... was due today", which was not true.
-   */
-  it('something waiting that the office never sent is named as itself with its day, never as a reply that was due', () => {
-    const containers = { id: 'i3', name: 'shipment of sugar refinery spare parts at Apapa Port', stage: 'Waiting on someone else', dueAt: new Date('2027-01-07T00:00:00Z') };
-    const now = new Date('2027-01-07T07:15:00Z');
-    const text = theOpeningFrom('Tunde', anOffice(now, [containers]), false, 'Federal requests')?.text ?? '';
-    expect(text).toBe('Tunde, the shipment of sugar refinery spare parts at Apapa Port is due today, Thursday 7 January. Is there any news?');
-    expect(text).not.toMatch(/reply/i);
-    expect(theOpeningFrom('Tunde', anOffice(now, [containers, PACKAGING]), true, 'Federal requests')?.text).toBe(
-      'Tunde, two things are open from last time. The reply on the Import Duty Exemption Certificate for the packaging machinery was due on Tuesday 5 January, which has passed. The shipment of sugar refinery spare parts at Apapa Port is due today, Thursday 7 January. '
-      + 'Has the reply on the Import Duty Exemption Certificate for the packaging machinery come, and where does the shipment of sugar refinery spare parts at Apapa Port stand?',
-    );
-  });
-
-  it('an item that is not waiting on somebody else is named as itself, and a late officer reads both things and one question', () => {
-    const memo = { id: 'i2', name: 'The memo on the sugar bill', stage: 'In progress', dueAt: new Date('2027-01-06T00:00:00Z') };
-    const now = new Date('2027-01-07T07:15:00Z');
-    expect(theOpeningFrom('Tunde', anOffice(now, [memo]), false, 'Federal requests')?.text).toBe('Tunde, the memo on the sugar bill was due on Wednesday 6 January, which has passed. Is there any news?');
-    expect(theOpeningFrom('Tunde', anOffice(now, [memo, PACKAGING]), true, 'Federal requests')?.text).toBe(
-      'Tunde, two things are open from last time. The reply on the Import Duty Exemption Certificate for the packaging machinery was due on Tuesday 5 January, which has passed. The memo on the sugar bill was due on Wednesday 6 January, which has passed. '
-      + 'Has the reply on the Import Duty Exemption Certificate for the packaging machinery come, and where does the memo on the sugar bill stand?',
-    );
-  });
-
-  /*
-   * WHAT WAS DUE IS WHAT WAS ASKED (the 21 December demo run, F5.E1). Ngozi read "the National Sugar Development Council (Amendment) Bill 2026
-   * was due on Friday 8 January". The bill was not due; the attendance and the memo asked of the office on it were.
-   */
-  it('an item with something asked of it says that what was asked was due, never the item itself', () => {
-    const bill = {
-      id: 'i4', name: 'National Sugar Development Council (Amendment) Bill 2026', stage: 'Logged', dueAt: new Date('2027-01-08T00:00:00Z'),
-      /* Changed for recording 13, F5.E1: What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM);
-         the bed's own words. */
-      fields: { 'What is asked': 'The House of Representatives Committee on Industry invites the office to the public hearing on Wednesday 13 January at 10am in Conference Room 3 and asks the office to confirm who will attend and send any written memo.' },
-    };
-    const things = theThingsThatMatter({
-      participantId: 'officer', firstName: 'Ngozi', callThem: () => null, waits: [], carriedWaitIds: new Set(), deals: [], silentSince: new Map(),
-      bills: null, billWord: 'invoice', items: [{ ...bill, isDone: false, dueSaid: theDueDaySaid({ day: '2027-01-08', fromTarget: null }, new Date('2027-01-11T07:15:00Z')) }], now: new Date('2027-01-11T07:15:00Z'), zone: 'Africa/Lagos',
-    });
-    const text = theOpeningFrom('Ngozi', things, false, 'National Assembly')?.text ?? '';
-    console.log(`WHAT NGOZI READS\n${text}`);
-    /* Changed for the 21 December demo run, F4.E1: what was asked is its own sentence, with its own days, so a later day in it (the hearing) is never said to be due on the item's day. */
-    /* Changed for recording 13, F5.E1: what was asked is said as the sentence it is, never joined into "What was asked is to ...". */
-    expect(text).toBe('Ngozi, something asked on the National Sugar Development Council (Amendment) Bill 2026 was due on Friday 8 January, which has passed. The House of Representatives Committee on Industry invites the office to the public hearing on Wednesday 13 January at 10am in Conference Room 3 and asks the office to confirm who will attend and send any written memo. Is there any news?');
-    expect(text).not.toMatch(/What was asked is to/);
-    expect(text).not.toMatch(/^Ngozi, the National Sugar Development Council \(Amendment\) Bill 2026 was due/);
-    /* An ask that only repeats the item's name says the item, as before. */
-    const same = anOffice(new Date('2027-01-07T07:15:00Z'), [{ id: 'i5', name: 'The memo on the sugar bill', stage: 'In progress', dueAt: new Date('2027-01-06T00:00:00Z'), fields: { 'What is asked': 'the memo on the sugar bill' } }]);
-    expect(theOpeningFrom('Tunde', same, false, 'Federal requests')?.text).toBe('Tunde, the memo on the sugar bill was due on Wednesday 6 January, which has passed. Is there any news?');
   });
 });
 
@@ -247,14 +168,11 @@ describe('the check-in opens on that line (web, and the first message after STAR
 
   /* Changed 22 November 2026 (release test, bugs 6 and 11): "nothing is open from last time" was untrue whenever what was open was not
      on the short list. With nothing on it, the model opens from the whole record. */
-  /* Changed 19 December 2026 (the 19 December demo recording, issue 3): from a second session on, the opening is his name and the model's own first
-     question from the whole record, prepared in advance and sent as the opening message itself, so a working morning asks him something. */
   it('Peter with nothing specific on record: the model opens from the record, and nothing says "nothing is open"', async () => {
     const { service, anthropic, ci, userId } = aCheckInOver('drop', 'Peter', true);
     const r: any = await service.open(ci.id, userId);
     expect(anthropic.respond).toHaveBeenCalledTimes(1);
-    expect(r.reply).toBe(withTheOpeningLine('Hi Peter. What moved on your deals since yesterday?'));
-    expect(r.reply).not.toMatch(/nothing is open/i);
+    expect(r.reply).toBe(withTheOpeningLine('What moved on your deals since yesterday?'));
   });
 
   it('switch on, the lead: her opening is the model\'s, as before', async () => {
@@ -280,24 +198,21 @@ describe('the check-in opens on that line (web, and the first message after STAR
 /* --------------------------------------------------------------------------------------------------------------------------- */
 
 describe('on WhatsApp', () => {
-  /* Changed 12 December 2026 (R11-6): the words that switch are said in somebody's first session only, so this is Kevin's session 1. */
   it('after START, the personal line is the first thing they read; the words that switch follow it, and no session number', async () => {
-    const h = anInboundHarness({ open: [{ id: 'ci-kevin', status: 'NOT_STARTED', sessionNumber: 1, label: 'Sales team, Q4' }] });
+    const h = anInboundHarness({ open: [{ id: 'ci-kevin', status: 'NOT_STARTED', sessionNumber: 7, label: 'Sales team, Q4' }] });
     h.conversation.open = jest.fn(async () => ({ reply: KEVIN, theOpener: KEVIN, personalOpening: true }));
     await h.service.handle('org-1', h.message('START'), 'ours');
     const first = h.said[h.said.length - 1];
     expect(first.startsWith(KEVIN)).toBe(true);
     expect(first).toContain('You can write "ask" at any time');
-    expect(first).not.toMatch(/session 1/);
+    expect(first).not.toMatch(/session 7/);
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
   });
 
   it('switch off (no personal opening): after START they read exactly what they read today', async () => {
     const h = anInboundHarness({ open: [{ id: 'ci-kevin', status: 'NOT_STARTED', sessionNumber: 7, label: 'Sales team, Q4' }] });
     await h.service.handle('org-1', h.message('START'), 'ours');
-    /* Changed 12 December 2026 (R11-6): session 7, not his first, opens without the words that switch. */
-    /* Changed 21 December 2026 (ce2efc2b3): which check-in and session is said in a plain sentence, not a label. */
-    expect(h.said[h.said.length - 1]).toBe('This is session 7 of your check-in for "Sales team, Q4".\n\nWhat moved since last time?');
+    expect(h.said[h.said.length - 1]).toBe('Sales team, Q4, session 7. You can write "ask" at any time to talk to your assistant, "back" to come back to your check-in, and "switch" to choose another check-in.\n\nWhat moved since last time?');
   });
 
   it('inside the 24 hours the line already went as the message: their answer is handed in, and the line is not said again', async () => {

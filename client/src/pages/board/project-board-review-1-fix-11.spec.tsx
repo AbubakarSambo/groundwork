@@ -79,7 +79,7 @@ describe('fix 11, on a project board', () => {
     me = { id: 'p-lead', firstName: 'Wanjiru', role: 'MEMBER' }
     renderBoard(LEAD_BOARD)
     await screen.findByRole('heading', { name: 'Engineering release, test' })
-    expect(screen.getByRole('link', { name: 'Show the whole board' }).getAttribute('href')).toBe('/grounds/g1/board?whole=1')
+    expect(screen.getByRole('link', { name: 'See every other part of this board' }).getAttribute('href')).toBe('/grounds/g1/board?whole=1')
   })
 
   it('puts "Who checked in" before "Blockers", and moves "Open issues" into the end fold', async () => {
@@ -89,13 +89,13 @@ describe('fix 11, on a project board', () => {
 
     const body = document.body.textContent ?? ''
     const whoCheckedIn = body.indexOf('Who checked in')
-    const blockers = body.indexOf('What’s stuck')
+    const blockers = body.indexOf('Blockers')
     expect(whoCheckedIn).toBeGreaterThanOrEqual(0)
-    expect(blockers).toBeGreaterThanOrEqual(0)
+    expect(blockers).toBeGreaterThan(whoCheckedIn)
 
     // Changed 23 November (journey 3): "Open issues" with nothing open, only the sentence that nothing is, is not drawn on the rebuilt
     // board (design guide, rule 10). The fold called "Everything else from this check-in" is gone (it opened by default, so it was a heading that hid nothing).
-    expect(screen.queryByText('Still to sort out')).toBeNull()
+    expect(screen.queryByText('Open issues')).toBeNull()
     expect(screen.queryByText('Everything else from this check-in')).toBeNull()
   })
 

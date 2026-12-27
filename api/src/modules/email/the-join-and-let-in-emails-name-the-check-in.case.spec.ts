@@ -1,4 +1,3 @@
-import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { EntryService } from '../entry/entry.service';
 import { WhoIsWaitingAtTheDoorService } from '../participants/who-is-waiting-at-the-door.service';
 import { EmailService } from './email.service';
@@ -42,12 +41,10 @@ describe('the join and let-in emails name the check-in', () => {
     svc.logger = { warn: jest.fn(), log: jest.fn() };
     svc.email = email;
     /* Letting somebody in asks for room on the plan (Hafsah, 26 November 2026). */
-    /* The plan's seats, read by the one owner of a place when an admin lets somebody in (group C third review): no limit here. */
-    svc.billing = { canInviteMember: async () => ({ allowed: true }), seatsMayHaveChanged: () => undefined, theSeatsThePlanIncludes: async () => null };
+    svc.billing = { canInviteMember: async () => ({ allowed: true }), seatsMayHaveChanged: () => undefined };
     svc.mine = jest.fn(async () => ({ id: 'r', groundId: 'g', userId: 'u-amos', email: 'amos@dropaccess.test', requestedByUserId: null, viaInvitation: false, organization: { name: 'Drop Access (test)' } }));
     svc.prisma = {
-      /* Letting him in places him through the one owner of a place, under the organisation's lock (group C third review). */
-      $transaction: async (fn: any) => fn(whatTheOwnerOfAPlaceNeeds({ membershipRequest: { update: async () => ({}), updateMany: async () => ({ count: 1 }) }, user: { update: async () => ({}) }, organizationMembership: { upsert: async () => ({}), updateMany: async () => ({ count: 1 }) }, groundParticipant: { updateMany: async () => ({ count: 0 }) } })),
+      $transaction: async (fn: any) => fn({ membershipRequest: { update: async () => ({}), updateMany: async () => ({ count: 1 }) }, user: { update: async () => ({}) }, organizationMembership: { upsert: async () => ({}), updateMany: async () => ({ count: 1 }) }, groundParticipant: { updateMany: async () => ({ count: 0 }) } }),
       user: { findUnique: jest.fn(async ({ where }: any) => (where.id === 'u-amos' ? { firstName: 'Amos', lastName: 'Kiprono' } : where.id === 'u-grace' ? { firstName: 'Grace', lastName: 'Achieng' } : null)) },
       ground: { findUnique: jest.fn(async () => ({ label: 'Sales team, Q4' })) },
     };

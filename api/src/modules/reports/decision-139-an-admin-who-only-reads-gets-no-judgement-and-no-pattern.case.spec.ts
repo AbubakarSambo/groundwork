@@ -64,7 +64,7 @@ function prismaFor(role: string) {
       if (g.report) for (const k of ['releasedAt', 'createdAt', 'updatedAt']) if (g.report[k]) g.report[k] = new Date(g.report[k]);
       return g;
     }) }),
-    user: model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })), findFirst: jest.fn(async () => ({ id: 'u-grace' })) }),
+    user: model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1', awaitingOrgApproval: false })), findFirst: jest.fn(async () => ({ id: 'u-grace' })) }),
     checkIn: model({ findMany: jest.fn(async () => copy(CHECK_INS)) }),
     patternDetection: model({ findMany: jest.fn(async () => copy(PATTERN_ROWS)) }),
     recordEntry: model({ findMany: jest.fn(async () => []) }),

@@ -94,11 +94,9 @@ describe('and the service actually fetches them', () => {
      */
     /* Gained isADecisionAboutAPerson (decision 46, 29 September 2026) alongside the rest, and who set it and
        which way it goes (decision 69, 1 October 2026). */
-    /* Since 20 December (one-source audit, R3) the targets are read from where each thing stands, put on the ground that query read. */
     expect(CODE).toMatch(
-      /const ground = await this\.prisma\.ground\.findUnique\(\{\s*where: \{ id: checkIn\.groundId \},\s*include: \{[\s\S]{0,8000}?\}\)\.then\(\(g\) => withItsTargets<[^(]*>\(this\.prisma, checkIn\.groundId, g, THE_TARGETS_THE_BRIEF_READS\)\);/,
+      /const ground = await this\.prisma\.ground\.findUnique\(\{\s*where: \{ id: checkIn\.groundId \},\s*include: \{[\s\S]{0,400}?objectives: \{ select: \{ (?:id: true, )?name: true, target: true, ownerParticipantId: true, isADecisionAboutAPerson: true, setByParticipantId: true, direction: true \}/,
     );
-    expect(CODE).toMatch(/const THE_TARGETS_THE_BRIEF_READS = \{ select: \{ id: true, name: true, target: true, ownerParticipantId: true, isADecisionAboutAPerson: true, setByParticipantId: true, direction: true \}/);
   });
 
   it('and passes them into the intake block rather than fetching and dropping them', () => {

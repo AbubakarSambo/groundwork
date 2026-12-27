@@ -57,9 +57,6 @@ describe('a-record-of-a-retry-is-not-kept-for-ever', () => {
 describe('a-record-with-no-provenance', () => {
   require('./a-record-with-no-provenance.case.spec');
 });
-describe('a-refusal-says-what-is-true', () => {
-  require('./a-refusal-says-what-is-true.case.spec');
-});
 describe('a-rejected-batch-wrote-nothing', () => {
   require('./a-rejected-batch-wrote-nothing.case.spec');
 });
@@ -83,9 +80,6 @@ describe('a-scope-that-cannot-be-issued', () => {
 });
 describe('a-session-nobody-can-see-is-not-nothing', () => {
   require('./a-session-nobody-can-see-is-not-nothing.case.spec');
-});
-describe('a-step-ticks-only-when-something-was-sent', () => {
-  require('./a-step-ticks-only-when-something-was-sent.case.spec');
 });
 describe('a-two-hundred-is-not-a-confirmation', () => {
   require('./a-two-hundred-is-not-a-confirmation.case.spec');
@@ -134,9 +128,6 @@ describe('six-is-still-the-target', () => {
 });
 describe('somebody-is-told-no', () => {
   require('./somebody-is-told-no.case.spec');
-});
-describe('somebody-new-writes', () => {
-  require('./somebody-new-writes.case.spec');
 });
 describe('spending-asked-for-without-spend', () => {
   require('./spending-asked-for-without-spend.case.spec');

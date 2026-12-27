@@ -45,40 +45,39 @@ const aTeamCheckIn = () => ({
   workStages: null,
 });
 
-/* Changed 17 December 2026: Hafsah, "never give the generic board". Request 106's "set back to none" is overruled: a kind can be changed
-   to another, never taken off, and a none stored before is read for the closest kind by fit. Who may change it is unchanged. */
-describe('request 106: the kind of work can be changed, never set back to none', () => {
-  it('refuses null from the lead in a plain sentence, and changes nothing', async () => {
+describe('request 106: the kind of work can be set back to none', () => {
+  it('lets the lead clear it with null, and keeps it as the lead\'s own choice', async () => {
     const { svc, updates } = build(aTeamCheckIn());
-    await expect(svc.setKindOfWork('g1', 'lead', { kind: null })).rejects.toThrow('Choose the kind of work that fits this check-in best, one of these:');
-    expect(updates).toEqual([]);
+    const set = await svc.setKindOfWork('g1', 'lead', { kind: null });
+    expect(set).toMatchObject({ kindOfWork: null, kindOfWorkSetBy: 'lead' });
+    expect(updates).toEqual([{ kindOfWork: null, kindOfWorkSetBy: 'lead' }]);
   });
 
-  it('reads a kind over a none the lead chose before, because none is a kind not read yet', async () => {
-    const { svc, anthropic, ground } = build({ ...aTeamCheckIn(), kindOfWork: null, kindOfWorkSetBy: 'lead' });
-    (svc as any).prisma.ground.updateMany = jest.fn(async (a: any) => { Object.assign(ground, a.data); return { count: 1 }; });
+  it('never reads a kind back over the lead\'s none', async () => {
+    const { svc, updates, anthropic } = build(aTeamCheckIn());
+    await svc.setKindOfWork('g1', 'lead', { kind: null });
     await svc.readTheKindOfWork('g1');
-    expect(anthropic.extract).toHaveBeenCalledTimes(1);
-    expect(ground).toMatchObject({ kindOfWork: 'sales org', kindOfWorkSetBy: 'read' });
+    expect(anthropic.extract).not.toHaveBeenCalled();
+    expect(updates).toEqual([{ kindOfWork: null, kindOfWorkSetBy: 'lead' }]);
   });
 
-  it('lets an admin of the organisation change it once the lead has left, as they may set it (decision 119, H10)', async () => {
+  it('lets an admin of the organisation clear it once the lead has left, as they may set it (decision 119, H10)', async () => {
     const { svc, updates } = build(aTeamCheckIn(), { role: 'ADMIN', organizationId: 'org1' }, undefined, true);
-    const set = await svc.setKindOfWork('g1', 'an-admin', { kind: 'support desk' });
-    expect(set.kindOfWork).toBe('support desk');
+    const set = await svc.setKindOfWork('g1', 'an-admin', { kind: null });
+    expect(set.kindOfWork).toBeNull();
     expect(updates).toHaveLength(1);
   });
 
-  /* An admin of the organisation may now, while the lead is there too (the 19 December demo run, issue 8, an exception to decision 63 for Hafsah). */
-  it('refuses a participant and an admin of another organisation, and changes nothing', async () => {
+  it('refuses a participant, an admin of another organisation, and an admin while the lead is there, and changes nothing', async () => {
     const cases: Array<[Record<string, any>, Record<string, any>, string]> = [
       [aTeamCheckIn(), { role: 'MEMBER', organizationId: 'org1' }, 'rukia'],
       [aTeamCheckIn(), { role: 'ADMIN', organizationId: 'org2' }, 'another-admin'],
+      [aTeamCheckIn(), { role: 'ADMIN', organizationId: 'org1' }, 'an-admin-while-the-lead-is-there'],
     ];
     for (const [ground, viewer, who] of cases) {
       const { svc, updates } = build(ground, viewer);
       await expect(svc.setKindOfWork('g1', who, { kind: null })).rejects.toThrow(
-        'Only Wanjiru Mwangi, who runs this check-in, or an admin of the organisation, can change how it is set up. Nothing was changed.',
+        'Only Wanjiru Mwangi, who runs this check-in, can change how it is set up. An admin can only do that once Wanjiru has left the organisation. Nothing was changed.',
       );
       expect(updates).toEqual([]);
       expect(ground.kindOfWork).toBe('marketview q4');

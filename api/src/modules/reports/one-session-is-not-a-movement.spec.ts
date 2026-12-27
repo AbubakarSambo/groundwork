@@ -1,4 +1,3 @@
-import { theLatestRoundWithAnAccount } from '../grounds/this-sessions-count';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { canShowMovement } from '../grounds/an-objective-belongs-to-a-person';
@@ -53,12 +52,8 @@ describe('the report asks before it answers', () => {
      * The count that matters is COMPLETED sessions. An abandoned second check-in is not a second
      * description of anything, and counting it would let a half-finished session unlock the arc.
      */
-    /* The count now comes from the one owner of rounds: the latest round somebody gave an account in. */
-    expect(CODE).toMatch(/theLatestRoundWithAnAccount\(sessionsDone\)/);
-    /* A second check-in opened and not finished does not count; a finished one does. */
-    const rounds = (second: string[]) => ({ bySession: { 1: { sessionNumber: 1, answered: ['p1'], declined: [] }, 2: { sessionNumber: 2, answered: second, declined: [] } } }) as any;
-    expect(theLatestRoundWithAnAccount(rounds([]))).toBe(1);
-    expect(theLatestRoundWithAnAccount(rounds(['p1']))).toBe(2);
+    expect(CODE).toMatch(/checkIn\.aggregate\(\{ where: \{ groundId, status: 'COMPLETED' \}/);
+    expect(CODE).toMatch(/sessionsDone\._max\.sessionNumber \?\? 0/);
   });
 
   it('the page renders what it is given and decides nothing', () => {

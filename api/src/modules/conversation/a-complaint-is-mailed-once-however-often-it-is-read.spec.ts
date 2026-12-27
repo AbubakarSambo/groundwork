@@ -30,8 +30,7 @@ function amina() {
     organizationMembership: { findMany: jest.fn(async () => [{ userId: 'u-daniel' }, { userId: 'u-amina' }]) },
     user: { findMany: jest.fn(async ({ where }: any) => [{ id: 'u-amina', firstName: 'Amina', lastName: 'Yusuf', email: 'amina@baridi.test' }].filter((u) => where.id.in.includes(u.id))) },
     outboxClaim: {
-      /* Updated 15 December 2026 (group C eighth review): a claim is one insert that skips a key already held (ON CONFLICT DO NOTHING), as the database does it. */
-      createMany: jest.fn(async ({ data }: any) => { if (claims.has(data[0].key)) return { count: 0 }; claims.add(data[0].key); return { count: 1 }; }),
+      create: jest.fn(async ({ data }: any) => { if (claims.has(data.key)) throw Object.assign(new Error('taken'), { code: 'P2002' }); claims.add(data.key); return data; }),
       deleteMany: jest.fn(async ({ where }: any) => { claims.delete(where.key); return { count: 1 }; }),
       /* The listener now reads a mark before it sends and writes it only after the send went (R7-16, second try; R7-17), so a mail that
          never went is never marked and is told at the next read. Reading needs findUnique, which the real OutboxClaim table has; without

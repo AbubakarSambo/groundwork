@@ -48,10 +48,7 @@ describe('what it is allowed to say', () => {
     /* 2 November 2026 (f76a189df): silence is never a finding, so the line no longer says what the record does not show at all;
        it says the wait and "It was asked for." The sentence that read effort out of the empty record is asserted gone. */
     expect(PROBE).not.toContain('nothing on record shows it was taken any further');
-    /* D-315A: the same, said with its person ("Zainab asked for it."), or in their own words where the reader may read them. */
-    /* Changed for D-03-R10-03: "Florence Akello asked for them." read being waited on as having asked. The silent record is said as silent. */
-    expect(PROBE).not.toContain("asked for ${asked === 1 ? 'it' : 'them'}.");
-    expect(PROBE).toContain('The record does not say what ${you ? \'you\' : them} did about it.');
+    expect(PROBE).toContain('It was asked for.');
   });
 
   it('carries none of the words that would make it a judgement', () => {

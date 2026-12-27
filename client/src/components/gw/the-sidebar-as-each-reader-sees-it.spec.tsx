@@ -1,6 +1,4 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { render, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -55,14 +53,14 @@ const GROUNDS = [
   },
 ]
 
-function shell(user: any, orgs: any[] = [{ id: 'o1', name: 'Coamana', role: 'MEMBER', active: true }], today: any = { count: 0, needs: [], line: null, comingUp: [] }, grounds: any[] = GROUNDS) {
+function shell(user: any, orgs: any[] = [{ id: 'o1', name: 'Coamana', role: 'MEMBER', active: true }], today: any = { count: 0, needs: [], line: null, comingUp: [] }) {
   useAuthStore.setState({ user, token: 't', isAuthenticated: true } as any)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   /* B-202 (review round 3): AppShell now waits for the same ['my-waiting'] read RequireOrgSetup
   already makes before it mounts the sidebar at all - without this cached answer the real
   authApi.myWaiting (not mocked in this file) would be asked for real. */
   qc.setQueryData(['my-waiting'], { waiting: false })
-  qc.setQueryData(['grounds'], grounds)
+  qc.setQueryData(['grounds'], GROUNDS)
   qc.setQueryData(['today'], today)
   qc.setQueryData(['my-organizations'], orgs)
   const out = render(
@@ -91,15 +89,6 @@ describe('the sidebar, as a lead reads it', () => {
     expect(card).toHaveTextContent('Takes part')
     expect(card).not.toHaveTextContent('Member')
     expect(card).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  /* Recording 18, F4: "Halden Abuja (WhatsAp..." on every page. The card says the whole name, wrapped, and its style never cuts it. */
-  it('says the organisation\'s whole name on the card, and its style wraps a long one rather than cutting it', () => {
-    const { rail } = shell({ ...LEAD, organizationName: 'Halden Abuja (WhatsApp demo)' }, [{ id: 'o1', name: 'Halden Abuja (WhatsApp demo)', role: 'MEMBER', active: true }])
-    expect(rail.querySelector('.gw-rl-org-name')).toHaveTextContent(/^Halden Abuja \(WhatsApp demo\)$/)
-    const rule = readFileSync(join(__dirname, '..', '..', 'index.css'), 'utf8').match(/\.gw-rl-org-name \{[^}]*\}/)![0]
-    expect(rule).not.toMatch(/nowrap|ellipsis/)
-    expect(rule).toMatch(/overflow-wrap: anywhere/)
   })
 
   it('every role reads in the People page\'s words, on the card and in the menu (U.3 review)', () => {
@@ -359,20 +348,5 @@ describe('why you are in the one organisation you did not make (U.3 review)', ()
     expect(note(rail)).toBeNull()
     expect(rail).not.toHaveTextContent(/because/)
     expect(rail).not.toHaveTextContent('Create an organisation')
-  })
-})
-
-/* Recording 15, F1.8: Hajiya Fatima runs both of Halden Abuja's check-ins and takes part in neither; under the organisation's name she read "Takes part". */
-describe('the organisation card, as somebody who runs every check-in they are on reads it', () => {
-  it('says "Runs 2 check-ins", from the list\'s own viewerIsInitiator', () => {
-    const fatima = { id: 'u-fatima', firstName: 'Fatima', lastName: 'Bello', role: 'MEMBER', email: 'fatima@halden-demo.test', organizationName: 'Halden Abuja (demo)' }
-    const hers = [
-      { id: 'g-fed', label: 'Federal requests', status: 'AWAITING_PARTIES', initiatorId: 'u-fatima', viewerIsInitiator: true, participants: [{ id: 'p1', userId: 'u-fatima' }], checkIns: [] },
-      { id: 'g-na', label: 'National Assembly', status: 'AWAITING_PARTIES', initiatorId: 'u-fatima', viewerIsInitiator: true, participants: [{ id: 'p2', userId: 'u-fatima' }], checkIns: [] },
-    ]
-    const { rail } = shell(fatima, [{ id: 'o1', name: 'Halden Abuja (demo)', role: 'MEMBER', active: true }], undefined, hers)
-    const card = rail.querySelector('.gw-rl-org') as HTMLElement
-    expect(card).toHaveTextContent('Runs 2 check-ins')
-    expect(card).not.toHaveTextContent('Takes part')
   })
 })

@@ -79,10 +79,7 @@ describe('a check-in can be brought to an end', () => {
   it('will not submit before a choice is made', async () => {
     ;(resolutionApi.get as any).mockResolvedValue(STATE)
     renderPanel()
-    /* The new page draws no button at all until an outcome is chosen. */
-    await screen.findByText('Keep the hire')
-    expect(screen.queryByText('This is my answer')).toBeNull()
-    expect(screen.queryByText('Save the outcome and end it')).toBeNull()
+    await userEvent.click(await screen.findByText('This is my answer'))
     expect(resolutionApi.propose).not.toHaveBeenCalled()
   })
 

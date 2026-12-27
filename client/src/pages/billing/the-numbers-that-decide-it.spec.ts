@@ -24,7 +24,6 @@ describe('the numbers show before somebody pays, not after', () => {
      label is `label="Plan"` / `label="So far"` rather than kit.tsx's `<b>Plan</b>`. */
   it('the plan line, with people against the cap, is not gated on already having a subscription', () => {
     const row = code.slice(code.indexOf('label="Plan"') - 200, code.indexOf('label="Plan"') + 400)
-    /* Updated 15 December 2026 (group C review): the number of people listed is served with the status, not paged from /users here. */
     expect(row).toContain('thePlanLine(billingStatus, livePricing)')
     expect(code.slice(code.indexOf('label="Plan"') - 300, code.indexOf('label="Plan"'))).not.toMatch(/isSubscribed \|\| isPaused\) &&/)
   })

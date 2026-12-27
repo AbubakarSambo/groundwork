@@ -16,7 +16,7 @@ const ORG = 'e58e5288-17f4-4cf0-bbd8-6156e57c2f31';
 const thursdaysSession = {
   id: 'ci-joseph-4', groundId: GROUND, participantId: JOSEPH, sessionNumber: 4, status: 'NOT_STARTED',
   availableFrom: new Date('2026-10-15T05:00:00Z'), createdAt: new Date('2026-10-14T11:08:50.459Z'),
-  participant: { id: JOSEPH, userId: 'u-joseph', partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, user: {} },
+  participant: { id: JOSEPH, userId: 'u-joseph', partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, user: { awaitingOrgApproval: false } },
   ground: { cadence: 'DAILY', cadenceAnchorDay: null, workingDays: [1, 2, 3, 4, 5], startsAt: null, createdAt: new Date('2026-10-12T05:00:01.398Z'), organizationId: ORG },
 };
 const fridayAt1407 = new Date('2026-10-16T11:07:01.040Z');

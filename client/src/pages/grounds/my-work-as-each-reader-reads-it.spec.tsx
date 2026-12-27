@@ -10,7 +10,7 @@ import { ContextPage } from '@/components/gw/ContextPage'
 
 /**
  * MY WORK, AS EACH READER READS IT (Release 1B, pull request 3 of 3). The sales check-in of the B7 pictures, "Sales team, Q4" at
- * Baridi Appliances, rendered from what the server serves each reader (the payloads are the server's, word for word, as
+ * Drop Access, rendered from what the server serves each reader (the payloads are the server's, word for word, as
  * api/src/modules/board/my-work-as-each-reader-is-served-it.spec.ts proves them):
  *  - Mercy reads her own page, in the second person, the seven behaviours with the library's words, and her own reports;
  *  - Grace reads Mercy's page with Mercy's name, chooses whose work to read, reads her own note for Mercy, and none of Mercy's
@@ -78,8 +78,7 @@ const SERVED_TO_MERCY = {
   topLine: 'What you need to do, what you’ve done, and how to get better. Grace sees this page too.',
   numbers: [{ value: '4', label: 'sold, 3 with proof' }, { value: '4 of 40', label: 'your target' }, { value: '8 of 9', label: 'promises kept' }],
   focus: { line: LIB.planningImprove, why: '3 of your 5 open deals have no next step with a day.' },
-  open: 'You have 1 thing to do.',
-  answered: 'You have answered 1 of 1 check-ins.',
+  focusEmpty: 'Nothing needs work yet. Your focus will show here once your check-ins show something to work on.',
   toDo: {
     othersNeed: [
       { id: 'w-joseph', text: 'Joseph is waiting on you for the Kiambu route notes.', when: 'Since 14 October' },
@@ -109,7 +108,7 @@ const SERVED_TO_MERCY = {
     keep: ['Doing what you say you’ll do.', 'Adding proof when you say something is done.', 'Helping your teammates.', 'Specific, on-time check-ins.'],
     betterEmpty: '', keepEmpty: '',
   },
-  checkIns: { heading: 'Your check-ins', due: 10, done: 10, onTime: 10, specific: 9, specificOf: 10, emptySays: null },
+  checkIns: { heading: 'Your check-ins', due: 10, done: 10, onTime: 10, specific: 9, emptySays: null },
   reports: { heading: 'Your reports', items: [{ checkInId: 'c-mercy-10', when: 'Wednesday 14 October', line: '“Greenfield signed the order today.”' }], emptySays: 'Your own report for each check-in will show here once you finish one.' },
   items: { heading: 'Your deals', note: '5 open', itemWord: 'deal', rows: ROWS, emptySays: 'You have no deals on the board yet.' },
 }
@@ -144,27 +143,21 @@ describe('My work, as each reader reads it', () => {
   it('Mercy reads her own page in the B7 order, with the seven behaviours in the library’s words', async () => {
     vi.mocked(groundsApi.myWork).mockResolvedValue(SERVED_TO_MERCY as any)
     wrap(<MyWorkPage groundId="g-sales" />)
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Mercy’s work' })).toBeTruthy()
     /* Changed 15 November 2026 (Hafsah): the served topLine is an explainer and a privacy note, so My work no longer draws it. */
     expect(screen.queryByText('What you need to do, what you’ve done, and how to get better. Grace sees this page too.')).toBeNull()
     expect(screen.getByText('sold, 3 with proof')).toBeTruthy()
     expect(screen.getByText('your target')).toBeTruthy()
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['My work', 'Joseph is waiting on you for the Kiambu route notes', 'To do', 'What you achieved', 'How you’re performing', 'Coaching', 'Your deals'])
+    expect(headings).toEqual(['Mercy’s work', 'To do', 'What you achieved', 'How you’re performing', 'Coaching', 'Your deals'])
     expect(screen.getByText('3 of your 5 open deals have no next step with a day.', { selector: '[data-gw-my-work-focus] *' })).toBeTruthy()
-    /* Somebody waiting comes first, said big at the top with its day, and is not said again in the list; the rest are in groups. */
-    const start = within(screen.getByRole('region', { name: 'Do this first' }))
-    expect(start.getByText('Joseph is waiting on you for the Kiambu route notes')).toBeTruthy()
-    expect(start.getByText('Since 14 October')).toBeTruthy()
-    expect(screen.getAllByText('Joseph is waiting on you for the Kiambu route notes')).toHaveLength(1)
-    const group = (name: string) => within(screen.getByRole('list', { name })).getAllByRole('listitem').map((l) => l.textContent)
-    expect(group('Someone is waiting for you')).toEqual(['Grace is waiting on you for the name of who decides at Ruiru AcademyBy Monday'])
-    expect(group('Late')).toEqual(['Book a follow-up with Westgate DeliDue 16 October'])
-    expect(group('Next')).toEqual(['Send Mama Mboga Mart the quote, with a photoToday'])
-    expect(group('Done')).toEqual(['✓Visit Greenfield to take the orderDone on 13 October'])
-    /* She can still say one of her own is wrong: it opens on a tap. */
-    fireEvent.click(screen.getByRole('button', { name: /Book a follow-up with Westgate Deli/ }))
-    expect(within(screen.getByRole('list', { name: 'Late' })).getByRole('button', { name: /not right/i })).toBeTruthy()
+    expect(screen.getByText('Joseph is waiting on you for the Kiambu route notes.')).toBeTruthy()
+    expect(screen.getByText('By Monday')).toBeTruthy()
+    expect(screen.getByText('It was due on 16 October.')).toBeTruthy()
+    expect(screen.getByText('Late')).toBeTruthy()
+    /* Three, then "and 2 more" (Hafsah, 25 October: lists stop at three); the rest open on a tap. */
+    fireEvent.click(screen.getByRole('button', { name: 'and 2 more' }))
+    expect(screen.getByText('Done on 13 October.')).toBeTruthy()
     expect(screen.getByText('Greenfield Hardware was won, for KES 112,500.')).toBeTruthy()
     for (const b of behaviours('You')) {
       /* The behaviour's own element is the whole row now (a design-system row inside it), so it is the row itself. */
@@ -196,7 +189,7 @@ describe('My work, as each reader reads it', () => {
     expect(screen.queryByText('What Mercy needs to do, what Mercy has done, and how Mercy can get better. Mercy sees this page too.')).toBeNull()
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings).toEqual(['Mercy’s work', 'To do', 'What Mercy achieved', 'How Mercy is performing', 'Coaching', 'Mercy’s deals'])
-    expect(within(screen.getByRole('list', { name: 'Someone is waiting for Mercy' })).getByText('Joseph is waiting on Mercy for the Kiambu route notes')).toBeTruthy()
+    expect(screen.getByText('Asked of Mercy')).toBeTruthy()
     expect(screen.getByText('Mercy kept 8 of 9 promises.')).toBeTruthy()
     expect(screen.getByText('Your note for Mercy')).toBeTruthy()
     expect(screen.getByText('Find the decision maker at each school before quoting.')).toBeTruthy()
@@ -211,7 +204,7 @@ describe('My work, as each reader reads it', () => {
   it('what today’s page holds is drawn in its place on the B7 page, and the page still ends with the deals', async () => {
     vi.mocked(groundsApi.myWork).mockResolvedValue(SERVED_TO_MERCY as any)
     wrap(<MyWorkPage groundId="g-sales" rest={(part, self) => <p>{`Today’s ${part}, ${self ? 'her own' : 'not hers'}`}</p>} />)
-    await screen.findByRole('heading', { name: 'My work' })
+    await screen.findByRole('heading', { name: 'Mercy’s work' })
     const said = screen.getAllByText(/^Today’s /).map((p) => p.textContent)
     /* What she carries forward is drawn with her report once she opens it (Hafsah, 24 November 2026), so not here. */
     expect(said).toEqual(['Today’s achieved, her own', 'Today’s expected, her own', 'Today’s coaching, her own', 'Today’s check-ins, her own', 'Today’s after-check-ins, her own'])
@@ -283,8 +276,7 @@ const SERVED_TO_MERCY_WITHOUT_JUDGEMENTS = {
   judgements: false,
   topLine: 'What you need to do and what you’ve done. Grace sees this page too.',
   focus: null,
-  open: 'Nothing is open for you right now.',
-  answered: null,
+  focusEmpty: 'This part is turned off for your organisation.',
   performing: { note: 'This part is turned off for your organisation.', behaviours: [], libraryNote: '' },
   coaching: { better: [{ text: 'Book the next step before you leave each visit.', from: 'Grace’s coaching for the team' }], keep: [], betterEmpty: 'This part is turned off for your organisation.', keepEmpty: 'This part is turned off for your organisation.' },
   checkIns: { heading: 'Your check-ins', due: 10, done: 10, onTime: 0, specific: 0, emptySays: null },
@@ -294,9 +286,9 @@ describe('My work, with judgements of a person off', () => {
   it('Mercy reads what happened, with no focus, no behaviours, no strengths and no on-time or specific counts', async () => {
     vi.mocked(groundsApi.myWork).mockResolvedValue(SERVED_TO_MERCY_WITHOUT_JUDGEMENTS as any)
     wrap(<MyWorkPage groundId="g-sales" />)
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Mercy’s work' })).toBeTruthy()
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['My work', 'Joseph is waiting on you for the Kiambu route notes', 'To do', 'What you achieved', 'How you’re performing', 'Coaching', 'Your deals'])
+    expect(headings).toEqual(['Mercy’s work', 'To do', 'What you achieved', 'How you’re performing', 'Coaching', 'Your deals'])
     expect(screen.getByText('This part is turned off for your organisation.')).toBeTruthy()
     expect(screen.getByText('Book the next step before you leave each visit.')).toBeTruthy()
     expect(screen.queryByText('Keep doing')).toBeNull()
@@ -304,25 +296,5 @@ describe('My work, with judgements of a person off', () => {
     expect(screen.queryByText('Specific')).toBeNull()
     expect(screen.queryByText(/Strength|Needs work/)).toBeNull()
     expect(screen.getByText('10 of 10')).toBeTruthy()
-  })
-})
-
-/* D-302A. Halima's check-in was finished and not read yet, and My work said "Specific 0 of 1" with "Most of this is general" beside it.
-   Out of the check-ins whose read is in, and nothing while none is. */
-describe('My work, before a finished check-in has been read', () => {
-  it('says nothing about how specific it is', async () => {
-    vi.mocked(groundsApi.myWork).mockResolvedValue({ ...SERVED_TO_MERCY, checkIns: { heading: 'Your check-ins', due: 1, done: 1, onTime: 1, specific: 0, specificOf: 0, emptySays: null } } as any)
-    wrap(<MyWorkPage groundId="g-sales" />)
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
-    expect(screen.getByText('On time')).toBeTruthy()
-    expect(screen.queryByText('Specific')).toBeNull()
-    expect(screen.queryByText('0 of 1')).toBeNull()
-    expect(screen.queryByText(/Most of this is general/)).toBeNull()
-  })
-
-  it('once it is read, counts it', async () => {
-    vi.mocked(groundsApi.myWork).mockResolvedValue({ ...SERVED_TO_MERCY, checkIns: { heading: 'Your check-ins', due: 1, done: 1, onTime: 1, specific: 1, specificOf: 1, emptySays: null } } as any)
-    wrap(<MyWorkPage groundId="g-sales" />)
-    expect(await screen.findByText('Specific')).toBeTruthy()
   })
 })

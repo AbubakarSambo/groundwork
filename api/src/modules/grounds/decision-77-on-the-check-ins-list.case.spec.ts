@@ -16,8 +16,7 @@ function ground(over: { held?: boolean; peers?: boolean } = {}): any {
   const held = over.held ?? true;
   const p = (id: string, userId: string, first: string, last: string, partyType = 'PARTICIPANT', waiting = false) => ({
     id, userId, email: `${first.toLowerCase()}@baridi.test`, partyType, createdAt: new Date('2026-09-01'), managingOnly: partyType === 'INITIATOR',
-    user: { firstName: first, lastName: last },
-    _waits: waiting,
+    user: { firstName: first, lastName: last, awaitingOrgApproval: waiting },
   });
   const done = (id: string, pid: string) => ({ id, participantId: pid, sessionNumber: 1, status: 'COMPLETED', isSetup: false, createdAt: new Date('2026-09-21'), completedAt: new Date('2026-09-23'), availableFrom: new Date('2026-09-21') });
   return {
@@ -42,10 +41,7 @@ async function rowAs(userId: string, role: string, over: { held?: boolean; peers
     ground: { findMany: jest.fn().mockResolvedValue([ground(over)]) },
     groundParticipant: { updateMany: jest.fn().mockResolvedValue({ count: 0 }), findMany: jest.fn().mockResolvedValue([]) },
     user: { findMany: jest.fn().mockResolvedValue([]) },
-    /* Updated 15 December 2026 (group C third review): Faraji waits by the one fact of waiting, his place here held with a request for an
-       admin's yes, still open or declined; the old flag on his sign-in is no longer read. */
-    organizationMembership: { findMany: jest.fn(async ({ where }: any) => ((over.held ?? true) && where?.heldForASeat === true ? [{ userId: 'user-faraji' }] : [])), findUnique: jest.fn(async () => ({ role: role === 'ADMIN' ? 'ADMIN' : 'MEMBER', heldForASeat: false })) },
-    membershipRequest: { findMany: jest.fn().mockResolvedValue(!(over.held ?? true) ? [] : over.declined ? [{ userId: 'user-faraji', status: 'DECLINED', decidedByUserId: ADMIN, decidedAt: new Date('2026-09-29') }] : [{ userId: 'user-faraji', status: 'PENDING', decidedByUserId: null, decidedAt: null }]) },
+    membershipRequest: { findMany: jest.fn().mockResolvedValue(over.declined ? [{ userId: 'user-faraji', status: 'DECLINED', decidedByUserId: ADMIN, decidedAt: new Date('2026-09-29') }] : []) },
   };
   const reports = new ReportsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   const svc = new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, { get: () => reports } as any);

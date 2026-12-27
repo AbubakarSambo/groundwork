@@ -55,7 +55,6 @@ describe('a target is one somebody said', () => {
 
 describe('"Last updated ... when somebody checked in"', () => {
   it('reads only check-ins made, never a session the clock closed with nothing said', () => {
-    /* The accounts given, from the one count of the round (R4), which never counts a quiet close (grounds/this-sessions-count.ts). */
-    expect(sources('reports/the-sales-readings-for-a-report.ts')).toContain('theAccountsGiven(await theRoundOn(prisma, groundId)');
+    expect(sources('reports/the-sales-readings-for-a-report.ts')).toContain("status: 'COMPLETED', isSetup: false, AND: [NOT_A_QUIET_CLOSE] }");
   });
 });

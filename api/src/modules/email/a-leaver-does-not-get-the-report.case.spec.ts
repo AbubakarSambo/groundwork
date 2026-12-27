@@ -22,10 +22,6 @@ describe('somebody who has left', () => {
   });
   it('and the door reads whether they are still here from the user row', () => {
     expect(service).toMatch(/select: \{ emailNotifications: true, isActive: true, deletedAt: true \}/);
-    /* CHANGED 12 December 2026 (channels month, run 9, R9-2): the answer to a mail somebody wrote while still here reaches them, so Grace is
-       told she has left; every other mail still reads the user row. */
-    /* CHANGED 12 December 2026 (channels month, run 9, R9-8): the flag is named for what it is, the answer to a mail they wrote, which also
-       reaches somebody who left before they wrote. Every other mail still reads the user row. */
-    expect(service).toMatch(/stillHere: context\?\.answersWhatTheyWrote \? true : user \? user\.isActive && !user\.deletedAt : undefined/);
+    expect(service).toMatch(/stillHere: user \? user\.isActive && !user\.deletedAt : undefined/);
   });
 });

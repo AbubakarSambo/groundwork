@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { WhosInItRoster, whatStopsThem, whosInItSays, whereThisPersonIs } from './WhosInItRoster'
+import { WhosInItRoster, whatStopsThem, whosInItSays } from './WhosInItRoster'
 
 /**
  * "NOT LET IN" IN THE ROSTER (U.4 re-review, item 2b and 2c).
@@ -56,8 +56,7 @@ const groundWithADecline = {
     { id: 'p-lead', userId: 'lead-1', email: 'rukia@example.test', invitedAt: null },
     {
       id: 'p-faraji', userId: 'user-faraji', email: 'faraji@example.test',
-      notLetInYet: true,
-      user: { firstName: 'Faraji', lastName: 'Odhiambo' },
+      user: { firstName: 'Faraji', lastName: 'Odhiambo', awaitingOrgApproval: true },
       invitedAt: '2026-09-27T09:00:00.000Z',
       notLetIn: true, notLetInBy: null, notLetInAt: null,
     },
@@ -98,12 +97,9 @@ describe('the "add a person" panel reads plain sentences (fault 5, live walk, 6 
     )
   }
 
-  /* Changed 14 December 2026 (20-day run, D-035): "You cannot see what they write until you share the report." was untrue, because the
-     lead reads what each person sends on the check-in's page. The panel now says what the setup says, from one place. */
-  it('says who reads what the people added send, as the setup says it, and nothing untrue', () => {
+  it('says "until you share the report", not "until the report releases"', () => {
     renderAddPanel(true)
-    expect(screen.getByText('Each person answers for their own work. You see it first, on your check-in’s page.')).toBeTruthy()
-    expect(document.body.textContent).not.toContain('You cannot see what they write')
+    expect(screen.getByText(/You cannot see what they write until you share the report\./)).toBeTruthy()
     expect(document.body.textContent).not.toContain('until the report releases')
   })
 
@@ -140,8 +136,7 @@ describe('somebody an admin has declined, in "Who is in it"', () => {
         { id: 'p-lead', userId: 'lead-1', email: 'rukia@example.test', invitedAt: null },
         {
           id: 'p-peter', userId: 'user-peter', email: 'peter@example.test',
-          notLetInYet: true,
-          user: { firstName: 'Peter', lastName: 'Otieno' },
+          user: { firstName: 'Peter', lastName: 'Otieno', awaitingOrgApproval: true },
           invitedAt: '2026-09-22T09:00:00.000Z',
         },
       ],
@@ -238,9 +233,9 @@ describe('an anchor check-in with a lead who only manages', () => {
     expect(container.textContent).toContain('1 person. 1 is checking in.')
     expect(screen.getAllByText('Checking in')).toHaveLength(1)
   })
-  it('counts both in any other check-in, and only the one who answers as checking in (decision 133, D-312A)', () => {
+  it('counts both in any other check-in', () => {
     const { container } = draw('OKR_ALIGNMENT')
-    expect(container.textContent).toContain('2 people. 1 is checking in.')
+    expect(container.textContent).toContain('2 people. 2 are checking in.')
   })
 })
 
@@ -296,71 +291,11 @@ describe('the count above the roster', () => {
       { id: 'a', userId: 'u-a' },
       { id: 'b', userId: null, notJoinedYet: true },
       { id: 'c', userId: null, notJoinedYet: true },
-      { id: 'd', userId: 'u-d', notLetInYet: true },
+      { id: 'd', userId: 'u-d', user: { awaitingOrgApproval: true } },
       { id: 'e', userId: null, inviteDeliveryStatus: 'BOUNCED' },
     ]
-    expect(people.map((p) => whatStopsThem(p))).toEqual([null, 'notJoined', 'notJoined', 'admin', 'bounced'])
+    expect(people.map(whatStopsThem)).toEqual([null, 'notJoined', 'notJoined', 'admin', 'bounced'])
     expect(whosInItSays(people)).toBe('5 people. 1 is checking in. 2 have not joined yet. 1 is waiting for an admin to let them in. 1 did not get the invitation, because the email bounced.')
     expect(whosInItSays(people)).not.toMatch(/need something|needs something/)
-  })
-})
-
-/* D-337W: Baraka read Thabo as "Checking in." and "1 is checking in" before Thabo had confirmed the check-in set up for him to run. */
-describe('a check-in waiting for the person who will run it', () => {
-  const ground = { status: 'AWAITING_LEAD', initiatorId: 'u-thabo' }
-  const people = [
-    { id: 't', userId: 'u-thabo', user: { firstName: 'Thabo', lastName: 'Ndlovu' } },
-    { id: 's', userId: null, email: 's@x.test', nameGiven: 'Sophie Clarke' },
-    { id: 'h', userId: null, email: 'h@x.test', nameGiven: 'Hamid Qureshi' },
-  ]
-  it('says whose yes it waits for, and nobody is checking in', () => {
-    expect(people.map((p) => whatStopsThem(p, ground))).toEqual(['toConfirm', 'waitsForTheLead', 'waitsForTheLead'])
-    expect(whosInItSays(people, ground)).toBe('3 people. Nobody has been invited yet, because Thabo Ndlovu has not confirmed it yet.')
-    expect(whosInItSays(people, ground, 'u-thabo')).toBe('3 people. Nobody has been invited yet, because you have not confirmed it yet.')
-  })
-  /* Retest 8: each card said both its status and "Not invited yet", two statuses for one person. */
-  it('gives each person one status: Sophie reads "Invited once it is confirmed" and nothing else, Thabo "Has to confirm it"', () => {
-    const at = (p: any) => whereThisPersonIs(p, { ground: { ...ground, createdAt: '2027-01-13' }, isInitiator: false, isOrgAdmin: true, isNotCounted: () => false, fixingEmailId: null, setFixingEmailId: noop, fixingEmailValue: '', setFixingEmailValue: noop, fixEmail: noopMutation, resendInvite: noopMutation } as any)
-    expect([at(people[1]).statusText, at(people[1]).when]).toEqual(['Invited once it is confirmed', ''])
-    expect([at(people[0]).statusText, at(people[0]).when]).toEqual(['Has to confirm it', ''])
-  })
-})
-
-/* D-312A: Kevin said only Halima answers, and People and setup read "Kevin Mutua ... Checking in." and "2 people. 1 is checking in". */
-describe('a lead who set it up for somebody else to answer', () => {
-  const people = [
-    { id: 'k', userId: 'u-kevin', partyType: 'INITIATOR', user: { firstName: 'Kevin', lastName: 'Mutua' } },
-    { id: 'h', userId: null, partyType: 'PARTICIPANT', email: 'halima@saficleaners.test', nameGiven: 'Halima Juma' },
-  ]
-  it('is never said to be checking in', () => {
-    expect(whatStopsThem(people[0])).toBe('runsIt')
-    expect(whosInItSays(people)).toBe('2 people. Nobody is checking in yet. Kevin Mutua runs it, and is counted in a check-in only after checking in to it. 1 has not joined yet.')
-  })
-})
-
-/*
- * D-02-R17-06 (D2U2): "All 7 have checked in" from the round, "8 people. 7 are checking in" on People, and Who checked in listing 8. The
- * line above the roster reads the round's own list (theCount, the round owner), and says the lead and anybody the round does not count.
- */
-describe('the line above the roster reads the round', () => {
-  const people = [
-    { id: 'lead', userId: 'u-lead', partyType: 'INITIATOR', user: { firstName: 'Achieng', lastName: 'Oduya' } },
-    { id: 'm', userId: 'u-m', partyType: 'PARTICIPANT', user: { firstName: 'Musa', lastName: 'Kiprono' } },
-    { id: 'f', userId: 'u-f', partyType: 'PARTICIPANT', user: { firstName: 'Faith', lastName: 'Wanjiru' } },
-    { id: 'me', userId: 'u-me', partyType: 'PARTICIPANT', user: { firstName: 'Mercy', lastName: 'Atieno' } },
-  ]
-  const round = (onTheCheckIn: string[]) => ({ status: 'ACTIVE', initiatorId: 'u-lead', theCount: { session: 1, bySession: { 1: { sessionNumber: 1, onTheCheckIn, answered: onTheCheckIn, notYet: [], notJoined: [], declined: [], notLetIn: [] } }, said: null } })
-  it('says the same people as the count, and the lead by name', () => {
-    const text = whosInItSays(people, round(['m', 'f', 'me']), 'u-lead')
-    console.log(`THE LEAD READS: ${text}`)
-    expect(text).toBe('4 people. 3 are checking in. You run it, so you are counted in a check-in only when you check in to it yourself.')
-  })
-  it('counts the lead who answered the round, as the round does', () => {
-    expect(whosInItSays(people, round(['lead', 'm', 'f', 'me']), 'u-m')).toBe('4 people. 4 are checking in.')
-  })
-  it('says who the round does not count, never folds them into the people checking in', () => {
-    const text = whosInItSays(people, round(['m', 'f']), 'u-lead')
-    console.log(`THE LEAD READS: ${text}`)
-    expect(text).toBe('4 people. 2 are checking in. You run it, so you are counted in a check-in only when you check in to it yourself. Mercy Atieno is not counted in this check-in.')
   })
 })

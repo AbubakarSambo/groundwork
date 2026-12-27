@@ -10,13 +10,10 @@ import { theTeamSheMayAsk } from './standing-instructions';
  * again. A correction that is not backed stays unproven, and nobody is chased about it meanwhile. The probe's model is the test's own script.
  */
 const THE_REPLY = 'Thank you. The letter you sent on Monday is in the file you attached, so I have marked the Kilele letter as done.';
-/* Changed 23 December 2026 (BB4, e7aec11cc): the check says what it found, and the reply is written after the writes by its own step; this
-   script answers the check with `found`, and the reply step with the words the test expects, as the reply step is asked to say them. */
-const probe = (verdict: 'backed' | 'needs_proof' | 'contradicted' | 'unclear', found: string, done = true) => ({
-  extract: async (_p: string, history: { content: string }[], tool?: { name?: string }) => {
-    if (tool?.name === 'the_reply_to_a_correction') return { reply: found };
+const probe = (verdict: 'backed' | 'needs_proof' | 'contradicted' | 'unclear', reply: string, done = true) => ({
+  extract: async (_p: string, history: { content: string }[]) => {
     const id = /- (commitment:[\w-]+):/.exec(history[0].content)?.[1];
-    return { verdict, found, ...(verdict === 'backed' && done && id ? { promises: [{ id, is: 'DONE' }] } : {}) };
+    return { verdict, reply, ...(verdict === 'backed' && done && id ? { promises: [{ id, is: 'DONE' }] } : {}) };
   },
 });
 

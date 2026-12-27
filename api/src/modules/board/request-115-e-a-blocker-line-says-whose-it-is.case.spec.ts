@@ -4,34 +4,51 @@ import { whatItIsHoldingUp } from './the-blockers';
 /**
  * REQUEST 115 (e): "Once it is cleared, I will ask Chandarana for the signed agreement on 2 October when
  * they decide." was a blocker line in the first person with no name, so nobody could tell who "I" was.
- *
- * Changed (fix plan 15, U7, D-02-R15-05): the extraction writer now gives what a wait holds up as one whole sentence with the work as
- * its subject, and the board says it as it is. A line in somebody's own "I" is not a sentence the product can say, so it is not said
- * at all, to any reader; the wait above it already says what is in the way. This used to pin the quoted or rewritten "I" line.
+ * Now the person's words are quoted as theirs where they typed them, and never changed.
  */
-const MINE = 'I will ask Chandarana for the signed agreement on 2 October when they decide.';
-const WHOLE = 'The signed agreement can be requested from Chandarana on 2 October.';
-const setupWith = (then: string) => ({
+const THEN = 'I will ask Chandarana for the signed agreement on 2 October when they decide.';
+const setup = {
   createdByUserId: 'u-setup',
   checkIns: [answered('p-rukia', 1), answered('p-baraka', 1)],
-  turns: [{ checkInId: 'c1-p-baraka', content: `I am waiting on Rukia for the discount decision. ${MINE}` }],
-  dependencies: [handoff('d-baraka', 'p-baraka', 'the discount decision', { onParticipantId: 'p-rukia', status: 'BLOCKING', then, sourceCheckInId: 'c1-p-baraka' })],
-});
+  turns: [{ checkInId: 'c1-p-baraka', content: `I am waiting on Rukia for the discount decision. ${THEN}` }],
+  dependencies: [handoff('d-baraka', 'p-baraka', 'the discount decision', { onParticipantId: 'p-rukia', status: 'BLOCKING', then: THEN, sourceCheckInId: 'c1-p-baraka' })],
+};
 const holdingUp = (board: any) => (board.blockers ?? []).find((b: any) => b.id === 'd-baraka')?.holdingUp;
-const READERS = [AMINA, SETUP_ADMIN, JUMA, BARAKA, RUKIA] as (readonly [string, string])[];
 
-describe('request 115 (e): what a blocker holds up never has a nameless "I"', () => {
-  it('every reader reads the whole sentence as the writer gave it', async () => {
-    for (const reader of READERS) expect(holdingUp(await boardAs(setupWith(WHOLE) as any, ...reader))).toBe(WHOLE);
+describe('request 115 (e): what a blocker holds up says whose words they are', () => {
+  it.each([['Amina, the lead', AMINA], ['the admin who set it up', SETUP_ADMIN]])(
+    '%s reads Baraka\'s words quoted as his', async (_who, reader) => {
+      const board = await boardAs(setup as any, ...(reader as readonly [string, string]));
+      expect(holdingUp(board)).toBe(`Baraka Otieno said that once it is cleared, "${THEN}"`);
+    },
+  );
+
+  /* Changed (round 8): Hafsah's decision of 22 November 2026, one rule for who reads people's exact words (d93923d06). Juma is an admin
+     outside the check-in, so he reads Groundwork's own words and never Baraka's line. This used to pin that he read it word for word. */
+  it('Juma, an admin who only reads, is not served Baraka\'s words', async () => {
+    expect(holdingUp(await boardAs(setup as any, ...JUMA)) ?? '').not.toContain(THEN);
   });
 
-  it('no reader is sent a first-person line', async () => {
-    for (const reader of READERS) expect(holdingUp(await boardAs(setupWith(MINE) as any, ...reader)) ?? null).toBeNull();
+  it('Baraka reads them as his own', async () => {
+    expect(holdingUp(await boardAs(setup as any, ...BARAKA))).toBe(`You said that once it is cleared, "${THEN}"`);
   });
 
-  it('nothing is put together from pieces', () => {
-    expect(whatItIsHoldingUp(MINE)).toBeNull();
-    expect(whatItIsHoldingUp('the delivery can go out')).toBeNull();
-    expect(whatItIsHoldingUp('The delivery can go out.')).toBe('The delivery can go out.');
+  it('Rukia, who holds it, reads them with his name', async () => {
+    expect(holdingUp(await boardAs(setup as any, ...RUKIA))).toBe(`Baraka Otieno said that once it is cleared, "${THEN}"`);
+  });
+
+  it('no reader is sent a first-person blocker line with no name', async () => {
+    for (const reader of [AMINA, SETUP_ADMIN, JUMA, BARAKA, RUKIA] as (readonly [string, string])[]) {
+      const line = holdingUp(await boardAs(setup as any, ...reader));
+      if (line) expect(line).not.toMatch(/^Once it is cleared, I\b/);
+    }
+  });
+
+  it('where the words are the record\'s, not typed, "I will" becomes the name, and nothing else is changed', () => {
+    expect(whatItIsHoldingUp('I will ask Chandarana for the signed agreement on 2 October.', null, 'Baraka Otieno'))
+      .toBe('Once it is cleared, Baraka Otieno will ask Chandarana for the signed agreement on 2 October.');
+    expect(whatItIsHoldingUp('I will ask my manager for the signed agreement.', null, 'Baraka Otieno'))
+      .toBe('Baraka Otieno said what they will do once it is cleared.');
+    expect(whatItIsHoldingUp('the delivery can go out', null, 'Baraka Otieno')).toBe('Once it is cleared, the delivery can go out.');
   });
 });

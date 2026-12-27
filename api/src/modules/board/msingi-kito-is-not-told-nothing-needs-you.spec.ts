@@ -29,8 +29,7 @@ describe('the row reads the ids the one "needs you" list carries', () => {
     expect(rows['p-rukia']).toMatch(/nothing here needs you this week\.$/);
   });
 
-  /* Changed 24 December 2026 (the 21 December demo run, E): what is still open is the account's, so a line a report stored as still open is read by nobody. */
-  it('a line a report stored as still open, about an item Rukia holds, is no decision and changes nobody\'s row', async () => {
+  it('a line the report keeps as still open, about an item Rukia holds, is about Rukia by that item, and is one decision with its ref', async () => {
     const setup = {
       kindOfWork: "an office's open items",
       items: [{ id: 'w-cold', groundId: 'g-1', name: 'Cold room repair', stage: 'Logged', ownerParticipantId: 'p-rukia', fields: {}, kind: null, sourceEntryId: null, createdAt: new Date('2026-09-02T16:00:00Z'), updatedAt: new Date('2026-09-02T16:00:00Z') }],
@@ -39,8 +38,9 @@ describe('the row reads the ids the one "needs you" list carries', () => {
     const b = await boardAs(setup, ...AMINA);
     const rows = Object.fromEntries(((b.eachPerson ?? []) as any[]).map((r) => [r.participantId, String(r.says)]));
     const asked = ((b.decisions ?? []) as any[]).filter((d) => /cold room/.test(d.question));
-    expect(asked).toHaveLength(0);
-    expect(rows['p-rukia']).toMatch(/nothing here needs you this week\.$/);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].ref).toBe('risk-w-cold');
+    expect(rows['p-rukia']).not.toMatch(/nothing here needs you/);
     expect(rows['p-baraka']).toMatch(/nothing here needs you this week\.$/);
   });
 

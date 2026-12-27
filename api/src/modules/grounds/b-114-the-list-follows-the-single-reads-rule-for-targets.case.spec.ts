@@ -14,7 +14,7 @@ const ADMIN_NOT_IN_IT = 'user-admin-outside';
 function ground(over: any): any {
   const p = (id: string, userId: string, first: string, last: string, partyType = 'PARTICIPANT') => ({
     id, userId, email: `${first.toLowerCase()}@msingi.test`, partyType, createdAt: new Date('2026-09-01'), managingOnly: false,
-    user: { firstName: first, lastName: last },
+    user: { firstName: first, lastName: last, awaitingOrgApproval: false },
   });
   const o = (id: string, owner: string | null, target: number) => ({ id, ownerParticipantId: owner, target, isADecisionAboutAPerson: false });
   return {
@@ -31,8 +31,6 @@ function ground(over: any): any {
 async function rowAs(g: any, userId: string, role: string) {
   const prisma: any = {
     ground: { findMany: jest.fn().mockResolvedValue([g]) },
-    /* The targets are read from where each thing stands, beside the check-in (R3). */
-    groundObjective: { findMany: jest.fn().mockResolvedValue(g.objectives.map((o: any) => ({ ...o, groundId: g.id }))) },
     groundParticipant: { updateMany: jest.fn().mockResolvedValue({ count: 0 }), findMany: jest.fn().mockResolvedValue([]) },
     user: { findMany: jest.fn().mockResolvedValue([{ id: LEAD, isActive: true, firstName: 'Neema', lastName: 'Mutua' }]) },
     membershipRequest: { findMany: jest.fn().mockResolvedValue([]) },

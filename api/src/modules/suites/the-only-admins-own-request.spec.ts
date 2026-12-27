@@ -68,9 +68,8 @@ describe('the same request sent twice while the first waits (B-147)', () => {
     expect(leave.leaveRequest.create).not.toHaveBeenCalled();
     expect(told).not.toHaveBeenCalled();
     const spend = bed(1, 'spend');
-    spend.spendRequest.findFirst = jest.fn(async () => ({ id: 's-already', createdAt: new Date('2027-01-14T08:00:00Z') }));
-    /* Changed 17 December 2026 (D-14-04): the first request comes back with the sentence said in place of "I have sent". */
-    await expect(new SpendingService(spend).ask(ORG, 'u-grace', { amount: 15000, what: 'A new chair' })).resolves.toEqual({ id: 's-already', already: expect.stringMatching(/^You already asked for this on 14 January\. It is (waiting for .+|still waiting to be decided)\.$/) });
+    spend.spendRequest.findFirst = jest.fn(async () => ({ id: 's-already' }));
+    await expect(new SpendingService(spend).ask(ORG, 'u-grace', { amount: 15000, what: 'A new chair' })).resolves.toEqual({ id: 's-already' });
     expect(spend.spendRequest.create).not.toHaveBeenCalled();
   });
 });

@@ -7,14 +7,13 @@ import { askNameFor, aRealOrganisationName } from './ask-name'
  * engine says "Ask Groundwork" until a real name is given; the screens now say the same.
  */
 describe('a made-up workspace name is never said as the organisation', () => {
-  /* Changed 19 December 2026 (demo run, issue 14; the server's askName since 270f96f76): in a sentence the assistant is "Ask" and the
-     organisation's short name, and "your assistant" where there is no real name, so a made-up workspace name is never said in its name. */
+  /* Since 2 November 2026 (Hafsah's standards) the assistant is "[first name]'s assistant", and "your assistant" in a sentence, for every
+     organisation: so a made-up workspace name is never said in its name, whatever the organisation is called. */
   it('never says a made-up name in the assistant\'s name', () => {
     expect(askNameFor("Wanjiru Otieno's workspace")).toBe('your assistant')
     expect(askNameFor('Wanjiru Otieno’s workspace')).toBe('your assistant')
     expect(askNameFor('My workspace')).toBe('your assistant')
-    expect(askNameFor('Msingi Foods')).toBe('Ask Msingi Foods')
-    expect(askNameFor('Halden (demo)')).toBe('Ask Halden')
+    expect(askNameFor('Msingi Foods')).toBe('your assistant')
   })
   it('gives no organisation name for a made-up one', () => {
     expect(aRealOrganisationName("Wanjiru Otieno's workspace")).toBeNull()

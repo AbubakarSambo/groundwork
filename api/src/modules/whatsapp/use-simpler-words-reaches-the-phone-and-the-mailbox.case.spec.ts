@@ -28,9 +28,9 @@ describe('the reminders on WhatsApp', () => {
   it('with it on, Amani reads the plainer form, with the same blanks, so the template outside the window is unchanged', () => {
     const on = all(true), off = all(false);
     expect(on.map((n) => n.text)).toEqual([
-      'Hi Amani, your check-in for Sales team, Q4 is open. It takes about ten minutes. You can answer here. Just write when you are ready.',
+      'Hi Amani, your check-in for Sales team, Q4 is open. It takes about ten minutes. You can answer here. Write START to begin.',
       `Hi Amani, your check-in for Sales team, Q4 is due tomorrow, ${off[1].params[2]}. You can answer here at any time before then.`,
-      `Hi Amani, your check-in for Sales team, Q4 opens in one hour, at ${off[2].params[2]}. Write here when it opens, and I will start.`,
+      `Hi Amani, your check-in for Sales team, Q4 opens in one hour, at ${off[2].params[2]}. Write here when it opens, and we will start.`,
       'Hi Amani, your check-in for Sales team, Q4 is late. It is still open. You can answer here now.',
       'Hi Amani, 3 of 5 people have answered the check-in for Sales team, Q4. You have not answered yet. When you answer, your answers go into the report.',
       'Hi Amani, your check-in for Sales team, Q4 is still waiting. Your answers help Wairimu see what is in your way and where they can help. It takes about ten minutes. You can answer here.',
@@ -107,7 +107,7 @@ describe('what Amani is told when she writes "finish", and about the report', ()
   });
   it('and with the switch off the words are the ones always sent', () => {
     const { theCheckInIsCompleteSaying, enoughToCloseSaying } = require('../grounds/what-is-sent-in-simpler-words');
-    expect(theCheckInIsCompleteSaying(false)).toBe('Your check-in is finished. Your answers are in. Your record is being written.');
+    expect(theCheckInIsCompleteSaying(false)).toBe('Your check-in is complete and on record.');
     expect(enoughToCloseSaying(undefined)).toBe('That is enough to close this check-in. Reply "finish" to complete it, or keep going.');
   });
 });

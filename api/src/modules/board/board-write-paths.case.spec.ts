@@ -231,18 +231,3 @@ describe('GW-BOARD-WRITE-03: objective counts and poll replacement behave honest
       .rejects.toBeInstanceOf(ForbiddenException);
   });
 });
-
-describe('a target keeps the day it is due, whatever kind it is (20-day run day 02, D-221, D-230)', () => {
-  it('"2 talks, due on Saturday 20 February" is stored with its day and its number', async () => {
-    const { service, objectiveCreate } = makeService();
-    await service.createObjective('g1', 'lead', { name: 'School health talks in Gulu', target: 2, unit: 'talks', dueOn: '2027-02-20' });
-    const data = objectiveCreate.mock.calls[0][0].data;
-    expect(data.target).toBe(2);
-    expect(new Date(data.dueOn).toISOString().slice(0, 10)).toBe('2027-02-20');
-  });
-  it('no day given is none', async () => {
-    const { service, objectiveCreate } = makeService();
-    await service.createObjective('g1', 'lead', { name: 'Paying companies', target: 11 });
-    expect(objectiveCreate.mock.calls[0][0].data.dueOn).toBeNull();
-  });
-});

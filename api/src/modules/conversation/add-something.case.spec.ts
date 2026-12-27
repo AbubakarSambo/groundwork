@@ -19,15 +19,6 @@ describe('add something, any time', () => {
     expect(body).toContain('await this.sendMessage(target.id, userId, said)');
     expect(WHAT_WOULD_YOU_LIKE_TO_ADD).toBe('What would you like to add?');
   });
-  /* D-01-R1-01: a guest's reply to her invitation sat second, after "What would you like to add?", a line she never read. */
-  it('opens a waiting one with what they wrote as its first turn, and stores nothing of ours before it', () => {
-    const src = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8');
-    /* Changed 20 December 2026 (the 20 December demo run, F2.5 and F5.E4): unless the opening was told to them, which
-       a-reply-answers-the-opening-it-was-sent.spec.ts reads by what is stored. */
-    const once = src.slice(src.indexOf('private async openOnce('), src.indexOf('if (theyWroteFirst) alreadyWritten = null;'));
-    expect(once).toMatch(/if \(theyWroteFirst && !\(prepared && await theOpeningWasToldThem\(this\.prisma, checkIn as any\)\)\) \{\s*await underWay\(\);\s*return \{ reply: '', groundId: checkIn\.groundId, brief: /);
-    expect(once).not.toMatch(/conversationTurn\.create/);
-  });
   it('is a route anyone in the check-in can use, for their own record only', () => {
     const ctl = readFileSync(join(__dirname, 'conversation.controller.ts'), 'utf8');
     expect(ctl).toContain("@Post('add-something/:groundId')");

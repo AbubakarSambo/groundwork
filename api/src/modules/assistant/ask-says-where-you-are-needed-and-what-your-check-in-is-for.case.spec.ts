@@ -1,4 +1,3 @@
-import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { PartyType } from '@prisma/client';
 import { askGroundwork, textOf } from './request-92-harness';
 import { BoardService } from '../board/board.service';
@@ -57,7 +56,6 @@ describe('bug 26: "where am I needed?", as Amani reads it', () => {
     const engine = {
       respond: jest.fn(async () => { throw new Error('no composing here'); }),
       extract: jest.fn(async (_s: string, h: any[], tool: any) => {
-      if (isTheCheck(tool)) return NOTHING_FOUND;
         if (tool?.name === 'what_they_mean') return { kind: 'question' };
         if (tool?.name === 'which_to_open') return { open: [] };
         given.push(String(h[0].content));
@@ -130,15 +128,14 @@ async function whatItIsForAs(userId: string, firstName: string) {
 describe('bug 28: "what is my check-in for?", as each reader reads it', () => {
   it('Amani reads its purpose and the team’s goal now, as her board shows it, and nobody’s own goal', async () => {
     const t = await whatItIsForAs('u-amani', 'Amani');
-    /* Changed 13 December 2026 (R12-11): the fixed "This is what ... is for." opening is gone. */
-    expect(t).toContain('You are in "Sales team, Q4". We track new shops, payments and visits each week.');
+    expect(t).toContain('This is what "Sales team, Q4" is for. We track new shops, payments and visits each week.');
     expect(t).toContain('The team’s goal now, as your board shows it, is this. Each person on the sales team builds a waitlist of 15 shops by 31 December.');
     expect(t).not.toContain('Chidi signs');
   });
 
   it('Wairimu, who runs it, reads her own brief and the same team goal', async () => {
     const t = await whatItIsForAs('u-wairimu', 'Wairimu');
-    expect(t).toContain('You are in "Sales team, Q4". Get the Q4 numbers in.');
+    expect(t).toContain('This is what "Sales team, Q4" is for. Get the Q4 numbers in.');
     expect(t).toContain('Each person on the sales team builds a waitlist of 15 shops by 31 December.');
   });
 });

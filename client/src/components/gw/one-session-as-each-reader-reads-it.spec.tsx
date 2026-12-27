@@ -21,7 +21,7 @@ import { TheSessionsReport, sessionAndWhoCheckedIn, whoHasNotCheckedIn, lastUpda
  */
 function aSession(over: Record<string, unknown>) {
   return {
-    sessionNumber: 37, plannedSessions: 65, state: 'final', shared: true, sections: [], whereThingsStand: { settled: [], open: [] },
+    sessionNumber: 37, plannedSessions: 65, state: 'final', sections: [], whereThingsStand: { settled: [], open: [] },
     counting: [], showsEverybody: true, takenAt: '2026-09-22T18:00:00.000Z', amendedAt: null, ...over,
   }
 }
@@ -61,16 +61,9 @@ describe('one session, as each reader reads its top', () => {
     expect(text).not.toMatch(/ · |STILL FORMING|Not answered yet|Participant [A-Z]|the initiator/)
   })
 
-  it('a closed check-in the lead has not shared never says it was shared, as the board says "Not shared" (fix plan 17, W5: D-03-R17-02)', async () => {
-    vi.mocked(reportsApi.sessionReport).mockResolvedValue(aSession({ shared: false, counting: [{ who: 'Aisha', isYou: false, answered: true }] }) as any)
-    renderIt()
-    expect(await screen.findByText('Check-in 37 of 65. 1 of 1 person checked in.')).toBeTruthy()
-    expect(document.body.textContent).not.toContain('Shared with the team')
-  })
-
   it('a participant reads their own row as "you", and nothing says it is shared while it is not', async () => {
     vi.mocked(reportsApi.sessionReport).mockResolvedValue(aSession({
-      state: 'forming', shared: false,
+      state: 'forming',
       counting: [
         { who: 'Miriam', isYou: true, answered: true },
         { who: 'a colleague', isYou: false, answered: false },

@@ -16,7 +16,8 @@ function heldOpenByFaraji() {
   (svc as any).anthropic = { respond: jest.fn(async () => null) };
   const ground: any = w.ground;
   /* Faraji is let in, and has not started session 1. */
-  (w as any).heldHere.delete('u-faraji');
+  const faraji = ground.participants.find((p: any) => p.id === 'p-faraji');
+  faraji.user.awaitingOrgApproval = false;
   const prisma: any = (svc as any).prisma;
   const users = prisma.user.findMany;
   prisma.user.findMany = async (args: any) => (await users(args)).filter((u: any) => u.id !== 'u-faraji');
@@ -83,7 +84,7 @@ describe('request 117 (3): the board says the same session to every reader', () 
   it('the lead reads that Baraka, Neema and Faraji have not checked in for session 2', async () => {
     const board = await boardAs(review5(), ...RUKIA_RUNS_IT);
     const says = Object.fromEntries((board.eachPerson as any[]).map((r) => [r.who, r.says]));
-    expect(says['Faraji Odhiambo']).toBe('Faraji Odhiambo has not checked in to check-in 2 yet.');
+    expect(says['Faraji Odhiambo']).toBe('Faraji Odhiambo has not checked in yet.');
     expect(says['Baraka Mwangi']).toMatch(/^Baraka Mwangi has not checked in/);
     expect(says['Neema Achieng']).toMatch(/^Neema Achieng has not checked in/);
   });

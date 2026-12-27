@@ -1,7 +1,6 @@
 import { screen, SentenceGate } from './nothing-invented-reaches-them';
 import { whatIsNotPlainIn } from '../reports/a-product-sentence-is-plain';
 import { ENGINE_RULES } from './prompt-library';
-import { PLAIN_WORDS } from './plain-words';
 import { contextChatPrompt } from '../grounds/the-context-chat';
 
 /**
@@ -52,10 +51,8 @@ describe('what the reader reads is the sentence the model wrote, names whole', (
 });
 
 describe('the model is told to write the name, in both prompts that talk to a person', () => {
-  /* Changed 11 December 2026: the rule moved into PLAIN_WORDS, which every reply reads, from a section some turns leave out (round 9, mail 47). */
   it('the check-in prompt', () => {
-    expect(ENGINE_RULES).toContain("Never guess somebody's pronoun from their name");
-    expect(PLAIN_WORDS).toContain("Never guess somebody's pronoun from their name");
+    expect(ENGINE_RULES).toContain("NEVER GUESS SOMEBODY'S PRONOUN FROM THEIR NAME");
   });
   it('the setup chat prompt, which is not a stored prompt, so the file is the one that runs', () => {
     expect(contextChatPrompt('Spend', 'TEAM_CHECK_IN', [])).toContain('CALL PEOPLE BY THEIR NAMES. A name does not tell you which pronoun somebody uses');

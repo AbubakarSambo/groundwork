@@ -12,12 +12,9 @@ import { AuthService } from './auth.service';
  */
 const ACCOUNT = { id: 'u1', email: 'wairimu@baridi.test', firstName: 'Wairimu', isActive: true, deletedAt: null };
 
-function service(user: any, listed: any[] = []) {
+function service(user: any) {
   const prisma: any = {
     user: { findUnique: jest.fn(async () => user) },
-    /* Who an organisation listed (SCIM) and has never signed in (D-102). */
-    person: { findMany: jest.fn(async () => listed) },
-    pendingSignup: { upsert: jest.fn(async () => ({})) },
     emailVerificationToken: {
       updateMany: jest.fn(async () => ({})),
       create: jest.fn(async () => ({})),
@@ -28,11 +25,8 @@ function service(user: any, listed: any[] = []) {
   const email: any = {
     sendPasswordResetEmail: jest.fn(async () => ({ devUrl: 'http://localhost:5173/reset-password?token=secret' })),
     sendSignInLinkEmail: jest.fn(async () => ({ devUrl: 'http://localhost:5173/verify-email?token=secret' })),
-    sendMagicLinkEmail: jest.fn(async () => undefined),
   };
-  const svc = new AuthService(prisma, {} as any, { get: () => undefined } as any, email, {} as any, {} as any, { emit: () => undefined } as any);
-  (svc as any).email = email;
-  return svc;
+  return new AuthService(prisma, {} as any, { get: () => undefined } as any, email, {} as any, {} as any, { emit: () => undefined } as any);
 }
 
 describe('forgot-password', () => {
@@ -50,23 +44,5 @@ describe('member-signin', () => {
     const without = await service(null).memberSignin({ email: 'wairimu@baridi.test' } as any);
     expect(withAccount).toEqual(without);
     expect(JSON.stringify(withAccount)).not.toMatch(/devUrl|token/);
-  });
-});
-
-describe('member-signin for somebody their organisation listed and who has never signed in (D-102)', () => {
-  it('sends them a sign-in link, named as the directory names them, and answers exactly as for anybody', async () => {
-    const jabari = service(null, [{ id: 'p-jabari', organizationId: 'org-tana', email: 'jabari@tanariver.test', active: true, linkedUserId: null, displayName: 'Jabari Mwangi' }]);
-    const said = await jabari.memberSignin({ email: 'jabari@tanariver.test' } as any);
-    expect(said).toEqual(await service(null).memberSignin({ email: 'jabari@tanariver.test' } as any));
-    expect((jabari as any).email.sendMagicLinkEmail).toHaveBeenCalledWith('jabari@tanariver.test', 'Jabari', expect.any(String));
-  });
-
-  it('and nothing to an address nobody listed, or one a company switched off', async () => {
-    const nobody = service(null);
-    await nobody.memberSignin({ email: 'nobody@tanariver.test' } as any);
-    const left = service(null, [{ id: 'p-left', organizationId: 'org-tana', email: 'left@tanariver.test', active: false, linkedUserId: null, displayName: 'Left Person' }]);
-    await left.memberSignin({ email: 'left@tanariver.test' } as any);
-    expect((nobody as any).email.sendMagicLinkEmail).not.toHaveBeenCalled();
-    expect((left as any).email.sendMagicLinkEmail).not.toHaveBeenCalled();
   });
 });

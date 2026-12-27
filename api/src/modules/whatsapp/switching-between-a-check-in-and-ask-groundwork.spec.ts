@@ -47,8 +47,7 @@ describe('"ask" and "back"', () => {
     /* Updated 29 October (a reply belongs to what it answers): leaving Ask clears the thread, and what is said next is about the check-in. */
     expect(h.thread()?.checkInId).toBeNull();
     expect(h.sent[h.sent.length - 1].context).toMatchObject({ checkInId: 'ci-1' });
-    /* The header is one plain sentence, not a label (the 21 December demo run, F1.8). */
-    expect(h.said).toEqual(['You are back in the first session of your check-in for "Sales team". Carry on where you left off.']);
+    expect(h.said).toEqual(['You are back in your check-in. Sales team, session 1. Carry on where you left off.']);
   });
 
   it("so does the check-in's name", async () => {
@@ -90,7 +89,7 @@ describe('"switch"', () => {
     const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inbound);
     const body = (text: string) => ({ rawBody: Buffer.from('{}'), headers: {}, body: { entry: [{ changes: [{ value: { messages: [{ type: 'text', from: '2348012345678', text: { body: text } }] } }] }] } });
     await c.receive(body('switch') as any);
-    expect(sent).toEqual(['You are in two organisations on Groundwork. Which one is this message for? Reply with its name or its number.\n1. Acme.\n2. Baridi Appliances.']);
+    expect(sent).toEqual(['Your number is in two organisations on Groundwork. Which one is this message for? Reply with its number.\n1. Acme.\n2. Baridi Appliances.']);
     expect(inbound.handle).not.toHaveBeenCalled();
     await c.receive(body('2') as any);
     expect(kept.organizationId).toBe('b');
@@ -125,7 +124,7 @@ describe('"switch"', () => {
     openIn = { a: ['Agent activation'], b: ['County expansion'] };
     await c.receive(body('Hi') as any);
     expect(sent).toEqual([[
-      'You are in two organisations on Groundwork. Which one is this message for? Reply with its name or its number.',
+      'Your number is in two organisations on Groundwork. Which one is this message for? Reply with its number.',
       '1. Halden, which you joined on 3 November 2026. It has 2 people, and your check-in for Agent activation is open there.',
       '2. Halden, which you joined on 9 December 2026. It has 14 people, and your check-in for County expansion is open there.',
     ].join('\n')]);
@@ -136,7 +135,7 @@ describe('the words are said when a check-in starts on WhatsApp', () => {
   it('in one plain sentence, before the first question', async () => {
     const h = anInboundHarness({ open: [{ ...SALES, status: 'NOT_STARTED' }] });
     await h.service.handle('org-1', h.message('hello'), 'ours');
-    expect(h.said[0]).toBe(`This is the first session of your check-in for "Sales team". ${THE_WORDS()}\n\nWhat moved since last time?`);
+    expect(h.said[0]).toBe(`Sales team, session 1. ${THE_WORDS()}\n\nWhat moved since last time?`);
     expect(THE_WORDS()).toBe('You can write "ask" at any time to talk to your assistant, "back" to come back to your check-in, and "switch" to choose another check-in.');
   });
 });

@@ -18,8 +18,6 @@ function service(memoryRows: any[]) {
     'ground.findUnique': ground, 'ground.findFirst': ground,
     'user.findUnique': { email: 'sam@x.test' },
     'person.findFirst': { externalId: 'p-sam' },
-    /* Updated 15 December 2026 (group C eighth review): what the organisation keeps reaches only somebody holding a member's role here, and Sam is a member. */
-    'organizationMembership.findUnique': { role: 'MEMBER', heldForASeat: false },
   };
   const prisma: any = new Proxy({}, {
     get: (_t, model: string) => new Proxy({}, {

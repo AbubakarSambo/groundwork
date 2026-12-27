@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { whatIsConcreteIn, THE_ONE_CONCRETE_THING, isAnAcknowledgement, asAQuestion, ONE_MORE_QUESTION } from './the-close-is-held-once';
-import { numbersNobodySaid, screen, SentenceGate, hitLogLine } from './nothing-invented-reaches-them';
+import { numbersNobodySaid, screen, SentenceGate, askInsteadOfInventing, hitLogLine } from './nothing-invented-reaches-them';
 import { buildRoleProbeBlock, MIN_COACHING_CONFIDENCE } from '../board/role-maps';
 
 describe('the close bar reads the last answer for one concrete thing', () => {
@@ -61,6 +61,11 @@ describe('a number nobody said is dropped like a name nobody said', () => {
     const r = screen('Did Hafsah reply to the email?', SAID.concat(['Hafsah', 'Jumare']));
     expect(r.hits).toEqual([]);
     expect(screen('Did Hafsah reply to the email?', SAID).hits[0].check).toBe('a name nobody said');
+  });
+  it('the second try names the thing and asks for a question instead', () => {
+    const line = askInsteadOfInventing([{ sentence: 'x', check: 'a number nobody said', offending: ['45'] }]);
+    expect(line).toContain('"45"');
+    expect(line).toMatch(/ask for it/i);
   });
   it('the log line is greppable and carries the outcome', () => {
     const line = hitLogLine('ci1', { sentence: 'x. ', check: 'a name nobody said', offending: ['Alex'] }, 'dropped live');

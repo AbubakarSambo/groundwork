@@ -125,7 +125,7 @@ describe('a direction read in chunks', () => {
   });
   it('is read at release and served from the row, never computed on the page\'s clock', () => {
     const svc = readFileSync(join(__dirname, 'reports.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(svc).toContain("if (theFirst && ground.scenario === 'DISCOVERY') {\n      await this.readAndKeepTheDirection(groundId)");
+    expect(svc).toContain("if (ground.scenario === 'DISCOVERY') {\n      await this.readAndKeepTheDirection(groundId)");
     expect(svc).toContain('const stored = ground.report?.direction as TheDirection | null | undefined;');
     /* Opening the report no longer starts the read in the background (decision 7): the warm-up that
        runs when something new comes in reads it instead, if it is not kept yet. */

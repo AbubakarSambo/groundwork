@@ -15,26 +15,26 @@ import { howOftenItRuns } from './the-check-ins-own-schedule';
 const NOW = new Date('2026-10-19T09:00:00Z');
 const LEAD_NOTE_ABOUT_KEVIN = 'Rep, Nairobi hardware shops, needs pushing on follow-ups';
 
-function theSalesCheckIn(over: { switchOn?: boolean; overWhatsApp?: boolean | null; scenario?: string; mode?: string } = {}) {
+function theSalesCheckIn(over: { switchOn?: boolean; overWhatsApp?: boolean | null; scenario?: string } = {}) {
   const person = (id: string, userId: string | null, first: string, last: string, extra: any = {}) => ({
     id, userId, email: `${first.toLowerCase()}@dropaccess.test`, nameGiven: null, partyType: id === 'p-grace' ? 'INITIATOR' : 'PARTICIPANT',
     managingOnly: false, roleAsDescribed: null, inviteDeliveryStatus: 'DELIVERED', awaitingSeat: false, cameThroughTheLink: false, createdAt: new Date('2026-10-12'),
-    user: userId ? { firstName: first, lastName: last, jobTitle: null, phoneNumber: null } : null,
+    user: userId ? { firstName: first, lastName: last, jobTitle: null, awaitingOrgApproval: false, phoneNumber: null } : null,
     ...extra,
   });
   const participants = [
-    person('p-grace', 'u-grace', 'Grace', 'Achieng', { roleAsDescribed: 'Sales lead', user: { firstName: 'Grace', lastName: 'Achieng', jobTitle: 'Sales lead', phoneNumber: '+254700000112' } }),
-    person('p-kevin', 'u-kevin', 'Kevin', 'Otieno', { roleAsDescribed: LEAD_NOTE_ABOUT_KEVIN, cameThroughTheLink: true, user: { firstName: 'Kevin', lastName: 'Otieno', jobTitle: null, phoneNumber: '+254700000410' } }),
-    person('p-mercy', 'u-mercy', 'Mercy', 'Wanjiru', { roleAsDescribed: 'Rep, Kiambu and schools', user: { firstName: 'Mercy', lastName: 'Wanjiru', jobTitle: 'Rep, Kiambu and schools', phoneNumber: null } }),
-    person('p-joseph', 'u-joseph', 'Joseph', 'Mutua', { user: { firstName: 'Joseph', lastName: 'Mutua', jobTitle: null, phoneNumber: '+254700000093' } }),
+    person('p-grace', 'u-grace', 'Grace', 'Achieng', { roleAsDescribed: 'Sales lead', user: { firstName: 'Grace', lastName: 'Achieng', jobTitle: 'Sales lead', awaitingOrgApproval: false, phoneNumber: '+254700000112' } }),
+    person('p-kevin', 'u-kevin', 'Kevin', 'Otieno', { roleAsDescribed: LEAD_NOTE_ABOUT_KEVIN, cameThroughTheLink: true, user: { firstName: 'Kevin', lastName: 'Otieno', jobTitle: null, awaitingOrgApproval: false, phoneNumber: '+254700000410' } }),
+    person('p-mercy', 'u-mercy', 'Mercy', 'Wanjiru', { roleAsDescribed: 'Rep, Kiambu and schools', user: { firstName: 'Mercy', lastName: 'Wanjiru', jobTitle: 'Rep, Kiambu and schools', awaitingOrgApproval: false, phoneNumber: null } }),
+    person('p-joseph', 'u-joseph', 'Joseph', 'Mutua', { user: { firstName: 'Joseph', lastName: 'Mutua', jobTitle: null, awaitingOrgApproval: false, phoneNumber: '+254700000093' } }),
     { ...person('p-peter', null, 'Peter', 'Ouma'), nameGiven: 'Peter Ouma', roleAsDescribed: 'Agent, Thika', inviteDeliveryStatus: 'BOUNCED' },
   ];
   const ground = {
-    id: 'g-sales', organizationId: 'org-drop', initiatorId: 'u-grace', createdByUserId: 'u-grace', scenario: over.scenario ?? 'OKR_ALIGNMENT', status: 'AWAITING_PARTIES', approvedById: null, mode: over.mode ?? 'SHARED',
+    id: 'g-sales', organizationId: 'org-drop', initiatorId: 'u-grace', createdByUserId: 'u-grace', scenario: over.scenario ?? 'OKR_ALIGNMENT', status: 'AWAITING_PARTIES', approvedById: null,
     cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5], cadenceAnchorDay: null, timelineDays: 18, runsUntilEnded: false, startsAt: new Date('2026-10-12T05:00:00Z'), endsAt: new Date('2026-10-30T12:00:00Z'),
     createdAt: new Date('2026-10-10T08:00:00Z'), overWhatsApp: over.overWhatsApp ?? null, kindOfWork: 'sales team', peersVisibleToEachOther: true, restrictExternalVisibility: true,
     initiator: { firstName: 'Grace', lastName: 'Achieng' },
-    organization: { name: 'Drop Access', timeZone: 'Africa/Nairobi', whatsappAddOnOn: true },
+    organization: { name: 'Drop Access', timeZone: 'Africa/Nairobi', whatsappConnection: { enabled: true } },
     participants,
     checkIns: [
       { participantId: 'p-mercy', status: 'COMPLETED', isSetup: false, sessionNumber: 1, closedReason: null },
@@ -44,11 +44,11 @@ function theSalesCheckIn(over: { switchOn?: boolean; overWhatsApp?: boolean | nu
     ],
   };
   const users: Record<string, any> = {
-    'u-grace': { role: 'LEAD', organizationId: 'org-drop', email: 'grace@dropaccess.test' },
-    'u-mercy': { role: 'MEMBER', organizationId: 'org-drop', email: 'mercy@dropaccess.test' },
-    'u-kevin': { role: 'MEMBER', organizationId: 'org-drop', email: 'kevin@dropaccess.test' },
-    'u-naomi': { role: 'ADMIN', organizationId: 'org-drop', email: 'naomi@dropaccess.test' },
-    'u-stranger': { role: 'MEMBER', organizationId: 'org-drop', email: 'someone@dropaccess.test' },
+    'u-grace': { role: 'LEAD', organizationId: 'org-drop', email: 'grace@dropaccess.test', awaitingOrgApproval: false },
+    'u-mercy': { role: 'MEMBER', organizationId: 'org-drop', email: 'mercy@dropaccess.test', awaitingOrgApproval: false },
+    'u-kevin': { role: 'MEMBER', organizationId: 'org-drop', email: 'kevin@dropaccess.test', awaitingOrgApproval: false },
+    'u-naomi': { role: 'ADMIN', organizationId: 'org-drop', email: 'naomi@dropaccess.test', awaitingOrgApproval: false },
+    'u-stranger': { role: 'MEMBER', organizationId: 'org-drop', email: 'someone@dropaccess.test', awaitingOrgApproval: false },
   };
   const writes: string[] = [];
   const write = (what: string) => jest.fn(async () => { writes.push(what); return {}; });
@@ -67,7 +67,7 @@ function theSalesCheckIn(over: { switchOn?: boolean; overWhatsApp?: boolean | nu
   return { prisma, writes };
 }
 
-const read = (prisma: any, userId: string) => readPeopleAndSetup(prisma, { groundId: 'g-sales', organizationId: 'org-drop', userId }, NOW, { isEnabled: async () => true });
+const read = (prisma: any, userId: string) => readPeopleAndSetup(prisma, { groundId: 'g-sales', organizationId: 'org-drop', userId }, NOW);
 
 describe('the lead, Grace, reads the whole page', () => {
   it('one sentence on how it runs, and each setup problem with its one fix', async () => {
@@ -92,53 +92,11 @@ describe('the lead, Grace, reads the whole page', () => {
     expect(writes).toEqual([]);
   });
 
-  /* Recording 18, F2.9: a check-in that runs until it is ended said "3 sessions so far" beside four numbered check-ins and "2 of 4 done", and
-     said how long it runs twice. So far is every check-in that has opened, by the one clock, and how long it runs is the page's own line. */
-  it('one that runs until it is ended counts every check-in that has opened, the open one too, and says it once', async () => {
-    const { prisma } = theSalesCheckIn();
-    const g = await prisma.ground.findFirst();
-    g.runsUntilEnded = true; g.timelineDays = null; g.endsAt = null;
-    g.checkIns.push({ participantId: 'p-mercy', status: 'IN_PROGRESS', isSetup: false, sessionNumber: 4, closedReason: null, availableFrom: new Date(NOW.getTime() - 3_600_000) });
-    const r: any = await read(prisma, 'u-naomi');
-    expect(r.sessions).toBe('4 check-ins so far.');
-  });
-
-  /* D-10-R2-01: a private check-in makes no shared team report, and the page says so, as the check-in tells the people in it. */
-  it('a private check-in says nobody else reads a team report, because none is made', async () => {
-    const { prisma } = theSalesCheckIn({ mode: 'PRIVATE' });
-    const lead: any = await read(prisma, 'u-grace');
-    expect(lead.othersWithAccess).toBe('The people above and the admins of Drop Access can see it. No shared team report is made from it, so nobody else reads one.');
-  });
-
   it('a check-in kept in Groundwork asks nobody for a number, and says "here"', async () => {
     const { prisma } = theSalesCheckIn({ overWhatsApp: false });
     const r: any = await read(prisma, 'u-grace');
     expect(r.howItRuns).toBe('4 people answer every weekday, Monday to Friday, until 30 October, here.');
     expect(r.problems.map((p: any) => p.fix)).toEqual(['add-their-role', 'fix-the-address']);
-  });
-
-  /* D-333A: Kodi has no number of its own, so the page said "Here, in Groundwork only" while Halima's invitation, sent on Groundwork's
-     number, offered WhatsApp. The page reads the rule the invitation goes by; only the platform's switch or the organisation's own
-     WhatsApp being off keeps it here. */
-  it('says WhatsApp wherever the invitation goes on it, and "here" only where WhatsApp is off', async () => {
-    const { prisma } = theSalesCheckIn();
-    const on: any = await read(prisma, 'u-grace');
-    expect(on.howItRuns).toMatch(/on WhatsApp or here\.$/);
-    const platformOff: any = await readPeopleAndSetup(prisma, { groundId: 'g-sales', organizationId: 'org-drop', userId: 'u-grace' }, NOW, { isEnabled: async () => false });
-    expect(platformOff.howItRuns).toBe('4 people answer every weekday, Monday to Friday, until 30 October, here.');
-    expect(platformOff.problems.some((p: any) => /WhatsApp/.test(p.says))).toBe(false);
-  });
-});
-
-/* Recording 15, F2.9: the page never said when the next check-in opens. It says it, from the day Ask says it from. */
-describe('the page says when the next check-in opens', () => {
-  it('as the second sentence on how it runs, for the lead and an admin alike', async () => {
-    const { prisma } = theSalesCheckIn();
-    prisma.checkIn = { ...(prisma.checkIn ?? {}), findMany: jest.fn(async () => [{ participantId: 'p-mercy', sessionNumber: 3, status: 'NOT_STARTED', availableFrom: new Date('2026-10-20T05:00:00Z'), completedAt: null, createdAt: NOW, isFinal: false }]) };
-    for (const who of ['u-grace', 'u-naomi']) {
-      const r: any = await read(prisma, who);
-      expect(r.howItRuns).toBe('4 people answer every weekday, Monday to Friday, until 30 October, on WhatsApp or here. The next check-in opens on Tuesday 20 October at 8am.');
-    }
   });
 });
 
@@ -153,11 +111,7 @@ describe('an admin who does not run it, Naomi, reads the whole page with no endi
       { participantId: 'p-joseph', says: "Nobody has described Joseph Mutua's role here, so Joseph gets the general questions.", fix: null },
       { participantId: 'p-peter', says: "Peter Ouma can't start, because the invitation to Peter bounced.", fix: null },
     ]);
-    /* Changed 22 December (the 21 December demo run, F2.9): an admin is served each job title on record and nothing of the lead's notes, not
-       even whether there is one, so "Their role has been described here." can no longer be drawn. */
-    expect(Object.values(r.roleOnRecord).every((v: any) => Object.keys(v).join() === 'jobTitle')).toBe(true);
-    expect(r.roleOnRecord['p-mercy'].jobTitle).toBe('Rep, Kiambu and schools');
-    expect(r.roleOnRecord['p-joseph'].jobTitle).toBeNull();
+    expect(r.roleDescribed).toEqual({ 'p-grace': true, 'p-kevin': true, 'p-mercy': true, 'p-joseph': false, 'p-peter': true });
     const served = JSON.stringify(r);
     expect(served).not.toContain(LEAD_NOTE_ABOUT_KEVIN);
     expect(served).not.toContain('Agent, Thika');
@@ -193,7 +147,7 @@ describe('a team member, Mercy, is served only her short page', () => {
     const { prisma } = theSalesCheckIn();
     const r: any = await read(prisma, 'u-kevin');
     expect(r.view).toBe('member');
-    expect(r.yourRole).toBe('You have not said what you do yet. Add your job title in your settings.');
+    expect(r.yourRole).toBe('You have not described your role yet. You can add your job title on your profile.');
     expect(JSON.stringify(r)).not.toContain(LEAD_NOTE_ABOUT_KEVIN);
   });
 });
@@ -241,33 +195,5 @@ describe('how it runs, as one sentence, for every rhythm', () => {
     expect(howThisCheckInRuns({ ...base, cadence: 'WEEKLY', cadenceAnchorDay: 1 })).toBe('4 people answer every Monday, until you end it, on WhatsApp or here.');
     expect(howThisCheckInRuns({ ...base, answering: 24, cadence: 'ONE_TIME', endsOn: new Date('2026-10-23T12:00:00Z'), noEnd: false })).toBe('24 people answer once, closing Friday 23 October, on WhatsApp or here.');
     expect(howThisCheckInRuns({ ...base, answering: 1, cadence: 'WEEKLY', endedBy: 'Grace', onWhatsApp: false })).toBe('1 person answers every week, until Grace ends it, here.');
-  });
-});
-
-/* D-324A, day 01 retest 16: an agreement holds no kind by design; People and setup said a kind was being chosen for hours. */
-it('an agreement with no kind is served as its own board, never as a kind still to come', async () => {
-  const { prisma } = theSalesCheckIn({ scenario: 'CONTRACT_REVIEW' });
-  const g = await prisma.ground.findFirst();
-  prisma.ground.findFirst = jest.fn(async () => ({ ...g, kindOfWork: null }));
-  const r: any = await read(prisma, 'u-grace');
-  expect(r.kindOfWork).toBeNull();
-  expect(r.itsOwnBoard).toBe('Its board is drawn for an agreement, so it has no kind of work to choose.');
-});
-
-/*
- * HOW MANY TIMES THEY CHECKED IN IS NEVER CAPPED AT THE TEAM'S SESSIONS (fix plan 14, T3: D-02-R14-04). Achieng ran Kitengela, eleven
- * sessions planned, and checked in fifteen times of her own; People and setup read "You have checked in 11 times so far." beside her fifteen.
- * And a session finished, then opened again for more, is still one she checked in (D-12-R14-03).
- */
-describe('a lead who checked in more often than the team\'s sessions, and a session opened again', () => {
-  it('Grace reads every check-in of hers, and Mercy\'s session opened again for more is counted as done', async () => {
-    const { prisma } = theSalesCheckIn();
-    const g = await prisma.ground.findFirst();
-    const mine = Array.from({ length: 21 }, (_, i) => ({ participantId: 'p-grace', status: 'COMPLETED', isSetup: false, optional: true, sessionNumber: i + 1, closedReason: null }));
-    g.checkIns = [...g.checkIns.map((c: any) => (c.participantId === 'p-mercy' && c.sessionNumber === 2 ? { ...c, status: 'IN_PROGRESS', completedAt: new Date('2026-10-13T09:00:00Z') } : c)), ...mine];
-    const lead: any = await read(prisma, 'u-grace');
-    expect(lead.yourSessionsDone).toBe(21);
-    const mercy: any = await read(prisma, 'u-mercy');
-    expect(mercy.yourSessionsDone).toBe(2);
   });
 });

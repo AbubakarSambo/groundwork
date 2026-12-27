@@ -56,7 +56,7 @@ function renderBoard() {
        stopped being in the future on 13 October and turned this spec red; it is now always a week ahead.) */
     checkIns: [
       { participantId: 'p-amina', status: 'COMPLETED', sessionNumber: 1 },
-      { participantId: 'p-amina', status: 'NOT_STARTED', sessionNumber: 2, availableFrom: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), opensLater: true },
+      { participantId: 'p-amina', status: 'NOT_STARTED', sessionNumber: 2, availableFrom: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() },
     ],
   })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })

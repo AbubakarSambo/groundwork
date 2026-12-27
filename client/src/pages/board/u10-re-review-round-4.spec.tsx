@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
@@ -83,20 +83,15 @@ describe('U.10 re-review round 4', () => {
 
   it('item 5: a "waiting on" row reads as one sentence, not labelled pieces', async () => {
     renderBoard()
-    /* UPDATED 17 DECEMBER (D-275W): the thing is the row's title, so the sentence says who waits on whom once, with the status in it. */
-    expect(await screen.findByText((_t, el) => el?.textContent === 'Baraka Mwangi is waiting on Rukia Otieno, and it is blocking work.')).toBeTruthy()
+    expect(await screen.findByText(/needs the discount decision from/)).toBeTruthy()
+    expect(screen.getByText('This is blocking work.', { exact: false })).toBeTruthy()
     expect(screen.queryByText('needs', { selector: 'span' })).toBeNull()
   })
 
   it('item 6: a quick-read tile reads as tileSentence composes it, not a label/value/sub stack', async () => {
     renderBoard()
     const expected = tileSentence(BOARD.quickRead[0] as any)
-    /* A long row says its first sentence, and opens to all of it. */
-    const list = within(await screen.findByRole('list', { name: 'The quick read' }))
-    const row = list.getAllByRole('listitem')[0]
-    const more = within(row).queryByRole('button')
-    if (more) fireEvent.click(more)
-    expect((row.textContent ?? '').replace(/\.(?=[A-Z])/g, '. ')).toContain(expected)
+    expect(await screen.findByText(expected)).toBeTruthy()
     expect(screen.queryByText('None')).toBeNull()
     expect(screen.queryByText('no disagreement, as the written report reads it')).toBeNull()
   })

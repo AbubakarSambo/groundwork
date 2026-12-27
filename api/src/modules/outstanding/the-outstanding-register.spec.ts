@@ -125,14 +125,6 @@ describe('a date is read from the words, labelled, and the words are untouched',
 describe('the register read from the record, and the three questions it answers', () => {
   const view = { forName: null, now: NOW };
 
-  it('says the day a wait began from the one owner, the day somebody said, and never the day it was written down (D-08-R17-01)', async () => {
-    const o = anOrganisationForAnExecutive(NOW);
-    /* Written down on 2 November; Amina said she had waited since 28 October. */
-    o.prisma.groundDependency.rows[0].waitingSince = new Date('2026-10-28T00:00:00Z');
-    const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW, forADelegate: false });
-    expect(whatIsOutstandingSaid(reg, view)).toContain('Get the ministry’s reply on the budget. Amina Yusuf has it, and it has been waiting on the ministry since Wednesday 28 October.');
-  });
-
   it('what is outstanding, word for word', async () => {
     const o = anOrganisationForAnExecutive(NOW);
     const reg = await buildTheRegister(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW, forADelegate: false });
@@ -140,7 +132,7 @@ describe('the register read from the record, and the three questions it answers'
       'You have 5 matters outstanding.',
       'Circulate the committee minutes. Ibrahim Sule has it, and it is due Friday 13 November, a day I worked out from "by Friday".',
       'Chase the audit letter. Nobody has confirmed who owns it.',
-      'Get the ministry’s reply on the budget. Amina Yusuf has it, and it has been waiting on the ministry since Monday 2 November.',
+      'Get the ministry’s reply on the budget. Amina Yusuf has it, and it is waiting on the ministry.',
       'Think about my own retirement date. You have it.',
       'File the quarterly assembly summary. Ibrahim Sule said it was done, but nothing shows it yet, so I have not counted it as finished.',
     ].join('\n'));

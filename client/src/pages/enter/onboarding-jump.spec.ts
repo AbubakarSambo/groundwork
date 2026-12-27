@@ -20,12 +20,10 @@ describe('onboarding wrap-up jump safety net', () => {
     expect(replyHasQuestion('')).toBe(false)
   })
 
-  /* Changed 17 December 2026 (D-341W): the reply ends on the product's own last line when ready fires, so the stranded question goes and
-     nothing is added after that line; the closer stands in only where nothing else is left. */
-  it('takes out a stranded question when ready fires, and adds no second close (the tripwire)', () => {
-    const questionReply = 'Got it. Who do you think should own this decision going forward?\n\nSend the invitations when you are ready.'
-    expect(onboardDisplayReply(questionReply, true)).toBe('Got it.\n\nSend the invitations when you are ready.')
-    expect(onboardDisplayReply('Who do you think should own this decision going forward?', true)).toBe(ONBOARD_READY_CLOSER)
+  it('swaps a stranded question for the closer when ready fires (the tripwire)', () => {
+    // This is the exact failure: ready:true AND the reply still asks a question.
+    const questionReply = 'Got it. Who do you think should own this decision going forward?'
+    expect(onboardDisplayReply(questionReply, true)).toBe(ONBOARD_READY_CLOSER)
   })
 
   it('keeps a clean closer verbatim when ready fires without a question', () => {

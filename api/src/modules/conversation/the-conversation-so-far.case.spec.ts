@@ -33,18 +33,3 @@ describe('what the model is given of the conversation so far', () => {
     expect(A_CORRECTION_IS_NOT_A_SCOLDING).not.toMatch(/leave that there/i);
   });
 });
-
-/* THE CLOSING WARNING IS THE CLOCK'S, NOT A TURN (channels month, run 11, R11-19): Zawadi's courier question stays the last thing asked. */
-describe('the closing warning is left out of what the model is given', () => {
-  it('her figure follows the courier question, not the warning', () => {
-    const { THE_WARNING_TURN } = require('../whatsapp/a-check-in-left-halfway');
-    const h = theConversationSoFar([
-      { role: 'PERSON', content: 'All fine, nothing big this week.' },
-      { role: 'AI', content: 'The courier invoice has been with Mr Sankale for two weeks. What have you done so far to get it back?' },
-      { role: 'AI', content: THE_WARNING_TURN },
-      { role: 'PERSON', content: 'KES 74,200. Mostly fuel and the borehole pump service.' },
-    ]);
-    expect(h.map((t) => t.content)).not.toContain(THE_WARNING_TURN);
-    expect(h[h.length - 2]).toEqual({ role: 'assistant', content: 'The courier invoice has been with Mr Sankale for two weeks. What have you done so far to get it back?' });
-  });
-});

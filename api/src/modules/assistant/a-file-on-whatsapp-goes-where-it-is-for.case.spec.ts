@@ -70,8 +70,7 @@ describe('a file on WhatsApp goes where it is for', () => {
     expect(door).not.toContain('ASK_READS_WORDS');
     /* Changed 1 December 2026 (Halden round 3, group 4): with nothing open a file goes into the session of its period, decided as any file in a
        check-in is; only somebody in no running check-in has it decided with no check-in, before they are told so. */
-    /* Changed 13 December 2026 (R12-17): what they are told is now written by the model from where they stand; the plain line is its fallback. */
-    expect(door.indexOf(decide)).toBeLessThan(door.indexOf("'They sent a file. None of their check-ins is running, so it has not been added to one.'"));
+    expect(door.indexOf(decide)).toBeLessThan(door.indexOf('await say(`${NOT_IN_A_RUNNING_CHECK_IN}, so I have not added that to one.`)'));
     /* CHANGED 1 December 2026 (Halden round 3, group 5): a report she has open no longer hears every text ahead of the one reading. It hears only
        words the reading says are about a report, so a file still never reaches it before the decision. */
     expect(door).not.toContain('this.reportsOnRequest.onWhatsApp(');
@@ -148,14 +147,5 @@ describe('what each person reads when a file arrives on WhatsApp', () => {
        named too. The Desk is still not offered to a member. */
     expect(textOf(got.reply)).toBe('“Msingi leave policy.pdf” is here. What is it for? It can go with the history of Msingi Foods or with a new request to spend money. Tell me which, in your own words.');
     expect(textOf(got.reply)).not.toMatch(/Desk/);
-  });
-});
-
-/* The 21 December demo run, F1.9: the read of where a file goes waited 40 seconds behind board readings while Tunde waited for his reply. */
-describe('where a file goes is a read a person waits on', () => {
-  it('is asked as an answer, so it never queues behind background work', async () => {
-    const model = said('desk');
-    await whatAFileIsFor(model as any, { ...nothing, desk: { organisation: 'Msingi Foods' } }, { fileName: 'Msingi leave policy.pdf', named: true, what: 'document', caption: 'our leave policy, add for everyone' });
-    expect((model.mock.calls[0] as any)[3]).toMatchObject({ anAnswer: true });
   });
 });

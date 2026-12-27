@@ -1,5 +1,5 @@
 import { boardAs, AMINA, RUKIA, BARAKA, JUMA, SETUP_ADMIN, answered } from './the-switchboards-sections-harness';
-import { whatEachSessionSays, theHeaderSays, isTheRoundOver } from './one-count-for-the-sessions';
+import { whatEachSessionSays, theHeaderSays } from './one-count-for-the-sessions';
 
 /**
  * REQUEST 107 (e): ONE COUNT FOR THE SESSIONS, FROM THE BOARD'S OWN CLOCK.
@@ -47,48 +47,10 @@ describe('one count for the sessions, for every reader', () => {
   });
 });
 
-describe('a check-in that has not opened yet belongs to no round until it opens (retest 21, D-08-R21-01)', () => {
-  /* R9-08: twelve people answered check-in 1 early, Baraka (here) finished his and then added to it, and Saida's own first check-in opens
-     on Thursday. The board said "Check-in 1 opened on 16 January, and it is still open" while Over time and Ask said it had closed. */
-  const day = 24 * 3600 * 1000;
-  const early = (who: string, daysAgo: number) => ({ ...answered(who, 1, new Date(Date.now() - daysAgo * day).toISOString()), startedAt: new Date(Date.now() - daysAgo * day), availableFrom: new Date(Date.now() + 3 * day) });
-  const rows = [
-    early('p-rukia', 3),
-    { ...early('p-baraka', 2), status: 'IN_PROGRESS' },
-    { ...answered('p-amina', 1), status: 'NOT_STARTED', completedAt: null, startedAt: null, availableFrom: new Date(Date.now() + 3 * day) },
-  ];
-  for (const [name, reader] of Object.entries({ Amina: AMINA, Rukia: RUKIA, Baraka: BARAKA, Juma: JUMA })) {
-    it(`as ${name}, the board reads check-in 1 as finished, on its last answer`, async () => {
-      const b = await boardAs({ checkIns: rows }, reader[0], reader[1]);
-      const one = b.phaseSpine.sessions.find((s: any) => s.n === 1);
-      expect(one.says).toMatch(/^Check-in 1 finished on /);
-      expect(one.says).not.toMatch(/still open/);
-      expect(one.state).toBe('done');
-      expect(new Date(one.closedOn).getTime()).toBe(new Date(rows[1].completedAt as any).getTime());
-    });
-  }
-  it('once her day comes, her check-in is in the round and holds it open', () => {
-    const later = new Date(Date.now() + 4 * day);
-    expect(whatEachSessionSays(1, rows as any, 1, later).says).toMatch(/still open\.$/);
-    expect(isTheRoundOver(1, rows as any, 1, later)).toBe(false);
-  });
-});
-
 describe('the sentences themselves', () => {
   const now = at('10-02');
-  it('a finished session closes on its last answer, the day its "finished on" says and its report is headed by, never the day it was set for (D-03-R18-02)', () => {
-    const line = whatEachSessionSays(1, [
-      { sessionNumber: 1, status: 'COMPLETED', availableFrom: at('09-22'), completedAt: at('09-23') },
-      { sessionNumber: 1, status: 'COMPLETED', availableFrom: at('09-22'), completedAt: at('09-24') },
-    ] as any, 2, now);
-    expect(line.says).toBe('Check-in 1 finished on 24 September.');
-    expect(line.closedOn?.toISOString()).toBe(at('09-24').toISOString());
-  });
   it('a session with a day still to come says when it opens', () => {
     expect(whatEachSessionSays(3, [{ sessionNumber: 3, status: 'NOT_STARTED', availableFrom: at('10-07') }], 2, now).says).toBe('Check-in 3 opens on 7 October.');
-  });
-  it('the first session, before anything has begun and with its day still to come, opens on its day, never "is open now"', () => {
-    expect(whatEachSessionSays(1, [{ sessionNumber: 1, status: 'NOT_STARTED', availableFrom: at('10-07') }], 1, now).says).toBe('Check-in 1 opens on 7 October.');
   });
   it('and with no day set, that it has not opened', () => {
     expect(whatEachSessionSays(3, [{ sessionNumber: 3, status: 'NOT_STARTED' }], 2, now).says).toBe('Check-in 3 has not opened yet.');

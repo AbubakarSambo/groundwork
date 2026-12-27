@@ -1,6 +1,7 @@
 import { GroundScenario, PartyType } from '@prisma/client';
 import { TheBlockerTraceService } from './the-blocker-trace.service';
 import { ReportsService } from './reports.service';
+import { whichTeamItIsWaitingOn } from './the-blocker-trace';
 
 /**
  * DECISION 75, ITEM 5: ON A BLOCKER THAT CROSSES TEAMS, THE LEAD SEES ONLY THEIR OWN TEAM'S STEPS, BUT
@@ -35,12 +36,6 @@ const TRACE = {
   whereItStarted: 'Where it started: the request went to Finance without the references.', decisionNeeded: 'Decision needed: sign off the credit terms this week?',
   decisionOwnerParticipantId: 'p-amani',
 };
-/*
- * Changed 24 December 2026 (one-source plan, step 4), wording only: which team it waits on and since when is the wait as the check-in's
- * account says it to this reader (theFactSaid), who waits, on whom, for what and since which day, where it was "This is waiting on Finance
- * since 14 September.", written by the trace's own sentence. Where Miriam named nobody, the record holds no team, so none is said.
- */
-const MIRIAMS_WAIT = 'Miriam Wanjiku is waiting on Finance for Westgate Deli’s credit terms, since Monday 14 September.';
 const ANCHOR = { id: 'd-anchor', groundId: 'g-sales', fromParticipantId: 'p-miriam', onParticipantId: null, onLabel: 'Finance', waitingOnGroundId: 'g-fin', createdAt: at('14') };
 
 function readAs(userId: string, role: string, opts: { trace?: any; sales?: any; anchor?: any; canOpen?: string[]; waits?: any[] } = {}) {
@@ -49,15 +44,10 @@ function readAs(userId: string, role: string, opts: { trace?: any; sales?: any; 
   const prisma: any = {
     blockerTrace: { findMany: jest.fn(async () => (opts.trace === null ? [] : [structuredClone(opts.trace ?? TRACE)])) },
     ground: { findMany: jest.fn(async (a: any) => structuredClone(grounds.filter((g) => a.where.id.in.includes(g.id)))) },
-    /* Changed in the one-source plan, step 4, part 6: the trace reads Sales' waits from its account, one read of every wait there, so the
-       handoff the chain was followed from is among them rather than looked up on its own. */
     groundDependency: {
+      findUnique: jest.fn(async () => structuredClone(opts.anchor ?? ANCHOR)),
       /* The open waits said in Sales on somebody not in it: the one the chain was followed from, and any others. */
-      findMany: jest.fn(async () => {
-        const waits = structuredClone(opts.waits ?? [{ ...ANCHOR, what: 'Westgate Deli’s credit terms', status: 'WAITING', namedTheThing: true }]);
-        const anchor = structuredClone(opts.anchor ?? ANCHOR);
-        return anchor && !waits.some((w: any) => w.id === anchor.id) ? [...waits, anchor] : waits.map((w: any) => (anchor && w.id === anchor.id ? { ...w, ...anchor } : w));
-      }),
+      findMany: jest.fn(async () => structuredClone(opts.waits ?? [{ ...ANCHOR, what: 'Westgate Deli’s credit terms', status: 'WAITING', namedTheThing: true }])),
     },
   };
   const list = { list: jest.fn(async () => canOpen.map((id) => ({ id, organizationId: 'org-1' }))) };
@@ -71,7 +61,7 @@ describe('Wairimu, who runs Sales and cannot open Finance or Leadership', () => 
     const { traces } = await readAs('u-wairimu', 'MEMBER');
     expect(traces).toHaveLength(1);
     expect(traces[0].steps.map((s) => s.checkIn)).toEqual(['Sales team, Q3', 'Sales team, Q3', 'Sales team, Q3']);
-    expect(traces[0].waitingOn).toBe(MIRIAMS_WAIT);
+    expect(traces[0].waitingOn).toBe('This is waiting on Finance since 14 September.');
     expect(JSON.stringify(traces)).not.toMatch(/references was not answered|supplier decision|Grace|Amani|Leadership|Finance, Q3/);
     expect(traces[0].whereItStarted).toBeNull();
     expect(traces[0].decidedBy).toBeNull();
@@ -82,20 +72,20 @@ describe('Wairimu, who runs Sales and cannot open Finance or Leadership', () => 
     const { traces } = await readAs('u-wairimu', 'MEMBER', { trace });
     expect(traces).toHaveLength(1);
     expect(traces[0].steps[0].checkIn).toBe('Sales team, Q3');
-    expect(traces[0].waitingOn).toBe(MIRIAMS_WAIT);
+    expect(traces[0].waitingOn).toBe('This is waiting on Finance since 14 September.');
     expect(JSON.stringify(traces)).not.toMatch(/August|sign-off since/);
   });
 
-  it('where Miriam named nobody for the team, it names no team, and never the other check-in\'s name', async () => {
+  it('where Miriam named nobody for the team, it says another team, never the other check-in\'s name', async () => {
     const { traces } = await readAs('u-wairimu', 'MEMBER', { anchor: { ...ANCHOR, onLabel: null } });
-    expect(traces[0].waitingOn).toBe('Miriam Wanjiku is waiting for Westgate Deli’s credit terms, since Monday 14 September.');
+    expect(traces[0].waitingOn).toBe('This is waiting on another team since 14 September.');
   });
 });
 
 describe('the others who read it', () => {
   it('Miriam, in Sales where people see each other, reads the same', async () => {
     const { traces } = await readAs('u-miriam', 'MEMBER');
-    expect(traces[0].waitingOn).toBe('You are waiting on Finance for Westgate Deli’s credit terms, since Monday 14 September.');
+    expect(traces[0].waitingOn).toBe('This is waiting on Finance since 14 September.');
     expect(traces[0].steps).toHaveLength(3);
   });
 
@@ -127,11 +117,11 @@ describe('the others who read it', () => {
 });
 
 describe('the sentence', () => {
-  /* Changed 24 December 2026 (one-source plan, step 4): whichTeamItIsWaitingOn is gone; the rule is read through the page. */
-  it('only where it waits on a check-in this reader cannot open', async () => {
-    expect((await readAs('u-wairimu', 'MEMBER')).traces[0].waitingOn).toBe(MIRIAMS_WAIT);
-    const { traces } = await readAs('u-wairimu', 'MEMBER', { anchor: { ...ANCHOR, waitingOnGroundId: 'g-elsewhere' } });
-    expect(traces.every((t) => t.waitingOn === null)).toBe(true);
+  const day = (d: Date) => `${d.getUTCDate()} September`;
+  it('only where it waits on a check-in this reader cannot open', () => {
+    expect(whichTeamItIsWaitingOn(ANCHOR, ['g-fin'], day)).toBe('This is waiting on Finance since 14 September.');
+    expect(whichTeamItIsWaitingOn(ANCHOR, ['g-lead'], day)).toBeNull();
+    expect(whichTeamItIsWaitingOn({ ...ANCHOR, onParticipantId: 'p-grace', onLabel: 'Grace' }, ['g-fin'], day)).toBe('This is waiting on another team since 14 September.');
   });
 });
 
@@ -150,7 +140,7 @@ describe('a wait on somebody outside the check-in, with no chain yet', () => {
       id: 'd-baraka',
       steps: [{ kind: 'need', checkIn: 'Sales team, Q3', checkInId: 'g-sales', owner: 'Miriam Wanjiku', text: 'The delivery schedule for Kilimani Fresh' }],
       whereItStarted: null, decisionNeeded: null, decidedBy: null,
-      waitingOn: 'Miriam Wanjiku is waiting on Baraka for the delivery schedule for Kilimani Fresh, since Sunday 20 September, and nothing on record follows it further yet.',
+      waitingOn: 'This is waiting on Baraka since 20 September, and nothing on record follows it further yet.',
     }]);
   });
 

@@ -36,14 +36,14 @@ describe('the Blockers tile, where people do not see each other', () => {
   it('Sunday reads his own worry and the count, and not Amaka\'s doubt or Musa\'s worry', async () => {
     const t = await tileFor({ participantId: 'p-sunday', isLead: false, ownWaitsOnly: true });
     expect(t.value).toBe('3 worries');
-    expect(t.sub).toBe('You said, "I missed the first three repayments." There are 2 more worries on record, and no one has named a person they are waiting for.');
+    expect(t.sub).toBe('You said, "I missed the first three repayments." There are 2 more worries on record, and no wait has been recorded against a named person.');
     expect(t.sub).not.toMatch(/selection process|Amaka|supplier/);
   });
   it('Sunday with only the lead\'s and Musa\'s worries reads the count and no words', async () => {
     const t = await tileFor({ participantId: 'p-sunday', isLead: false, ownWaitsOnly: true }, [WORRIES[0], WORRIES[2]]);
     expect(t.sub).not.toMatch(/selection process|Amaka|supplier/);
     /* Request 127 item 7: the count says the true reason. */
-    expect(t.sub).toMatch(/^People raised two worries\. /);
+    expect(t.sub).toMatch(/^Two worries are on record\. /);
   });
   it('Amaka, who runs it, reads her own worry as hers', async () => {
     const t = await tileFor({ participantId: 'p-amaka', isLead: true });

@@ -1,5 +1,4 @@
 import { AuthService } from './auth.service';
-import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { UsersService } from '../users/users.service';
 
 /**
@@ -110,8 +109,7 @@ describe('the person who signs up with that domain', () => {
          */
         findUnique: jest.fn(async () => ({
           id: 'u1', email: o.email ?? 'miriam@baridi.co.ke', isEmailVerified: o.verified ?? true, firstName: 'M', lastName: '',
-          /* Their own organisation until they join, and Baridi once they have. */
-          organizationId: created.length ? 'baridi' : 'own', role: 'MEMBER', isPlatformAdmin: false,
+          organizationId: 'baridi', role: 'MEMBER', isPlatformAdmin: false,
           organization: { id: 'baridi', name: 'Baridi Appliances', slug: 'baridi', careFeeStatus: null, email: null, companyStage: null, subscriptionPlan: null, whoMayOpenCheckIns: 'EVERYONE', checkInsNeedApproval: false },
         })),
         update: jest.fn(async ({ data }: any) => ({ id: 'u1', email: 'm', firstName: 'M', lastName: '', organizationId: data.organizationId, role: data.role, isPlatformAdmin: false })),
@@ -130,13 +128,8 @@ describe('the person who signs up with that domain', () => {
         findUnique: jest.fn(async () => ({ id: 'baridi', name: 'Baridi Appliances', joinDomain: o.joinDomain === undefined ? 'baridi.co.ke' : o.joinDomain })),
       },
       groundParticipant: { findMany: jest.fn(async () => []) },
-      /* Updated 15 December 2026 (group C third review): joining by the domain is placed by the one owner of a place, under the lock. */
-      /* One step, undone whole when it throws. */
-      $transaction: jest.fn(async (fn: any) => { const n = created.length; try { return await fn(prisma); } catch (e) { created.length = n; throw e; } }),
     };
-    whatTheOwnerOfAPlaceNeeds(prisma);
-    /* What the plan includes: no limit, or none left for one more of Baridi's own people. */
-    const billing: any = { theSeatsThePlanIncludes: jest.fn(async () => ((o.room ?? true) ? null : 0)) };
+    const billing: any = { canInviteMember: jest.fn(async () => ({ allowed: o.room ?? true })) };
     const auth = new AuthService(prisma, { sign: () => 'tok' } as any, { get: () => undefined } as any, {} as any, {} as any, billing, { emit: () => undefined } as any);
     return { auth, created, billing };
   }
@@ -159,9 +152,9 @@ describe('the person who signs up with that domain', () => {
   it('joins as "Takes part" (MEMBER), through the seat check, and is switched into it', async () => {
     const { auth, created, billing } = make();
     const res: any = await auth.joinByDomain('u1', 'baridi');
-    expect(billing.theSeatsThePlanIncludes).toHaveBeenCalledWith('baridi');
+    expect(billing.canInviteMember).toHaveBeenCalledWith('baridi');
     /* U.3 review: the membership also records that they came by their email domain. */
-    expect(created).toEqual([expect.objectContaining({ userId: 'u1', organizationId: 'baridi', role: 'MEMBER', joinedHow: 'domain', heldForASeat: false })]);
+    expect(created).toEqual([{ userId: 'u1', organizationId: 'baridi', role: 'MEMBER', joinedHow: 'domain' }]);
     expect(res.accessToken).toBe('tok');
     expect(res.user.role).toBe('MEMBER');
   });

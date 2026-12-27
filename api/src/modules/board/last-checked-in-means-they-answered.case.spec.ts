@@ -38,23 +38,3 @@ describe('"last checked in" is the last check-in they answered', () => {
     expect(morning.lastCheckedIn).toBe(theDayIn(theirLastAnswer(chidi, 'p-chidi')!.at, 'Africa/Nairobi'));
   });
 });
-
-/* D-12-R2-01: Esther Wambui answered by email and her session was still open while her answers were read. The board said "Esther Wambui has
-   not checked in yet." beside her own incident line. An answer of hers in an open session is an answer. */
-describe('an answer in a session still open is an answer (D-12-R2-01)', () => {
-  const { theyAnsweredIn } = require('./a-day-they-checked-in');
-  const { whatHappened, whyThisRow } = require('./where-each-person-is-against-their-number');
-  const esther = [{ id: 'e1', participantId: 'p-esther', sessionNumber: 1, status: 'IN_PROGRESS', completedAt: null, closedReason: null, turns: [{ createdAt: new Date('2027-01-14T20:25:00Z') }] }];
-  it('is her last answer, on the day she gave it', () => {
-    expect(theirLastAnswer(esther as any, 'p-esther')?.checkIn.id).toBe('e1');
-    expect(theyAnsweredIn({ status: 'IN_PROGRESS', answers: 1 })).toBe(true);
-  });
-  it('an open session with nothing of hers is still not one', () => {
-    expect(theyAnsweredIn({ status: 'IN_PROGRESS', answers: 0 })).toBe(false);
-    expect(theyAnsweredIn({ status: 'NOT_STARTED' })).toBe(false);
-  });
-  it('her row does not say she has not checked in', () => {
-    const row: any = { participantId: 'p-esther', who: 'Esther Wambui', target: null, count: 0, answeredThisRound: theyAnsweredIn({ status: 'IN_PROGRESS', answers: 1 }), roundsSoFar: 1, missedJustBefore: 0, inTheWay: [] };
-    expect(whatHappened(row, whyThisRow(row, null), null)).not.toMatch(/has not checked in/);
-  });
-});

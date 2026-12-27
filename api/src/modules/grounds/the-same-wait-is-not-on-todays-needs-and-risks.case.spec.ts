@@ -30,10 +30,7 @@ const found = {
 
 describe('the same wait on Today', () => {
   it('is said once: as the board says it, and not again under Risks', async () => {
-    /* Changed 21 December (fix plan 15, U2): the same wait is one row, which the reading carries on when it is said again in other words
-       (theSameWaitOnRecord), so Today matches the risk to the board's row by that row, never by its words. d2 here stands for a second row
-       written before one row per thing; the duplicate-waits data step folds it into d1. */
-    const out = await service(ROWS).withoutTheWaitsTodayAlreadyListed(found, 'u-lead', 'o', [need('d2')]);
+    const out = await service(ROWS).withoutTheWaitsTodayAlreadyListed(found, 'u-lead', 'o', [need('d1')]);
     expect(out.risks).toEqual([found.risks[1], found.risks[2]]);
     expect(out.about.risks.map((a: any) => a.kind)).toEqual(['wait', 'target']);
   });

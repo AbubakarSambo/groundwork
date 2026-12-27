@@ -110,7 +110,7 @@ describe('point 1: the say-back sentences are full sentences, never clipped or c
     const { service } = svc();
     const r = await service.respond('org-a', 'p1', 'confirm the question for Ben', 'g1');
     const said = (r.blocks[0] as any).body as string;
-    expect(said).toBe('I will ask Ben, word for word, "How is the Lagos pitch going?" in Ben\'s next check-in. Shall I keep it for then?');
+    expect(said).toBe('Groundwork will ask Ben, word for word, "How is the Lagos pitch going?" in Ben\'s next check-in. Shall I keep it for then?');
   });
 
   it('leaving a question out', async () => {
@@ -235,7 +235,7 @@ describe('point 3: confirming a question with the lead\'s own changed wording (d
   it('says the new sentence back, not the old one, before anything is sent', async () => {
     const { service, proposals, confirmQuestionForPerson } = svc();
     const r = await service.respond('org-a', 'p1', 'ask Ben "How are the Lagos numbers looking?" instead', 'g1');
-    expect((r.blocks[0] as any).body).toBe('I will ask Ben, word for word, "How are the Lagos numbers looking?" in Ben\'s next check-in. Shall I keep it for then?');
+    expect((r.blocks[0] as any).body).toBe('Groundwork will ask Ben, word for word, "How are the Lagos numbers looking?" in Ben\'s next check-in. Shall I keep it for then?');
     expect(proposals[0]).toMatchObject({
       kind: 'question_for_person',
       payload: { groundId: 'g1', itemId: 'q1', action: 'confirm', exactQuestion: 'How are the Lagos numbers looking?' },

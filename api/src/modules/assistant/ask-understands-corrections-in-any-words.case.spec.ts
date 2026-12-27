@@ -40,9 +40,6 @@ function anAsk(said: { kind: string; lane?: string; parts?: number }, verdict: a
     extract: jest.fn(async (_system: string, _messages: any[], tool: any) => {
       if (tool?.name === 'what_they_mean') return { kind: said.kind, lane: said.lane ?? 'none', about: 'fee notes', parts: said.parts ?? 1 };
       if (tool?.name === 'the_correction_checked') return verdict;
-      /* Changed 23 December 2026 (BB4, e7aec11cc): the check says what it found, and the reply is written after the writes by its own step,
-         from what was written and what the check found; this stand-in writes what the check found, as the reply step is asked to. */
-      if (tool?.name === 'the_reply_to_a_correction') return verdict?.found ? { reply: verdict.found } : null;
       return null;
     }),
     respond: jest.fn(async () => { throw new Error('model off'); }),
@@ -60,8 +57,7 @@ function anAsk(said: { kind: string; lane?: string; parts?: number }, verdict: a
 describe('a correction in any words is checked like a claim', () => {
   it('Brian’s "I have raised two fee notes this month." is asked for its proof, not shrugged at, and nothing changes yet', async () => {
     const reply = 'You said you raised two fee notes this month, but nothing on your record shows them yet. Could you add the two fee notes, or the email you sent them with? Once they are in, I will put it right.';
-    /* Changed 23 December 2026 (BB4): what the check found is `found`; the check no longer writes the reply. */
-    const { ask, updates } = anAsk({ kind: 'correction' }, { verdict: 'needs_proof', found: reply, promises: [{ id: 'c-fn', is: 'DONE' }] });
+    const { ask, updates } = anAsk({ kind: 'correction' }, { verdict: 'needs_proof', reply, promises: [{ id: 'c-fn', is: 'DONE' }] });
     const said = await ask('I have raised two fee notes this month.');
     expect(said).not.toMatch(SHRUG);
     expect(said).toBe(reply);
@@ -69,7 +65,7 @@ describe('a correction in any words is checked like a claim', () => {
   });
 
   it('a backed correction changes the promise itself, so every page reads it as done', async () => {
-    const { ask, updates } = anAsk({ kind: 'correction' }, { verdict: 'backed', found: 'You are right. Your fee notes for the Kasarani filings are on your record now, so that promise is marked done.', promises: [{ id: 'c-fn', is: 'DONE' }] });
+    const { ask, updates } = anAsk({ kind: 'correction' }, { verdict: 'backed', reply: 'You are right. Your fee notes for the Kasarani filings are on your record now, so that promise is marked done.', promises: [{ id: 'c-fn', is: 'DONE' }] });
     await ask('That is wrong, I raised the Kasarani fee notes on Monday and the document is on the check-in.');
     expect(updates).toEqual([['commitment', expect.objectContaining({ where: { id: 'c-fn' }, data: expect.objectContaining({ status: 'DONE', settledBy: 'SAID' }) })]]);
   });
@@ -101,8 +97,8 @@ describe('a correction in any words is checked like a claim', () => {
   it('only an id the check was handed can change, and only on "backed"', () => {
     const record: WhatTheRecordHolds = { firstName: 'Peter', promises: [{ id: 'c1', table: 'commitment', text: 'call Upper Hill', status: 'UNKNOWN', checkIn: 'Sales team, Q4', madeOn: 'Monday 12 October' }], lines: [], numbers: [], documents: [] };
     /* Every promise a correction settles is named now, not one (Halden round 3, group 8): the same walls hold for each. */
-    expect(theVerdictMadeSafe({ verdict: 'backed', found: 'Done.', promises: [{ id: 'c-other', is: 'DONE' }] }, record)?.promises).toEqual([]);
-    expect(theVerdictMadeSafe({ verdict: 'needs_proof', found: 'Could you add it?', promises: [{ id: 'c1', is: 'DONE' }] }, record)?.promises).toEqual([]);
-    expect(theVerdictMadeSafe({ verdict: 'backed', found: 'Done.', promises: [{ id: 'c1', is: 'DONE' }, { id: 'c-other', is: 'DONE' }] }, record)?.promises).toEqual([{ id: 'c1', nowIs: 'DONE' }]);
+    expect(theVerdictMadeSafe({ verdict: 'backed', reply: 'Done.', promises: [{ id: 'c-other', is: 'DONE' }] }, record)?.promises).toEqual([]);
+    expect(theVerdictMadeSafe({ verdict: 'needs_proof', reply: 'Could you add it?', promises: [{ id: 'c1', is: 'DONE' }] }, record)?.promises).toEqual([]);
+    expect(theVerdictMadeSafe({ verdict: 'backed', reply: 'Done.', promises: [{ id: 'c1', is: 'DONE' }, { id: 'c-other', is: 'DONE' }] }, record)?.promises).toEqual([{ id: 'c1', nowIs: 'DONE' }]);
   });
 });

@@ -21,10 +21,7 @@ function svc(opts: { role?: string; runsACheckIn?: boolean; kept?: any[]; parked
       findFirst: jest.fn(async ({ where }: any) => where?.externalId === 'mgr'
         ? { givenName: 'Wairimu', displayName: 'Wairimu Kamau', linkedUserId: 'u-mgr' }
         : { id: 'p1', externalId: 'u-1', active: true, linkedUserId: 'u-me', department: 'Sales', managerExternalId: 'mgr' }),
-      /* Changed 18 December 2026 (D-13-R2-02): the directory answers by sign-in, as a directory does, because every leave reader now reads a
-         person's team and line through whereTheySit. It gave nobody before, so the approver and the team were read as unknown. */
-      findMany: jest.fn(async ({ where }: any = {}) => [{ id: 'p1', externalId: 'u-1', active: true, linkedUserId: 'u-me', department: 'Sales', managerExternalId: 'mgr' }]
-        .filter((p) => !where?.linkedUserId?.in || where.linkedUserId.in.includes(p.linkedUserId))),
+      findMany: jest.fn(async () => []),
     },
     organizationMembership: { findUnique: jest.fn(async () => ({ role: opts.role ?? 'MEMBER' })) },
     organizationMemory: { findMany: jest.fn(async () => opts.kept ?? []) },
@@ -33,10 +30,9 @@ function svc(opts: { role?: string; runsACheckIn?: boolean; kept?: any[]; parked
     ground: { findFirst: jest.fn(async () => (opts.runsACheckIn ? { id: 'g1' } : null)), findMany: jest.fn(async () => []) },
     assistantTurn: { count: jest.fn(async () => 5), createMany: jest.fn(async () => ({ count: 2 })) },
     assistantProposal: {
-      /* A step let go is no longer waiting, as in the database (channels month, run 4: a let-go now offers the message to the next step still waiting). */
-      findFirst: jest.fn(async () => (opts.parked && opts.parked.state === 'PARKED' ? opts.parked : null)),
+      findFirst: jest.fn(async () => opts.parked ?? null),
       create: jest.fn(async ({ data }: any) => { const p = { id: 'pr1', state: 'PARKED', ...data }; proposals.push(p); return p; }),
-      update: jest.fn(async ({ where, data }: any) => { proposals.push({ id: where.id, ...data }); if (opts.parked?.id === where.id) opts.parked = { ...opts.parked, ...data }; return data; }),
+      update: jest.fn(async ({ where, data }: any) => { proposals.push({ id: where.id, ...data }); return data; }),
     },
     commitment: { create: jest.fn(async () => ({})), findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
     subject: { findMany: jest.fn(async () => []), count: jest.fn(async () => 0) },
@@ -74,12 +70,9 @@ describe('Ask Groundwork answers from what the organisation kept, for the people
     expect(out.text).not.toContain('22 September');
   });
 
-  /* Changed 19 December 2026 (D-15-R5-01): with nothing on the Desk, a member is answered from what she may read, as a lead and an admin are,
-     not given the fixed "nothing written down" line, which was sent to members while the saved rules answered them. What a lead kept is still
-     never given to her. */
-  it('somebody who only takes part in check-ins is never given what the organisation kept for those who run check-ins', async () => {
+  it('somebody who only takes part in check-ins is told the organisation has written nothing down about it', async () => {
     const out = await said(svc({ role: 'MEMBER', runsACheckIn: false, kept }), 'how do we sign off a quote over a million');
-    expect(out.text).not.toContain(RULE);
+    expect(out.text).toBe('Your organisation has not written anything down about that here. If it should have, whoever set Groundwork up can add it.');
     expect(out.text).not.toContain('Amina');
   });
 
@@ -140,15 +133,13 @@ describe('leave dates said to Ask Groundwork', () => {
     expect(no.ask).not.toHaveBeenCalled();
   });
 
-  it('with the suite off, says so and parks nothing, so no request is kept', async () => {
+  it('with the suite off, says so and parks nothing, so nothing is kept', async () => {
     const s = svc({ suiteOn: false });
     const out = await said(s, 'I need next Thursday and Friday off');
     expect(out.text).toBe('Leave requests are not switched on in your organisation, so I have not sent or kept these dates. An admin can switch them on under Suites.');
     expect(s.proposals).toEqual([]);
     expect(s.ask).not.toHaveBeenCalled();
-    /* Changed for D-051 (20-day run): what she asked and what she was told stay in her own Ask history, which only she reads, as every Ask
-       conversation does. No request and no dates are kept anywhere. */
-    expect(s.prisma.assistantTurn.createMany).toHaveBeenCalledTimes(1);
+    expect(s.prisma.assistantTurn.createMany).not.toHaveBeenCalled();
   });
 });
 

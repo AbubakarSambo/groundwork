@@ -13,7 +13,7 @@ import { whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turne
  * were done, three handoffs are waiting, and Omar and Juma did not check in.
  */
 const NOW = new Date('2026-10-09T14:00:00Z');
-const person = (id: string, userId: string | null, first: string, extra: any = {}) => ({ id, userId, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: null }, ...extra });
+const person = (id: string, userId: string | null, first: string, extra: any = {}) => ({ id, userId, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, ...extra });
 
 function aFriday(opts: { second?: boolean } = {}) {
   const touched = new Set<string>();
@@ -21,29 +21,20 @@ function aFriday(opts: { second?: boolean } = {}) {
     person('p-w', 'u-wairimu', 'Wairimu'), person('p1', 'u1', 'Kennedy'), person('p2', 'u2', 'Femi'), person('p3', 'u3', 'Bisi'),
     person('p4', 'u4', 'Lucy'), person('p5', 'u5', 'Amina'), person('p6', 'u6', 'Tunde'), person('p7', 'u7', 'Ngozi'),
     person('p8', 'u8', 'Omar'), person('p9', 'u9', 'Juma'),
-    person('p10', 'u10', 'Grace', { managingOnly: true }), person('p11', 'u11', 'Late'),
+    person('p10', 'u10', 'Grace', { managingOnly: true }), person('p11', 'u11', 'Late', { user: { firstName: 'Late', lastName: null, awaitingOrgApproval: true } }),
   ];
   const watch = (name: string, o: any) => Object.fromEntries(Object.entries(o).map(([k, f]: any) => [k, (...a: any[]) => { touched.add(name); return f(...a); }]));
   const grounds = [
-    { id: 'g-anchor', label: 'Help the team understand', initiatorId: 'u-wairimu', organizationId: 'org-1' },
-    ...(opts.second ? [{ id: 'g-pair', label: 'Product and Sales', initiatorId: 'u-wairimu', organizationId: 'org-1' }] : []),
+    { id: 'g-anchor', label: 'Help the team understand', initiatorId: 'u-wairimu' },
+    ...(opts.second ? [{ id: 'g-pair', label: 'Product and Sales', initiatorId: 'u-wairimu' }] : []),
   ];
   const prisma: any = {
     ground: watch('ground', { findMany: async ({ where }: any) => { prisma.lastWhere = where; return grounds; } }),
     user: watch('user', { findUnique: async ({ where }: any) => (where.id === 'u-wairimu' ? { email: 'wairimu@baridi.test', deletedAt: null } : null) }),
     groundParticipant: watch('groundParticipant', { findMany: async () => people }),
     checkIn: watch('checkIn', { findMany: async () => ['p-w', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p10', 'p11'].map((participantId) => ({ participantId })) }),
-    /* Changed in the one-source plan, step 4, part 6: the letter reads the promises and the waits from the check-in's account, so the
-       stand-in holds the rows (six said this week, two settled as done this week, three waits open) where it held only their counts. */
-    groundCommitment: watch('groundCommitment', { findMany: async () => [
-      ...['p1', 'p2', 'p3', 'p3', 'p4', 'p10'].map((participantId, i) => ({ id: `c${i}`, participantId, text: 'Next.', status: 'UNKNOWN', createdAt: new Date('2026-10-07T09:00:00Z'), settledAt: null })),
-      ...['p5', 'p6'].map((participantId, i) => ({ id: `d${i}`, participantId, text: 'Done.', status: 'DONE', createdAt: new Date('2026-09-20T09:00:00Z'), settledAt: new Date('2026-10-08T09:00:00Z') })),
-    ] }),
-    groundDependency: watch('groundDependency', { findMany: async () => [1, 2, 3].map((n) => ({ id: `w${n}`, groundId: 'g-anchor', fromParticipantId: 'p1', onParticipantId: null, onLabel: 'the supplier', status: 'WAITING', what: `part ${n}`, createdAt: new Date('2026-10-06T09:00:00Z') })) }),
-    /* Updated 15 December 2026 (group C fourth review): Late waits by his place here, held, with a request for an admin's yes, as the one
-       reader of waiting reads it; the old flag on his sign-in is no longer read by anybody. */
-    organizationMembership: { findMany: async ({ where }: any) => (where?.heldForASeat === true && (where?.userId?.in ?? []).includes('u11') ? [{ userId: 'u11' }] : []) },
-    membershipRequest: { findMany: async () => [{ userId: 'u11', status: 'PENDING', decidedByUserId: null, decidedAt: null }] },
+    groundCommitment: watch('groundCommitment', { findMany: async () => ['p1', 'p2', 'p3', 'p3', 'p4', 'p10'].map((participantId) => ({ participantId })), count: async () => 2 }),
+    groundDependency: watch('groundDependency', { count: async () => 3 }),
   };
   const sent: any[] = [];
   const email = { sendTheLeadsWeeklyLetter: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); }) };
@@ -172,12 +163,12 @@ describe('the job, behind the switch', () => {
 describe('a wait on a colleague only the speaker claims, in the letter', () => {
   function withWaits(waits: any[], promises: any[] = []) {
     const w = aFriday();
-    w.prisma.groundDependency = { findMany: async () => waits };
+    w.prisma.groundDependency = { count: async () => waits.length, findMany: async () => waits };
     const before = w.prisma.groundCommitment;
     w.prisma.groundCommitment = { ...before, findMany: async (q: any) => (q?.where?.participantId?.in ? promises : before.findMany(q)) };
     return w;
   }
-  const kevinOnFatuma = { id: 'd1', groundId: 'g-anchor', fromParticipantId: 'p1', onParticipantId: 'p2', status: 'WAITING', what: 'the final prices', triedSaid: null, createdAt: new Date('2026-10-06T09:00:00Z') };
+  const kevinOnFatuma = { id: 'd1', groundId: 'g-anchor', fromParticipantId: 'p1', onParticipantId: 'p2', status: 'WAITING', what: 'the final prices', triedSaid: null };
 
   it('is Kennedy\'s account with the note, and the subject does not name Femi', async () => {
     const w = withWaits([kevinOnFatuma]);

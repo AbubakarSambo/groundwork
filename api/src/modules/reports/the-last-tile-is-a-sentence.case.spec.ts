@@ -10,25 +10,23 @@ import { ReportsService } from './reports.service';
  * tiles, from this same function, as its quick read.
  */
 const base = { agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, numberWasSaid: false };
-/* Changed 21 December (fix plan 16, V2: D-12-R16-04): the tile is given the lines said and the things proved among them, from the one count,
-   and says it the one way the week and the counts behind the judgement say it, never "of every 100". */
-const lastTile = (proof: { said: number; proved: number } | null) => atAGlanceTiles({ ...base, proof }).find((t) => t.label === 'How much was said')!;
+const lastTile = (backedPct: number | null) => atAGlanceTiles({ ...base, backedPct }).find((t) => t.label === 'How much was said')!;
 
 describe('the last tile is a sentence', () => {
   it('a share of what was said', () => {
-    expect(lastTile({ said: 48, proved: 16 })).toMatchObject({ value: '16 of 48 documented', sub: '16 of the 48 things people said have a photo or document behind them.' });
+    expect(lastTile(15)).toMatchObject({ value: '15% documented', sub: '15 of every 100 things people said have a document behind them.' });
   });
 
-  it('one thing proved', () => {
-    expect(lastTile({ said: 9, proved: 1 }).sub).toBe('1 of the 9 things people said has a photo or document behind it.');
+  it('one in a hundred', () => {
+    expect(lastTile(1).sub).toBe('1 of every 100 things people said has a document behind it.');
   });
 
   it('nothing with a document behind it', () => {
-    expect(lastTile({ said: 7, proved: 0 })).toMatchObject({ value: 'All from memory', sub: 'None of the 7 things people said have a photo or document behind them yet.' });
+    expect(lastTile(0)).toMatchObject({ value: 'All from memory', sub: 'Nothing said this check-in has a document behind it.' });
   });
 
   it('nothing said yet', () => {
-    expect(lastTile(null)).toMatchObject({ value: 'Nothing here yet', sub: 'There are no answers to read yet.' });
+    expect(lastTile(null)).toMatchObject({ value: 'Nothing on record yet', sub: 'There are no answers to read yet.' });
   });
 
   it('served on the session report the same way', async () => {

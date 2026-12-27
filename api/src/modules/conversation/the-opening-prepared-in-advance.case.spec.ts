@@ -66,13 +66,11 @@ describe('the opener, in its parts', () => {
     expect(theOpeningAsRead('Joseph, Juja Hardware is waiting on the KES 4,500 price for 5 units.', 'What did they say?')).toBe('Joseph, Juja Hardware is waiting on the KES 4,500 price for 5 units. What did they say?');
   });
 
-  /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): compared by the account's facts for the things it chose, never by timestamps. */
-  it('a draft is fresh only while the line, the things, the account\'s facts on them and the lead\'s decisions are all as they were', () => {
-    const restsOn = { line: 'L', things: ['wait:1'], facts: ['Mercy is waiting on you for the samples, since Monday 12 October'], lastLeadDecisionAt: null };
+  it('a draft is fresh only while the line, the things, their updates, the lead\'s decisions and their waits are all as they were', () => {
+    const restsOn = { line: 'L', things: ['deal:1'], lastOwnUpdateAt: '2026-10-19T10:00:00.000Z', lastLeadDecisionAt: null, lastWaitChangeAt: null };
     const draft = { line: 'L', question: 'Q?', preparedAt: '', basedOn: '', restsOn } as APreparedOpening;
     expect(nothingChangedSince(draft, { ...restsOn })).toBe(true);
-    expect(nothingChangedSince(draft, { ...restsOn, facts: ['Mercy was waiting on you for the samples; that ended on Tuesday 13 October, when it was cleared'] })).toBe(false);
-    expect(nothingChangedSince({ ...draft, restsOn: { ...restsOn, facts: undefined } }, { ...restsOn })).toBe(false);
+    expect(nothingChangedSince(draft, { ...restsOn, lastOwnUpdateAt: '2026-10-20T08:00:00.000Z' })).toBe(false);
     expect(nothingChangedSince(draft, { ...restsOn, lastLeadDecisionAt: '2026-10-20T08:00:00.000Z' })).toBe(false);
     expect(nothingChangedSince(draft, { ...restsOn, line: 'M' })).toBe(false);
     expect(thePreparedOpeningIn({ [KEPT_IN_THE_PLAN_AS]: draft })).toEqual(draft);
@@ -85,17 +83,9 @@ describe('Kevin\'s check-in', () => {
   afterEach(() => jest.useRealTimers());
 
   it('prepared in advance: the draft is kept on his next session\'s row with what it was based on, and nothing starts', async () => {
-    const { service, row, saved, anthropic } = aCheckInOver('drop', 'Kevin');
+    const { service, row, saved } = aCheckInOver('drop', 'Kevin');
     const draft = await service.prepareTheOpening(row.id);
     expect(draft).toMatchObject({ line: KEVINS_LINE, question: THE_QUESTION });
-    /* The model is given his line, word for word, as what its question follows, and asked about what that line names; the record's own
-       question is context, with no freedom to ask about something else (the 20 December demo run, F5.E4). */
-    const told = String(anthropic.respond.mock.calls.find((c: any[]) => String(c[0]).includes('THE OPENING LINE IS ALREADY WRITTEN'))?.[0] ?? '');
-    expect(told).toContain(`"${KEVINS_LINE}"`);
-    expect(told).toContain('It asks about what that line names');
-    expect(told).toContain('Ask about nothing the line does not name.');
-    expect(told).toContain('For context, the record\'s own question about the same thing is "Is the delivery set for tomorrow?"');
-    expect(told).not.toMatch(/a better one/);
     expect(draft!.basedOn).toMatch(/^Prepared on 2026-10-20T05:30:00\.000Z from the record's /);
     expect(thePreparedOpeningIn(row.sessionPlan)).toMatchObject({ line: KEVINS_LINE, question: THE_QUESTION });
     expect(row.status).toBe('NOT_STARTED');
@@ -124,9 +114,8 @@ describe('Kevin\'s check-in', () => {
   it('opened after something changed: the fact line straight away, and only the question written fresh, in one model call', async () => {
     const { service, anthropic, row, ci, db, userId } = aCheckInOver('drop', 'Kevin');
     await service.prepareTheOpening(row.id);
-    /* Something relevant changes before the session: what the account says of his deal is not what the draft was written from. Changed 24
-       December (one-source plan, step 4, part 4): a draft is compared by the account's facts, never by the time of his latest update. */
-    row.sessionPlan.preparedOpening.restsOn.facts = ['Ngong Road Minimart, as the record stood before Kevin\'s update'];
+    /* Something relevant changes before the session: Kevin adds an update. */
+    db.recordEntry.findFirst = jest.fn(async () => ({ createdAt: new Date('2026-10-20T06:00:00.000Z') }));
     anthropic.respond.mockClear();
     const line = await service.theOpeningLine(ci.id, userId);
     expect(line.line).toBe(withTheOpeningLine(KEVINS_LINE));
@@ -152,18 +141,14 @@ describe('the other readers', () => {
   /* Release test, 21 November 2026, bugs 6 and 11: "Amani, nothing is open from last time." was said to somebody who had promised a
      Friday update, and to somebody whose next question was about the wait she was in. With nothing on the short list, nothing is
      prepared and the model opens from the whole record, as it does for the lead. */
-  /* Changed 19 December 2026 (the 19 December demo recording, issue 3): with nothing on the short list, a later session still opens with a real
-     question, so a working morning asks him something. The line is only his name, never anything about the record, and the question is
-     the model's own from the whole record, prepared in advance; it is the opening message itself. */
-  it('Peter, with nothing on the short list: his name and the model\'s own question are prepared, and nothing says "nothing is open"', async () => {
-    const { service, row, ci, userId } = aCheckInOver('drop', 'Peter');
-    const prepared = await service.prepareTheOpening(row.id);
-    expect(prepared?.line).toBe('Hi Peter.');
-    expect(prepared?.question).toMatch(/\?$/);
-    expect((await service.theOpeningLine(ci.id, userId)).line).toContain(`Hi Peter. ${prepared!.question}`);
+  it('Peter, with nothing on the short list: nothing is prepared, nothing says "nothing is open", and the model opens from the record', async () => {
+    const { service, anthropic, row, ci, userId } = aCheckInOver('drop', 'Peter');
+    expect(await service.prepareTheOpening(row.id)).toBeNull();
+    expect(await service.theOpeningLine(ci.id, userId)).toEqual({ line: null });
     const r: any = await service.open(ci.id, userId);
+    expect(anthropic.respond).toHaveBeenCalledTimes(1);
     expect(r.reply).not.toMatch(/nothing is open/i);
-    expect(r.reply).toContain(`Hi Peter. ${prepared!.question}`);
+    expect(r.reply).toBe(withTheOpeningLine('What moved on your deals since yesterday?'));
   });
 
   it('the lead: nothing is prepared, and her opening is the model\'s, as before', async () => {
@@ -173,75 +158,5 @@ describe('the other readers', () => {
     const r: any = await service.open(ci.id, userId);
     expect(anthropic.respond).toHaveBeenCalledTimes(1);
     expect(r.reply).toBe(withTheOpeningLine('What moved on your deals since yesterday?'));
-  });
-
-  /*
-   * Recording 18, F1.8: Tunde's first check-in had nothing on the short list, so the model wrote his whole opening while he waited, and
-   * he read only how long it takes for 39 seconds. A first opening is prepared in advance too, when the check-in is set up or his
-   * invitation goes out, by the same preparer, and said at once; where it cannot be, or something changed since, the open writes it as before.
-   */
-  describe('a first session with nothing on the short list (Peter, as if this were his first)', () => {
-    const HIS_FIRST_OPENING = 'This check-in is about your deals this quarter, Peter. Which shops are you visiting this week?';
-    const asHisFirst = async (w: ReturnType<typeof aCheckInOver>) => {
-      const theCheckIn = await (w.service as any).openTheDoor();
-      theCheckIn.sessionNumber = 1;
-      w.row.sessionNumber = 1;
-      /* A first session stamps the engine's version on the check-in when it opens. */
-      (w.service as any).prompts = { getActive: jest.fn(async () => ({ id: 'v1' })) };
-      w.anthropic.respond.mockImplementation(async () => HIS_FIRST_OPENING);
-      return w;
-    };
-
-    it('his whole first opening is prepared and kept on the row, and nothing starts', async () => {
-      const w = await asHisFirst(aCheckInOver('drop', 'Peter'));
-      const draft = await w.service.prepareTheOpening(w.row.id);
-      expect(draft).toMatchObject({ line: '', question: HIS_FIRST_OPENING });
-      expect(thePreparedOpeningIn(w.row.sessionPlan)?.question).toBe(HIS_FIRST_OPENING);
-      expect(w.row.status).toBe('NOT_STARTED');
-      expect(w.saved).toHaveLength(0);
-    });
-
-    it('opened with nothing changed: the screen shows the whole opening at once, and the open makes no model call', async () => {
-      const w = await asHisFirst(aCheckInOver('drop', 'Peter'));
-      await w.service.prepareTheOpening(w.row.id);
-      w.anthropic.respond.mockClear();
-      const line = await w.service.theOpeningLine(w.ci.id, w.userId);
-      const r: any = await w.service.open(w.ci.id, w.userId);
-      expect(w.anthropic.respond).not.toHaveBeenCalled();
-      expect(line.line).toBe(withTheOpeningLine(HIS_FIRST_OPENING));
-      expect(r.reply).toBe(line.line);
-      expect(r.reply).toBe('This takes about ten minutes. You can stop any time.\n\nThis check-in is about your deals this quarter, Peter. Which shops are you visiting this week?');
-      /* It is sent as a written opening is, not as a line from the record: WhatsApp keeps its order for a first check-in. */
-      expect(r.personalOpening).toBeUndefined();
-    });
-
-    it('opened after something it rests on changed: how long it takes at once, and the opening written then, as before', async () => {
-      const w = await asHisFirst(aCheckInOver('drop', 'Peter'));
-      await w.service.prepareTheOpening(w.row.id);
-      w.row.sessionPlan.preparedOpening.restsOn.facts = ['the brief as it stood before the lead changed it'];
-      w.anthropic.respond.mockClear();
-      expect(await w.service.theOpeningLine(w.ci.id, w.userId)).toEqual({ line: 'This takes about ten minutes. You can stop any time.' });
-      const r: any = await w.service.open(w.ci.id, w.userId);
-      expect(w.anthropic.respond).toHaveBeenCalledTimes(1);
-      expect(r.reply).toBe(withTheOpeningLine(HIS_FIRST_OPENING));
-    });
-
-    it('where the preparer\'s opening asks nothing, nothing is kept, and the open writes it as before', async () => {
-      const w = await asHisFirst(aCheckInOver('drop', 'Peter'));
-      w.anthropic.respond.mockImplementation(async () => 'This check-in is about your deals this quarter.');
-      expect(await w.service.prepareTheOpening(w.row.id)).toBeNull();
-      expect(thePreparedOpeningIn(w.row.sessionPlan)).toBeNull();
-    });
-  });
-
-  /* Recording 17, F1.8: Tunde's first check-in had nothing on record to open from, and showed only "Ask Halden Abuja is writing…" while the
-     opening was written. Every opening starts with how long it takes, so that line is shown at once, and the opening goes on after it. */
-  it('a first check-in with nothing on record to open from shows how long it takes at once, and the opening starts with it', async () => {
-    const { service, ci, userId } = aCheckInOver('drop', 'Kevin');
-    jest.spyOn(service as any, 'theOpeningFromTheRecord').mockResolvedValue(null);
-    const line = await service.theOpeningLine(ci.id, userId);
-    expect(line).toEqual({ line: 'This takes about ten minutes. You can stop any time.' });
-    const r: any = await service.open(ci.id, userId);
-    expect(r.reply.startsWith(line.line!)).toBe(true);
   });
 });

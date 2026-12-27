@@ -46,8 +46,7 @@ describe('the save', () => {
   it('starts the reading of the aims after the people are on it, and does not wait for it', () => {
     expect(commit).toMatch(/void readUntilItLands\(\s*\(\) => this\.conversation\.extractExpectations\(checkIn\.id, participant\.id, ground\.id, dto\.history\)/);
     expect(commit).not.toMatch(/await[^;]*extractExpectations/);
-    /* Changed 17 December 2026: a set-up for a named lead now reads its targets too (D-339W), earlier in the file, so the order is checked on the reading of the aims itself. */
-    expect(commit.indexOf('this.grounds.addParticipant')).toBeLessThan(commit.indexOf('this.conversation.extractExpectations(checkIn.id'));
+    expect(commit.indexOf('this.grounds.addParticipant')).toBeLessThan(commit.indexOf('readUntilItLands('));
   });
 
   it('tells the board when the reading has landed, so it is built again with the targets', () => {

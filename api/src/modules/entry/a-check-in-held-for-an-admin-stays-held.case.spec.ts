@@ -20,9 +20,7 @@ function makeService(role: string, needsApproval: boolean) {
     leadContextNote: { create: jest.fn(async () => ({})) },
     ground: { update: jest.fn(async () => ({})), findUnique: jest.fn(async () => ({ joinToken: 'jt' })) },
   };
-  /* Changed for the round 4 review (20-day run): the entry door no longer works out the hold itself; it reads it from the check-in
-     grounds.create made, so this create says what grounds.create says (held when approval is needed and the person is not an admin). */
-  const grounds: any = { create: jest.fn(async () => ({ id: 'g1', joinToken: 'jt', status: needsApproval && role !== 'ADMIN' ? 'AWAITING_APPROVAL' : 'OPEN' })), createForLead: jest.fn(), addParticipant: jest.fn(async () => ({})) };
+  const grounds: any = { create: jest.fn(async () => ({ id: 'g1', joinToken: 'jt' })), createForLead: jest.fn(), addParticipant: jest.fn(async () => ({})) };
   const conversation: any = { extractRecordEntries: jest.fn(async () => undefined), extractExpectations: jest.fn(async () => undefined), ensureNextSession: jest.fn(async () => undefined), buildSoloArtifact: jest.fn(async () => undefined) };
   const service = new EntryService({} as any, prisma, grounds, {} as any, {} as any, conversation, { emit: jest.fn() } as any);
   return { service, prisma, grounds };
@@ -35,8 +33,7 @@ describe('a lead saving a check-in with nobody named, in an organisation where n
   it('asks for it to be held, by the same rule as POST /grounds, and does not lift the hold', async () => {
     const { service, prisma, grounds } = makeService('LEAD', true);
     await save(service);
-    /* Updated 15 December 2026 (D-082, group C second review): no role is passed; grounds.create reads it from the membership row. */
-    expect(grounds.create.mock.calls[0]).toHaveLength(3);
+    expect(grounds.create.mock.calls[0][3]).toBe('LEAD');
     expect(movedToActive(prisma)).toBe(false);
   });
 });

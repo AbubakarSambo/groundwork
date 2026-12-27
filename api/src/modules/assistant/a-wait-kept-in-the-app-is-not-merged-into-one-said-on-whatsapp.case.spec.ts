@@ -1,4 +1,3 @@
-import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { AssistantService } from './assistant.service';
 import { WhatIsTrueService } from './what-is-true.service';
 import { BoardService } from '../board/board.service';
@@ -66,9 +65,7 @@ function aBaridi(keptFirst = false) {
     organizationMembership: { findUnique: jest.fn(async ({ where }: any) => ({ role: Object.values(PEOPLE).find((p) => p.linkedUserId === where.userId_organizationId.userId)?.role ?? null })) },
     ground: {
       findMany: jest.fn(async ({ where }: any) => GROUNDS.filter((g) => g.organizationId === where.organizationId
-        && (where.overWhatsApp === undefined || g.overWhatsApp === where.overWhatsApp)
-        /* As the database answers: the check-ins the query leaves out are left out (notAKeptCheckIn). */
-        && !(where.AND ?? []).some((a: any) => a?.id?.notIn?.includes(g.id)))),
+        && (where.overWhatsApp === undefined || g.overWhatsApp === where.overWhatsApp))),
     },
     groundDependency: { findMany: jest.fn(async ({ where }: any) => waits.filter((w) => allowed(w.groundId, where))) },
     /* Nobody asked to be shown how; the read is still made, and must still leave out the kept check-in. */
@@ -87,7 +84,7 @@ function aBaridi(keptFirst = false) {
    */
   const engine: any = {
     extract: jest.fn(async (system: string, messages: any[], tool: any) => {
-      if (isTheCheck(tool)) return NOTHING_FOUND;
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`);
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'which_to_open') return { open: [] };

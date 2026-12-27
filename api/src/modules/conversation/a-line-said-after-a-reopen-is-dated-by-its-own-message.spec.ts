@@ -158,13 +158,11 @@ describe('a line said after a check-in was opened again reads the day of its own
     for (const s of stages) expect(inNairobi(() => theDaySaid(s.on))).toBe('9 November');
   });
 
-  /* Changed 24 December 2026 (one-source plan, step 4, part 1): what people said is handed in the account's JSON, each line with its day. */
-  it("the risk writer is handed her done line on 9 November", async () => {
+  it("the risk writer's WHAT PEOPLE SAID block reads her done line on 9 November", async () => {
     const lines = await theRecordFrom(await theAssessment());
     const content = await whatTheRiskWriterIsHanded(lines);
-    const said = JSON.parse(content.split('\n').find((l) => l.startsWith('{"items"'))!).said;
-    expect(said).toContainEqual(expect.objectContaining({ by: '[p-lerato] Lerato', on: 'Monday 9 November', said: DONE }));
-    expect(said).toContainEqual(expect.objectContaining({ by: '[p-lerato] Lerato', on: 'Wednesday 4 November', said: PLAN }));
-    expect(said).not.toContainEqual(expect.objectContaining({ on: 'Wednesday 4 November', said: DONE }));
+    expect(content).toContain(`- On Monday 9 November 2026, [p-lerato] Lerato said: ${DONE}`);
+    expect(content).toContain(`- On Wednesday 4 November 2026, [p-lerato] Lerato said: ${PLAN}`);
+    expect(content).not.toContain(`- On Wednesday 4 November 2026, [p-lerato] Lerato said: ${DONE}`);
   });
 });

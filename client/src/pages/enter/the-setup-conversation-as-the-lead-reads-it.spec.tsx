@@ -51,8 +51,7 @@ describe('the setup conversation', () => {
     expect(summary.textContent).toContain('Both sides on the concern, before the conversation.')
     expect(screen.queryByRole('button', { name: 'Confirmed' })).toBeNull()
     expect(screen.getByRole('button', { name: 'It’s something else' })).toBeTruthy()
-    /* Changed 14 December 2026 (20-day run, D-043): finishing the setup is "Finish setting up", not "End check-in". */
-    expect(screen.getByRole('button', { name: 'Finish setting up' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'End check-in' })).toBeTruthy()
     const page = document.body.textContent ?? ''
     for (const old of ['Give this a name', 'Getting started', 'check-in is about 10 minutes', 'What is going on', 'Save & invite', 'Pick a different situation', 'Set up as', 'organic chickens', 'Fills in as you talk', 'about ten minutes']) {
       expect(page, old).not.toContain(old)
@@ -134,42 +133,11 @@ describe('the setup shows what will be saved (U.6 review)', () => {
     }))
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/start']}><EntryChatPage /></MemoryRouter></QueryClientProvider>)
-    expect(await screen.findByText('We’ll use every week unless you pick another.')).toBeTruthy()
+    expect(await screen.findByText('Not set yet. This will run every week unless you pick one.')).toBeTruthy()
     /* 90 days, weekly: 12 check-ins, as the server keeps them, and the end date goes with the save.
        Screen fault 10 (final walk): a comma, not a colon, and "sessions" said plainly. */
     await waitFor(() => expect(document.body.textContent).toMatch(/, 12 check-ins in all\./))
     expect(document.body.textContent).not.toContain('every 2 weeks unless')
-  })
-})
-
-/* Walked on 25 December 2026, a Friday: "6 weeks, starting Monday" was counted from the Friday and held five. Whatever day it is set up. */
-describe('the length said in the conversation, on a day of its own', () => {
-  it.each([0, 1, 2, 3, 4, 5, 6])('six weeks holds six check-ins when they land on day %i of the week', async (day) => {
-    openWith({
-      scenario: '', closed: true, flowPath: 'self', onboardingStep: 7,
-      history: [{ role: 'user', content: 'Stock counts, for 6 weeks.' }, { role: 'assistant', content: 'Noted.' }],
-      cadence: 'WEEKLY', cadenceChosen: true, plannedFrom: { timelineDays: 42, cadence: 'WEEKLY' }, schedule: { cadenceAnchorDay: day, workingDays: [] },
-      onboardingSelections: { mode: 'new', initial: 'x', classifiedScenario: 'PIP' },
-    })
-    await waitFor(() => expect(document.body.textContent).toMatch(/, 6 check-ins in all\./))
-  })
-})
-
-/* D-341W, day 02 retest 8: Achieng's Friday word, one weekly question with no end said, was saved to end on 31 March, the usual
-   length of a check-in that goes on, which she never gave. */
-describe('a check-in that goes on, with no end said', () => {
-  it('runs until she ends it, and never shows an end date she did not give', async () => {
-    localStorage.clear()
-    localStorage.setItem('gw_entry_session', JSON.stringify({
-      scenario: '', closed: true, flowPath: 'self', onboardingStep: 7,
-      history: [{ role: 'user', content: 'Every Friday just ask Musa, Wairimu and Hamid one thing: "What got in your way this week?" That\'s all, no targets.' }, { role: 'assistant', content: 'Noted.' }],
-      onboardingSelections: { mode: 'new', initial: 'x', classifiedScenario: 'TEAM_UPDATES' },
-    }))
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/start']}><EntryChatPage /></MemoryRouter></QueryClientProvider>)
-    await screen.findByText('We’ll use every week unless you pick another.')
-    await waitFor(() => expect(document.body.textContent).toContain('It keeps going until you end it.'))
-    expect(document.body.textContent).not.toMatch(/check-ins in all/)
   })
 })
 

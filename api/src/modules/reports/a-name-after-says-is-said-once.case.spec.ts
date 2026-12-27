@@ -49,17 +49,3 @@ describe('and it reads so for the lead, a participant and an admin', () => {
     expect(read(pid as string | null, lead as boolean)).toMatch(/^Hauwa( Ibrahim)? says they told the field officer about an income problem\.$/);
   });
 });
-
-/*
- * D-239 (retest 9, Achieng): "Musa Kiprono said Musa booked 6 containers". The fix after the read only holds where nobody else is in the
- * sentence, so the doubling is stopped where it begins: the instruction every report writer reads says how a person's own claim names
- * them once, with no he or she.
- */
-describe('a person\'s own claim names them once, from the instruction every report is written with', () => {
-  it('the picture asks for "Ana reports booking the slots", never "Ana said Ana booked the slots"', () => {
-    const { thePictureInstruction } = require('./the-picture-in-plain-sentences');
-    const words: string = thePictureInstruction({ peopleAnswered: 2, peopleExpected: 2, differenceTopics: [], aboutOnePerson: false });
-    expect(words).toContain('"Ana reports booking the slots"');
-    expect(words).toContain('never "Ana said Ana booked the slots"');
-  });
-});

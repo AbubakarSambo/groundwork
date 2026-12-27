@@ -57,8 +57,7 @@ describe('what /billing/status returns', () => {
     /* U.19: the one definition is now `seatsIn`, read from the memberships, through `seatsTaken`,
        which the invite gate uses too. */
     expect(GET_STATUS).toMatch(/const peopleCount = await this\.seatsTaken\(organizationId\)/);
-    /* Hafsah, 14 December 2026: the seats are counted by the one function that also counts guests free up to five for each paid person. */
-    expect(CODE).toMatch(/theSeatsTaken\(this\.prisma, organizationId\)/);
+    expect(CODE).toMatch(/user\.count\(\{ where: seatsIn\(organizationId\) \}\)/);
   });
 
   it('and reads the cap from the table rather than a map in the code', () => {

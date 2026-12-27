@@ -54,13 +54,13 @@ describe('as Amina, who runs the check-in', () => {
     await screen.findByText(SCREEN.question)
     expect(screen.getAllByText(SCREEN.question)).toHaveLength(1)
     expect(screen.getAllByText(SCANNERS.question)).toHaveLength(1)
-    const needsYou = sectionUnder('Do these first')
+    const needsYou = sectionUnder('What needs you in this check-in')
     expect(within(needsYou).queryByText(SCREEN.question)).toBeNull()
     expect(within(needsYou).getByText(SCANNERS.question)).toBeTruthy()
     const stillOpen = sectionUnder('Still open')
     expect(within(stillOpen).getByText(SCREEN.question)).toBeTruthy()
     expect(within(stillOpen).getByText(SCREEN.why)).toBeTruthy()
-    expect(within(stillOpen).getByText('Nobody has said these are done yet.')).toBeTruthy()
+    expect(within(stillOpen).getByText('The person handling each of these can settle it.')).toBeTruthy()
   })
 
   it('the pictured board: the same', async () => {

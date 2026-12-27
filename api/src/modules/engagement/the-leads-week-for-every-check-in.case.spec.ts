@@ -14,7 +14,7 @@ import { EmailService } from '../email/email.service';
  * were sent reminders on Tuesday. Abigail finished four things. Two handoffs are waiting, both on James.
  */
 const NOW = new Date('2026-10-09T14:00:00Z');
-const person = (id: string, userId: string | null, first: string, extra: any = {}) => ({ id, userId, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, lastNudgedAt: null, user: { firstName: first, lastName: null }, ...extra });
+const person = (id: string, userId: string | null, first: string, extra: any = {}) => ({ id, userId, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, lastNudgedAt: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, ...extra });
 const TUESDAY = new Date('2026-10-06T07:00:00Z');
 
 function aFriday(over: { people?: any[]; finished?: string[]; done?: number; waiting?: number; opens?: number } = {}) {
@@ -40,16 +40,13 @@ function aFriday(over: { people?: any[]; finished?: string[]; done?: number; wai
     user: { findUnique: async ({ where: w }: any) => (w.id === 'u-wairimu' ? { email: 'wairimu@x.test', deletedAt: null } : null) },
     groundParticipant: { findMany: async () => people },
     checkIn: { findMany: async () => finished.map((participantId) => ({ participantId })) },
-    /* Changed in the one-source plan, step 4, part 6: the letter reads the promises and the waits from the check-in's account, in one read
-       of each, so the stand-in gives the rows (the done ones settled this week, and any still open) where it gave their counts. */
     groundCommitment: {
       /* James has promised the signed forms himself, so the waits on him are confirmed and the letter may name him (change 4). */
-      findMany: async (a: any) => (a.where.participantId?.in ? [{ participantId: 'p-j', groundId: 'g1', text: 'I will send the signed forms on Monday.' }] : [
-        ...Array.from({ length: over.done ?? 4 }, (_x, i) => ({ id: `c${i}`, participantId: 'p-a', text: 'Done.', status: 'DONE', createdAt: new Date('2026-09-20T09:00:00Z'), settledAt: new Date('2026-10-08T09:00:00Z') })),
-        ...Array.from({ length: over.opens ?? 0 }, (_x, i) => ({ id: `o${i}`, participantId: 'p-a', text: 'Open.', status: 'UNKNOWN', createdAt: new Date('2026-09-20T09:00:00Z'), settledAt: null })),
-      ]),
+      findMany: async (a: any) => (a.where.status === 'DONE' ? Array(over.done ?? 4).fill({ participantId: 'p-a', status: 'DONE' }) : a.where.participantId?.in ? [{ participantId: 'p-j', groundId: 'g1', text: 'I will send the signed forms on Monday.' }] : []),
+      count: async (a: any) => (a.where.status === 'DONE' ? over.done ?? 4 : over.opens ?? 0),
     },
     groundDependency: {
+      count: async () => over.waiting ?? 2,
       findMany: async () => Array.from({ length: over.waiting ?? 2 }, (_x, i) => ({ id: `d${i}`, groundId: 'g1', onParticipantId: 'p-j', status: 'WAITING', what: 'the signed forms' })),
     },
   };

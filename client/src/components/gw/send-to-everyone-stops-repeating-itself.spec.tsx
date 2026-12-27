@@ -37,7 +37,7 @@ describe('the button gives way to the sentence once there is nothing left to sen
 
   it('hides the button and says so once a send reaches nobody new', async () => {
     vi.mocked(reportsApi.sendToEveryone).mockResolvedValue({
-      state: 'SHARED', says: 'The report is shared with the team.', sessionNumber: 1, sent: 0, failed: 0, alreadyTold: 1, notAsked: 0, sharedAs: 'NAMED',
+      sessionNumber: 1, sent: 0, failed: 0, alreadyTold: 1, notAsked: 0, sharedAs: 'NAMED',
     })
     const p = aParticipant('p1')
     renderIt([p], new Set(['p1']))
@@ -53,7 +53,7 @@ describe('the button gives way to the sentence once there is nothing left to sen
 
   it('keeps the button when the send actually reached somebody', async () => {
     vi.mocked(reportsApi.sendToEveryone).mockResolvedValue({
-      state: 'SHARED', says: 'The report is shared with the team.', sessionNumber: 1, sent: 1, failed: 0, alreadyTold: 0, notAsked: 0, sharedAs: 'NAMED',
+      sessionNumber: 1, sent: 1, failed: 0, alreadyTold: 0, notAsked: 0, sharedAs: 'NAMED',
     })
     const p = aParticipant('p1')
     renderIt([p], new Set(['p1']))

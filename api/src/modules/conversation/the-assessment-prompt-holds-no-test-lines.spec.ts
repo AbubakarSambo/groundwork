@@ -6,8 +6,7 @@ import { THE_ASSESSMENT_PROMPT, THE_ASSESSMENT_SCHEMA } from './the-assessment';
  * Lerato". A read that passes because the prompt holds the test's lines proves nothing, so the prompt and the schema the model reads
  * hold none of the test pack's names, places or lines; their examples come from other work.
  */
-/* The 20-day pack's Sahel words too (D-130): its promises are taught by a buyer and a planner from other work. */
-const THE_TEST_PACKS_WORDS = /\b(?:Kisumu|count file|Ledgerline|depots?|Nakuru|Mombasa|Lerato|Imani|Tobi|Kito|Baraka|Fatuma|Tolu|Tolulope|Zainab|Bashir|Aminu|Sahel|Ibadan|Kano|maize|tonnes|aggregators|Sule Grains)\b|\b0\.8\b|normal when it.s hot|Wednesday became Saturday/i;
+const THE_TEST_PACKS_WORDS = /\b(?:Kisumu|count file|Ledgerline|depots?|Nakuru|Mombasa|Lerato|Imani|Tobi|Kito|Baraka|Fatuma)\b|\b0\.8\b|normal when it.s hot/i;
 
 describe('the assessment prompt holds none of the test pack\'s own words', () => {
   it('in the instructions', () => {

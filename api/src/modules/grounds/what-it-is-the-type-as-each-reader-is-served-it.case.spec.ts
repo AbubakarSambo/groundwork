@@ -23,7 +23,7 @@ function theFeeNotesCheckIn(over: { release2?: boolean; release1b?: boolean; gro
       id: p.participantId, userId: p.userId, email: p.email, nameGiven: null, partyType: key === 'partner' ? 'INITIATOR' : 'PARTICIPANT',
       managingOnly: false, roleAsDescribed: key === 'partner' ? null : 'Follows up fee notes', inviteDeliveryStatus: 'DELIVERED', awaitingSeat: false,
       cameThroughTheLink: false, createdAt: new Date('2026-10-12'),
-      user: { firstName: p.firstName, lastName: p.lastName, jobTitle: p.jobTitle, phoneNumber: null },
+      user: { firstName: p.firstName, lastName: p.lastName, jobTitle: p.jobTitle, awaitingOrgApproval: false, phoneNumber: null },
     };
   };
   const participants = (g.people as readonly (keyof typeof MUCHEMI_PEOPLE)[]).map(person);
@@ -31,13 +31,13 @@ function theFeeNotesCheckIn(over: { release2?: boolean; release1b?: boolean; gro
     ...g, createdByUserId: g.initiatorId, status: 'ACTIVE', approvedById: null, cadenceAnchorDay: 1, runsUntilEnded: true, startsAt: new Date('2026-10-12T05:00:00Z'),
     endsAt: null, createdAt: new Date('2026-10-10T08:00:00Z'), overWhatsApp: null, peersVisibleToEachOther: true, restrictExternalVisibility: true,
     initiator: { firstName: 'Wanjiru', lastName: 'Muchemi' },
-    organization: { name: MUCHEMI_ORG.name, timeZone: 'Africa/Nairobi', billWord: MUCHEMI_ORG.billWord, release2CollectionsOn: over.release2 ?? true, whatsappAddOnOn: true },
+    organization: { name: MUCHEMI_ORG.name, timeZone: 'Africa/Nairobi', billWord: MUCHEMI_ORG.billWord, release2CollectionsOn: over.release2 ?? true, whatsappConnection: { enabled: true } },
     participants, checkIns: [], roundCompletions: [],
   };
   const users: Record<string, any> = {
-    'u-wanjiru': { role: 'LEAD', organizationId: MUCHEMI_ORG.id, email: 'wanjiru@muchemi.test' },
-    'u-brian': { role: 'MEMBER', organizationId: MUCHEMI_ORG.id, email: 'brian@muchemi.test' },
-    'u-admin': { role: 'ADMIN', organizationId: MUCHEMI_ORG.id, email: 'office@muchemi.test' },
+    'u-wanjiru': { role: 'LEAD', organizationId: MUCHEMI_ORG.id, email: 'wanjiru@muchemi.test', awaitingOrgApproval: false },
+    'u-brian': { role: 'MEMBER', organizationId: MUCHEMI_ORG.id, email: 'brian@muchemi.test', awaitingOrgApproval: false },
+    'u-admin': { role: 'ADMIN', organizationId: MUCHEMI_ORG.id, email: 'office@muchemi.test', awaitingOrgApproval: false },
   };
   const writes: any[] = [];
   const write = (what: string) => jest.fn(async (a: any) => { writes.push([what, a]); return { id: ground.id, ...(a?.data ?? {}) }; });
@@ -56,7 +56,7 @@ function theFeeNotesCheckIn(over: { release2?: boolean; release1b?: boolean; gro
   return { prisma, writes };
 }
 
-const read = (prisma: any, userId: string) => readPeopleAndSetup(prisma, { groundId: MUCHEMI_FEE_NOTES.id, organizationId: MUCHEMI_ORG.id, userId }, NOW, { isEnabled: async () => true });
+const read = (prisma: any, userId: string) => readPeopleAndSetup(prisma, { groundId: MUCHEMI_FEE_NOTES.id, organizationId: MUCHEMI_ORG.id, userId }, NOW);
 
 describe('with Release 2 on', () => {
   it('Wanjiru reads the two types as the picture names them, the one read from her words, and how to confirm it', async () => {

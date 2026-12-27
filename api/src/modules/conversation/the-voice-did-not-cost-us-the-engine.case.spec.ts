@@ -159,7 +159,7 @@ describe('the misquote guard is actually in the path', () => {
     .replace(/^\s*\/\/.*$/gm, ' ');
 
   it('is called on the reply before it is stored or shown', () => {
-    expect(src).toMatch(/withoutQuotesTheyDidNotSay\(forHumans\(rawReply\), quotable\)/); // quotable since R9-19: her words and what is already said
+    expect(src).toMatch(/withoutQuotesTheyDidNotSay\(forHumans\(rawReply\), theirWords\)/);
     expect(src).toMatch(/const stripped = \{ text: honest,/);
   });
 

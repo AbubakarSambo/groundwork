@@ -1,13 +1,11 @@
-import { peopleFrom, whichColumns, monthsFrom } from './a-file-of-people-becomes-people';
+import { peopleFrom, whichColumns, monthsFrom, HEADER_WORDS } from './a-file-of-people-becomes-people';
 
 describe('a file of people becomes people', () => {
-  /* Changed for D-159 (20-day run): columns are read by where they stand, as the panel asks, not by sales header words, so a tax
-     team's list reads as well as a sales team's. */
-  it('reads a list of any kind of work, by where each column stands', () => {
+  it('reads the export a CRM actually produces', () => {
     const out = peopleFrom([
-      ['Name', 'Billable hours', 'Months in the job'],
-      ['Musa', '31', '48'],
-      ['Amina', '14', '11'],
+      ['Sales Rep', 'Region', 'Units Closed', 'Months With Us'],
+      ['Musa', 'North', '31', '48'],
+      ['Amina', 'North', '14', '11'],
     ]);
     expect(out.people).toHaveLength(2);
     expect(out.people[0]).toMatchObject({ key: 'Musa', lastPeriod: 31, months: 48, monthsKnown: true });
@@ -15,7 +13,7 @@ describe('a file of people becomes people', () => {
   });
 
   it('finds columns however the header is worded', () => {
-    const at = whichColumns(['Associate', 'Returns filed', 'Here since']);
+    const at = whichColumns(['full_name', 'deals won', 'length of service']);
     expect(at.key).toBe(0);
     expect(at.lastPeriod).toBe(1);
     expect(at.months).toBe(2);
@@ -50,5 +48,10 @@ describe('a file of people becomes people', () => {
   it('reads nothing out of nothing, and says everything is missing', () => {
     expect(peopleFrom([]).people).toEqual([]);
     expect(peopleFrom([]).missing).toHaveLength(3);
+  });
+
+  it('keeps the header words where somebody can add their own CRM’s wording', () => {
+    expect(HEADER_WORDS.lastPeriod).toContain('closed');
+    expect(HEADER_WORDS.months).toContain('tenure');
   });
 });

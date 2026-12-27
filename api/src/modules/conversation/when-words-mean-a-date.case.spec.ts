@@ -8,10 +8,9 @@
  */
 describe('the two she actually typed', () => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  /* Read by the product's one day reader (one-source audit R6); the second parser this was written for is gone. */
-  const { theDayTheyMeant } = require('../grounds/when-a-handoff-is-due');
+  const { whenTheyMeant } = require('./when-words-mean-a-date');
   const on = new Date(Date.UTC(2026, 8, 15));
-  const iso = (s: string) => theDayTheyMeant(s, on)?.toISOString().slice(0, 10) ?? null;
+  const iso = (s: string) => whenTheyMeant(s, on)?.toISOString().slice(0, 10) ?? null;
 
   it('reads a date written month first, which is how she wrote it', () => {
     expect(iso('december 1 2026')).toBe('2026-12-01');

@@ -70,7 +70,7 @@ beforeEach(() => {
   m.pricing = { plans: PLANS, free: { groundLimit: 10, memberLimit: 5 }, trial: TRIAL_ON }
 })
 
-const IN_THE_WEEKS = 'Your free time has ended. Everything keeps working until 16 November, and then Groundwork pauses until you choose a plan.'
+const IN_THE_WEEKS = 'Your free month has ended. Everything keeps working until 16 November, and then Groundwork pauses until you choose a plan.'
 const PAUSED = 'Groundwork is paused at Baridi Appliances until you choose a plan. No check-ins open and no messages go out. Everything is kept, and you can still read it all.'
 
 describe('Grace, an admin, in the four weeks after the free month', () => {

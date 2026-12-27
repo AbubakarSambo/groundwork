@@ -25,7 +25,7 @@ const overTimeFor = (lines: { text: string }[]) => {
   return {
     sessions: 1, commitments: [], dependencies: [], patterns: [], gaps: [], stillOpen: [],
     cannotTellYou: whatThisCannotTellYou({ documentsAttached: 0, peopleWhoAnswered: 2, peopleInvited: 2, anybodyAskedWhoArrangedThings: false, meetingsOnRecord }),
-    toSettleFirst: toSettleFirst({ commitments: [], dependencies: [], documentsAttached: 0, anybodySaidWhoArrangedThings: false, meetingsOnRecord }),
+    toSettleFirst: toSettleFirst({ commitments: [], dependencies: [], patterns: [], documentsAttached: 0, anybodySaidWhoArrangedThings: false, meetingsOnRecord }),
   };
 };
 const readAs = (overTime: any, participantId: string, isLead: boolean) =>

@@ -48,9 +48,7 @@ describe('and what they said in their own check-ins is found only through their 
    */
   it('the rows are chosen by the asker\'s own place, found from their own sign-in, unless they run the check-in', () => {
     expect(ROAD).toMatch(/OR: \[\{ initiatorId: input\.userId \}, \{ participants: \{ some: \{ userId: input\.userId \} \} \}\]/);
-    /* Changed (the 20 December demo run, F2.8): whoever runs it reads everybody still in it (leftAt null), as the check-in's own report does;
-       somebody who does not run it is still given only their own place. */
-    expect(ROAD).toMatch(/where: \{ groundId: g\.id, \.\.\.\(isLead \? \{ leftAt: null \} : \{ userId: input\.userId \}\) \}/);
+    expect(ROAD).toMatch(/where: \{ groundId: g\.id, \.\.\.\(isLead \? \{\} : \{ userId: input\.userId \}\) \}/);
   });
   it('and no other query of conversation_turns is left in Ask', () => {
     expect([...SRC.matchAll(/FROM conversation_turns/g)]).toHaveLength(0);

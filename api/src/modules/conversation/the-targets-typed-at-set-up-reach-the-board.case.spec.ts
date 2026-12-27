@@ -2,7 +2,6 @@ import { ConversationService } from './conversation.service';
 import { EXPECTATION_PROMPT } from './prompt-library';
 import { PartyType } from '@prisma/client';
 import { boardAs, person } from '../board/the-switchboards-sections-harness';
-import { theTargetsInHerSetUp, keepTheTargetsGiven } from '../assistant/the-targets-given-at-set-up';
 
 /**
  * THE TARGETS A LEAD TYPES AT SET-UP REACH THE BOARD (final browser test, 22 November 2026, bug N7).
@@ -13,13 +12,8 @@ import { theTargetsInHerSetUp, keepTheTargetsGiven } from '../assistant/the-targ
  * organisation, so the targets were held as cards waiting for her yes, a card set-up never shows her, and her board said "No targets
  * set yet". Saving her set-up is her yes: the targets go on record, with the team as their owner, and her board shows them.
  *
- * Runs the writers the set-up save runs (keepTheAimsTheySaid with the set-up given, extractExpectations with the set-up conversation, and
- * the set-up's one writer of targets, the-targets-given-at-set-up.ts), then serves the board with what they wrote, as Pat, as a rep on the
- * team, and as an admin.
- *
- * Changed 17 December 2026 (D-247W, D-166): the set-up's targets are written by one writer for both set-ups, so the stand-in for the model
- * here gives what that writer reads (whose, limit, dueOn). "Each agent sells 8 freezers" is now one target for each agent, with their name
- * on it, where it was one team target with nobody's name; and the assessment and extractExpectations write no target of a set-up.
+ * Runs the writers the set-up save runs (keepTheAimsTheySaid with the set-up given, and extractExpectations with the set-up
+ * conversation), then serves the board with what they wrote, as Pat, as a rep on the team, and as an admin.
  */
 const PEOPLE = [person('p-pat', 'u-pat', 'Pat', 'Lead', PartyType.INITIATOR), person('p-ann', 'u-ann', 'Ann', 'Mwangi'), person('p-ben', 'u-ben', 'Ben', 'Otieno')];
 
@@ -45,14 +39,10 @@ function theSave(releaseOne: boolean, herWords: string[]) {
   const anthropic: any = { extract: jest.fn(async (prompt: string) => (prompt === EXPECTATION_PROMPT ? { expectations: [] } : { promises: [] })) };
   const svc: any = new ConversationService(prisma, {} as any, anthropic, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   const history = herWords.map((content) => ({ role: 'user', content }));
-  const board = { createObjective: jest.fn(async (_g: string, _u: string, dto: any) => prisma.groundObjective.create({ data: { ...dto, setByParticipantId: 'p-pat' } })) };
-  const save = async (targets: any[], given: any[] = []) => {
+  const save = async (targets: any[]) => {
     const assessed = { about: { isTheLead: true, who: 'Pat Lead', checkInId: 'c1', groundId: 'g1', participantId: 'p-pat' }, targets };
     await svc.keepTheAimsTheySaid({ id: 'c1', participantId: 'p-pat', groundId: 'g1' }, assessed, { words: herWords });
     await svc.extractExpectations('c1', 'p-pat', 'g1', history);
-    const people = [{ name: 'Ann Mwangi', participantId: 'p-ann' }, { name: 'Ben Otieno', participantId: 'p-ben' }];
-    const read = await theTargetsInHerSetUp({ extract: async () => ({ targets: given }) }, herWords, people, new Date());
-    await keepTheTargetsGiven(board, 'g1', 'u-pat', read ?? [], people);
   };
   return { save, svc, written, held };
 }
@@ -63,14 +53,12 @@ const THE_SENTENCES = [
   {
     said: 'need to set quarterly goals for my 3 teams. each team hits its own revenue target, 12m in total',
     targets: [aTarget('The teams hit a total revenue target of 12 million for the quarter.', 'each team hits its own revenue target, 12m in total', 12_000_000)],
-    given: [{ name: 'The teams hit a total revenue target of 12 million for the quarter.', target: 12_000_000, whose: 'team' }],
-    stored: [['The teams hit a total revenue target of 12 million for the quarter.', 12_000_000, null]],
+    stored: [['The teams hit a total revenue target of 12 million for the quarter.', 12_000_000]],
   },
   {
     said: 'q1 targets for 20 reps in 4 regions. 4 regions, 5 reps each, 50 new accounts per region',
     targets: [aTarget('The team is aiming for 50 new accounts per region in Q1.', '4 regions, 5 reps each, 50 new accounts per region', 50, 'new accounts per region')],
-    given: [{ name: 'The team is aiming for 50 new accounts per region in Q1.', target: 50, unit: 'accounts', whose: 'team' }],
-    stored: [['The team is aiming for 50 new accounts per region in Q1.', 50, null]],
+    stored: [['The team is aiming for 50 new accounts per region in Q1.', 50]],
   },
   {
     said: 'each agent sells 8 freezers and activates 4 points a week',
@@ -78,8 +66,7 @@ const THE_SENTENCES = [
       aTarget('The team is aiming for each agent to sell 8 freezers a week.', 'each agent sells 8 freezers', 8, 'freezers'),
       aTarget('The team is aiming for each agent to activate 4 points a week.', 'activates 4 points a week', 4, 'points'),
     ],
-    given: [{ name: 'Freezers sold a week', target: 8, unit: 'freezers', whose: 'each' }, { name: 'Points activated a week', target: 4, unit: 'points', whose: 'each' }],
-    stored: [['Freezers sold a week', 8, 'p-ann'], ['Freezers sold a week', 8, 'p-ben'], ['Points activated a week', 4, 'p-ann'], ['Points activated a week', 4, 'p-ben']],
+    stored: [['The team is aiming for each agent to sell 8 freezers a week.', 8], ['The team is aiming for each agent to activate 4 points a week.', 4]],
   },
 ];
 
@@ -93,10 +80,10 @@ describe('the targets Pat typed at /start, with Release 1 on (every switch on, 2
   for (const s of THE_SENTENCES) {
     it(`"${s.said}" is stored with its number, the team as its owner, and nothing waits for a card`, async () => {
       const { save, written, held } = theSave(true, [s.said]);
-      await save(s.targets, s.given);
+      await save(s.targets);
       expect(held).toEqual([]);
-      expect(written.map((w) => [w.name, w.target, w.ownerParticipantId])).toEqual(s.stored);
-      expect(written.every((w) => w.setByParticipantId === 'p-pat')).toBe(true);
+      expect(written.map((w) => [w.name, w.target])).toEqual(s.stored);
+      expect(written.every((w) => w.ownerParticipantId === null && w.setByParticipantId === 'p-pat')).toBe(true);
     });
   }
 
@@ -104,18 +91,18 @@ describe('the targets Pat typed at /start, with Release 1 on (every switch on, 2
     const read: Record<string, string[]> = {};
     for (const s of THE_SENTENCES) {
       const { save, written } = theSave(true, [s.said]);
-      await save(s.targets, s.given);
+      await save(s.targets);
       for (const [who, userId, role] of [['Pat', 'u-pat', 'MEMBER'], ['Ann', 'u-ann', 'MEMBER'], ['an admin', 'u-admin', 'ADMIN']] as const) {
         const board = await theBoardAs(written, userId, role);
         expect(board.noTargets).toBe(false);
-        expect(board.names.length).toBeGreaterThan(0);
+        expect(board.names).toHaveLength(s.stored.length);
         read[`${who}: ${s.said}`] = board.names;
       }
     }
     expect(read['Pat: need to set quarterly goals for my 3 teams. each team hits its own revenue target, 12m in total']).toEqual(['The teams hit a total revenue target of 12 million for the quarter.']);
     expect(read['Pat: q1 targets for 20 reps in 4 regions. 4 regions, 5 reps each, 50 new accounts per region']).toEqual(['The team is aiming for 50 new accounts per region in Q1.']);
-    expect(read['Pat: each agent sells 8 freezers and activates 4 points a week']).toEqual(['Freezers sold a week should reach 8 for Ann Mwangi.', 'Freezers sold a week should reach 8 for Ben Otieno.', 'Points activated a week should reach 4 for Ann Mwangi.', 'Points activated a week should reach 4 for Ben Otieno.']);
-    expect(read['Ann: each agent sells 8 freezers and activates 4 points a week']).toEqual(expect.arrayContaining(['Freezers sold a week should reach 8 for you.', 'Points activated a week should reach 4 for you.']));
+    expect(read['Pat: each agent sells 8 freezers and activates 4 points a week']).toEqual(['The team is aiming for each agent to sell 8 freezers a week.', 'The team is aiming for each agent to activate 4 points a week.']);
+    expect(read['Ann: each agent sells 8 freezers and activates 4 points a week']).toEqual(read['Pat: each agent sells 8 freezers and activates 4 points a week']);
   });
 
   it('a target she says later, in a check-in, still waits for her yes, as before', async () => {

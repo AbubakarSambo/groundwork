@@ -43,16 +43,13 @@ describe('an answer in a session that finished before is read into the record wh
     expect(reads).toHaveLength(0);
   });
 
-  /* The order is kept by the one read of a check-in at a time (the-read-is-owed.ts, oneReadAtATime, D-12-R12-04), which assessAndThenRead goes
-     through, so the read under it is the one stood in for here; the session's own queue of these reads is gone. */
   it('two answers close together are read one after the other, never at once', async () => {
     const { service } = lerato(new Date('2026-11-04T20:00:54.795Z'));
-    delete service.assessAndThenRead;
     const order: string[] = [];
     let release!: () => void;
     const first = new Promise<void>((r) => { release = r; });
     let n = 0;
-    service.assessAndThenReadNow = jest.fn(async () => {
+    service.assessAndThenRead = jest.fn(async () => {
       const mine = ++n;
       order.push(`start ${mine}`);
       if (mine === 1) await first;

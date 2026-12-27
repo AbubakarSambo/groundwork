@@ -17,9 +17,7 @@ describe('a private file is not named in the report, the board or anybody else\'
   it('the synthesis reads every record line with private file names taken out', () => {
     expect(REPORTS).toMatch(/const privateFileNames = namesNotEverybodyMayOpen\(/);
     /* Batch S added how the line stands (proven, or their word) after its type. */
-    /* The line, its reading and the end of its promise are now said by one function; the names come out of the line and of the reading before it. */
-    expect(REPORTS).toMatch(/\(\$\{r\.type\}\$\{stands\}\) \$\{theLineThenItsReadingThenItsEnd\(withoutPrivateFileNames\(r\.text, privateFileNames\), read,/);
-    expect(REPORTS).toMatch(/const read = reading \? ` \(\$\{aNameInTheirWordsIsTheLabel\(withoutPrivateFileNames\(reading, privateFileNames\)/);
+    expect(REPORTS).toMatch(/\(\$\{r\.type\}\$\{stands\}\) \$\{withoutPrivateFileNames\(r\.text, privateFileNames\)\}/);
   });
 
   it('the note that reaches everybody\'s check-in names a file only when everybody may open it', () => {

@@ -1,5 +1,5 @@
 import { Cadence } from '@prisma/client';
-import { whenTheirNextCheckInWouldOpen } from './when-the-teams-next-check-in-opens';
+import { whenTheirNextCheckInWouldOpen } from './when-their-next-check-in-opens';
 
 /**
  * "YOUR NEXT CHECK-IN OPENS TOMORROW AT 8AM", BEFORE THE NEXT ONE EXISTS (sales-first.md, section 5). Read from the

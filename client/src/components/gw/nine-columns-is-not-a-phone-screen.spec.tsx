@@ -219,18 +219,3 @@ describe('a row not let in yet reads that, not the usual attendance sentence', (
     expect(screen.getByText('Amani Wekesa has checked in for 2 of 2 check-ins so far.')).toBeTruthy()
   })
 })
-
-/* D-332A, retest 17: before anyone was invited, Kevin's agreement board said "Halima Juma (Safi Cleaners) is not on any of these
-   check-ins." about the check-in she is in. The board serves notInvitedYet, and the row says that. */
-describe('somebody in it who has not been invited yet', () => {
-  it('reads that they have not been invited yet, never that they are on none of the check-ins', () => {
-    render(
-      <NineColumnsIsNotAPhoneScreen
-        rows={[{ participantId: 'p-halima', name: 'Halima Juma (Safi Cleaners)', cells: { '1': 'na' }, notInvitedYet: true }]}
-        sessions={[1]}
-      />,
-    )
-    expect(screen.getByText('Halima Juma (Safi Cleaners) has not been invited yet.')).toBeTruthy()
-    expect(screen.queryByText(/is not on any of these check-ins/)).toBeNull()
-  })
-})

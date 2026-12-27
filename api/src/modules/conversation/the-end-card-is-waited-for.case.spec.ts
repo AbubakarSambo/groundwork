@@ -122,38 +122,3 @@ describe('"Finish my check-in now" before the conversation closed (journey 3, ro
     }
   });
 });
-
-/* D-306A (20-day run, day 01, Halima): her card took longer than the server's wait, so the screen read "I could not load what I wrote down"
-   while the card was coming. The read now says it is still being written, and the screen asks again. */
-describe('a card still being written after the wait is said to be still being written', () => {
-  it('answers beingWritten, never an empty card, while it is still coming', async () => {
-    const prisma: any = { conversationTurn: { findMany: jest.fn(async () => [{ role: TurnRole.PERSON }, { role: TurnRole.AI, endCard: null }]) } };
-    const service = aService(prisma);
-    service.loadOwnedCheckIn = jest.fn(async () => ({ id: 'ci1', participantId: 'p1', groundId: 'g1' }));
-    let finish!: () => void;
-    service.theEndCardFor = jest.fn(() => new Promise((resolve) => { finish = () => resolve(null); }));
-    service.startTheEndCard({ id: 'ci1', participantId: 'p1', groundId: 'g1' }, 'turn-9');
-    /* The server's own wait ran out (FINISHING_WAITS_FOR_THE_CARD_MS) with the card still coming. */
-    service.waitForTheCardBeingBuilt = jest.fn(async () => undefined);
-    expect(await service.theEndCardWhenReady('ci1', 'u1')).toEqual({ endCard: null, beingWritten: true });
-    finish();
-    await new Promise((r) => setImmediate(r));
-    service.loadOwnedCheckIn = jest.fn(async () => ({ id: 'ci1', participantId: 'p1', groundId: 'g1', completedAt: new Date() }));
-    expect(await service.theEndCardWhenReady('ci1', 'u1')).toEqual({ endCard: null });
-  });
-});
-
-/* D-333W (20-day run, day 02, retest 7, Achieng): the card was left out after 90 seconds, and the open page sat on "I am still writing" for
-   three minutes. Once a card on the closing turn is left out, the read says none is coming, and it is never started again on the next ask. */
-describe('a card left out is said to be left out, and is not started again', () => {
-  it('answers no card, without beingWritten, once the card on that turn was left out', async () => {
-    const prisma: any = { conversationTurn: { findMany: jest.fn(async () => [{ id: 't1', role: TurnRole.PERSON }, { id: 'turn-9', role: TurnRole.AI, endCard: null }]) } };
-    const service = aService(prisma);
-    service.loadOwnedCheckIn = jest.fn(async () => ({ id: 'ci1', participantId: 'p1', groundId: 'g1' }));
-    service.theEndCardFor = jest.fn(async () => null);
-    service.startTheEndCard({ id: 'ci1', participantId: 'p1', groundId: 'g1' }, 'turn-9');
-    await new Promise((r) => setImmediate(r));
-    expect(await service.theEndCardWhenReady('ci1', 'u1')).toEqual({ endCard: null });
-    expect(service.theEndCardFor).toHaveBeenCalledTimes(1);
-  });
-});

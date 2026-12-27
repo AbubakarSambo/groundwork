@@ -23,9 +23,9 @@ describe('several waits and one "it" (request 132 g)', () => {
   it('writes them for several and it for one', () => {
     const { toSettleFirst } = require('./what-the-record-shows-over-time');
     const dep = (i: number) => ({ chased: false, onParticipantId: null, say: `x${i}` });
-    const two = toSettleFirst({ commitments: [], dependencies: [dep(1), dep(2)], documentsAttached: 1, anybodySaidWhoArrangedThings: true }).join(' ');
+    const two = toSettleFirst({ commitments: [], dependencies: [dep(1), dep(2)], patterns: [], documentsAttached: 1, anybodySaidWhoArrangedThings: true }).join(' ');
     expect(two).toMatch(/has chased them\. Ask what has been tried beyond writing to those people\./);
-    const one = toSettleFirst({ commitments: [], dependencies: [dep(1)], documentsAttached: 1, anybodySaidWhoArrangedThings: true }).join(' ');
+    const one = toSettleFirst({ commitments: [], dependencies: [dep(1)], patterns: [], documentsAttached: 1, anybodySaidWhoArrangedThings: true }).join(' ');
     expect(one).toMatch(/has chased it\. Ask what has been tried beyond writing to them\./);
   });
 });

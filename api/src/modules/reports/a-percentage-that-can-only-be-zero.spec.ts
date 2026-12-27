@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
-import { aLineIsProved, theShareOfLinesProved } from '../board/the-proof-on-each-item';
+import { isBackedByADocument, documentBackedShare } from './backed-by-a-document';
 
 /**
  * A PERCENTAGE THAT CAN ONLY BE ZERO. `evidenceType` was read in four places and written in none, so
@@ -25,27 +25,25 @@ describe('the column nothing wrote', () => {
   });
 });
 
-/* One-source audit, R2 (20 December): backed-by-a-document.ts kept its own rule beside the one owner of proof, and is deleted. A line is
-   proved where it stands proved (the-proof-on-each-item.ts), however it was proved; an anchored line the assessment did not read as
-   proved is not. */
-describe('proved, by the one owner of proof', () => {
-  it('means the line stands proved, by a document or by the person who received it, and nothing else', () => {
-    expect(aLineIsProved({ standing: 'proved', anchoredDocumentId: 'd1' })).toBe(true);
-    expect(aLineIsProved({ standing: 'proved', confirmedAt: new Date() })).toBe(true);
-    expect(aLineIsProved({ standing: 'said', anchoredDocumentId: 'd1' })).toBe(false);
-    expect(aLineIsProved({ standing: 'said' })).toBe(false);
+describe('backed by a document', () => {
+  it('means a document is anchored, the line is not from memory, and the document is a source', () => {
+    expect(isBackedByADocument({ anchoredDocumentId: 'd1', anchoredOrigin: 'photo', recallBased: false })).toBe(true);
+    expect(isBackedByADocument({ anchoredDocumentId: 'd1', anchoredOrigin: null, recallBased: false })).toBe(true);
+    expect(isBackedByADocument({ anchoredDocumentId: null, anchoredOrigin: null, recallBased: false })).toBe(false);
+    expect(isBackedByADocument({ anchoredDocumentId: 'd1', anchoredOrigin: 'photo', recallBased: true })).toBe(false);
+    expect(isBackedByADocument({ anchoredDocumentId: 'd1', anchoredOrigin: 'generated', recallBased: false })).toBe(false);
   });
 
-  it('and the share can be something other than zero', () => {
-    const a = { standing: 'proved', anchoredDocumentId: 'd1' };
-    const b = { standing: 'said' };
-    expect(theShareOfLinesProved([a, b, b, b])).toBe(25);
-    expect(theShareOfLinesProved([])).toBe(0);
+  it('and the share can now be something other than zero', () => {
+    const a = { anchoredDocumentId: 'd1', anchoredOrigin: 'scan', recallBased: false };
+    const b = { anchoredDocumentId: null, anchoredOrigin: null, recallBased: false };
+    expect(documentBackedShare([a, b, b, b])).toBe(25);
+    expect(documentBackedShare([])).toBe(0);
   });
 
   it('the report and the pattern detector read through it', () => {
     const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    expect(strip(readFileSync(join(__dirname, 'reports.service.ts'), 'utf8'))).toMatch(/theShareOfLinesProved\(allGroundTexts\)/);
+    expect(strip(readFileSync(join(__dirname, 'reports.service.ts'), 'utf8'))).toMatch(/documentBackedShare\(allGroundTexts\)/);
     /* Batch S (issue 52, 4 November 2026): the detector reads what each person said from the one reader, theFactsOnRecord, and a claim
        with proof behind it is the anchor, as a line backed by a document was. */
     const detector = strip(readFileSync(join(__dirname, '..', 'patterns', 'patterns.service.ts'), 'utf8'));

@@ -1,7 +1,6 @@
 import { theDirectMorningFor, asServedOnTheBoard, theEmailParts } from './the-direct-morning';
 import { theNightRunsDatabase, theLeadsBoard, theLeadOf, N } from './the-night-run-bed';
-import { theirDay, theirUsualTime, twoMissedDaysSaid, notInTodaySaid, mayBeNudged } from './who-answers-and-when';
-import { theAccountOf } from '../account/the-account';
+import { theirDay, theirUsualTime, twoMissedDaysSaid, notInTodaySaid, onTimeSaid, onTimeSaidToYou, mayBeNudged } from './who-answers-and-when';
 
 /**
  * WHO HAS ANSWERED, AS GRACE READS IT IN HER MORNING AND AT THE TOP OF HER BOARD (nudges that get answers, 20 October 2026), from the
@@ -9,7 +8,7 @@ import { theAccountOf } from '../account/the-account';
  *
  *  - Past their usual time today: "Peter hasn't checked in today, and last checked in yesterday."
  *  - Two missed days in a row: "Joseph hasn't checked in for 2 days, on Tuesday 20 October and Wednesday 21 October, so call Joseph."
- *  - Checking in on time: "Kevin answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row."
+ *  - Checking in on time: "Kevin checked in on time 6 days running."
  */
 const DROP = N.drop.ground.id;
 const ZONE = 'Africa/Nairobi';
@@ -49,13 +48,10 @@ describe('each person’s usual time, from their own answers', () => {
     expect(theirDay('x', one, new Date('2026-10-20T08:30:00Z'), ZONE).lateToday).toBe(true);
     expect(theirDay('x', one, new Date('2026-10-20T07:30:00Z'), ZONE).lateToday).toBe(false);
   });
-  /* The on-time count is the account's since 24 December (one-source plan, step 4, part 3): who-answers-and-when no longer counts it. */
-  it('a session the clock closed is never counted as an answer, on time or otherwise', async () => {
+  it('a session the clock closed is never counted as an answer, on time or otherwise', () => {
     const d = theirDay(JOSEPH, rows, new Date('2026-10-20T06:00:00Z'), ZONE);
+    expect(d.onTimeRunning).toBe(0);
     expect(d.lastCheckedIn).toBe('2026-10-19');
-    const a = await theAccountOf(theNightRunsDatabase('drop', { directMorning: true }), DROP, new Date('2026-10-20T06:00:00Z'));
-    /* Not one he made: five made of the six that have opened, the newest still open. */
-    expect(a.people.find((p) => p.participantId === JOSEPH)!.checkIns).toMatchObject({ due: 6, made: 5 });
   });
 });
 
@@ -74,12 +70,11 @@ describe('Grace’s morning and the top of her board, with the switch on', () =>
   it('in the morning, before anybody’s usual time, names nobody as late and credits who checks in on time', async () => {
     const m = await morningAt(new Date('2026-10-20T04:00:00Z'));
     const lines = team(m);
-    expect(lines).toContain('Kevin answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.');
-    expect(lines).toContain('Peter answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.');
-    expect(lines).toContain('Mercy answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.');
+    expect(lines).toContain('Kevin checked in on time 6 days running.');
+    expect(lines).toContain('Peter checked in on time 6 days running.');
+    expect(lines).toContain('Mercy checked in on time 4 days running.');
     expect(lines.join(' ')).not.toMatch(/hasn't checked in today/);
-    /* Joseph's sixth, opened the day he answered his fifth and closed by the clock with nothing in it, is not one of his to count. */
-    expect(lines).toContain('Joseph answered 5 of 5 check-ins, 5 of them on time, the last 5 in a row.');
+    expect(lines.join(' ')).not.toMatch(/Joseph checked in on time/);
     expect(m!.mayBeNudged).toEqual([]);
   });
 
@@ -90,8 +85,7 @@ describe('Grace’s morning and the top of her board, with the switch on', () =>
        Wednesday 21, and each of those days is now counted as missed too (final real-model check, item 5). */
     expect(team(m)).toContain("Peter hasn't checked in for 2 days, on Tuesday 20 October and Wednesday 21 October, so call Peter.");
     /* The same lines in her email, under their heading. */
-    /* The same lines in her email, under their heading, each with its number (the 19 December demo recording, issue 8). */
-    expect(theEmailParts([m!]).find((p) => p.heading === 'Your team today')!.lines.map((l) => l.replace(/^\d+\. /, ''))).toEqual(expect.arrayContaining(team(m).filter((l) => /so call/.test(l))));
+    expect(theEmailParts([m!]).find((p) => p.heading === 'Your team today')!.lines).toEqual(expect.arrayContaining(team(m).filter((l) => /so call/.test(l))));
     expect(m!.mayBeNudged!.map((p) => p.participantId)).toContain(JOSEPH);
   });
 
@@ -103,26 +97,22 @@ describe('Grace’s morning and the top of her board, with the switch on', () =>
 });
 
 describe('the sentences, one at a time', () => {
-  const day = (over: any) => ({ participantId: 'p', dueToday: true, answeredToday: false, answeredOnTimeToday: false, lateAfter: null, lateToday: false, lastCheckedIn: '2026-10-19', missedDays: [], ...over });
+  const day = (over: any) => ({ participantId: 'p', dueToday: true, answeredToday: false, answeredOnTimeToday: false, lateAfter: null, lateToday: false, lastCheckedIn: '2026-10-19', missedDays: [], onTimeRunning: 0, onTimeLastDay: null, ...over });
   it('two missed days on a weekly check-in are said as the times it opened, not as days in a row', () => {
     expect(twoMissedDaysSaid('Peter', day({ missedDays: ['2026-10-12', '2026-10-19'] }), [1, 2, 3, 4, 5])).toBe("Peter hasn't checked in the last 2 times the check-in opened, on Monday 12 October and Monday 19 October, so call Peter.");
     expect(twoMissedDaysSaid('Peter', day({ missedDays: ['2026-10-16', '2026-10-19'] }), [1, 2, 3, 4, 5])).toBe("Peter hasn't checked in for 2 days, on Friday 16 October and Monday 19 October, so call Peter.");
     expect(twoMissedDaysSaid('Peter', day({ missedDays: ['2026-10-14', '2026-10-15', '2026-10-16'] }), null)).toBe("Peter hasn't checked in for 3 days, since Wednesday 14 October, so call Peter.");
     expect(twoMissedDaysSaid('Peter', day({ missedDays: ['2026-10-19'] }), null)).toBeNull();
   });
-  it('not in today, and the credit', async () => {
+  it('not in today, and the credit', () => {
     expect(notInTodaySaid('Peter', day({ lateToday: true, lastCheckedIn: '2026-10-16' }), '2026-10-20')).toBe("Peter hasn't checked in today, and last checked in on Friday 16 October.");
     expect(notInTodaySaid('Peter', day({ lateToday: true, lastCheckedIn: null }), '2026-10-20')).toBe("Peter hasn't checked in today, and has not checked in yet.");
     expect(notInTodaySaid('Peter', day({ lateToday: false }), '2026-10-20')).toBeNull();
-    /* The credit is said from the account's count by the one renderer since 24 December (one-source plan, step 4, part 3), on the
-       morning (theirCheckInsOnTimeSaid) and on the person's own report alike; it is read whole in the morning tests above. */
-    const m = await morningAt(new Date('2026-10-20T04:00:00Z'));
-    expect(team(m).filter((l) => /answered \d+ of \d+ check-ins/.test(l))).toEqual([
-      'Peter answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.',
-      'Kevin answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.',
-      'Joseph answered 5 of 5 check-ins, 5 of them on time, the last 5 in a row.',
-      'Mercy answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.',
-    ]);
+    expect(onTimeSaid('Kevin', day({ onTimeRunning: 5, onTimeLastDay: '2026-10-20' }), '2026-10-20')).toBe('Kevin checked in on time 5 days running.');
+    expect(onTimeSaid('Kevin', day({ onTimeRunning: 1, onTimeLastDay: '2026-10-20' }), '2026-10-20')).toBe('Kevin checked in on time today.');
+    expect(onTimeSaid('Kevin', day({ onTimeRunning: 1, onTimeLastDay: '2026-10-19' }), '2026-10-20')).toBeNull();
+    expect(onTimeSaidToYou(day({ onTimeRunning: 5, onTimeLastDay: '2026-10-20' }), '2026-10-20')).toBe('You checked in on time today, 5 days running.');
+    expect(onTimeSaidToYou(day({ onTimeRunning: 5, onTimeLastDay: '2026-10-19' }), '2026-10-20')).toBe('You checked in on time yesterday, 5 days running.');
   });
   it('only somebody with a session open and unanswered, who is late or missed a day, may be nudged', () => {
     expect(mayBeNudged(day({ lateToday: true }))).toBe(true);
@@ -131,10 +121,9 @@ describe('the sentences, one at a time', () => {
     expect(mayBeNudged(day({ lateToday: true, answeredToday: true }))).toBe(false);
     expect(mayBeNudged(day({ lateToday: true, dueToday: false }))).toBe(false);
   });
-  it('Peter, from the record, is credited before his usual time and late after it', async () => {
+  it('Peter, from the record, is credited before his usual time and late after it', () => {
     const rows = (N.drop.checkIns as any[]).map(dated);
-    const a = await theAccountOf(theNightRunsDatabase('drop', { directMorning: true }), DROP, new Date('2026-10-20T06:00:00Z'));
-    expect(a.people.find((p) => p.participantId === PETER)!.checkIns.onTimeInARow).toBe(6);
+    expect(theirDay(PETER, rows, new Date('2026-10-20T06:00:00Z'), ZONE).onTimeRunning).toBe(6);
     expect(theirDay(PETER, rows, new Date('2026-10-20T13:00:00Z'), ZONE).lateToday).toBe(true);
   });
 });

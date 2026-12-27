@@ -26,9 +26,7 @@ function world(opts: { counts?: any; nextSession?: boolean; told?: boolean; outc
     report: { findMany: jest.fn(async (a: any) => { asked.push(a.where); return [{ groundId: 'g1', releasedAt: WENT_OUT, ground: { label: 'Sales team, Q4', initiatorId: 'u-w', initiator: { email: 'wairimu@x.test', firstName: 'Wairimu', deletedAt: null, isActive: true } } }]; }) },
     checkIn: { findFirst: jest.fn(async ({ where }: any) => { checkInWhere.push(where); return opts.nextSession ? { id: 'next' } : null; }) },
     groundCommitment: { count: jest.fn(async ({ where }: any) => (where.status === 'DONE' ? c.done : c.open)) },
-    /* Changed 23 December 2026 (one-source plan, step 1): a wait has ended when it was cleared or its item was said to be done, read by the one
-       owner (theWaitsEndedBetween), which reads the rows and their days rather than counting rows marked cleared. */
-    groundDependency: { count: jest.fn(async () => c.waiting), findMany: jest.fn(async () => Array.from({ length: c.cleared }, () => ({ status: 'CLEARED', clearedAt: new Date(WENT_OUT.getTime() + 60_000) }))) },
+    groundDependency: { count: jest.fn(async ({ where }: any) => (where.status === 'CLEARED' ? c.cleared : c.waiting)) },
   };
   const email = { sendTheReportFollowUp: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); return opts.outcome ?? 'sent'; }) };
   return { run: () => sendTheReportFollowUps({ prisma, email, frontendUrl: 'https://app.test/' }, NOW), sent, asked, told, checkInWhere };

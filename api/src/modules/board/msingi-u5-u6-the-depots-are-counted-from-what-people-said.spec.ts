@@ -1,6 +1,6 @@
 import { BoardListener } from './board.listener';
 import { theAimsCountedNow } from './an-aim-is-counted-now';
-import { theSharesThisReaderReads, theCountThisReaderReads, theCountFromTheItems, onlyWhatIsOnRecord, theQuestionAboutWhichItems, AIM_KEPT, type ACountFromTheItems } from './an-aim-counted-from-its-items';
+import { theSharesThisReaderReads, theCountThisReaderReads, onlyWhatIsOnRecord, theQuestionAboutWhichItems, AIM_KEPT, type ACountFromTheItems } from './an-aim-counted-from-its-items';
 
 /**
  * MSINGI ROUNDS 5 TO 7, U5 AND U6: THE DEPOTS ARE COUNTED FROM WHAT PEOPLE SAID, AND EACH IS HELD BY WHOEVER BARAKA GAVE IT TO.
@@ -41,7 +41,7 @@ const READ = {
   targets: [{ targetId: 'o-depots', thing: 'depots', one: 'depot', done: 'live' }],
 };
 
-function theStockCheckIn(evidence: { workItemId: string; countsAs?: string }[] = []) {
+function theStockCheckIn(evidence: { workItemId: string }[] = []) {
   const items = ITEMS();
   const extract = jest.fn(async () => READ);
   const prisma: any = {
@@ -54,8 +54,6 @@ function theStockCheckIn(evidence: { workItemId: string; countsAs?: string }[] =
     },
     groundObjective: { update: jest.fn(async () => ({})), findMany: jest.fn(async () => [TARGET, AIM_WITH_NO_NUMBER]) },
     groundObjectiveSnapshot: { updateMany: jest.fn(async () => ({ count: 1 })) },
-    /* Rounds 1 and 2 closed (fix plan 10, M2: each round's count is read from the items as they stood when it closed). */
-    roundCompletion: { findMany: jest.fn(async () => [{ sessionNumber: 1, completedAt: new Date('2026-10-30T12:00:00Z') }, { sessionNumber: 2, completedAt: new Date('2026-11-10T12:00:00Z') }]) },
     workItem: {
       findMany: jest.fn(async () => items),
       update: jest.fn(async ({ where, data }: any) => Object.assign(items.find((i) => i.id === where.id)!, data)),
@@ -85,11 +83,8 @@ describe('the depots are counted from what people said (U6)', () => {
     expect(o.items.find((i) => i.id === 'w-nakuru')!.fields).toMatchObject({ [AIM_KEPT]: { objectiveId: 'o-depots', heldBy: 'p-kito', thing: 'depots', one: 'depot', done: 'live', called: 'Nakuru' } });
     /* The item Tobi logged as "Mombasa cutover" is the Mombasa depot, which Baraka gave Lerato at setup ("logistics officer for Kisumu and Mombasa"). */
     expect(o.items.find((i) => i.id === 'w-mombasa')!.fields).toMatchObject({ [AIM_KEPT]: { heldBy: 'p-lerato', called: 'Mombasa' } });
-    /* Nothing is copied onto the target: every page counts it from the items when it reads it (fix plan 15, U1). */
-    expect(o.prisma.groundObjective.update).not.toHaveBeenCalled();
+    expect(o.prisma.groundObjective.update).toHaveBeenCalledWith({ where: { id: 'o-depots' }, data: { count: 3 } });
     expect(o.prisma.groundObjectiveSnapshot.updateMany).toHaveBeenCalledWith({ where: { groundId: 'g-stock', objectiveId: 'o-depots', sessionNumber: 2 }, data: { count: 3 } });
-    /* Round 1 closed on 30 October, when only Nairobi had been said live: its own count, from the same items. */
-    expect(o.prisma.groundObjectiveSnapshot.updateMany).toHaveBeenCalledWith({ where: { groundId: 'g-stock', objectiveId: 'o-depots', sessionNumber: 1 }, data: { count: 1 } });
 
     const c = (await theAimsCountedNow(o.prisma, KIND, [TARGET])).get('o-depots') as unknown as ACountFromTheItems;
     const lead = theCountThisReaderReads(c, { runsIt: true, participantId: 'p-baraka', peersSeeEachOther: false }, (p) => names[p] ?? null).says;
@@ -99,18 +94,8 @@ describe('the depots are counted from what people said (U6)', () => {
     expect(c.says).toBe('Three of the four depots are said to be live. Proof is in for none of them yet.');
   });
 
-  it('where none of the items is said done, the count says nothing, so it never stands above what somebody said (D-03-R5-03)', () => {
-    const c = theCountFromTheItems({ id: 'o-depots', target: 4 } as any, [
-      { id: 'w-a', name: 'Nakuru', stage: 'IN_PROGRESS', fields: { [AIM_KEPT]: { objectiveId: 'o-depots', heldBy: 'p-kito', thing: 'depots', one: 'depot', done: 'live', called: 'Nakuru' } }, proven: false } as any,
-    ])!;
-    expect(c.says).toBe('');
-    expect(theCountThisReaderReads(c, { runsIt: true, participantId: 'p-baraka', peersSeeEachOther: true }, (p) => names[p] ?? null))
-      .toEqual({ says: '', shares: ['Kito Dube holds the Nakuru depot, which is not said to be live yet.'] });
-  });
-
   it('a count sheet filed on Kisumu is proof for it, and the sentence says so', async () => {
-    /* The sheet is kept as showing the count done (proof-filed-on-its-item.ts), which the one owner of proof reads (the-proof-on-each-item.ts). */
-    const o = theStockCheckIn([{ workItemId: 'w-kisumu', countsAs: 'Done' }]);
+    const o = theStockCheckIn([{ workItemId: 'w-kisumu' }]);
     await o.listener.readWhichItemsEachAimCounts('g-stock');
     const c = (await theAimsCountedNow(o.prisma, KIND, [TARGET])).get('o-depots') as unknown as ACountFromTheItems;
     expect(theCountThisReaderReads(c, { runsIt: true, participantId: 'p-baraka', peersSeeEachOther: false }, () => null).says).toBe('Three of the four depots are said to be live (Nairobi, Nakuru and Kisumu). Proof is in for one of them.');
@@ -194,80 +179,5 @@ describe('each depot is held by whoever Baraka gave it to (U5)', () => {
     const c = await counted();
     expect(theSharesThisReaderReads(c, { runsIt: false, participantId: 'p-lerato' }, (p) => names[p] ?? null)).toEqual(['You hold the Kisumu and Mombasa depots. Kisumu is said to be live, and Mombasa is not yet.']);
     expect(theSharesThisReaderReads(c, { runsIt: false, participantId: 'p-tobi' }, (p) => names[p] ?? null)).toEqual([]);
-  });
-});
-
-/**
- * A ROUND'S COUNT IS READ FROM THE SAME ITEMS AS TODAY'S (fix plan 10, M2: D-03-R10-01). R9-03's card read "Florence Akello says 4 of the 10
- * so far. It is not counted until it is shown. 0 now, down from 8. The aim is 10." Nobody said 8: round 1's snapshot was copied while her
- * four blocks were counted twice, and a re-read with no round (sessionNumber null) set the count to 0 and left the 8 behind it.
- */
-describe('a re-read sets each closed round\'s count from the items as they stood', () => {
-  it('the 8 kept for round 1 becomes what the items count as of its close, on a re-read with no round', async () => {
-    const o = theStockCheckIn();
-    const snapshots: Record<number, number> = { 1: 8 };
-    o.prisma.roundCompletion.findMany = jest.fn(async () => [{ sessionNumber: 1, completedAt: new Date('2026-10-30T12:00:00Z') }]);
-    o.prisma.groundObjectiveSnapshot.updateMany = jest.fn(async ({ where, data }: any) => { if (where.objectiveId === 'o-depots') snapshots[where.sessionNumber] = data.count; return { count: 1 }; });
-    await o.listener.countTheAimsFromTheDeals('g-stock', null);
-    expect(o.prisma.groundObjective.update).not.toHaveBeenCalled();
-    expect((await theAimsCountedNow(o.prisma, KIND, [TARGET])).get('o-depots')!.count).toBe(3);
-    expect(snapshots).toEqual({ 1: 1 });
-  });
-
-  it('an item that came on record after the round closed is not in that round\'s count', async () => {
-    const o = theStockCheckIn();
-    (o.items.find((i) => i.id === 'w-nairobi') as any).createdAt = new Date('2026-11-01T00:00:00Z');
-    await o.listener.readWhichItemsEachAimCounts('g-stock');
-    const then = (await theAimsCountedNow(o.prisma, KIND, [TARGET], new Date('2026-10-30T12:00:00Z'), { asOf: true })).get('o-depots');
-    expect(then?.count ?? 0).toBe(0);
-    expect((await theAimsCountedNow(o.prisma, KIND, [TARGET])).get('o-depots')!.count).toBe(3);
-  });
-});
-
-/**
- * A MEASURE IS NEVER COUNTED FROM ITEMS (fix plan 14, T1: D-02-R14-01). D2U2's "Yard overtime a week" is a limit of 900 dollars and "Reefer
- * plug-in downtime a week" a limit of 4 hours. The items "Overtime" and "Reefer downtime" were linked to them, and the target card, Joy's
- * board and the weekly report read "0 dollars so far" while Joy and the report said 730.
- */
-describe('a limit or an amount of money is never counted from items', () => {
-  const OVERTIME = { id: 'o-overtime', name: 'Yard overtime a week', target: 900, ownerParticipantId: null, direction: 'LIMIT', unit: 'dollars' };
-  const DOWNTIME = { id: 'o-downtime', name: 'Reefer plug-in downtime a week', target: 4, ownerParticipantId: null, direction: 'LIMIT', unit: 'hours' };
-  const FEES = { id: 'o-fees', name: 'Fees collected this term', target: 500000, ownerParticipantId: null, direction: 'AIM', unit: 'KES' };
-  const CONTAINERS = { id: 'o-containers', name: 'Containers stuffed and sealed at Kitengela', target: 60, ownerParticipantId: null, direction: null, unit: 'containers' };
-  const linked = (id: string, to: string) => ({ id, name: id, stage: 'IN_PROGRESS', fields: { [AIM_KEPT]: { objectiveId: to, heldBy: null, thing: 'things', done: 'done' } }, proven: false } as any);
-
-  it('the reading is never asked about a limit or a money target, and a link to one is not kept', async () => {
-    const o = theStockCheckIn();
-    o.prisma.ground.findUnique = jest.fn(async ({ select }: any) => ({
-      id: 'g-yard', organizationId: 'o-yard', kindOfWork: 'distribution operations', workStages: null,
-      objectives: select?.objectives ? [OVERTIME, DOWNTIME, FEES, CONTAINERS].map((x) => ({ ...x, count: 0 })) : undefined,
-      participants: PEOPLE,
-    }));
-    o.extract.mockImplementation(async () => ({ items: [{ itemId: 'w-kisumu', targetId: 'o-overtime' }, { itemId: 'w-nakuru', targetId: 'o-containers' }] }) as any);
-    await o.listener.readWhichItemsEachAimCounts('g-yard');
-    const asked = (o.extract.mock.calls[0] as any[])[1][0].content as string;
-    expect(asked).toContain('- id o-containers: "Containers stuffed and sealed at Kitengela", 60 containers');
-    expect(asked).not.toMatch(/o-overtime|o-downtime|o-fees/);
-    expect(o.items.find((i) => i.id === 'w-kisumu')!.fields).toMatchObject({ [AIM_KEPT]: { objectiveId: null } });
-    expect(o.items.find((i) => i.id === 'w-nakuru')!.fields).toMatchObject({ [AIM_KEPT]: { objectiveId: 'o-containers' } });
-  });
-
-  it('items already linked to a limit or a money target count nothing, so the figure people gave stands', () => {
-    expect(theCountFromTheItems(OVERTIME, [linked('Overtime', 'o-overtime'), linked('Overtime this week', 'o-overtime')])).toBeNull();
-    expect(theCountFromTheItems(DOWNTIME, [linked('Reefer downtime', 'o-downtime')])).toBeNull();
-    expect(theCountFromTheItems(FEES, [linked('Invoice 12', 'o-fees')])).toBeNull();
-    expect(theCountFromTheItems(CONTAINERS, [linked('Container 7', 'o-containers')])).not.toBeNull();
-  });
-
-  it('the stored figure of a limit is never written over from items', async () => {
-    const o = theStockCheckIn();
-    for (const i of o.items) i.fields = { ...i.fields, [AIM_KEPT]: { objectiveId: 'o-overtime', heldBy: null, thing: 'overtime', done: 'done', of: ['o-overtime'] } } as any;
-    o.prisma.ground.findUnique = jest.fn(async ({ select }: any) => ({
-      id: 'g-yard', organizationId: 'o-yard', kindOfWork: 'distribution operations', workStages: null,
-      objectives: select?.objectives ? [{ ...OVERTIME, count: 730 }] : undefined, participants: PEOPLE,
-    }));
-    const counted = await o.listener.countTheAimsFromTheDeals('g-yard', 3);
-    expect(counted.has('o-overtime')).toBe(false);
-    expect(o.prisma.groundObjective.update).not.toHaveBeenCalled();
   });
 });

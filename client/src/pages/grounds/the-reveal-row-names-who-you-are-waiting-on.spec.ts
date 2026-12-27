@@ -53,9 +53,8 @@ describe('who the report is counting', () => {
        report cannot disagree with the roster above it. See
        the-report-names-people-the-way-the-setting-says.spec.ts. */
     /* The engine now asks peersAreNamed about this reader (merge of 1 October): who may be named
-       depends on who is reading. The promise is unchanged: names come through namesVisibleTo.
-       And since 25 December a report shared without names names no colleague, so that is asked too. */
-    expect(API).toContain('namesVisibleTo(me?.id ?? null, ground.participants as any, viewerIsLead || colleaguesAreNamedInTheReport(ground as any, me?.id ?? null))')
+       depends on who is reading. The promise is unchanged: names come through namesVisibleTo. */
+    expect(API).toContain('namesVisibleTo(me?.id ?? null, ground.participants as any, this.peersAreNamed(ground as any, me?.id ?? null))')
     expect(API).toContain('nameByLabel.get(label)')
   })
 

@@ -85,7 +85,7 @@ function setup(opts: { above?: string; duties?: Record<string, unknown> } = {}) 
     { organizationId: ORG, team: 'Sales', month: SEPT, amount: 400000 },
     { organizationId: ORG, team: 'Product', month: SEPT, amount: 120000 },
   ];
-  const users = Object.keys(names).map((id) => ({ id, email: null, firstName: names[id][0], lastName: names[id][1], phoneNumber: null, deletedAt: null }));
+  const users = Object.keys(names).map((id) => ({ id, email: null, firstName: names[id][0], lastName: names[id][1], phoneNumber: null, deletedAt: null, awaitingOrgApproval: false }));
   const prisma: any = {
     organizationSuite: { findUnique: jest.fn(async ({ where }: any) => {
       const s = where.organizationId_suite.suite;

@@ -113,7 +113,7 @@ describe('her answer to "what does it confirm" is not the form\'s description', 
       groundDocument: { findUnique: async () => ({ fileName: 'order.png', uploaderNote: HER_ANSWER, content: ORDER_FORM }) },
     };
     await fileTheProofOnItsItem(prisma, READS_MAMA_NJERI, { id: 'doc-order', groundId: 'g-1', participantId: 'p-femi', fileName: 'order.png', mimeType: 'image/png', uploaderNote: HER_ANSWER, content: ORDER_FORM });
-    expect(evidence[0]).toMatchObject({ countsAs: 'A signed order', workItemId: null });
+    expect(evidence[0]).toMatchObject({ countsAs: 'A signed order', countsAsProof: true, workItemId: null });
     items = RUN.items ?? [];
     expect(await fileProofThatWasFiledOnNothing(prisma, READS_MAMA_NJERI, 'g-1')).toBe(1);
     expect(evidence[0]).toMatchObject({ workItemId: 'w-njeri', itemName: 'Mama Njeri Duka' });

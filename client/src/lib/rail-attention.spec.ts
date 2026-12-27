@@ -1,6 +1,6 @@
 import { aServedCount } from './a-served-count-for-a-spec'
 import { describe, it, expect } from 'vitest'
-import { railAttention, railRank, stillInRail, OVERDUE_AFTER_DAYS, RAIL_KEEPS_CLOSED_FOR_DAYS } from './rail-attention'
+import { openRound, railAttention, railRank, stillInRail, OVERDUE_AFTER_DAYS, RAIL_KEEPS_CLOSED_FOR_DAYS } from './rail-attention'
 
 /**
  * THE RAIL'S ATTENTION STATE.
@@ -178,6 +178,7 @@ describe('the waiting count is about a session that has opened', () => {
       /* The server's one clock names the session (22 November 2026): session 3 has not begun, so it serves session 2, and the rail reads it. */
       theCount: { ...aServedCount({ 2: { on: ['a', 'b', 'c'], answered: ['a', 'b'] }, 3: { on: ['a', 'b', 'c'], answered: [] } }), session: 2 },
     }
+    expect(openRound(g.checkIns, NOW)).toBe(2)
     expect(railAttention(g, 'u-admin', NOW)).toEqual({ kind: 'waiting', done: 2, total: 3 })
   })
 })

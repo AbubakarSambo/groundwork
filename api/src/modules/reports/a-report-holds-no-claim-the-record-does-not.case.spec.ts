@@ -1,7 +1,6 @@
 import { ReportsService } from './reports.service';
 import { THE_PICTURE_SCHEMA } from './the-picture-in-plain-sentences';
 import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
-import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * A REPORT HOLDS NO CLAIM THE RECORD DOES NOT (decision 138, part 1: "a check is added that catches made-up claims in reports"; decision
@@ -11,12 +10,8 @@ import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand
  * Kevin's month, the report is stored, and the stored row is served through the door every report read goes through, to Wairimu (the
  * lead), to Kevin, and to a reader who is neither (an admin who only reads). What is checked is what each of them reads.
  *
- * Kevin said he was waiting on Fatuma for the final prices; nobody said they took it higher.
- *
- * The models also wrote "the 10-shop objective", which nobody set. That used to be cut here by reading target figures from words; step 5
- * of the one-source plan (24 December 2026) deleted that list, which on the 20-day rebuild cut true target lines. A target is now a thing
- * on the record each sentence lists by id, so this test no longer asserts the ten-shop line is gone; the escalation is still Groundwork's
- * to check, and is.
+ * Wairimu's setup names 40 pilot shops and "10 test orders from 5 shops". Nobody set ten shops. Kevin said he was waiting on Fatuma for
+ * the final prices; nobody said they took it higher.
  */
 const BRIEF = 'We are piloting ordering by WhatsApp with 40 of our shops in Eastlands and Westlands, live by Friday 20 November. Kevin Odhiambo runs the pilot day to day and owns the list of 40 pilot shops and 10 test orders from 5 shops by Friday 30 October.';
 const KEVIN_SAID = 'I am waiting for the final prices from Fatuma before I can finish the catalogue.';
@@ -54,11 +49,9 @@ function harness() {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: any() },
     ground: {
-      /* With the check-ins where they are asked for, as the database returns them: the round's one count reads them so. */
-      findUnique: jest.fn(async (args: any) => ({
+      findUnique: jest.fn(async () => ({
         id: 'g-pilot', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'DRIFT', label: 'WhatsApp ordering pilot',
         brief: BRIEF, peopleWorkTogether: true, participants: PARTICIPANTS, leadContextNotes: [],
-        ...(args?.select?.checkIns ? { checkIns: CHECK_INS.map((c) => ({ ...c, id: `c-${c.participantId}-${c.sessionNumber}` })) } : {}),
       })),
       update: jest.fn(async () => ({})),
     },
@@ -131,7 +124,7 @@ function harness() {
     }),
   };
 
-  const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, aModelWhoseCheckFindsNothing(anthropic), {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
+  const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
   return { service, upserts };
 }
 
@@ -160,8 +153,9 @@ describe('a report holds no claim the record does not, for every reader', () => 
   });
 
   for (const who of ['wairimu', 'kevin', 'admin'] as const) {
-    it(`${who} reads no escalation nobody made`, () => {
+    it(`${who} reads no ten-shop objective and no escalation nobody made`, () => {
       const all = everyString(served[who]).join('\n');
+      expect(all).not.toMatch(/10[- ]shop|10 shops/);
       expect(all).not.toMatch(/raised it higher/);
     });
   }
@@ -175,8 +169,8 @@ describe('a report holds no claim the record does not, for every reader', () => 
     expect(everyString(served.kevin).join('\n')).toMatch(/You have not finished the catalogue/);
   });
 
-  it('the stored report holds no escalation nobody made, so no other read of it can serve one', () => {
+  it('the stored report holds neither claim, so no other read of it can serve one', () => {
     const all = everyString(stored).join('\n');
-    expect(all).not.toMatch(/raised it higher/);
+    expect(all).not.toMatch(/10[- ]shop|10 shops|raised it higher/);
   });
 });

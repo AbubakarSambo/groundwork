@@ -10,7 +10,7 @@ import { GroundworkEvents } from '../../common/events';
  * of the sign-up event sent from inside the transaction, and landed 74 ms after the refusal. "Try again" then worked.
  *
  * So the link now waits for the trial rule, after the organisation exists, before it answers. Billing still decides
- * (the trial must be on; since 24 December 2026 a team of any size gets it, and no size is sent): this only makes sure it has decided.
+ * (the trial must be on, and the team really under its size): this only makes sure it has decided.
  */
 const ORG = { id: 'o-tamu', name: 'Tamu Bakes', slug: 'tamu-bakes' };
 
@@ -74,7 +74,7 @@ describe('a team named on the sign-up form has its trial before the link answers
     order.push('before');
     await svc.verifyEmail({ token: 'link' } as any);
     order.push('answered');
-    expect(sizeSaid).toEqual([{ organizationId: 'o-tamu' }]);
+    expect(sizeSaid).toEqual([{ organizationId: 'o-tamu', said: 'fewer', line: 20 }]);
     expect(order).toEqual(['before', 'the organisation exists', 'the trial rule has run', 'answered']);
   });
 
@@ -84,7 +84,7 @@ describe('a team named on the sign-up form has its trial before the link answers
     const { svc, order, sizeSaid } = service({ ...waiting, orgName: null });
     const emitted = (svc as any).events.emit as jest.Mock;
     await svc.verifyEmail({ token: 'link' } as any);
-    expect(sizeSaid).toEqual([{ organizationId: 'o-tamu' }]);
+    expect(sizeSaid).toEqual([{ organizationId: 'o-tamu', said: 'fewer', line: 20 }]);
     expect(order).toEqual(['the organisation exists', 'the trial rule has run']);
     expect(emitted.mock.calls.find((c) => c[0] === GroundworkEvents.ORG_SIGNED_UP)?.[1]).toMatchObject({ namedOnTheForm: true });
   });

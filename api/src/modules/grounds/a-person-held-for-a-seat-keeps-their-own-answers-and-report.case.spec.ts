@@ -21,7 +21,7 @@ const SUMMARY = 'All three people agree that the finance role is being handed ov
 
 const p = (id: string, userId: string, first: string, last: string, partyType = 'PARTICIPANT') => ({
   id, userId, email: `${first.toLowerCase()}@x.test`, partyType, createdAt: new Date('2026-09-01'), managingOnly: false, awaitingSeat: userId === HELD,
-  user: { firstName: first, lastName: last },
+  user: { firstName: first, lastName: last, awaitingOrgApproval: false },
 });
 const done = (id: string, pid: string) => ({ id, participantId: pid, sessionNumber: 1, status: 'COMPLETED', isSetup: false, createdAt: new Date('2026-09-21'), completedAt: new Date('2026-09-23'), availableFrom: new Date('2026-09-21') });
 const ground = () => ({
@@ -43,7 +43,7 @@ const prismaFor = (list: any[] = []) => withTheRest({
     updateMany: jest.fn(async () => ({ count: 0 })),
   },
   organizationMembership: { findMany: jest.fn(async () => []) },
-  user: { findUnique: jest.fn(async () => ({})), findMany: jest.fn(async () => []) },
+  user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false })), findMany: jest.fn(async () => []) },
   membershipRequest: { findMany: jest.fn(async () => []) },
   personObjective: { findMany: jest.fn(async () => []) },
   person: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []) },
@@ -74,8 +74,7 @@ describe('Tobi answered, and is held for a seat', () => {
   };
   const prismaWithHisReport = () => {
     const prisma: any = prismaFor();
-    /* Each finished check-in has its report written, so it is listed as ready (D-255A). */
-    prisma.checkIn = { findMany: jest.fn(async ({ where }: any) => where?.id?.in ? where.id.in.map((id: string) => ({ id, completedAt: new Date('2026-09-23'), sessionReport: { summary: 'What they said, read back.' } })) : (where?.participant?.userId === HELD && where?.participant?.awaitingSeat === true
+    prisma.checkIn = { findMany: jest.fn(async ({ where }: any) => (where?.participant?.userId === HELD && where?.participant?.awaitingSeat === true
       ? [{ id: 'c3', groundId: 'g1', completedAt: new Date('2026-09-23'), ground: { label: 'Sahar handing finance to Amina' } }]
       : [])), findFirst: async () => null, findUnique: async () => null, count: async () => 0 };
     return prisma;
@@ -119,7 +118,7 @@ describe('Tobi never answered, and is held for a seat', () => {
 describe('the seat limit stops new participation only', () => {
   const service = (awaitingSeat: boolean, status = 'NOT_STARTED') => {
     const nothing: any = { get: () => undefined, emit: jest.fn(() => Promise.resolve()) };
-    const prisma: any = { checkIn: { findMany: jest.fn(async () => []), findUnique: jest.fn(async () => ({ id: 'c3', groundId: 'g1', participantId: 'p-held', sessionNumber: 2, status, isSelfCorrection: false, participant: { userId: HELD, awaitingSeat, user: {} } })) } };
+    const prisma: any = { checkIn: { findMany: jest.fn(async () => []), findUnique: jest.fn(async () => ({ id: 'c3', groundId: 'g1', participantId: 'p-held', sessionNumber: 2, status, isSelfCorrection: false, participant: { userId: HELD, awaitingSeat, user: { awaitingOrgApproval: false } } })) } };
     return new ConversationService(prisma, {} as any, { extract: jest.fn() } as any, {} as any, nothing, nothing, nothing, nothing, nothing, nothing) as any;
   };
 

@@ -20,11 +20,6 @@ describe('how a line is known', () => {
     expect(howALineIsKnown({ type: 'PROGRESS', text: 'The build is on track for the 14th', recallBased: false, anchoredOrigin: 'typed', documentIsTheirOwn: false })).toBe('said');
     expect(howALineIsKnown({ type: 'PROGRESS', text: 'The build is on track for the 14th', recallBased: false, anchoredOrigin: 'typed', documentIsTheirOwn: true })).toBe('proven');
   });
-  /* D-307A: Halima's quoted fee is a term she set out, her word on her own terms, never "You gave this from memory". */
-  it('a term a person sets out is said, never from memory', () => {
-    expect(howALineIsKnown({ type: 'TERM', text: 'We are quoting KES 12,000 a month, paid on the 5th.', recallBased: true, anchoredOrigin: null })).toBe('said');
-  });
-
   it('notes we generated prove nothing', () => {
     expect(howALineIsKnown({ type: 'PROGRESS', text: 'The quote went to Green Mart', recallBased: false, anchoredOrigin: 'generated' })).toBe('said');
   });

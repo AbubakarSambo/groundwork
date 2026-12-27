@@ -17,7 +17,7 @@ function world(grounds: any[], tookPart: Record<string, { userId: string }[]>, a
   const prisma: any = {
     platformSetting: { findUnique: async () => ({ value: { at: RELEASE.toISOString() } }), create: async () => ({}) },
     ground: { findMany: async () => grounds },
-    checkIn: { findMany: async ({ where }: any) => (tookPart[where.groundId] ?? []).map((p, i) => ({ participantId: `p${i}`, participant: { userId: p.userId, managingOnly: false, user: {} } })) },
+    checkIn: { findMany: async ({ where }: any) => (tookPart[where.groundId] ?? []).map((p, i) => ({ participantId: `p${i}`, participant: { userId: p.userId, managingOnly: false, user: { awaitingOrgApproval: false } } })) },
     groundParticipant: { count: jest.fn(async () => addedOthers) },
     user: { findUnique: async () => ({ email: 'wairimu@baridi.test', deletedAt: null }) },
     notification: { findFirst: async () => (alreadySent ? { id: 'n1' } : null) },

@@ -30,7 +30,7 @@ describe('aims set as instructions, as each reader reads them', () => {
       'Provide the final details for the paperwork to your lawyer.',
       'Let go of control and delegate the engineering function to Rukia.',
       'Draft the formal agreement for Rukia, including the equity offer of 25% vesting over four years.',
-      'Contracts signed should reach 12 for the team.',
+      'The team is aiming for 12 contracts signed.',
     ]);
   });
   it.each([['Rukia, who checks in', RUKIA], ['Juma, an admin', JUMA]])('%s reads them with Amina named, never "The team is working on provide"', async (_w, reader) => {

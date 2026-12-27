@@ -1,4 +1,3 @@
-import { howTheShareIsGoing } from './a-share-is-a-job';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { withoutOtherPeoplesReads } from './own-reads-only';
@@ -120,11 +119,11 @@ describe('every report read strips other people\'s ratings', () => {
     expect(out.finalSynthesis.tiers).toEqual({});
   });
 
-  /* Changed 25 December 2026: the press answers how the share is going (a-share-is-a-job.ts), and this reads that answer rather than the source. */
-  it('releasing a report sends back how the share is going, never the stored row', () => {
-    const stored = { id: 's1', finishedAt: new Date(), failedAt: null, sharedAs: null, told: { sent: 2, failed: 0, alreadyTold: 0, notAsked: 0, ratings: 'PRIVATE' }, askedByUserId: 'u-lead' };
-    expect(howTheShareIsGoing(2, stored as any, true)).toEqual({
-      sessionNumber: 2, state: 'SHARED', says: 'The report of check-in 2 is shared with the team.', sharedAs: 'NAMED', sent: 2, failed: 0, alreadyTold: 0, notAsked: 0,
-    });
+  it('releasing a report sends back when it was released, never the stored row', () => {
+    const CONTROLLER = readFileSync(join(__dirname, 'reports.controller.ts'), 'utf8');
+    const at = CONTROLLER.indexOf("@Post('release')");
+    const block = CONTROLLER.slice(at, CONTROLLER.indexOf('\n  }\n', at));
+    expect(block).toContain('return { groundId, releasedAt:');
+    expect(block).not.toMatch(/return this\.reports\.release\(/);
   });
 });

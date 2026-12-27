@@ -52,9 +52,8 @@ describe('a deal named before the kind of work was read still reaches the board'
     ];
     const listener = new BoardListener(prisma, { extract: jest.fn(async () => ({ records: offered })) } as any);
     await listener.onKindOfWorkRead({ groundId: 'g-drop' });
-    /* Every check-in with lines on record, an open one included (D-12-R3-02: S3-12's two check-ins are open, and --only never read them). */
     console.log(`ON THE DEALS BOARD: ${created.map((c) => c.name).join(', ')}`);
-    expect(prisma.checkIn.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { groundId: 'g-drop', recordEntries: { some: { disputedAt: null } } } }));
+    expect(prisma.checkIn.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { groundId: 'g-drop', status: 'COMPLETED' } }));
     expect(created.map((c) => c.name)).toContain('Kilimani shop');
   });
 });

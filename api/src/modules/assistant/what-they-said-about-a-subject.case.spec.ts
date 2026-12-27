@@ -1,5 +1,4 @@
 import { whatSomeoneSaid, theSubjectAsked } from './what-they-said-that-you-may-read';
-import { aCheckInWithItsRounds } from './__fixtures__/a-check-in-with-its-rounds';
 
 /**
  * B-125: "What did Amani say about pricing approvals?" listed all six of Amani's lines for the
@@ -8,11 +7,7 @@ import { aCheckInWithItsRounds } from './__fixtures__/a-check-in-with-its-rounds
  */
 const LINES = ['The decision came on Tuesday.', 'I closed two deals with Acme.', 'Pricing approvals take me three days each, which is slowing the quotes.', 'I am waiting for the pricing approval on the Westgate quote.', 'The Acme target should read 40, not 14.'];
 const db: any = {
-  ground: {
-    findMany: async () => [{ id: 'g1', label: 'Sales team, Q4', organizationId: 'o', scenario: 'OKR_ALIGNMENT', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', participants: [{ userId: 'u-wairimu' }, { userId: 'u-amani' }] }],
-    /* Amani's round 1, finished, as the one count of the round reads it. */
-    findUnique: async () => aCheckInWithItsRounds({ id: 'g1', organizationId: 'o', initiatorId: 'u-wairimu', participants: [{ userId: 'u-wairimu' }, { userId: 'u-amani' }] }, [{ sessionNumber: 1, completedAt: new Date('2026-10-07T10:00:00Z') }]),
-  },
+  ground: { findMany: async () => [{ id: 'g1', label: 'Sales team, Q4', organizationId: 'o', scenario: 'OKR_ALIGNMENT', initiatorId: 'u-wairimu', createdByUserId: 'u-wairimu', participants: [{ userId: 'u-wairimu' }, { userId: 'u-amani' }] }] },
   checkIn: { findMany: async () => [{ sessionNumber: 1, completedAt: new Date('2026-10-07T10:00:00Z') }] },
   person: { findMany: async () => [] },
 };

@@ -27,14 +27,17 @@ const wanjiru: WhoIsReading = {
   nameOf: (id) => NAMES[id] ?? null, aColleague: () => 'A colleague',
 };
 const HER_PROMISE = {
-  id: 'c-reply', participantId: P.wanjiru, text: 'I will draft the reply and ensure it is filed', whenSaid: 'by Friday', theySaidIt: true, status: 'UNKNOWN',
+  id: 'c-reply', participantId: P.wanjiru, text: 'I will draft the reply and ensure it is filed', whenSaid: 'by Friday', explicit: true, status: 'UNKNOWN',
   source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [], settledBy: null, settledAt: null, saidWordForWord: true, whenSaidWordForWord: true,
   createdAt: new Date('2026-10-12T06:20:00Z'),
 };
-/* Changed 26 December (D-02-R26-04): each line here is the words they typed, so it is stamped so; a line said since is quoted only then. */
 const LINES = [
-  { participantId: P.brian, type: 'PROGRESS', text: 'The reply has been drafted and should be filed this week.', createdAt: new Date('2026-10-12T08:38:00Z'), saidWordForWord: true },
-  { participantId: P.brian, type: 'PROGRESS', text: 'The reply in Kasarani Foods v. Tumaini Traders was filed today.', createdAt: new Date('2026-10-13T06:33:00Z'), saidWordForWord: true },
+  { participantId: P.brian, type: 'PROGRESS', text: 'The reply has been drafted and should be filed this week.', createdAt: new Date('2026-10-12T08:38:00Z') },
+  { participantId: P.brian, type: 'PROGRESS', text: 'The reply in Kasarani Foods v. Tumaini Traders was filed today.', createdAt: new Date('2026-10-13T06:33:00Z') },
+];
+const SESSIONS = [
+  { participantId: P.wanjiru, sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2026-10-12T06:25:00Z') },
+  { participantId: P.brian, sessionNumber: 3, status: 'COMPLETED', completedAt: new Date('2026-10-14T06:40:00Z') },
 ];
 
 describe('a promise somebody else said happened never reads "nobody has said"', () => {
@@ -49,8 +52,8 @@ describe('a promise somebody else said happened never reads "nobody has said"', 
 
   it('Wanjiru reads who said it, and what, under What needs you', () => {
     const withIt = { ...HER_PROMISE, saidHappened: { ...LINES[1] } };
-    const [own] = theLeadActions([withIt as any], [], 3, [], wanjiru);
-    expect(own.says).toContain('In check-in 1, you said, "I will draft the reply and ensure it is filed". You said it would be done "by Friday".');
+    const [own] = theLeadActions([withIt as any], [], SESSIONS as any, [], wanjiru);
+    expect(own.says).toContain('In check-in 1, you said, "I will draft the reply and ensure it is filed". The time you gave for it was "by Friday".');
     expect(own.says).toContain('Brian Otieno said on 13 October, "The reply in Kasarani Foods v. Tumaini Traders was filed today."');
     expect(own.says).not.toContain('nobody has said whether it happened');
   });
@@ -60,19 +63,23 @@ describe('Imani\'s own update on her promise is what was said, never "nobody has
   const IMANI = 'p-imani';
   const BARAKA = 'p-baraka';
   const HERS = {
-    id: 'c-variance', participantId: IMANI, text: 'I will run it after each depot count, Nakuru first.', whenSaid: null, theySaidIt: true, status: 'UNKNOWN',
+    id: 'c-variance', participantId: IMANI, text: 'I will run it after each depot count, Nakuru first.', whenSaid: null, explicit: true, status: 'UNKNOWN',
     source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [], settledBy: null, settledAt: null, saidWordForWord: true, whenSaidWordForWord: false,
     createdAt: new Date('2026-11-04T13:00:59Z'), saidSinceEntryId: null as string | null,
   };
   const HER_LINES = [
-    { id: 'e-kisumu', participantId: IMANI, text: 'Kisumu report next week, I am waiting for the count file from Lerato.', createdAt: new Date('2026-11-11T12:10:06Z'), standing: null, saidWordForWord: true },
-    { id: 'e-nakuru', participantId: IMANI, text: 'Nakuru variance after the first week is 0.8 percent, good.', createdAt: new Date('2026-11-11T12:10:06Z'), standing: null, saidWordForWord: true },
+    { id: 'e-kisumu', participantId: IMANI, text: 'Kisumu report next week, I am waiting for the count file from Lerato.', createdAt: new Date('2026-11-11T12:10:06Z'), standing: null },
+    { id: 'e-nakuru', participantId: IMANI, text: 'Nakuru variance after the first week is 0.8 percent, good.', createdAt: new Date('2026-11-11T12:10:06Z'), standing: null },
   ];
   const reader = (meId: string, lead: boolean): WhoIsReading => ({
     meId, mayReadEveryone: lead, theLeadsId: BARAKA,
     personMayBeRead: (p) => lead || p === meId, handoffMayBeRead: () => lead, commitmentMayBeRead: (c: any) => lead || c.participantId === meId,
     nameOf: (id) => (id === meId ? 'You' : id === IMANI ? 'Imani Hassan' : null), aColleague: () => 'A colleague',
   });
+  const SESSIONS_HERE = [
+    { participantId: IMANI, sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2026-11-04T13:05:00Z') },
+    { participantId: IMANI, sessionNumber: 2, status: 'COMPLETED', completedAt: new Date('2026-11-11T12:15:00Z') },
+  ];
 
   it('when her check-in\'s records are kept, the line the model reads is kept on her promise, and nothing settles it', async () => {
     const promise = { ...HERS };
@@ -89,13 +96,13 @@ describe('Imani\'s own update on her promise is what was said, never "nobody has
   });
 
   it('Baraka reads what she said and when, in her words', () => {
-    const [row] = theWorkPlan([{ ...HERS, saidHappened: HER_LINES[1] } as any], 2, reader(BARAKA, true));
+    const [row] = theWorkPlan([{ ...HERS, saidHappened: HER_LINES[1] } as any], SESSIONS_HERE as any, reader(BARAKA, true));
     expect(row.says).toContain('Imani Hassan said on 11 November, "Nakuru variance after the first week is 0.8 percent, good."');
     expect(row.says).not.toMatch(/nobody has said/i);
   });
 
   it('Imani reads her own words back, as "You"', () => {
-    const [row] = theWorkPlan([{ ...HERS, saidHappened: HER_LINES[1] } as any], 2, reader(IMANI, false));
+    const [row] = theWorkPlan([{ ...HERS, saidHappened: HER_LINES[1] } as any], SESSIONS_HERE as any, reader(IMANI, false));
     expect(row.says).toContain('You said on 11 November, "Nakuru variance after the first week is 0.8 percent, good."');
     expect(row.says).not.toMatch(/nobody has said/i);
   });
@@ -128,7 +135,7 @@ const MSINGI_SETUP = {
   ],
   commitments: [commitment('c-variance', 'p-imani', IMANIS_PROMISE, { statedInSession: 1, saidWordForWord: true, createdAt: new Date('2026-11-04T13:00:59Z'), saidSinceEntryId: 'e-nakuru' })],
   lines: [
-    { id: 'e-nakuru', participantId: 'p-imani', type: 'PROGRESS', text: IMANIS_UPDATE, checkInId: 'c2-p-imani', createdAt: new Date('2026-11-11T12:10:06Z'), verifiability: 'MEDIUM', anchoredDocumentId: null, saidWordForWord: true },
+    { id: 'e-nakuru', participantId: 'p-imani', type: 'PROGRESS', text: IMANIS_UPDATE, checkInId: 'c2-p-imani', createdAt: new Date('2026-11-11T12:10:06Z'), verifiability: 'MEDIUM', anchoredDocumentId: null },
   ],
   report: {
     ...A_RELEASED_REPORT,

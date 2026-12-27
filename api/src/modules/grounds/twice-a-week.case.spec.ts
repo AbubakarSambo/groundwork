@@ -36,7 +36,7 @@ describe('a check-in that meets twice a week', () => {
   it('says how often in one wording, everywhere on the server', () => {
     expect(timesAWeekInWords({ cadence: 'WEEKLY', days: MON_THU })).toBe('twice a week, on Monday and Thursday');
     expect(howOftenItRuns({ cadence: 'WEEKLY', cadenceDays: MON_THU, cadenceAnchorDay: 1 })).toBe('twice a week, on Monday and Thursday');
-    expect(whenItAsks({ cadence: 'WEEKLY', cadenceDays: MON_THU })).toBe('It asks twice a week, on Monday and Thursday, from 8am, and takes about ten minutes.' /* Changed 20 November 2026 (channel test W27, Hafsah: sessions open at 8 where the team is): every rhythm now opens at 8, not only daily. */);
+    expect(whenItAsks({ cadence: 'WEEKLY', cadenceDays: MON_THU })).toBe('About ten minutes twice a week, on Monday and Thursday, from 8am.' /* Changed 20 November 2026 (channel test W27, Hafsah: sessions open at 8 where the team is): every rhythm now opens at 8, not only daily. */);
     expect(howThisCheckInRuns({ answering: 5, cadence: 'WEEKLY', cadenceDays: MON_THU, endsOn: null, noEnd: true, onWhatsApp: false, endedBy: 'Grace', timeZone: 'UTC' } as any))
       .toBe('5 people answer twice a week, on Monday and Thursday, until Grace ends it, here.');
     expect(timesAWeekInWords({ cadence: 'WEEKLY', days: [1, 3, 5] })).toBe('three times a week, on Monday, Wednesday and Friday');
@@ -48,6 +48,6 @@ describe('a check-in that meets twice a week', () => {
     expect(totalSessionsFor(28, Cadence.WEEKLY, [])).toBe(4);
     expect(totalSessionsFor(28, Cadence.WEEKLY)).toBe(4);
     expect(howOftenItRuns({ cadence: 'WEEKLY', cadenceAnchorDay: 4 })).toBe('every Thursday');
-    expect(whenItAsks({ cadence: 'WEEKLY', cadenceAnchorDay: 4 })).toBe('It asks every Thursday, from 8am, and takes about ten minutes.') /* S18: the one wording, howOftenItRuns */;
+    expect(whenItAsks({ cadence: 'WEEKLY', cadenceAnchorDay: 4 })).toBe('About ten minutes every Thursday, from 8am.') /* S18: the one wording, howOftenItRuns */;
   });
 });

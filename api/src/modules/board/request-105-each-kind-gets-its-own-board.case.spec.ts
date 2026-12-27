@@ -24,7 +24,7 @@ const item = (id: string, kind: string, name: string, more: Record<string, any> 
   addedByUserId: 'u-lead', createdAt: new Date('2026-09-16T17:00:00Z'), updatedAt: new Date('2026-09-16T17:00:00Z'), ...more,
 });
 const line = (id: string, participantId: string, type: string, text: string, more: Record<string, any> = {}) => ({
-  id, participantId, type, text, checkInId: `c1-${participantId}`, saidWordForWord: true, recallBased: true, anchoredOrigin: null, anchoredDocumentId: null,
+  id, participantId, type, text, checkInId: `c1-${participantId}`, recallBased: true, anchoredOrigin: null, anchoredDocumentId: null,
   confirmedAt: null, documentSays: null, documentSaysId: null, createdAt: new Date('2026-09-16T16:00:00Z'), disputedAt: null, ...more,
 });
 const theirTurns = (lines: any[]) => lines.map((l) => ({ checkInId: l.checkInId, content: l.text }));
@@ -117,7 +117,7 @@ describe('asset loans', () => {
       ],
     });
     expect(b.supportGiven).toEqual({ heading: 'Support given, and whether it helped', state: 'not-known', why: NO_SUPPORT_ON_RECORD });
-    expect(NO_SUPPORT_ON_RECORD).toBe('Nobody has said what support each person was given, or whether it helped, so this cannot be shown yet.');
+    expect(NO_SUPPORT_ON_RECORD).toBe('Nothing on record says what support each person was given, or whether it helped, so this cannot be shown yet.');
   });
 
   it('an admin who only reads, and the admin who set it up, read the same groups with names', async () => {
@@ -167,14 +167,12 @@ describe('a law firm matter', () => {
       heading: 'Where the matter stands',
       /* `state` added on 5 October (request 134 item 7), like the other sections of this board. */
       state: 'filled',
-      /* Changed 26 December (recording 18, F4.E1 follow-up): a deadline is said by the account's one owner of a due day (theDueDaySaid), which
-         says a day that has passed has passed; the board's own phrasing said "is due on 2 October" after it. */
-      says: ['The reply to the supplier was due on Friday 2 October, which has passed.', 'Nothing is in the way that has not been cleared.', '1 thing is waiting for a decision.', 'This is from the matter’s record and from what 1 person said in their check-ins. A document counts only where it is attached to the matter.'],
+      says: ['The reply to the supplier is due on 2 October.', 'Nothing is in the way that has not been cleared.', '1 thing is waiting for a decision.', 'This is from the matter’s record and from what 1 person said in their check-ins. A document counts only where it is attached to the matter.'],
     });
     expect(b.whatYouNeedToDecide.heading).toBe('What you need to decide');
     expect(b.whatYouNeedToDecide.items).toEqual([expect.objectContaining({ question: 'People in this check-in said different things about what the service agreement means.', owner: 'You' })]);
     expect(b.whatChangedThisWeek).toEqual({
-      heading: 'What changed this week',
+      heading: 'What changed this week, and what it changed',
       state: 'filled',
       sessionNumber: 1,
       says: 'In check-in 1, 2 things were said about the matter.',

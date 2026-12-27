@@ -37,15 +37,9 @@ describe('every call somebody asked for is in one place', () => {
     }
   })
 
-  it('leads an ask to connect to where it is decided, not only to "Mark answered" (D-072)', () => {
-    const TAB = PAGE.slice(PAGE.indexOf('const WHAT_IT_IS_ABOUT'), PAGE.indexOf('type Tab ='))
-    expect(TAB).toContain("INTEGRATION: { to: '/admin/api-access', label: 'Decide on their access' }")
-    expect(TAB).toMatch(/<Link[^>]*to=\{WHERE_IT_IS_DECIDED\[r\.about\]!\.to\}/)
-  })
-
   it('shows whether they pay us, and gates nothing on it', () => {
     const TAB = PAGE.slice(PAGE.indexOf('const WHAT_IT_IS_ABOUT'), PAGE.indexOf('type Tab ='))
-    expect(TAB).toContain('is on the free plan.')
+    expect(TAB).toContain('Free plan')
     /* The list is never filtered by it: a free-plan request is the one most likely to convert. */
     expect(TAB).not.toMatch(/filter\([^)]*paying/)
   })

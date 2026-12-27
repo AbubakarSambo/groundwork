@@ -8,7 +8,7 @@ describe('the last message of a check-in, as the person reads it', () => {
   it('a reply the screen emptied is a thank-you on the turn that closes, never "That did not come out right"', () => {
     const reply = whatIsSaidWhenNothingIsLeft({ closing: true, acknowledgement: false });
     const shown = endingOnTheClose(reply, 'web', false, 'usual');
-    expect(shown).toBe('Thank you.\n\nBelow is what I wrote down from your answers. Is anything wrong?');
+    expect(shown).toBe('Thank you.\n\nThat’s all for today. Below is what I wrote down from your answers. Is anything wrong?');
     expect(shown).not.toMatch(/did not come out right|Say that again/);
   });
 
@@ -19,16 +19,14 @@ describe('the last message of a check-in, as the person reads it', () => {
 
   it('when the read-back already asked "Is anything wrong?", the close does not ask it again', () => {
     const shown = endingOnTheClose('Thank you.', 'web', false, 'already asked');
-    expect(shown).toBe('Thank you.\n\nBelow is what I wrote down from your answers.');
+    expect(shown).toBe('Thank you.\n\nThat’s all for today. Below is what I wrote down from your answers.');
     expect(shown).not.toMatch(/\?/);
     expect(endsOnTheClose(shown)).toBe(true);
   });
 
   it('when the model could not read the conversation, the close says what is saved and points at no empty box', () => {
     const shown = endingOnTheClose('Thank you.', 'web', false, 'read still to come');
-    /* Changed for D-341W (retest 10): where the report goes is the chat's own last line, with its link, so the close does not say it too. */
-    expect(shown).toBe('Thank you.\n\nYour answers are in. Your record is being written.');
-    expect(shown).not.toMatch(/My work/);
+    expect(shown).toBe('Thank you.\n\nThat’s all for today. Everything you said is saved, and your report will be ready as soon as Groundwork has finished reading it.');
     expect(shown).not.toMatch(/Below is|Is anything wrong|did not come out right/);
     expect(endsOnTheClose(shown)).toBe(true);
     /* said once, however often it is run */
@@ -36,14 +34,12 @@ describe('the last message of a check-in, as the person reads it', () => {
   });
 
   it('in the plainer words, the same two closes read plainly', () => {
-    expect(endingOnTheClose('', 'web', true, 'already asked')).toBe('Below is what I wrote down from what you said.');
-    expect(endingOnTheClose('', 'web', true, 'read still to come')).toBe('Your answers are in. Your record is being written.');
-    /* A turn stored with the earlier close is still read as the close, and is closed once. */
-    expect(endingOnTheClose('Thank you.\n\nEverything you said is saved. Your report will be in My work once it is written.', 'web', false, 'read still to come')).toBe('Thank you.\n\nYour answers are in. Your record is being written.');
+    expect(endingOnTheClose('', 'web', true, 'already asked')).toBe('That is all for today. Below is what I wrote down from what you said.');
+    expect(endingOnTheClose('', 'web', true, 'read still to come')).toBe('That is all for today. Everything you said is saved. Your report will be ready as soon as Groundwork has finished reading it.');
   });
 
   it('WhatsApp and the API close as they always did, whatever the read', () => {
-    expect(endingOnTheClose('Thank you.', 'whatsapp', false, 'read still to come')).toBe('Thank you.\n\nReply "finish" to close this check-in, and your report will come here.');
+    expect(endingOnTheClose('Thank you.', 'whatsapp', false, 'read still to come')).toBe('Thank you.\n\nThat’s all for today. Reply "finish" to close this check-in, and your report will come here.');
     expect(endingOnTheClose('Thank you.', 'api', false, 'already asked')).toContain('When this check-in is closed');
   });
 });

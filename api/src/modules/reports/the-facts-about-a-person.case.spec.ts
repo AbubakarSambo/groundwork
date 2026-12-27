@@ -1,5 +1,5 @@
 import { factsAbout, everMentioned } from './the-facts-about-a-person';
-import { whenThePictureCannotBeWritten, howManyAnsweredInWords, aPersonAsTheWriterReadsIt } from './the-picture-in-plain-sentences';
+import { whenThePictureCannotBeWritten, howManyAnsweredInWords, factsAsLines } from './the-picture-in-plain-sentences';
 
 /**
  * THE EXTRACTION KEEPS ITS SCARS; THE GLUE DOES NOT.
@@ -101,10 +101,9 @@ describe('and when the picture cannot be written, it says so and stops', () => {
    * this: ...", which is four of the twelve problems in one paragraph. A short true sentence beats
    * a long glued one.
    */
-  /* Changed 24 December 2026 (one-source plan, step 4): "will appear here shortly" was a promise nothing keeps, so the product says only its own count. */
-  it('says how many answered, and nothing else', () => {
+  it('says how many answered and that the rest is coming, and nothing else', () => {
     const out = whenThePictureCannotBeWritten(4, 4);
-    expect(out.opening).toBe('All four people have answered.');
+    expect(out.opening).toBe('All four people have answered. The full picture could not be written just now, and will appear here shortly.');
     expect(out.perPerson).toEqual([]);
   });
 
@@ -153,7 +152,7 @@ describe('what the model is shown', () => {
       said: [said('PROGRESS', 'I have visited 46 businesses')],
       targets: [],
     }, 1)!;
-    const lines = aPersonAsTheWriterReadsIt(f, (l) => l);
+    const lines = factsAsLines(f, (l) => l);
     expect(lines).toContain('PERSON id=p1 name=Femi');
     expect(lines).toContain('"I have visited 46 businesses"');
     expect(lines).not.toMatch(/said this was for:|Where they say they stand now:/);
@@ -181,7 +180,7 @@ describe('a person who gave two different figures', () => {
   });
 
   it('and both reach the writer word for word', () => {
-    const lines = aPersonAsTheWriterReadsIt(kwame, (l) => l);
+    const lines = factsAsLines(kwame, (l) => l);
     /* Changed in the group 15 review: what somebody said is handed over as what they said, never as where things stand (R76). */
     expect(lines).toContain('  what they said, in their words: "I have three approved facilities already"');
     expect(lines).toContain('  what they said before that, in their words: "All 22 facilities were pretty smooth, most of them just needed a little nudge"');
@@ -194,7 +193,7 @@ describe('a person who gave two different figures', () => {
       targets: [],
     }, 2)!;
     expect(f.anEarlierFigureTheyGave).toBeNull();
-    expect(aPersonAsTheWriterReadsIt(f, (l) => l)).not.toContain('what they said before that');
+    expect(factsAsLines(f, (l) => l)).not.toContain('what they said before that');
   });
 
   it('and the same figure said twice is not two figures', () => {

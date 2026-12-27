@@ -103,8 +103,6 @@ describe('Add people to this check-in, as the lead reads it', () => {
     )
     expect(screen.getByText('Add people to this check-in')).toBeTruthy()
     const box = screen.getByLabelText('Your team, one per line') as HTMLTextAreaElement
-    /* 20-day run, D-036: the box opens empty. It opened with every colleague not on the check-in, so one press added them all. */
-    expect(box.value).toBe('')
     typeInto(box, 'Ol')
     expect(screen.getAllByRole('option').map((o) => o.querySelector('span')?.textContent)).toEqual(['Ola Adeyemi', 'Tobi Olatunji'])
     fireEvent.keyDown(box, { key: 'ArrowDown' })

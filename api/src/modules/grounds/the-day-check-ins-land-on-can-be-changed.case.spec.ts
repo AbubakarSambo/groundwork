@@ -81,7 +81,7 @@ describe('who may', () => {
   it('a member of the check-in is refused', async () => {
     const { service, update } = world();
     (service as any).prisma.groundParticipant.findFirst = jest.fn(async () => ({ id: 'p1' }));
-    await expect(service.updateTimeline('g1', 'u-member', { cadenceAnchorDay: 2 })).rejects.toThrow(/Only .* who runs this check-in, or an admin of the organisation, can change how it is set up/);
+    await expect(service.updateTimeline('g1', 'u-member', { cadenceAnchorDay: 2 })).rejects.toThrow(/Only .* who runs this check-in, can change how it is set up/);
     expect(update).not.toHaveBeenCalled();
   });
 });

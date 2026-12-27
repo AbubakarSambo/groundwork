@@ -10,7 +10,6 @@ import { buildTheHistoryFile, HISTORY_KEY_PREFIX, type AHistoryDocument } from '
 import { readTheDesk } from '../knowledge/the-desk';
 import { whatWeSayWhenThePastWasKept, whatWeSayWhenAFileIsMissing } from '../email/a-forward-from-a-team-member';
 import { AForwardFromATeamMemberService } from '../public-api/a-forward-from-a-team-member.service';
-import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * LAST YEAR'S FILES ARE REMEMBERED (Halden round 3, group 9; h-01 to h-05, x-w01-off-05, -06 and -08).
@@ -106,7 +105,7 @@ function halden() {
   };
   const db: any = new Proxy(prisma, { get: (t: any, k: string) => t[k] ?? new Proxy({}, { get: (_x: any, m: string) => jest.fn(async () => (m === 'findMany' ? [] : m === 'count' ? 0 : null)) }) });
   const model = theModel();
-  const engine = aModelWhoseCheckFindsNothing({ extract: model.extract });
+  const engine = { respond: jest.fn(async () => { throw new Error('model off'); }), extract: model.extract };
   /* Putting a document on the Desk goes through the one way it goes there; this stands in for it, and makes the row everyone's as it does. */
   const knowledge = {
     retrieve: jest.fn(async () => ({ cards: [], truncated: false })),
@@ -140,14 +139,14 @@ const IDEC_FILES = [
 /** Ask, as one person: what the assistant is given from memory, and what it then says. The model answers from what it was given. */
 async function askAs(h: ReturnType<typeof halden>, who: { userId: string }, question: string) {
   const given: string[] = [];
-  const engine = aModelWhoseCheckFindsNothing({
+  const engine = {
     extract: jest.fn(async (_p: string, history: any[]) => {
       const content = String(history[0].content);
       given.push(content);
       if (!content.includes('Bonny Spirit')) return { found: false, whyNot: 'You asked about last year, and there is nothing from last year in the record you can read.' };
       return { found: true, lead: 'Yes, in August 2025 the MV Bonny Spirit arrived at Apapa before its certificate was out and waited 16 days, which cost N40,000,000.', points: ['After it, Ebele set the 21-day rule on 3 September 2025. This is from the note on the Bonny Spirit demurrage.', 'There is one past petition, which is too little to call a pattern.'] };
     }),
-  });
+  };
   const said = await answerFromTheDocuments({ prisma: h.db, engine, memory: new Librarian(h.db) }, { organizationId: ORG, userId: who.userId, question });
   const fromMemory = given.join('\n').split('DOCUMENT "').filter((d) => d.startsWith('What Groundwork has kept about the history of Halden')).join('\n');
   return { said, fromMemory };
@@ -299,9 +298,7 @@ describe("Ask answers about last year from the history, and only to who may read
     expect(r.said).toBe([
       'Yes, in August 2025 the MV Bonny Spirit arrived at Apapa before its certificate was out and waited 16 days, which cost N40,000,000.',
       '',
-      'After it, Ebele set the 21-day rule on 3 September 2025. This is from the note on the Bonny Spirit demurrage.',
-      '',
-      'There is one past petition, which is too little to call a pattern.',
+      'After it, Ebele set the 21-day rule on 3 September 2025. This is from the note on the Bonny Spirit demurrage.\nThere is one past petition, which is too little to call a pattern.',
     ].join('\n'));
     expect(r.said).not.toMatch(/nothing from last year/);
   });

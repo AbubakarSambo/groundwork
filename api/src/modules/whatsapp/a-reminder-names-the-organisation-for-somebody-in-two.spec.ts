@@ -36,7 +36,7 @@ describe('a reminder to somebody on two organisations names the one it is for', 
   it('says who is writing, for which organisation, and how to stop it', async () => {
     const wa = aSender([MSINGI, LAKEVIEW]);
     expect((await wa.sendFor(MSINGI.id, '+254700100008', n.text, { checkInId: 'ci-1', kind: n.kind, params: n.params })).sent).toBe(true);
-    expect(posted).toEqual([`This is Ask Msingi Foods. ${n.text} Not you? Reply STOP.`]);
+    expect(posted).toEqual([`This is Groundwork, writing for Msingi Foods. ${n.text} Not you? Reply STOP.`]);
   });
 
   it('leaves it as it was for somebody on one organisation', async () => {

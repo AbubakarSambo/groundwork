@@ -28,7 +28,7 @@ function theRecord(items: any[]) {
     groundDocument: { findUnique: async () => THE_FORM },
     itemEvidence: {
       create: async ({ data }: any) => { const e = { id: `ev-${evidence.length + 1}`, createdAt: new Date('2026-11-19T10:00:00Z'), ...data }; evidence.push(e); return { id: e.id, itemName: e.itemName }; },
-      findMany: async ({ where }: any) => evidence.filter((e) => e.groundId === where.groundId && e.countsAs),
+      findMany: async ({ where }: any) => evidence.filter((e) => e.groundId === where.groundId && e.countsAsProof),
       update: async ({ where, data }: any) => Object.assign(evidence.find((e) => e.id === where.id), data),
     },
   };
@@ -50,7 +50,7 @@ describe('proof is filed on the item it is about, read by its whole name, never 
     const { prisma, evidence } = theRecord([SADES]);
     const { reader, asked } = aModelThatReads();
     await fileTheProofOnItsItem(prisma, reader, THE_FORM);
-    expect(evidence[0]).toMatchObject({ participantId: 'p-amani', readAs: 'The signed order form', countsAs: 'A signed order', workItemId: null, itemName: null });
+    expect(evidence[0]).toMatchObject({ participantId: 'p-amani', readAs: 'The signed order form', countsAs: 'A signed order', countsAsProof: true, workItemId: null, itemName: null });
     /* The model is given every item in the check-in, and reads that none is the form's. */
     expect(asked).toHaveLength(1);
     expect(asked[0].user).toContain("THE CHECK-IN'S ITEMS:\n- id w-duka-bora: Duka Bora (Stage Waitlist)");
@@ -62,7 +62,7 @@ describe('proof is filed on the item it is about, read by its whole name, never 
     await fileTheProofOnItsItem(r.prisma, reader, THE_FORM);
     r.items.push(AMANIS);
     expect(await fileProofThatWasFiledOnNothing(r.prisma, reader, 'g-sales')).toBe(1);
-    expect(r.evidence[0]).toMatchObject({ workItemId: 'w-njeri', itemName: 'Mama Njeri Duka', countsAs: 'A signed order' });
+    expect(r.evidence[0]).toMatchObject({ workItemId: 'w-njeri', itemName: 'Mama Njeri Duka', countsAs: 'A signed order', countsAsProof: true });
     expect(asked).toHaveLength(2);
     expect(asked[1].system).toBe(WHAT_THE_PROOF_IS_PROMPT);
     expect(asked[1].user).toContain('- id w-njeri: Mama Njeri Duka (Units 20 cartons)');

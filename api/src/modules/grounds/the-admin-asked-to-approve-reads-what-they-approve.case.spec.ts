@@ -1,4 +1,3 @@
-import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { GroundsService } from './grounds.service';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -74,9 +73,7 @@ function groundsService(scenario: string, st: State, calls: any = {}) {
       return target[prop];
     },
   });
-  /* The organisation's lock and the reads of the one owner of a place (group C third review). */
-  whatTheOwnerOfAPlaceNeeds(prisma);
-  return new GroundsService(prisma, { sendGroundApproved: async () => undefined } as any, { theSeatsThePlanIncludes: async () => null } as any, {} as any, {} as any, { get: () => '' } as any, { respond: async () => '' } as any);
+  return new GroundsService(prisma, { sendGroundApproved: async () => undefined } as any, {} as any, {} as any, {} as any, { get: () => '' } as any, { respond: async () => '' } as any);
 }
 
 function boardService(scenario: string, st: State) {
@@ -182,7 +179,7 @@ describe.each(SCENARIOS)('%s after the admin accepted it', (_l, scenario) => {
     /* A member is never given a waiting check-in: nothing in their list lets one in, and since B-126 their
        roster line says so outright by leaving waiting ones out. */
     expect(member.OR).not.toContainEqual({ status: 'AWAITING_APPROVAL' });
-    expect(JSON.stringify(member)).toContain('{"notIn":["AWAITING_APPROVAL","AWAITING_LEAD"]}');
+    expect(JSON.stringify(member)).toContain('{"not":"AWAITING_APPROVAL"}');
     expect(JSON.stringify(member)).not.toContain('approvedById');
   });
 });

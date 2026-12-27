@@ -6,12 +6,11 @@ import { atAGlance } from '../grounds/what-a-manager-needs-at-a-glance';
  * The lead's own extra check-in never sets the team's round, and people waiting for an admin to let them
  * in are said beside the count, not silently dropped.
  */
-/* Updated 15 December 2026 (group C fourth review): the three waiting are marked as the one reader at the door marks them. */
 const people = [
   { id: 'lena', partyType: 'INITIATOR', userId: 'u-lena' },
-  { id: 'pia', partyType: 'PARTICIPANT', userId: 'u-pia', notLetIn: true },
-  { id: 'ben', partyType: 'PARTICIPANT', userId: 'u-ben', notLetIn: true },
-  { id: 'cara', partyType: 'PARTICIPANT', userId: 'u-cara', notLetIn: true },
+  { id: 'pia', partyType: 'PARTICIPANT', userId: 'u-pia', user: { awaitingOrgApproval: true } },
+  { id: 'ben', partyType: 'PARTICIPANT', userId: 'u-ben', user: { awaitingOrgApproval: true } },
+  { id: 'cara', partyType: 'PARTICIPANT', userId: 'u-cara', user: { awaitingOrgApproval: true } },
   { id: 'chidi', partyType: 'PARTICIPANT', userId: 'u-chidi' },
   { id: 'dan', partyType: 'PARTICIPANT', userId: 'u-dan' },
 ];

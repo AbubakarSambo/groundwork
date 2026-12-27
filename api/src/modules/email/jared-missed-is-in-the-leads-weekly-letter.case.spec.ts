@@ -7,7 +7,7 @@ import { theLeadsLetter, theWeekOf } from './the-leads-weekly-letter';
  * said. The week-2 letter said "This week, all four people checked in." A miss stays in the count, Jared is named as not yet, and
  * Esther, who runs it and checks in when she chooses, is never listed as missing.
  */
-const person = (id: string, first: string, last: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${id}@lakeshore.test`, managingOnly: false, partyType: 'PARTICIPANT', nameGiven: null, lastNudgedAt: null, user: { firstName: first, lastName: last }, ...extra });
+const person = (id: string, first: string, last: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${id}@lakeshore.test`, managingOnly: false, partyType: 'PARTICIPANT', nameGiven: null, lastNudgedAt: null, user: { firstName: first, lastName: last, awaitingOrgApproval: false }, ...extra });
 const people = [
   person('esther', 'Esther', 'Achieng', { partyType: 'INITIATOR' }),
   person('collins', 'Collins', 'Odhiambo'), person('hassan', 'Hassan', 'Mwenda'), person('amina', 'Amina', 'Otieno'), person('jared', 'Jared', 'Okoth'),

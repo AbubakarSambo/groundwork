@@ -2,7 +2,6 @@ import { whoHasNotJoinedYet } from './invited-not-joined-yet';
 import { whoHasMissedCheckIns } from './missed-check-ins';
 import { howManyHaveAnswered, whoIsInTheRound, whoHasAnswered } from '../reports/how-many-have-answered';
 import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
-import { theCheckInAsTheRoundReadsIt } from '../reports/__fixtures__/the-check-in-as-the-round-reads-it';
 
 /**
  * JOURNEY ROUND 4 (Hafsah, 13 October 2026): "count someone as missed only if they joined the check-in
@@ -23,7 +22,7 @@ const accepted = day(1);
 
 const person = (id: string, name: string, extra: any, checkIns: any[]) => ({
   id, groundId: 'g1', partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, nameGiven: name,
-  user: { firstName: name.split(' ')[0], lastName: name.split(' ')[1] }, checkIns, ...extra,
+  user: { firstName: name.split(' ')[0], lastName: name.split(' ')[1], awaitingOrgApproval: false }, checkIns, ...extra,
 });
 const people = [
   person('p-lena', 'Lena Lead', { userId: 'u-lena', partyType: 'INITIATOR', acceptedAt: null }, [said(1)]),
@@ -41,7 +40,7 @@ const prisma: any = {
   groundParticipant: { findMany: jest.fn(async () => people) },
   leaveRequest: { findMany: jest.fn(async () => []) },
   ground: { findUnique: jest.fn(async () => ({ scenario: 'TEAM_UPDATES_NOT', organizationId: 'o1' })) },
-  user: { findMany: jest.fn(async () => people.map((p) => ({ id: p.userId, passwordHash: 'x', googleId: null, welcomeCardSeenAt: new Date() }))) },
+  user: { findMany: jest.fn(async () => people.map((p) => ({ id: p.userId, passwordHash: 'x', googleId: null, welcomeCardSeenAt: new Date(), awaitingOrgApproval: false }))) },
   emailVerificationToken: { findMany: jest.fn(async () => []) },
   checkIn: { findMany: jest.fn(async () => []) },
   organizationMembership: { findMany: jest.fn(async () => []) },
@@ -82,8 +81,7 @@ describe('joined means accepted the invitation (journey round 4)', () => {
 
   it('howManyHaveAnswered, the board and the session report read: Eli is counted, and named as not joined', async () => {
     const rows = people.map((p) => ({ ...p, checkIns: p.checkIns.filter((c: any) => c.sessionNumber === 2 && ['COMPLETED', 'DECLINED'].includes(c.status)) }));
-    /* The check-in with its people and their rows, as the database gives them to the one count (theRoundOn). */
-    const db = { ...prisma, ground: { findUnique: jest.fn(async () => theCheckInAsTheRoundReadsIt({ scenario: 'TEAM_UPDATES_NOT', organizationId: 'o1' }, rows.filter((p) => p.partyType !== 'INITIATOR'), 2)) } };
+    const db = { ...prisma, groundParticipant: { findMany: jest.fn(async (a: any) => (a?.where?.groundId ? rows.filter((p) => p.partyType !== 'INITIATOR') : people)) } };
     const counted = await howManyHaveAnswered(db, 'g1', 2);
     console.log(`SESSION 2: ${counted.answered} of ${counted.expected} people checked in.`);
     expect(counted.expectedIds).toContain('p-eli');

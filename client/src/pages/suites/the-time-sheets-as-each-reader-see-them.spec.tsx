@@ -62,7 +62,7 @@ describe('Grace, an admin, reads time sheets', () => {
        in place of the page's prior "Breadcrumb". */
     expect(screen.getByRole('navigation', { name: 'Where you are' }).textContent).toBe('Suites/Time sheets')
     expect(screen.getByRole('heading', { level: 1, name: 'Time sheets' })).toBeInTheDocument()
-    expect(screen.getByText('Hours spent on each client or project, ready for billing. People tell Ask Baridi Appliances their hours in their check-in or in chat. There is no grid to fill in.')).toBeInTheDocument()
+    expect(screen.getByText('Hours spent on each client or project, ready for billing. People tell Groundwork their hours in their check-in or in chat. There is no grid to fill in.')).toBeInTheDocument()
     expect(screen.getByText('Hours are for billing only.')).toBeInTheDocument()
     expect(screen.getByText('They are never used in a report or a review.')).toBeInTheDocument()
   })

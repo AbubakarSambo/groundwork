@@ -102,7 +102,7 @@ describe('Tobi emails Baraka about the cold room with no session open', () => {
     const { w } = msingi();
     w.at('2026-11-16T04:40:00Z');
     let carried: any = null;
-    (w.service as any).executive = { receiveForward: async () => null, theReplyToTheOfferWaiting: async () => null, aCarry: async (a: any) => { carried = a; return 'Tobi, I will send Baraka your message today, as you wrote it. Shall I send it?'; } };
+    (w.service as any).executive = { receiveForward: async () => null, aCarry: async (a: any) => { carried = a; return 'Tobi, I will send Baraka your message today, as you wrote it. Shall I send it?'; } };
     await w.mail('tobi@msingi.test', { subject: 'Reefer', text: 'Baraka, please can you call Kifaru and approve the reefer today?' });
     expect(carried).toMatchObject({ userId: 'u-tobi', checkInId: 'tobi-2' });
     expect(w.answers).toEqual([]);
@@ -119,6 +119,7 @@ describe('words the mail door has read are not read a second time inside the che
     conversation.aSessionUnderway = async () => ({ id: 'tobi-4' });
     conversation.theSameAnswerAgain = async () => ({ kind: 'a new answer' });
     conversation.prisma = { conversationTurn: { count: async () => 0, create: async ({ data }: any) => data } };
+    conversation.noteIfTheySaidWhy = async () => undefined;
     conversation.composeSystemPrompt = async () => { throw new Error('reached the check-in'); };
     const words = 'Hi Baraka,\n\nMombasa scanners installed 24 Nov. Cutover 4 Dec confirmed with Owen.\n\nTobi';
     await expect(conversation.sendMessage('tobi-4', 'u-tobi', words, { alreadyJoined: true, door: 'email' })).rejects.toThrow('reached the check-in');
@@ -170,7 +171,7 @@ describe('Kito sends the county inspection report on WhatsApp with no session op
     expect(asked[0].content).toContain(`"${CAPTION}"`);
     expect(h.prisma.checkIn.updateMany).toHaveBeenCalledWith({ where: { id: 'kito-3', status: 'COMPLETED' }, data: { status: 'IN_PROGRESS', closedReason: null } });
     expect(uploads).toEqual([{ groundId: 'g-stock', name: expect.any(String), note: CAPTION, shared: true }]);
-    expect(h.prisma.conversationTurn.create).toHaveBeenCalledWith({ data: { checkInId: 'kito-3', role: 'PERSON', content: CAPTION, door: 'whatsapp' } });
+    expect(h.prisma.conversationTurn.create).toHaveBeenCalledWith({ data: { checkInId: 'kito-3', role: 'PERSON', content: CAPTION } });
     console.log(`WHAT KITO READS\n${h.said.join('\n---\n')}`);
     expect(h.said).toEqual([`Your photo is on your check-in, with your note "County inspection done, we passed. They want the temperature written twice a day from now".\n\nThe county passed the Nakuru depot on 24 November. Who is writing the temperature twice a day now?`]);
     expect(h.said.join('\n')).not.toMatch(/history|about the past/);

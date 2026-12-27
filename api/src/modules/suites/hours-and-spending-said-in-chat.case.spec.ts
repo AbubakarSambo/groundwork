@@ -35,8 +35,7 @@ describe('hours are read by rules and never guessed', () => {
   it('asks which project when it is not on the list, and names the ones that are', () => {
     expect(readHours('I did 6 hours on Zebra today', CLIENTS, TODAY)).toEqual({
       kind: 'ask',
-      /* Changed 18 December 2026 (D-15-R2-01): no client is guessed from the words after "on" or "for" ("for me" became "me"); it always asks. */
-      say: 'Which project or client was 6 hours on? Tell me which one and I will ask again. The ones I have are Atlas, Naivas Ngong Road and Lakeside.',
+      say: 'I do not have Zebra on the list of clients and projects. Which one did you mean? The ones I have are Atlas, Naivas Ngong Road and Lakeside.',
     });
   });
 
@@ -89,13 +88,6 @@ describe('a request to spend is read by rules and checked before the yes', () =>
     const s: any = readSpending('Can I spend 30,000 on a generator?', 'KES');
     expect(spendingSaidBack(s.said, { ...base, left: 90000, approver: 'person', approverFirstName: 'Grace' }, 'October')).toBe(
       'You asked to spend KES 30,000 on a generator. Operations has KES 90,000 left for October, so that fits. This is over KES 20,000, so Grace must approve it. Shall I still send it to Grace to approve?');
-  });
-
-  /* D-14-08: Gloria read "This is over UGX 0, so Felix must approve it. Shall I still send it". A band from nothing names who approves. */
-  it('a band that starts from nothing says only who approves it, and nothing is wrong with it', () => {
-    const s: any = readSpending('Can I spend 450,000 on the supplier deposit?', 'UGX');
-    expect(spendingSaidBack(s.said, { ...base, currency: 'UGX', team: null, left: null, limit: null, bar: 0, approverFirstName: 'Felix' } as any, 'January')).toBe(
-      'You asked to spend UGX 450,000 on the supplier deposit. Felix approves it. Shall I send it to Felix to approve?');
   });
 
   it('says nothing of a budget that is not set, and never of anybody else', () => {

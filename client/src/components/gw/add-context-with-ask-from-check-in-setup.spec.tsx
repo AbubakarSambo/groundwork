@@ -134,12 +134,11 @@ describe('the button is hidden without the flag', () => {
 })
 
 describe('with addsContext true', () => {
-  /* Changed 19 December 2026 (demo run, issue 14): the assistant is named for the organisation in a sentence, as the server's askName. */
-  it('shows "Add context with Ask Baridi" to the lead, and opens Ask sending exactly the one message', async () => {
+  it('shows "Add context with your assistant" to the lead, and opens Ask sending exactly the one message', async () => {
     ;(askApi.mine as any).mockResolvedValue(askPageData(true))
     ;(askApi.ask as any).mockResolvedValue({ blocks: [{ type: 'text', body: 'What is this check-in for?' }], composedBy: 'rules', lane: 'add_context' })
     renderPageAndPanel('lead', 'u-lead')
-    const button = await screen.findByText('Add context with Ask Baridi')
+    const button = await screen.findByText('Add context with your assistant')
     fireEvent.click(button)
     await waitFor(() => expect(askApi.ask).toHaveBeenCalled())
     expect(askApi.ask).toHaveBeenCalledWith('', 'g-tobi', 'check_in_setup')
@@ -155,7 +154,7 @@ describe('with addsContext true', () => {
   it('shows for an admin who may confirm setup here (mayChangeSetup true)', async () => {
     ;(askApi.mine as any).mockResolvedValue(askPageData(true))
     renderContextPage('admin', 'u-other', { mayChangeSetup: true })
-    expect(await screen.findByText('Add context with Ask Baridi')).toBeTruthy()
+    expect(await screen.findByText('Add context with your assistant')).toBeTruthy()
   })
 })
 

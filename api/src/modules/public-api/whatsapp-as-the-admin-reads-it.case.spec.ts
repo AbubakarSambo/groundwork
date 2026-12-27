@@ -213,7 +213,7 @@ describe('Grace, the admin of Baridi Appliances, reads WhatsApp on the Connectio
       expect(got.stateLabel).toBe('Not connected');
       expect(got.saying).toBe("WhatsApp is not connected. Connect your organisation's WhatsApp Business number, and your people can check in by replying to it.");
       expect(got.numberInUse).toEqual({ whose: null, number: null, saying: 'No WhatsApp number is in use.' });
-      expect(got.counts.peopleOnWhatsApp.saying).toBe('Nobody in your check-ins has a WhatsApp number yet. You can add numbers on the People page.');
+      expect(got.counts.peopleOnWhatsApp.saying).toBe('Nobody in your check-ins has a WhatsApp number yet. You can add numbers under People.');
       holdsNoSecret(got);
     }
   });

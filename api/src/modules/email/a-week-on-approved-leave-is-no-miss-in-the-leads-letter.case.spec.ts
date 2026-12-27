@@ -6,7 +6,7 @@ import { theWeekOf } from './the-leads-weekly-letter';
  * while every other count of misses (missed-check-ins.ts) leaves leave out. Jared was away on Tuesday 27 October and never opened the
  * round; Hassan was not away and never opened it either.
  */
-const person = (id: string, first: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${id}@lakeshore.test`, managingOnly: false, partyType: 'PARTICIPANT', nameGiven: null, lastNudgedAt: null, joinedAt: new Date('2026-10-01T09:00:00Z'), user: { firstName: first, lastName: 'Test' }, ...extra });
+const person = (id: string, first: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${id}@lakeshore.test`, managingOnly: false, partyType: 'PARTICIPANT', nameGiven: null, lastNudgedAt: null, joinedAt: new Date('2026-10-01T09:00:00Z'), user: { firstName: first, lastName: 'Test', awaitingOrgApproval: false }, ...extra });
 const people = [person('esther', 'Esther', { partyType: 'INITIATOR' }), person('jared', 'Jared'), person('hassan', 'Hassan')];
 const at = new Date('2026-10-30T09:00:00Z');
 const quiet = (participantId: string) => ({ participantId, sessionNumber: 2, status: 'COMPLETED', isSetup: false, optional: false, availableFrom: new Date('2026-10-27T07:00:00Z'), createdAt: new Date('2026-10-27T07:00:00Z'), completedAt: new Date('2026-10-28T00:00:00Z'), closedReason: CLOSED_BY_THE_CLOCK, turns: [] });

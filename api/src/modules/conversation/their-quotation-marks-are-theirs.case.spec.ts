@@ -69,8 +69,7 @@ describe('the extractor keeps their marks, told and checked', () => {
   it('the one owner of the record\'s lines gives them their marks back', () => {
     const src = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, '');
     const owner = src.slice(src.indexOf('private async theRecordLinesFromTheAssessment('), src.indexOf('private async theAssessmentAtTheClose('));
-    /* Changed 19 December 2026 (D-03-R5-02): the join is read with what they typed, so the call carries it; the marks still come back last. */
-    expect(owner).toContain('theirQuotationMarksBack(theLineWithoutItsDanglingJoin(l.text, { typed: whatTheyTyped, otherLines: lines.map((o) => o.text) }), whatTheyTyped)');
+    expect(owner).toContain('theirQuotationMarksBack(theLineWithoutItsDanglingJoin(l.text), whatTheyTyped)');
   });
 
   /* Changed for one source, part 2: the lines reach the record from the conversation's assessment, by its one writer, which keeps

@@ -23,8 +23,6 @@ function makeService(overrides: any = {}) {
   const prisma: any = {
     /* The join now runs its writes in one transaction, like the invitation path; the client handed in is this mock. */
     $transaction: async (fn: any) => fn(prisma),
-    /* The organisation's lock, taken by the one owner of a place (group C third review). */
-    $executeRaw: jest.fn(async () => 1),
     ground: { findUnique: jest.fn(async () => (overrides.ground === null ? null : { id: 'g1', organizationId: 'org1', initiatorId: 'u-lead', isFreeGround: false, freeParticipantCap: 5 })) },
     organization: { findUnique: jest.fn(async () => ({ subscriptionPlan: null, subscriptionStatus: null })) },
     organizationMembership: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
@@ -35,14 +33,11 @@ function makeService(overrides: any = {}) {
       findUnique: jest.fn(async () => store.pending),
       update: jest.fn(async (a: any) => { store.pending = { ...store.pending, ...a.data }; return store.pending; }),
     },
-    /* Updated 15 December 2026 (group C second review): the one owner of a place makes the sign-in and counts the seats, and the link
-       then confirms the address (and their own words) with an update, so the store remembers the person and merges the update. */
     user: {
-      findUnique: jest.fn(async () => (created.user ?? overrides.existingUser ?? null)),
+      findUnique: jest.fn(async () => (overrides.existingUser ?? null)),
       findMany: jest.fn(async () => []),
-      update: jest.fn(async (a: any) => { created.user = { ...(created.user ?? overrides.existingUser), ...a.data }; return created.user; }),
+      update: jest.fn(async () => ({})),
       create: jest.fn(async (a: any) => { created.user = { id: 'u1', ...a.data }; return created.user; }),
-      count: jest.fn(async () => 0),
     },
     emailVerificationToken: { create: jest.fn(async () => ({})) },
     groundParticipant: {
@@ -214,7 +209,7 @@ describe('what somebody typed about themselves on the join page never becomes th
     });
     await service.joinConfirm('confirm-token');
 
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { email: 'cohort@acme.test' }, data: { isEmailVerified: true, jobTitle: 'Clinic manager, four sites' } });
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'u9' }, data: { jobTitle: 'Clinic manager, four sites' } });
     expect(created.participant.roleAsDescribed).toBeUndefined();
   });
 
@@ -222,7 +217,6 @@ describe('what somebody typed about themselves on the join page never becomes th
     const existing = { id: 'u9', email: 'cohort@acme.test', organizationId: 'org1', role: 'MEMBER', firstName: 'Cohort' };
     const { service, prisma } = makeService({ pending: aLiveLink({ roleAsDescribed: null }), existingUser: existing });
     await service.joinConfirm('confirm-token');
-    /* Updated 15 December 2026: the update that confirms the address is all there is, with no job title in it. */
-    expect(prisma.user.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ jobTitle: expect.anything() }) }));
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 });

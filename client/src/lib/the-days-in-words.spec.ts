@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { theDaysInASentence, everyDayThatTheyWork } from './the-days-in-words'
 import { howOftenTheTeamChecksIn, theClosingAfterYourFirstCheckIn, theRhythmInFull } from './the-closing-after-your-first-check-in'
+import { thePlanInTheHeader } from '@/pages/enter/TheSetup'
 
 /* Setup page review, 13 October: clipped day sentences, "Every day." on a weekdays-only check-in,
    and "10 sessions planned" on a check-in with no end. Each read as a person reads it. */
@@ -18,11 +19,15 @@ describe('the days, in full sentences', () => {
     expect(howOftenTheTeamChecksIn({ cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5] })).toBe('every weekday, Monday to Friday')
     expect(theRhythmInFull({ cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5] })).toBe('Every weekday, Monday to Friday.')
     expect(theRhythmInFull({ cadence: 'DAILY', workingDays: [] })).toBe('Every day.')
-    expect(theRhythmInFull({ cadence: 'WEEKLY', cadenceAnchorDay: 4 }, { untilEnded: 'until you end it' })).toBe('Every Thursday, until you end it.')
-    /* Who ends it is the reader's sentence from the server (20-day run, D-066). */
-    expect(theRhythmInFull({ cadence: 'WEEKLY', cadenceAnchorDay: 1 }, { untilEnded: 'until Achieng ends it' })).toBe('Every Monday, until Achieng ends it.')
+    expect(theRhythmInFull({ cadence: 'WEEKLY', cadenceAnchorDay: 4 }, { untilEnded: true })).toBe('Every Thursday, until you end it.')
     expect(theClosingAfterYourFirstCheckIn({ cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5] }).before)
       .toContain('Your team will check in every weekday, Monday to Friday.')
   })
 
+  it('the header says the rhythm, not a count, when there is no end', () => {
+    expect(thePlanInTheHeader({ planned: 10, cadence: 'WEEKLY', runsUntilEnded: true, anchorDay: 4, workingDays: [], startsOn: '' })).toBe('Every Thursday, until you end it')
+    /* Second round: "check-ins", the summary's word, not "sessions". */
+    expect(thePlanInTheHeader({ planned: 10, cadence: 'WEEKLY', runsUntilEnded: false, anchorDay: 4, workingDays: [], startsOn: '' })).toBe('10 check-ins planned')
+    expect(thePlanInTheHeader({ planned: 1, cadence: 'ONE_TIME', runsUntilEnded: false, anchorDay: null, workingDays: [], startsOn: '' })).toBe('1 check-in planned')
+  })
 })

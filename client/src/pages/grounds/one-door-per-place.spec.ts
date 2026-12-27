@@ -98,8 +98,7 @@ describe('but only once', () => {
      * instead - its own sentence, for a state the other box's wording does not fit, not a second
      * door onto the same thing.
      */
-    /* Changed for recording 18, F1.2 and F1.4: the tab row's own link to the board is in the one list of tabs (ground-tabs.ts) now. */
-    expect((ADMIN.match(/\/board`/g) ?? [])).toHaveLength(6)
+    expect((ADMIN.match(/\/board`/g) ?? [])).toHaveLength(7)
     /* The prop, its type and its one use. What matters is that the component renders ONE button. */
     expect((LIST.match(/\{EVERY_SESSION\.board\}/g) ?? [])).toHaveLength(1)
     expect(ADMIN).not.toContain('Team board →')

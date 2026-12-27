@@ -103,7 +103,8 @@
    "createdAt": "2026-10-25T07:40:49.731Z",
    "user": {
     "firstName": "Mira",
-    "lastName": "Costa"
+    "lastName": "Costa",
+    "awaitingOrgApproval": false
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -223,7 +224,8 @@
    "createdAt": "2026-10-25T07:40:49.732Z",
    "user": {
     "firstName": "Dov",
-    "lastName": "Ellison"
+    "lastName": "Ellison",
+    "awaitingOrgApproval": false
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -343,7 +345,8 @@
    "createdAt": "2026-10-25T07:40:49.733Z",
    "user": {
     "firstName": "Pia",
-    "lastName": "Lund"
+    "lastName": "Lund",
+    "awaitingOrgApproval": false
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -447,7 +450,8 @@
    "createdAt": "2026-10-25T07:40:49.734Z",
    "user": {
     "firstName": "",
-    "lastName": ""
+    "lastName": "",
+    "awaitingOrgApproval": false
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -551,7 +555,8 @@
    "createdAt": "2026-10-25T07:40:49.734Z",
    "user": {
     "firstName": "",
-    "lastName": ""
+    "lastName": "",
+    "awaitingOrgApproval": false
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -1021,7 +1026,7 @@
  "alignment": null,
  "daysLeft": 62,
  "endsOn": "2027-01-23T07:40:49.730Z",
- "untilItIsEnded": null,
+ "runsUntilItIsEnded": false,
  "sessionClock": {
   "currentSession": 2,
   "plannedSessions": 12,

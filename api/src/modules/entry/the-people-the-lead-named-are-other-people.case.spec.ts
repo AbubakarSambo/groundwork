@@ -52,11 +52,13 @@ describe('what the setup screen is handed', () => {
     expect(out.needsPeople).toBe(false);
   });
 
-  /* Changed for the 20-day run's round 4 review: the reply is the model's, as it wrote it, with the product's line about the invitations
-     under it. The pattern that rewrote "who gives the accounts" and the filter of talk about a next screen are gone, because the setup
-     instructions no longer use that word and already say never to talk of what comes next (setup-keeps-what-the-lead-said.case.spec). */
-  it('the reply that ends setup is the model\'s close, with the product\'s line about the invitations under it', async () => {
-    const out: any = await world(model, 'This will help us track Chidi. [[SESSION_COMPLETE]]').onboard(said as any, undefined, undefined, undefined, undefined, { userId: 'u-w', organizationId: 'o1' });
+  it('the closing words never say who "gives the accounts"', async () => {
+    /* Changed 4 November 2026 (fix plan, group 5): setup ends on the model's close, read once, not on a guess that a reply without a
+       question mark has stopped asking; so the reply that ends it carries the close. */
+    const out: any = await world(model, 'This will help us track Chidi. The next screen will ask who gives the accounts, and the check-in itself will come after that. [[SESSION_COMPLETE]]').onboard(said as any, undefined, undefined, undefined, undefined, { userId: 'u-w', organizationId: 'o1' });
+    /* A reply with no question ends setup, so the product's last line follows it (26 October 2026, setup-is-the-first-check-in). */
+    /* Changed 3 November 2026: no "Anything else I should know?" is put under it any more; its talk of a next screen still comes out. */
     expect(out.reply).toBe(`This will help us track Chidi.\n\n${SETUP_IS_DONE}`);
+    expect(out.reply).not.toMatch(/account/i);
   });
 });

@@ -13,7 +13,7 @@ const G = 'ac3b4070-27f1-4dc4-a2ea-b027f8fc72d1';
 const ORG = '017b3b44-850c-481f-964b-6bc41ece4dce';
 const P = { grace: 'gp-grace', mercy: 'gp-mercy', joseph: 'gp-joseph' };
 const NAMES: Record<string, [string, string]> = { [P.grace]: ['Grace', 'Achieng'], [P.mercy]: ['Mercy', 'Wairimu'], [P.joseph]: ['Joseph', 'Kariuki'] };
-const person = (id: string) => ({ id, groundId: G, userId: `u-${id}`, email: `${NAMES[id][0].toLowerCase()}@dropaccess.test`, nameGiven: null, managingOnly: false, leftAt: null, partyType: id === P.grace ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: NAMES[id][0], lastName: NAMES[id][1] }, checkIns: [] });
+const person = (id: string) => ({ id, groundId: G, userId: `u-${id}`, email: `${NAMES[id][0].toLowerCase()}@dropaccess.test`, nameGiven: null, managingOnly: false, leftAt: null, partyType: id === P.grace ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: NAMES[id][0], lastName: NAMES[id][1], awaitingOrgApproval: false }, checkIns: [] });
 const PEOPLE = [person(P.grace), person(P.mercy), person(P.joseph)];
 
 const MERCYS_PROMISE = { id: 'mercy-follow-up-joseph', groundId: G, participantId: P.mercy, owedToParticipantId: null, text: 'follow up with Joseph about the samples today', kind: 'COMMITMENT', status: 'OPEN', authoredBy: 'self', seenBySubject: true, dueDate: new Date('2026-10-12T00:00:00Z'), createdAt: new Date('2026-10-12T11:07:08.066Z') };

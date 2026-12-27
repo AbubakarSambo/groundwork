@@ -81,8 +81,7 @@ describe('every door into a session goes through the same door first', () => {
 
   it('a session underway is the door plus one question', () => {
     const b = bodyOf('aSessionUnderway');
-    /* D-329A: a finished session takes words, so the door is asked with finishedIsDone; the holds are the door's, unchanged. */
-    expect(b).toMatch(/await this\.openTheDoor\(checkInId, (requestingUserId|who)(, \{ finishedIsDone: true \})?\)/);
+    expect(b).toMatch(/await this\.openTheDoor\(checkInId, (requestingUserId|who)\)/);
     expect(b).toMatch(/CheckInStatus\.NOT_STARTED/);
   });
 
@@ -95,7 +94,7 @@ describe('every door into a session goes through the same door first', () => {
   it('the door does not meter - metering stays in open(), after its idempotency guard', () => {
     expect(bodyOf('openTheDoor', 600)).not.toMatch(/canStartSession|sessionsBalance/);
     expect(bodyOf('aSessionUnderway', 600)).not.toMatch(/canStartSession|sessionsBalance/);
-    expect(bodyOf('open', 15000)).toMatch(/canStartSession/);
+    expect(bodyOf('open', 12000)).toMatch(/canStartSession/);
   });
 });
 
@@ -135,7 +134,7 @@ describe('behaviourally: a paused ground refuses on the route people actually us
       checkIn: {
         findUnique: jest.fn(async () => ({
           id: 'ci', groundId: 'g', participantId: 'p', status: checkInStatus, sessionNumber: 1,
-          participant: { id: 'p', userId: 'me', email: 'me@x.y', user: { firstName: 'Me' } },
+          participant: { id: 'p', userId: 'me', email: 'me@x.y', user: { awaitingOrgApproval: false, firstName: 'Me' } },
         })),
         update: jest.fn(),
       },

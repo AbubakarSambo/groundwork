@@ -95,12 +95,7 @@ function boardFor(requestingUserId: string, viewerRole = 'MEMBER', opts: { mayWo
       findMany: jest.fn(async () => [{ id: 'u-juma', firstName: 'Juma', lastName: 'Mwangi' }]),
     }),
     /* Everyone here is a member of the organisation, so nobody reads as a guest from outside (decision 93, row 4). */
-    organizationMembership: model('organizationMembership', {
-      findUnique: jest.fn(async () => ({ role: viewerRole === 'ADMIN' ? 'ADMIN' : 'MEMBER' })),
-      /* Updated 15 December 2026 (group C fourth review): Faraji is held at the door by his place here, held, with a request for an admin's
-         yes or the admin's no; the old flag on his sign-in is no longer read by anybody. */
-      findMany: jest.fn(async ({ where }: any) => (where?.heldForASeat === true ? theGround.participants.filter((p: any) => p.heldHere).map((p: any) => ({ userId: p.userId })) : [])),
-    }),
+    organizationMembership: model('organizationMembership', { findUnique: jest.fn(async () => ({ role: viewerRole === 'ADMIN' ? 'ADMIN' : 'MEMBER' })) }),
     membershipRequest: model('membershipRequest', {
       findMany: jest.fn(async () => [{ userId: 'u-faraji', status: 'DECLINED', decidedByUserId: 'u-juma', decidedAt: new Date('2026-09-29T10:00:00Z') }]),
     }),
@@ -125,7 +120,7 @@ function boardFor(requestingUserId: string, viewerRole = 'MEMBER', opts: { mayWo
 const FARAJI = {
   id: 'p-faraji', userId: 'u-faraji', partyType: PartyType.PARTICIPANT, email: 'f@baridi.test',
   roleAsDescribed: 'sales', nameGiven: null, organisationGiven: null, managingOnly: false,
-  createdAt: new Date('2026-09-01T10:00:00Z'), user: { firstName: 'Faraji', lastName: 'Odhiambo' }, heldHere: true,
+  createdAt: new Date('2026-09-01T10:00:00Z'), user: { firstName: 'Faraji', lastName: 'Odhiambo', awaitingOrgApproval: true },
 };
 const withFaraji = { ...GROUND, participants: [...GROUND.participants, FARAJI] };
 
@@ -158,7 +153,7 @@ describe.each([[true, 'people see each other'], [false, 'people see only themsel
   });
 
   it('somebody who simply has not answered is still asked to check in', async () => {
-    const plain = { ...g, participants: [...GROUND.participants, { ...FARAJI, heldHere: false }] };
+    const plain = { ...g, participants: [...GROUND.participants, { ...FARAJI, user: { firstName: 'Faraji', lastName: 'Odhiambo' } }] };
     const b = await boardFor('u-wairimu', 'MEMBER', {}, plain).board;
     expect(farajiRow(b).ask).toBe('Ask Faraji Odhiambo to check in.');
     expect(farajiRow(b).notLetIn).toBe(false);
@@ -171,7 +166,7 @@ describe.each([[true, 'people see each other'], [false, 'people see only themsel
  * to be let in." Miriam and Aisha have answered session 1; Faraji has not been let in.
  */
 describe('decision 77 on the board: Faraji is not counted, and is said apart', () => {
-  const STILL_WAITING = { findMany: jest.fn(async () => [{ userId: 'u-faraji', status: 'PENDING', decidedByUserId: null, decidedAt: null }]) };
+  const STILL_WAITING = { findMany: jest.fn(async () => []) };
   const pending = (b: { prisma: any }) => { b.prisma.membershipRequest = STILL_WAITING; return b; };
 
   it.each([['the lead', 'u-wairimu', 'MEMBER'], ['the admin who set it up', 'u-setup', 'ADMIN'], ['an admin', 'u-other-admin', 'ADMIN'], ['Miriam, who checks in', 'u-miriam', 'MEMBER']])(
@@ -224,7 +219,7 @@ describe('decision 77 on the board: Faraji is not counted, and is said apart', (
   });
 
   it('once he is let in, he is counted again: 2 of 3 (the lead is not counted until she checks in), and nobody is told he is waiting', async () => {
-    const letIn = { ...withFaraji, participants: [...GROUND.participants, { ...FARAJI, heldHere: false }] };
+    const letIn = { ...withFaraji, participants: [...GROUND.participants, { ...FARAJI, user: { firstName: 'Faraji', lastName: 'Odhiambo', awaitingOrgApproval: false } }] };
     const b = await boardFor('u-wairimu', 'MEMBER', {}, letIn).board;
     expect(b.howItIsGoing.glance.progress.answeredThisRound).toBe(2);
     expect(b.howItIsGoing.glance.progress.ofPeople).toBe(3);

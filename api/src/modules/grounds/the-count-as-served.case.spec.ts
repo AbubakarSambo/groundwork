@@ -15,7 +15,7 @@ const rows = [
   { id: 'c1', participantId: 'p-kevin', sessionNumber: 1, status: 'IN_PROGRESS', availableFrom: '2026-10-19T05:00:00Z' },
   { id: 'c2', participantId: 'p-mercy', sessionNumber: 1, status: 'COMPLETED', completedAt: '2026-10-19T09:00:00Z', availableFrom: '2026-10-19T05:00:00Z', turns: [{ id: 't' }] },
 ];
-const counted = theSessionAndItsCount({ sent: null, participants: people, checkIns: rows, scenario: 'OKR_ALIGNMENT', timelineDays: 84, cadence: 'WEEKLY' }, { now: NOW, names: { readerUserId: 'u-grace' } });
+const counted = theSessionAndItsCount({ participants: people, checkIns: rows, scenario: 'OKR_ALIGNMENT', timelineDays: 84, cadence: 'WEEKLY' }, { now: NOW, names: { readerUserId: 'u-grace' } });
 
 describe('the one count, as each reader is served it', () => {
   it('Grace, who runs it, is served every session and the clock\'s session said, and the sentence and the numbers are one count', () => {

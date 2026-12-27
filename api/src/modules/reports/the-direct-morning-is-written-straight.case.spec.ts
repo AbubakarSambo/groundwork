@@ -4,7 +4,6 @@ import { theRoomJudgementTemplate, theJudgementOverARoom, THE_JUDGEMENT_ROOM_KEY
 import {
   withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT, THE_DIRECT_MORNING_BLOCKS,
 } from './the-direct-morning-is-written-straight';
-import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * WHAT THE MODEL IS TOLD, FOR AN ORGANISATION WITH THE DIRECT MORNING ON AND FOR ONE WITH IT OFF (20 October 2026).
@@ -49,7 +48,7 @@ function theSynthesis(on: boolean) {
     extract: jest.fn(async (system: string) => { systems.push(system); return { sharedPicture: 's', agreements: [], divergences: [], centralQuestion: 'q' }; }),
     respond: jest.fn(async () => null),
   };
-  const service = new ReportsService(prisma, prompts, aModelWhoseCheckFindsNothing(anthropic), {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
+  const service = new ReportsService(prisma, prompts, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
   return { run: () => service.synthesize('g1'), systems, upserts };
 }
 
@@ -140,7 +139,7 @@ describe('the blocks themselves', () => {
     for (const block of [THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT]) {
       expect(block).toContain('Never write a name yourself');
       expect(block).toMatch(/never a label or score such as "at risk", "underperforming" or "PIP"/);
-      expect(block).toContain('It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting how many people said a thing, inferences, numbers or what a person said in private.');
+      expect(block).toContain('It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting accounts, inferences, numbers or what a person said in private.');
       /* No real person's name is in an example, so none can be copied into a stored report. */
       expect(block).not.toMatch(/Grace|Joseph|Kevin|Mercy|Peter|Wanjiru|Brian|Aisha|Njeri|David/);
     }
@@ -161,7 +160,7 @@ describe('each person\'s own guide after the report, as the model is told to wri
       report: { update: jest.fn(async () => ({})) },
     };
     const config: any = { get: jest.fn((key: string) => (key === 'app.postReportGuideEnabled' ? true : undefined)) };
-    const service: any = new ReportsService(prisma, {} as any, aModelWhoseCheckFindsNothing(anthropic), {} as any, config, {} as any, {} as any, { tell: async () => [] } as any);
+    const service: any = new ReportsService(prisma, {} as any, anthropic, {} as any, config, {} as any, {} as any, { tell: async () => [] } as any);
     return { run: () => service.generatePostReportGuides({ groundId: 'g1', sharedPicture: 'x', agreements: [], divergences: [], centralQuestion: 'q', engagement: {} }, ['p1']), seen };
   }
 

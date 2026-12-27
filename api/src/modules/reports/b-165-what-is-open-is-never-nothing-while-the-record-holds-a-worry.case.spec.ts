@@ -14,7 +14,7 @@ const base: any = {
 describe('B-165: what is still open, when the record holds something', () => {
   it('a worry that cannot be quoted is listed as open, with no claim that nobody waits', () => {
     const out = theSessionReport({ ...base, worries: 1, theFirstWorry: null });
-    expect(out.whereThingsStand.open).toEqual(['People raised one worry. No one has named a person they are waiting for.']);
+    expect(out.whereThingsStand.open).toEqual(['One worry is on record. No wait has been recorded against a named person.']);
     expect(out.whereThingsStand.differences).toEqual([]);
     expect(out.whereThingsStand.stillOpen).toBe(0);
   });

@@ -7,7 +7,7 @@ import { conversationApi } from '@/api/conversation'
 
 /**
  * THE FIRST LINE STRAIGHT AWAY (Hafsah, 3 November 2026 night, answer 2; fix plan, batch 1, group 7). While Kevin's check-in opens, the
- * fact line from the record is on screen at once, under it "Your assistant is writing…" while the question is written, and the opening
+ * fact line from the record is on screen at once, under it "Groundwork is writing…" while the question is written, and the opening
  * that arrives starts with the same words, so nothing he has read is written again.
  */
 vi.mock('@/stores/auth', () => ({ useAuthStore: (sel: any) => sel({ user: { id: 'u-kevin', firstName: 'Kevin', email: 'kevin@drop.test' } }) }))
@@ -42,7 +42,7 @@ describe('opening a check-in whose opener comes from the record', () => {
     ;(conversationApi.open as any).mockImplementation(() => new Promise(() => {}))
     renderChat()
     await waitFor(() => expect(document.body.textContent).toContain('Kevin, Ngong Road Minimart said they would pay KES 25,000 for 5 units on delivery tomorrow.'), { timeout: 4000 })
-    expect(screen.getByText('Your assistant is writing…')).toBeTruthy()
+    expect(screen.getByText('Groundwork is writing…')).toBeTruthy()
   })
 
   it('and the opening that arrives starts with those words, followed by the question', async () => {

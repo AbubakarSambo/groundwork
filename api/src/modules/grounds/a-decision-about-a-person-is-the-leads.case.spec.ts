@@ -49,8 +49,6 @@ function contextFor(userId: string, whoSeesTargets = 'THEIR_OWN') {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    /* The targets are read from where each thing stands, beside the check-in (R3). */
-    groundObjective: { findMany: async () => ground.objectives ?? [] },
     user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) },
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
@@ -70,7 +68,6 @@ function boardFor(userId: string, whoSeesTargets = 'THEIR_OWN') {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(ground))) }),
-    groundObjective: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(ground.objectives ?? []))) }),
     user: model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
   }, {
     get(target: any, prop: string) {

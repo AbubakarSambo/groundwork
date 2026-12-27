@@ -1,5 +1,4 @@
 import { EntryService } from './entry.service';
-import { GroundsService } from '../grounds/grounds.service';
 import { ForbiddenException } from '@nestjs/common';
 
 /**
@@ -21,8 +20,6 @@ const svc = (role: string) => {
   s.logger = { log: () => {}, warn: () => {}, error: () => {} };
   s.prisma = {
     user: { findUnique: async () => ({ role }) },
-    /* The rule reads the role from the membership row, its one source (group C review). */
-    organizationMembership: { findUnique: async () => ({ role }) },
     organization: {
       findUnique: async () => ({ whoMayOpenCheckIns: 'NAMED_LEADS', checkInsNeedApproval: true }),
       update: async () => ({}),
@@ -35,16 +32,9 @@ const svc = (role: string) => {
     },
     ground: { findUnique: async () => null },
   };
-  /* Changed for the round 4 review (20-day run): the entry door no longer keeps its own copy of who may open a check-in. grounds.create
-     asks the one rule (mayOpenHere), which reads the role from the membership row, so the create here asks the real rule, as grounds.create does. */
   s.grounds = {
-    /* Updated 15 December 2026 (D-082, group C second review): the door passes no role at all, so what is recorded is how many arguments
-       it passed; the role that decides is the one mayOpenHere reads from the membership row. */
-    create: async (...args: any[]) => {
-      const [o, i] = args;
-      const answer = await GroundsService.prototype.mayOpenHere.call({ prisma: s.prisma }, o, i);
-      if (!answer.may) throw new ForbiddenException(answer.because);
-      created.push(args.length);
+    create: async (_o: string, _i: string, _dto: any, role2: string) => {
+      created.push(role2);
       throw new Error('stop here - the role is what this spec is about');
     },
     createForLead: async () => { created.push('for-lead'); throw new Error('stop here'); },
@@ -68,16 +58,16 @@ describe('somebody signed in who may not open a check-in', () => {
 });
 
 describe('and everybody who may', () => {
-  it('passes no role through, so neither a hardcoded ADMIN nor a stale one can reach the create', async () => {
+  it('passes their real role through, not a hardcoded ADMIN', async () => {
     /* A lead's check-in must still wait for approval. Hardcoding ADMIN skipped that too. */
     const { s, created } = svc('LEAD');
     await expect(s.commit('org1', 'u1', dto)).rejects.toThrow(/stop here/);
-    expect(created).toEqual([3]);
+    expect(created).toEqual(['LEAD']);
   });
 
   it('including a brand new sign-up, who genuinely is an admin', async () => {
     const { s, created } = svc('ADMIN');
     await expect(s.commit('org1', 'u1', dto)).rejects.toThrow(/stop here/);
-    expect(created).toEqual([3]);
+    expect(created).toEqual(['ADMIN']);
   });
 });

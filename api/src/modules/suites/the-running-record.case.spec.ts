@@ -40,14 +40,6 @@ describe('Release 7: Daniel\'s running record, on his You board', () => {
   });
 
   it('says plainly when nothing is on record', () => {
-    expect(theRunningRecord([], [], []).inShort).toBe('You have not said you would do anything yet.');
-  });
-});
-
-/* D-02-R29-04. Wairimu's Naivas promise was settled on Achieng's words, and her record read "Your word only, no document yet." It names whose word it is. */
-describe('a promise settled on somebody else\'s word, as its maker reads it', () => {
-  it('Wairimu reads that it is Achieng\'s word', () => {
-    const r = theRunningRecord([{ id: 'n1', text: 'I will confirm the Naivas re-pick myself', status: 'DONE', checkIn: 'Cold room', session: 1, settledOn: '2027-01-18', madeOn: '2027-01-12', settledByWho: 'Achieng' }], [], []);
-    expect(r.rows[0]).toMatchObject({ became: 'Done on 18 January.', shows: "Achieng's word, no document yet." });
+    expect(theRunningRecord([], [], []).inShort).toBe('Nothing you said you would do is on record yet.');
   });
 });

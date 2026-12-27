@@ -3,8 +3,8 @@ import { readAnAnswerAsAPersonWould } from '../team-loop/a-mind-that-reads-meani
 import { askGroundwork, textOf } from './request-92-harness';
 import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
 import { forSomeoneWithNoScreen, NOT_SURE_WHAT_YOU_MEAN, NO_SCREEN_PROMPT } from './a-reply-for-someone-with-no-screen';
+import { COULD_NOT_ANSWER_JUST_NOW, COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR } from './a-question-is-answered-from-the-documents';
 import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
-import { aHelloOnWhatsApp } from './the-router-is-deterministic';
 
 /**
  * EBELE ROUND 1, GROUPS A AND B (issues I-01, I-02 and I-07). Everything a person reads is printed.
@@ -71,7 +71,7 @@ describe('naming her executive assistant in her own words is understood, said ba
     await o.says('u-ebele', 'Amina Yusuf amina@example.com is my executive assistant. She can see what I see.');
     const back = await o.says('u-ebele', yes);
     console.log(`SHE SAYS "${yes}" AND READS\n${back}`);
-    expect(back).toBe('Done. Amina Yusuf can now act for you. Amina Yusuf can prepare and change things for you, but cannot approve anything for you, because only your own word approves. Amina Yusuf receives the final version of your year-end report only if you name Amina Yusuf to receive it. To end it, tell me that Amina Yusuf can no longer act for you.');
+    expect(back).toBe('Done. Amina Yusuf can now act for you. To end it, tell me that Amina Yusuf can no longer act for you.');
     expect(o.tables.delegate.rows).toHaveLength(1);
   });
 
@@ -97,7 +97,7 @@ describe('naming her executive assistant in her own words is understood, said ba
   it('with the model off, the words the rules know still work, exactly as before', async () => {
     const o = anOrganisationForAnExecutive(NOW);
     expect(await o.says('u-ebele', 'My EA is Amina Yusuf, Amina can do things for me.')).toContain('I will let Amina Yusuf act for you.');
-    expect(await o.says('u-ebele', 'yes')).toBe('Done. Amina Yusuf can now act for you. Amina Yusuf can prepare and change things for you, but cannot approve anything for you, because only your own word approves. Amina Yusuf receives the final version of your year-end report only if you name Amina Yusuf to receive it. To end it, tell me that Amina Yusuf can no longer act for you.');
+    expect(await o.says('u-ebele', 'yes')).toBe('Done. Amina Yusuf can now act for you. To end it, tell me that Amina Yusuf can no longer act for you.');
   });
 });
 
@@ -119,13 +119,8 @@ describe('on a phone chat, Ask never sends anyone to a screen', () => {
     expect(text).not.toContain('\n- ');
     /* A question with the model off was told "I could not find that in what you have sent me", which was untrue: it was not looked for. Now it is
        told plainly the answer could not be worked out just now (change B). */
-    /* CHANGED in channels month, run 8: "Please ask me again in a minute" was one of the two. A question the model could not be reached for
-       now says nothing, and is kept to be answered later. */
-    if (reply.notReached) expect(text).toBe('');
-    /* CHANGED for the 21 December demo run, F4.D1: a hello with nothing running is answered from where they stand, not shrugged, so the door
-       with no screen keeps it; with the model off that is the plain hello line, which still names no control and offers no menu. */
-    else if (said === 'Hello') expect(text).toBe(aHelloOnWhatsApp([]));
-    else expect(text).toBe(NOT_SURE_WHAT_YOU_MEAN);
+    /* With the model off, whether they may hear it cannot be checked either, and that is what is said (COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR). */
+    expect([NOT_SURE_WHAT_YOU_MEAN, COULD_NOT_ANSWER_JUST_NOW, COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR]).toContain(text);
   });
 
   /*
@@ -139,8 +134,7 @@ describe('on a phone chat, Ask never sends anyone to a screen', () => {
     const { service } = askGroundwork({ grounds: GROUNDS, engine: { respond, extract: async () => null } });
     const onThePhone: any = await service.respondOnWhatsApp(ORG, 'p1', said);
     expect(asATextMessage(onThePhone)).toBe('Yes, this is me. I am your Groundwork assistant, and I put your work together from what you forward to me. What would you like to send me first?');
-    /* The assistant is told its own name, the one askName decides (the 19 December demo run, issue 12). */
-    expect(respond.mock.calls[0][0]).toBe(`${NO_SCREEN_PROMPT}\n\nYOUR NAME: Ask Baridi.`);
+    expect(respond.mock.calls[0][0]).toBe(NO_SCREEN_PROMPT);
     expect(JSON.stringify(respond.mock.calls[0][1])).toContain(said);
     const { service: web } = askGroundwork({ grounds: GROUNDS, engine: { respond: jest.fn(async () => { throw new Error('off'); }), extract: async () => null } });
     const onTheWeb = textOf(await web.respond(ORG, 'p1', said));

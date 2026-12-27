@@ -17,7 +17,7 @@ describe('Wanjiru, the partner, reads every fee note', () => {
   it('the headline question and its answer, counted from the fee notes, proof apart from what was said', async () => {
     const b: any = await board(MUCHEMI_FEE_NOTES.id, WANJIRU);
     expect(b.question).toBe('Are the fee notes being paid, and why not where they aren’t?');
-    expect(b.answer).toBe('27% of what’s due is paid, with proof. A further KES 120,000 is paid because somebody said so, with no proof yet. One fee note is behind, but the client is in touch.');
+    expect(b.answer).toBe('27% of what’s due is paid, on proof. A further KES 120,000 is paid on somebody’s word, with no proof yet. One fee note is behind, but the client is in touch.');
     expect(b.bar).toEqual({ proven: 27, said: 13 });
   });
 
@@ -39,7 +39,7 @@ describe('Wanjiru, the partner, reads every fee note', () => {
     expect(b.stand.groups.map((g: any) => [g.label, g.count])).toEqual([
       ['Paid', 2], ['Due and on track', 1], ['Behind, but in touch', 1], ['Genuinely blocked', 1], ['Not heard from', 1], ['Due when something happens', 1], ['Not yet raised', 1],
     ]);
-    expect(b.stand.groups[0].says).toBe('One with proof, and one said to be paid, with no proof yet.');
+    expect(b.stand.groups[0].says).toBe('One with proof, and one on somebody’s word only.');
   });
 
   it('every fee note and what shows it: paid with proof is filled, paid on Aisha\'s word is ringed, the slip in its own words', async () => {
@@ -57,7 +57,7 @@ describe('Wanjiru, the partner, reads every fee note', () => {
 
   it('the pattern named after three check-ins, follow-up and whether it helped, the systems, and where this is heading', async () => {
     const b: any = await board(MUCHEMI_FEE_NOTES.id, WANJIRU);
-    expect(b.patterns.heading).toBe('What keeps causing late payment?');
+    expect(b.patterns.heading).toBe('One client, one kind of work, or how we bill?');
     expect(b.patterns.rows).toEqual([{ title: 'Fee notes wait for events in the matter', says: 'Two fee notes wait for something to happen before they fall due or are raised, said in 4 check-ins.', tag: 'How we bill' }]);
     expect(b.followUp.rows).toEqual([
       { what: 'A written reminder sent', howMany: 'Two fee notes', whatFollowed: 'One paid after it.' },
@@ -116,7 +116,7 @@ describe('an associate reads only the fee notes they follow up', () => {
 describe('the accounts person, who follows up no fee note, reads none', () => {
   it('Njeri reads that none are hers, and no client, amount or colleague', async () => {
     const b: any = await board(MUCHEMI_FEE_NOTES.id, NJERI);
-    expect(b.answer).toBe('You do not follow up any fee notes yet.');
+    expect(b.answer).toBe('No fee note that you follow up is on record yet.');
     expect(b.every.rows).toEqual([]);
     const words = everyWord(b);
     for (const theirs of ['Kasarani', 'Jamii', 'Nyota', 'Upendo', 'Baraka', 'KES', 'Brian', 'Aisha']) expect(words).not.toContain(theirs);
@@ -127,7 +127,7 @@ describe('the small lender: the credit lead reads every loan, each borrower only
   it('Halima reads the kit\'s loans board: the cohort question, Peter not heard from, every borrower and what shows it', async () => {
     const b: any = await board(LENDER_LOANS.id, HALIMA);
     expect(b.question).toBe('Is the cohort repaying, and why not where it isn’t?');
-    expect(b.answer).toBe('33% of what’s due is repaid, with proof. One borrower is behind, but still in touch.');
+    expect(b.answer).toBe('33% of what’s due is repaid, on proof. One borrower is behind, but still in touch.');
     expect(b.needsYou.rows).toEqual([{ title: 'Peter has not checked in since 21 September', says: 'Peter’s loan, KES 12,000, fell due on 28 September. No check-in and no repayment are on record since.' }]);
     expect(b.stand.heading).toBe('Where the cohort stands');
     expect(b.stand.groups.map((g: any) => [g.label, g.count])).toEqual([['Repaid', 1], ['Repaying on time', 0], ['Behind, but in touch', 1], ['Genuinely blocked', 0], ['Not heard from', 1]]);

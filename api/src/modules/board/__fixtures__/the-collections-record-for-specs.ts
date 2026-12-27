@@ -86,13 +86,7 @@ export function thePrismaFor(world: ACollectionsWorld): any {
   return {
     organization: { findUnique: jest.fn(async ({ where }: any) => world.orgs.find((o) => o.id === where.id) ?? null) },
     ground: {
-      /* With its check-ins where they are asked for, as the database gives them (the round's one count reads them so): each with a turn of
-         theirs where they said a line in it. */
-      findUnique: jest.fn(async ({ where, select }: any) => {
-        const g = world.grounds.find((x) => x.id === where.id);
-        if (!g || !select?.checkIns) return g ?? null;
-        return { ...g, checkIns: world.checkIns.filter((c) => c.groundId === g.id).map((c) => ({ ...c, turns: world.lines.some((l) => l.checkInId === c.id) ? [{ id: `t-${c.id}` }] : [] })) };
-      }),
+      findUnique: jest.fn(async ({ where }: any) => world.grounds.find((g) => g.id === where.id) ?? null),
       findMany: jest.fn(async ({ where }: any) => world.grounds.filter((g) => (where?.organizationId === undefined || g.organizationId === where.organizationId) && (where?.scenario === undefined || g.scenario === where.scenario))),
     },
     groundDependency: { findMany: jest.fn(async ({ where }: any) => world.waits.filter((w) => w.groundId === where.groundId && w.status !== 'CLEARED')) },

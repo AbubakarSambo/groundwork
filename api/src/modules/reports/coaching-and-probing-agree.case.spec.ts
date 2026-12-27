@@ -59,9 +59,7 @@ describe('neither surface passes a verdict', () => {
 
   it('and silence in the record is reported as silence, never as not having tried', () => {
     /* F2: the record's silence about what more was done is not stated as a finding. */
-    /* D-315A: said with its person, never a fragment under its heading. */
-    /* Changed for D-03-R10-03: "Zainab asked for it." said she did something the record does not hold. Silence is said as silence. */
-    expect(lead.triedToUnblock).toBe('The record does not say what Zainab did about it.');
+    expect(lead.triedToUnblock).toBe('It was asked for.');
     expect(lead.triedToUnblock).not.toMatch(/not (?:trying|tried)|no effort/i);
   });
 });

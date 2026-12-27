@@ -36,9 +36,8 @@ describe('Grace, who runs it, with the direct morning on', () => {
     const g = await boardAs(theRun(true, THURSDAY_MORNING), ...reader('Grace'));
     expect(g.theMorning.nudges).toBeUndefined();
     expect(g.eachPersonToday.some((r: any) => r.nudge)).toBe(false);
-    /* The account's count in the one renderer's words since 24 December (one-source plan, step 4, part 3); Thursday's is open, not answered yet. */
     expect(g.theMorning.parts.find((p: any) => p.key === 'team').lines).toEqual(expect.arrayContaining([
-      'Mercy answered 3 of 4 check-ins, 3 of them on time, the last 3 in a row.', 'Joseph answered 3 of 4 check-ins, 3 of them on time, the last 3 in a row.', 'Kevin answered 3 of 4 check-ins, 3 of them on time, the last 3 in a row.',
+      'Mercy checked in on time 3 days running.', 'Joseph checked in on time 3 days running.', 'Kevin checked in on time 3 days running.',
     ]));
   });
 });

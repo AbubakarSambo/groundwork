@@ -13,8 +13,6 @@ import { PricingService } from '../billing/pricing.service';
 import { StripeService } from '../billing/stripe.service';
 import { ApiAccessService } from '../public-api/api-access.service';
 import { ThreeMonthsOnTheHouseService } from '../billing/three-months-on-the-house.service';
-import { AuthService } from '../auth/auth.service';
-import { SuitesService } from '../suites/suites.service';
 import { OUR_NUMBER_KEY } from '../whatsapp/groundworks-own-number';
 
 /**
@@ -342,9 +340,6 @@ describe('only Groundwork staff can open it, and no secret is ever served or log
         { provide: StripeService, useValue: anything() },
         { provide: ApiAccessService, useValue: anything() },
         { provide: ThreeMonthsOnTheHouseService, useValue: anything() },
-        /* The back office now makes a new organisation with its suites (the 19 December demo run, issue 13); its route is walked with the rest. */
-        { provide: AuthService, useValue: anything() },
-        { provide: SuitesService, useValue: anything() },
         OtpGuard,
       ],
     }).setLogger(captor).compile();

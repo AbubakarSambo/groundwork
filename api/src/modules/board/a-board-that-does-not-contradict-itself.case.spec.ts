@@ -1,6 +1,7 @@
 import { ReportsService } from '../reports/reports.service';
 import { BoardService } from './board.service';
 import { prismaFor, THE_CLOCK } from './__fixtures__/a-page-that-contradicts-itself';
+import { theDisagreementTheReportOpensWith } from './the-quick-read-agrees-with-the-report';
 
 /**
  * A BOARD THAT DOES NOT CONTRADICT ITSELF, AS EACH PERSON READS IT (review of 1 October 2026,
@@ -59,9 +60,7 @@ describe('the sales board: one count per thing, and nobody with something open i
   });
 });
 
-/* Changed in fix plan 16 (V3, D-02-R16-04): the tile reads the report's one list of differences, which now holds the difference the opening
-   names (the fixture's report, as the writer keeps it); it was patched from the opening's words, a text match that is deleted. */
-describe('the contract review board: the quick read counts the report\'s list', () => {
+describe('the contract review board: the quick read says what the report opens with', () => {
   for (const [who, userId, role] of readers.contract) {
     it(`${who} reads the difference on the tile, not "no disagreement"`, async () => {
       const b = await boardFor('contract', userId, role);
@@ -70,6 +69,7 @@ describe('the contract review board: the quick read counts the report\'s list', 
       expect(b.quickRead[0]).toEqual(expect.objectContaining({
         label: 'Differences',
         value: '1',
+        sub: 'People said different things about what the service agreement means.',
       }));
       expect(JSON.stringify(b.quickRead)).not.toMatch(/no disagreement/i);
     });
@@ -79,5 +79,19 @@ describe('the contract review board: the quick read counts the report\'s list', 
     const b = await boardFor('contract', 'u-adaeze');
     const frank = (b.eachPerson as any[]).find((r) => r.who === 'Frank Mbeki');
     expect(frank.says).toBe('Frank Mbeki has checked in.');
+  });
+});
+
+describe('the disagreement a report opens with', () => {
+  it('is read from the report\'s own words, and counted where the report counts it', () => {
+    expect(theDisagreementTheReportOpensWith('Both people have answered. They disagree on what the service agreement means. You say it is for resolving critical issues.'))
+      .toEqual({ topic: 'what the service agreement means', count: 1 });
+    expect(theDisagreementTheReportOpensWith('All four people have answered. They disagree on three things: the main obstacle to getting facilities approved, whether individual targets include an amount disbursed, and the final date for the quarter.'))
+      .toEqual({ topic: 'the main obstacle to getting facilities approved', count: 3 });
+  });
+
+  it('and is nothing where the report says nobody disagrees', () => {
+    expect(theDisagreementTheReportOpensWith('Both people have answered. Nobody disagrees on the date.')).toBeNull();
+    expect(theDisagreementTheReportOpensWith('Both people have answered. They agree on the target.')).toBeNull();
   });
 });

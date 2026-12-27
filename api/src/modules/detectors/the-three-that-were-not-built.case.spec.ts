@@ -219,39 +219,3 @@ describe('the onboarding window is when they started the ROLE, not when they joi
     expect(keys).toContain('no_checkin:boss');
   });
 });
-
-describe('a run is the one current set of findings (D-101)', () => {
-  it('retires a finding the run no longer sees, keeps the ones it still sees, and leaves a mirrored one alone', async () => {
-    /*
-     * Aisha's "has never given their own account of their work" of 11 January was still served by GET /findings and
-     * before-a-conversation after a run on 12 January that did not find it. Ada still has no manager, so hers is seen again.
-     */
-    const retired: any[] = [];
-    const empty = { findMany: async () => [], findFirst: async () => null,
-      create: async () => ({}), update: async () => ({}), upsert: async () => ({}) };
-    const standing = [{ id: 'aisha-no-checkin' }, { id: 'ada-no-lead' }];
-    const mocked: any = {
-      detectionQuietPeriod: { findMany: async () => [] },
-      subject: { findMany: async () => [] },
-      person: { findMany: async () => [
-        { externalId: 'ceo', managerExternalId: null, active: true, createdAt: new Date('2024-01-01'), email: 'ceo@x.com' },
-        { externalId: 'ada', managerExternalId: 'departed', active: true, createdAt: new Date('2024-01-01'), email: 'ada@x.com' },
-      ] },
-      detectorResult: {
-        /* The run's own findings: never the mirrored ones, which carry a sourcePatternDetectionId. */
-        findMany: async ({ where }: any) => (where?.sourcePatternDetectionId === null ? standing : []),
-        findFirst: async ({ where }: any) => (where?.key === 'no_lead' && where?.personExternalId === 'ada' ? { id: 'ada-no-lead' } : null),
-        update: async () => ({}),
-        create: async () => ({}),
-        updateMany: async (a: any) => { retired.push(a); return { count: a.where.id.in.length }; },
-      },
-    };
-    const prisma: any = new Proxy(mocked, { get: (t, k: string) => t[k] ?? empty });
-    const { DetectorsService } = require('./detectors.service');
-    const { OnboardingService } = require('../grounds/onboarding.service');
-    await new DetectorsService(prisma, new OnboardingService(prisma)).run('org-a');
-    expect(retired).toHaveLength(1);
-    expect(retired[0].where.id.in).toEqual(['aisha-no-checkin']);
-    expect(retired[0].data.resolvedAt).toBeInstanceOf(Date);
-  });
-});

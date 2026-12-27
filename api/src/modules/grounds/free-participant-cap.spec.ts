@@ -1,4 +1,3 @@
-import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { BadRequestException } from '@nestjs/common';
 import { GroundsService } from './grounds.service';
 import { whilePayingIsPossible } from '../billing/paying-is-possible-for-specs';
@@ -62,10 +61,7 @@ function makeService(ground: any, existingParticipantCount: number, org: any = {
   };
   const email: any = { sendParticipantInvite: jest.fn(async () => ({})) };
   const usage: any = { emit: () => Promise.resolve() };
-  /* The organisation's lock and the reads of the one owner of a place (group C third review). */
-  whatTheOwnerOfAPlaceNeeds(prisma);
-  whatTheOwnerOfAPlaceNeeds(tx);
-  return new GroundsService(prisma, email, { /* the seat read: these fixtures have room - see added-but-waiting-for-a-seat.ts */ seatsIncludedFor: async () => null, theSeatsThePlanIncludes: async () => null } as any, { emit: () => Promise.resolve() } as any, usage, {} as any,
+  return new GroundsService(prisma, email, { /* the seat read: these fixtures have room - see added-but-waiting-for-a-seat.ts */ seatsIncludedFor: async () => null } as any, { emit: () => Promise.resolve() } as any, usage, {} as any,
       // 7th dep: the model, for the context chat (G37/G23). Unused here.
       { respond: async () => '' } as any,
     );

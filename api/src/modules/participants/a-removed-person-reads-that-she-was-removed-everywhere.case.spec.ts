@@ -26,9 +26,9 @@ describe('somebody who was removed', () => {
   it('is told on WhatsApp that she was removed, not that her number waits to be linked', () => {
     const src = readFileSync(join(__dirname, '..', 'public-api', 'whatsapp-for-an-organisation.service.ts'), 'utf8');
     const removed = src.indexOf('await say(REMOVED_FROM_THE_CHECK_IN)');
-    /* A roster number with no sign-in is no longer refused at all (channels week 1, run 3); somebody removed is still told so. */
+    const waiting = src.indexOf('is not connected to a Groundwork sign-in yet');
     expect(removed).toBeGreaterThan(0);
-    expect(src).not.toContain('is not connected to a Groundwork sign-in yet');
+    expect(removed).toBeLessThan(waiting);
     expect(REMOVED_FROM_THE_CHECK_IN).toBe('You were removed from this check-in, so you can no longer open it. If that is a mistake, ask the person who runs it.');
   });
 

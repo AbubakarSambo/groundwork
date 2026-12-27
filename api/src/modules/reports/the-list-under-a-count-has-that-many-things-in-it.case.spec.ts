@@ -19,7 +19,7 @@ describe('the list under a count has that many things in it', () => {
   });
 
   it('a ratio never has a numerator larger than its denominator', () => {
-    const c = howMuchThereIsToGoOn({ answered: 5, ofPeople: 4, proof: { said: 3, proved: 7 }, specificityLevel: null } as any);
+    const c = howMuchThereIsToGoOn({ answered: 5, ofPeople: 4, documented: 7, saidInAll: 3, specificityLevel: null } as any);
     expect(JSON.stringify(c)).not.toMatch(/5 of 4|7 of 3/);
   });
 });

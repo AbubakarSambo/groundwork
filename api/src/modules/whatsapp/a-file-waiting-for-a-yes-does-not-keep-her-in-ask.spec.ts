@@ -16,7 +16,7 @@ function patience() {
   h.whatsapp.fetchMediaOn.mockResolvedValue({ buffer: Buffer.from('jpeg'), mimeType: 'image/jpeg' });
   (h.service as any).documents = { textOutOf: jest.fn(async () => '') };
   h.assistant.aFileArrived = jest.fn(async () => ({ for: 'receipt', reply: { blocks: [{ type: 'text', body: SAID_BACK }, { type: 'proposal', proposalId: 'pr-receipt', summary: SAID_BACK }] } }));
-  /* Ask waits for her answer while the proposal it parked is fresh (the one reading is told of it, whatAskIsWaitingOn); the test says when it is. */
+  /* Ask waits for her answer while the proposal it parked is fresh (assistant.askIsWaitingFor); the test says when it is. */
   let askWaits = false;
   h.assistant.whatTheMessageIs = jest.fn(async () => (askWaits ? { is: 'request', checkInId: null, stops: false } : { is: 'answer', checkInId: null, stops: false }));
   const photo = { entry: [{ changes: [{ value: { messages: [{ id: `wamid.${Math.random()}`, from: '2348012345678', type: 'image', image: { id: 'm-receipt', mime_type: 'image/jpeg' } }] } }] }] };

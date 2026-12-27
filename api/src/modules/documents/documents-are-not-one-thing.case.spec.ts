@@ -1,4 +1,4 @@
-import { originFromTheFile, looksGeneratedByAModel, mayBeProof, originLabel } from './what-kind-of-thing-a-document-is';
+import { originFromTheFile, looksGeneratedByAModel, COUNTS_AS_A_SOURCE, originLabel } from './what-kind-of-thing-a-document-is';
 import { theSessionReport } from '../reports/the-session-report';
 
 describe('documents are not one thing', () => {
@@ -14,15 +14,13 @@ describe('documents are not one thing', () => {
     expect(looksGeneratedByAModel('OFFER LETTER. Delivery lead, starting 1 October. Owns the delivery board from week four. Signed A. Bello.')).toBe(false);
   });
   it('generated notes are not a source; everything else is', () => {
-    expect(mayBeProof('generated')).toBe(false);
-    for (const o of ['typed', 'photo', 'scan', 'screenshot', 'pasted', 'conversation']) expect(mayBeProof(o)).toBe(true);
+    expect(COUNTS_AS_A_SOURCE.has('generated')).toBe(false);
+    for (const o of ['typed', 'photo', 'scan', 'screenshot', 'pasted', 'conversation']) expect(COUNTS_AS_A_SOURCE.has(o)).toBe(true);
     expect(originLabel('generated')).toBe('notes written with a model');
     expect(originLabel(null)).toBeNull();
   });
 });
 
-/* Changed 25 December: the tile counts the lines the record proves (whatIsProvedOfTheLinesSaid); the kind of document a line rests on is read by
-   how much there is to go on, so that is where this is checked. */
 describe('a line backed by generated notes does not raise the documented share', () => {
   const base: any = {
     sessionNumber: 1, closed: true, agreements: [], divergences: [], previousEntries: [], previousSharedPicture: null,
@@ -34,17 +32,16 @@ describe('a line backed by generated notes does not raise the documented share',
     { type: 'COMMITMENT', text: 'I will publish the rota by Friday.', who: 'A', recallBased: false, threadKey: null, backedBy },
     { type: 'WORRY', text: 'Nobody answers at night.', who: 'A', recallBased: true, threadKey: null },
   ];
-  const whatItRestsOn = (r: any): string => JSON.stringify(r.confidence);
   it('typed source: 1 of 2 documented', () => {
     const r = theSessionReport({ ...base, entries: entries('typed') });
-    expect(whatItRestsOn(r)).not.toMatch(/photo or document behind/);
+    expect(r.atAGlance.find((t: any) => t.label === 'How much was said')!.value).toMatch(/50% documented/);
   });
   it('generated notes: still shown as backed, counted as memory', () => {
     const r = theSessionReport({ ...base, entries: entries('generated') });
-    expect(whatItRestsOn(r)).toContain('None of the 2 things people said have a photo or document behind them yet.');
+    expect(r.atAGlance.find((t: any) => t.label === 'How much was said')!.value).toBe('All from memory');
   });
   it('a document from before origins existed still counts', () => {
     const r = theSessionReport({ ...base, entries: entries(null) });
-    expect(whatItRestsOn(r)).not.toMatch(/photo or document behind/);
+    expect(r.atAGlance.find((t: any) => t.label === 'How much was said')!.value).toMatch(/50% documented/);
   });
 });

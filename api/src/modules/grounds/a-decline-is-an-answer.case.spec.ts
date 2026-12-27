@@ -23,20 +23,25 @@ import { CheckInStatus } from '@prisma/client';
  *   - not in `missing`  -> the round can finish
  *   - not in `completed` -> the report never claims an account it does not hold
  */
-function makeService(rows: { participantId: string; status: CheckInStatus; sessionNumber?: number; createdAt?: Date; partyType?: string }[]) {
-  /* The rows the one count reads (this-sessions-count.ts): everybody on the check-in, and every row of theirs. getSessionProgress
-     reads the session and who has answered it from the same owner the board's header, the check-in's page and Ask read. */
-  const at = new Date('2027-01-14T05:02:00Z');
+function makeService(rows: { participantId: string; status: CheckInStatus }[]) {
+  /* The rows the population rule reads: joined, with this session's answers attached. getSessionProgress
+     asks how-many-have-answered for both halves now rather than keeping its own copy of the clause. */
   const participants = [...new Set(rows.map((r) => r.participantId))].map((id) => ({
-    id, userId: `u-${id}`, partyType: rows.find((r) => r.participantId === id)?.partyType ?? 'PARTICIPANT', acceptedAt: at, createdAt: at,
-  }));
-  const checkIns = rows.map((r, i) => ({
-    id: `c${i}`, participantId: r.participantId, sessionNumber: r.sessionNumber ?? 1, status: r.status, createdAt: r.createdAt ?? at, availableFrom: null,
-    completedAt: r.status === CheckInStatus.COMPLETED ? at : null, closedReason: null,
-    turns: r.status === CheckInStatus.NOT_STARTED ? [] : [{ id: `t${i}`, createdAt: at }],
+    id,
+    userId: `u-${id}`,
+    checkIns: rows.filter((r) => r.participantId === id && (r.status === CheckInStatus.COMPLETED || r.status === CheckInStatus.DECLINED)).map((r) => ({ status: r.status })),
   }));
   const prisma: any = {
-    ground: { findUnique: jest.fn(async () => ({ organizationId: 'o1', scenario: null, timelineDays: null, cadence: null, cadenceDays: null, runsUntilEnded: true, participants, checkIns })) },
+    checkIn: {
+      aggregate: jest.fn(async () => ({ _max: { sessionNumber: 1 } })),
+      findMany: jest.fn(async ({ where }: any) => {
+        const wanted: CheckInStatus[] = where.status?.in ?? [where.status];
+        return rows
+          .filter((r) => wanted.includes(r.status))
+          .map((r) => ({ participantId: r.participantId, status: r.status }));
+      }),
+    },
+    groundParticipant: { findMany: jest.fn(async () => participants) },
   };
   return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
 }
@@ -47,7 +52,7 @@ describe('GW-DECLINE-01: a decline does not hold the round open', () => {
       { participantId: 'a', status: CheckInStatus.COMPLETED },
       { participantId: 'b', status: CheckInStatus.DECLINED },
     ]);
-    const p = await svc.getSessionProgress('g1', { userId: null, runsIt: true });
+    const p = await svc.getSessionProgress('g1');
     expect(p!.missingParticipantIds).toEqual([]);
     expect(p!.declinedParticipantIds).toEqual(['b']);
   });
@@ -58,7 +63,7 @@ describe('GW-DECLINE-01: a decline does not hold the round open', () => {
       { participantId: 'a', status: CheckInStatus.COMPLETED },
       { participantId: 'b', status: CheckInStatus.DECLINED },
     ]);
-    const p = await svc.getSessionProgress('g1', { userId: null, runsIt: true });
+    const p = await svc.getSessionProgress('g1');
     expect(p!.completed).toBe(1);
     expect(p!.total).toBe(2);
   });
@@ -69,7 +74,7 @@ describe('GW-DECLINE-01: a decline does not hold the round open', () => {
       { participantId: 'a', status: CheckInStatus.COMPLETED },
       { participantId: 'b', status: CheckInStatus.NOT_STARTED },
     ]);
-    const p = await svc.getSessionProgress('g1', { userId: null, runsIt: true });
+    const p = await svc.getSessionProgress('g1');
     expect(p!.missingParticipantIds).toEqual(['b']);
     expect(p!.declinedParticipantIds).toEqual([]);
   });
@@ -94,8 +99,7 @@ describe('GW-DECLINE-02: a declined session cannot be written to', () => {
   const bodyOf = (name: string) => {
     /** Generators are `async *name(`; the star is optional so the stream route is covered. */
     const m = new RegExp(`async \\*?${name}\\(checkInId: string, requestingUserId: (string|WhoIsAsking)`).exec(SRC);
-    /* 1,200 characters (17 December): open now first lets go of an open stuck past its time limit (D-359W), so its call to openOnce sits further in. */
-    return m ? SRC.slice(m.index, m.index + 1200) : '';
+    return m ? SRC.slice(m.index, m.index + 400) : '';
   };
 
   it('the loader that refuses a settled session exists and names both settled states', () => {
@@ -165,11 +169,11 @@ describe('GW-DECLINE-03: the shared report names people one way', () => {
      * names back in for the people this reader is entitled to see, and it is what the rest of the
      * report already does.
      */
-    expect(SRC).toContain('labelsForParties(everybody as any)');
+    expect(SRC).toContain('labelsForParties(active as any)');
     /* Changed with decision 115: the names now take the check-in's own setting for whether colleagues see each other,
        and the label itself is never shown (see the-ending-panel-says-names-never-labels.spec.ts). */
-    expect(SRC).toContain('namesVisibleTo(viewer?.id ?? null, everybody as any, viewerIsLead || peersAreNamed)');
-    expect(SRC).toContain('whatEachLabelIsCalled(everybody as any');
+    expect(SRC).toContain('namesVisibleTo(viewer?.id ?? null, active as any, viewerIsLead || peersAreNamed)');
+    expect(SRC).toContain('whatEachLabelIsCalled(active as any');
     expect(SRC).not.toContain('label: names.get(label) ?? label');
   });
 
@@ -180,27 +184,5 @@ describe('GW-DECLINE-03: the shared report names people one way', () => {
   it('the query selects the name, or the map has nothing to prefer', () => {
     /** Without `user`, `labelsForParties` silently falls through to roles for everybody. */
     expect(SRC).toMatch(/user: \{ select: \{ firstName: true, lastName: true, email: true \} \}/);
-  });
-});
-
-/**
- * THE GATE READS THE TEAM'S SESSION, NEVER THE LEAD'S OWN COUNT (20-day run, retest 12, D-02-R12-03). On D2U2 Achieng had answered sixteen
- * check-ins of her own when Wairimu finished her first, which is the team's session. The round was read as the highest session anybody had
- * finished, sixteen, so Wairimu was still waited on and read "Check in first, then you'll see the board." after she had checked in.
- */
-describe('a person who has answered the team\'s session is not waited on', () => {
-  it('Wairimu, who finished her first check-in, is not missing while the lead has answered sixteen of her own', async () => {
-    const lead = Array.from({ length: 16 }, (_, i) => ({ participantId: 'achieng', partyType: 'INITIATOR', sessionNumber: i + 1, status: CheckInStatus.COMPLETED, createdAt: new Date(Date.UTC(2027, 0, 14, 6 + i)) }));
-    const svc = makeService([
-      ...lead,
-      { participantId: 'wairimu', sessionNumber: 1, status: CheckInStatus.COMPLETED, createdAt: new Date('2027-01-14T05:02:09Z') },
-      { participantId: 'otieno', sessionNumber: 1, status: CheckInStatus.NOT_STARTED, createdAt: new Date('2027-01-14T05:02:09Z') },
-    ]);
-    const p = await svc.getSessionProgress('d2u2', { userId: null, runsIt: true });
-    expect(p!.sessionNumber).toBe(1);
-    expect(p!.missingParticipantIds).toEqual(['otieno']);
-    const { theyOweAnAccountFirst } = require('../board/a-board-is-not-read-before-you-answer');
-    expect(theyOweAnAccountFirst({ participantId: 'wairimu', runsThisGround: false }, p)).toBe(false);
-    expect(theyOweAnAccountFirst({ participantId: 'otieno', runsThisGround: false }, p)).toBe(true);
   });
 });

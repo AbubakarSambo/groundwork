@@ -4,7 +4,6 @@ import { BoardService } from './board.service';
 import { aPersonRecordTable } from './the-persons-record-bed';
 import { rebuildThePersonsRecords, readThePersonsRecord } from './the-persons-record-store';
 import { theRecordInWords } from './the-persons-record-in-words';
-import { thePerson } from '../conversation/who-may-read-a-line';
 import { theDirectMorningFor } from '../engagement/the-direct-morning';
 import { sendTheLeadsWeeklyLetters } from '../email/the-leads-weekly-letter';
 import { theDealsOnRecord, theCountFromTheDeals, theSalesStages, theSalesAnswer } from './a-sales-aim-is-counted-from-the-deals';
@@ -90,7 +89,7 @@ describe('Joseph’s M-Pesa code, typed as the answer to “What shows the sale 
   it('Joseph reads both of his lines about those 2 units as shown by the M-Pesa code, never “Nothing on file shows it yet”', async () => {
     const t = aPersonRecordTable();
     await rebuildThePersonsRecords(theRound15AsADatabase({ asOf: R15_FRIDAY_EVENING, personRecord: t }), R15.drop.ground.id, R15_FRIDAY_EVENING);
-    const stored = await readThePersonsRecord({ personRecord: t }, thePersonOfRound15('Joseph').participantId, thePerson(thePersonOfRound15('Joseph').participantId));
+    const stored = await readThePersonsRecord({ personRecord: t }, thePersonOfRound15('Joseph').participantId);
     const said = theRecordInWords(stored!.record, stored!.coaching, { self: true, firstName: 'Joseph' }, R15.drop.ground.label).parts.find((p) => p.heading === 'What you said and what shows it')!;
     expect(said.evidence).toContain('On Thursday 15 October you said “Juja Hardware bought 2 units today. KES 10,000 by M-Pesa.” The M-Pesa code TGH5K2M9QX shows it.');
     expect(said.evidence).toContain('On Friday 16 October you said “Mr. Mutua bought 2 units yesterday at KES 5,000 each.” The M-Pesa code TGH5K2M9QX shows it.');
@@ -100,7 +99,7 @@ describe('Joseph’s M-Pesa code, typed as the answer to “What shows the sale 
 describe('the team’s numbers, as Grace, Kevin and Joseph read them (U1, U2, U7, U8)', () => {
   it('Grace reads 53 units and KES 265,000 sold, all with proof of payment, from the four orders by name', async () => {
     const grace = await theBoardAs('Grace');
-    expect(aimSays(grace, /^Units sold by 30 October should reach 120\b/)).toEqual([['53 sold, 53 with proof of payment.', 'It is 53 now, and the aim is 120.']]);
+    expect(aimSays(grace, /120 units/)).toEqual([['53 sold, 53 with proof of payment.', 'It is 53 now, and the aim is 120.']]);
     expect(aimSays(grace, /600,000/)).toEqual([['KES 265,000 sold, KES 265,000 with proof of payment.', 'It is 265,000 now, and the aim is 600,000.']]);
     expect(grace.whereThisIsHeading.signals[0].from).toBe('From the deals. The 53 sold came from four orders, Kilele, Juja Hardware, Ngong Road Minimart and Savannah Cafe.');
   });

@@ -74,11 +74,8 @@ describe('the conversation tab', () => {
      * both pages because `CheckInHeader.tsx` draws the same five everywhere - not a private
      * redefinition either page could drift from. Both must contain it; that they AGREE is the rule.
      */
-    /* Changed for recording 18, F1.2 and F1.4: both pages now read the one list (ground-tabs.ts), so they agree by having one. */
-    expect(strip(ADMIN)).toMatch(/theCheckInPagesTabs\(/)
-    expect(strip(PARTICIPANT)).toMatch(/theCheckInPagesTabs\(/)
-    expect(strip(ADMIN)).not.toMatch(/key: 'checkin', label: 'Check-in'/)
-    expect(strip(PARTICIPANT)).not.toMatch(/key: 'checkin', label: 'Check-in'/)
+    expect(strip(ADMIN)).toMatch(/key: 'checkin', label: 'Check-in'/)
+    expect(strip(PARTICIPANT)).toMatch(/key: 'checkin', label: 'Check-in'/)
   })
 })
 

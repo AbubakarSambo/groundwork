@@ -76,9 +76,7 @@ describe('HeadlineSection: the glance line moves inside the box while there is n
       />,
     )
     expect(screen.getByText('Will we reach 25 sales by 30 September?')).toBeTruthy()
-    /* Changed 19 December (D-02-R4-01, D-01-R5-01): "None of the 12 check-ins is done yet." beside "4 of 6 people have answered" read as
-       if nothing had happened. With none done, only the one count is said. */
-    expect(screen.queryByText(/done yet/)).toBeNull()
+    expect(screen.getByText('None of the 12 check-ins is done yet.')).toBeTruthy()
     expect(screen.getByText('4 of 6 people have answered this check-in.')).toBeTruthy()
   })
 

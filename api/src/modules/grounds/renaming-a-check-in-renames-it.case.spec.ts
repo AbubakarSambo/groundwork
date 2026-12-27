@@ -64,15 +64,13 @@ describe('GW-RENAME: renaming a check-in', () => {
       .rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  /* Decision 119, H10 had it refused; the 19 December demo run, issue 8 lets an admin of the organisation keep its check-ins right (an exception
-     to decision 63, for Hafsah to confirm). */
-  it('an admin in the same organisation can while the lead is there', async () => {
+  it('an admin in the same organisation cannot while the lead is there (decision 119, H10)', async () => {
     const { service, updated } = makeService({}, { role: 'ADMIN', organizationId: 'org1' });
-    await service.updateTimeline('g1', 'u-someone-else', { label: 'Renamed by admin' });
-    expect(updated.mock.calls[0][0].data.label).toBe('Renamed by admin');
+    await expect(service.updateTimeline('g1', 'u-someone-else', { label: 'Renamed by admin' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(updated).not.toHaveBeenCalled();
   });
 
-  it('and can once the lead has left, as with the schedule', async () => {
+  it('but can once the lead has left, as with the schedule', async () => {
     const { service, updated } = makeService({}, { role: 'ADMIN', organizationId: 'org1' }, true);
     await service.updateTimeline('g1', 'u-someone-else', { label: 'Renamed by admin' });
     expect(updated.mock.calls[0][0].data.label).toBe('Renamed by admin');

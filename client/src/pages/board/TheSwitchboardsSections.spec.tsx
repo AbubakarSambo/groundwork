@@ -66,6 +66,7 @@ const blockers = [{
   id: 'blocker-1', who: 'Kwame Mensah', name: 'the approval of five applications', state: 'blocking' as const,
   says: blockerCheck[0].says,
   raised: { times: 1, firstRaisedAt: '2026-09-16', lastRaisedAt: '2026-09-16', says: 'This was raised once, on 16 September.', sessions: [1], inSessions: 'It was raised in check-in 1.' },
+  proof: { state: 'none', says: 'Nothing on record proves it yet. It rests on what Kwame Mensah said.' },
   timeGiven: 'No time has been given for it.',
   wouldClearIt: null, wouldClearItSays: 'Nobody has said what would clear it yet.', holdingUp: null,
 }]
@@ -125,17 +126,16 @@ describe('the switchboard’s 22 sections: the 13 now served, as the lead reads 
      * heading. The prototype's own example (eng.txt, "Blockers") draws one card per blocker,
      * joined on the id the two arrays already share - see `BlockersSection`. Updated here, not
      * deleted: the facts behind both old headings are still checked, just under the one heading
-     * and the "Waiting on"/"Raised" labels the joined card actually renders. The board now calls
-     * the section "What’s stuck".
+     * and the "Waiting on"/"Raised" labels the joined card actually renders.
      */
-    expect(screen.getByText('What’s stuck')).toBeTruthy()
+    expect(screen.getByText('Blockers')).toBeTruthy()
     expect(screen.getByText(blockerCheck[0].says)).toBeTruthy()
     expect(screen.getByText('Evidence index')).toBeTruthy()
     expect(screen.getByText(`“${evidenceIndex[0].said}”`)).toBeTruthy()
     expect(screen.getByText('Who is busy and who is free')).toBeTruthy()
     expect(screen.getByText(busyOrMoving.eachPerson[0].says)).toBeTruthy()
     expect(screen.getByText(busyOrMoving.cannotTellYou)).toBeTruthy()
-    expect(screen.getByText('Do these first')).toBeTruthy()
+    expect(screen.getByText('What needs you in this check-in')).toBeTruthy()
     expect(screen.getByText(leadActions[0].says)).toBeTruthy()
     expect(screen.getByText('What each side promised')).toBeTruthy()
     expect(screen.getByText('Where this could end up')).toBeTruthy()
@@ -164,7 +164,7 @@ describe('Blockers now draws for a real situation whose own row used to leave "B
   it('draws the full blocker card for OKR_ALIGNMENT (ops, sales)', async () => {
     renderBoard({ ...AS_THE_LEAD, scenario: 'OKR_ALIGNMENT' })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
-    expect(screen.getByText('What’s stuck')).toBeTruthy()
+    expect(screen.getByText('Blockers')).toBeTruthy()
     expect(screen.getByText(blockerCheck[0].says)).toBeTruthy()
     cleanup()
   })
@@ -182,13 +182,13 @@ describe('the switchboard’s 22 sections: as a participant reads them', () => {
     expect(screen.getByText('What each person has done so far')).toBeTruthy()
     /* See the lead's own test above: "Blockers" replaces "What is blocking work, and since when"
        and "Who is waiting on whom" as one joined section. */
-    expect(screen.getByText('What’s stuck')).toBeTruthy()
+    expect(screen.getByText('Blockers')).toBeTruthy()
     expect(screen.getByText('Evidence index')).toBeTruthy()
     expect(screen.getByText('What each side promised')).toBeTruthy()
     expect(screen.getByText('Contradictions')).toBeTruthy()
     /* Never drawn for a participant: the server itself never sends these two to one, but the page's
        own `shown.*` gate is checked here too, so a future bug that sent them cannot surface them. */
-    expect(screen.queryByText('Do these first')).toBeNull()
+    expect(screen.queryByText('What needs you in this check-in')).toBeNull()
     expect(screen.queryByText('Questions for you')).toBeNull()
     expect(screen.queryByText('Who is busy and who is free')).toBeNull()
     expect(screen.queryByText('Where this could end up')).toBeNull()
@@ -205,7 +205,7 @@ describe('the switchboard’s 22 sections: as a participant reads them', () => {
   it('never shows "What needs you in this check-in" to a participant, even if the server sent it', async () => {
     renderBoard({ ...AS_KWAME, leadActions: [{ id: 'l2', says: 'You need to get back to somebody.', because: 'Said on 1 September.' }] })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
-    expect(screen.queryByText('Do these first')).toBeNull()
+    expect(screen.queryByText('What needs you in this check-in')).toBeNull()
   })
 })
 
@@ -227,7 +227,7 @@ describe('"What needs you in this check-in" keeps a row even when "Work plan" sa
     renderBoard({ ...AS_THE_LEAD, leadActions: duplicateLeadActions })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
     expect(screen.getByText('Work plan')).toBeTruthy()
-    const section = screen.getByText('Do these first').closest('section') as HTMLElement
+    const section = screen.getByText('What needs you in this check-in').closest('section') as HTMLElement
     expect(within(section).getByText(workPlan[0].says)).toBeTruthy()
   })
 })
@@ -251,8 +251,7 @@ describe('Blockers: one card per blocker, built from the server\'s own blockers 
     /* 23 November (journey 3): on the rebuilt board each blocker is the design system's card (.ds-card). */
     const card = screen.getByText(blockers[0].says).closest('.ds-card') as HTMLElement
     expect(within(card).getByText(blockers[0].raised.says)).toBeTruthy()
-    /* A wait makes no proof claim (fix plan 16, V3: D-12-R16-05): the card says nothing of proof. */
-    expect(within(card).queryByText(/proves|backs what/)).toBeNull()
+    expect(within(card).getByText(blockers[0].proof.says)).toBeTruthy()
     expect(within(card).getByText(blockers[0].timeGiven)).toBeTruthy()
     expect(within(card).getByText(blockers[0].wouldClearItSays)).toBeTruthy()
     expect(within(card).getByText('Blocking')).toBeTruthy()
@@ -280,17 +279,17 @@ describe('"Decisions needed" moves for the lead, stays for everyone else', () =>
     me = { id: 'u-bisi', firstName: 'Bisi', role: 'MEMBER' }
     renderBoard({ ...AS_THE_LEAD, sections: ['decisions'], decisions })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
-    const needsYou = screen.getByText('Do these first').closest('section') as HTMLElement
+    const needsYou = screen.getByText('What needs you in this check-in').closest('section') as HTMLElement
     expect(within(needsYou).getByText(decisions[0].question)).toBeTruthy()
-    expect(screen.queryByText('You need to decide')).toBeNull()
+    expect(screen.queryByText('Decisions needed')).toBeNull()
   })
 
   it('for a participant, "Decisions needed" is still its own section, as before', async () => {
     me = { id: 'u-kwame', firstName: 'Kwame', role: 'MEMBER' }
     renderBoard({ ...AS_KWAME, sections: ['decisions'], decisions })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
-    expect(screen.getByText('You need to decide')).toBeTruthy()
-    const section = screen.getByText('You need to decide').closest('section') as HTMLElement
+    expect(screen.getByText('Decisions needed')).toBeTruthy()
+    const section = screen.getByText('Decisions needed').closest('section') as HTMLElement
     expect(within(section).getByText(decisions[0].question)).toBeTruthy()
   })
 })
@@ -301,8 +300,8 @@ describe('the switchboard’s 22 sections: never a heading with nothing under it
     renderBoard({ ...base, myParticipantId: 'p-bisi', canEditFrame: true, readOnlyNote: null })
     await screen.findByRole('heading', { name: 'Sales org, Q3' })
     for (const heading of [
-      'What could go wrong', 'Work plan', 'Timeline', 'What each person has done so far', 'What’s stuck',
-      'Evidence index', 'Who is busy and who is free', 'Do these first', 'What each side promised',
+      'What could go wrong', 'Work plan', 'Timeline', 'What each person has done so far', 'Blockers',
+      'Evidence index', 'Who is busy and who is free', 'What needs you in this check-in', 'What each side promised',
       'Where this could end up', 'Contradictions', 'Questions for you',
     ]) {
       expect(screen.queryByText(heading)).toBeNull()

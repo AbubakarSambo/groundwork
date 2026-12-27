@@ -63,26 +63,16 @@ describe('the service adds them rather than refusing', () => {
   const SRC = readFileSync(join(__dirname, 'grounds.service.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-  /*
-   * Updated 15 December 2026 (20-day run, group C third review, items 3 and 4): the seat question is asked by the one owner of a place
-   * (theirPlaceHereOnceAdded), under the organisation's lock, for an admin too; the service asks it nothing of its own any more and reads
-   * the owner's answer. The sums are the owner's: a guest inside the free allowance takes no seat, one of the organisation's own people
-   * adds a seat and frees five guests, and somebody already holding a seat here costs nothing.
-   */
-  const OWNER = readFileSync(join(__dirname, '..', 'participants', 'a-guest-is-a-guest-from-the-moment-they-are-added.ts'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-
-  it('asks the seat question before creating the row, through the one owner of a place', () => {
-    expect(OWNER).toMatch(/if \(!takesASeat\(taken, aGuest\)\) return true;/);
-    expect(OWNER).toMatch(/const withThem = aGuest \? seatsFor\(taken\.paid, taken\.guests \+ 1\) : seatsFor\(taken\.paid \+ 1, taken\.guests\);/);
-    expect(OWNER).toMatch(/pg_advisory_xact_lock/);
-    expect(SRC.indexOf("if (placed === 'held for a seat') waitingForASeat = ")).toBeGreaterThan(-1);
-    expect(SRC).not.toMatch(/isThereASeatFor|whetherThereIsRoomForOneMore/);
+  it('asks the seat question before creating the row', () => {
+    /* One seat question now, asked wherever an admin's yes gives a seat (isThereASeatFor, 26 November 2026). */
+    expect(SRC).toMatch(/return whetherThereIsRoomForOneMore\(\{ seatsTaken, seatsIncluded \}\)/);
+    expect(SRC).toMatch(/const waitingForASeat: SeatAnswer = addedByAnAdmin \? await this\.isThereASeatFor\(/);
   });
 
   /** An existing member already holds a seat; adding them to a second check-in costs nothing. */
   it('and only asks it about somebody who would need a seat', () => {
-    expect(OWNER).toMatch(/if \(here && !here\.heldForASeat\) return 'already here';/);
+    expect(SRC).toMatch(/const alreadyHereWithASeat = await db\.user\.count\(/);
+    expect(SRC).toMatch(/if \(alreadyHereWithASeat\) return \{ room: true \};/);
   });
 
   it('and adds them anyway, marked', () => {
@@ -90,7 +80,7 @@ describe('the service adds them rather than refusing', () => {
   });
 
   it('and holds the mail, so nothing reaches somebody who could not open it', () => {
-    expect(SRC).toMatch(/if \(!theMailWaits && !heldForApproval && !heldForTheirAddress && waitingForASeat\.room\) \{/);
+    expect(SRC).toMatch(/if \(!theMailWaits && !heldForApproval && waitingForASeat\.room\) \{/);
   });
 
   /**
@@ -99,8 +89,8 @@ describe('the service adds them rather than refusing', () => {
    * been written to who has never heard from us.
    */
   it('and does not claim they were invited or notified', () => {
-    expect(SRC).toMatch(/invitedAt: theMailWaits \|\| heldForApproval \|\| heldForTheirAddress \|\| !waitingForASeat\.room \? null : new Date\(\)/);
-    expect(SRC).toMatch(/notifiedAt: theMailWaits \|\| heldForApproval \|\| heldForTheirAddress \|\| !waitingForASeat\.room \|\| emailFailed \? null : new Date\(\)/);
+    expect(SRC).toMatch(/invitedAt: theMailWaits \|\| heldForApproval \|\| !waitingForASeat\.room \? null : new Date\(\)/);
+    expect(SRC).toMatch(/notifiedAt: theMailWaits \|\| heldForApproval \|\| !waitingForASeat\.room \|\| emailFailed \? null : new Date\(\)/);
   });
 
   it('and hands the lead the sentence rather than an error', () => {

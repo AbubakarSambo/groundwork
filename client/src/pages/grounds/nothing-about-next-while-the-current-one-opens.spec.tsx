@@ -40,7 +40,7 @@ const GROUND = {
    * reads the PARTICIPANT'S OWN nested `checkIns` above, which has none - so the probe fires from
    * one read of the data while the header would otherwise still be reading the other.
    */
-  checkIns: [{ id: 'c1', participantId: 'p1', sessionNumber: 1, status: 'NOT_STARTED', completedAt: null, availableFrom: new Date(Date.now() + 7 * 86_400_000).toISOString(), opensLater: true }],
+  checkIns: [{ id: 'c1', participantId: 'p1', sessionNumber: 1, status: 'NOT_STARTED', completedAt: null, availableFrom: new Date(Date.now() + 7 * 86_400_000).toISOString() }],
   signals: [],
 }
 

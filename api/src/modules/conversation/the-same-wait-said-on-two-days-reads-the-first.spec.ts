@@ -114,7 +114,7 @@ describe('the same words said on two days of a check-in that was opened again', 
   it('a line whose words she said on 4 and on 9 November reads 4 November, even when the 9 November reading is listed first', async () => {
     const a = await theAssessmentAtTheSecondClose(theTurns(`I am ${SAMPLES}.`, `Still ${SAMPLES}.`), {
       blockers: [{ words: SAMPLES, what: 'the samples', onName: 'Joseph', status: 'WAITING', from: [2] }],
-      everythingElse: [{ words: SAMPLES, from: [1] }],
+      stillOpen: [{ words: SAMPLES, from: [1] }],
     });
     const lines = theRecordLinesIn(a, () => true);
     expect(lines).toHaveLength(1);
@@ -125,7 +125,7 @@ describe('the same words said on two days of a check-in that was opened again', 
   it('where the 9 November words are longer, the line keeps its own words and their own day, as before', async () => {
     const a = await theAssessmentAtTheSecondClose(theTurns(`I am ${SAMPLES}.`, `Still ${SAMPLES}, and Peter is asking.`), {
       blockers: [{ words: `Still ${SAMPLES}, and Peter is asking.`, what: 'the samples', onName: 'Joseph', status: 'WAITING', from: [2] }],
-      everythingElse: [{ words: SAMPLES, from: [1] }],
+      stillOpen: [{ words: SAMPLES, from: [1] }],
     });
     const lines = theRecordLinesIn(a, () => true);
     expect(lines).toHaveLength(1);
@@ -146,74 +146,19 @@ describe('a wait said in other words on its second day is still raised on the fi
     expect(theRecordLinesIn(a, () => true)[0].saidAt).toBe(NINE_NOVEMBER);
   });
 
-  it('the wait row is dated 4 November, and Grace, Mercy and Joseph each read that it was first raised on 4 November', async () => {
+  it('the wait row is dated 4 November, and Grace, Mercy and Joseph each read that it was raised once, on 4 November', async () => {
     const a = await theAssessmentAtTheSecondClose(TURNS, READ);
     const waits = await theWaitsWritten(a, TURNS);
     expect(waits).toHaveLength(1);
     expect(waits[0]).toMatchObject({ fromParticipantId: 'p-mercy', onParticipantId: 'p-joseph', createdAt: new Date(FOUR_NOVEMBER) });
-    for (const who of ['p-grace', 'p-mercy', 'p-joseph']) expect(theRaisedTextFor(who, waits[0], a)).toBe('This wait began on 4 November.');
+    for (const who of ['p-grace', 'p-mercy', 'p-joseph']) expect(theRaisedTextFor(who, waits[0], a)).toBe('This was raised once, on 4 November.');
   });
 
-  /* Changed 25 December: since retest 14 (D-02-R14-05, U2) this read never ends a wait. It is written open on its first day, and ends only on the
-     line that shows it is over, by the one reader of that (a-wait-is-over-from-what-it-means.ts), which has its own specs. */
-  it('a wait read as over in her 9 November words is dated by the day it was raised, and is not ended by this read', async () => {
+  it('a wait cleared in her 9 November words is cleared on 9 November, not the day it was raised', async () => {
     const a = await theAssessmentAtTheSecondClose(theTurns("Joseph hasn't sent the samples yet.", 'Joseph brought the samples this morning.'), {
       blockers: [{ words: 'Joseph brought the samples this morning.', what: 'the samples', onName: 'Joseph', status: 'CLEARED', from: [1, 2] }],
     });
     const waits = await theWaitsWritten(a, TURNS);
-    expect(waits[0]).toMatchObject({ createdAt: new Date(FOUR_NOVEMBER), status: 'WAITING' });
-    expect(waits[0].clearedAt ?? null).toBeNull();
-  });
-});
-
-/*
- * A DAY SAID ABOUT THE ASKING IS COUNTED FROM THE DAY THEY ASKED (fix plan 19, Y5: D-02-R19-05). Zawadi told her check-in on 18 January that
- * she asked Wairimu for two plug heads "on Wednesday the 13th, she said by Thursday"; the wait was stored as due 21 January, counted from the
- * 18th, while Ask and her row said Thursday 14 January.
- */
-describe('a wait due by a day said at the asking', () => {
-  it('is due on the day after the asking, not a week after she said it', async () => {
-    const turns = theTurns('The week went well.', 'I asked Joseph for the samples on Monday the 2nd, he said by Thursday.');
-    const a = await theAssessmentAtTheSecondClose(turns, {
-      blockers: [{ words: 'I asked Joseph for the samples on Monday the 2nd, he said by Thursday.', what: 'the samples', onName: 'Joseph', status: 'WAITING', dueSaid: 'by Thursday', sinceDay: '2026-11-02', from: [2] }],
-    });
-    const [wait] = await theWaitsWritten(a, turns);
-    expect(wait.dueSaid).toBe('by Thursday');
-    expect(inNairobi(() => theDaySaid(new Date(wait.dueOn).toISOString()))).toBe('5 November');
-  });
-});
-
-/*
- * WHAT WAS TRIED IS SAID WITH THE DAY ITS WORDS WERE SAID (fix round 28, BE: D-02-R28-06). Kevin said on Friday 22 January "I asked her again on
- * Wednesday" about a wait he first raised on Monday 18 January; Still open read "Kevin said on Monday 18 January, \"I asked her again on
- * Wednesday.\"". The words were kept, their day was not, and the reader fell back to the day the wait was raised. Here Mercy raises the wait on
- * 4 November and says what she tried on 9 November.
- */
-describe('what she tried, said on the second day of a wait raised on the first', () => {
-  const TRIED = 'I asked Joseph again on Friday and he still has not sent them.';
-  const TURNS = theTurns("Joseph hasn't sent the samples yet.", TRIED);
-  const READ = { blockers: [{ words: TRIED, what: 'the samples', onName: 'Joseph', status: 'WAITING', triedSaid: 'I asked Joseph again on Friday', from: [1, 2] }] };
-
-  it('is written with the moment of her 9 November message, beside the wait raised on 4 November', async () => {
-    const a = await theAssessmentAtTheSecondClose(TURNS, READ);
-    const [wait] = await theWaitsWritten(a, TURNS);
-    expect(wait).toMatchObject({ createdAt: new Date(FOUR_NOVEMBER), triedSaid: 'I asked Joseph again on Friday', triedSaidAt: new Date(NINE_NOVEMBER) });
-  });
-
-  it('and Still open, read from the wait table, says she said it on Monday 9 November', async () => {
-    const a = await theAssessmentAtTheSecondClose(TURNS, READ);
-    const [wait] = await theWaitsWritten(a, TURNS);
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { theWaitsOverTime } = require('../reports/the-waits-in-what-the-record-shows');
-    /* The table gives back only what is asked for, as the database does. */
-    const only = (row: any, select: any) => Object.fromEntries(Object.keys(select).filter((k) => select[k] === true).map((k) => [k, row[k] ?? null]));
-    const prisma: any = {
-      groundDependency: { findMany: jest.fn(async ({ select }: any) => [only({ ...wait, status: 'WAITING', escalatedAt: null }, select)]) },
-      checkIn: { findMany: jest.fn(async () => [{ participantId: 'p-mercy', sessionNumber: 1 }]) },
-    };
-    const [said] = await inNairobi(() => theWaitsOverTime(prisma, 'g-sales', (id: string | null) => NAMES[id ?? ''] ?? 'somebody', 1));
-    console.log(`WHAT STILL OPEN SAYS\n${said.say}`);
-    expect(said.say).toContain('Mercy said on Monday 9 November, “I asked Joseph again on Friday.”');
-    expect(said.say).not.toContain('4 November');
+    expect(waits[0]).toMatchObject({ createdAt: new Date(FOUR_NOVEMBER), clearedAt: new Date(NINE_NOVEMBER) });
   });
 });

@@ -78,8 +78,7 @@ describe('the role question comes last, and not from the model', () => {
     expect(ONBOARD).not.toMatch(/SAY WHAT THIS STAGE IS/);
     expect(ONBOARD).toMatch(/NO INTRO LINE AT ALL/);
     /* And the disclaimer framing is banned outright, because it is what the model reached for. */
-    /* Changed for the round 4 review (20-day run): the setup instructions no longer use the word "account", so this line says the same without it. */
-    expect(ONBOARD).toMatch(/What they type here is what they said, and nothing grander/);
+    expect(ONBOARD).toMatch(/Never call what they type here an account/);
   });
 
   it('and never tells somebody the product cannot run without their own account', () => {

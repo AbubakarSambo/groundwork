@@ -21,8 +21,8 @@ vi.mock('@/stores/auth', () => ({
 }))
 vi.mock('@/api/conversation', () => ({
   conversationApi: {
-    transcript: vi.fn(), sessionReport: vi.fn(), open: vi.fn(), send: vi.fn(), complete: vi.fn(), decline: vi.fn(),
-    artifact: vi.fn().mockResolvedValue({ artifact: null }),
+    transcript: vi.fn(), open: vi.fn(), send: vi.fn(), complete: vi.fn(), decline: vi.fn(),
+    artifact: vi.fn().mockResolvedValue({ artifact: null }), documentReceived: vi.fn().mockResolvedValue({ reply: '' }),
   },
   streamMessage: vi.fn().mockRejectedValue(new Error('no stream in tests')),
 }))
@@ -32,7 +32,7 @@ vi.mock('@/api/documents', () => ({ documentsApi: { upload: vi.fn(), list: vi.fn
 /* How long a check-in takes, as the server serves it from its one owner (participants/when-it-asks.ts). */
 vi.mock('@/api/entry', () => ({ entryApi: { aCheckInTakes: vi.fn().mockResolvedValue('About ten minutes') } }))
 vi.mock('@/api/grounds', () => ({
-  groundsApi: { get: vi.fn(), getMyCheckinStatus: vi.fn(), myWork: vi.fn() },
+  groundsApi: { get: vi.fn(), getMyCheckinStatus: vi.fn() },
 }))
 
 
@@ -96,8 +96,6 @@ beforeEach(() => {
   me = { id: 'u-miriam', firstName: 'Miriam', email: 'miriam@x.test' }
   ;(groundsApi.get as any).mockResolvedValue(SALES)
   ;(groundsApi.getMyCheckinStatus as any).mockResolvedValue({ participantId: 'p-m', partyType: 'PARTICIPANT', checkIns: [], latestStatus: null, latestSessionNumber: null })
-  /* Changed for D-255A: "Your report is ready" is said only once the session report's one state says it is there, so Miriam's is served ready. */
-  ;(conversationApi.sessionReport as any).mockResolvedValue({ report: { summary: 'x' }, state: 'ready', finishedAt: '2027-01-13T10:00:00Z', sessionNumber: 38, groundId: 'g1', isInitiator: false })
   ;(conversationApi.transcript as any).mockResolvedValue({
     checkIn: { status: 'IN_PROGRESS', sessionNumber: 38, groundId: 'g1' },
     mayCompleteAfter: 5,
@@ -168,25 +166,23 @@ describe('the header', () => {
   })
 })
 
-/* 23 December (Hafsah, the version 5 check-in): answers to tap are back, wherever the engine sends them. It has sent none since 3
-   November, and then the person gets three taps that are true under any question. */
-describe('what a person can tap instead of typing', () => {
-  it('draws the engine’s own answers when a turn carries some', async () => {
+/* Was "suggested answers under the question": the engine sends none since 3 November, and the screen draws none (Hafsah, 3 November
+   evening: "no ... suggested answers"). The person types, as the prototype shows. */
+describe('no suggested answers under the question', () => {
+  it('draws none even when a turn carries some', async () => {
     ;(conversationApi.transcript as any).mockResolvedValue({
       checkIn: { status: 'IN_PROGRESS', sessionNumber: 38, groundId: 'g1' },
       turns: [{ id: 't1', role: 'AI', content: OPENING, suggestedAnswers: ['Not yet'] }],
     })
     renderChat()
     await findByText(OPENING, {}, { timeout: 5000 })
-    await findByText('Not yet', {}, { timeout: 5000 })
-    expect(screen.getByRole('button', { name: 'Not yet' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Ask me another way' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Not yet' })).toBeNull()
   })
 
-  it('draws no answers of its own when the engine sends none, and the three old fixed chips are gone', async () => {
+  it('draws nothing when the engine sends none, and the three fixed chips are gone', async () => {
     renderChat()
     await findByText(OPENING, {}, { timeout: 5000 })
-    expect(screen.queryByRole('group', { name: 'Answers to tap' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Suggested answers' })).toBeNull()
     expect(screen.queryByText('What am I missing?')).toBeNull()
     expect(screen.queryByText('What do I carry forward?')).toBeNull()
     expect(screen.getByPlaceholderText('Type your answer')).toBeTruthy()
@@ -288,38 +284,8 @@ describe('the + button', () => {
     expect(await findByText('What does it show? One line is enough; you can skip it.')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('What does it show?'), { target: { value: 'The quote I sent' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add to check-in' }))
-    /* Changed for the 21 December demo run (F1.9): the check-in's id goes with it, so the server answers the file itself, not the page. */
-    await waitFor(() => expect(documentsApi.upload).toHaveBeenCalledWith('g1', photo, false, 'The quote I sent', { checkInId: 'ci1' }))
+    await waitFor(() => expect(documentsApi.upload).toHaveBeenCalledWith('g1', photo, false, 'The quote I sent', { fromTheCheckIn: true }))
     expect(await findByText(/* Changed 22 November 2026: no privacy note on screen; it says what happened to the file. */ 'You added “green-mart-quote.heic”, and it is kept with this check-in.', {}, { timeout: 5000 })).toBeTruthy()
-  })
-
-  it('shows her note as her words, then the reply the server wrote to the file, read from the check-in (the 21 December demo run, F1.9)', async () => {
-    const REPLY = 'Your photo of the Green Mart quote shows 20 units at KES 90,000. Did Green Mart say when they will decide?'
-    ;(documentsApi.upload as any).mockResolvedValue({ id: 'd1', name: 'green-mart-quote.heic', mimeType: 'image/heic', uploadedAt: '', assessment: null, visibility: 'OWN' })
-    renderChat()
-    await findByText(OPENING, {}, { timeout: 5000 })
-    const input = document.getElementById('doc-upload') as HTMLInputElement
-    fireEvent.change(input, { target: { files: [new File(['x'], 'green-mart-quote.heic', { type: 'image/heic' })] } })
-    await findByText('What does it show? One line is enough; you can skip it.')
-    fireEvent.change(screen.getByLabelText('What does it show?'), { target: { value: 'The quote I sent' } })
-    /* The server keeps her note and writes the file's reply on the check-in; the page reads it from there, not from a call of its own.
-       First the check-in as it stands when she presses the button, then as the server has written it. */
-    /* Changed for recording 17: the server says the file is still being answered until its reply and card are written, and the page waits on that. */
-    ;(conversationApi.transcript as any).mockResolvedValueOnce({ checkIn: { status: 'IN_PROGRESS', sessionNumber: 38, groundId: 'g1' }, turns: [{ id: 't1', role: 'AI', content: OPENING }], cardsStillComing: true })
-    ;(conversationApi.transcript as any).mockResolvedValue({
-      checkIn: { status: 'IN_PROGRESS', sessionNumber: 38, groundId: 'g1' },
-      turns: [{ id: 't1', role: 'AI', content: OPENING }, { id: 't2', role: 'PERSON', content: 'The quote I sent' }, { id: 't3', role: 'AI', content: REPLY }],
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Add to check-in' }))
-    /* The one wait reads the check-in every three seconds, so the reply is read on its second reading, then typed out. */
-    await settle()
-    expect(await findByText(REPLY)).toBeTruthy()
-    const text = document.body.textContent ?? ''
-    expect(text.indexOf('The quote I sent')).toBeLessThan(text.indexOf('You added “green-mart-quote.heic”, and it is kept with this check-in.'))
-    expect(text.indexOf('You added “green-mart-quote.heic”')).toBeLessThan(text.indexOf(REPLY))
-    /* Said once: the page asks for nothing itself, and the reply is not shown twice. */
-    expect(screen.getAllByText(REPLY)).toHaveLength(1)
-    expect(screen.getAllByText('The quote I sent')).toHaveLength(1)
   })
 })
 
@@ -379,11 +345,11 @@ describe('the end card, once Groundwork has closed the conversation', () => {
     expect(screen.queryByText(/also answers a check-in/)).toBeNull()
     expect(screen.queryByText('If you don’t want to talk about something yet, that’s fine. You can leave it for now.')).toBeNull()
     expect(document.querySelector('details')).toBeNull()
-    expect(screen.getByRole('button', { name: /^(Yes, that’s right|Finish)$/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'That’s right, finish' })).toBeTruthy()
     /* Changed in F5: no "Change something"; with nothing written, the sentence offers to be told what is missing. */
     expect(screen.getByRole('button', { name: 'tell me' })).toBeTruthy()
     // The engine sent no lines for the record, so none are made up.
-    expect(screen.queryByText(/Here’s what I wrote down. Is it right?|What is now in your record/)).toBeNull()
+    expect(screen.queryByText(/What goes in your record|What is now in your record/)).toBeNull()
     expect(screen.queryByText('Your team will see what you said today, and a short summary of what moved.')).toBeNull()
     // No suggested answers under the closing message: the card has its own buttons.
     expect(screen.queryByRole('group', { name: 'Suggested answers' })).toBeNull()
@@ -401,7 +367,7 @@ describe('the end card, once Groundwork has closed the conversation', () => {
     // Record lines are sent, so the claim is true, and the full closing message stays.
     await answerTheLastQuestion(CLOSING)
     /* The approved rename of "1. What is now in your record" (sales-first.md), with no number. */
-    expect(screen.getByRole('heading', { name: 'Here’s what I wrote down. Is it right?' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'What goes in your record' })).toBeTruthy()
     expect(screen.queryByText(/What is now in your record/)).toBeNull()
     expect(screen.getByText('Green Mart will buy in January')).toBeTruthy()
     expect(screen.getByText('You said this. It will count next quarter, from October.')).toBeTruthy()
@@ -458,7 +424,7 @@ describe('the end card, once Groundwork has closed the conversation', () => {
     closesOnTheNextAnswer()
     await answerTheLastQuestion()
     fireEvent.click(screen.getByRole('button', { name: 'tell me' }))
-    expect(screen.queryByRole('button', { name: /^(Yes, that’s right|Finish)$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'That’s right, finish' })).toBeNull()
     expect(screen.queryByText('That’s everything for today')).toBeNull()
     expect((screen.getByPlaceholderText('Type your answer') as HTMLTextAreaElement).disabled).toBe(false)
     expect(conversationApi.complete).not.toHaveBeenCalled()
@@ -473,7 +439,7 @@ describe('the end card, once Groundwork has closed the conversation', () => {
  * work.", which closes leaving the person where they are. The report itself is read in My work
  * (your-report-lives-in-my-work.spec.tsx). These tests read what Miriam now sees.
  */
-describe('the end, after “Yes, that’s right”', () => {
+describe('the end, after “That’s right, finish”', () => {
   async function finish(opts: { qc?: QueryClient } = {}) {
     ;(groundsApi.get as any).mockResolvedValue({ ...SALES, checkIns: [{ id: 'ci1', participantId: 'p-m', sessionNumber: 38, status: 'COMPLETED' }], roundCompletions: [] })
     ;(conversationApi.transcript as any).mockResolvedValue({
@@ -484,8 +450,8 @@ describe('the end, after “Yes, that’s right”', () => {
     ;(conversationApi.complete as any).mockResolvedValue({ status: 'COMPLETED' })
     renderChat(opts.qc)
     await typeAndSend('I’ll visit Westgate Deli on Friday')
-    fireEvent.click(await findByRole('button', { name: /^(Yes, that’s right|Finish)$/ }, { timeout: 6000 }))
-    await findByText(/Your report is (ready in|being written)/, {}, { timeout: 6000 })
+    fireEvent.click(await findByRole('button', { name: 'That’s right, finish' }, { timeout: 6000 }))
+    await findByText(/Your report is ready in/, {}, { timeout: 6000 })
   }
 
   it('marks the ground, grounds and board queries stale the moment a session completes', async () => {
@@ -507,14 +473,6 @@ describe('the end, after “Yes, that’s right”', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByText('I’ll visit Westgate Deli on Friday')).toBeTruthy()
     expect(screen.getByText('That’s all for today. Is anything wrong?')).toBeTruthy()
-  })
-
-  /* D-191, D-255A: Halima read "Your report is ready in My work" while My work said "This check-in is still open, so it has no report of its own yet." */
-  it('does not say the report is ready while the report is not there yet', async () => {
-    ;(conversationApi.sessionReport as any).mockResolvedValue({ report: null, state: 'open', says: 'This check-in is still open, so it has no report of its own yet.', finishedAt: null, sessionNumber: 38, groundId: 'g1', isInitiator: false })
-    await finish()
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Done. Thanks, Miriam. Your report is being written, and it will be in My work when it is done.')).toBeTruthy()
-    expect(screen.queryByText(/Your report is ready/)).toBeNull()
   })
 
   it('reads none of the old end page', async () => {

@@ -12,18 +12,15 @@ const HOUR = 60 * 60 * 1000;
 
 function make(opts: { viaInvitation?: boolean; createdAt?: Date; lastRemindedAt?: Date | null; owner?: string | null; none?: boolean; seatsFull?: boolean } = {}) {
   const request = {
-    id: 'r1', userId: 'u-peter', email: 'peter@ouma.test', organizationId: 'o1', groundId: null, requestedByUserId: 'u-wairimu',
+    id: 'r1', userId: 'u-peter', email: 'peter@ouma.test', organizationId: 'o1', groundId: 'g1', requestedByUserId: 'u-wairimu',
     createdAt: opts.createdAt ?? new Date(Date.now() - 30 * HOUR), lastRemindedAt: opts.lastRemindedAt ?? null,
     viaInvitation: opts.viaInvitation ?? true, organization: { name: 'Baridi Appliances' },
   };
   const sent: any[] = [];
   const updates: any[] = [];
   const prisma: any = {
-    /* Waiting, as the one reader of waiting reads it: their place here held, with the request below (third review, item 6). "Almost in" is
-       for somebody with no check-in to do meanwhile, so the request carries none (updated 15 December 2026, group C third review). */
-    organizationMembership: { findUnique: jest.fn(async () => ({ heldForASeat: true })) },
     membershipRequest: {
-      findFirst: jest.fn(async ({ where }: any) => (opts.none || where.userId !== 'u-peter' || (where.organizationId && where.organizationId !== request.organizationId) ? null : request)),
+      findFirst: jest.fn(async ({ where }: any) => (opts.none || where.userId !== 'u-peter' ? null : request)),
       update: jest.fn(async (a: any) => { updates.push(a); return {}; }),
     },
     organization: { findUnique: jest.fn(async () => ({ ownerUserId: opts.owner === undefined ? 'u-grace' : opts.owner })) },
@@ -62,13 +59,6 @@ describe('the person waiting reads their own request', () => {
     const r: any = await door.myOwnRequest('u-peter');
     expect(r.admin).toBeNull();
     expect(r.inviterFirstName).toBeNull();
-  });
-
-  /* D-19-04 (20-day run): a request waiting at another organisation is never a wall in front of the one they are in. */
-  it('in their own organisation, a request waiting at another reads nothing', async () => {
-    const { door } = make();
-    expect(await door.myOwnRequest('u-peter', 'o-their-own')).toEqual({ waiting: false });
-    expect(((await door.myOwnRequest('u-peter', 'o1')) as any).waiting).toBe(true);
   });
 
   it('somebody else, or somebody not waiting, reads nothing', async () => {
@@ -124,27 +114,5 @@ describe('"Remind", once a day', () => {
     const { door, sent } = make({ viaInvitation: false });
     await expect(door.remind('u-peter')).rejects.toThrow('There is nobody to remind for this request. The admins have already been asked.');
     expect(sent).toHaveLength(0);
-  });
-});
-
-/* D-12-R16-07 (20-day run, retest 16): Grace was added to a check-in and answered it by email; her Check-ins tab showed nothing and said
-   nothing. A request from a check-in is no wall, so she is not sent to "Almost in", and the same reader says why the list is empty. */
-describe('somebody added to a check-in, whom an admin is still to let in', () => {
-  function grace(heldHere: boolean) {
-    const prisma: any = {
-      organizationMembership: { findUnique: jest.fn(async () => ({ heldForASeat: heldHere })) },
-      membershipRequest: { findFirst: jest.fn(async ({ where }: any) => (where.groundId === null ? null : { id: 'r-g', groundId: 'g-s3' })) },
-      organization: { findUnique: jest.fn(async () => ({ name: 'Kerio Microfinance' })) },
-    };
-    return new WhoIsWaitingAtTheDoorService(prisma, {} as any, { canInviteMember: jest.fn(async () => ({ allowed: true })) } as any);
-  }
-  it('is not waiting at the door, and reads why her check-ins are not listed', async () => {
-    expect(await grace(true).myOwnRequest('u-grace', 'o-kerio')).toEqual({
-      waiting: false,
-      listedOnceLetIn: 'Your check-ins show here once an admin at Kerio Microfinance lets you in. Until then, you answer each one from the email or WhatsApp message it comes in.',
-    });
-  });
-  it('once let in, reads nothing of the kind', async () => {
-    expect(await grace(false).myOwnRequest('u-grace', 'o-kerio')).toEqual({ waiting: false });
   });
 });

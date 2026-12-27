@@ -57,27 +57,31 @@ const PARKED = {
   payload: { text: 'send the comparison', dueSaid: null },
 };
 
-/*
- * CHANGED (channels month, run 9, R9-17): a promise in their own words is written down as they said it, with no yes asked for. Halima's "I'll
- * send you the aged debtors list by Wednesday" was offered back for a yes she never gave, so Ask later told her she had promised nothing. These
- * three tests checked the old offer: that it was offered, never on the first turn, and that nothing was written. They now check what she reads.
- */
-describe('a promise said in passing', () => {
-  it('is written down as they said it, and they are told so', async () => {
-    const { service, proposals, commitments } = svc();
+describe('propose', () => {
+  it('offers to note down something said in passing', async () => {
+    const { service, proposals } = svc();
     const r = await service.respond('org-a', 'p1', "I'll send the comparison by Wednesday");
-    expect(r.lane).toBe('confirm_commitment');
-    expect((r.blocks[0] as any).body).toBe('You said you would send the comparison by Wednesday, and I have written that down.');
-    expect(r.blocks.some((b) => b.type === 'proposal')).toBe(false);
-    expect(proposals).toHaveLength(0);
-    expect(commitments).toHaveLength(1);
-    expect(commitments[0]).toMatchObject({ text: 'send the comparison by Wednesday', dueSaid: 'by Wednesday', dueAt: null, source: 'said_in_a_message' });
+    expect(r.lane).toBe('propose_commitment');
+    expect(r.blocks.some((b) => b.type === 'proposal')).toBe(true);
+    expect(proposals).toHaveLength(1);
   });
 
-  it('is written down on the first turn too, because it is what they said', async () => {
-    const { service, commitments } = svc({ turns: 0 });
+  it('NEVER on the first turn', async () => {
+    /*
+     * Not politeness. Offering to write something down within a second of a stranger opening a
+     * panel, before it has answered a single question, is the behaviour that makes somebody decide
+     * this thing is going to be a problem.
+     */
+    const { service, proposals } = svc({ turns: 0 });
+    const r = await service.respond('org-a', 'p1', "I'll send the comparison by Wednesday");
+    expect(r.lane).toBe('unplaced');
+    expect(proposals).toHaveLength(0);
+  });
+
+  it('writes nothing on its own', async () => {
+    const { service, commitments } = svc();
     await service.respond('org-a', 'p1', "I'll send the comparison by Wednesday");
-    expect(commitments).toHaveLength(1);
+    expect(commitments).toHaveLength(0);
   });
 });
 

@@ -21,8 +21,8 @@ function sweep(othersAdded: boolean, opts: { madeAt?: Date; told?: boolean; outc
     participant: { id: 'p-w', email: lead.email, userId: 'u-w', lastNudgedAt: null, user: { firstName: 'Wairimu', emailNotifications: true, isActive: true, deletedAt: null } },
   };
   const round = [
-    { id: 'p-w', userId: 'u-w', managingOnly: false, user: { isActive: true, deletedAt: null }, checkIns: [{ status: 'NOT_STARTED', createdAt: row.createdAt }] },
-    ...(othersAdded ? [{ id: 'p-o', userId: 'u-o', managingOnly: false, user: { isActive: true, deletedAt: null }, checkIns: [{ status: 'NOT_STARTED', createdAt: row.createdAt }] }] : []),
+    { id: 'p-w', userId: 'u-w', managingOnly: false, user: { isActive: true, deletedAt: null, awaitingOrgApproval: false }, checkIns: [{ status: 'NOT_STARTED', createdAt: row.createdAt }] },
+    ...(othersAdded ? [{ id: 'p-o', userId: 'u-o', managingOnly: false, user: { isActive: true, deletedAt: null, awaitingOrgApproval: false }, checkIns: [{ status: 'NOT_STARTED', createdAt: row.createdAt }] }] : []),
   ];
   const sent: any[] = [];
   const nudges: string[] = [];

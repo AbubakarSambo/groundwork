@@ -56,7 +56,7 @@ describe('changing how long a ground runs', () => {
     const svc = makeService(GROUND);
     await svc.updateTimeline('g1', 'participant', { timelineWeeks: 4 }).catch((e: any) => {
       /* Decision 119, H10: the one plain refusal every set-up change gives. */
-      expect(e.message).toBe('Only the person who runs this check-in, or an admin of the organisation, can change how it is set up. Nothing was changed.');
+      expect(e.message).toBe('Only the person who runs this check-in can change how it is set up. An admin can only do that once that person has left the organisation. Nothing was changed.');
     });
   });
 

@@ -1,17 +1,12 @@
-import { readATranscription, isAudio, GeminiTranscriber, theTranscriptKept } from './the-transcriber';
+import { readATranscription, isAudio, GeminiTranscriber } from './the-transcriber';
 
 describe('reading what the model sent back', () => {
   it('takes the words and only the unclear phrases that really are in them', () => {
     expect(readATranscription('```json\n{"text":"I met Mr Okonkwo on Friday.","unclear":["Mr Okonkwo","something not said"]}\n```')).toEqual({ ok: true, text: 'I met Mr Okonkwo on Friday.', unclear: [{ heard: 'Mr Okonkwo' }] });
   });
-  it('is a failure, never an empty answer: nothing heard when there are no words, not read yet when the answer is not the shape asked for', () => {
+  it('is a failure, never an empty answer, when there are no words or the answer is not the shape asked for', () => {
     expect(readATranscription('{"text":"  ","unclear":[]}')).toEqual({ ok: false });
-    expect(readATranscription('I am sorry, I cannot do that.')).toEqual({ ok: false, notReadYet: true });
-  });
-  it('keeps the words, an empty transcript where nothing was heard, and none at all while it is not read yet (recording 8, cause B)', () => {
-    expect(theTranscriptKept({ ok: true, text: 'The bill passed its second reading.', unclear: [] })).toBe('The bill passed its second reading.');
-    expect(theTranscriptKept({ ok: false })).toBe('');
-    expect(theTranscriptKept({ ok: false, notReadYet: true })).toBeNull();
+    expect(readATranscription('I am sorry, I cannot do that.')).toEqual({ ok: false });
   });
 });
 
@@ -25,13 +20,13 @@ describe('what counts as audio', () => {
 });
 
 describe('the Gemini transcriber', () => {
-  it('sends the audio through the same media call the documents use, and says the note is not read yet when the call fails', async () => {
+  it('sends the audio through the same media call the documents use, and says failure when the call fails', async () => {
     const calls: any[] = [];
     const ok = new GeminiTranscriber({ respondWithMedia: async (...a: any[]) => { calls.push(a); return '{"text":"Hello there.","unclear":[]}'; } } as any);
     expect(await ok.transcribe({ buffer: Buffer.from('A'), mimeType: 'audio/ogg; codecs=opus', fileName: 'v.ogg' })).toEqual({ ok: true, text: 'Hello there.', unclear: [] });
     expect(calls[0][2]).toEqual({ mimeType: 'audio/ogg', base64: Buffer.from('A').toString('base64') });
     const bad = new GeminiTranscriber({ respondWithMedia: async () => { throw new Error('busy'); } } as any);
-    expect(await bad.transcribe({ buffer: Buffer.from('A'), mimeType: 'audio/ogg', fileName: 'v.ogg' })).toEqual({ ok: false, notReadYet: true });
+    expect(await bad.transcribe({ buffer: Buffer.from('A'), mimeType: 'audio/ogg', fileName: 'v.ogg' })).toEqual({ ok: false });
   });
 });
 

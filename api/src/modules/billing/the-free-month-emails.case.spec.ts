@@ -13,7 +13,7 @@ whilePayingIsPossible();
  * 2 November 2026). Grace and Otieno are admins, Wanjiru is a lead, Juma is a team member and is sent nothing.
  *
  * Baridi Appliances is in Nairobi and on its free month on Small Team ($90 for 20 seats). It has 23 people, so 3 extra
- * seats at $5 (WhatsApp is in the plan’s price: Hafsah, 10 December 2026). Its free month ends at 22:30 UTC on 18 October, which is
+ * seats at $5, and 3 people used WhatsApp this month at $4 each. Its free month ends at 22:30 UTC on 18 October, which is
  * 01:30 on 19 October in Nairobi. Grace Achieng and Otieno are its admins. The real sweep, the real billing arithmetic and
  * the real email door run; only the database is a stand-in and nothing is delivered.
  */
@@ -81,7 +81,8 @@ function world(opts: { trialOn?: boolean; createdAt?: Date; whatsAppPeople?: num
   email.deliverNow = jest.fn(async (o: any, _c: any, sender: string) => { delivered.push(o); await email.writeItDown(o, sender, 'sent', null); });
   email.holdForTheMorning = jest.fn(async () => false);
   const pricing = new PricingService(prisma, {} as any);
-  const billing = new BillingService(prisma, {} as any, pricing, { get: () => undefined } as any, email, {} as any);
+  const whatsapp: any = { standing: jest.fn(async () => ({ addOnOn: true, inTheFreeWhatsAppMonth: true, peopleUsedIt: opts.whatsAppPeople ?? 3, charged: false, flatKept: false, addOnCents: null })) };
+  const billing = new BillingService(prisma, {} as any, pricing, { get: () => undefined } as any, email, {} as any, whatsapp);
   const sweep = new TheFreeMonthEmails(prisma, pricing, billing, email);
   /* What a person reads: the mail's own text, one paragraph a line. */
   const read = (i: number) => delivered[i].html.replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '').replace(/\n+/g, '\n').trim();
@@ -104,18 +105,18 @@ describe('three days before the free month ends, counted in Nairobi', () => {
     expect(w.delivered.map((d) => d.to)).toEqual(['grace@baridi.test', 'otieno@baridi.test']);
   });
 
-  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
   it('says, to Grace by name, what Baridi will pay from then, line by line, and links to Plan and billing', async () => {
     const w = world();
     await w.sweep.sweep(new Date('2026-10-16T06:00:00Z'));
     expect(w.delivered[0].subject).toBe('Your free month ends on 19 October');
     expect(w.read(0)).toBe([
       'Hello Grace,',
-      'Your free time at Baridi Appliances ends on 19 October, in 3 days.',
+      'Your free month at Baridi Appliances ends on 19 October, in 3 days.',
       'To keep everything running from then, this is what you will pay each month.',
       'Baridi Appliances has 23 people. The Small Team plan is $90 a month, and it includes 20 seats.',
       'You have 3 seats more than that, at $5 each, which is $15 a month.',
-      'That is $105 a month in all.',
+      'WhatsApp is $4 a month for each person who uses it. 3 people have used it this month, which is $12.',
+      'That is $117 a month in all.',
       'Nothing is charged until you choose a plan. If you do not choose a plan by then, everything at Baridi Appliances keeps working for 4 weeks after that, and then Groundwork pauses until you do. Nothing is deleted.',
       'You can choose a plan, and see every plan, on Plan and billing.',
       'Open Plan and billing',
@@ -141,7 +142,7 @@ describe('it is the admin\'s one routine message that day', () => {
     expect(w.delivered.map((d) => d.to)).toEqual(['otieno@baridi.test']);
     await w.sweep.sweep(new Date('2026-10-17T06:00:00Z'));
     expect(w.delivered.map((d) => d.to)).toEqual(['otieno@baridi.test', 'grace@baridi.test']);
-    expect(w.read(1)).toContain('Your free time at Baridi Appliances ends on 19 October, in 2 days.');
+    expect(w.read(1)).toContain('Your free month at Baridi Appliances ends on 19 October, in 2 days.');
   });
 
   it('and once it has gone, it counts: the next routine email to Grace that day is held back', async () => {
@@ -173,7 +174,7 @@ describe('the four weeks after the free month, as each reader reads them', () =>
     expect(w.delivered.map((d) => [d.to, d.subject])).toEqual(ALL.map((to) => [to, 'Groundwork pauses at Baridi Appliances on 16 November']));
     expect(w.read(0)).toBe([
       'Hello Grace,',
-      'Your free time at Baridi Appliances ended on 19 October. Everything keeps working until 16 November, which is 4 weeks from today.',
+      'Your free month at Baridi Appliances ended on 19 October. Everything keeps working until 16 November, which is 4 weeks from today.',
       'While Groundwork is paused, no check-ins open and no messages go out. Nothing is deleted, and everyone can still sign in and read what is there.',
       'To keep everything running, choose a plan on Plan and billing. Everything starts again as soon as you do.',
       'Open Plan and billing',
@@ -182,7 +183,7 @@ describe('the four weeks after the free month, as each reader reads them', () =>
     /* Wanjiru leads, and cannot pay: she is told who can. */
     expect(w.read(2)).toBe([
       'Hello Wanjiru,',
-      'Your free time at Baridi Appliances ended on 19 October. Everything keeps working until 16 November, which is 4 weeks from today.',
+      'Your free month at Baridi Appliances ended on 19 October. Everything keeps working until 16 November, which is 4 weeks from today.',
       'While Groundwork is paused, no check-ins open and no messages go out. Nothing is deleted, and everyone can still sign in and read what is there.',
       'Only an admin can choose a plan. Grace Achieng and Otieno can do it on Plan and billing, and everything starts again as soon as they do.',
       'Open Plan and billing',

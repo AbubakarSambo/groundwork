@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { howManyHaveAnswered as theOneCount } from './how-many-have-answered';
-import { theCheckInAsTheRoundReadsIt } from './__fixtures__/the-check-in-as-the-round-reads-it';
+import { howManyHaveAnswered } from './how-many-have-answered';
 
 /* CHANGED 11 OCTOBER (decision 133): every lead checks in when they choose, so in EVERY session the count is the people who owe it,
    plus the lead only when they answered.
@@ -15,12 +14,10 @@ import { theCheckInAsTheRoundReadsIt } from './__fixtures__/the-check-in-as-the-
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 describe('how many have answered', () => {
-  /* The check-in with its people and their rows of the session asked about, as the database gives them to the one count (theRoundOn). */
   const rowsOf = (rows: any[]) => ({
-    ground: { findUnique: jest.fn(async () => theCheckInAsTheRoundReadsIt({ scenario: rows[0]?.scenario ?? 'GOAL_ALIGNMENT', organizationId: 'o' }, rows, asked)) },
+    ground: { findUnique: jest.fn(async () => ({ scenario: rows[0]?.scenario ?? 'GOAL_ALIGNMENT' })) },
+    groundParticipant: { findMany: jest.fn(async () => rows) },
   }) as any;
-  let asked = 1;
-  const howManyHaveAnswered = (prisma: any, groundId: string, n: number) => { asked = n; return theOneCount(prisma, groundId, n); };
 
   it('a decline is an answer; everybody on the check-in is counted, as the prototype does', async () => {
     const r = await howManyHaveAnswered(rowsOf([
@@ -28,7 +25,7 @@ describe('how many have answered', () => {
       { id: 'b', userId: 'ub', partyType: 'PARTICIPANT', checkIns: [{ status: 'DECLINED' }] },
       { id: 'c', userId: 'uc', partyType: 'PARTICIPANT', checkIns: [] },
     ]), 'g', 2);
-    expect(r).toEqual({ answered: 2, expected: 3, expectedIds: ['a', 'b', 'c'], waitingOn: ['c'], completed: 1, answeredIds: ['a', 'b'], declinedIds: ['b'], startedIds: [], awayUntil: {}, notLetInIds: [], notJoinedIds: [] });
+    expect(r).toEqual({ answered: 2, expected: 3, expectedIds: ['a', 'b', 'c'], waitingOn: ['c'], completed: 1, answeredIds: ['a', 'b'], declinedIds: ['b'], awayUntil: {}, notLetInIds: [], notJoinedIds: [] });
   });
 
   /* Msingi rounds 5 to 7 (R5-17, R6-2): the lead's set-up is stored as a session 1 row and was read as the lead answering session 1, so

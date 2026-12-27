@@ -42,7 +42,6 @@ describe('Omar, who looks after finance', () => {
       id: o.id, name: 'Kamau Njenga', team: 'Operations', amount: 12000, what: 'fuel for Kisumu deliveries', category: 'Fuel',
       askedOn: '2026-10-05', approvedBy: ['Fatuma'], approvedOn: '2026-10-05',
       evidenceNeeded: ['receipt'], evidenceGiven: [], checked: null, code: null, paidOn: null,
-      paymentReference: null, /* the receipt or payment number finance gives when it pays (field added 14 December, D-055) */
       attached: null, /* nothing attached when Kamau asked (field added 25 October, polish round 1) */
       said: [
         'Kamau Njenga, in Operations, asked on 5 October to spend KES 12,000 for fuel for Kisumu deliveries.',
@@ -79,18 +78,6 @@ describe('Omar, who looks after finance', () => {
     ]);
   });
 
-  /* 20-day run, D-055: "receipt number 4471" was said when the payment was marked, and kept nowhere. */
-  it('keeps the receipt or payment number given when it is marked paid, and says it where the payment is read', async () => {
-    const o = await approvedFuel();
-    await o.finance.verify(o.as('u-omar'), o.id, TUESDAY);
-    const v = await o.finance.paid(o.as('u-omar'), o.id, '2026-10-06', TUESDAY, ' 4471 ');
-    const row = v.paid.find((r) => r.id === o.id)!;
-    expect(row.paymentReference).toBe('4471');
-    expect(row.said.slice(-2)).toEqual(['It was paid on 6 October.', 'Its receipt or payment number is 4471.']);
-    const { said } = await aRequestsHistory(o.prisma, ORG, 'spend', o.id, 'u-grace');
-    expect(said[said.length - 1]).toBe('Omar marked it paid on 5 October. It was paid on 6 October. The receipt or payment number given was 4471.');
-  });
-
   it('cannot mark it paid before checking it, twice, or on a day that has not come', async () => {
     const o = await approvedFuel();
     await expect(o.finance.paid(o.as('u-omar'), o.id, '2026-10-06', TUESDAY)).rejects.toThrow(new BadRequestException(FINANCE_REFUSED.checkFirst));
@@ -120,11 +107,9 @@ describe('Omar, who looks after finance', () => {
   it('reads nothing else Groundwork knows about Kamau: only the fields on the request', async () => {
     const o = await approvedFuel();
     const v = await o.finance.view(o.as('u-omar'), TODAY);
-    /* Fix round 27 (AF): the server's today is served, so the payment day is never read from the browser's clock. Nothing about a person. */
-    expect(Object.keys(v)).toEqual(['reader', 'currency', 'toPay', 'paid', 'lines', 'today']);
+    expect(Object.keys(v)).toEqual(['reader', 'currency', 'toPay', 'paid', 'lines']);
     /* 'attached' added 25 October (polish round 1): the receipt or proforma the person attached is a field on the request itself, so finance reads it; still nothing else Groundwork knows. */
-    /* 'paymentReference' added 14 December (20-day run, D-055): the receipt or payment number finance gave when it paid, a field on the request itself. */
-    expect(Object.keys(v.toPay[0]).sort()).toEqual(['amount', 'approvedBy', 'approvedOn', 'askedOn', 'attached', 'category', 'checked', 'code', 'evidenceGiven', 'evidenceNeeded', 'id', 'name', 'paidOn', 'paymentReference', 'said', 'team', 'what']);
+    expect(Object.keys(v.toPay[0]).sort()).toEqual(['amount', 'approvedBy', 'approvedOn', 'askedOn', 'attached', 'category', 'checked', 'code', 'evidenceGiven', 'evidenceNeeded', 'id', 'name', 'paidOn', 'said', 'team', 'what']);
     /* No other table is read for it than the request, the people's names, the directory's team, the suite's rows and the budgets. */
     for (const t of ['leaveRequest', 'suiteQuestion', 'assistantProposal']) {
       for (const fn of Object.values(o.prisma[t] ?? {})) (fn as jest.Mock).mockClear?.();

@@ -30,7 +30,7 @@ function world() {
   ];
   /* Everybody on People. Halima Noor joined today, so she has a sign-in and no entry in the directory yet. */
   const users: any[] = [
-    { id: 'u-halima', firstName: 'Halima', lastName: 'Noor', email: 'halima@msingi.test', phoneNumber: null },
+    { id: 'u-halima', firstName: 'Halima', lastName: 'Noor', email: 'halima@msingi.test', phoneNumber: null, awaitingOrgApproval: false },
   ];
   const members: any[] = [
     { organizationId: ORG, userId: 'u-grace', role: 'ADMIN', team: null, reportsToUserId: null, user: { firstName: 'Grace', lastName: 'Achieng' } },
@@ -50,7 +50,7 @@ function world() {
   });
   const prisma: any = {
     user: {
-      findUnique: jest.fn(async ({ where }: any) => users.find((u) => u.id === where?.id) ?? {}),
+      findUnique: jest.fn(async ({ where }: any) => users.find((u) => u.id === where?.id) ?? { awaitingOrgApproval: false }),
       findMany: jest.fn(async () => []),
     },
     organizationMembership: { findMany: jest.fn(async ({ where }: any) => members.filter((m) => m.organizationId === where.organizationId)) },

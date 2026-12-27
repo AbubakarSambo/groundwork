@@ -48,7 +48,7 @@ describe('asking for more time', () => {
   it('sends the lead the request, with who asked and which check-in', async () => {
     const { s, sent, updates } = make();
     await s.ask('g1', 'u1');
-    expect(sent[0]).toEqual(['wairimu@baridi.test', 'Wairimu', 'Miriam Otieno', 'Sales team, Q3', 'g1', { outOfTime: true, theirWords: null }]);
+    expect(sent[0]).toEqual(['wairimu@baridi.test', 'Wairimu', 'Miriam Otieno', 'Sales team, Q3', 'g1']);
     expect(updates[0].data.moreTimeAskedAt).toBeInstanceOf(Date);
   });
 
@@ -58,17 +58,9 @@ describe('asking for more time', () => {
     expect(sent).toHaveLength(0);
   });
 
-  /* Changed 16 December 2026 (20-day run, day 02, D-172, decided for the client): more time may be asked on a check-in that is still open,
-     with the person's own words; only a check-in that is over has nothing to ask for. */
-  it('a check-in still open: the lead is asked, with their words, once a day as for one out of time', async () => {
+  it('a check-in that is not out of time has nothing to ask for', async () => {
     const { s, sent } = make({ status: 'ACTIVE' });
-    expect(await s.ask('g1', 'u1', new Date(), 'I need till Friday.')).toEqual(expect.objectContaining({ asked: true, checkInName: 'Sales team, Q3', leadFirstName: 'Wairimu' }));
-    expect(sent[0][5]).toEqual({ outOfTime: false, theirWords: 'I need till Friday.' });
-  });
-
-  it('a check-in that is over has nothing to ask for', async () => {
-    const { s, sent } = make({ status: 'CLOSED' });
-    await expect(s.ask('g1', 'u1')).rejects.toThrow('"Sales team, Q3" is over, so there is no more time to ask for.');
+    await expect(s.ask('g1', 'u1')).rejects.toThrow('This check-in is not out of time, so there is nothing to ask for.');
     expect(sent).toHaveLength(0);
   });
 

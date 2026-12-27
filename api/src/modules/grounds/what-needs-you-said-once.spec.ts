@@ -1,7 +1,6 @@
 import { whatNeedsYouSaidOnce, theShareOf, type TheOutstanding } from './what-needs-you-said-once';
 import { whatTheBoardAsksOfTheLead } from './what-the-board-asks-of-the-lead';
 import { waitingForYouToApprove } from './waiting-for-you-to-approve';
-import { whatABoardPutsOnToday } from './what-a-board-puts-on-today';
 
 /**
  * BARAKA'S TODAY, MSINGI ROUND 5 (R5-2). His side menu said "10 things need you" while Today said "14 things, most important first": the
@@ -182,36 +181,5 @@ describe('Baraka’s Today is one list, with one count, each thing said once (R5
   it('serves a member, who has no summary, exactly what needs them, in order', () => {
     const own = [{ key: 'turn-g', kind: 'decide' as const, title: 'Your check-in for Ledgerline stock system move', detail: null, action: { label: 'Start it', to: '/checkin/c1' }, groundId: 'g', organizationId: 'o' }];
     expect(whatNeedsYouSaidOnce({ organizationId: 'o', first: [], needs: own, outstanding: null, forTheLead: null })).toEqual(own);
-  });
-});
-
-/* Retest 14, D-02-R14-08. Achieng's Today said Powerline's written explanation as the risk on its item and again as each of her open promises
-   to send it. The risk writer now names the promises it is about by their ids, as it names a wait, so Today says the thing once, in the risk's words. */
-describe('a risk and the promise it is about are one thing on Today (D-02-R14-08)', () => {
-  it('keeps the risk and leaves out the promise card about the same promise', () => {
-    const promise = { key: 'promise-c-12', kind: 'look' as const, title: 'I’ll send you Powerline’s written explanation for the genset', detail: 'You said you would do this in check-in 12. It is still open.', action: { label: 'Look at it', to: '/you' }, groundId: 'g-cold', organizationId: 'o', about: ['c-12'] };
-    const other = { key: 'promise-c-9', kind: 'look' as const, title: 'I’ll ring the broker on Tuesday afternoon if nothing has come.', detail: 'You said you would do this in check-in 9. It is still open.', action: { label: 'Look at it', to: '/you' }, groundId: 'g-cold', organizationId: 'o', about: ['c-9'] };
-    const summary: TheOutstanding = {
-      needsYou: [], overdueOnYourTeam: [],
-      risks: ['You are due to attach Powerline’s written explanation of the genset failure on Monday 18 January.'],
-      about: { needsYou: [], overdueOnYourTeam: [], risks: [{ kind: 'risk', ids: ['item-genset', 'c-12'], groundId: 'g-cold' }] },
-    };
-    const said = whatNeedsYouSaidOnce({ organizationId: 'o', first: [], needs: [promise, other], outstanding: summary, forTheLead: null }).map((n) => n.title);
-    console.log(`ACHIENG READS ON TODAY:\n${said.join('\n')}`);
-    expect(said).toEqual([
-      'You are due to attach Powerline’s written explanation of the genset failure on Monday 18 January.',
-      'I’ll ring the broker on Tuesday afternoon if nothing has come.',
-    ]);
-  });
-});
-
-/* Retest 30, D-02-R26-03. Achieng's Today said each of her own open promises twice: the board's "On 15 January, you said you would call the insurance
-   broker ..." (board-action ... own-<id>, about nothing) and the account's "If it is not here by Tuesday I will call the broker myself ..." (promise-<id>). */
-describe('the lead’s own promise from her board and from the account is one thing on Today (D-02-R26-03)', () => {
-  it('says it once, by the promise it is about', () => {
-    const board = whatABoardPutsOnToday({ leadActions: [{ id: 'own-c-7', says: 'On 15 January, you said you would call the insurance broker and ask for a cover note if the certificate has not come.', because: null }] }, { id: 'g-yard', organizationId: 'o', label: 'D2U2 Kitengela yard' }, false);
-    const promise = { key: 'promise-c-7', kind: 'look' as const, title: 'If it is not here by Tuesday I will call the broker myself and ask for a cover note', detail: 'You said you would do this in D2U2 Kitengela yard. It is still open.', action: { label: 'Look at it', to: '/you' }, groundId: 'g-yard', organizationId: 'o', about: ['c-7'] };
-    const said = whatNeedsYouSaidOnce({ organizationId: 'o', first: [], needs: [...board, promise], outstanding: null, forTheLead: null }).map((n) => n.title);
-    expect(said).toEqual(['On 15 January, you said you would call the insurance broker and ask for a cover note if the certificate has not come.']);
   });
 });

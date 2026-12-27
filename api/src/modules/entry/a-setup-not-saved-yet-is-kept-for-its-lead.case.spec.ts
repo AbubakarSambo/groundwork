@@ -32,22 +32,8 @@ describe('a setup not saved yet', () => {
   it('is kept for the lead who wrote it and read back whole, by that lead only', async () => {
     const { service } = makeService();
     await service.keepTheUnfinishedSetup('u-ama', HIS_SETUP);
-    expect(await service.theUnfinishedSetup('u-ama')).toEqual({ ...HIS_SETUP, owner: 'u-ama' });
+    expect(await service.theUnfinishedSetup('u-ama')).toEqual(HIS_SETUP);
     expect(await service.theUnfinishedSetup('u-someone-else')).toBeNull();
-  });
-
-  /* D-024 (20-day run, day 01): Lerato's setup, still on a shared browser, was kept on the server as Chausiku's once Chausiku signed in there. */
-  it('marked as another person\'s, it is refused and nothing is kept for the person signed in', async () => {
-    const { service, prisma } = makeService();
-    await expect(service.keepTheUnfinishedSetup('u-chausiku', { ...HIS_SETUP, owner: 'u-lerato' })).rejects.toThrow('started by somebody else');
-    expect(prisma.entryDraft.upsert).not.toHaveBeenCalled();
-    expect(await service.theUnfinishedSetup('u-chausiku')).toBeNull();
-  });
-
-  it('marked as the writer\'s own, or not marked yet (begun before signing in), it is kept as theirs', async () => {
-    const { service } = makeService();
-    await service.keepTheUnfinishedSetup('u-ama', { ...HIS_SETUP, owner: 'u-ama' });
-    expect(await service.theUnfinishedSetup('u-ama')).toEqual({ ...HIS_SETUP, owner: 'u-ama' });
   });
 
   it('a lead with no draft row gets one that holds nothing to save from, so the save makes the check-in from what the page sends', async () => {

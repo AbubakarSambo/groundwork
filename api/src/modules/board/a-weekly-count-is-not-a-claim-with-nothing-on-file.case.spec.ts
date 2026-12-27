@@ -11,7 +11,7 @@ describe('a specific weekly number with no deal named', () => {
   const line = (n: number, text: string) => ({ id: `l${n}`, participantId: 'p-joel', checkInId: null, type: 'PROGRESS', text, createdAt: at(`2026-10-${10 + n}`), mark: 'said' });
   const record = (texts: string[]) => thePersonsRecord({
     participantId: 'p-joel', now: at('2026-10-30'), zone: 'Africa/Nairobi', sales: true, checkIns: [],
-    lines: texts.map((t, i) => line(i + 1, t)), items: [], commitments: [], blockers: [], codes: [], ourTurns: [],
+    lines: texts.map((t, i) => line(i + 1, t)), items: [], commitments: [], saidDone: {}, blockers: [], codes: [], ourTurns: [],
   } as any);
 
   it('is not a claim, so five weeks of counts are not five things with nothing on file', () => {

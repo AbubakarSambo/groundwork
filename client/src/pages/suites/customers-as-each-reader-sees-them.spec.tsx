@@ -41,14 +41,14 @@ function open(user: any, served: CustomerList | Error) {
   )
 }
 const refusal = (status: number, message: string) => Object.assign(new Error(String(status)), { response: { status, data: { message } } })
-const rows = () => [...document.querySelectorAll('.nl-or')].map(r => [r.querySelector('b')?.textContent, r.querySelector('.nl-or-main > span')?.textContent ?? '', r.querySelector('.nl-or-side')?.textContent ?? ''])
+const rows = () => [...document.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(c => c.textContent))
 
 beforeEach(() => { vi.clearAllMocks() })
 
 describe('Grace, an admin', () => {
   it('reads the way back, the heading and the prototype’s sentence', async () => {
     open(GRACE, GRACES)
-    expect(await screen.findByRole('list', { name: 'Customers' })).toBeInTheDocument()
+    expect(await screen.findByRole('table')).toBeInTheDocument()
     /* "Where you are" is the shared PageTitle crumb's own aria-label (group 2, piece 4 rebuild),
        in place of the page's prior "Breadcrumb". */
     expect(screen.getByRole('navigation', { name: 'Where you are' }).textContent).toBe('Suites/Customers and deals')
@@ -58,24 +58,25 @@ describe('Grace, an admin', () => {
      * customers come only from the organisation's own customer records (the-customers.service.ts
      * reads Subject rows of type COUNTERPARTY, never a check-in). The subtitle says what is true.
      */
-    expect(screen.getByText('One list of customers and deals for the whole organisation, from the customer records your organisation brings in.')).toBeInTheDocument()
+    expect(screen.getByText('One list of customers and deals for the whole company, from the customer records your organisation brings in.')).toBeInTheDocument()
     expect(screen.queryByText(/sales check-ins keep it up to date/)).toBeNull()
   })
 
   it('reads every customer, where it stands, who owns it and the last contact, as the prototype writes them', async () => {
     open(GRACE, GRACES)
-    await screen.findByRole('list', { name: 'Customers' })
+    await screen.findByRole('table')
+    expect([...document.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['Customer', 'Where it stands', 'Who owns it', 'Last contact'])
     expect(rows()).toEqual([
-      ['Kariuki Butchery', 'Aisha Otieno, last contact 22 September', 'Paid'],
-      ['Green Mart', 'Miriam Wanjiku, last contact 23 September', 'Quote sent. Buys in January'],
-      ['Naivas Ngong Road', 'Kwame Boateng, last contact 20 September', 'First order placed'],
-      ['Westgate Deli', '', ''],
+      ['Kariuki Butchery', 'Paid', 'Aisha Otieno', '22 September'],
+      ['Green Mart', 'Quote sent. Buys in January', 'Miriam Wanjiku', '23 September'],
+      ['Naivas Ngong Road', 'First order placed', 'Kwame Boateng', '20 September'],
+      ['Westgate Deli', '', '', ''],
     ])
   })
 
   it('cannot change anything here, so is not told that changing something tells the owner', async () => {
     open(GRACE, GRACES)
-    await screen.findByRole('list', { name: 'Customers' })
+    await screen.findByRole('table')
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryByText(/Changing something here/)).toBeNull()
   })
@@ -92,7 +93,7 @@ describe('Grace, an admin', () => {
 
   it('no label on anybody', async () => {
     open(GRACE, GRACES)
-    await screen.findByRole('list', { name: 'Customers' })
+    await screen.findByRole('table')
     expect(document.body.textContent).not.toMatch(/\b(PIP|exit|at risk|score|rating)\b/i)
   })
 })
@@ -100,7 +101,7 @@ describe('Grace, an admin', () => {
 describe('Wairimu, a lead', () => {
   it('reads only what the server gives her: her team’s customers', async () => {
     open(WAIRIMU, WAIRIMUS)
-    await screen.findByRole('list', { name: 'Customers' })
+    await screen.findByRole('table')
     expect(rows().map(r => r[0])).toEqual(['Kariuki Butchery', 'Green Mart'])
   })
 

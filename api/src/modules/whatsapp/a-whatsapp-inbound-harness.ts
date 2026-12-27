@@ -112,9 +112,9 @@ export function anInboundHarness(opts: {
     answerAQuestionOnWhatsApp: jest.fn(async () => `I have sent your answer to ${opts.questionWaiting?.askedBy ?? 'them'}. Your leave request is still waiting for ${opts.questionWaiting?.askedBy ?? 'them'} to decide.`),
   };
   /* On WhatsApp the router asks through this door (decision 82, item 7); it is the same answer, so it is counted as `respond`. */
-  /* Ask is waiting for this person's answer once it has said something back for a yes, as the one reading is told of the proposal it parked (whatAskIsWaitingOn). */
+  /* Ask is waiting for this person's answer once it has said something back for a yes, as assistant.askIsWaitingFor reads the proposal it parked. */
   let askIsWaiting = false;
-  /* respondOnWhatsApp also takes the message's reading (Halden round 3, group 5); `respond` is the
+  /* respondOnWhatsApp also takes the way to say something meanwhile and the message's reading (Halden round 3, group 5); `respond` is the
      answer to the person's own words, so it is counted with those three. */
   assistant.respondOnWhatsApp = jest.fn(async (organizationId: string, personId: string, message: string) => {
     const reply = await assistant.respond(organizationId, personId, message);
@@ -143,5 +143,5 @@ export function anInboundHarness(opts: {
   const service = aCopy();
   const message = (text: string, from = '2348012345678', id?: string, repliesTo?: string) => ({ entry: [{ changes: [{ value: { messages: [{ id: id ?? `wamid.${Math.random()}`, from, type: 'text', text: { body: text }, ...(repliesTo ? { context: { id: repliesTo } } : {}) }] } }] }] });
   /* Another copy of the API on the same database, or this one after a restart: nothing in memory carries over. */
-  return { service, aFreshCopy: aCopy, prisma, whatsapp, conversation, assistant, reports, anthropic, said, sent, message, thread: () => thread };
+  return { service, aFreshCopy: aCopy, prisma, whatsapp, conversation, assistant, reports, said, sent, message, thread: () => thread };
 }

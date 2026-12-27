@@ -49,10 +49,9 @@ describe('Release 5: a project, as its lead reads it', () => {
     expect(asked).toContain('Last time they asked: “How many traders have you spoken to, and in which markets?”')
   })
 
-  it('says what could go off track from the record, in full sentences, and never calls a stakeholder at risk for a detail not said yet (N2: D-08-R11-06)', () => {
+  it('says what could go off track from the record, in full sentences', () => {
     draw()
-    expect(screen.getAllByText('The tightest month is December, KES 210,000 short if nothing else comes in by then.').length).toBeGreaterThan(0)
-    expect(document.body.textContent).not.toMatch(/could be at risk/)
+    expect(screen.getByText('County trade officers in 6 counties could be at risk. Brian keeps in touch with them. What they need is still to be learned.')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/\bOut: |\bIn: |Owner: /)
   })
 })

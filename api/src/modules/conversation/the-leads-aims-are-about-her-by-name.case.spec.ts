@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { READ_THE_AIMS } from './the-assessment';
+import { READ_THE_AIMS } from './prompt-library';
 import { THE_ASSESSMENT_PROMPT, THE_ASSESSMENT_SCHEMA, theMaterialAsText, type TheMaterial } from './the-assessment';
 import { theSpeakerLine } from './the-person-speaking';
 

@@ -15,7 +15,7 @@ describe('a hello from her', () => {
     await grantADelegate(w.prisma, { organizationId: ORG, principalUserId: 'u-ebele', delegateEmail: 'amina@example.com', delegateName: 'Maryam Sule', via: 'admin' });
     const said = await aWelcomeThatKnowsHerOffice(w.prisma, { organizationId: ORG, userId: 'u-ebele' });
     console.log(`EBELE SAYS\nGood morning. Kabiru said you will help my office this year.\nEBELE READS\n${said}`);
-    expect(said).toMatch(/^Hello, Ebele\. I am the assistant Grace set up for Ebele's office on \d{1,2} [A-Z][a-z]+\./);
+    expect(said).toMatch(/^Hello, Ebele\. Yes, I am the assistant Grace set up for Ebele's office on \d{1,2} [A-Z][a-z]+\./);
     expect(said).toMatch(/I am keeping two pieces of work for you, “/);
     expect(said).toMatch(/Maryam Sule can act for you\./);
     expect(said).toMatch(/What would you like to start with\?$/);

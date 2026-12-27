@@ -47,18 +47,16 @@ describe('who is over the plan', () => {
       user: { findMany: jest.fn(async () => eight.map((p) => ({ id: p.userId, createdAt: day(1), role: 'MEMBER', memberships: [{ role: p.role, createdAt: p.joinedAt }] }))) },
       ground: { findMany: jest.fn(async () => [{ initiatorId: 'baraka', createdByUserId: null }, { initiatorId: 'founder', createdByUserId: 'grace' }]) },
     };
-    /* Zawadi is a guest from another company, free while there are no more than five for each paid person (Hafsah, 14 December 2026),
-       so she takes no seat and is never held: seven seats on a plan for five holds the two most recently added. */
     const r = await theOverThePlan(prisma, 'org', {}, 5, RELEASE);
-    expect(r.over).toBe(2);
-    expect([...r.held].sort()).toEqual(['kito', 'lerato']);
+    expect(r.over).toBe(3);
+    expect([...r.held].sort()).toEqual(['kito', 'lerato', 'zawadi']);
   });
 });
 
 describe('People marks exactly those rows and serves the sentence', () => {
   const row = (id: string, role: string, name: string) => ({
     role, heldForASeat: false,
-    user: { id, email: `${id}@example.test`, firstName: name, lastName: null, isActive: true, isEmailVerified: true, createdAt: day(1), phoneNumber: null },
+    user: { id, email: `${id}@example.test`, firstName: name, lastName: null, isActive: true, isEmailVerified: true, createdAt: day(1), phoneNumber: null, awaitingOrgApproval: false },
   });
   const members = eight.map((p) => row(p.userId, p.role, p.userId));
   const make = (billing: any) => {

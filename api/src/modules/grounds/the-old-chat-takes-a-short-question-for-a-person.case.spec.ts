@@ -19,7 +19,7 @@ function chat(opts: { userRole?: string } = {}) {
   } });
   const service: any = made.service;
   jest.spyOn(service, 'theExactQuestionFor').mockResolvedValue(QUESTION);
-  const kept = jest.spyOn(service, 'keepAQuestionForAPerson').mockResolvedValue({ say: `I have confirmed it. I will ask Miriam Test "${QUESTION}" in their next check-in, word for word.` });
+  const kept = jest.spyOn(service, 'keepAQuestionForAPerson').mockResolvedValue({ say: `I have confirmed it. Groundwork will ask Miriam Test "${QUESTION}" in their next check-in, word for word.` });
   return { ...made, service, kept };
 }
 
@@ -27,7 +27,7 @@ describe('the lead says a short sentence that asks Miriam something', () => {
   it('reads it back as the exact question for her next check-in, and writes and asks nothing yet', async () => {
     const { service, writes, kept, anthropic } = chat();
     const out: any = await service.contextChat('g1', 'userLead', [{ role: 'user', content: 'Ask Miriam which accounts actually have a buying process' }]);
-    expect(out.proposal.say).toBe(`I will ask Miriam Test, word for word, "${QUESTION}" in Miriam's next check-in. Shall I keep it for then?`);
+    expect(out.proposal.say).toBe(`Groundwork will ask Miriam Test, word for word, "${QUESTION}" in Miriam's next check-in. Shall I keep it for then?`);
     expect(out.proposal.gap).toBe('question_for_person');
     expect(out.reply).toBe('');
     expect(writes).toEqual([]);
@@ -38,11 +38,11 @@ describe('the lead says a short sentence that asks Miriam something', () => {
   it('keeps the question about her, in the words the lead was shown, only on the yes', async () => {
     const { service, kept } = chat();
     const said = 'Ask Miriam which accounts actually have a buying process';
-    const shown = `I will ask Miriam Test, word for word, "${QUESTION}" in Miriam's next check-in. Shall I keep it for then?`;
+    const shown = `Groundwork will ask Miriam Test, word for word, "${QUESTION}" in Miriam's next check-in. Shall I keep it for then?`;
     const out: any = await service.applyContextProposal('g1', 'userLead', { said, history: [{ role: 'user', content: said }, { role: 'assistant', content: shown }] });
     expect(kept).toHaveBeenCalledTimes(1);
     expect(kept).toHaveBeenCalledWith('g1', 'userLead', { participantId: 'pM', leadWords: 'Ask Miriam which accounts actually have a buying process', exactQuestion: QUESTION });
-    expect(out.say).toBe(`I have confirmed it. I will ask Miriam Test "${QUESTION}" in their next check-in, word for word.`);
+    expect(out.say).toBe(`I have confirmed it. Groundwork will ask Miriam Test "${QUESTION}" in their next check-in, word for word.`);
     expect(out.changed).toBe('a question for Miriam Test');
   });
 

@@ -1,4 +1,4 @@
-import { THE_QUESTIONS_ANSWERED_PROMPT, THE_QUESTIONS_ANSWERED_TOOL } from './conversation.service';
+import { THE_QUESTIONS_ANSWERED_PROMPT, THE_QUESTIONS_ANSWERED_TOOL, THE_SAME_WAIT_PROMPT, THE_SAME_WAIT_TOOL } from './conversation.service';
 
 /**
  * A prompt teaches the model how to read, not the answers to one test (fix rule 4, understand, don't match). The examples in these prompts
@@ -9,7 +9,7 @@ const THE_TEST_PACKS_WORDS = ['Ledgerline', 'depot', 'Nakuru', 'Kisumu', 'Mombas
 describe('the prompts hold no words from the test pack', () => {
   it.each([
     ['whether a question was answered', THE_QUESTIONS_ANSWERED_PROMPT, THE_QUESTIONS_ANSWERED_TOOL],
-    /* Whether two waits are the same is read in the assessment now (one-source plan, step 2): its own prompt is gone. */
+    ['whether two waits are the same', THE_SAME_WAIT_PROMPT, THE_SAME_WAIT_TOOL],
   ])('the prompt for %s', (_what, prompt, tool) => {
     const text = `${prompt}\n${JSON.stringify(tool)}`.toLowerCase();
     expect(THE_TEST_PACKS_WORDS.filter((w) => text.includes(w.toLowerCase()))).toEqual([]);

@@ -22,17 +22,19 @@ describe('the time a person gave is said once', () => {
   });
   it('a time the words do not hold is still said', () => {
     const s = aCommitmentSaid({ who: 'You', what: 'I will send the price list.', when: 'by Friday', statedInSession: 1, restatedIn: [], status: 'UNKNOWN', theySaidIt: true, settledBy: null, fromAPaste: false, leadLabel: 'Rukia Otieno', saidWordForWord: true, whenSaidWordForWord: true } as any, 1);
-    expect(s).toContain('You said it would be done "by Friday".');
+    expect(s).toContain('The time you gave for it was "by Friday".');
   });
 });
 
 describe('the work plan counts the sessions the report counts (111 d)', () => {
-  /* Both read the team's session (theSessionAndItsCount), and the board hands it in: a session opened early is not one that has begun, by
-     that clock's own rule (which-round-is-open), so it is not a session gone by. */
-  it('a promise from check-in 1, with the team on check-in 2, is "open for 1 check-in", on the board as in the report', () => {
+  it('a session opened early is not a session gone by: "open for 1 session", on the board as in the report', () => {
     const rows = theWorkPlan(
-      [{ id: 'k1', participantId: 'p-amani', text: 'I will visit Naivas Karen.', whenSaid: null, statedInSession: 1, saidAgainIn: [], status: 'UNKNOWN', theySaidIt: true, settledBy: null, source: 'CHECK_IN', saidWordForWord: true, whenSaidWordForWord: false } as any],
-      2,
+      [{ id: 'k1', participantId: 'p-amani', text: 'I will visit Naivas Karen.', whenSaid: null, statedInSession: 1, saidAgainIn: [], status: 'UNKNOWN', explicit: true, settledBy: null, source: 'CHECK_IN', saidWordForWord: true, whenSaidWordForWord: false } as any],
+      [
+        { participantId: 'p-amani', sessionNumber: 1, status: 'COMPLETED', completedAt: '2026-09-23' },
+        { participantId: 'p-amani', sessionNumber: 2, status: 'COMPLETED', completedAt: '2026-09-30' },
+        { participantId: 'p-amani', sessionNumber: 3, status: 'NOT_STARTED', completedAt: null },
+      ],
       { personMayBeRead: () => true, commitmentMayBeRead: () => true, nameOf: () => 'Amani Wekesa', meId: null, theLeadsId: null } as any,
     );
     expect(rows[0].says).toContain('It has been open for 1 check-in, and nobody has said whether it happened.');

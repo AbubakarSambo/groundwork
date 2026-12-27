@@ -53,7 +53,7 @@ describe('Miriam, who looks after HR, sets up the leave process', () => {
   it('on her yes it is written as her change, and who holds each duty is not touched', async () => {
     const o = anOrganisationToSetUp({ suites: DUTIES });
     await o.talk('u-miriam', ['Set up our employee leave process', '21', 'Their manager', "If it's more than 10 working days, the department head also approves", 'Yes', 'It waits', ...THE_POLICY]);
-    expect(await o.says('u-miriam', 'yes')).toBe(`I have set it up, and leave requests are switched on.\n\n${MIRIAMS_RULES.join('\n')}\n\nYou can change any of it by telling me, or on the Suites page.`);
+    expect(await o.says('u-miriam', 'yes')).toBe(`I have set it up, and leave requests are switched on. ${MIRIAMS_SAID} You can change any of it by telling me, or on the Suites page.`);
     expect(o.changes.map((c) => [c.suite, c.changedById])).toEqual([['leave', 'u-miriam'], ['workflows', 'u-miriam'], ['leaveRules', 'u-miriam']]);
     expect(o.writes).not.toContain('duties');
     expect((await o.suites.rulesHistory(o.as('u-grace'))).changes.map((c) => c.said)).toEqual([

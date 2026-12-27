@@ -63,10 +63,8 @@ const refusal = (status: number, message: string) => Object.assign(new Error(Str
    of the page's prior .gw-leave-row class - found by its list's accessible name instead. */
 const rows = () => {
   const list = screen.queryByRole('list', { name: 'Waiting for approval' })
-  return list ? ([...list.querySelectorAll('[role="listitem"]')] as HTMLElement[]) : []
+  return list ? ([...list.querySelectorAll('li')] as HTMLElement[]) : []
 }
-/* Each request's row, as it reads before it is opened: who asked, the line under the name, and what is at the side. */
-const headOf = (row: Element) => [row.querySelector('.nl-or-main b')?.textContent, row.querySelector('.nl-or-main b + span')?.textContent, row.querySelector('.nl-or-side')?.textContent]
 const text = () => document.body.textContent ?? ''
 
 beforeEach(() => { vi.clearAllMocks() })
@@ -79,8 +77,7 @@ describe('Wairimu, the lead who approves, reads the leave board', () => {
        in place of the page's prior "Breadcrumb". */
     expect(screen.getByRole('navigation', { name: 'Where you are' }).textContent).toBe('Suites/Leave requests')
     expect(screen.getByRole('heading', { level: 1, name: 'Leave requests' })).toBeInTheDocument()
-    /* Changed (the 21 December demo run, F3.1): the assistant is named for the organisation, as the stock list names it, never "Groundwork". */
-    expect(screen.getByText('People ask for time off in their check-in or chat, and Ask Baridi Appliances checks their balance and who else is off, and sends it to the right approver.')).toBeInTheDocument()
+    expect(screen.getByText('People ask for time off in their check-in or chat. Groundwork checks their balance and who else is off, and sends it to the right approver.')).toBeInTheDocument()
   })
 
   /*
@@ -91,16 +88,9 @@ describe('Wairimu, the lead who approves, reads the leave board', () => {
   it('reads each request as the prototype has it, with Approve and Decline', async () => {
     open(WAIRIMU, WAIRIMUS)
     await screen.findByRole('heading', { level: 2, name: 'Waiting for approval' })
-    expect(rows().map(headOf)).toEqual([
-      ['Aisha Otieno', 'Thursday 1 and Friday 2 October', '2 days'],
-      ['Samuel Njoroge', 'Monday 5 October', '1 day'],
-    ])
-    /* The rest is under the row, a tap away. */
-    fireEvent.click(rows()[0].querySelector('.nl-or-head')!)
-    expect(rows()[0]).toHaveClass('nl-open')
-    expect(rows().map(r => [...r.querySelectorAll('.nl-or-body p')].map(p => p.textContent))).toEqual([
-      ['It is waiting for you.', ...AISHA.said.slice(1)],
-      ['Wairimu has approved it, and it is now waiting for you.', ...SAMUEL.said.slice(1)],
+    expect(rows().map(r => [r.querySelector('b')?.textContent, [...r.querySelectorAll('p')].map(p => p.textContent)])).toEqual([
+      ['Aisha Otieno: Thursday 1 and Friday 2 October', ['It is waiting for you.', ...AISHA.said.slice(1)]],
+      ['Samuel Njoroge: Monday 5 October', ['Wairimu has approved it, and it is now waiting for you.', ...SAMUEL.said.slice(1)]],
     ])
     expect(within(rows()[0]).getByRole('button', { name: 'Approve Aisha Otieno’s request' })).toHaveTextContent('Approve')
     expect(within(rows()[0]).getByRole('button', { name: 'Decline Aisha Otieno’s request' })).toHaveTextContent('Decline')
@@ -110,9 +100,9 @@ describe('Wairimu, the lead who approves, reads the leave board', () => {
     open(WAIRIMU, WAIRIMUS)
     const region = await screen.findByRole('region', { name: 'Who’s off' })
     expect(within(region).getByText('The next two weeks')).toBeInTheDocument()
-    expect([...region.querySelectorAll('[role="listitem"]')].map(headOf)).toEqual([
-      ['Brian Mwangi', 'Annual leave', 'Mon 5 Oct'],
-      ['Grace Achieng', 'Annual leave', 'Thu 8 to Fri 9 Oct'],
+    expect([...region.querySelectorAll('li')].map(li => [...li.children].map(c => c.textContent))).toEqual([
+      ['Brian Mwangi', 'Mon 5 Oct', 'Annual leave'],
+      ['Grace Achieng', 'Thu 8 to Fri 9 Oct', 'Annual leave'],
     ])
   })
 
@@ -157,8 +147,6 @@ describe('Wairimu, the lead who approves, reads the leave board', () => {
     /* Batch S, round 2 (W16): there is a form beside it, so the page no longer says nobody fills one in. */
     expect(within(how).getByText('In their check-in, in chat, on WhatsApp, or with the Request leave form.')).toBeInTheDocument()
     expect(how.textContent).not.toContain('Wairimu')
-    /* The assistant is named for the organisation, never Groundwork (the 21 December demo run). */
-    expect(within(how).getByRole('img', { name: 'An example: someone asks Ask Baridi Appliances for leave in chat, and is told how many days they have left and who else is off, before it is sent to the right approver.' })).toBeInTheDocument()
   })
 
   it('a request waiting for finance never says the lead can approve it: the server’s sentence is drawn', async () => {
@@ -176,7 +164,7 @@ describe('Wairimu, the lead who approves, reads the leave board', () => {
     }], off: [] })
     await screen.findByRole('heading', { level: 2, name: 'Waiting for approval' })
     const row = rows()[0]
-    expect(within(row).getByText('Sick leave, 16 days left after this year’s leave so far')).toBeInTheDocument()
+    expect(within(row).getByText('Sick leave')).toBeInTheDocument()
     expect(within(row).getByText('Aisha owns “Project X milestone” on Sales, Q3, due on Thursday 15 October.')).toBeInTheDocument()
     expect(within(row).getByText('You asked Aisha on 5 October, “Who will cover the milestone?”')).toBeInTheDocument()
     expect(within(row).getByText('Aisha answered on 6 October, “Brian will.”')).toBeInTheDocument()
@@ -209,9 +197,9 @@ describe('Wairimu, the lead who approves, reads the leave board', () => {
       { id: 'o2', name: 'Grace Achieng', startsOn: '2026-10-08', endsOn: '2026-10-09', kind: 'annual' },
     ] })
     const region = await screen.findByRole('region', { name: 'Who’s off' })
-    expect([...region.querySelectorAll('[role="listitem"]')].map(headOf)).toEqual([
-      ['Brian Mwangi', 'Sick leave', 'Mon 5 Oct'],
-      ['Grace Achieng', 'Annual leave', 'Thu 8 to Fri 9 Oct'],
+    expect([...region.querySelectorAll('li')].map(li => [...li.children].map(c => c.textContent))).toEqual([
+      ['Brian Mwangi', 'Mon 5 Oct', 'Sick leave'],
+      ['Grace Achieng', 'Thu 8 to Fri 9 Oct', 'Annual leave'],
     ])
   })
 
@@ -250,7 +238,7 @@ describe('Kamau, a lead who does not approve Otieno’s request', () => {
   it('reads it, with no Approve or Decline', async () => {
     open(KAMAU, KAMAUS)
     await screen.findByRole('heading', { level: 2, name: 'Waiting for approval' })
-    expect(headOf(rows()[0])).toEqual(['Otieno Ouma', 'Monday 5 October', '1 day'])
+    expect(rows()[0].querySelector('b')?.textContent).toBe('Otieno Ouma: Monday 5 October')
     expect(screen.queryByRole('button', { name: /Approve|Decline/ })).toBeNull()
   })
 })

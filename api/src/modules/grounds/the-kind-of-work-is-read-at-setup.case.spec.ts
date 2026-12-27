@@ -50,13 +50,11 @@ describe('the kind of work, read at setup (request 76)', () => {
     expect(updates).toEqual([{ kindOfWork: 'sales org', kindOfWorkSetBy: 'read' }]);
   });
 
-  /* Changed in fix round 3: an answer that is no kind and no situation is no read, so nothing is written, where it used to write the none the
-     check-in already had. A failed read now leaves a kind it holds as it was, instead of wiping it. */
-  it('writes nothing when the model answers with anything that is not one of the kinds', async () => {
+  it('stores none when the model answers with anything that is not one of the eleven', async () => {
     const g: any = { label: 'Board meeting prep', brief: 'Getting ready for the board.', kindOfWorkSetBy: null };
     const { svc, updates } = build(g, { kind: 'banking' });
     await svc.readTheKindOfWork('g1');
-    expect(updates).toEqual([]);
+    expect(updates).toEqual([{ kindOfWork: null, kindOfWorkSetBy: null }]);
   });
 
   it('never reads over a kind the lead chose', async () => {
@@ -65,17 +63,6 @@ describe('the kind of work, read at setup (request 76)', () => {
     await svc.readTheKindOfWork('g1');
     expect(anthropic.extract).not.toHaveBeenCalled();
     expect(updates).toEqual([]);
-  });
-
-  /* D-03-R4-01: Patrick said yes to "distribution operations" at the set-up; a read after the targets landed wrote no kind over it. A kind
-     agreed at the yes is saved as the lead's choice, so the read leaves it. */
-  it('never reads over a kind agreed at the yes of a set-up by talking', async () => {
-    const g: any = { label: 'R4-03 Masindi vaccine fridges', brief: 'Cold chain fridges at the Masindi clinics.', kindOfWork: 'distribution operations', kindOfWorkSetBy: 'lead' };
-    const { svc, updates, anthropic } = build(g, { kind: null, ownBoard: true });
-    await svc.readTheKindOfWork('g1');
-    expect(anthropic.extract).not.toHaveBeenCalled();
-    expect(updates).toEqual([]);
-    expect(g.kindOfWork).toBe('distribution operations');
   });
 
   it('never overwrites a kind the lead chose while the reading was still being worked out', async () => {
@@ -103,8 +90,7 @@ describe('the kind of work, read at setup (request 76)', () => {
     const set = await svc.setKindOfWork('g1', 'lead', { kind: 'Sales org', stages: ['Called', 'Visited', 'Paid'] });
     expect(set).toMatchObject({ kindOfWork: 'sales org', kindOfWorkSetBy: 'lead', workStages: ['Called', 'Visited', 'Paid'] });
     await expect(svc.setKindOfWork('g1', 'lead', { kind: 'banking' })).rejects.toThrow(
-      /* Changed 17 December 2026: one sentence refuses both a kind Groundwork does not know and none (Hafsah, "never give the generic board"). */
-      'Choose the kind of work that fits this check-in best, one of these:',
+      'That is not one of the kinds of work Groundwork knows. Choose one of these:',
     );
     expect(updates).toHaveLength(1);
   });
@@ -113,7 +99,7 @@ describe('the kind of work, read at setup (request 76)', () => {
     const g: any = { initiatorId: 'lead', organizationId: 'org1' };
     const { svc } = build(g, null);
     await expect(svc.setKindOfWork('g1', 'someone-else', { kind: 'sales org' })).rejects.toThrow(
-      'Only the person who runs this check-in, or an admin of the organisation, can change how it is set up. Nothing was changed.',
+      'Only the person who runs this check-in can change how it is set up. An admin can only do that once that person has left the organisation. Nothing was changed.',
     );
   });
 });
@@ -131,7 +117,7 @@ describe('a sales team is told from a sales organisation', () => {
 
   /* Changed 21 November 2026 (Hafsah): the kind is read from the check-in's purpose and the lead's words, never the people's job titles,
      which read a new hire in the depots and a depot rollout as "distribution operations". */
-  it('a sales team is read from the lead\'s words, never the job titles or the situation stored, and kept', async () => {
+  it('a sales team is read from the lead\'s words and the check-in\'s purpose, never the job titles, and kept', async () => {
     const g: any = {
       label: 'Sales team, Q4', brief: 'Kevin, Mercy and Joseph sell our freezers to hotels and shops. I want to see every deal.', kindOfWorkSetBy: null,
       scenario: 'OKR_ALIGNMENT',
@@ -143,10 +129,7 @@ describe('a sales team is told from a sales organisation', () => {
        what it is given of this check-in is its purpose and the lead's words, never a job title. */
     const told = String(anthropic.extract.mock.calls[0][0]);
     const given = told.slice(told.indexOf('Description: '));
-    /* Changed in fix round 5 (D-09-R3-02): the stored situation is never said as what it is for, because it was itself an earlier read; the
-       lead's own words are given instead. */
-    expect(given).not.toContain('What the check-in is for: ');
-    expect(given).toContain('Kevin, Mercy and Joseph sell our freezers to hotels and shops.');
+    expect(given).toContain('What the check-in is for: ');
     expect(given).not.toContain('Sales rep');
     expect(told).not.toContain('Sales manager');
     expect(updates).toEqual([{ kindOfWork: 'sales team', kindOfWorkSetBy: 'read' }]);

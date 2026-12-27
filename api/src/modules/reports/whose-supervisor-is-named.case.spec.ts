@@ -1,4 +1,3 @@
-import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { PartyType } from '@prisma/client';
 import { forTheLeadFrom, type Reader } from './what-today-reads-from-the-record';
 import { aHolderSaidWithWhose } from '../board/a-holder-in-their-own-words';
@@ -33,18 +32,14 @@ async function wanjirusList() {
   };
   const reader: Reader = { userId: 'u-wanjiru', isAdmin: false };
   const nameOf = (pid: string) => { const p = PEOPLE.find((x) => x.id === pid); return p ? `${p.user.firstName} ${p.user.lastName}` : 'a colleague'; };
-  /* Changed in fix round 27 (37683c388): a wait is said by the account's one sentence for it, so the record handed in carries its account, as load() gives it. */
-  const waits = theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []);
-  return (await forTheLeadFrom(prisma, 'g-lit', { waits, account: { waits, items: [], documents: [], asOf: null }, ground, participants: PEOPLE, checkIns: [], nameOf } as any, reader, 8))!;
+  return (await forTheLeadFrom(prisma, 'g-lit', { ground, participants: PEOPLE, checkIns: [], nameOf } as any, reader, 8))!;
 }
 
 describe('the thing for Wanjiru to do about David\'s wait', () => {
   it('names whose supervisor it is waiting on, never "my supervisor" in her letter', async () => {
     const item = (await wanjirusList()).find((x) => x.decide.includes('a clear role defined'))!;
-    /* Changed in fix round 27 (37683c388): the wait is said in the account's one sentence for it, which names whose supervisor as before. */
-    console.log(`WHAT WANJIRU READS\n${item.decide} ${item.why}`);
-    expect(item.decide).toBe('David Mwangi is waiting on David Mwangi’s supervisor for a clear role defined for the Jamii Clinics employment claim, since Monday 12 October 2026.');
-    expect(item.why).toBe('David Mwangi cannot move until it is settled.');
+    expect(item.decide).toBe('Decide what to do about a clear role defined for the Jamii Clinics employment claim.');
+    expect(item.why).toBe('David Mwangi cannot move until it is settled, and it is waiting on David Mwangi’s supervisor.');
     expect(JSON.stringify(item)).not.toMatch(/\bmy supervisor\b/);
   });
   it('to the person waiting it is "your supervisor"; with no name to give, "their own supervisor"', () => {

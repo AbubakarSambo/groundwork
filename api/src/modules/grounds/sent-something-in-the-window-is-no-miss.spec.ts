@@ -27,7 +27,7 @@ const ZAINAB_LETTERS = [3, 4, 5, 6].map((n) => new Date(day(n).getTime() + 2 * 8
 
 const person = (id: string, first: string, checkIns: any[]) => ({
   id, groundId: 'g-fgl', userId: `u-${id}`, partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, nameGiven: first, joinedAt: day(1),
-  user: { firstName: first, lastName: null }, ground: { organizationId: 'org-halden', cadence: 'WEEKLY' }, checkIns,
+  user: { firstName: first, lastName: null, awaitingOrgApproval: false }, ground: { organizationId: 'org-halden', cadence: 'WEEKLY' }, checkIns,
 });
 const people = [
   person('zainab', 'Zainab', [1, 2, 3, 4, 5, 6].map((n): any => quiet('zainab', n)).concat(open('zainab', 7))),
@@ -58,9 +58,7 @@ describe("Ebele's Today: who has missed check-ins on Federal Government liaison"
     const lines = await whatEbeleReads(prismaWith({ theRecordOfWhatTheySent: false }));
     console.log(`BEFORE, EBELE READ:\n${lines.join('\n')}`);
     expect(lines.some((l) => l.startsWith('Zainab has missed 4 of the last 4 check-ins on "Federal Government liaison". Speak to Zainab this week.'))).toBe(true);
-    /* Changed 18 December 2026 (D-12-R2-01, 5eae90174): his answer in session 7, still open, now counts as checking in even read session by
-       session, so Musa is no longer named before the record of what was sent is read either. Zainab, whose letters only that record holds, still is. */
-    expect(lines.some((l) => l.startsWith('Musa has missed'))).toBe(false);
+    expect(lines.some((l) => l.startsWith('Musa has missed'))).toBe(true);
   });
 
   it('now: Zainab (letters) and Musa (his update on the session it pulled open) are not named; Kunle, who sent nothing, is, in the same words', async () => {
@@ -82,9 +80,7 @@ describe('the board\'s "Your team today": "hasn\'t checked in the last N times t
   it('before: Musa read as missing every session since the first', () => {
     const said = twoMissedDaysSaid('Musa', theirDay('musa', [...rows, ...others] as any, NOW, 'Africa/Lagos'), [1, 2, 3, 4, 5]);
     console.log(`BEFORE, THE BOARD SAID: ${said}`);
-    /* Changed 18 December 2026 (D-12-R2-01, 5eae90174): his answer in session 7, still open, counts as checking in on every board row, so the
-       board no longer says he has not checked in, even before what he sent between sessions is read. */
-    expect(said).toBeNull();
+    expect(said).toMatch(/^Musa hasn't checked in/);
   });
 
   it('now: his update between sessions answers session 6, so nothing is said about him', () => {
@@ -116,24 +112,5 @@ describe('the window, and the one reading of "quiet"', () => {
     const [marked] = withWhatTheySent([quiet('z', 3), open('z', 4)], [ZAINAB_LETTERS[0]], NOW);
     expect(wasAQuietClose(marked)).toBe(false);
     expect(wasAQuietClose(quiet('z', 3))).toBe(true);
-  });
-});
-
-describe('the session\'s one count marks what each person sent itself, for every caller (one-source audit, R4 leftovers)', () => {
-  /* The board, the check-in page, the list, People and setup, Ask, What's new, the weekly letter and the quiet-people email hand their own rows to the count;
-     only the round read from the database (theRoundOn) used to mark them, so a session Zainab answered only by a letter was answered there and missed on the board. */
-  const { theSessionAndItsCount } = require('./this-sessions-count');
-  const participants = people.map(({ checkIns: _c, ...p }) => p);
-  const checkIns = people.flatMap((p) => p.checkIns.map((c: any) => ({ ...c, participantId: p.id })));
-  const letters = new Map([['zainab', ZAINAB_LETTERS]]);
-  const answeredIn = (sent: any, n: number) => theSessionAndItsCount({ participants, checkIns, sent, cadence: 'WEEKLY' }, { now: NOW }).bySession[n]?.answered ?? [];
-
-  it('with what she sent read, her letter answers session 6 on every reader of the count', () => {
-    expect(answeredIn(letters, 6)).toContain('zainab');
-    expect(answeredIn(letters, 6)).not.toContain('kunle');
-  });
-
-  it('with nothing sent read, she is not answered: the mark comes from what was sent, never from the rows alone', () => {
-    expect(answeredIn(null, 6)).not.toContain('zainab');
   });
 });

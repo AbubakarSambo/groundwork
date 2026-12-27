@@ -56,7 +56,7 @@ describe('saving the setup, with the team named by first name only', () => {
         <MemoryRouter initialEntries={['/start']}><EntryChatPage /></MemoryRouter>
       </QueryClientProvider>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish setting up' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'End check-in' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Send 2 invitations' }))
     await waitFor(() => expect(entryApi.commit).toHaveBeenCalledTimes(1))
     expect(screen.queryByText(/but they are not in the box/)).toBeNull()

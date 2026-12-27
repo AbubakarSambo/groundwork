@@ -1,4 +1,3 @@
-import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { GroundsService } from './grounds.service';
 import { whereEachPersonIsGettingStarted } from './getting-each-person-started';
 
@@ -32,12 +31,9 @@ function makeService(outcome: 'sent' | 'suppressed') {
   };
   /* The door, as the real one answers: it writes what became of the mail on the context it is given. */
   const email: any = { sendTheInviteThisGroundSends: jest.fn(async (...a: any[]) => { a[5].outcome = outcome; return {}; }) };
-  /* The organisation's lock and the reads of the one owner of a place (group C third review). */
-  whatTheOwnerOfAPlaceNeeds(prisma);
-  whatTheOwnerOfAPlaceNeeds(tx);
   const service = new GroundsService(
     prisma, email,
-    { seatsIncludedFor: async () => null, theSeatsThePlanIncludes: async () => null } as any,
+    { seatsIncludedFor: async () => null } as any,
     { emit: () => Promise.resolve() } as any,
     { emit: () => Promise.resolve() } as any, {} as any,
     { respond: async () => '' } as any,

@@ -42,10 +42,9 @@ describe('Grace, an admin, sets up performance reviews by talking', () => {
   it('a change before the yes is said back again; on the yes it is written through the Suites service and read back the same', async () => {
     const o = anOrganisationToSetUp();
     await o.talk('u-grace', ['Set up performance reviews', 'Twice a year', 'Their manager']);
-    /* Changed 15 December 2026 (round 4, group F, D-091): "I have changed that." now says the lines that changed, read from the say-back kept for the yes, before the whole of it. */
-    expect(await o.says('u-grace', 'make it once a year')).toBe(`I have changed that. Each person is reviewed every 12 months.\n\n${SAID_BACK('every 12 months')}`);
+    expect(await o.says('u-grace', 'make it once a year')).toBe(`I have changed that. ${SAID_BACK('every 12 months')}`);
     expect(o.writes).toEqual([]);
-    expect(await o.says('u-grace', 'yes')).toBe(`I have set it up, and performance reviews are switched on.\n\n${THE_RULES_SAID('every 12 months').replace('. The person', '.\nThe person')}\n\nYou can change any of it by telling me, or on the Suites page.`);
+    expect(await o.says('u-grace', 'yes')).toBe(`I have set it up, and performance reviews are switched on. ${THE_RULES_SAID('every 12 months')} You can change any of it by telling me, or on the Suites page.`);
     const grace = o.as('u-grace');
     const page: any = await o.suites.forReader(grace);
     expect(page.groups.flatMap((g: any) => g.suites).find((s: any) => s.key === 'reviews')).toMatchObject({ on: true, answers: { every: 'Every 12 months', writer: 'Their manager' } });

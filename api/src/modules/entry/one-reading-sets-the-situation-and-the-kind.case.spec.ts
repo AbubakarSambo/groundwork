@@ -1,9 +1,9 @@
 import { GroundScenario } from '@prisma/client';
 import { EntryService } from './entry.service';
-import { theClassifierPrompt, readTheClassification, THE_SCENARIOS_IN_WORDS, THE_CLASSIFICATION_SCHEMA, HOW_THE_BOARD_IS_CHOSEN } from './which-situation-this-is';
+import { theClassifierPrompt, readTheClassification, THE_SCENARIOS_IN_WORDS, THE_CLASSIFICATION_SCHEMA } from './which-situation-this-is';
 import { KINDS_OF_WORK } from '../board/the-kind-of-work';
 import { whatSetupKnowsNow } from './what-setup-knows';
-import { THE_KINDS_IN_WORDS } from '../board/the-kind-of-work';
+import { THE_KINDS_IN_WORDS, HOW_A_KIND_IS_CHOSEN } from '../board/the-kind-of-work';
 import { THE_SCENARIO_TABLE } from '../conversation/the-scenario-table';
 
 /**
@@ -41,15 +41,12 @@ describe('the situations are said once, as their cards say them', () => {
   it('the kind of work is read in the same words the kind\'s own read at setup uses', () => {
     const p = theClassifierPrompt('choosing between 3 packaging vendors');
     expect(p).toContain(THE_KINDS_IN_WORDS);
-    /* Changed in fix round 3 (D-08-02): the board is chosen by fit, with the situation's own board as one of the choices, in the reading's own words. */
-    expect(p).toContain(HOW_THE_BOARD_IS_CHOSEN);
+    expect(p).toContain(HOW_A_KIND_IS_CHOSEN);
     expect(THE_KINDS_IN_WORDS).toContain('Choosing between a few options, such as suppliers or vendors, is a decision');
     expect(THE_KINDS_IN_WORDS).toContain('"founder\'s own check-in": a founder, owner or chief executive checking in on their own');
     /* Changed 22 November 2026: the answer's fields are the product's own lists, so a situation or kind it does not have cannot be written. */
     expect(THE_CLASSIFICATION_SCHEMA.input_schema.properties.scenario.enum).toEqual(Object.values(GroundScenario));
-    /* Changed 17 December 2026: "none" is not an answer (Hafsah, "never give the generic board"). */
-    /* Changed in fix round 3 (D-08-02): the situation's own board is one of the choices; "none" still is not. */
-    expect(THE_CLASSIFICATION_SCHEMA.input_schema.properties.kind.enum).toEqual([...KINDS_OF_WORK, "the situation's own board"]);
+    expect(THE_CLASSIFICATION_SCHEMA.input_schema.properties.kind.enum).toEqual([...KINDS_OF_WORK, 'none']);
   });
 
   it('the setup read is told the situation in those same words', () => {
@@ -157,13 +154,7 @@ describe('the kind travels from the door to the save', () => {
     /* Round 3, group 6 (M9): a check-in saved with no kind at all is read once for one, by the same reading. Never a second read of a kind the save carries. */
     expect(create.match(/readTheKindOfWork/g)).toHaveLength(1);
     expect(create).toMatch(/if \(!kindOfWork\) void this\.readTheKindOfWork\(ground\.id\)/);
-    /* Changed for D-359M (097231193): the kind the save carries is kept by one rule for both save paths, theKindReadAtTheSetUp, which reads
-       it as one of the kinds; create and createForLead each call it with the kind they were given, and neither reads it a second time. */
-    expect(create).toMatch(/const kindOfWork = await this\.theKindReadAtTheSetUp\(organizationId, dto\.kindOfWork\)/);
-    expect(grounds).toMatch(/private async theKindReadAtTheSetUp\(organizationId: string, said: unknown\)[\s\S]{0,120}oneOfTheKinds\(said as any\)/);
-    const forLead = grounds.slice(grounds.indexOf('  async createForLead('));
-    expect(forLead).toMatch(/const kindOfWork = await this\.theKindReadAtTheSetUp\(organizationId, \(dto as any\)\.kindOfWork\)/);
-    expect(forLead).toMatch(/if \(!kindOfWork\) void this\.readTheKindOfWork\(ground\.id\)/);
+    expect(create).toMatch(/oneOfTheKinds\(dto\.kindOfWork\)/);
   });
 
   it('a check-in an admin sets up for a lead, and a brief the lead changes, are read by the same one reading, with no prompt of their own', () => {
@@ -173,9 +164,8 @@ describe('the kind travels from the door to the save', () => {
     const grounds = strip(readFileSync(join(__dirname, '..', 'grounds', 'grounds.service.ts'), 'utf8'));
     const forLead = grounds.slice(grounds.indexOf('  async createForLead('), grounds.indexOf('  async createForLead(') + 12000);
     expect(forLead).toMatch(/void this\.readTheKindOfWork\(ground\.id\)/);
-    const theRead = grounds.slice(grounds.indexOf('  async readTheKindOfWork('), grounds.indexOf('  async readTheKindOfWork(') + 8000);
-    /* Changed in fix plan 12 (P5): the read is also told the board the check-in has, so a tie keeps it; still the one reading on the same words. */
-    expect(theRead).toMatch(/readTheSituationAndTheKind\(this\.anthropic, words, undefined, /);
+    const theRead = grounds.slice(grounds.indexOf('  async readTheKindOfWork('), grounds.indexOf('  async readTheKindOfWork(') + 2500);
+    expect(theRead).toMatch(/readTheSituationAndTheKind\(this\.anthropic, words\)/);
     expect(grounds).not.toMatch(/THE_KIND_OF_WORK_PROMPT|THE_KIND_OF_WORK_SCHEMA/);
     expect(strip(readFileSync(join(__dirname, 'entry.service.ts'), 'utf8'))).toMatch(/readTheSituationAndTheKind\(this\.anthropic, description, mode\)/);
   });

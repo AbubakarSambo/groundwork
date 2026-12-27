@@ -30,7 +30,7 @@ export function salesTeamQ3(kind: 'sales' | 'review' = 'sales') {
     person('p-baraka', 'u-baraka', 'Baraka', 'Mwangi', 'PARTICIPANT', '03'),
     ...(sales ? [
       person('p-neema', 'u-neema', 'Neema', 'Achieng', 'PARTICIPANT', '04'),
-      person('p-faraji', 'u-faraji', 'Faraji', 'Odhiambo', 'PARTICIPANT', '05'),
+      person('p-faraji', 'u-faraji', 'Faraji', 'Odhiambo', 'PARTICIPANT', '05', { awaitingOrgApproval: true }),
     ] : []),
   ];
   /* What each session's synthesis concluded. Session 1's were kept when session 2's were written. */
@@ -115,22 +115,17 @@ function matches(e: any, where: any): boolean {
 export function serviceFor(kind: 'sales' | 'review' = 'sales') {
   const w = salesTeamQ3(kind);
   const none = { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0, aggregate: async () => ({ _max: {}, _count: { _all: 0 } }), update: async () => null, updateMany: async () => ({ count: 0 }), create: async () => null, upsert: async () => null };
-  /* Updated 15 December 2026 (group C fourth review): Faraji waits by the one fact of waiting, his place here held with a request for an
-     admin's yes (the fakes below); the old flag on his sign-in is no longer read by anybody. A spec lets him in by taking him out of this. */
-  const heldHere = new Set<string>(kind === 'sales' ? ['u-faraji'] : []);
-  (w as any).heldHere = heldHere;
   const users: Record<string, any> = {
     'u-rukia': { id: 'u-rukia', role: 'MEMBER', organizationId: 'org1', isActive: true, firstName: 'Rukia', lastName: 'Otieno' },
     'u-amani': { id: 'u-amani', role: 'MEMBER', organizationId: 'org1', isActive: true },
     'u-baraka': { id: 'u-baraka', role: 'MEMBER', organizationId: 'org1', isActive: true },
     'u-neema': { id: 'u-neema', role: 'MEMBER', organizationId: 'org1', isActive: true },
-    'u-faraji': { id: 'u-faraji', role: 'MEMBER', organizationId: 'org1', isActive: true },
+    'u-faraji': { id: 'u-faraji', role: 'MEMBER', organizationId: 'org1', isActive: true, awaitingOrgApproval: true },
     'u-juma': { id: 'u-juma', role: 'ADMIN', organizationId: 'org1', isActive: true },
     'u-grace': { id: 'u-grace', role: 'ADMIN', organizationId: 'org1', isActive: true },
   };
   const prisma: any = new Proxy({
-    /* The check-ins come with the check-in where they are asked for, as the database gives them (the round's one count reads them so). */
-    ground: { ...none, findUnique: async (args: any) => structuredClone({ ...w.ground, report: w.report, ...(args?.select?.checkIns ? { checkIns: w.checkIns } : {}) }), findFirst: async ({ where }: any) => (where?.id === 'g1' && (!where.organizationId || where.organizationId === 'org1') ? structuredClone({ ...w.ground, report: w.report }) : null) },
+    ground: { ...none, findUnique: async () => structuredClone({ ...w.ground, report: w.report }), findFirst: async ({ where }: any) => (where?.id === 'g1' && (!where.organizationId || where.organizationId === 'org1') ? structuredClone({ ...w.ground, report: w.report }) : null) },
     report: { ...none, findUnique: async () => w.report },
     reportRound: {
       ...none,
@@ -158,19 +153,13 @@ export function serviceFor(kind: 'sales' | 'review' = 'sales') {
       ...none,
       findUnique: async ({ where }: any) => {
         const u = users[where?.userId_organizationId?.userId];
-        return u && where.userId_organizationId.organizationId === u.organizationId ? { role: u.role, heldForASeat: heldHere.has(u.id) } : null;
+        return u && where.userId_organizationId.organizationId === u.organizationId ? { role: u.role } : null;
       },
-      findMany: async ({ where }: any = {}) => (where?.heldForASeat === true ? [...heldHere].filter((id) => !where?.userId?.in || where.userId.in.includes(id)).map((userId) => ({ userId })) : []),
-    },
-    membershipRequest: {
-      ...none,
-      findMany: async () => [...heldHere].map((userId) => ({ userId, status: 'PENDING', decidedByUserId: null, decidedAt: null })),
-      findFirst: async ({ where }: any = {}) => (heldHere.has(where?.userId) && where?.status === 'PENDING' ? { id: `r-${where.userId}` } : null),
     },
     user: {
       ...none,
       findUnique: async ({ where }: any) => users[where.id] ?? null,
-      findMany: async ({ where }: any = {}) => Object.values(users).filter((u: any) => !where?.id?.in || where.id.in.includes(u.id)),
+      findMany: async ({ where }: any = {}) => Object.values(users).filter((u: any) => (!where?.id?.in || where.id.in.includes(u.id)) && (where?.awaitingOrgApproval === undefined || !!u.awaitingOrgApproval === where.awaitingOrgApproval)),
     },
   } as any, { get: (t: any, k: string) => (typeof k === 'string' && !k.startsWith('$') ? (t[k] ??= { ...none }) : t[k]) });
   const svc = Object.create(ReportsService.prototype) as any;

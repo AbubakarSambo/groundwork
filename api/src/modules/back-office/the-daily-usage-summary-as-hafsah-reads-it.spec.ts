@@ -253,7 +253,7 @@ describe('the job', () => {
 
   it('tells nobody, and says so, while nobody on the roster has a connected account', async () => {
     const db = aDatabase(aWorld(), {}, []);
-    expect(await sendTheDailyUsageSummary({ prisma: db, email: aMailer() }, NOW)).toEqual({ sent: 0, to: [], why: 'Nobody on the back-office team signs in to Groundwork yet.' });
+    expect(await sendTheDailyUsageSummary({ prisma: db, email: aMailer() }, NOW)).toEqual({ sent: 0, to: [], why: 'Nobody on the back-office roster has a connected account.' });
   });
 });
 

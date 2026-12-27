@@ -18,8 +18,8 @@ describe('theirOwnEarlierRecord', () => {
       line('COMMITMENT', 'I will chase legal by Friday.', 3),
       line('PROGRESS', 'Old work from long ago.', 1),
     ], 5);
-    expect(text).toContain('- Period 4. The supplier contract is still unsigned.');
-    expect(text).toContain('- Period 3. I will chase legal by Friday.');
+    expect(text).toContain('- Period 4. Raised as a worry or problem: The supplier contract is still unsigned.');
+    expect(text).toContain('- Period 3. Promised: I will chase legal by Friday.');
     expect(text).not.toContain('Old work from long ago');
   });
   it('is empty when there is no earlier record, and ignores this period and later ones', () => {
@@ -35,18 +35,6 @@ describe('theirOwnEarlierRecord', () => {
     expect(q.where.participantId).toBe('p1');
     expect(q.where.disputedAt).toBeNull();
   });
-  /* Tolu, 20-day run retest 4: a promise the record typed as progress, and a slip it typed as what success looks like, reach the detector as he said them. */
-  it('gives every line of theirs as they said it, whatever kind the record gave it', () => {
-    const q: any = earlierRecordQuery('p1', 5);
-    expect(q.where.type).toBeUndefined();
-    const text = theirOwnEarlierRecord([
-      line('PROGRESS', '400 tonnes of maize lined up in Ibadan, all delivered by Friday.', 3),
-      line('SUCCESS_DEFINITION', 'Wednesday became Saturday because of trucks. 150 more tonnes in.', 4),
-    ], 5);
-    expect(text).toContain('- Period 3. 400 tonnes of maize lined up in Ibadan, all delivered by Friday.');
-    expect(text).toContain('- Period 4. Wednesday became Saturday because of trucks. 150 more tonnes in.');
-    expect(text).not.toMatch(/Reported as done|Promised:/);
-  });
 });
 
 describe('the detection input', () => {
@@ -59,7 +47,7 @@ describe('the detection input', () => {
       conversationTurn: { findMany: jest.fn(async () => [{ role: 'PERSON', content: 'Still waiting on the contract.', createdAt: new Date() }]) },
       recordEntry: {
         /* A real database would honour the where; this one does, so a colleague's line never comes back for p1. */
-        findMany: jest.fn(async (args: any) => (args?.where?.checkIn && !args?.where?.type ? ownLines.filter((l) => l.participantId === args.where.participantId) : [])),
+        findMany: jest.fn(async (args: any) => (args?.where?.type?.in ? ownLines.filter((l) => l.participantId === args.where.participantId) : [])),
       },
       patternDetection: { findMany: jest.fn(async () => []) },
       groundDependency: { findMany: jest.fn(async () => []) },

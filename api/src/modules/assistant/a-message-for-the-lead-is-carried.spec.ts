@@ -1,11 +1,10 @@
-import { hearACarry, answerTheCarryWaiting, theCarryWaiting, aLineOnRecord, CARRY, aCheckInCarriesWith, carriedFromTheCheckIn, type TheCarryDoors } from './a-message-is-carried';
+import { hearACarry, theCarryWaiting, aLineOnRecord, CARRY, aCheckInCarriesWith, carriedFromTheCheckIn, type TheCarryDoors } from './a-message-is-carried';
 import { ExecutiveOnboardingService } from '../executive-onboarding/executive-onboarding.service';
 import { ConversationService } from '../conversation/conversation.service';
 import { A_MESSAGE_CARRIED_PROMPT, A_MESSAGE_CARRIED_PROMPT_KEY } from './a-message-is-carried.prompt';
 import { whatTheMessageIs, whereItGoes, WHAT_A_MESSAGE_IS_PROMPT, WHAT_A_MESSAGE_IS_PROMPT_KEY } from './who-a-message-is-for';
 import { SEED_PROMPTS, ENGINE_RULES } from '../conversation/prompt-library';
-import { RISK_KEPT, RISK_WRITER_VERSION, THE_RISK_WRITER_PROMPT, theRisksOnTheirOwnWorkBlock, aProbesFindingIsWritten, afterTheRecordChanged } from '../board/the-risk-writer';
-import { theRecordChangedIsToldBy } from '../account/the-record-changed';
+import { RISK_KEPT, RISK_WRITER_VERSION, THE_RISK_WRITER_PROMPT, theRisksOnTheirOwnWorkBlock, aProbesFindingIsWritten } from '../board/the-risk-writer';
 import { aRiskToldKey } from '../engagement/the-direct-morning';
 import { KEY } from '../engagement/a-message-sent-once';
 import { withAQuestion, PLAIN_QUESTIONS } from '../conversation/nobody-is-left-looking-at-a-paragraph';
@@ -98,7 +97,7 @@ function theOffice() {
     organization: { findUnique: async () => ({ timeZone: 'Africa/Lagos' }), findMany: async () => [{ id: ORG }] },
     checkIn: { findUnique: async ({ where }: any) => ({ 'c-musa-13': { groundId: 'g-idec', participantId: 'p-musa' } } as any)[where.id] ?? null },
     persistentJob: {
-      findMany: async ({ where }: any) => jobs.filter((j) => j.organizationId === where.organizationId && j.principalUserId === where.principalUserId && (where.state === undefined || j.state === where.state) && String(j.kind).startsWith(where.kind?.startsWith ?? '')),
+      findMany: async ({ where }: any) => jobs.filter((j) => j.organizationId === where.organizationId && j.principalUserId === where.principalUserId && j.state === where.state && String(j.kind).startsWith(where.kind?.startsWith ?? '')),
       create: async ({ data }: any) => { const row = { id: `job-${jobs.length + 1}`, createdAt: new Date(NOW.getTime() + jobs.length), ...data }; jobs.push(row); return row; },
       update: async ({ where, data }: any) => { const j = jobs.find((x) => x.id === where.id); Object.assign(j, data); return j; },
     },
@@ -137,7 +136,7 @@ function aStandIn(read: TheReadingOfTheMessage, o: { answer?: 'yes' | 'no' | 'ot
           share: !!read.share,
         };
       }
-      /* The stand-in for the model's read of their reply to the say-back, the only read that sends it (fix round 29, D-12-R29-01). */ if (schema?.name === 'what_they_do') return { does: /Their message: no\b/i.test(content) ? 'no' : ({ yes: 'yes', no: 'no', other: 'something_else' } as const)[o.answer ?? 'yes'] };
+      if (schema?.name === 'her_answer') return { answer: o.answer ?? 'yes' };
       if (system === THE_RISK_WRITER_PROMPT) { o.riskWriterSaw?.push(content); return null; }
       return null;
     },
@@ -146,9 +145,6 @@ function aStandIn(read: TheReadingOfTheMessage, o: { answer?: 'yes' | 'no' | 'ot
 
 function theDoors(prisma: any, engine: any, o: { whatsappFails?: boolean; emailFails?: boolean; emailHeld?: boolean; outsideTheWindow?: 'sent' | 'held' | 'not sent' } = {}) {
   const sent: { to: string; text: string; kind: string; by: 'whatsapp' | 'email'; subject?: string }[] = [];
-  /* Changed 24 December (one-source plan, step 3): the carried message says the record changed through the one event; the app's reports
-     listener hands it to the risk writer's follower, and here the follower is handed it directly, with this office's database and model. */
-  theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await afterTheRecordChanged({ prisma, anthropic: engine as any }, p.groundId, p.heard, !!p.everything)] });
   const doors: TheCarryDoors = {
     prisma, engine,
     prompts: { getActive: async () => null },
@@ -203,9 +199,7 @@ describe('the one reading reads a message for a named person as carry', () => {
     expect(SEED_PROMPTS.find((p) => p.key === WHAT_A_MESSAGE_IS_PROMPT_KEY)?.content).toBe(WHAT_A_MESSAGE_IS_PROMPT);
     expect(SEED_PROMPTS.find((p) => p.key === A_MESSAGE_CARRIED_PROMPT_KEY)?.content).toBe(A_MESSAGE_CARRIED_PROMPT);
     expect(WHAT_A_MESSAGE_IS_PROMPT).toMatch(/- carry: a message for a named person, to be passed to them\. It may come from anybody/);
-    expect(WHAT_A_MESSAGE_IS_PROMPT).toMatch(/A plea or a request written to the person who runs their check-in, in a message that does not answer the question waiting in it, is carry, even while that check-in is open/);
-    /* An answer to the question waiting stays the answer, whatever else it asks of the lead (20-day run, retest 9, D-08-R9-01). */
-    expect(WHAT_A_MESSAGE_IS_PROMPT).toMatch(/A message that answers the question waiting in one of their check-ins is answer first, whatever else it says/);
+    expect(WHAT_A_MESSAGE_IS_PROMPT).toMatch(/A plea or a request written to the person who runs their check-in is carry, even while a check-in is open/);
   });
 
   it('the team\'s instruction reader leaves a message for a named person to the carry, so "Tell Musa to escalate" is never "ask them about escalate"', () => {
@@ -214,17 +208,13 @@ describe('the one reading reads a message for a named person as carry', () => {
 });
 
 describe('Musa\'s plea about the Kribi Star reaches Ebele the same day', () => {
-  /* CHANGED 21 DECEMBER 2026 (20-day run, retest 14, D-12-R14-01): a message carries the sender's words and nothing from the record. The
-     record's account was read from where things stood before the sender's own words were read, so Lilian read Mercy's "Peter passed Chemka 2
-     today." beside "Peter Langat still has to inspect it again". Where things stand is on Ebele's board, and the risk is told to her by its own
-     path, so it is not marked told here. */
-  it('Musa reads it said back in his words, and Ebele reads his words alone the same day after his yes', async () => {
+  it('Musa reads it said back in his words with what the record holds, and Ebele reads it the same day after his yes', async () => {
     const o = theOffice();
     const riskWriterSaw: string[] = [];
     const { doors, sent } = theDoors(o.prisma, aStandIn({ to: 'Ebele', words: MUSAS_PLEA, lines: ['IDEC-2026-035'] }, { riskWriterSaw }));
     const back = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: MUSAS_PLEA, checkInId: 'c-musa-13', now: NOW });
     console.log(`WHAT MUSA READS\n${back}`);
-    expect(back).toBe('Musa, I will send Ebele your message, as you wrote it. “Hajiya the Kribi Star is coming 5th Dec and pumps cert is not out. Form M still with the bank. Please can you call them.” Shall I send it?');
+    expect(back).toBe('Musa, I will send Ebele your message today, as you wrote it. “Hajiya the Kribi Star is coming 5th Dec and pumps cert is not out. Form M still with the bank. Please can you call them.” With it, I will send what the record shows. The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. The latest useful day to act was Saturday 14 November, so it needs acting on now. Shall I send it?');
     expect(back).not.toMatch(/will not see this|until the report/);
     /* Nothing goes before his yes. */
     expect(sent).toHaveLength(0);
@@ -236,17 +226,17 @@ describe('Musa\'s plea about the Kribi Star reaches Ebele the same day', () => {
     expect(sent[0]).toMatchObject({ to: EBELE.phoneNumber, kind: 'carried', by: 'whatsapp' });
     console.log(`WHAT EBELE RECEIVES\n${sent[0].text}`);
     expect(sent[0].text).toBe([
-      'Ebele, Musa asked me to pass this to you, as Musa wrote it. “Hajiya the Kribi Star is coming 5th Dec and pumps cert is not out. Form M still with the bank. Please can you call them.”',
+      'Ebele, Musa asked me to pass this to you today, as Musa wrote it. “Hajiya the Kribi Star is coming 5th Dec and pumps cert is not out. Form M still with the bank. Please can you call them.”',
+      'Here is what the record shows about it. The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. The latest useful day to act was Saturday 14 November, so it needs acting on now.',
       'To answer, write to Musa, or tell me what to pass on.',
+      'You can see it with everything else on your board here https://app.myground.work/grounds/g-idec/board',
     ].join('\n\n'));
-    /* Nothing from the record went with it, so the risk is still hers to be told by its own path. */
-    expect(o.settings.has(KEY(aRiskToldKey('i-035', 'k-kribi')))).toBe(false);
+    /* One message: the same-day risk sweep and her morning will not tell her the Kribi Star again. */
+    expect(o.settings.has(KEY(aRiskToldKey('i-035', 'k-kribi')))).toBe(true);
     expect(o.jobs[0]).toMatchObject({ state: 'done', kind: expect.stringMatching(new RegExp(`^${CARRY}`)) });
     /* Said in his check-in, his words are read by the risk writer against the record (group 11's one entry point). */
     await new Promise((r) => setTimeout(r, 20));
-    /* Changed 23 December 2026: the day is said by its one owner, which gives the year only off the year it is read in, so this reads the same
-       whichever year the test runs in (run in 2026, the day is said with no year). */
-    expect(riskWriterSaw.join('\n')).toMatch(/JUST SAID IN A CHECK-IN, on Monday 30 November( 2026)?, by \[p-musa\] Musa: Hajiya the Kribi Star is coming 5th Dec/);
+    expect(riskWriterSaw.join('\n')).toMatch(/JUST SAID IN A CHECK-IN, on Monday 30 November 2026, by \[p-musa\] Musa: Hajiya the Kribi Star is coming 5th Dec/);
   });
 
   it('when nothing could reach Ebele, Musa is told nothing was sent, and the say-back is not kept waiting', async () => {
@@ -264,42 +254,24 @@ describe('Musa\'s plea about the Kribi Star reaches Ebele the same day', () => {
     const o = theOffice();
     const { doors, sent } = theDoors(o.prisma, aStandIn({ to: 'Ebele', words: MUSAS_PLEA }));
     await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: MUSAS_PLEA, now: NOW });
-    expect(await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'No', now: NOW })).toBe('All right. I have not sent that message to Ebele.');
+    expect(await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'No', now: NOW })).toBe('All right. I have not sent anything to Ebele.');
     expect(sent).toHaveLength(0);
     expect(await theCarryWaiting(o.prisma, ORG, MUSA.id)).toBeNull();
-  });
-});
-
-describe('an offer that lapsed keeps whom it named (retest 31, D-12-R31-03)', () => {
-  it('Musa asks something else first, then says "Okay.": the message is said back again for Ebele, nothing is sent, and he is never asked who it is for', async () => {
-    const o = theOffice();
-    const offered = theDoors(o.prisma, aStandIn({ to: 'Ebele', words: MUSAS_PLEA }, { answer: 'other' }));
-    const first = await hearACarry(offered.doors, { organizationId: ORG, userId: MUSA.id, message: MUSAS_PLEA, now: NOW });
-    /* His next message is about something else, so the offer lapses (D-12-R29-01). */
-    await answerTheCarryWaiting(offered.doors, { organizationId: ORG, userId: MUSA.id, message: 'Wait, first tell me: when is my next check-in?', now: NOW });
-    expect(await theCarryWaiting(o.prisma, ORG, MUSA.id)).toBeNull();
-    /* "Okay." on its own names nobody: read alone, it would be asked who it is for. */
-    const { doors, sent } = theDoors(o.prisma, aStandIn({ to: '', words: MUSAS_PLEA }, { answer: 'yes' }));
-    const back = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Okay.', now: NOW });
-    console.log(`WHAT MUSA READS AFTER "Okay."\n${back}`);
-    expect(back).toBe(first);
-    expect(back).toBe('Musa, I will send Ebele your message, as you wrote it. “Hajiya the Kribi Star is coming 5th Dec and pumps cert is not out. Form M still with the bank. Please can you call them.” Shall I send it?');
-    expect(sent).toHaveLength(0);
   });
 });
 
 describe('the other three messages that were lost', () => {
-  it('Zainab\'s "can you call Tunde?" is carried to Ebele in her words, never answered with the blocker line', async () => {
+  it('Zainab\'s "can you call Tunde?" is carried to Ebele with her SON item, never answered with the blocker line', async () => {
     const o = theOffice();
     const words = 'Hajiya, sannu da aiki. The SON people called again this morning. Wallahi they want the documents before Thursday, to be honest it is urgent. Chinedu said Tunde has not sent the audit report yet. Don Allah, can you call Tunde? Na gode.';
     const SON = 'The SON documents for the Halden Sugar certificate are waiting for the SON audit report from Tunde, and they are needed by Thursday 29 October.';
     const { doors, sent } = theDoors(o.prisma, aStandIn({ to: 'Ebele', words, lines: ['SON documents'], says: { 'SON documents': SON } }));
     const back = await hearACarry(doors, { organizationId: ORG, userId: ZAINAB.id, message: words, now: new Date('2026-10-26T08:15:00Z') });
     console.log(`WHAT ZAINAB READS\n${back}`);
-    expect(back).toBe(`Zainab, I will send Ebele your message, as you wrote it. “${words}” Shall I send it?`);
+    expect(back).toBe(`Zainab, I will send Ebele your message today, as you wrote it. “${words}” With it, I will send what the record shows. ${SON} Shall I send it?`);
     expect(back).not.toMatch(/raise a blocker|I cannot call Tunde/);
     await hearACarry(doors, { organizationId: ORG, userId: ZAINAB.id, message: 'Yes', now: new Date('2026-10-26T08:16:00Z') });
-    expect(sent[0].text).toMatch(/^Ebele, Zainab asked me to pass this to you, as Zainab wrote it\. “Hajiya, sannu da aiki\./);
+    expect(sent[0].text).toMatch(/^Ebele, Zainab asked me to pass this to you today, as Zainab wrote it\. “Hajiya, sannu da aiki\./);
   });
 
   it('Amal\'s chase of the Senate reply reaches Ebele in Amal\'s words, without Ibrahim\'s item, which Amal may not read', async () => {
@@ -308,10 +280,10 @@ describe('the other three messages that were lost', () => {
     const { doors, sent } = theDoors(o.prisma, aStandIn({ to: 'Ebele', words, lines: ['Senate Industries'] }));
     const back = await hearACarry(doors, { organizationId: ORG, userId: AMAL.id, message: words, now: new Date('2026-10-28T16:00:00Z') });
     console.log(`WHAT AMAL READS\n${back}`);
-    expect(back).toBe(`Amal, I will send Ebele your message, as you wrote it. “${words}” Shall I send it?`);
+    expect(back).toBe(`Amal, I will send Ebele your message today, as you wrote it. “${words}” Shall I send it?`);
     await hearACarry(doors, { organizationId: ORG, userId: AMAL.id, message: 'Yes please', now: new Date('2026-10-28T16:01:00Z') });
     console.log(`WHAT EBELE RECEIVES FROM AMAL\n${sent[0].text}`);
-    expect(sent[0].text).toBe(`Ebele, Amal asked me to pass this to you, as Amal wrote it. “${words}”\n\nTo answer, write to Amal, or tell me what to pass on.`);
+    expect(sent[0].text).toBe(`Ebele, Amal asked me to pass this to you today, as Amal wrote it. “${words}”\n\nTo answer, write to Amal, or tell me what to pass on.`);
   });
 
   it('Abubakar\'s two requests to Patience reach Patience in his words; Patience has no number, so they go by email', async () => {
@@ -322,31 +294,30 @@ describe('the other three messages that were lost', () => {
       const { doors, sent } = theDoors(o.prisma, aStandIn({ to: 'Patience', words }));
       const back = await hearACarry(doors, { organizationId: ORG, userId: ABUBAKAR.id, message: words, now: new Date(at) });
       console.log(`WHAT ABUBAKAR READS\n${back}`);
-      expect(back).toBe(`Abubakar, I will send Patience your message, as you wrote it. “${words}” Shall I send it?`);
+      expect(back).toBe(`Abubakar, I will send Patience your message today, as you wrote it. “${words}” Shall I send it?`);
       expect(back).not.toMatch(/What would you like me to do with this/);
       const done = await hearACarry(doors, { organizationId: ORG, userId: ABUBAKAR.id, message: 'Yes', now: new Date(at) });
       expect(done).toBe('I have sent Patience your message by email.');
       console.log(`WHAT PATIENCE RECEIVES\n${sent[0].text}`);
       expect(sent[0]).toMatchObject({ to: PATIENCE.email, by: 'email', subject: 'A message from Abubakar' });
-      expect(sent[0].text).toBe(`Patience, Abubakar asked me to pass this to you, as Abubakar wrote it. “${words}”\n\nTo answer, write to Abubakar, or tell me what to pass on.`);
+      expect(sent[0].text).toBe(`Patience, Abubakar asked me to pass this to you today, as Abubakar wrote it. “${words}”\n\nTo answer, write to Abubakar, or tell me what to pass on.`);
     }
   });
 });
 
-describe('"Tell Musa to escalate" is said back in her words', () => {
-  /* CHANGED 21 DECEMBER 2026 (D-12-R14-01): Musa receives her words alone, never the record's account read before them. */
-  it('Ebele reads the say-back; Musa receives her words, never her rule or her judgement', async () => {
+describe('"Tell Musa to escalate" is said back with the ship, the cost and her words', () => {
+  it('Ebele reads the say-back; Musa receives her words and the record, never her rule or her judgement', async () => {
     const o = theOffice();
     const { doors, sent } = theDoors(o.prisma, aStandIn({ to: 'Musa', words: 'Please escalate.', lines: ['IDEC-2026-035'] }));
     const back = await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: 'Can you tell Musa to escalate?', now: NOW });
     console.log(`WHAT EBELE READS\n${back}`);
-    expect(back).toBe('Ebele, I will send Musa this summary of your message. Please escalate. Shall I send it?');
+    expect(back).toBe('Ebele, I will send Musa your message today, as you wrote it. “Please escalate.” With it, I will send what the record shows. The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. The latest useful day to act was Saturday 14 November, so it needs acting on now. Shall I send it?');
     expect(back).not.toMatch(/ask them about escalate/);
     const done = await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: 'Yes, go ahead.', now: NOW });
     expect(done).toBe('I have sent Musa your message on WhatsApp.');
     console.log(`WHAT MUSA RECEIVES\n${sent[0].text}`);
     expect(sent[0]).toMatchObject({ to: MUSA.phoneNumber, by: 'whatsapp' });
-    expect(sent[0].text).toBe('Musa, Ebele asked me to pass this to you. This is my summary of what Ebele said. Please escalate.\n\nTo answer, write to Ebele, or tell me what to pass on.');
+    expect(sent[0].text).toMatch(/^Musa, Ebele asked me to pass this to you today, as Ebele wrote it\. “Please escalate\.”\n\nHere is what the record shows about it\. The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December/);
     /* Her rule from the history is hers: never carried. Nor a board link, which is hers. */
     expect(sent[0].text).not.toMatch(/21 days|demurrage|board/);
     /* Musa is not the lead, so the risk stays to be told to her by its own path. */
@@ -357,7 +328,7 @@ describe('"Tell Musa to escalate" is said back in her words', () => {
     const o = theOffice();
     const { doors } = theDoors(o.prisma, aStandIn({ to: 'Zainab', words: 'Please send me the SON list today.', lines: ['IDEC-2026-035', 'The GP residence payment'] }));
     const back = await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: 'Tell Zainab to send me the SON list today', now: NOW });
-    expect(back).toBe('Ebele, I will send Zainab this summary of your message. Please send me the SON list today. Shall I send it?');
+    expect(back).toBe('Ebele, I will send Zainab your message today, as you wrote it. “Please send me the SON list today.” Shall I send it?');
   });
 });
 
@@ -376,7 +347,7 @@ describe('the share with Amal is sent only on a yes, and what Ebele is told is t
     /* The model is handed each line's details to write its sentence from, never a bank number. */
     expect(seen[0]).toMatch(/The GP residence payment \(in “Finance”\)\. Its details: The GP residence payment\. Amount ₦3,400,000; Paid to Kubwa Estates Ltd; Voucher PV-0331/);
     expect(seen[0]).not.toMatch(/0123456789|1012345678/);
-    expect(back).toBe(`Ebele, I will send Amal these two lines from your record, and nothing else from it. ${GP} ${MINISTRY} Bank details stay out of it. Shall I send them?`);
+    expect(back).toBe(`Ebele, I will send Amal these two lines from your record today, and nothing else from it. ${GP} ${MINISTRY} Bank details stay out of it. Shall I send them?`);
     expect(back).not.toMatch(/The record holds|, with amount/);
     expect(back).not.toMatch(/0123456789|1012345678|GTBank|Zenith/);
     expect(sent).toHaveLength(0);
@@ -409,7 +380,7 @@ describe('the share with Amal is sent only on a yes, and what Ebele is told is t
     const o = theOffice();
     const { doors, sent } = theDoors(o.prisma, aStandIn(read));
     await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: SHARE, now: new Date('2026-11-25T09:00:00Z') });
-    expect(await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: 'No', now: new Date('2026-11-25T09:20:00Z') })).toBe('All right. I have not sent that message to Amal.');
+    expect(await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: 'No', now: new Date('2026-11-25T09:20:00Z') })).toBe('All right. I have not sent anything to Amal.');
     expect(sent).toHaveLength(0);
   });
 
@@ -459,12 +430,12 @@ describe('the check-in in the app carries a message for the lead by the same roa
     conversation.composeSystemPrompt = async () => { throw new Error('a message to carry is not answered as the check-in'); };
     const back = await conversation.sendMessage('c-zainab-9', ZAINAB.id, words, { alreadyJoined: true });
     console.log(`WHAT ZAINAB READS IN THE APP\n${back.reply}`);
-    expect(back).toEqual({ reply: `Zainab, I will send Ebele your message, as you wrote it. “${words}” Shall I send it?`, sessionComplete: false });
+    expect(back).toEqual({ reply: `Zainab, I will send Ebele your message today, as you wrote it. “${words}” Shall I send it?`, sessionComplete: false });
     expect(readings[0]).toMatch(/It came typed into Ask in the app\.|Check-ins open to them:\n1\. Federal Government liaison/);
     expect(sent).toHaveLength(0);
     const yes = await conversation.sendMessage('c-zainab-9', ZAINAB.id, 'Yes', { alreadyJoined: true });
     expect(yes.reply).toBe('I have sent Ebele your message on WhatsApp.');
-    expect(sent[0].text).toBe(`Ebele, Zainab asked me to pass this to you, as Zainab wrote it. “${words}”\n\nTo answer, write to Zainab, or tell me what to pass on.`);
+    expect(sent[0].text).toBe(`Ebele, Zainab asked me to pass this to you today, as Zainab wrote it. “${words}”\n\nTo answer, write to Zainab, or tell me what to pass on.`);
   });
 
   it('Musa says it in his check-in in the app and then "yes": both turns are kept in the session, the yes is heard as the yes, and the carry goes', async () => {
@@ -490,7 +461,7 @@ describe('the check-in in the app carries a message for the lead by the same roa
     conversation.composeSystemPrompt = async () => { throw new Error('reached the check-in'); };
     const back = await conversation.sendMessage('c-musa-13', MUSA.id, MUSAS_PLEA, { alreadyJoined: true });
     console.log(`WHAT MUSA READS IN THE APP\n${back.reply}`);
-    expect(back.reply).toMatch(/^Musa, I will send Ebele your message, as you wrote it\. “Hajiya the Kribi Star is coming 5th Dec/);
+    expect(back.reply).toMatch(/^Musa, I will send Ebele your message today, as you wrote it\. “Hajiya the Kribi Star is coming 5th Dec/);
     const yes = await conversation.sendMessage('c-musa-13', MUSA.id, 'yes', { alreadyJoined: true });
     console.log(`WHAT MUSA READS AFTER HIS YES IN THE APP\n${yes.reply}`);
     expect(yes).toEqual({ reply: 'I have sent Ebele your message on WhatsApp.', sessionComplete: false });
@@ -544,33 +515,26 @@ describe('the check-in in the app carries a message for the lead by the same roa
     /* Changed (round 3, whole suite): the second-press check now runs before the carry, so it says this is a new answer, and the check-in is
        reached where its own reply starts, by composing the prompt. */
     conversation.theSameAnswerAgain = async () => ({ kind: 'a new answer' });
-    /* Changed (D-194, the turn is saved first): their words are kept before the prompt is composed, so the turn is written before the
-       check-in is reached, and it is written on both roads, the app's and WhatsApp's. */
-    const kept: any[] = [];
-    conversation.prisma = { conversationTurn: { count: async () => 0, create: async ({ data }: any) => { kept.push(data); return { id: `t-${kept.length}`, ...data }; } } };
+    conversation.prisma = { conversationTurn: { count: async () => 0 } };
     conversation.composeSystemPrompt = async () => { throw new Error('reached the check-in'); };
     expect(read).toBe(1);
     await expect(conversation.sendMessage('c-1', 'u-1', 'The Form M is still with the bank.', { alreadyJoined: true })).rejects.toThrow('reached the check-in');
     expect(read).toBe(2);
     await expect(conversation.sendMessage('c-1', 'u-1', 'The Form M is still with the bank.', { alreadyJoined: true, door: 'whatsapp' })).rejects.toThrow('reached the check-in');
     expect(read).toBe(2);
-    expect(kept.map((t) => [t.role, t.content, t.door])).toEqual([
-      ['PERSON', 'The Form M is still with the bank.', 'web'],
-      ['PERSON', 'The Form M is still with the bank.', 'whatsapp'],
-    ]);
   });
 });
 
 describe('the WhatsApp door sends a carry to be said back, in a check-in or not', () => {
   it('a reading of carry goes to the carry, with the check-in it is about', async () => {
     const calls: any[] = [];
-    const executive = { aCarry: async (a: any) => { calls.push(a); return 'Musa, I will send Ebele your message, as you wrote it. Shall I send it?'; } };
+    const executive = { aCarry: async (a: any) => { calls.push(a); return 'Musa, I will send Ebele your message today, as you wrote it. Shall I send it?'; } };
     const door: any = new (WhatsAppForAnOrganisationService as any)({}, {}, {}, {}, {}, {}, {}, {}, undefined, { transcribe: async () => null }, executive, undefined);
     const said: string[] = [];
     const placed = await door.whereItGoesIfNotACheckIn({ is: 'carry', checkInId: 'c-musa-13', stops: false }, { organizationId: ORG, personId: 'person-musa', userId: MUSA.id, text: MUSAS_PLEA, say: async (t: string) => { said.push(t); } });
     expect(placed).toBe(true);
     expect(calls).toEqual([{ organizationId: ORG, userId: MUSA.id, message: MUSAS_PLEA, checkInId: 'c-musa-13' }]);
-    expect(said.join(' ')).toBe('Musa, I will send Ebele your message, as you wrote it. Shall I send it?');
+    expect(said.join(' ')).toBe('Musa, I will send Ebele your message today, as you wrote it. Shall I send it?');
   });
 });
 
@@ -602,13 +566,10 @@ describe('the check-in asks only what the record lacks, about what is in front o
 
     const saw: string[] = [];
     const engine = { extract: async (system: string, messages: any[]) => { if (system === THE_RISK_WRITER_PROMPT) saw.push(String(messages[0].content)); return null; } };
-    /* Changed 24 December (one-source plan, step 3): the finding says the record changed, with his words, and the follower writes the risks. */
-    theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await afterTheRecordChanged({ prisma: db, anthropic: engine as any }, p.groundId, p.heard, !!p.everything)] });
-    aProbesFindingIsWritten('g-idec', 'p-musa', 'The bank has still not issued it. They want the fee paid to account 0123456789 at Zenith Bank first.', NOW);
+    aProbesFindingIsWritten({ prisma: db, anthropic: engine as any }, 'g-idec', 'p-musa', 'The bank has still not issued it. They want the fee paid to account 0123456789 at Zenith Bank first.', NOW);
     await new Promise((r) => setTimeout(r, 20));
     expect(saw).toHaveLength(1);
-    /* Changed 23 December 2026: the year is said only off the year it is read in (see above). */
-    expect(saw[0]).toMatch(/JUST SAID IN A CHECK-IN, on Monday 30 November( 2026)?, by \[p-musa\] Musa: The bank has still not issued it\./);
+    expect(saw[0]).toMatch(/JUST SAID IN A CHECK-IN, on Monday 30 November 2026, by \[p-musa\] Musa: The bank has still not issued it\./);
     expect(saw[0]).not.toMatch(/0123456789/);
   });
 
@@ -619,7 +580,7 @@ describe('the check-in asks only what the record lacks, about what is in front o
   });
 
   it('a line with no sentence of its own is handed to the model as details, with no bank number, and is never strung together for a person', () => {
-    const line = aLineOnRecord({ id: 'i-f8', groundId: 'g-fin', name: 'The GP residence payment', ownerParticipantId: 'p-patience', fields: { Amount: '₦3,400,000', Notes: 'Pay to GTBank account 0123456789', 'Bank details': 'GTBank 0123456789' } }, '2026-11-25', 'Ebele', null);
+    const line = aLineOnRecord({ id: 'i-f8', groundId: 'g-fin', name: 'The GP residence payment', ownerParticipantId: 'p-patience', fields: { Amount: '₦3,400,000', Notes: 'Pay to GTBank account 0123456789', 'Bank details': 'GTBank 0123456789' } }, '2026-11-25', 'Ebele');
     expect(line.said).toBe('');
     expect(line.facts).toMatch(/^The GP residence payment\. Amount ₦3,400,000; Notes Pay to GTBank /);
     expect(line.facts).not.toMatch(/Bank details/);
@@ -631,7 +592,7 @@ describe('the check-in asks only what the record lacks, about what is in front o
     const o = theOffice();
     const { doors } = theDoors(o.prisma, aStandIn({ to: 'Ebele', words: 'Please call Tunde.', lines: ['SON documents'] }));
     const back = await hearACarry(doors, { organizationId: ORG, userId: ZAINAB.id, message: 'Hajiya please call Tunde', now: NOW });
-    expect(back).toBe('Zainab, I will send Ebele this summary of your message. Please call Tunde. Shall I send it?');
+    expect(back).toBe('Zainab, I will send Ebele your message today, as you wrote it. “Please call Tunde.” Shall I send it?');
   });
 
 });
@@ -663,8 +624,7 @@ describe('what Musa is told is what the send did (Halden round 3, group 12 revie
     await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: MUSAS_PLEA, now: NOW });
     const done = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Yes', now: NOW });
     console.log(`WHAT MUSA READS\n${done}`);
-    /* Changed for D-311A: what happened to it is said by the one owner (whatHappenedToIt), with Ebele's name, from the carry's own row. */
-    expect(done).toBe('Nothing has reached Ebele yet. It is waiting to go to Ebele by email, and goes as soon as Ebele can be written to.');
+    expect(done).toBe('Nothing has reached Ebele yet. Your message is waiting to go by email, and goes as soon as Ebele can be written to.');
     expect(done).not.toMatch(/I have sent/);
   });
 
@@ -698,7 +658,7 @@ describe('where people in a check-in do not see each other, a member carries onl
     /* The model was never handed Zainab as somebody he can write to. */
     const people = seen[0].split('The people they can write to through Groundwork:\n')[1].split('\n\n')[0];
     expect(people).toBe('1. Ebele Dagogo Tamuno, who runs “IDEC import duty exemptions”');
-    expect(back).toBe(`Musa, I can pass a message only to Ebele, who runs “IDEC import duty exemptions”. I will send Ebele your message, as you wrote it. “${words}” Shall I send it?`);
+    expect(back).toBe(`Musa, I can pass a message only to Ebele, who runs “IDEC import duty exemptions”. I will send Ebele your message today, as you wrote it. “${words}” Shall I send it?`);
     expect(back).not.toMatch(/Zainab is|Zainab, who|not in/);
     const done = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Yes', now: NOW });
     expect(done).toBe('I have sent Ebele your message on WhatsApp.');
@@ -710,7 +670,7 @@ describe('where people in a check-in do not see each other, a member carries onl
     (o.grounds.find((g: any) => g.id === 'g-idec') as any).participants.push(place('p-zainab-idec', ZAINAB));
     const { doors } = theDoors(o.prisma, aStandIn({ to: 'Zainab', words: 'The Form M is back from the bank.' }));
     const back = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Please tell Zainab the Form M is back from the bank.', now: NOW });
-    expect(back).toBe('Musa, I will send Zainab this summary of your message. The Form M is back from the bank. Shall I send it?');
+    expect(back).toBe('Musa, I will send Zainab your message today, as you wrote it. “The Form M is back from the bank.” Shall I send it?');
   });
 });
 
@@ -746,7 +706,7 @@ describe('who may carry a record is read the way the board serves it: under the 
     console.log(`WHAT MUSA READS\n${back}`);
     expect(seen[0]).toMatch(/IDEC-2026-041 certificate/);
     expect(seen[0]).not.toMatch(/Form M for the Kaduna mill|Forex allocation|stalling/);
-    expect(back).toBe(`Musa, I will send Ebele this summary of your message. Please sign the 041 cover letter. Shall I send it?`);
+    expect(back).toBe(`Musa, I will send Ebele your message today, as you wrote it. “Please sign the 041 cover letter.” With it, I will send what the record shows. ${LINE} Shall I send it?`);
   });
 
   it('Ebele, who runs it, reads and may carry every one of them', async () => {
@@ -766,171 +726,5 @@ describe('who may carry a record is read the way the board serves it: under the 
     const { doors } = theDoors(o.prisma, aStandIn({ to: 'Ebele', words: 'Please sign the 041 cover letter.', seen }));
     await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Hajiya please sign the 041 cover letter', now: NOW });
     expect(seen[0]).not.toMatch(/IDEC-2026-041 certificate/);
-  });
-});
-
-/* D-188 (20-day run, day 02): "Let everyone in D2R Field plan know ..." was offered one person at a time. */
-describe('a note for everyone in a check-in', () => {
-  const toEveryoneIn = (label: string): any => ({
-    extract: async (_system: string, messages: any[], schema: any) => {
-      const content = String(messages?.[0]?.content ?? '');
-      if (schema?.name === 'the_message_to_carry') {
-        const n = /^(\d+)\. “([^”]+)”/gm;
-        let m: RegExpExecArray | null; let everyone: number | undefined;
-        while ((m = n.exec(content.split('Their check-ins:\n')[1] ?? ''))) if (m[2] === label) everyone = Number(m[1]);
-        return { everyone, words: 'The new advance form is on the shared drive.' };
-      }
-      if (schema?.name === 'what_they_do') return { does: 'yes' };
-      return null;
-    },
-  });
-
-  it('is said back with everyone named, and on her yes goes to each of them as one message each', async () => {
-    const o = theOffice();
-    const { doors, sent } = theDoors(o.prisma, toEveryoneIn('Federal Government liaison'));
-    const back = await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: 'Let everyone in Federal Government liaison know the new advance form is on the shared drive.', now: NOW });
-    console.log(`WHAT EBELE READS\n${back}`);
-    expect(back).toBe('Ebele, I will send this to everyone in “Federal Government liaison”, which is Zainab and Chinedu, as one message each. It is my summary of your message. The new advance form is on the shared drive. Shall I send it?');
-    expect(sent).toHaveLength(0);
-    const done = await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: 'Yes', now: NOW });
-    console.log(`WHAT EBELE READS AFTER HER YES\n${done}`);
-    expect(done).toBe('I have sent Zainab your message on WhatsApp. I have sent Chinedu your message on WhatsApp.');
-    expect(sent.map((s) => s.to)).toEqual([ZAINAB.phoneNumber, CHINEDU.phoneNumber]);
-  });
-
-  it('a check-in waiting for an admin is said plainly, and nothing is sent', async () => {
-    const o = theOffice();
-    (o.grounds as any[]).find((g) => g.id === 'g-fed').status = 'AWAITING_APPROVAL';
-    const { doors, sent } = theDoors(o.prisma, toEveryoneIn('Federal Government liaison'));
-    const back = await hearACarry(doors, { organizationId: ORG, userId: EBELE.id, message: 'Let everyone in Federal Government liaison know the new advance form is on the shared drive.', now: NOW });
-    console.log(`WHAT EBELE READS\n${back}`);
-    expect(back).toBe('Ebele, nobody has been invited to “Federal Government liaison” yet, because it is waiting for an admin to accept it. I have not sent or kept your note. Once Zainab and Chinedu are invited, tell me again and I will send it to each of them.');
-    expect(sent).toHaveLength(0);
-  });
-});
-
-/* D-350M (20-day run, day 02, retest 7): Mercy wrote "she has to sign it off, not me" and read back "you have to sign it off, not Mercy", the
-   "you" meant for Wanjiru. Changed 21 December 2026 (fix plan 15, U7, D-02-R15-03): the second wording for the sender read to Otieno as an
-   order to him ("Ask Achieng to send you the electrician's number"), so the sender now reads the very words that go, after "I will send
-   Patience this summary of your message.", which name the sender in them. Quote marks stay for word-for-word messages only (R14-4). */
-describe('a message said back to its sender is the message that goes', () => {
-  it('Abubakar reads what Patience will get, and Patience gets "You have to sign it off, not Abubakar."', async () => {
-    const o = theOffice();
-    const { doors, sent } = theDoors(o.prisma, aStandIn({ to: 'Patience', words: 'The Kubwa voucher is ready. You have to sign it off, not Abubakar.' }));
-    const back = await hearACarry(doors, { organizationId: ORG, userId: ABUBAKAR.id, message: 'Tell Patience the Kubwa voucher is ready, she has to sign it off, not me.', now: NOW });
-    console.log(`WHAT ABUBAKAR READS (D-350M)\n${back}`);
-    expect(back).toContain('I will send Patience this summary of your message. The Kubwa voucher is ready. You have to sign it off, not Abubakar. Shall I send it?');
-    await hearACarry(doors, { organizationId: ORG, userId: ABUBAKAR.id, message: 'Yes', now: NOW });
-    expect(sent.map((x) => x.text).join('\n')).toContain('You have to sign it off, not Abubakar.');
-  });
-});
-
-/* D-311A (20-day run, day 01, retest 14, Mercy by email): her message to Wanjiru was held for the night, and she read "goes as soon as Wanjiru
-   can be written to", then "I cannot tell you whether it was sent". Held at night, it says when it goes, from the carry's own row, and Ask
-   reads the same row. */
-describe('a message held for the night says when it goes', () => {
-  it('Musa, at 10pm in Abuja, reads that it goes at 7am, and Ask reads the same from the row', async () => {
-    const o = theOffice();
-    const night = new Date('2026-11-30T21:00:00Z');
-    const { doors } = theDoors(o.prisma, aStandIn({ to: 'Ebele', words: MUSAS_PLEA }), { outsideTheWindow: 'held' });
-    await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: MUSAS_PLEA, now: night });
-    const done = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Yes', now: night });
-    console.log(`WHAT MUSA READS AT NIGHT (D-311A)\n${done}`);
-    expect(done).toBe('Nothing has reached Ebele yet. It is held until 7am on Tuesday 1 December, because it is night where Ebele is, and it goes to Ebele by email then.');
-    expect(o.jobs[0].details).toMatchObject({ went: 'email-held', goesAt: '2026-12-01T06:00:00.000Z' });
-  });
-});
-
-/*
- * D-08-R11-02 and D-02-R9-01 (20-day run, retest 11). Nia's emailed answer asked Amani to get Baraka to reshoot; the check-in's close offered
- * in its own words to send it, nothing kept the offer, and her "Yes please, send it to her like that." was asked "Who should I send this to?",
- * then told "I could not find those things". It went on her third email, with "Ask Baraka to go back ..." twice. The check-in now marks that it
- * was asked to pass something on, and the one carry says it back after the goodbye and keeps it waiting on the door she answered on.
- */
-describe('an offer made in the check-in is kept, and her first yes sends it (D-08-R11-02)', () => {
-  afterEach(() => aCheckInCarriesWith(null));
-
-  it('Musa answers by email and asks Ebele to call; the carry says it back, waits on email, and his first email yes sends each sentence once', async () => {
-    const { byEmail } = await import('./a-check-in-kept-in-the-app-is-not-read-on-whatsapp');
-    const o = theOffice();
-    /* The same risk on a second item read from the same line: the sentence goes once. */
-    o.items.push({ ...o.items[0], id: 'i-035-again', name: 'IDEC-2026-035 pumps, read again' });
-    let read = 0;
-    const carry = aStandIn({ to: 'Ebele', words: MUSAS_PLEA, lines: ['IDEC-2026-035 irrigation', 'IDEC-2026-035 pumps, read again'] });
-    const engine = {
-      extract: async (system: string, messages: any[], schema: any) => {
-        /* The check-in already read it as asked to pass on: nothing reads what the message is again. */
-        if (schema?.name === 'what_the_message_is') { read += 1; return { is: 'answer', check_in: 1 }; }
-        return carry.extract(system, messages, schema);
-      },
-    };
-    (o.prisma as any).checkIn.findUnique = async ({ where }: any) => (where.id === 'c-musa-13' ? { id: 'c-musa-13', groundId: 'g-idec', participantId: 'p-musa', participant: { userId: MUSA.id }, ground: { organizationId: ORG, label: 'IDEC import duty exemptions', initiatorId: EBELE.id } } : null);
-    const sent: any[] = [];
-    const whatsapp = { isEnabled: async () => true, hasSaidStop: async () => false, sendFor: async (_o: string, to: string, text: string) => { sent.push({ to, text }); return { sent: true }; } };
-    const moduleRef = { get: () => { throw new Error('not in this test'); } };
-    const executive: any = new (ExecutiveOnboardingService as any)(o.prisma, { sendTheMessageByEmail: async () => 'sent' }, whatsapp, {}, moduleRef, { transcribe: async () => null }, engine);
-
-    const sayBack = await carriedFromTheCheckIn({ checkInId: 'c-musa-13', message: MUSAS_PLEA, offered: true, door: 'email' });
-    console.log(`WHAT MUSA READS UNDER THE GOODBYE (D-08-R11-02)\n${sayBack}`);
-    expect(sayBack).toBe('Musa, I will send Ebele your message, as you wrote it. “Hajiya the Kribi Star is coming 5th Dec and pumps cert is not out. Form M still with the bank. Please can you call them.” Shall I send it?');
-    expect(read).toBe(0);
-    expect(o.jobs[0]).toMatchObject({ state: 'proposed', details: { channel: 'email' } });
-    expect(sent).toHaveLength(0);
-
-    /* His email yes finds it waiting there, and it goes on that first yes. */
-    expect((await byEmail(() => theCarryWaiting(o.prisma, ORG, MUSA.id)))?.id).toBe(o.jobs[0].id);
-    const done = await byEmail(() => executive.aCarry({ organizationId: ORG, userId: MUSA.id, message: 'Yes please, send it to her like that.' }));
-    console.log(`WHAT MUSA READS AFTER HIS YES (D-08-R11-02)\n${done}`);
-    expect(done).toBe('I have sent Ebele your message on WhatsApp.');
-    expect(sent).toHaveLength(1);
-    console.log(`WHAT EBELE RECEIVES (D-08-R11-02)\n${sent[0].text}`);
-    /* CHANGED 21 DECEMBER 2026 (D-12-R14-01): his words go once, and no record sentence goes with them. */
-    expect(sent[0].text.split('Hajiya the Kribi Star').length).toBe(2);
-    expect(sent[0].text).not.toMatch(/The irrigation pumps for IDEC-2026-035 arrive/);
-  });
-
-  it('the check-in never offers in its own words: it marks the turn, and the mark is never shown', async () => {
-    const { theModelSaidPassItOn, stripCloseMarker, PASS_IT_ON_MARKER } = await import('../conversation/prompt-library');
-    expect(ENGINE_RULES).toContain(`never offer to send it yourself. Write ${PASS_IT_ON_MARKER} at the\n  very end of your reply`);
-    expect(ENGINE_RULES).not.toMatch(/Groundwork offers to send it today/);
-    const reply = 'Thanks, Nia. Speak Thursday.\n[[PASS_IT_ON]]\n[[SESSION_COMPLETE]]';
-    expect(theModelSaidPassItOn(reply)).toBe(true);
-    expect(theModelSaidPassItOn('Thanks, Nia.')).toBe(false);
-    expect(stripCloseMarker(reply)).toEqual({ text: 'Thanks, Nia. Speak Thursday.', hadMarker: true });
-  });
-});
-
-/**
- * WHAT A PERSON IS TOLD IS WRITTEN FOR THAT PERSON (20-day run, retest 12, D-08-R12-01). Otieno answered his first R9-08 check-in by email and asked
- * Amani to get two details from the guesthouse. The offer he read carried the record's line written for Amani: "Kamau Njoroge is waiting ...,
- * having asked you to request those ... by 20 January 2027", where "you" was Amani. He reads what goes with it by name; Amani reads the line.
- */
-describe("Otieno's message to Amani", () => {
-  const { theCarrySaidBack, theCarriedMessage } = require('./a-message-is-carried');
-  const LINE = {
-    itemId: 'w-shela', groundId: 'r9-08', name: 'Shela Dunes Guesthouse', ownerParticipantId: 'p-zawadi', saidByParticipantId: 'p-amani', stands: true, riskKey: null, bankDetailsLeftOut: false, facts: '',
-    said: 'Shela Dunes Guesthouse still has not sent the rooftop photos, and Kamau Njoroge is waiting for the dhow trip prices and sunset tour times, having asked you to request those and the new menu from the owner by 20 January 2027.',
-  };
-  const WORDS = 'Halima at the guesthouse has both, but she does not answer my messages, only yours. Amani, could you get the booking number and the Instagram handle from her by Monday and forward them to me?';
-  /* CHANGED 21 DECEMBER 2026 (20-day run, retest 14, D-12-R14-01): a message goes with the sender's words alone, so neither of them reads a
-     record line beside them that may say otherwise. */
-  it('Otieno reads his own words, and nothing from the record', () => {
-    const back = theCarrySaidBack({ first: 'Otieno', to: 'Amani', words: WORDS, lines: [LINE], share: false, exact: true });
-    console.log(`WHAT OTIENO READS\n${back}`);
-    expect(back).toBe(`Otieno, I will send Amani your message, as you wrote it. “${WORDS}” Shall I send it?`);
-    expect(back).not.toMatch(/asked you|20 January|2027/);
-  });
-  it('Amani reads Otieno\'s words alone', () => {
-    const sent = theCarriedMessage({ toFirst: 'Amani', fromFirst: 'Otieno', words: WORDS, lines: [LINE], share: false, link: null, exact: true });
-    console.log(`WHAT AMANI READS\n${sent}`);
-    expect(sent).toBe(`Amani, Otieno asked me to pass this to you, as Otieno wrote it. “${WORDS}”\n\nTo answer, write to Otieno, or tell me what to pass on.`);
-  });
-  it('Lilian reads Mercy\'s "Peter passed Chemka 2 today." with nothing beside it that says Chemka 2 still waits for him (D-12-R14-01)', () => {
-    const STALE = { ...LINE, itemId: 'w-chemka-2', groundId: 's3-12', name: 'Chemka 2', said: 'Chemka 2 is not handed over yet. Peter Langat still has to inspect it again before it can be counted.' };
-    const sent = theCarriedMessage({ toFirst: 'Lilian', fromFirst: 'Mercy', words: 'Peter passed Chemka 2 today.', lines: [STALE], share: false, link: null, exact: true });
-    console.log(`WHAT LILIAN READS\n${sent}`);
-    expect(sent).toBe('Lilian, Mercy asked me to pass this to you, as Mercy wrote it. “Peter passed Chemka 2 today.”\n\nTo answer, write to Mercy, or tell me what to pass on.');
-    expect(theCarrySaidBack({ first: 'Mercy', to: 'Lilian', words: 'Peter passed Chemka 2 today.', lines: [STALE], share: false, exact: true }))
-      .toBe('Mercy, I will send Lilian your message, as you wrote it. “Peter passed Chemka 2 today.” Shall I send it?');
   });
 });

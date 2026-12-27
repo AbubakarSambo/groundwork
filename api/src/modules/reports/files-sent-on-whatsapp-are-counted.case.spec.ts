@@ -34,7 +34,7 @@ describe('B-103: files sent with a check-in are counted in its report', () => {
   });
 
   it('Rukia, the lead, is counted them as she would see them: not while they are private to Amani, and yes once open', async () => {
-    expect(theTile(await theSessionReportAs(withAmanisFiles('PRIVATE'), 'u-rukia', 2)).sub).toBe('None of the 8 things people said have a photo or document behind them yet.');
+    expect(theTile(await theSessionReportAs(withAmanisFiles('PRIVATE'), 'u-rukia', 2)).sub).toBe('Nothing said this check-in has a document behind it.');
     expect(theTile(await theSessionReportAs(withAmanisFiles('OPEN'), 'u-rukia', 2)).value).toBe('3 files sent');
   });
 

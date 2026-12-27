@@ -60,8 +60,7 @@ describe('the label fields the privacy filter matches on', () => {
      * The list existing is not the same as the list being used - a set declared and never
      * consulted is the shape of bug this repo keeps producing.
      */
-    /* CHANGED (fix plan 14, T7, D-12-R14-04): the walk now passes the key on, so a promise's action is named as a part. */
-    expect(CODE).toMatch(/NEVER_NAMED\.has\(k\) \? val : walkTextOnly\(val, k\)/);
+    expect(CODE).toMatch(/NEVER_NAMED\.has\(k\) \? val : walkTextOnly\(val\)/);
   });
 
   it('own-reads-only still matches on the raw label, which is why', () => {

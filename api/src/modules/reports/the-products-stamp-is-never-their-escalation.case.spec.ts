@@ -77,7 +77,6 @@ describe('the product\'s own stamp is never read as the person taking it higher'
     const svc = withoutComments(fs.readFileSync(path.join(__dirname, '..', 'conversation', 'conversation.service.ts'), 'utf8'));
     expect(svc).not.toMatch(/escalated:\s*!!\w+\.escalatedAt/);
     expect(svc).toMatch(/escalated:\s*itWasTakenFurther\(d\)/);
-    /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): their open waits now come whole from the account, triedSaid and takenFurther included, instead of a query that selected them. */
-    expect(svc).toMatch(/w\.open && w\.fromParticipantId === checkIn\.participantId/);
+    expect(svc).toMatch(/triedSaid: true, takenFurther: true/);
   });
 });

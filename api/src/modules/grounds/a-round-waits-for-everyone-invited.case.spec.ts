@@ -36,8 +36,6 @@ type Participant = {
   invitedAt: Date | null;
   inviteTokenExpiresAt: Date | null;
   completedSessions: number[];
-  /** Sessions they finished and then opened again to add more (IN_PROGRESS with completedAt). */
-  reopenedSessions?: number[];
 };
 
 /**
@@ -98,10 +96,7 @@ function prismaWith(people: Participant[]) {
       findFirst: async ({ where }: any) => {
         const person = people.find((p) => p.id === where.participantId);
         /* The predicate reads the status now, because a decline is an answer too. */
-        if (person?.completedSessions.includes(where.sessionNumber)) return { id: 'ci', status: 'COMPLETED', completedAt: NOW };
-        /* A session finished once and open again is an answer only where the clause says so (anAnswerWhere). */
-        const takesAFinishedOneOpenAgain = (where.OR ?? []).some((c: any) => c.status === 'IN_PROGRESS' && c.completedAt?.not === null);
-        return takesAFinishedOneOpenAgain && person?.reopenedSessions?.includes(where.sessionNumber) ? { id: 'ci', status: 'IN_PROGRESS', completedAt: NOW } : null;
+        return person?.completedSessions.includes(where.sessionNumber) ? { id: 'ci', status: 'COMPLETED' } : null;
       },
     },
   };
@@ -195,20 +190,5 @@ describe('the rest of the rules are untouched', () => {
       person('ejiro', { completedSessions: [1] }),
     ];
     expect(await service(doneWithOne).isSessionReadyForReport('g', 2)).toBe(false);
-  });
-});
-
-/*
- * RETEST 18, D-12-R18-02: Peter Langat finished his check-in on S3-12 and then sent his checklists by email, which opened it again. The board
- * counted him ("5 of 5 checked in"), and the round's readiness read only COMPLETED rows, so the report never went out. Answered is one rule.
- */
-describe('a session finished once and opened again to add more is answered', () => {
-  it('the round is ready, the same as the board counts it', async () => {
-    const chemka = [
-      person('lilian', { completedSessions: [1] }),
-      person('mercy', { completedSessions: [1] }),
-      person('peter', { reopenedSessions: [1] }),
-    ];
-    expect(await service(chemka).isSessionReadyForReport('g', 1)).toBe(true);
   });
 });

@@ -118,14 +118,14 @@ describe('a new check-in can collect what is owed only where Release 2 is on', (
   it('a stored off or an unreadable row no longer refuses it: it goes on to the checks every check-in has (15 November 2026: every board is on for every organisation, so a stored switch of false (or a row that cannot be read) no longer changes this.)', async () => {
     for (const state of [false, 'broken'] as const) {
       const { svc, billing } = grounds(state);
-      await expect(svc.create(MUCHEMI_ORG.id, MUCHEMI_PEOPLE.partner.userId, { scenario: 'COLLECTIONS', label: 'Fee notes' } as any)).rejects.toThrow('reached the billing gate');
+      await expect(svc.create(MUCHEMI_ORG.id, MUCHEMI_PEOPLE.partner.userId, { scenario: 'COLLECTIONS', label: 'Fee notes' } as any, 'ADMIN')).rejects.toThrow('reached the billing gate');
       expect(billing.canCreateGround).toHaveBeenCalled();
     }
   });
 
   it('on, it goes on to the checks every check-in has', async () => {
     const { svc, billing } = grounds(true);
-    await expect(svc.create(MUCHEMI_ORG.id, MUCHEMI_PEOPLE.partner.userId, { scenario: 'COLLECTIONS', label: 'Fee notes' } as any)).rejects.toThrow('reached the billing gate');
+    await expect(svc.create(MUCHEMI_ORG.id, MUCHEMI_PEOPLE.partner.userId, { scenario: 'COLLECTIONS', label: 'Fee notes' } as any, 'ADMIN')).rejects.toThrow('reached the billing gate');
     expect(billing.canCreateGround).toHaveBeenCalled();
   });
 
@@ -137,7 +137,7 @@ describe('a new check-in can collect what is owed only where Release 2 is on', (
 
   it('every other situation is never asked about the switch, so nothing changes for it', async () => {
     const { svc } = grounds(false);
-    await expect(svc.create(MUCHEMI_ORG.id, MUCHEMI_PEOPLE.partner.userId, { scenario: 'PULSE_CHECK', label: 'Litigation team daily' } as any)).rejects.toThrow('reached the billing gate');
+    await expect(svc.create(MUCHEMI_ORG.id, MUCHEMI_PEOPLE.partner.userId, { scenario: 'PULSE_CHECK', label: 'Litigation team daily' } as any, 'ADMIN')).rejects.toThrow('reached the billing gate');
     expect((svc as any).prisma.organization.findUnique).not.toHaveBeenCalledWith(expect.objectContaining({ select: { release2CollectionsOn: true } }));
   });
 });

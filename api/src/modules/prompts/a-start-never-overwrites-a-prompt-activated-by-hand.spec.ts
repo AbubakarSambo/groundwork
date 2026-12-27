@@ -9,9 +9,6 @@ import { PromptsService, SEEDED_ON_START, theSeedingActivatedIt } from './prompt
  */
 const mockSeeds: { key: string; content: string }[] = [];
 jest.mock('../conversation/prompt-library', () => ({ get SEED_PROMPTS() { return mockSeeds; } }));
-/* Changed 14 December 2026 (20-day run, D-042): the start also seeds the prompts read through getActive from their own file, so that file is
-   stood in for too, by nothing, and the small SEED_PROMPTS above stays the whole of what this start seeds. */
-jest.mock('./the-prompts-read-through-get-active', () => ({ thePromptsReadThroughGetActive: () => [] }));
 
 type Row = { id: string; key: string; version: number; content: string; summary: string | null; isActive: boolean; activatedAt: Date | null; activatedBy: string | null };
 

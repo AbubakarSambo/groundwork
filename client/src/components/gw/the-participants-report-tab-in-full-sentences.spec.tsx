@@ -77,20 +77,3 @@ describe('the share-confirmation list never shows an email address', () => {
     expect(screen.queryByText(/amani\.u8@example\.test/)).toBeNull()
   })
 })
-
-/* D-322A, day 01 retest 15: a one-time check-in has no week to read, so Halima reads no "This week" heading with nothing under it. */
-describe('a one-time check-in has no "This week"', () => {
-  it('is not shown on a one-time check-in, and is on a weekly one', () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const tab = (cadence: string) => render(
-      <QueryClientProvider client={qc}><MemoryRouter>
-        <SharedReportForAParty groundId="g1" report={{ releasedAt: '2026-09-27T10:00:00.000Z' }} ground={{ cadence, boardRenders: false, checkIns: [], participants: [] }} onOpenBoard={() => {}} onOpenWeek={() => {}} specificityBySession={{}} />
-      </MemoryRouter></QueryClientProvider>,
-    )
-    const once = tab('ONE_TIME')
-    expect(screen.queryByText('What keeps happening, check-in after check-in')).toBeNull()
-    once.unmount()
-    tab('WEEKLY')
-    expect(screen.getByText('What keeps happening, check-in after check-in')).toBeTruthy()
-  })
-})

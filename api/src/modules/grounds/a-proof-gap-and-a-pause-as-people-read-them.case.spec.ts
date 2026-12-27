@@ -97,10 +97,10 @@ describe('Over time says the board’s own count of who has not answered', () =>
   const { overTimeAsServed } = require('../reports/what-the-record-shows-over-time');
   const stored: any = { sessions: 3, commitments: [], dependencies: [], patterns: [], gaps: [], stillOpen: [], toSettleFirst: [], cannotTellYou: ['3 of 5 people have not answered yet, so anything about them is missing rather than absent.', 'Most of what anybody did is not in here. This is what was said in the check-ins, and nothing else.'] };
   it('reads 2 of 4 when Today and the board read 2 of 4, not the five stored with the report', () => {
-    const served = overTimeAsServed(stored, { stillToAnswer: 2, ofPeople: 4 });
+    const served = overTimeAsServed(stored, { answered: 2, ofPeople: 4 });
     expect(served.cannotTellYou[0]).toBe('2 of 4 people have not answered yet, so anything about them is missing rather than absent.');
   });
   it('says nothing about who has not answered once everybody has', () => {
-    expect(overTimeAsServed(stored, { stillToAnswer: 0, ofPeople: 4 }).cannotTellYou).toEqual([stored.cannotTellYou[1]]);
+    expect(overTimeAsServed(stored, { answered: 4, ofPeople: 4 }).cannotTellYou).toEqual([stored.cannotTellYou[1]]);
   });
 });

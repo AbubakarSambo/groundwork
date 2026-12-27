@@ -135,18 +135,14 @@ describe('with the direct morning on, every email says what happened and nothing
   });
 
   /* Changed 4 November 2026 (Hafsah: one plain consent line stays where people first agree): the invitation says who sees what they say. */
-  it('Kevin, the invitation: who asks, what it is, and the button', () => {
+  it('Kevin, the invitation: who asks, what it is, who sees what he says, and the button', () => {
     expect(m.invite!.text).toBe([
       'Hi Kevin,',
-      /* Changed for D-312A: the invitation page's own sentence, and the length said plainly. */
-      'Grace invited you to the Sales team, Q4 check-in.',
-      'It is a short check-in, about ten minutes.',
-      /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the line about who reads what is gone. */
+      'Grace would like to know what you are seeing in Sales team, Q4.',
+      'It is a short check-in, about ten minutes, where you say what is actually going on from where you sit.',
+      'You see your own report straight away. The person who runs it shares a team report when it is ready. Nobody else reads your conversation.',
       'When you join, you go straight in and can check in at once.',
       'Sales rep',
-      /* Channels month, run 3: a reply reaches the check-in, so every invitation says so. */
-      /* Changed with the the 19 December demo run, issue 5: what a reply may carry is said, so records come in by email. */
-      'You can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me. The button below works too.',
       'Start my check-in',
       'You can also check in on WhatsApp. Send Hi to +44 7700 900123.',
       'Connect WhatsApp',
@@ -175,7 +171,7 @@ describe('with the direct morning on, every email says what happened and nothing
       'Would you rather I stopped reminding you? Stop the reminders.',
       'You can also check in on WhatsApp. Send Hi to +44 7700 900123.',
       'Connect WhatsApp',
-      'If you would rather not get emails like this one, you can stop them here.',
+      'If you would rather not get the emails I decide to send, you can stop them here.',
     ].join('\n\n'));
   });
 
@@ -218,18 +214,6 @@ describe('somebody is waiting to be let in (to Grace)', () => {
   it('on: what it needs from her', async () => {
     const m = await send(true);
     expect(m.subject).toBe('Peter Njoroge is waiting to be let into Drop Access (test).');
-    /* Updated 15 December 2026 (group C fourth review): somebody waiting does their own check-in meanwhile (Hafsah, 26 November 2026), so
-       the admin is no longer told they cannot start. */
-    expect(m.text.split('\n\n')[2]).toBe('They can do their own check-in in the meantime, and the board and the reports open for them once you let them in.');
-  });
-  it('through the organisation\'s own invite link, with no check-in (group C fourth review)', async () => {
-    const email = aMailer(true);
-    await email.sendSomebodyIsWaiting(GRACE, 'Grace', 'peter@elsewhere.test', 'Wairimu Kamau', null, { name: 'Peter Njoroge', organisationName: 'Drop Access (test)', cameThroughTheOrganisationsLink: true });
-    const m = read(GRACE)!;
-    expect(m.subject).toBe('Peter Njoroge is waiting to be let into Drop Access (test).');
-    expect(m.text.split('\n\n').slice(1, 3)).toEqual([
-      'Peter Njoroge asked to join through the invite link Wairimu Kamau shared, and they are not in your organisation yet.',
-      'They can sign in, and they see nothing of your organisation until you let them in.',
-    ]);
+    expect(m.text.split('\n\n')[2]).toBe('They can sign in, and they cannot start until you approve them joining.');
   });
 });

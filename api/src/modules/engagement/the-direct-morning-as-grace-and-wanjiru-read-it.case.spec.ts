@@ -1,7 +1,5 @@
 import { sendTheLeadsDailyNudges, whatIsOutstandingFor, theTemplateParagraph, withPlacesWhereTheyTellApart, theseForAPhone, theBoardTheMessageIsAbout } from './the-leads-daily-nudge';
-import { theDirectMorningFor, theParagraph, theEmailParts, theSubject, asServedOnTheBoard } from './the-direct-morning';
-import { theFactSaid } from '../account/the-facts-said';
-import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
+import { theDirectMorningFor, theParagraph, theEmailParts, theSubject, asServedOnTheBoard, aWaitOnYouSaid, aWaitOnAHolderSaid } from './the-direct-morning';
 import { theNightRunsDatabase, theNightRunsDatabaseWithRecords as theRunKeptAsItWas, whereTheCoachingWasSeenNotToWork, theLeadsBoard, theLeadOf, N } from './the-night-run-bed';
 import { TEMPLATES } from '../whatsapp/a-message-outside-the-window';
 
@@ -58,13 +56,13 @@ describe('Grace’s direct morning, Tuesday 20 October, Drop Access (test), from
       ] },
       { key: 'needsYou', heading: 'What needs you today', lines: [
         'Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph.',
-        'Peter is waiting on you for a specific area to focus on, since Thursday 15 October.',
-        'Peter is waiting for a list of leads for this week, since Monday 19 October, and nobody has been named to give it, so send it or say who will.',
+        'Peter has been waiting on you since Thursday for a specific area to focus on.',
+        'Peter is waiting for a list of leads for this week, and nobody has been named to give it, so send it or say who will.',
       ],
       /* The same three as board rows, a short title and one line of detail (Hafsah, 25 October); the message keeps the sentences above. */
       rows: [
         { title: 'Juja Hardware wants 5 units at KES 4,500, not 5,000', detail: 'Joseph is waiting for a yes or no from Management. Get it for Joseph.' },
-        { title: 'Peter is waiting on you', detail: 'Peter is waiting on you for a specific area to focus on, since Thursday 15 October.' },
+        { title: 'Peter is waiting on you', detail: 'For a specific area to focus on, since Thursday.' },
         { title: 'Peter is waiting for a list of leads for this week', detail: 'Nobody is named to give it. Send it or say who will.' },
       ],
       /* The board's own item each line says, where it has one, so the board draws it once, with its buttons (boards audit S2, 30 October). */
@@ -75,18 +73,13 @@ describe('Grace’s direct morning, Tuesday 20 October, Drop Access (test), from
         'Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.',
         "Kevin's sale to Roysambu Gym has no proof yet, so ask Kevin for the payment record.",
         'Mercy has 2 sales with proof, so tell Mercy well done.',
-        /* Nudges that get answers (20 October): each person who keeps checking in on time is credited for it, by name, facts only.
-           CHANGED 24 DECEMBER (one-source plan, step 4, part 3): as the account counts it, in the one renderer's words. The account counts a
-           check-in answered before the next one opened as on time. Joseph's sixth opened on Monday, the day he answered his fifth, and the
-           clock closed it with nothing in it: by the one rule a quiet session on a day they checked in is not one of theirs to count
-           (a-day-they-checked-in.ts), so his five are credited, beside the line that says to call him about proof. */
-        'Peter answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.',
-        'Kevin answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.',
-        'Joseph answered 5 of 5 check-ins, 5 of them on time, the last 5 in a row.',
-        'Mercy answered 6 of 6 check-ins, 6 of them on time, the last 6 in a row.',
+        /* Nudges that get answers (20 October): each person who keeps checking in on time is credited for it, by name, facts only. */
+        'Peter checked in on time 6 days running.',
+        'Kevin checked in on time 6 days running.',
+        'Mercy checked in on time 4 days running.',
       ],
       /* Whose row of The team today each line goes on (boards audit S1, 30 October: the board drew none of them). */
-      about: [JOSEPH, KEVIN, MERCY, PETER, KEVIN, JOSEPH, MERCY].map((participantId) => ({ participantId })) },
+      about: [JOSEPH, KEVIN, MERCY, PETER, KEVIN, MERCY].map((participantId) => ({ participantId })) },
     ]);
   });
 
@@ -96,7 +89,7 @@ describe('Grace’s direct morning, Tuesday 20 October, Drop Access (test), from
   });
 
   it('the subject says the gap and the first thing that needs her', () => {
-    expect(theSubject('Grace', [m])).toBe('Grace, 45 short of 120, and Joseph needs your yes on Juja Hardware');
+    expect(theSubject('Grace', [m])).toBe('Grace: 45 short of 120, and Joseph needs your yes on Juja Hardware');
   });
 
   it('is cut by priority to fit, whole sentences only, and the target’s first line always stays', () => {
@@ -118,7 +111,7 @@ describe('the summary she is sent, with the switch on', () => {
     expect(ctx.kind).toBe('lead-summary');
     expect(ctx.params[0]).toBe('Grace');
     expect(ctx.params[2]).toBe(`${BASE}/grounds/${DROP}/board`);
-    expect(ctx.params[1]).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: 1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. 2. Peter is waiting on you for a specific area to focus on, since Thursday 15 October. 3. Peter is waiting for a list of leads for this week, since Monday 19 October, and nobody has been named to give it, so send it or say who will. Your team: 4. Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.');
+    expect(ctx.params[1]).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. Peter has been waiting on you since Thursday for a specific area to focus on. Peter is waiting for a list of leads for this week, and nobody has been named to give it, so send it or say who will. Your team: Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.');
     const whole = TEMPLATES['lead-summary'].body.replace(/\{\{(\d+)\}\}/g, (_x: string, n: string) => ctx.params[Number(n) - 1]);
     expect(whole.length).toBeLessThanOrEqual(1024);
     const first = ctx.paramsFor.groundwork_first_contact[0];
@@ -127,9 +120,7 @@ describe('the summary she is sent, with the switch on', () => {
     expect(first).toContain(`${BASE}/grounds/${DROP}/board`);
     /* Changed 22 November 2026 (release test, bugs 86 and 34): inside the 24 hours it is the same approved paragraph as the template, so
        the lead reads "Target: / Needs you today: / Your team:" either way, never the email's headings. */
-    /* Changed 19 December 2026 (the 19 December demo recording, issue 8): the same words, with each numbered thing starting its own line, so a list reads as a list. */
-    expect(text.replace(/\n/g, ' ')).toBe(TEMPLATES['lead-summary'].body.replace('{{1}}', 'Grace').replace('{{2}}', ctx.params[1]).replace('{{3}}', ctx.params[2]));
-    expect(text).toContain('\n2. Peter is waiting on you for a specific area to focus on, since Thursday 15 October.');
+    expect(text).toBe(TEMPLATES['lead-summary'].body.replace('{{1}}', 'Grace').replace('{{2}}', ctx.params[1]).replace('{{3}}', ctx.params[2]));
     /* Once a day: the 9am sweep does not send it again. */
     const again = await sendTheLeadsDailyNudges(d.deps, new Date('2026-10-20T08:00:00Z'));
     expect(again.tried).toBe(0);
@@ -144,7 +135,7 @@ describe('the summary she is sent, with the switch on', () => {
     const [to, subject, first, parts, label, link] = d.mails[0].a;
     expect(d.mails[0].kind).toBe('direct');
     expect(to).toBeTruthy();
-    expect(subject).toBe('Grace, 45 short of 120, and Joseph needs your yes on Juja Hardware');
+    expect(subject).toBe('Grace: 45 short of 120, and Joseph needs your yes on Juja Hardware');
     expect(first).toBe('Grace');
     expect(parts.map((p: any) => p.heading)).toEqual(['Will we reach 120 units sold by 30 October?', 'What needs you today', 'Your team today']);
     expect(label).toBe('Open your board');
@@ -165,11 +156,11 @@ describe('the summary she is sent, with the switch on', () => {
     expect(d.sent).toHaveLength(0);
     expect(d.mails.map((m) => m.kind)).toEqual(['direct']);
     const [, subject, first, parts, label] = d.mails[0].a;
-    expect(subject).toBe('Grace, 45 short of 120, and Joseph needs your yes on Juja Hardware');
+    expect(subject).toBe('Grace: 45 short of 120, and Joseph needs your yes on Juja Hardware');
     expect(first).toBe('Grace');
     expect(parts[0]).toEqual({ heading: 'Will we reach 120 units sold by 30 October?', lines: ['75 of 120 sold, 47 paid, 45 short, and the open deals cover 40.'] });
     expect(parts[1].heading).toBe('What needs you today');
-    expect(parts[1].lines[0]).toBe('1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph.');
+    expect(parts[1].lines[0]).toBe('Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph.');
     expect(label).toBe('Open your board');
     /* Once a day: the next sweep and the 9am sweep send nothing more. */
     expect((await sendTheLeadsDailyNudges(d.deps, new Date('2026-10-20T06:45:00Z'), { onlyTheDirectMorningAt7: true })).tried).toBe(0);
@@ -185,21 +176,20 @@ describe('Wanjiru’s direct morning, Muchemi & Co (test): fee notes and the lit
     const fees = await theDirectMorningFor(await theNightRunsDatabaseWithRecords('fees', { directMorning: true }), { groundId: N.fees.ground.id, leadUserId: theLeadOf('fees').userId, board: theLeadsBoard('fees'), now: NOW });
     const lit = await theDirectMorningFor(await theNightRunsDatabaseWithRecords('lit', { directMorning: true }), { groundId: N.lit.ground.id, leadUserId: theLeadOf('lit').userId, board: theLeadsBoard('lit'), now: NOW });
     /* Changed 21 October: who to chase, what is marked paid with no proof and "No fee note fell due today." stay on the board; Aisha's record says Groundwork could not move her, and a check-in not made since Friday is Groundwork's to chase. */
-    /* Each thing that needs her is numbered across both check-ins since 19 December 2026 (the 19 December demo recording, issue 8). */
     expect(theEmailParts([fees!, lit!])).toEqual([
       { heading: 'What is owed, and what is paid, in Fee notes', lines: [
         'KES 850,000 is owed on 6 fee notes, and 2 of them have no amount on record. 3 of them are marked paid on somebody’s word, with no slip or message on file. Nothing is paid with proof yet.',
       ] },
       { heading: 'What needs you today, in Fee notes', lines: [
-        '1. Nyota Logistics disputes FN-008, saying the contract review was billed twice, and Brian follows it up, so decide whether to correct it.',
-        '2. Brian is waiting on you for guidance on how to proceed with the double-billing claim, since Monday 12 October.',
+        'Nyota Logistics disputes FN-008, saying the contract review was billed twice, and Brian follows it up, so decide whether to correct it.',
+        'Brian has been waiting on you since 12 October for guidance on how to proceed with the double-billing claim.',
       ] },
       { heading: 'Your team today, in Fee notes', lines: [
-        '3. Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 19 October, and nothing has changed, so call Aisha.',
+        'Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 19 October, and nothing has changed, so call Aisha.',
       ] },
       { heading: 'What needs you today, in Litigation team daily', lines: [
-        "4. Brian is waiting for the court's e-filing portal to be working, since Tuesday 13 October.",
-        '5. Brian is waiting on you about the Nyota Logistics fee dispute, since Thursday 15 October.',
+        "Brian has been waiting since 13 October for the court's e-filing portal to be working.",
+        'Brian has been waiting on you since Thursday about the Nyota Logistics fee dispute.',
         /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): the report's open gap ("People said different things about ...,
            so settle it with them.") is no longer a morning line; it stays on the board under what needs deciding. */
       ] },
@@ -211,7 +201,7 @@ describe('Wanjiru’s direct morning, Muchemi & Co (test): fee notes and the lit
        * from before, where his late Thursday and Friday read as worse.
        */
         ]);
-    expect(theSubject('Wanjiru', [fees!, lit!])).toBe('Wanjiru, KES 850,000 owed, and Nyota Logistics disputes FN-008');
+    expect(theSubject('Wanjiru', [fees!, lit!])).toBe('Wanjiru: KES 850,000 owed, and Nyota Logistics disputes FN-008');
   });
 });
 
@@ -254,21 +244,16 @@ describe('each wait in the direct morning is one plain sentence', () => {
   const portal = lit.find((w) => w.what === 'the e-filing portal to be working');
   const dispute = lit.find((w) => w.what === 'the Nyota Logistics fee dispute');
 
-  /* CHANGED 24 DECEMBER (one-source plan, step 4, part 3): a wait is said by the one renderer (account/the-facts-said.ts), which took these
-     sentences over from the morning, with the day it began in full. */
-  const said = (w: any, who: [string, string][]) => theFactSaid({ fact: 'wait', ref: w.id }, { waits: theWaitsAsTheAccountReadsThem([w]), items: [], people: [], asOf: NOW } as any, new Map(who));
-
   it('the thing waited on is said once, as the holder', () => {
     expect(portal.onLabel).toBe("the court's e-filing portal");
-    expect(said(portal, [[portal.fromParticipantId, 'Brian']])).toBe("Brian is waiting for the court's e-filing portal to be working, since Tuesday 13 October");
+    expect(aWaitOnAHolderSaid('Brian', portal.onLabel, portal.what, 'since 13 October')).toBe("Brian has been waiting since 13 October for the court's e-filing portal to be working.");
     /* A holder who is not the thing itself is said as who he waits on. */
-    const baraka = { ...portal, id: 'w-baraka', onLabel: 'Mr. Baraka', what: 'proof of payment for FN-006' };
-    expect(said(baraka, [[portal.fromParticipantId, 'Aisha']])).toBe('Aisha is waiting on Mr. Baraka for proof of payment for FN-006, since Tuesday 13 October');
+    expect(aWaitOnAHolderSaid('Aisha', 'Mr. Baraka', 'proof of payment for FN-006', 'since Monday')).toBe('Aisha has been waiting on Mr. Baraka since Monday for proof of payment for FN-006.');
   });
 
   it('a dispute is what he waits on you about, never a thing to be given', () => {
-    expect(said(dispute, [[dispute.fromParticipantId, 'Brian'], [dispute.onParticipantId, 'you']])).toBe('Brian is waiting on you about the Nyota Logistics fee dispute, since Thursday 15 October');
-    expect(said({ ...dispute, what: 'guidance on how to proceed with the double-billing claim' }, [[dispute.fromParticipantId, 'Brian'], [dispute.onParticipantId, 'you']])).toBe('Brian is waiting on you for guidance on how to proceed with the double-billing claim, since Thursday 15 October');
+    expect(aWaitOnYouSaid('Brian', dispute.what, 'since Thursday')).toBe('Brian has been waiting on you since Thursday about the Nyota Logistics fee dispute.');
+    expect(aWaitOnYouSaid('Brian', 'guidance on how to proceed with the double-billing claim', 'since 12 October')).toBe('Brian has been waiting on you since 12 October for guidance on how to proceed with the double-billing claim.');
   });
 
   it('no line of Grace’s or Wanjiru’s morning says the same thing twice in a row or ends on "from you since"', async () => {

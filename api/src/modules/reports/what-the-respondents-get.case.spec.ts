@@ -87,8 +87,8 @@ describe('and the send writes it before a single mail goes out', () => {
   /* The mail carries a link to a page that reads this column. Writing it afterwards races the
      email, and the first person to click would read the version nobody chose. */
   it('stores the choice before it tells anybody', () => {
-    expect(SEND.indexOf('keepHowItWasShared(')).toBeGreaterThan(-1);
-    expect(SEND.indexOf('keepHowItWasShared(')).toBeLessThan(SEND.indexOf('tellThemTheReportIsReady'));
+    expect(SEND.indexOf("data: { sharedAs }")).toBeGreaterThan(-1);
+    expect(SEND.indexOf("data: { sharedAs }")).toBeLessThan(SEND.indexOf('tellThemTheReportIsReady'));
   });
 
   it('and defaults to named, because anything else would be the product deciding', () => {

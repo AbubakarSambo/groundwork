@@ -141,8 +141,7 @@ describe('parties: null - a team exists but the exact count is not known', () =>
   it('a genuinely solo check-in still gets its true count of one, not null', () => {
     const { rows } = whatItCanSay(knownTeamOfUnknownSize({ parties: 1, answered: 1 }))
     const differences = rows.find(r => r.short === 'differences')!
-    /* D-325W: a full sentence under its bar, never a clipped piece. */
-    expect(differences.because).toBe('Nobody else is on this check-in yet.')
+    expect(differences.because).toBe('Nobody else is on this check-in yet')
     expect(differences.can).toBe(false)
   })
 })

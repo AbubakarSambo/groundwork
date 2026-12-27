@@ -1,5 +1,4 @@
 import { answerFromTheDocuments, theFiguresThatCannotBeChecked } from './a-question-is-answered-from-the-documents';
-import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * AN ANSWER IS NEVER WITHHELD FOR ONE FIGURE (Msingi round 3, A-new, 27 November 2026). Baraka asked what the depots had spent in November,
@@ -101,7 +100,7 @@ const prisma = {
   groundDocument: { findMany: jest.fn(async () => DOCS.map((d) => ({ ...d, visibility: 'OPEN', participantId: null }))) },
 };
 /* The model's answer is given; what is checked is what the product lets Baraka read of it. */
-const asks = (read: any, question: string) => answerFromTheDocuments({ prisma, engine: aModelWhoseCheckFindsNothing({ extract: jest.fn(async () => ({ found: true, ...read })) }) }, { ...BARAKA, question });
+const asks = (read: any, question: string) => answerFromTheDocuments({ prisma, engine: { extract: jest.fn(async () => ({ found: true, ...read })) } }, { ...BARAKA, question });
 
 const Q1 = 'What have the depots spent in November so far, and how much of the budget is left?';
 const Q1_READ = {
@@ -138,12 +137,11 @@ const Q5_READ = {
   workings: [{ figure: 'KES 354,400', from: ['KES 212,400', 'KES 58,000', 'KES 84,000'], by: 'adding' }],
 };
 
-/* Changed 26 December 2026 (recording 18, F3.7): each point is a paragraph of its own. */
 describe('what Baraka reads (Msingi round 3, Q1, Q3 and Q5)', () => {
   it('Q1: the month’s spend over four sheets, KES 1,207,500, and what is left of the budget', async () => {
     expect(await asks(Q1_READ, Q1)).toBe([
       'The depots have spent KES 1,207,500 in November so far, so KES 392,500 of the KES 1,600,000 budget is left.',
-      'Fatuma’s sheets say KES 1,168,750, because the week 2 total of KES 300,600 leaves out the KES 38,750 forklift hire, so week 2 is really KES 339,350.\n\nThe biggest single costs were the Nakuru cold room compressor at KES 84,000 and the reefer standby at KES 58,000, in spend-w03.xlsx.',
+      'Fatuma’s sheets say KES 1,168,750, because the week 2 total of KES 300,600 leaves out the KES 38,750 forklift hire, so week 2 is really KES 339,350.\nThe biggest single costs were the Nakuru cold room compressor at KES 84,000 and the reefer standby at KES 58,000, in spend-w03.xlsx.',
       'I can go through each week’s lines, one by one.',
     ].join('\n\n'));
   });
@@ -151,14 +149,14 @@ describe('what Baraka reads (Msingi round 3, Q1, Q3 and Q5)', () => {
   it('Q3: StockPro renews for KES 1,180,000 because no notice was given by 20 November, and the extension saves KES 1,025,000', async () => {
     expect(await asks(Q3_READ, Q3)).toBe([
       'Yes, StockPro renews on 1 December for twelve months at KES 1,180,000, because nobody gave notice by 20 November.',
-      'Sokoware will take a one-off 30-day extension at KES 155,000 instead, if you ask in writing by 30 November, as their email of 23 November says.\n\nThat saves KES 1,025,000 against the full renewal, and it covers Mombasa until its move on 4 December.',
+      'Sokoware will take a one-off 30-day extension at KES 155,000 instead, if you ask in writing by 30 November, as their email of 23 November says.\nThat saves KES 1,025,000 against the full renewal, and it covers Mombasa until its move on 4 December.',
     ].join('\n\n'));
   });
 
   it('Q5: the cold room cost, KES 354,400 from three lines on two records', async () => {
     expect(await asks(Q5_READ, Q5)).toBe([
       'Yes, the Nakuru cold room is sorted, and it cost KES 354,400 in the end.',
-      'The compressor was replaced on 17 November, and the county inspection on 24 November was passed.\n\nThe KES 354,400 is the KES 212,400 write-off, the KES 58,000 reefer standby and the KES 84,000 compressor, and the KES 14,900 data logger came on top.',
+      'The compressor was replaced on 17 November, and the county inspection on 24 November was passed.\nThe KES 354,400 is the KES 212,400 write-off, the KES 58,000 reefer standby and the KES 84,000 compressor, and the KES 14,900 data logger came on top.',
     ].join('\n\n'));
   });
 
@@ -169,63 +167,38 @@ describe('what Baraka reads (Msingi round 3, Q1, Q3 and Q5)', () => {
   });
 });
 
-/*
- * CHANGED for R11-14 (channels month, run 11). Faith asked about meter readings and read first "I could not check some figures in my answer
- * against the record, so I have left out the part that gives them.", then "That sheet from Monday 25 January ...", pointing at a lead that
- * was gone. A person never reads about Groundwork's own checks. The model is asked once to write the answer again without the figure; what
- * still cannot be carried is left out with no word about it, and the answer reads whole. These cases were "left out alone, and named".
- */
-describe('a figure that cannot be checked is never said, and never talked about', () => {
-  it('a made-up figure is still not given: its point goes, the StockPro answer stays, and nothing is said about it', async () => {
+describe('a figure that cannot be checked is left out alone, and named', () => {
+  it('a made-up figure is still not given: its point goes, the StockPro answer stays, and the figure is named', async () => {
     const said = await asks({ ...Q3_READ, points: [...Q3_READ.points, 'Sokoware also charges a late fee of KES 45,000.'] }, Q3);
     expect(said).toBe([
       'Yes, StockPro renews on 1 December for twelve months at KES 1,180,000, because nobody gave notice by 20 November.',
-      'Sokoware will take a one-off 30-day extension at KES 155,000 instead, if you ask in writing by 30 November, as their email of 23 November says.\n\nThat saves KES 1,025,000 against the full renewal, and it covers Mombasa until its move on 4 December.',
+      'Sokoware will take a one-off 30-day extension at KES 155,000 instead, if you ask in writing by 30 November, as their email of 23 November says.\nThat saves KES 1,025,000 against the full renewal, and it covers Mombasa until its move on 4 December.',
+      'I could not check one figure in my answer against the record, so I have left out the part that gives it.',
     ].join('\n\n'));
-    expect(said).not.toMatch(/late fee|could not check|left out/);
+    expect(said).not.toMatch(/late fee/);
   });
 
-  it('a working whose sum does not come out is a made-up figure too: the lead goes, and the first part that holds leads', async () => {
+  it('a working whose sum does not come out is a made-up figure too', async () => {
     const wrong = { ...Q5_READ, lead: 'Yes, the Nakuru cold room is sorted, and it cost KES 369,300 in the end.', workings: [{ figure: 'KES 369,300', from: ['KES 212,400', 'KES 58,000', 'KES 84,000'], by: 'adding' }] };
     const said = await asks(wrong, Q5);
-    expect(said.split('\n\n')[0]).toBe('The compressor was replaced on 17 November, and the county inspection on 24 November was passed.');
-    expect(said).not.toMatch(/it cost KES 369,300|could not check|left out/);
+    /* The lead goes, and the sentence that names the figure takes its place: what can be checked still reaches him. */
+    expect(said.split('\n\n')[0]).toBe('I could not check some figures in my answer against the record, so I have left out the part that gives them.');
+    expect(said).toContain('The compressor was replaced on 17 November, and the county inspection on 24 November was passed.');
+    expect(said).not.toMatch(/it cost KES 369,300/);
   });
 
   it('a total given with no working is left out, and only what rests on it goes with it', async () => {
     const said = await asks({ ...Q1_READ, workings: [] }, Q1);
-    expect(said.split('\n\n')[0]).toBe('The biggest single costs were the Nakuru cold room compressor at KES 84,000 and the reefer standby at KES 58,000, in spend-w03.xlsx.');
-    expect(said).not.toMatch(/have spent KES 1,207,500|could not check|left out/);
+    expect(said.split('\n\n')[0]).toBe('I could not check some figures in my answer against the record, so I have left out the part that gives them.');
+    expect(said).toContain('The biggest single costs were the Nakuru cold room compressor at KES 84,000 and the reefer standby at KES 58,000, in spend-w03.xlsx.');
+    expect(said).not.toMatch(/have spent KES 1,207,500/);
   });
 
-  it('an answer whose only figure is made up is not given, and he reads plainly what the record does not hold', async () => {
+  it('an answer whose only figure is made up is not given, and says which figure', async () => {
     expect(await asks({ lead: 'The depots have spent KES 1,250,000 in November so far.', points: [], workings: [] }, Q1))
-      .toBe('The record does not hold the figures that would answer that.');
+      .toBe('I could not check one figure in my answer against the record, so I have not given my answer. Please ask me again, or ask about one part of it.');
   });
 
-  it('the model is asked once to write it again without the figure, and the rewrite is what he reads', async () => {
-    const reads: string[] = [];
-    const extract = jest.fn(async (_system: string, history: any[]) => {
-      reads.push(String(history[0]?.content ?? ''));
-      return reads.length === 1
-        ? { found: true, lead: 'Yes, the Nakuru cold room is sorted, and it cost KES 369,300 in the end.', points: ['That sheet shows the compressor was replaced on 17 November.'], offer: '', workings: [] }
-        : { found: true, lead: 'Yes, the Nakuru cold room is sorted: the compressor was replaced on 17 November and the inspection on 24 November was passed.', points: [], offer: '', workings: [] };
-    });
-    const said = await answerFromTheDocuments({ prisma, engine: aModelWhoseCheckFindsNothing({ extract }) }, { ...BARAKA, question: Q5 });
-    console.log(`WHAT BARAKA READS\n${said}`);
-    expect(extract).toHaveBeenCalledTimes(2);
-    expect(reads[1]).toContain('These figures in your answer are not in the record and cannot be worked out from it: KES 369,300. Write the answer again without them.');
-    expect(said).toBe('Yes, the Nakuru cold room is sorted: the compressor was replaced on 17 November and the inspection on 24 November was passed.');
-  });
-
-  it('an answer whose figures all hold is written once', async () => {
-    const extract = jest.fn(async () => ({ found: true, ...Q5_READ }));
-    await answerFromTheDocuments({ prisma, engine: aModelWhoseCheckFindsNothing({ extract }) }, { ...BARAKA, question: Q5 });
-    expect(extract).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('which figures the record can carry', () => {
   it('a day beside its month is a date, not an amount, and an amount beside a word that only looks like one is still checked', () => {
     expect(theFiguresThatCannotBeChecked('The signed letter was promised by 10 December, and the move is on Dec 4th.', [{ content: 'Letter due 10/12/2026.' }])).toEqual([]);
     expect(theFiguresThatCannotBeChecked('There are 40 markets.', [{ content: 'Letter due 10/12/2026.' }])).toEqual(['40']);

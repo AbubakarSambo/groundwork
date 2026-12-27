@@ -1,4 +1,3 @@
-import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { AssistantService } from './assistant.service';
 import { GroundsService } from '../grounds/grounds.service';
 
@@ -216,7 +215,7 @@ describe("item 13: a colleague asking Ask Groundwork about somebody else's targe
     const engine: any = {
       respond: jest.fn(async () => { throw new Error('model off for these tests'); }),
       extract: jest.fn(async (_s: string, history: any[], tool: any) => {
-      if (isTheCheck(tool)) return NOTHING_FOUND;
+        if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
         given.push(String(history?.[0]?.content ?? ''));
         if (tool?.name === 'what_the_message_is') return { is: 'question', means: { kind: 'question' } };
         if (tool?.name === 'answer_from_the_documents') return { found: true, lead: 'Ngozi is on track with her own goal: 5 approved facilities of her 8.' };
@@ -250,8 +249,7 @@ describe("item 13: a colleague asking Ask Groundwork about somebody else's targe
     const all = given.join('\n');
     expect(all).toContain('Approved facilities, Ngozi');
     expect(all).not.toContain('Approved facilities, Kwame');
-    /* CHANGED 14 December 2026: on the 14th the model is told "TODAY IS Monday 14 December", so any 14 is not Kwame's; his target is never given as one. */
-    expect(all).not.toMatch(/\b14\b(?! December)/);
+    expect(all).not.toMatch(/\b14\b/);
     expect(all).not.toContain('Kwame');
     /* The stored report row is never read straight by Ask: only the report's own door serves a report. */
     for (const r of groundReads) expect(JSON.stringify(r.select ?? {})).not.toMatch(/centralQuestion|agreements/);

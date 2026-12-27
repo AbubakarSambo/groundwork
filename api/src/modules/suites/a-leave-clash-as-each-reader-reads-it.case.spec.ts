@@ -24,8 +24,6 @@ describe('who reads that four are already off', () => {
     expect(board.clash).toEqual({ count: 3, names: expect.arrayContaining(off), says: expect.stringMatching(/ are also off on some of those days\. On the busiest of them, Operations would be four short\.$/) });
     expect(queue.clash).toEqual(board.clash);
     expect(board.said).toContain(board.clash!.says);
-    /* What she must read before a yes is the board's own sentences, over the allowance first when it goes over (D-13-R4-01). */
-    expect(board.beforeTheYes).toBe([board.said.find((l) => /goes over/.test(l)), board.clash!.says].filter(Boolean).join(' '));
   });
 
   it('the head of Operations, an admin, reads it on the board; a lead of another team reads nothing of Operations at all', async () => {

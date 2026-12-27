@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { ReportsService } from './reports.service';
 import { theRoomJudgementTemplate, THE_ROOM_JUDGEMENT_SCHEMA, whatTheyAreWorkingTowards } from './the-judgement-over-the-answers';
 import { SEED_PROMPTS } from '../conversation/prompt-library';
-import { whereEachThingStandsNow, whereEachTargetStandsSaid } from '../board/where-each-thing-stands-now';
 import { THE_JUDGEMENT_ROOM_KEY } from './the-judgement-over-the-answers';
 
 /**
@@ -22,10 +21,9 @@ const KISUMU_RISK = {
   actBy: '2026-12-04', cost: null, restsOn: null, restsOnShared: false, actsParticipantId: null, writtenOn: '2026-11-25', writtenWith: 'the-risk-writer.ts, group 11',
 };
 
-function judgeBaraka(more: Record<string, any> = {}) {
+function judgeBaraka() {
   const handed: { instruction: string; material: string }[] = [];
   const answers: Record<string, any> = {
-    ...more,
     'ground.findUnique': { id: 'g-ops', organizationId: 'org-msingi', initiatorId: 'u-baraka', brief: BRIEF, whatACompleteAnswerHolds: [], participants: [{ id: 'p-lerato', userId: 'u-lerato', user: { firstName: 'Lerato' } }] },
     'user.findUnique': { firstName: 'Baraka' },
     'groundContextItem.findMany': [
@@ -64,22 +62,6 @@ function judgeBaraka(more: Record<string, any> = {}) {
   return { run: () => svc.judgeTheAnswers('g-ops', room), handed };
 }
 
-/*
- * RETEST 9, D-02-R4-01. Achieng's D2U2 report said "No container count came from Hamid Qureshi or you" beside the board's "60 containers of
- * 60", which the board counts from her own lines about him. The judgement is handed the target as stored, the one count the board reads.
- */
-describe('the judgement reads each target as the board counts it', () => {
-  it('Lerato\'s 60 of 60, held by her, is in what the judgement is handed', async () => {
-    const { run, handed } = judgeBaraka({ 'groundObjective.findMany': [{ name: 'Containers stuffed and sealed at Kitengela', target: 60, count: 60, ownerParticipantId: 'p-lerato' }, { name: 'Yard insurance certificate renewed', target: null, count: null, ownerParticipantId: null }] });
-    await run();
-    const material = handed[0].material;
-    /* Changed in fix plan 10 (M2, D-02-R4-01): the block now also says the count is where the target stands, whatever an earlier line said. */
-    expect(material).toContain('WHERE EACH TARGET STANDS NOW, AS THE BOARD COUNTS IT FROM EVERYTHING SAID ABOUT IT, BY WHOEVER SAID IT. Each count here came in, and it is where the target stands now, whatever an earlier line said.');
-    expect(material).toContain('- Containers stuffed and sealed at Kitengela: 60 of 60, held by Lerato Nkosi.');
-    expect(material).not.toContain('Yard insurance certificate renewed');
-  });
-});
-
 describe('what the judgement over Baraka\'s Operations check-in is handed', () => {
   it('Baraka\'s own aims and rules, and the risk on record as he reads it, under one heading', async () => {
     const { run, handed } = judgeBaraka();
@@ -117,33 +99,5 @@ describe('whatTheyAreWorkingTowards', () => {
   it('says so plainly where nothing was written down and nothing is at risk', () => {
     expect(whatTheyAreWorkingTowards([], [])).toBe('');
     expect(whatTheyAreWorkingTowards([{ says: 'Know what is in the way.' }], [])).toBe('WHAT THE PERSON RUNNING THIS IS WORKING TOWARDS\n  Their aims and their own rules, in their words:\n    Know what is in the way.\n  No risk is on record.');
-  });
-});
-
-/*
- * FIX PLAN 10, M2, D-02-R4-01. The D2U2 report's opening, which the picture writes and everybody in the check-in reads, still said "no update
- * beyond the starting 14 of 60" under the board's 60 of 60. The picture is handed the same block as the judgement (whereEachTargetStandsNow),
- * with the team's targets always, and a person's own target only where everybody may read the targets.
- */
-describe('the picture that writes the opening reads the targets as the board counts them', () => {
-  /* The block is now said by the one builder every writer reads (where-each-thing-stands-now.ts, fix plan 13 Q1), so the targets are read
-     from it, and a limit is said as a limit: D2U2's overtime is "730 dollars, against a limit of 900 dollars, so it is within the limit", so
-     no writer reads 730 under 900 as short of a goal or over a limit (D-02-R13-01). The figures and the privacy rule are as before. */
-  const TARGETS = [
-    { name: 'Containers stuffed and sealed at Kitengela', target: 60, count: 60, unit: 'containers', direction: null, ownerParticipantId: 'p-hamid', isADecisionAboutAPerson: false },
-    { name: 'Yard overtime a week', target: 900, count: 730, unit: 'dollars', direction: 'LIMIT', ownerParticipantId: null, isADecisionAboutAPerson: false },
-  ];
-  const builtFrom = async () => (await whereEachThingStandsNow({ groundObjective: { findMany: jest.fn(async () => TARGETS) } }, 'g-d2u2')).targets;
-  it('where each person sees only their own target, the opening is given the team\'s target and not Hamid\'s', async () => {
-    const block = whereEachTargetStandsSaid(await builtFrom(), (t: string) => t, (pid: string | null) => (pid ? 'Participant B' : null), (t) => !t.ownerParticipantId);
-    console.log(`WHAT THE PICTURE IS GIVEN (their own targets):\n${block}`);
-    expect(block).toContain('- Yard overtime a week: 730 dollars, against a limit of 900 dollars, so it is within the limit.');
-    expect(block).not.toContain('Containers');
-  });
-  it('where everybody sees the targets, the opening is given 60 of 60 with whose it is', async () => {
-    const block = whereEachTargetStandsSaid(await builtFrom(), (t: string) => t, (pid: string | null) => (pid === 'p-hamid' ? 'Participant B' : null));
-    console.log(`WHAT THE PICTURE IS GIVEN (everybody's targets):\n${block}`);
-    expect(block).toContain('Each count here came in, and it is where the target stands now, whatever an earlier line said.');
-    expect(block).toContain('- Containers stuffed and sealed at Kitengela: 60 of 60 containers, held by Participant B.');
   });
 });

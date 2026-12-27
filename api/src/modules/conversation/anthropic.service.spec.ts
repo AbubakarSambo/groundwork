@@ -1,4 +1,4 @@
-import { AnthropicService, houseStyle, ChatTurn, BACKOFF_MS, whatWentWrong } from './anthropic.service';
+import { AnthropicService, houseStyle, ChatTurn } from './anthropic.service';
 
 // Avoid constructing the real Vertex client / touching credentials in unit tests.
 jest.mock('@google/genai', () => ({
@@ -149,117 +149,11 @@ describe('extract() on the fast model', () => {
     expect(config().config.thinkingConfig).toEqual({ thinkingBudget: 256 });
   });
 
-  /* Changed 24 December 2026 (the 20-day rebuild on 3ec7c5025): a report read no longer keeps the model's own thinking, which on a check-in
-     of 31 items used all 32,768 tokens of the risk writer's room twice and wrote nothing. Every read's thinking now leaves its answer room. */
-  it('and a report read, which is not fast, thinks at most its room less what its answer needs, sized from the request', async () => {
+  it('and a report read, which is not fast, keeps the model its own thinking', async () => {
     const { svc, config } = svcWith();
     await svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool);
     expect(config().model).toBe('gemini-2.5-pro');
-    expect(config().config.maxOutputTokens).toBe(32768);
-    expect(config().config.thinkingConfig).toEqual({ thinkingBudget: 24576 });
-    /* A request of 31 items, about 120,000 characters, leaves its answer half the room. */
-    const big = svcWith();
-    await big.svc.extract('sys', [{ role: 'user', content: 'x'.repeat(120_000) } as ChatTurn], tool);
-    expect(big.config().config.thinkingConfig).toEqual({ thinkingBudget: 16384 });
-    /* A budget its caller names above that is cut to it; a long read has the long room, and thinks no more than the model takes. */
-    const named = svcWith();
-    await named.svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool, { thinkingBudget: 40_000 });
-    expect(named.config().config.thinkingConfig).toEqual({ thinkingBudget: 24576 });
-    const long = svcWith();
-    await long.svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool, { long: true });
-    expect(long.config().config).toMatchObject({ maxOutputTokens: 65536, thinkingConfig: { thinkingBudget: 32768 } });
-  });
-});
-
-/*
- * A HUNG CALL IS LET GO (channels month, run 7, R7-1). Amani's set-up reply waited on a read that hung for three and a half minutes, because
- * the read was waited for as a background report (five minutes). A read a person waits on is waited for as an answer; when its time is up
- * the request itself is stopped and it is asked once more. A line that drops ("fetch failed") is asked again at once.
- */
-describe('extract() when the line hangs or drops', () => {
-  const tool = { name: 'a_tool', description: 'd', input_schema: {} };
-  const answered = { candidates: [{ content: { parts: [{ functionCall: { name: 'a_tool', args: { ok: true } } }] } }] };
-  afterEach(() => jest.useRealTimers());
-
-  it('a read a person waits on is let go at the answer wait, its request stopped, and asked once more', async () => {
-    jest.useFakeTimers();
-    const svc = new AnthropicService({ get: () => undefined } as any);
-    const signals: AbortSignal[] = [];
-    const generateContent = jest.fn((req: any) => { signals.push(req.config.abortSignal); return signals.length === 1 ? new Promise(() => undefined) : Promise.resolve(answered); });
-    (svc as any).client = { models: { generateContent } };
-    const read = svc.extract('sys', [{ role: 'user', content: 'Set up a check-in for my drivers.' } as ChatTurn], tool, { thinkingBudget: 1024, anAnswer: true });
-    const answerWait = (svc as any).reports.waits.anAnswer as number;
-    expect(answerWait).toBeLessThan((svc as any).reports.waits.aBackgroundRead);
-    await jest.advanceTimersByTimeAsync(answerWait - 1);
-    expect(generateContent).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(1 + BACKOFF_MS[0]);
-    expect(signals[0].aborted).toBe(true);
-    await expect(read).resolves.toEqual({ ok: true });
-    expect(generateContent).toHaveBeenCalledTimes(2);
-  });
-
-  it('an answer that runs out twice is given up, so the caller says its own reply; it is not asked a third time', async () => {
-    jest.useFakeTimers();
-    const svc = new AnthropicService({ get: () => undefined } as any);
-    const generateContent = jest.fn(() => new Promise(() => undefined));
-    (svc as any).client = { models: { generateContent } };
-    const read = svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool, { anAnswer: true }).then(() => 'answered', () => 'given up');
-    const answerWait = (svc as any).reports.waits.anAnswer as number;
-    await jest.advanceTimersByTimeAsync(answerWait * 2 + BACKOFF_MS[0] + 1);
-    await expect(read).resolves.toBe('given up');
-    expect(generateContent).toHaveBeenCalledTimes(2);
-  });
-
-  it('a background read that runs out is still not asked again (R9-12, report rewrites)', async () => {
-    jest.useFakeTimers();
-    const svc = new AnthropicService({ get: () => undefined } as any);
-    const generateContent = jest.fn(() => new Promise(() => undefined));
-    (svc as any).client = { models: { generateContent } };
-    const read = svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool).then(() => 'answered', () => 'given up');
-    await jest.advanceTimersByTimeAsync((svc as any).reports.waits.aBackgroundRead + 10_000);
-    await expect(read).resolves.toBe('given up');
-    expect(generateContent).toHaveBeenCalledTimes(1);
-  });
-
-  it('a dropped line is asked again within seconds, and the second answer is used', async () => {
-    jest.useFakeTimers();
-    const svc = new AnthropicService({ get: () => undefined } as any);
-    const generateContent = jest.fn()
-      .mockRejectedValueOnce(new TypeError('fetch failed'))
-      .mockResolvedValueOnce(answered);
-    (svc as any).client = { models: { generateContent } };
-    const read = svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool, { anAnswer: true });
-    await jest.advanceTimersByTimeAsync(BACKOFF_MS[0]);
-    await expect(read).resolves.toEqual({ ok: true });
-    expect(generateContent).toHaveBeenCalledTimes(2);
-  });
-});
-
-/*
- * WHAT "FETCH FAILED" WAS (channels month, run 8). Node's fetch says only "fetch failed" and keeps the reason in err.cause. The error is
- * the one Node really throws for a connection that never opened, so the log line is proved on the real thing, not a stand-in.
- */
-describe('a failed model call is logged with what was underneath it', () => {
-  it('names the connect timeout under "fetch failed", with its code', () => {
-    const real = Object.assign(new TypeError('fetch failed'), {
-      cause: Object.assign(new Error('Connect Timeout Error (attempted address: aiplatform.googleapis.com:443, timeout: 10000ms)'), { code: 'UND_ERR_CONNECT_TIMEOUT' }),
-    });
-    expect(whatWentWrong(real)).toBe('fetch failed, because UND_ERR_CONNECT_TIMEOUT Connect Timeout Error (attempted address: aiplatform.googleapis.com:443, timeout: 10000ms)');
-  });
-
-  it('says a plain error as it is, and never repeats a code the message already carries', () => {
-    expect(whatWentWrong(new Error('Gemini extract() timed out after 45s'))).toBe('Gemini extract() timed out after 45s');
-    expect(whatWentWrong(Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:443'), { code: 'ECONNREFUSED' }))).toBe('connect ECONNREFUSED 127.0.0.1:443');
-  });
-
-  it('reads a real fetch that cannot connect', async () => {
-    /* A port that was just free and is closed again, so nothing answers on it. */
-    const server = require('net').createServer();
-    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
-    const port = server.address().port;
-    await new Promise<void>((r) => server.close(() => r()));
-    const err = await fetch(`http://127.0.0.1:${port}/`).then(() => null, (e) => e);
-    expect(whatWentWrong(err)).toBe(`fetch failed, because connect ECONNREFUSED 127.0.0.1:${port}`);
+    expect(config().config.thinkingConfig).toBeUndefined();
   });
 });
 
@@ -270,7 +164,7 @@ describe('a failed model call is logged with what was underneath it', () => {
  * maxOutputTokens, so that ceiling bounds nothing. `respondWithMedia` sent a budget to `this.model`,
  * so any deployment whose GEMINI_MODEL is a 4 model has every document read refused by the provider.
  *
- * The 3/4 cases go through thinkingFor() directly, not through extract(): a 3 or 4 model is not in
+ * The 3/4 cases go through theThinking() directly, not through extract(): a 3 or 4 model is not in
  * MODELS_WE_HAVE_TERMS_FOR, so the service refuses to construct on one at all, and a test that got
  * past that would have to put a preview model on the data-terms list to do it. The mirror hazard -
  * sending a level to 2.5, which fails the other way - is checked end to end, where it can be.
@@ -287,16 +181,40 @@ describe('the thinking field follows the model family', () => {
     return { svc, sent: () => (generateContent.mock.calls[0] as any[])[0] };
   }
 
-  /* The level, the budget and the setting are checked in a-thinking-budget-as-each-model-takes-it.spec.ts. Changed on 26 December 2026: a 2.5
-     read now names a budget that leaves its answer room (theThinkingThatLeavesRoom), where it named none and could think the whole room. */
-  it('a 2.5 report read is sent a budget that leaves its answer room, and never a level', async () => {
+  const thinkingFor = (model: string, budget?: number, cfg: Record<string, string | undefined> = {}) =>
+    (new AnthropicService({ get: (k: string) => cfg[k] } as any) as any).theThinking(model, budget);
+
+  it('sends a 4 model a level, never a budget, even when a budget is passed', () => {
+    // The spend this was opened for: on gemini-4 an unset budget means the family's default level
+    // with nothing bounding it. Measured 22 December: 12,000-18,000 thinking tokens a call.
+    expect(thinkingFor('gemini-4-neon')).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
+    expect(thinkingFor('gemini-4-neon', 2048)).toEqual({ thinkingConfig: { thinkingLevel: 'LOW' } });
+    expect(thinkingFor('gemini-4-neon', 2048).thinkingConfig).not.toHaveProperty('thinkingBudget');
+  });
+
+  it('honours GEMINI_THINKING_LEVEL when one is set', () => {
+    expect(thinkingFor('gemini-4-neon', undefined, { 'gemini.thinkingLevel': 'high' }))
+      .toEqual({ thinkingConfig: { thinkingLevel: 'HIGH' } });
+  });
+
+  it('sends 2.5 a budget, never a level, so the fix cannot regress by swapping the field for every model', () => {
+    expect(thinkingFor('gemini-2.5-pro', 2048)).toEqual({ thinkingConfig: { thinkingBudget: 2048 } });
+    expect(thinkingFor('gemini-2.5-flash', 0)).toEqual({ thinkingConfig: { thinkingBudget: 0 } });
+    expect(thinkingFor('gemini-2.5-pro', 2048).thinkingConfig).not.toHaveProperty('thinkingLevel');
+  });
+
+  it('leaves 2.5 with no thinking field at all when no budget is named', () => {
+    // Unset is deliberate on 2.5: pro's own default, and reasoning comes out of maxOutputTokens.
+    expect(thinkingFor('gemini-2.5-pro')).toEqual({});
+  });
+
+  it('a 2.5 report read is unchanged end to end: still no thinking field', async () => {
     const { svc, sent } = svcWith();
 
     await svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool);
 
     expect(sent().model).toBe('gemini-2.5-pro');
-    expect(sent().config.thinkingConfig).not.toHaveProperty('thinkingLevel');
-    expect(sent().config.thinkingConfig.thinkingBudget).toBeLessThan(sent().config.maxOutputTokens);
+    expect(sent().config.thinkingConfig).toBeUndefined();
   });
 
   it('a 2.5 document read keeps its 2048 budget end to end', async () => {

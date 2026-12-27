@@ -10,14 +10,13 @@ const wait = (id: string, what: string, at: string) => ({
   escalatedAt: null, triedSaid: null, dueSaid: null, dueOn: null, namedTheThing: true, sourceCheckInId: null, clearedAt: null, then: null,
   createdAt: new Date(at), updatedAt: new Date(at),
 });
-/* Changed 21 December (fix plan 15, U2): the four wordings are one wait because the reading carries the one row on each time it is said
-   again (theSameWaitOnRecord), not because the board folds rows whose words look alike, which folded different things together
-   (D-12-R14-02, D-12-R15-02). So the fixture is the one row, with its newest words; what the test is for, one wait said on the lead by
-   name and never "the lead", is unchanged. */
 const FOUR: Setup = {
   ...SALES_RUN,
   dependencies: [
-    { ...wait('w1', 'the commercial and historical data', '2026-09-02T18:00:00Z'), updatedAt: new Date('2026-09-16T19:00:00Z') },
+    wait('w1', 'the commercial terms for each client, including pricing structures and renewal processes', '2026-09-02T18:00:00Z'),
+    wait('w2', 'any historical data related to these aspects', '2026-09-09T18:00:00Z'),
+    wait('w3', 'the commercial terms and historical data', '2026-09-16T18:00:00Z'),
+    wait('w4', 'the commercial and historical data', '2026-09-16T19:00:00Z'),
   ],
 };
 

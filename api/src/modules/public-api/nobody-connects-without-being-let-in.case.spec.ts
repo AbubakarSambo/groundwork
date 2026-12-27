@@ -28,7 +28,7 @@ describe('the token exchange', () => {
        decisions. */
     const gate = controller.slice(
       controller.indexOf('async token'),
-      controller.indexOf('signAsync', controller.indexOf('async token')),
+      controller.indexOf('stampUse'),
     );
     expect(gate).not.toMatch(/subscriptionPlan|subscriptionStatus|isSubscribed/);
   });

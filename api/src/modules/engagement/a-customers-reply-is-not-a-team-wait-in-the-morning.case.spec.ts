@@ -11,7 +11,7 @@ import { TEMPLATES } from '../whatsapp/a-message-outside-the-window';
  */
 const NOW = new Date('2026-10-29T05:00:00Z');
 const day = (s: string) => new Date(`${s}T15:00:00Z`);
-const person = (userId: string, first: string, last: string) => ({ userId, nameGiven: null, email: `${first.toLowerCase()}@drop.test`, managingOnly: false, leftAt: null, partyType: 'RESPONDENT', user: { firstName: first, lastName: last } });
+const person = (userId: string, first: string, last: string) => ({ userId, nameGiven: null, email: `${first.toLowerCase()}@drop.test`, managingOnly: false, leftAt: null, partyType: 'RESPONDENT', user: { firstName: first, lastName: last, awaitingOrgApproval: false } });
 const PEOPLE: Record<string, any> = {
   'p-kevin': { id: 'p-kevin', groundId: 'g-sales', ...person('u-kevin', 'Kevin', 'Omondi') },
   'p-mercy': { id: 'p-mercy', groundId: 'g-sales', ...person('u-mercy', 'Mercy', 'Wairimu') },

@@ -79,9 +79,7 @@ describe('ILRI on live: made before the trial, its free check-ins used, nothing 
     expect(await svc.canInviteMember('org-1')).toEqual({ allowed: true });
     const status = await svc.getStatus('org-1');
     /* No people limit in the trial (25 November 2026). */
-    /* Updated 15 December 2026 (D-069, group C second review): the number of people People lists is served beside the seats; this store
-       holds no rows to list, so it is not known here. */
-    expect(status.people).toEqual({ count: 6, cap: null, guestsSay: 'Guests from other companies are free, up to 5 for each paid person.', listed: null, inTheSeats: expect.any(Array) });
+    expect(status.people).toEqual({ count: 6, cap: null });
     expect(status.onTheHouse).toMatchObject({ plan: 'SMALL_TEAM', freeTrial: true });
     expect(status).not.toHaveProperty('onTheFreePlan');
   });

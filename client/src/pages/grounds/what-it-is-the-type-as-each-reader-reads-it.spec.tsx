@@ -63,7 +63,7 @@ const SERVED_TO_WANJIRU = {
   sessions: '1 check-in so far. It runs until you end it.', joinedWithTheLink: 'Nobody has answered with it yet.',
   kindOfWork: null, kindsOffered: ['sales team', 'sales org'],
   othersWithAccess: "The people above and the admins of Muchemi & Co (test) can see it. So can a lead in the same department, once the team's report is shared.",
-  runsIt: 'Wanjiru Muchemi', organisationName: 'Muchemi & Co (test)', roleOnRecord: {},
+  runsIt: 'Wanjiru Muchemi', organisationName: 'Muchemi & Co (test)', roleDescribed: {},
   checkInType: { offered: OFFERED, type: 'invoices or fee notes', confirmed: false, says: 'Groundwork read this from what you wrote when setting it up. Save changes to confirm it.', mayConfirm: true },
 }
 const SERVED_TO_THE_ADMIN = {
@@ -172,6 +172,6 @@ describe('Wanjiru, who runs it and checks in herself, reads her own count beside
     /* Changed (page audit, 24 November 2026, row 2): the team's count is on the "How long" line, and her own is the status on her own
        row of "Who's in it", said once; the "Your check-ins" line that repeated both went. */
     await waitFor(() => expect(screen.getByText(/1 of 12 sessions done\./)).toBeTruthy(), { timeout: 5000 })
-    expect(screen.getByText('You have checked in 3 times so far.')).toBeTruthy()
+    expect(screen.getByText('You have checked in for 3 of the 12 sessions.')).toBeTruthy()
   })
 })

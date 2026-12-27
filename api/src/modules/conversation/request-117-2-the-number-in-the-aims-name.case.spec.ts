@@ -39,7 +39,7 @@ describe('request 117 (2): the number in the aim\'s own name', () => {
     for (const reader of [RUKIA_RUNS_IT, GRACE_SET_IT_UP]) {
       const b = await boardAs(review5({ objectives: brought }), reader[0], reader[1]);
       expect(b.headline?.question).toBe('Will we sign 12 shops for kitchen appliances in Nairobi by 20 December?');
-      expect(b.headline?.answer).toBe('Nothing has been reported yet. 12 more are needed by 20 December.');
+      expect(b.headline?.answer).toBe('Nothing has been counted yet. 12 more are needed by 20 December.');
       expect(b.headline?.bars).toHaveLength(1);
       expect(JSON.stringify(b.objectives)).not.toMatch(/"word":"Met"/);
     }

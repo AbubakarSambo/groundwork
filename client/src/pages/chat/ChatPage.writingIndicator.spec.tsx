@@ -31,7 +31,7 @@ function renderChat() {
 }
 
 describe('the check-in chat: the writing indicator', () => {
-  it('shows "Your assistant is writing…" from the moment a message is sent until the reply is drawn', async () => {
+  it('shows "Groundwork is writing…" from the moment a message is sent until the reply is drawn', async () => {
     ;(conversationApi.transcript as any).mockResolvedValue({
       checkIn: { status: 'IN_PROGRESS', sessionNumber: 2, groundId: 'g1' },
       mayCompleteAfter: 3,
@@ -47,10 +47,10 @@ describe('the check-in chat: the writing indicator', () => {
     fireEvent.change(box, { target: { value: 'Shipped the release.' } })
     fireEvent.keyDown(box, { key: 'Enter' })
 
-    expect(await screen.findByText('Your assistant is writing…')).toBeTruthy()
+    expect(await screen.findByText('Groundwork is writing…')).toBeTruthy()
     finishStream(null)
     expect(await screen.findByText('Thank you.')).toBeTruthy()
-    expect(screen.queryByText('Your assistant is writing…')).toBeNull()
+    expect(screen.queryByText('Groundwork is writing…')).toBeNull()
   })
 
   it('clears the indicator when sending fails entirely, and puts the message back in the box as it always did', async () => {
@@ -68,10 +68,10 @@ describe('the check-in chat: the writing indicator', () => {
     fireEvent.change(box, { target: { value: 'Shipped the release.' } })
     fireEvent.keyDown(box, { key: 'Enter' })
 
-    expect(await screen.findByText('Your assistant is writing…')).toBeTruthy()
+    expect(await screen.findByText('Groundwork is writing…')).toBeTruthy()
     /* Once the send has genuinely failed, the message goes back in the box (ChatPage's own existing
        failure behaviour - see its comment on `setInput(message)`), and the indicator is gone. */
     await vi.waitFor(() => expect(box.value).toBe('Shipped the release.'), { timeout: 6000 })
-    expect(screen.queryByText('Your assistant is writing…')).toBeNull()
+    expect(screen.queryByText('Groundwork is writing…')).toBeNull()
   })
 })

@@ -35,38 +35,3 @@ describe('your data file holds your side and your appeal (C3, U.13)', () => {
     expect(Object.keys(args.select).sort()).toEqual(['appeal', 'appealedAt', 'ground', 'theirSide', 'theirSideAt']);
   });
 });
-
-/*
- * D-17-06 (20-day run, day 17). Collins's export had no phone number, no job title, none of his WhatsApp messages and none of his
- * questions to Ask. His file now holds what Groundwork holds about him, and only his own: his words, never ours or a colleague's.
- */
-describe('your data file holds everything Groundwork holds about you (D-17-06)', () => {
-  it('Collins reads his number, his title, what he sent on WhatsApp and what he asked Ask', async () => {
-    const turnFindMany = jest.fn(async () => [
-      { content: 'Pump 3 at Mto Mawe is fixed, the fitter came on Tuesday.', door: 'whatsapp', createdAt: new Date('2027-01-12T08:00:00Z'), checkIn: { sessionNumber: 2, ground: { label: 'Mto Mawe pump' } } },
-    ]);
-    const askFindMany = jest.fn(async () => [{ content: 'When is my next check-in?', createdAt: new Date('2027-01-13T09:00:00Z') }]);
-    const prisma: any = {
-      user: { findUnique: jest.fn(async () => ({ id: 'u-collins', email: 'collins@mavuno.test', firstName: 'Collins', lastName: 'Otieno', phoneNumber: '+254711400001', jobTitle: 'Field technician' })) },
-      groundParticipant: { findMany: jest.fn(async () => [{ id: 'p-c1', groundId: 'g-pump' }]) },
-      recordEntry: { findMany: jest.fn(async () => []) },
-      checkIn: { findMany: jest.fn(async () => []) },
-      ground: { findMany: jest.fn(async () => []) },
-      suggestion: { findMany: jest.fn(async () => []) },
-      conversationTurn: { findMany: turnFindMany },
-      person: { findMany: jest.fn(async () => [{ organizationId: 'org-mavuno', externalId: 'x-collins', displayName: 'Collins Otieno', email: 'collins@mavuno.test', phone: '+254711400001', title: 'Field technician', department: 'Water', timezone: null, language: null }]) },
-      assistantTurn: { findMany: askFindMany },
-    };
-    const svc = new UsersService(prisma, {} as any, {} as any, {} as any, {} as any);
-    const file: any = await svc.exportData('u-collins');
-
-    expect(file.phoneNumber).toBe('+254711400001');
-    expect(file.jobTitle).toBe('Field technician');
-    expect(file.yourWords).toEqual([{ checkIn: 'Mto Mawe pump', sessionNumber: 2, cameBy: 'whatsapp', said: 'Pump 3 at Mto Mawe is fixed, the fitter came on Tuesday.', at: new Date('2027-01-12T08:00:00Z') }]);
-    expect(file.yourQuestionsToAsk).toEqual([{ asked: 'When is my next check-in?', at: new Date('2027-01-13T09:00:00Z') }]);
-    expect(file.howEachPeopleListHoldsYou[0]).toMatchObject({ phone: '+254711400001', title: 'Field technician' });
-    /* Only his own turns, and only his own questions. */
-    expect((turnFindMany.mock.calls[0] as any[])[0].where).toEqual({ role: 'PERSON', checkIn: { participantId: { in: ['p-c1'] } } });
-    expect((askFindMany.mock.calls[0] as any[])[0].where).toEqual({ role: 'person', OR: [{ organizationId: 'org-mavuno', personExternalId: 'x-collins' }] });
-  });
-});

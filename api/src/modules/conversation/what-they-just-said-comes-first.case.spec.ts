@@ -35,7 +35,7 @@ function everythingElseAnswersEmpty(seed: Record<string, any>) {
   });
 }
 
-async function herPrompt(o: { said?: { role: string; content: string }[]; kept?: string[] } = {}) {
+async function herPrompt() {
   const theGround = {
     id: 'g1', organizationId: 'org1', scenario: GroundScenario.NEW_ADVISOR, moment: 'STARTING', label: 'Ledgerline stock system move',
     mode: 'SHARED', timelineDays: 60, cadence: 'WEEKLY', startsAt: null, endsAt: null, status: 'ACTIVE', leadRemit: null, resolutionState: null,
@@ -46,10 +46,8 @@ async function herPrompt(o: { said?: { role: string; content: string }[]; kept?:
   const prisma: any = everythingElseAnswersEmpty({
     ground: { findUnique: jest.fn(async () => theGround), findFirst: jest.fn(async () => theGround) },
     conversationTurn: {
-      findMany: jest.fn(async (args: any) => (args?.where?.checkInId === 'ci2' ? (o.said ?? [{ role: 'PERSON', content: HER_MESSAGE }]).map((t) => ({ ...t, createdAt: new Date() })) : [])),
+      findMany: jest.fn(async (args: any) => (args?.where?.checkInId === 'ci2' ? [{ role: 'PERSON', content: HER_MESSAGE, createdAt: new Date() }] : [])),
     },
-    /* A question the lead confirmed for her, kept word for word and asked every round (source LEAD). */
-    groundContextItem: { findMany: jest.fn(async () => (o.kept ?? []).map((q) => ({ kind: 'QUESTION_FOR_PERSON', text: q, aboutParticipantId: 'p1', exactQuestion: q, questionConfirmedAt: new Date('2026-11-01'), source: 'LEAD' }))) },
   });
   const nothing: any = { get: () => undefined };
   const service = new ConversationService(
@@ -60,7 +58,7 @@ async function herPrompt(o: { said?: { role: string; content: string }[]; kept?:
   jest.spyOn(service as any, 'theFrameFor').mockResolvedValue(FRAME);
   return (service as any).composeSystemPrompt(
     { id: 'ci2', groundId: 'g1', participantId: 'p1', sessionNumber: 2, participant: { ...IMANI, userId: 'u-p1' } },
-    (o.said ?? [{ role: 'PERSON', content: HER_MESSAGE }]).filter((t) => t.role === 'PERSON').pop()?.content ?? HER_MESSAGE,
+    HER_MESSAGE,
   ) as Promise<string>;
 }
 
@@ -79,28 +77,5 @@ describe('what the person just said, and the questions the turn was handed', () 
   it('and nothing is added to a turn that was handed no question', () => {
     expect(newsComesBeforeTheQuestionsHanded(['', null, undefined, '  '])).toBe('');
     expect(newsComesBeforeTheQuestionsHanded(['', 'Ask about volumes.'])).toBe(WHAT_THEY_JUST_SAID_COMES_FIRST);
-  });
-
-  /*
-   * THE 21 DECEMBER DEMO RUN, F2.4, F4.E2 AND F5.E3. Tunde said the boiler parts application went to the ministry "today" and gave its value,
-   * and was asked the kept question "When was it sent, and when is a reply due?" word for word. Every block that hands a question was written
-   * from the record before what he said in this conversation; the one rule that says so is read after all of them, the kept question included.
-   */
-  it('a question kept word for word is handed with the rule after it, that what was said in this conversation is newer and only the missing part is asked', async () => {
-    const said = [
-      { role: 'PERSON', content: 'We also sent a new IDEC application to the ministry today, for the boiler parts.' },
-      { role: 'AI', content: 'That adds a third file with the Ministry of Finance. What is it worth in naira?' },
-      { role: 'PERSON', content: '₦40,000,000.' },
-    ];
-    const prompt = await herPrompt({ said, kept: ['When was it sent, and when is a reply due?'] });
-    const kept = prompt.indexOf('- "When was it sent, and when is a reply due?"');
-    const rule = prompt.indexOf(WHAT_THEY_JUST_SAID_COMES_FIRST);
-    console.log(`THE RULE READ AFTER THE KEPT QUESTION\n${prompt.slice(rule, rule + WHAT_THEY_JUST_SAID_COMES_FIRST.length)}`);
-    expect(kept).toBeGreaterThan(-1);
-    expect(rule).toBeGreaterThan(kept);
-    /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): the sentence saying every question was written from the record before this
-       conversation is gone. What they said in this conversation is in the account the check-in reads, beside the item it names. */
-    expect(WHAT_THEY_JUST_SAID_COMES_FIRST).not.toContain('Every question handed to you above was written from the record before');
-    expect(WHAT_THEY_JUST_SAID_COMES_FIRST).toContain('WHAT THEY HAVE JUST TOLD YOU COMES BEFORE EVERY QUESTION YOU WERE HANDED ABOVE, WHERE IT IS NEWS.');
   });
 });

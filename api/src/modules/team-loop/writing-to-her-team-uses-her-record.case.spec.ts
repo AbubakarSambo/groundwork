@@ -30,13 +30,12 @@ describe('"Write to my team now ..." uses the people on her record', () => {
     expect(back).not.toMatch(/Who should be in it|how do I reach/);
     expect(x.w.sent).toHaveLength(0);
 
-    /* Changed 16 December 2026 (D-214): the team is asked on her yes, and she reads who was really written to, never "Done" before anything went; the run then has nobody left to ask that day. */
-    expect(await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'Yes.', now: x.now })).toBe('I have written to Amina Yusuf and Ibrahim Sule now, and I will tell you when they have answered.');
+    expect(await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'Yes.', now: x.now })).toBe('Done. I will do it as I said, and I will tell you if anything stops me.');
     const sweep = (when: Date) => runTheStandingInstructions(x.prisma, (x.service as any).ports(), when);
-    expect((await sweep(at(20, '10:21'))).join()).not.toMatch(/asked/);
+    expect((await sweep(at(20, '10:21'))).join()).toMatch(/asked 2/);
     const toIbrahim = x.w.sent.find((m) => m.to === '+2348035550101' || /Ibrahim/.test(m.text))!;
     console.log(`WHAT IBRAHIM READS\n${toIbrahim.text}`);
-    expect(toIbrahim.text).toMatch(/^Hello Ibrahim, Ebele asked me to give you this message today\. “Please send your 2026 recap today: what you achieved, what is still outstanding, any corrections, and the documents that show it\.” The record shows “Send the Ministry of Industry approval letter”, which you said for tomorrow, is still open with you\. Please tell me where it stands\./);
+    expect(toIbrahim.text).toMatch(/^Hello Ibrahim, Ebele asked me to collect the team's updates on their 2026 recap, outstanding matters, corrections and supporting documents today, and to give you this message\. “Please send your 2026 recap today: what you achieved, what is still outstanding, any corrections, and the documents that show it\.” The record shows “Send the Ministry of Industry approval letter”, which you said for tomorrow, is still open with you\. Please tell me where it stands\./);
     /* Asked for today: she hears the same evening, at five in the office's own time, whoever has answered. */
     expect(await sweep(at(20, '15:00'))).toEqual([]);
     expect((await sweep(at(20, '16:30'))).join()).toMatch(/told her/);
@@ -46,8 +45,7 @@ describe('"Write to my team now ..." uses the people on her record', () => {
     const x = await aTeamLoopWorld({ mind: aScriptedMind({ instruction: { kind: 'collect_and_report', reportWeekday: 5, matter: 'what we actually achieved, not just meetings' } }), now: at(20, '07:50') });
     const first = await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'Please don\'t make me chase everyone. And check the payments. I need to know what we actually achieved, not just meetings. Email me Friday.', now: x.now });
     console.log(`WHAT EBELE READS\n${first}`);
-    /* It is Friday 20 November, so the runner asks today and emails today: Thursday morning was already past (D-245M). */
-    expect(first).toMatch(/ today, and email you what they send today\. Shall I go ahead\?$/);
+    expect(first).toMatch(/on Thursday morning, and email you what they send on Friday morning\. Shall I go ahead\?$/);
     (x.service as any).mind = aScriptedMind({ instruction: { kind: 'handle_with_team', matter: 'what we actually achieved, not just meetings', today: true } });
     const again = await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'No, not Thursday. I need it today.', now: x.now });
     console.log(`WHAT EBELE READS\n${again}`);
@@ -85,11 +83,10 @@ describe('what she is told about who will be written to is what happens', () => 
     x.t.notification = aTable([{ channel: 'email', outcome: 'sent', toAddress: 'amina@example.com', sender: 'sendTheYearEndProgress', createdAt: at(20, '06:00') }]);
     const back = await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: WRITE_TO_MY_TEAM, now: x.now });
     console.log(`WHAT EBELE READS\n${back}`);
-    expect(back).toBe(`Ebele, I will write to Ibrahim Sule by email today, and ask Ibrahim about ${MATTER}. Amina Yusuf has already had a message from me today, so I will write to Amina tomorrow morning. Ibrahim will read this from you. “${FOR_THEM}” Nobody is asked for a document I already have. I will tell you as soon as Ibrahim has answered. Shall I go ahead?`);
-    /* Changed 16 December 2026 (D-214): the team is asked on her yes, and she reads who was really written to, never "Done" before anything went; the run then has nobody left to ask that day. */
-    expect(await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'Yes.', now: x.now })).toBe('I have written to Ibrahim Sule now, and I will tell you when Ibrahim has answered. I cannot write to Amina Yusuf today, so I will write to them tomorrow morning.');
+    expect(back).toBe(`Ebele, I will write to Ibrahim Sule by email today, and ask them about ${MATTER}. Amina Yusuf has already had a message from me today, so I will write to them tomorrow morning. Ibrahim will read this from you. “${FOR_THEM}” Nobody is asked for a document I already have. I will tell you as soon as they have answered. Shall I go ahead?`);
+    await x.service.hearHer({ organizationId: 'org-1', userId: 'u-ebele', message: 'Yes.', now: x.now });
     const sweep = (when: Date) => runTheStandingInstructions(x.prisma, (x.service as any).ports(), when);
-    expect((await sweep(at(20, '10:21'))).join()).not.toMatch(/asked/);
+    expect((await sweep(at(20, '10:21'))).join()).toMatch(/asked 1/);
     expect(x.w.sent.some((m) => m.to === 'amina@example.com')).toBe(false);
     expect((await sweep(at(20, '16:30'))).join()).toMatch(/told her/);
     const update = x.w.sent.find((m) => /^Where things stand/.test(String(m.subject ?? '')))!;
@@ -100,7 +97,7 @@ describe('what she is told about who will be written to is what happens', () => 
     expect((await sweep(at(21, '08:00'))).join()).toMatch(/asked 1/);
     const toAmina = x.w.sent.find((m) => m.to === 'amina@example.com')!;
     console.log(`WHAT AMINA READS\n${toAmina.text}`);
-    expect(toAmina.text).toMatch(/^Hello Amina, Ebele asked me to give you this message today\. “Please send your 2026 recap today/);
+    expect(toAmina.text).toMatch(/^Hello Amina, Ebele asked me to collect the team's updates/);
     await sweep(at(21, '08:01'));
     expect(x.t.persistentJob.rows.find((j: any) => j.kind.startsWith('standing:')).state).toBe('done');
   });

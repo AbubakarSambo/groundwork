@@ -36,14 +36,14 @@ describe('B-201: a stranger at /grounds/:id/end reads GroundGone, not an empty s
   it('a check-in that is not theirs (403)', async () => {
     ;(groundsApi.get as any).mockRejectedValue({ response: { status: 403 } })
     renderEnding()
-    expect(await screen.findByText('You cannot open this check-in')).toBeTruthy()
+    expect(await screen.findByText('This check-in isn’t available any more')).toBeTruthy()
     expect(screen.queryByText('Back to the board')).toBeNull()
   })
 
   it('a made-up id (404) reads the identical screen', async () => {
     ;(groundsApi.get as any).mockRejectedValue({ response: { status: 404 } })
     renderEnding()
-    expect(await screen.findByText('You cannot open this check-in')).toBeTruthy()
+    expect(await screen.findByText('This check-in isn’t available any more')).toBeTruthy()
     expect(screen.queryByText('Back to the board')).toBeNull()
   })
 })

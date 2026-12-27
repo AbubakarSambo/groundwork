@@ -69,8 +69,7 @@ describe('boards for kinds of work nobody uses yet', () => {
     await svc.setKindOfWork('g1', 'lead', { kind: 'a law firm matter' });
     expect(updates).toEqual([{ kindOfWork: 'a law firm matter', kindOfWorkSetBy: 'lead' }]);
     const { svc: svc2, updates: updates2 } = grounds(aCheckIn(), {});
-    /* Changed 17 December 2026: one sentence refuses a kind Groundwork does not know and none alike (Hafsah, "never give the generic board"). */
-    await expect(svc2.setKindOfWork('g1', 'lead', { kind: 'a flower shop' })).rejects.toThrow(/^Choose the kind of work that fits this check-in best, one of these: /);
+    await expect(svc2.setKindOfWork('g1', 'lead', { kind: 'a flower shop' })).rejects.toThrow(/^That is not one of the kinds of work Groundwork knows\. Choose one of these: /);
     expect(updates2).toEqual([]);
   });
   it('lets a lead give a new check-in a kind that is offered', async () => {
@@ -151,7 +150,7 @@ describe('the Context tab\'s move to Ask Groundwork', () => {
 describe('plan and billing\'s new parts', () => {
   async function read(on: boolean, isAdmin: boolean) {
     const prisma: any = settings(on ? { 'release.planAndBillingNewParts': { on: true } } : {});
-    const svc = new WhatsAppAddOnService(prisma, {} as any);
+    const svc = new WhatsAppAddOnService(prisma, {} as any, {} as any);
     (svc as any).standing = async () => ({
       /* An organisation that pays for Starter: a free one is never told a plan's price (release blocker, 5 October). */
       sending: true, heldBecause: null, addOnOn: false, plan: 'STARTER', addOnCents: 2000, switchOn: false, onTheFreePlan: false,
@@ -164,21 +163,20 @@ describe('plan and billing\'s new parts', () => {
    * Plan and billing is no longer hidden by the release setting: an admin reads it, with the free month, the price, the use and
    * the limit, whether the setting is on or off. A member still never reads a price or a charge.
    */
-  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
-  it('shows an admin the WhatsApp part, that it is included, the use and the limit, whatever the release setting says', async () => {
+  it('shows an admin the WhatsApp part with the price, the use and the limit, whatever the release setting says', async () => {
     for (const setting of [false, true]) {
       const admin: any = await read(setting, true);
-      expect(admin.says.included).toBe('WhatsApp is included in your plan.');
+      /* Changed 15 October (fix list item 6): WhatsApp is $4 for each person who used it, in the light prototype's words. */
+      expect(admin.says.price).toContain('$4 per person who uses it');
       expect(admin.says.use).toContain('3 of its 100 WhatsApp messages this month');
       expect(admin.says.atTheLimit).toContain('all 100 messages in a month');
-      expect(JSON.stringify(admin)).not.toMatch(/\$4|per person/);
+      expect('on' in admin).toBe(true);
     }
   });
   it('a member never reads a price or a charge, whatever the release setting says', async () => {
     for (const setting of [false, true]) {
       const member: any = await read(setting, false);
-      /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
-      expect(member).toEqual({ sending: true, says: null });
+      expect(member).toEqual({ sending: true, says: 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.' });
       expect(JSON.stringify(member)).not.toMatch(/costs|charged|\$/);
       expect('on' in member).toBe(false);
     }

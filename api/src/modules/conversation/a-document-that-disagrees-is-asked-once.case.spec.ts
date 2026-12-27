@@ -41,8 +41,7 @@ describe('a document that reads differently is asked about once', () => {
 
   it('the check-in offers the model only lines not yet asked, one at a time, and stamps both the opener and every reply', () => {
     const CONVO = fs.readFileSync(path.join(__dirname, 'conversation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    /* One at a time, skipping a line its own check-in already put to them before the line was written (R9-19). */
-    expect(CONVO).toContain('for (const r of all.filter((l) => !asked.has(l.id))) if (!(await this.itsOwnCheckInPutIt(r))) return [r];');
+    expect(CONVO).toContain('return all.filter((r) => !asked.has(r.id)).slice(0, 1);');
     expect(CONVO).toContain('...await this.theDocumentQuestionItRaised(checkIn.participantId, reply).then((raised) => (raised ? { askedFor: raised } : {})),');
     expect(CONVO).toContain('...await this.theDocumentQuestionItRaised(checkIn.participantId, opening).then((raised) => (raised ? { askedFor: raised } : {})),');
     /* The stamps are read only from this person's own check-ins. */

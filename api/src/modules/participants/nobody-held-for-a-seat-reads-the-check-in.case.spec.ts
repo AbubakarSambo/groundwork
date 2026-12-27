@@ -37,7 +37,7 @@ function prismaFor() {
       }),
       findMany: async () => [],
     },
-    user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org1' })) },
+    user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org1', awaitingOrgApproval: false })) },
     ground: { findUnique: jest.fn(async () => ground), findFirst: jest.fn(async () => ground) },
   };
   return new Proxy(own, {

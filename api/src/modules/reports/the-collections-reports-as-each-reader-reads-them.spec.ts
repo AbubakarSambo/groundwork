@@ -19,7 +19,7 @@ describe('the team\'s report on the fee notes, to Wanjiru, who runs it', () => {
     const r = (await read(MUCHEMI_FEE_NOTES.id, 3, 'u-wanjiru')).collectionsReport;
     expect(r.title).toBe('The team’s report on the fee notes, Monday 19 October');
     expect(r.inShort).toEqual([
-      '27% of what’s due is paid, with proof. A further KES 120,000 is paid because somebody said so, with no proof yet. One fee note is behind, but the client is in touch.',
+      '27% of what’s due is paid, on proof. A further KES 120,000 is paid on somebody’s word, with no proof yet. One fee note is behind, but the client is in touch.',
       'Three of the three people due checked in.',
       'Jamii Clinics missed the date they promised to pay by.',
     ]);
@@ -70,13 +70,13 @@ describe('each person\'s own report, about their own bills only', () => {
 
   it('Njeri, who follows up none, reads that none are hers', async () => {
     const r = (await read(MUCHEMI_FEE_NOTES.id, 3, 'u-njeri')).collectionsOwnReport;
-    expect(r.inShort).toEqual(['You do not follow up any fee notes yet.']);
+    expect(r.inShort).toEqual(['No fee note that you follow up is on record yet.']);
     expect(JSON.stringify(r)).not.toMatch(/KES|Kasarani|Brian|Aisha/);
   });
 
   it('on the loans: Halima reads every borrower; Musa and Peter each read only their own loan', async () => {
     const team = (await read(LENDER_LOANS.id, 5, 'u-halima')).collectionsReport;
-    expect(team.inShort).toEqual(['33% of what’s due is repaid, with proof. One borrower is behind, but still in touch.', 'Two of the three people due checked in.', 'Peter has not checked in since 21 September.']);
+    expect(team.inShort).toEqual(['33% of what’s due is repaid, on proof. One borrower is behind, but still in touch.', 'Two of the three people due checked in.', 'Peter has not checked in since 21 September.']);
     expect(team.whatMoved).toEqual(['Achieng’s loan was paid on Monday 19 October, and a payment record shows it.', 'Musa promised on Monday 19 October to pay the loan by Friday 23 October.']);
     const musa = (await read(LENDER_LOANS.id, 5, 'u-musa')).collectionsOwnReport;
     expect(musa.inShort).toEqual(['Your repayment of KES 12,000 fell due on 12 October, and it is not paid yet. You promised to pay by Friday 23 October.']);

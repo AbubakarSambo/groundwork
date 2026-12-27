@@ -50,7 +50,7 @@ function setup(opts: { on?: boolean; decided?: boolean } = {}) {
     noticed: [{ says: 'Closed 9 sales since March. Paystack shows all 9 payments.', mark: 'proven' }],
   }];
   const prisma: any = {
-    user: { findUnique: jest.fn(async () => ({})) },
+    user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false })) },
     organizationSuite: { findUnique: jest.fn(async () => ({ isOn: opts.on ?? true, answers: { every: 'Every 6 months', writer: 'Their manager' } })) },
     organizationMembership: { findUnique: jest.fn(async ({ where }: any) => ({ role: roles[where.userId_organizationId.userId] ?? 'MEMBER' })) },
     person: {

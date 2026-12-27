@@ -1,10 +1,6 @@
 import { askGroundwork, textOf } from './request-92-harness';
 import { CHECK_IN_SETUP_PROMPT, CHECK_IN_SETUP_KIND, theBriefOf } from './a-check-in-set-up-by-talking';
 
-/* The usual end of a check-in is said back before the yes (D-165), worked out from today, so the day is read as a day here. */
-const withTheUsualEnd = (s: string) => s.replace(/runs until \w+ \d+ \w+ \d{4}\./g, 'runs until (the usual end).');
-
-
 /**
  * A CHECK-IN SET UP BY TALKING, AS HAFSAH WROTE IT ON WHATSAPP ON 23 NOVEMBER 2026, AND AS SHE READS IT.
  *
@@ -58,8 +54,7 @@ function hafsah(engineOn = true) {
       return GEMINI[m] ?? { reply: 'Go on.' };
     }),
   };
-  /* WhatsApp is on for her organisation, so how each invitation goes is read as the sender decides it (howTheInvitationGoes). */
-  const h = askGroundwork({ userId: 'u-1', role: 'MEMBER', engine: engineOn ? engine : undefined, participants: [{ groundId: 'g1', partyType: 'INITIATOR' }], whatsAppIsOn: true });
+  const h = askGroundwork({ userId: 'u-1', role: 'MEMBER', engine: engineOn ? engine : undefined, participants: [{ groundId: 'g1', partyType: 'INITIATOR' }] });
   const kept: any[] = [];
   h.prisma.assistantProposal.create = jest.fn(async ({ data }: any) => { const r = { id: `pr${kept.length + 1}`, state: 'PARKED', createdAt: new Date(), ...data }; kept.push(r); return r; });
   h.prisma.assistantProposal.findFirst = jest.fn(async ({ where }: any = {}) => [...kept].reverse().find((r) => r.state === 'PARKED' && (!where?.kind || r.kind === where.kind)) ?? null);
@@ -69,17 +64,13 @@ function hafsah(engineOn = true) {
     for (const r of hit) Object.assign(r, data);
     return { count: hit.length };
   });
-  /* Asked for somebody on the roster by their id, it gives them (the set-up keeps who she names on the roster, R9-10); anything else is Hafsah, as before. */
-  h.prisma.person.findFirst = jest.fn(async ({ where }: any = {}) => (where?.externalId && where.externalId !== 'u-1' ? ROSTER.find((r) => r.externalId === where.externalId) ?? null : { id: 'p1', externalId: 'u-1', displayName: 'Hafsah Jumare', active: true, linkedUserId: 'u-1' }));
+  h.prisma.person.findFirst = jest.fn(async () => ({ id: 'p1', externalId: 'u-1', displayName: 'Hafsah Jumare', active: true, linkedUserId: 'u-1' }));
   h.prisma.person.findMany = jest.fn(async ({ where }: any) => (where?.active === false ? [] : ROSTER));
   (h.service as any).truth = { forPerson: async () => ({ person: { externalId: 'u-1' }, sessions: { value: [] } }) };
   (h.service as any).grounds = {
-    mayOpenHere: async () => ({ may: true, waits: false }),
     create: jest.fn(async (_o: string, _u: string, dto: any) => { opened.push(dto); return { id: 'g-new' }; }),
-    /* What each sender did: the mail went, and the opening went to his number (D-094: the done line says this, from them). */
-    /* Changed 20 December 2026: a number now goes with the invitation itself (the 19 December demo run, issue 5), so its WhatsApp half is sent by addParticipant, as the real writer does. */
-    addParticipant: jest.fn(async (_g: string, _o: string, _u: string, dto: any) => { invited.push(dto); return { id: `pp-${invited.length}`, invitedAt: new Date(), onWhatsApp: !!dto.phone }; }),
-    addTheirWhatsAppNumber: jest.fn(async () => ({ said: 'kept', onWhatsApp: true })),
+    addParticipant: jest.fn(async (_g: string, _o: string, _u: string, dto: any) => { invited.push(dto); return { id: `pp-${invited.length}` }; }),
+    addTheirWhatsAppNumber: jest.fn(async () => ({ said: 'kept' })),
   };
   const say = async (m: string) => textOf(await h.service.respond('org-a', 'p1', m));
   const setUp = () => [...kept].reverse().find((r) => r.kind === CHECK_IN_SETUP_KIND && r.state === 'PARKED')?.payload;
@@ -87,10 +78,6 @@ function hafsah(engineOn = true) {
 }
 
 describe('Hafsah sets up a check-in by talking, with her six messages', () => {
-  /* The WhatsApp invitation is said as it goes: in the organisation's night it waits for seven in the morning (D-138). These tests read the
-     day's wording, so they run at ten in the morning UTC, whatever hour the suite is run at; they failed every night before. */
-  beforeAll(() => jest.useFakeTimers({ now: new Date(`${new Date().toISOString().slice(0, 10)}T10:00:00Z`), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask', 'clearTimeout', 'clearInterval', 'clearImmediate', 'performance'] }));
-  afterAll(() => jest.useRealTimers());
   it('she reads a conversation: Abubakar is found on the roster, the AI project is kept, and no sentence of hers is ever a person', async () => {
     const h = hafsah();
     const read: string[] = [];
@@ -112,9 +99,7 @@ describe('Hafsah sets up a check-in by talking, with her six messages', () => {
     expect(h.setUp()).toEqual(expect.objectContaining({ asked: 'talking', changes: [] }));
     expect(h.setUp().newOnes).toEqual([expect.objectContaining({
       updatesOn: 'the specifics of the AI project',
-      /* Changed 11 December 2026: both ways to reach him are taken from People, so he is invited by email and on WhatsApp. */
-      /* Changed 14 December 2026 (channels month, run 14, R14-2): his department on People goes with him, so his check-in knows it. */
-      people: [{ name: 'Abubakar Sambo', email: 'abubakar@groundwork.test', phone: '+2348000000001', id: 'abu', department: 'Engineering' }],
+      people: [{ name: 'Abubakar Sambo', email: 'abubakar@groundwork.test', id: 'abu' }],
     })]);
     expect(h.opened).toEqual([]);
     expect(h.invited).toEqual([]);
@@ -124,7 +109,7 @@ describe('Hafsah sets up a check-in by talking, with her six messages', () => {
     const h = hafsah();
     for (const m of HER_SIX.slice(0, 4)) await h.say(m);
     const last = h.turns[h.turns.length - 1];
-    expect(last).toContain('- id abu: Abubakar Sambo, Engineer, Engineering, reports to you, has an email address, has a WhatsApp number');
+    expect(last).toContain('- id abu: Abubakar Sambo, Engineer, Engineering, reports to you, has an email address, has a phone number');
     expect(last).toContain('Them: I want updates from Abubakar on specifics on the Ai project');
     expect(last).toContain('Groundwork: Got it, updates from Abubakar Sambo on the specifics of the AI project.');
     expect(last).toContain('Their new message: He is under my team');
@@ -173,7 +158,7 @@ describe('Hafsah sets up a check-in by talking, with her six messages', () => {
     const h = hafsah();
     for (const m of HER_SIX) await h.say(m);
     const back = await h.say('every week');
-    expect(withTheUsualEnd(back)).toBe('Here is the check-in I will open. It asks for updates on the specifics of the AI project. Abubakar Sambo (abubakar@groundwork.test, +2348000000001) will be in it, and Abubakar will be invited by email and on WhatsApp. They will read what it is for in these words, "Abubakar gives updates on the specifics of the AI project, what moved, what is stuck and what comes next." They will check in every week, from 8 in the morning, and it runs until (the usual end). Tell me if you want it to end on another day. Groundwork picks the board that fits what it tracks as soon as it is saved. You can change it on the People page. Your own WhatsApp number is not on record, so your check-ins will reach you by email. Tell me your number if you want them on WhatsApp as well. You can tell me more people to add at any time. Shall I open it?');
+    expect(back).toBe('Here is the check-in I will open. It is called "Updates on the specifics of the AI project", and it asks for updates on the specifics of the AI project. I will run it as a check-in to keep a read on live work. Abubakar Sambo (abubakar@groundwork.test) will be in it, and they will be emailed an invitation. They will read what it is for in these words, "Abubakar gives updates on the specifics of the AI project, what moved, what is stuck and what comes next." They will check in every week. Shall I open it?');
     expect(h.opened).toEqual([]);
     /* Changed 1 December 2026 (Halden round 3, group 6): a doubt at the say-back changes nothing and is answered in the model's words, by the
        rule written for it on 26 November (unchangedAtTheSayBack), not with the whole say-back again; the yes still opens it. */
@@ -181,10 +166,9 @@ describe('Hafsah sets up a check-in by talking, with her six messages', () => {
     expect(notYet).toBe('Say yes and I will open it.');
     expect(h.opened).toEqual([]);
     expect(h.invited).toEqual([]);
-    /* Changed 15 December 2026 (round 4, group F, D-094): the done line says how each person was invited, from what the senders returned. */
-    expect(await h.say('yes')).toBe('I have opened "Updates on the specifics of the AI project". Abubakar Sambo has been invited by email and on WhatsApp.');
+    expect(await h.say('yes')).toBe('I have opened "Updates on the specifics of the AI project". Abubakar Sambo has been invited.');
     expect(h.opened[0]).toEqual(expect.objectContaining({ label: 'Updates on the specifics of the AI project', cadence: 'WEEKLY', brief: 'Abubakar gives updates on the specifics of the AI project, what moved, what is stuck and what comes next.' }));
-    expect(h.invited).toEqual([{ email: 'abubakar@groundwork.test', displayName: 'Abubakar Sambo', department: 'Engineering', phone: '+2348000000001' }]);
+    expect(h.invited).toEqual([{ email: 'abubakar@groundwork.test', displayName: 'Abubakar Sambo' }]);
   });
 
   it('a no at the say-back stops it, and nothing is opened or sent', async () => {

@@ -43,18 +43,15 @@ describe('Release 8: a situation no kit picture draws, as each reader reads it',
     expect(order).not.toContain('recommends')
   })
 
-  /* Changed for D-077 (20-day run): the situation no longer sends a sentence of its own for an empty board, which said it a second
-     time; the board's own "Nothing is on this board yet" says it once, with what comes next. */
-  it('starts an open read empty, and says so plainly, once', () => {
-    const open = { scenario: 'OPEN_READ', releaseEightSituations: true, participants: [], situation: { scenario: 'OPEN_READ', situation: 'Work through something else', group: 'Open', sections: [], stillToCome: null } }
+  it('starts an open read empty, and says so plainly', () => {
+    const open = { scenario: 'OPEN_READ', releaseEightSituations: true, participants: [], situation: { scenario: 'OPEN_READ', situation: 'Work through something else', group: 'Open', sections: [], stillToCome: null, empty: 'Nothing is clear yet, so this board is empty. Each part appears here as soon as people’s check-ins give it something to show.' } }
     draw(open, true)
-    expect(heads().filter((h) => h === 'Nothing is on this board yet')).toHaveLength(1)
-    expect(screen.getByText('Nobody has checked in yet. Add the people and send the invitations.')).toBeTruthy()
+    expect(screen.getByText('Nothing is clear yet, so this board is empty. Each part appears here as soon as people’s check-ins give it something to show.')).toBeTruthy()
     expect(heads().filter((h) => ['What each person said', 'What is known, what is believed, and what nobody knows yet', 'What keeps being raised'].includes(h))).toEqual([])
   })
 
   it('switches a section of an open read on once the record holds something for it', () => {
-    const later = { scenario: 'OPEN_READ', releaseEightSituations: true, participants: [], timeline: [{ on: '2026-10-21', says: 'Kevin said the Mombasa depot stopped taking orders.' }], situation: { scenario: 'OPEN_READ', situation: 'Work through something else', group: 'Open', sections: [{ key: 'timeline', heading: 'What happened, day by day', why: 'It puts what happened in order, so nobody argues about when.' }], stillToCome: null } }
+    const later = { scenario: 'OPEN_READ', releaseEightSituations: true, participants: [], timeline: [{ on: '2026-10-21', says: 'Kevin said the Mombasa depot stopped taking orders.' }], situation: { scenario: 'OPEN_READ', situation: 'Work through something else', group: 'Open', sections: [{ key: 'timeline', heading: 'What happened, day by day', why: 'It puts what happened in order, so nobody argues about when.' }], stillToCome: null, empty: null } }
     draw(later, true)
     expect(heads()).toContain('What happened, day by day')
     expect(screen.getByText('Kevin said the Mombasa depot stopped taking orders.')).toBeTruthy()

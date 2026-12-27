@@ -52,7 +52,7 @@ describe('request 117 (7): each fact once per row', () => {
      so his row still says it, once, beside "has not checked in yet" (22 November 2026). */
   it('Rukia reads that Baraka has not checked in yet, and still reads his wait on her, once', async () => {
     const baraka = rowOf(await boardAs(review5({ report: REPORT }), ...RUKIA_RUNS_IT), 'p-baraka');
-    expect(baraka.says).toBe('Baraka Mwangi has not checked in to check-in 2 yet, and has been waiting on you for the discount since 27 September.');
+    expect(baraka.says).toBe('Baraka Mwangi has not checked in yet, and has been waiting on you for the discount since 27 September.');
     expect(baraka.ask).toBe('Ask Baraka Mwangi to check in.');
     expect(theWaitIn(baraka.says, 'discount') + theWaitIn(baraka.ask, 'discount') + theWaitIn(baraka.finding, 'discount')).toBe(1);
   });

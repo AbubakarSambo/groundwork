@@ -34,11 +34,10 @@ describe('That\'s not right, on a line', () => {
   it('only a line it was handed can be corrected: a participant cannot reach a line about somebody else', () => {
     const r = record([{ id: 'c1#w1', says: 'Kilele Hotel paid KES 40,000 on Monday.', who: 'You', on: 'Monday' }]);
     /* Each line a correction is about is named now, not one (Halden round 3, group 8): the same wall holds for each. */
-    expect(theVerdictMadeSafe({ verdict: 'backed', found: 'Thanks.', lines: [{ id: 'c9#kevins-line', nowSays: 'x' }] }, r)!.lines).toEqual([]);
-    /* Changed 22 December 2026 (fix plan 23, CC1: D-03-R23-02): a line carries the kind its new words are, named by the check. */
-    expect(theVerdictMadeSafe({ verdict: 'backed', found: 'You are right, I have changed it.', lines: [{ id: 'c1#w1', nowSays: 'Kilele Hotel paid KES 30,000 on Monday.', kind: 'PROGRESS' }, { id: 'c9#kevins-line', nowSays: 'x', kind: 'PROGRESS' }] }, r)!.lines)
-      .toEqual([{ id: 'c1#w1', nowSays: 'Kilele Hotel paid KES 30,000 on Monday.', kind: 'PROGRESS' }]);
-    expect(theVerdictMadeSafe({ verdict: 'unclear', found: 'Which line do you mean?', lines: [{ id: 'c1#w1', nowSays: 'x' }] }, r)!.lines).toEqual([]);
+    expect(theVerdictMadeSafe({ verdict: 'backed', reply: 'Thanks.', lines: [{ id: 'c9#kevins-line', nowSays: 'x' }] }, r)!.lines).toEqual([]);
+    expect(theVerdictMadeSafe({ verdict: 'backed', reply: 'You are right, I have changed it.', lines: [{ id: 'c1#w1', nowSays: 'Kilele Hotel paid KES 30,000 on Monday.' }, { id: 'c9#kevins-line', nowSays: 'x' }] }, r)!.lines)
+      .toEqual([{ id: 'c1#w1', nowSays: 'Kilele Hotel paid KES 30,000 on Monday.' }]);
+    expect(theVerdictMadeSafe({ verdict: 'unclear', reply: 'Which line do you mean?', lines: [{ id: 'c1#w1', nowSays: 'x' }] }, r)!.lines).toEqual([]);
   });
 
   it('a fix that holds up is what Mercy and Grace both read from then on; an unproven one changes nothing anybody reads', async () => {

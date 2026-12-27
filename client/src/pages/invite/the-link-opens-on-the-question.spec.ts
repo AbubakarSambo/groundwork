@@ -9,7 +9,7 @@ describe('the link opens on the question', () => {
   })
 
   /* Somebody being asked about work involving a colleague reads what happens to their words first. */
-  it('marks a team update\'s link so it ends as an update, and sends everyone else to the ordinary one', () => {
+  it('sends a team update to a bare chat and everyone else to the ordinary one', () => {
     expect(whereTheLinkGoes('c1', 'TEAM_UPDATES')).toBe('/checkin/c1?just=1')
     expect(whereTheLinkGoes('c1', 'ROLE_HANDOVER')).toBe('/checkin/c1')
   })

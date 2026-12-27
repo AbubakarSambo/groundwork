@@ -1,7 +1,6 @@
 import { R2, theRunRebuiltEachEvening, theRunAsADatabase, aPersonRecordTable, thePersonOf, THE_END_OF_THE_RUN } from './the-persons-record-bed';
 import { rebuildThePersonsRecords, readThePersonsRecord } from './the-persons-record-store';
 import { theRecordInWords } from './the-persons-record-in-words';
-import { theReader } from '../conversation/who-may-read-a-line';
 
 /**
  * EACH PERSON'S RECORD, FROM THE SECOND NIGHT RUN, AS EACH PERSON AND THEIR LEAD READ IT (Groundwork does the managing, part 1).
@@ -22,7 +21,7 @@ const A_COLON = (s: string) => /:/.test(s.replace(/“[^”]*”/g, ''));
 async function theRecordOf(g: 'drop' | 'fees', who: string, self = true) {
   const table = await theRunRebuiltEachEvening(g, rebuildThePersonsRecords);
   const p = thePersonOf(g, who);
-  const stored = await readThePersonsRecord({ personRecord: table }, p.participantId, theReader(!self, p.participantId));
+  const stored = await readThePersonsRecord({ personRecord: table }, p.participantId);
   if (!stored) throw new Error(`No record for ${who}`);
   const words = theRecordInWords(stored.record, stored.coaching, { self, firstName: who }, R2[g].ground.label);
   const all = [words.heading, words.note, ...words.parts.flatMap((x) => [x.heading, x.says, x.toChange ?? '', ...x.evidence]), ...words.coaching.flatMap((c) => [c.said, c.since]), words.coachingEmpty].filter((x): x is string => !!x);

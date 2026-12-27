@@ -27,7 +27,7 @@ const GROUND = {
   id: 'g1', label: 'Sales team, Q3', scenario: 'SALES', status: 'OPEN',
   timelineDays: 90, cadence: 'WEEKLY', daysLeft: 72,
   participants: [{ id: 'p1', userId: 'u1', email: 'amani@x.test', partyType: 'PARTICIPANT' }],
-  checkIns: [{ id: 'c1', participantId: 'p1', sessionNumber: 1, status: 'NOT_STARTED', completedAt: null, availableFrom: nextOpens.toISOString(), opensLater: true }],
+  checkIns: [{ id: 'c1', participantId: 'p1', sessionNumber: 1, status: 'NOT_STARTED', completedAt: null, availableFrom: nextOpens.toISOString() }],
   signals: [],
 }
 

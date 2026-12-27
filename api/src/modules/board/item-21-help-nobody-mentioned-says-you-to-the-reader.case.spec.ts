@@ -1,4 +1,4 @@
-import { boardAs, answered, SALES_RUN, SALES_PEOPLE, BISI, KWAME, JUMA, type Setup } from './the-switchboards-sections-harness';
+import { boardAs, SALES_RUN, SALES_PEOPLE, BISI, KWAME, JUMA, type Setup } from './the-switchboards-sections-harness';
 
 /**
  * ITEM 21, THE FOUNDER'S BOARD: "HELP NOBODY MENTIONED" SAYS "YOU" TO THE PERSON IT IS ABOUT.
@@ -11,9 +11,6 @@ import { boardAs, answered, SALES_RUN, SALES_PEOPLE, BISI, KWAME, JUMA, type Set
 const RUN: Setup = {
   ...SALES_RUN,
   people: SALES_PEOPLE.map((p) => (p.id === 'p-bisi' ? { ...p, managingOnly: false } : p)),
-  /* Bisi checks in too, as the story says. Changed 19 December 2026 (D-02-R4-01): only somebody who has finished a check-in of their own
-     can be said to have left something out of it, and the fixture had given her none. */
-  checkIns: [...(SALES_RUN.checkIns ?? []), answered('p-bisi', 2, '2026-09-16T15:00:00Z')],
   mentions: [
     { id: 'm-1', groundId: 'g-1', sourceParticipantId: 'p-kwame', aboutParticipantId: 'p-bisi', kind: 'CREDIT', text: 'Bisi rang the bank about my approval', sessionNumber: 2 },
     { id: 'm-2', groundId: 'g-1', sourceParticipantId: 'p-ngozi', aboutParticipantId: 'p-kwame', kind: 'CREDIT', text: 'Kwame showed me how to fill the credit forms', sessionNumber: 2 },

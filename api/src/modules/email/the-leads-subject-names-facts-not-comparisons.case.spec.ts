@@ -50,22 +50,21 @@ describe('the subject Wairimu reads', () => {
 describe('what the names are built from', () => {
   it('only people who can answer in this check-in, counted in this check-in alone', async () => {
     const people = [
-      { id: 'p-a', userId: 'u-a', managingOnly: false, nameGiven: null, user: { firstName: 'Abigail', lastName: null } },
-      { id: 'p-j', userId: 'u-j', managingOnly: false, nameGiven: null, user: { firstName: 'James', lastName: null } },
-      { id: 'p-g', userId: 'u-g', managingOnly: true, nameGiven: null, user: { firstName: 'Grace', lastName: null } },
+      { id: 'p-a', userId: 'u-a', managingOnly: false, nameGiven: null, user: { firstName: 'Abigail', lastName: null, awaitingOrgApproval: false } },
+      { id: 'p-j', userId: 'u-j', managingOnly: false, nameGiven: null, user: { firstName: 'James', lastName: null, awaitingOrgApproval: false } },
+      { id: 'p-g', userId: 'u-g', managingOnly: true, nameGiven: null, user: { firstName: 'Grace', lastName: null, awaitingOrgApproval: false } },
     ];
     const prisma: any = {
       groundParticipant: { findMany: async () => people },
       checkIn: { findMany: async () => [] },
       groundCommitment: {
-        /* Changed in the one-source plan, step 4, part 6: the letter reads the promises from the check-in's account, in one read, so the
-           stand-in gives the done rows with the day each was settled. */
-        findMany: async ({ where }: any) => (where.participantId?.in
+        findMany: async ({ where }: any) => (where.status === 'DONE'
+          ? ['p-a', 'p-a', 'p-g'].map((participantId) => ({ participantId, status: 'DONE' }))
           /* James has promised the signed forms himself, so the two waits on him are confirmed and he may be named (change 4). */
-          ? [{ participantId: 'p-j', groundId: 'g1', text: 'I will send the signed forms on Monday.' }]
-          : ['p-a', 'p-a', 'p-g'].map((participantId, i) => ({ id: `c${i}`, participantId, text: 'Done.', status: 'DONE', createdAt: new Date('2026-10-01T09:00:00Z'), settledAt: new Date('2026-10-08T09:00:00Z') }))),
+          : [{ participantId: 'p-j', groundId: 'g1', text: 'I will send the signed forms on Monday.' }]),
+        count: async () => 3,
       },
-      groundDependency: { findMany: async () => ['p-j', 'p-j'].map((onParticipantId, i) => ({ id: `d${i}`, groundId: 'g1', onParticipantId, status: 'WAITING', what: 'the signed forms' })) },
+      groundDependency: { findMany: async () => ['p-j', 'p-j'].map((onParticipantId, i) => ({ id: `d${i}`, groundId: 'g1', onParticipantId, status: 'WAITING', what: 'the signed forms' })), count: async () => 2 },
     };
     const w = await theWeekOf(prisma, { id: 'g1', label: 'Sales team, Q4', initiatorId: 'u-lead' }, new Date('2026-10-09T14:00:00Z'));
     expect(w.closedBy).toEqual([{ name: 'Abigail', count: 2 }]);

@@ -36,15 +36,14 @@ import { ParticipantsService } from './participants.service';
 function makeService(participant: any) {
   const update = jest.fn(async (a: any) => a);
   const prisma: any = {
-    groundParticipant: { findUnique: jest.fn(async () => participant), findFirst: jest.fn(async () => participant), update, updateMany: jest.fn(async () => ({ count: 0 })) },
+    groundParticipant: { findUnique: jest.fn(async () => participant), findFirst: jest.fn(async () => participant), update },
     /* `initiatorId` because accept() now reads the inviter's role to decide whether the arrival
        needs approving - see nobody-joins-your-company-by-being-invited-to-a-check-in.ts. */
     ground: { findUnique: jest.fn(async () => ({ id: 'g1', organizationId: 'org1', initiatorId: 'admin1' })) },
-    organizationMembership: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: 1 })) },
+    organizationMembership: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
     /* The queue. Present on the double so this file tests the acceptance rather than the absence
        of a table - a missing model on a double fails as a TypeError, which says nothing. */
-    /* An admin's yes answers any request and starts any paused check-in (letThemIn, through the one owner of a place). */
-    membershipRequest: { upsert: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: 0 })) },
+    membershipRequest: { upsert: jest.fn(async () => ({})) },
     user: {
       findUnique: jest.fn(async ({ where }: any) =>
         /* The inviter, looked up by id: an ADMIN of this org, so nobody in this file is queued and
@@ -56,8 +55,6 @@ function makeService(participant: any) {
     checkIn: { findFirst: jest.fn(async () => ({ id: 'ci1' })) },
     emailVerificationToken: { create: jest.fn(async () => ({})) },
     $transaction: jest.fn(async (fn: any) => fn(prisma)),
-    /* The organisation's lock a placement takes (theirPlaceHereOnceAdded): nothing to wait for here. */
-    $executeRaw: jest.fn(async () => 1),
   };
   const svc = new ParticipantsService(
     prisma,

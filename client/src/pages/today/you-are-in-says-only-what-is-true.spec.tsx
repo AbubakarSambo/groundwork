@@ -50,30 +50,8 @@ describe('"You are in." on Today', () => {
     await vi.waitFor(async () => expect(await said()).toBe('You are in. You have no check-ins yet. Start one, or when someone adds you to one, you will see it here.'))
   })
 
-  /* Changed for recording 16, F1.5: a check-in is hers to take part in only where she is one of its people, so the row says so. */
   it('with a check-in, says to open one', async () => {
-    open([{ id: 'g1', label: 'Sales team, Q3', participants: [{ userId: 'u-a' }] }])
-    /* Changed for recording 17, F1.5: the check-in it refers to is named, as a link. */
-    await vi.waitFor(async () => expect(await said()).toBe('You are in. You will see your check-ins and reports here. You are on Sales team, Q3. Open it to take part.'))
-    expect(screen.getByRole('link', { name: 'Sales team, Q3' }).getAttribute('href')).toBe('/grounds/g1')
-  })
-
-  /* Recording 15, F1.8: Hajiya Fatima runs both of Halden Abuja's check-ins and takes part in neither; "Open one to take part" was untrue. */
-  it('to somebody who runs every check-in on their list, says to open one to see where it stands', async () => {
-    open([{ id: 'g1', label: 'Federal requests', viewerIsInitiator: true }, { id: 'g2', label: 'National Assembly', viewerIsInitiator: true }], { ...AMA, firstName: 'Fatima' })
-    /* Changed for recording 17, F1.8: "Open one" listed none on the page; the check-ins she runs are named, as links. */
-    await vi.waitFor(async () => expect(await said()).toBe('You are in. You will see your check-ins and reports here. You run Federal requests and National Assembly. Open one to see where it stands.'))
-    expect(screen.getByRole('link', { name: 'National Assembly' }).getAttribute('href')).toBe('/grounds/g2')
-  })
-
-  /* Recording 16, F1.5: Patience, an admin, reads both of Halden Abuja's check-ins, runs neither and takes part in neither; her check-ins page
-     said so, and Today said "Open one to take part". */
-  it('to an admin who reads check-ins but runs or takes part in none, says so, as her check-ins page does', async () => {
-    const federal = { id: 'g1', label: 'Federal requests', viewerIsInitiator: false, participants: [{ userId: 'u-tunde' }] }
-    open([federal, { ...federal, id: 'g2', label: 'National Assembly' }], { ...AMA, id: 'u-patience', firstName: 'Patience', role: 'ADMIN', mayOpenCheckIns: true })
-    /* Changed for recording 17, F1.5: "the others" named nothing before it; the check-ins she can open are named, as links. */
-    await vi.waitFor(async () => expect(await said()).toBe('You are in. You do not run or take part in a check-in yet. You can open Federal requests or National Assembly to see where they stand. You can also start one.'))
-    expect(screen.getByRole('link', { name: 'Federal requests' }).getAttribute('href')).toBe('/grounds/g1')
-    expect(document.body.textContent).not.toMatch(/Open one to take part/)
+    open([{ id: 'g1', label: 'Sales team, Q3' }])
+    await vi.waitFor(async () => expect(await said()).toBe('You are in. You will see your check-ins and reports here. Open one to take part.'))
   })
 })

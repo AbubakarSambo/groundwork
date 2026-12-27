@@ -65,18 +65,3 @@ describe('a question comes before its answer', () => {
     expect(turns.map((t) => t.says)).toEqual(['First question', 'Second question']);
   });
 });
-
-/* Recording 15, F2.8: a report said when it was ready is served with the id of the "I am writing it" line it answers, so the chat places it
-   under that line live and after a reload, never guessing. Changed from the `later` mark, which said only that it came later, not after what. */
-describe('a report said in the chat when it is ready', () => {
-  it('is served with the turn it answers; every other turn is served with its own id and nothing more', async () => {
-    const prisma: any = { assistantTurn: { findMany: jest.fn(async () => [
-      { id: 'w1', role: 'assistant', content: 'I am writing the report now.', createdAt: oneMoment, answersTurnId: null },
-      { id: 't2', role: 'person', content: 'Now the quarterly one.', createdAt: oneMoment, answersTurnId: null },
-      { id: 't3', role: 'assistant', content: 'Here is a first outline to check.', createdAt: oneMoment, answersTurnId: null },
-      { id: 't4', role: 'assistant', content: 'Here is your report, "Annual office report, 2026".', createdAt: later, answersTurnId: 'w1' },
-    ]) } };
-    const turns = await (new AskService(prisma, {} as any, {} as any, {} as any) as any).turnsKeptUnder('org-1', 'person-1');
-    expect(turns.map((t: any) => [t.id, t.says.slice(0, 12), t.answers ?? null])).toEqual([['t2', 'Now the quar', null], ['w1', 'I am writing', null], ['t3', 'Here is a fi', null], ['t4', 'Here is your', 'w1']]);
-  });
-});

@@ -214,11 +214,6 @@ function anApprover(opts: { parked?: any; waiting?: any[]; spend?: any[] } = {})
 }
 
 describe('Wairimu approves by replying', () => {
-  /* Read at 11 in the morning in Nairobi. Unpinned, the run's own clock decided it: after dark Amina's message is held for the morning
-     ("I will let Amina know at 7:00am"), which is right, and the test failed by the hour it ran (27 December 2026). */
-  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-10-05T08:00:00Z'), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'nextTick', 'queueMicrotask'] }));
-  afterEach(() => jest.useRealTimers());
-
   it('"approve" is said back, and nothing is decided yet', async () => {
     const a = anApprover();
     expect(await a.said('approve')).toEqual({ lane: 'decide_a_request', text: "You are approving Amina's leave from Monday 5 October to Friday 9 October. Is that right?" });

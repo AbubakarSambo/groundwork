@@ -22,7 +22,7 @@ describe('Lead actions, as each person reads them', () => {
       'You need to talk Kwame Mensah through a goal you set for this work, because Kwame Mensah has not been told about it yet.',
       'In check-in 2, you said, "I\'ll follow up directly with the committee members." Nobody has said yet whether it happened.',
     ]);
-    expect(b.leadActions[0].because).toBe('This wait began on 16 September. Nobody has said what has been tried. No time has been given for it.');
+    expect(b.leadActions[0].because).toBe('It was first said on 16 September. Nobody has said what has been tried. No time has been given for it.');
     /* The goal's own words and number stay with the lead's goals, not on this list. */
     expect(JSON.stringify(b.leadActions)).not.toContain('14 approved');
   });

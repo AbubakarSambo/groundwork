@@ -9,8 +9,7 @@ import { GUESTS_DO_NOT_OPEN, CANNOT_OPEN } from '../grounds/who-may-open-a-check
 async function theSessionOf(role: string, whoMayOpenCheckIns = 'NAMED_LEADS') {
   const svc = Object.create(AuthService.prototype) as any;
   svc.generateToken = () => 'tok';
-  /* Updated 15 December 2026 (D-082, group C second review): the role that decides is the membership's here, read by the session itself. */
-  svc.prisma = { organizationMembership: { count: async () => 0, findUnique: async () => ({ role }) } };
+  svc.prisma = { organizationMembership: { count: async () => 0 } };
   return (await svc.buildAuthResponse({
     id: 'u-olu', email: 'olu@elsewhere.test', firstName: 'Olu', lastName: 'Bankole',
     role, organizationId: 'o-msingi', isPlatformAdmin: false, passwordHash: 'x',

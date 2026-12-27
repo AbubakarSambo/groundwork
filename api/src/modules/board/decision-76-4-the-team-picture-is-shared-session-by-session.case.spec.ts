@@ -36,14 +36,14 @@ describe('decision 76, item 4: a participant reads the team picture of a session
 
   it.each([['Femi', FEMI], ['Ngozi', NGOZI]] as const)('%s reads the team picture once Bisi releases session 2', async (_who, reader) => {
     const b = await boardAs(withReleased([1, 2]), reader[0], reader[1]);
-    expect(b.teamPicture).toMatchObject({ shared: true });
+    expect(b.teamPicture).toEqual({ shared: true });
     expect(b.whatTheAnswersSay).toBe('Most people said the credit committee is the hold-up.');
     expect(Array.isArray(b.quickRead)).toBe(true);
   });
 
   it('a report released before sessions were kept apart reads as released, as it did', async () => {
     const b = await boardAs({ ...withReleased([]), report: { ...A_RELEASED_REPORT, networkPicture: 'Most people said the credit committee is the hold-up.' } }, ...FEMI);
-    expect(b.teamPicture).toMatchObject({ shared: true });
+    expect(b.teamPicture).toEqual({ shared: true });
   });
 
   it.each([['Bisi, who runs it', BISI], ['Juma, an admin who only reads', JUMA]] as const)('%s reads what the answers say, released or not, as before', async (_who, reader) => {

@@ -40,8 +40,7 @@ describe('every sender', () => {
     expect(cron).toMatch(/where: \{ sentAt: null, OR: \[\{ notBefore: \{ lte: theQuietHoursNow\(\) \} \}, \{ context: \{ path: \['heldFor'\], equals: 'quiet-hours' \} \}\] \}/);
     expect(cron).toContain('this.email.mayGoNow(row.toAddress)');
     /* Changed 19 October (point 7, finding 3): the row is taken first, only where nobody has taken it, and then sent, so two runs never both decide it. a-held-email-is-one-decision.spec.ts reads it run. */
-    /* Changed for recording 18, F5.E5: each row is still taken first, alone; the rows taken for one person then go together (what-is-held-for-one-person-goes-as-one-mail.spec.ts). */
-    expect(cron).toMatch(/const claimed = await this\.prisma\.scheduledEmail\.updateMany\(\{ where: \{ id: row\.id, sentAt: null \}, data: \{ sentAt: new Date\(\) \} \}\)[\s\S]*?if \(!claimed\?\.count\) continue;[\s\S]*?taken\.push\(row\);[\s\S]*?await this\.email\.deliverHeld\(taken\);/);
+    expect(cron).toMatch(/const claimed = await this\.prisma\.scheduledEmail\.updateMany\(\{ where: \{ id: row\.id, sentAt: null \}, data: \{ sentAt: new Date\(\) \} \}\)[\s\S]*?if \(!claimed\?\.count\) continue;[\s\S]*?await this\.email\.deliverHeld\(row\);/);
   });
   it('the digest no longer drops a mail for the hour', () => {
     expect(digest).toMatch(/if \(refuse && refuse !== 'quiet_hours'\)/);

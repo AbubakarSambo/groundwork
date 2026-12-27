@@ -69,7 +69,7 @@ function selectFrom(row: any, select: Record<string, unknown> | undefined) {
 function makeService(groundRow: any, entries: any[]) {
   const prisma: any = {
     ground: { findUnique: jest.fn(async (args: any) => selectFrom(groundRow, args?.select)) },
-    user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org-1' })) },
+    user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false, role: 'MEMBER', organizationId: 'org-1' })) },
     groundBaseline: {
       findFirst: jest.fn(async () => ({ successLooksLike: 'Close 12 shops by December.', version: 1, conditions: [] })),
     },

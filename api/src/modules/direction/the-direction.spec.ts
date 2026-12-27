@@ -1,4 +1,4 @@
-import { theDirectionAsRead, theTeamsBriefAsRead, theRealignment, theDirectionBlock, theRealignmentInOneLine } from './the-direction';
+import { theDirectionAsRead, theTeamsBriefAsRead, theRealignment, theDirectionBlock } from './the-direction';
 import { BARIDI, LIVE, TODAY } from './__fixtures__/baridi-direction';
 import { DirectionService } from './direction.service';
 
@@ -24,12 +24,12 @@ describe('Release 6: the company\'s direction, as everybody reads it', () => {
   });
 
   it('says what it means for each team, with the lead\'s approval or who it waits for', () => {
-    expect(d.teams.map((t) => [t.title, t.tag])).toEqual([['Sales', 'Wairimu agreed'], ['Delivery', 'Lucy agreed'], ['Finance', 'Grace agreed'], ['Operations', 'Waiting for Njeri']]);
+    expect(d.teams.map((t) => [t.title, t.tag])).toEqual([['Sales', 'Wairimu approved'], ['Delivery', 'Lucy approved'], ['Finance', 'Grace approved'], ['Operations', 'Waiting for Njeri']]);
   });
 
   it('checks whether the organisation has realigned, from the record, every two weeks', () => {
     expect(d.realigned).toEqual([
-      { title: 'Who has not agreed yet', says: 'What it means for Operations is waiting for Njeri.' },
+      { title: 'Teams that have not agreed what it means for them', says: 'Operations is waiting for Njeri.' },
       { title: 'Commitments that no longer make sense', says: 'Miriam’s target, 20 new small shops a month, is still on the board, though Sales\'s brief stops it. It is suggested to them as one to stop or change.' },
       /* Each goal is named, not only counted, so the one to look at can be found (boards audit, R6-1, 30 October). */
       { title: 'Goals nobody has looked at since the change', says: 'Miriam’s target, 20 new small shops a month, has not been continued, changed or stopped yet.' },
@@ -145,26 +145,5 @@ describe('Release 6: the goals each person recommits', () => {
     const svc = world();
     expect((await svc.mine({ userId: 'u-wairimu', organizationId: 'o-baridi', role: 'LEAD' } as any)).goals.map((g: any) => g.id)).toEqual(['o-team']);
     expect((await svc.mine({ userId: 'u-kevin', organizationId: 'o-baridi', role: 'MEMBER' } as any)).goals.map((g: any) => g.id)).toEqual(['o-kevin']);
-  });
-});
-
-/*
- * Changed 19 December 2026 (D-07-05, Hafsah: "whatever Thandiwe decides, ask her"). The count was the organisation's teams beside a list of
- * check-ins ("0 of 6 teams" over two rows), so these tests asserted the organisation-wide count. Now the count is the list of who must agree.
- */
-describe('"Has the organisation actually realigned?" is counted from the one list of who must agree (D-07-01, D-07-05)', () => {
-  const oneTeam = { ...BARIDI, whoMustAgreeSetAt: '2026-09-15T00:00:00Z', teams: [{ ...BARIDI.teams[0], approvedAt: '2026-12-01T00:00:00Z' }] };
-  it('counts exactly the people listed, so the count and the list always agree', () => {
-    const read = theDirectionAsRead({ ...BARIDI, whoMustAgreeSetAt: '2026-09-15T00:00:00Z' }, { today: TODAY });
-    expect(read.teams).toHaveLength(4);
-    expect(read.realignedSays).toBe('Not yet. 3 of the 4 people who must agree have agreed, and no goal has been continued, changed or stopped yet.');
-  });
-  it('says nobody has said who must agree, until the person who set it says', () => {
-    expect(theRealignmentInOneLine({ ...BARIDI, teams: [], whoMustAgreeSetAt: null }, [], new Set())).toBe('Not yet. Nobody has said yet who must agree to it, and no goal has been continued, changed or stopped yet.');
-  });
-  it('says "Yes" only when everyone listed has agreed and every goal on the board has been looked at', () => {
-    const g = { id: 'g1', groundId: oneTeam.teams[0].groundId!, name: 'Ten shops', ownerParticipantId: 'p1', ownerName: 'Kevin' };
-    expect(theRealignmentInOneLine(oneTeam, [g], new Set(['g1']))).toBe('Yes. Everyone who must agree has agreed what it means for them, and every goal has been continued, changed or stopped.');
-    expect(theRealignmentInOneLine(oneTeam, [g], new Set())).toBe('Not yet. The one person who must agree has agreed, and none of the one goal on the board has been continued, changed or stopped yet.');
   });
 });

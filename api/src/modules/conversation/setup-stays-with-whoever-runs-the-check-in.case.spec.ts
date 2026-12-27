@@ -290,7 +290,7 @@ function theReports(over: { released?: boolean; whoSeesTargets?: string } = {}) 
   };
   const prisma: any = withEmptyModels({
     ground: { findUnique: jest.fn(async () => structuredClone(ground)), findFirst: jest.fn(async () => structuredClone(ground)) },
-    user: { findUnique: jest.fn(async ({ select }: any) => (select && ('awaitingSeat' in select) ? { awaitingSeat: false } : { role: 'MEMBER', organizationId: 'org-1' })) },
+    user: { findUnique: jest.fn(async ({ select }: any) => (select && ('awaitingOrgApproval' in select || 'awaitingSeat' in select) ? { awaitingOrgApproval: false, awaitingSeat: false } : { role: 'MEMBER', organizationId: 'org-1' })) },
     groundParticipant: {
       findMany: jest.fn(async () => PEOPLE.map((p) => ({ ...p, checkIns: [{ status: 'COMPLETED' }] }))),
       findFirst: jest.fn(async ({ where }: any) => PEOPLE.find((p) => !where?.userId || p.userId === where.userId) ?? null),

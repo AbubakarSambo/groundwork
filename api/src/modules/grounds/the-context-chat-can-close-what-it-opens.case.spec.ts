@@ -135,8 +135,7 @@ describe('and the service writes only after a yes', () => {
    */
   it('and it is the lead\'s, checked again on the write and not only on the read', () => {
     const apply = CODE.slice(CODE.indexOf('async applyContextProposal('), CODE.indexOf('async applyContextProposal(') + 1400);
-    /* The setup conversation stays the lead's own while an admin may change the rest (the 19 December demo run, issue 8). */
-    expect(apply).toMatch(/this\.mayConfirmSetupOn\(ground, requestingUserId, \{ theLeadsOwn: true \}\)/);
+    expect(apply).toMatch(/this\.mayConfirmSetupOn\(ground, requestingUserId\)/);
   });
 
   it('the timeline change goes through updateTimeline, not straight at the column', () => {

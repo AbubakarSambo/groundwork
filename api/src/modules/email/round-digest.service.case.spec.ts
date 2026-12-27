@@ -4,13 +4,7 @@ function svc(o: { prefs?: any; person?: any; participants?: any[]; hour?: number
   const sent: any[] = [];
   const updated: any[] = [];
   const prisma: any = {
-    /* Where the round's one count asks for the check-in with its people and rows (theRoundOn), the four who took part in check-ins 1 to 3,
-       as the database gives them. */
-    ground: { findUnique: async (a: any) => (a?.select?.checkIns ? {
-      organizationId: 'org-a', label: 'Renewal push',
-      participants: ['p1', 'p2', 'p3', 'p4'].map((id) => ({ id, userId: `u-${id}`, partyType: 'PARTICIPANT' })),
-      checkIns: ['p1', 'p2', 'p3', 'p4'].flatMap((id) => [1, 2, 3].map((n) => ({ id: `${id}-${n}`, participantId: id, sessionNumber: n, status: 'COMPLETED', turns: [{ id: `t-${id}-${n}` }] }))),
-    } : {
+    ground: { findUnique: async () => ({
       organizationId: 'org-a', label: 'Renewal push',
       participants: o.participants ?? [{ email: 'ada@x.com' }],
     }) },

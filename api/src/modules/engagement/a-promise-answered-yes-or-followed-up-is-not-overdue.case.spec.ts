@@ -16,7 +16,7 @@ const at = (s: string) => new Date(s);
 const turn = (role: 'AI' | 'PERSON', content: string, createdAt: string) => ({ role, content, createdAt: at(createdAt) });
 
 function aCheckIn(o: { ground: string; label: string; people: Record<string, [string, string]>; lead: string; promises: any[]; checkIns: any[]; lines?: any[] }) {
-  const person = (id: string) => ({ id, groundId: o.ground, userId: `u-${id}`, email: `${o.people[id][0].toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, partyType: id === o.lead ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: o.people[id][0], lastName: o.people[id][1] }, checkIns: [] });
+  const person = (id: string) => ({ id, groundId: o.ground, userId: `u-${id}`, email: `${o.people[id][0].toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, partyType: id === o.lead ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: o.people[id][0], lastName: o.people[id][1], awaitingOrgApproval: false }, checkIns: [] });
   const PEOPLE = Object.keys(o.people).map(person);
   const theRecord = (now: Date) => new Proxy({
     groundParticipant: { findMany: jest.fn(async ({ where }: any) => PEOPLE.filter((p) => (!where?.userId || p.userId === where.userId) && (!where?.partyType?.not || p.partyType !== where.partyType.not))) },

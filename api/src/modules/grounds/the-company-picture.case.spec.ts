@@ -6,7 +6,6 @@ import {
   buildPicture,
   notReachingFrom,
   tagFor,
-  plainReading,
   theInputKey,
   theRecordForTheModel,
   theShareFor,
@@ -82,17 +81,9 @@ describe('(a) how each priority is moving', () => {
     for (const tag of Object.values(TAGS)) expect(tag).not.toMatch(/\b(pip|exit|underperform|low performer|flight risk)\b/i);
   });
 
-  /* Retest 30, D-11-R25-02: Orion's D2T VAT monthly (first session 1 February) read "stalled ... not finished in the last 30 days". */
-  it('a priority whose check-ins have not opened yet is not stalled, and says so', () => {
-    const notOpened = { ...priorities[0], finishedLast30: 0, waiting: 0, opened: 0 };
-    expect(tagFor(notOpened)).toBe(TAGS.nothingMovesIt);
-    expect(plainReading(notOpened, tagFor(notOpened))).toBe('1 check-in feeds this priority, and it has not opened yet.');
-    expect(tagFor({ ...notOpened, opened: 1 })).toBe(TAGS.quiet);
-  });
-
   it('keeps the model\'s sentence when every number in it is on the record', () => {
     const r = buildPicture(input, goodModel).readings;
-    expect(r[0]).toMatchObject({ tag: 'Slow', says: 'One check-in feeds this priority, and 1 handoff is waiting on other work, so not much has moved in the last 30 days.' });
+    expect(r[0]).toMatchObject({ tag: 'Moving, but not enough of it', says: 'One check-in feeds this priority, and 1 handoff is waiting on other work, so not much has moved in the last 30 days.' });
   });
 
   it.each([
@@ -198,15 +189,6 @@ describe('a sentence from the model', () => {
     expect(aSentenceTheRecordSupports('Orders are typed in again by hand here', o)).toBeNull();
     expect(aSentenceTheRecordSupports('Ask wairimu@baridi.test about the orders', o)).toBeNull();
   });
-  /* One-source plan, step 4 (24 December 2026): each sentence it refuses is one line a run can count, naming what refused it. */
-  it('logs each sentence it refuses as one [final-check-cut] line, and nothing for one it keeps', () => {
-    const warn = jest.spyOn(require('@nestjs/common').Logger.prototype, 'warn').mockImplementation(() => undefined);
-    aSentenceTheRecordSupports('Orders → typed twice by the teams', o);
-    aSentenceTheRecordSupports('Two projects are held by the same missing step', o);
-    const lines = warn.mock.calls.map((c) => String(c[0]));
-    warn.mockRestore();
-    expect(lines).toEqual(['[final-check-cut] {"writer":"the Company picture","list":"pieces joined with colons or arrows","sentence":"Orders → typed twice by the teams"}']);
-  });
 });
 
 describe('it is written once, and only from the record', () => {
@@ -242,14 +224,9 @@ describe('the builder', () => {
         { id: 's3', externalId: 'obj-org', type: 'OBJECTIVE', title: 'Build a stronger organisation', ownerExternalId: null, parentExternalId: null, status: null, dueDate: null, syncedAt: day(1), sourceDeletedAt: null, createdAt: day(58) },
       ]) },
       ground: { findMany: jest.fn(async () => [
-        { id: 'g-sales', initiatorId: 'u-wairimu', subjectExternalId: 'obj-revenue', checkIns: [{ status: 'COMPLETED', completedAt: day(2), isSetup: false }, { status: 'COMPLETED', completedAt: day(40), isSetup: false }, { status: 'COMPLETED', completedAt: day(1), isSetup: true }] },
-        { id: 'g-cust', initiatorId: 'u-chidi', subjectExternalId: null, checkIns: [] },
+        { id: 'g-sales', initiatorId: 'u-wairimu', subjectExternalId: 'obj-revenue', checkIns: [{ status: 'COMPLETED', completedAt: day(2), isSetup: false }, { status: 'COMPLETED', completedAt: day(40), isSetup: false }, { status: 'COMPLETED', completedAt: day(1), isSetup: true }], dependencies: [{ id: 'h1', what: 'customers cannot place an order for many items at once', status: 'WAITING' }] },
+        { id: 'g-cust', initiatorId: 'u-chidi', subjectExternalId: null, checkIns: [], dependencies: [{ id: 'h3', what: 'accounts ask how to order many items together', status: 'WAITING' }] },
       ]) },
-      /* Changed 24 December 2026 (one-source plan, step 4): each check-in's open waits come from its account, which reads its own waits. */
-      groundDependency: { findMany: jest.fn(async ({ where }: any) => [
-        { id: 'h1', groundId: 'g-sales', fromParticipantId: 'p-1', what: 'customers cannot place an order for many items at once', status: 'WAITING', createdAt: day(5) },
-        { id: 'h3', groundId: 'g-cust', fromParticipantId: 'p-2', what: 'accounts ask how to order many items together', status: 'WAITING', createdAt: day(5) },
-      ].filter((d) => d.groundId === where?.groundId)) },
       organizationMembership: { findMany: jest.fn(async () => [
         { userId: 'u-wairimu', team: 'Sales', user: { firstName: 'Wairimu', lastName: 'Kamau', email: 'wairimu@baridi.test' } },
         { userId: 'u-chidi', team: 'Customers', user: { firstName: 'Chidi', lastName: 'Eze', email: 'chidi@baridi.test' } },
@@ -271,7 +248,7 @@ describe('the builder', () => {
     expect(await svc.rebuild('org-baridi')).toBe('built');
     expect(anthropic.extract.mock.calls[0][0]).toBe('STORED VERSION OF THE INSTRUCTIONS');
     expect(stored.row.promptVersionId).toBe('pv-7');
-    expect(stored.row.readings.map((r: any) => r.tag)).toEqual(['Slow', 'Nobody owns it yet']);
+    expect(stored.row.readings.map((r: any) => r.tag)).toEqual(['Moving, but not enough of it', 'Nobody owns it yet']);
   });
 
   it('stores no name anywhere, and no exact words', async () => {
@@ -354,7 +331,7 @@ describe('as each reader reads it', () => {
   it('Grace, an admin who reads every check-in, reads all four parts', async () => {
     const page = await read('grace');
     expect(page.priorities.map((p) => p.reading)).toEqual([
-      { tag: 'Slow', says: expect.stringContaining('handoff is waiting') },
+      { tag: 'Moving, but not enough of it', says: expect.stringContaining('handoff is waiting') },
       { tag: 'At risk', says: expect.any(String) },
       { tag: 'Nobody owns it yet', says: 'Nobody owns this priority yet and no check-in feeds it.' },
     ]);
@@ -371,7 +348,7 @@ describe('as each reader reads it', () => {
   it('Wairimu, a lead who runs only the sales check-in, reads only what rests on it', async () => {
     const page = await read('wairimu');
     /* Priority 1 rests on the sales check-in she runs; priority 2 on one she may not open; priority 3 on none. */
-    expect(page.priorities.map((p) => p.reading?.tag ?? null)).toEqual(['Slow', null, 'Nobody owns it yet']);
+    expect(page.priorities.map((p) => p.reading?.tag ?? null)).toEqual(['Moving, but not enough of it', null, 'Nobody owns it yet']);
     expect(page.notReaching).toEqual([]);
     expect(page.namedByTeams).toEqual([]);
     expect(page.saidAndShown).toEqual([]);

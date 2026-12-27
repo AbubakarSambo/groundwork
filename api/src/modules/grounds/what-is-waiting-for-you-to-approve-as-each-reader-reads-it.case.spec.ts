@@ -33,7 +33,7 @@ function setup(opts: Opts = {}) {
   const time: any = { board: jest.fn(async (r: any) => { asked.time++; serve(r.userId, true).check(); return { thisWeek: '2026-09-28', agreements: null, weeks: [{ weekOf: '2026-09-28', clients: ['Atlas', 'Zeta'], people: ['Baraka Mwangi', 'Chao Li', 'Dina Said'].slice(0, opts.hours ?? 1).map((n) => hoursRow(n, approvesFor(r.userId))) }] }; }) };
   const spend: any = { board: jest.fn(async (r: any) => { asked.spend++; serve(r.userId, true).check(); return { currency: 'KES', limit: null, budgets: [], teams: [], waiting: Array.from({ length: opts.spend ?? 1 }, (_, i) => ({ id: `s${i}`, name: 'Baraka Mwangi', firstName: 'Baraka', amount: 12000, what: 'fuel for the Kisumu trip', mayDecide: approvesFor(r.userId) })) }; }) };
   const grounds: any = { list: jest.fn(async () => []), listAwaitingApproval: jest.fn(async () => []) };
-  const prisma: any = { user: { findUnique: jest.fn(async () => ({})) } };
+  const prisma: any = { user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false })) } };
   return { svc: new WhatNeedsYouService(prisma, grounds, leave, time, spend), asked };
 }
 const said = async (svc: WhatNeedsYouService, userId: string, role: string) => {

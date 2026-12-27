@@ -121,7 +121,7 @@ describe('the summary card\'s labels are plain words in full, not one-word label
    read "Groundwork has enough from the conversation" as Groundwork naming itself. The closer says "I", never "us" or "Groundwork". */
 describe('the closer speaks as "I" to the reader, never "us" or "Groundwork"', () => {
   it('says "I" and "you", not "us" or "Groundwork"', () => {
-    expect(ONBOARD_READY_CLOSER).toBe('I have enough from what you said to set this up. Nothing is sent until you save it.')
+    expect(ONBOARD_READY_CLOSER).toBe('I have enough from the conversation to set this up. Here is what you said.')
     expect(ONBOARD_READY_CLOSER).not.toMatch(/\bus\b|\bwe\b|Groundwork/)
   })
 })

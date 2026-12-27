@@ -10,7 +10,7 @@ import { boardAs, person, answered, JUMA, type Setup } from './the-switchboards-
  */
 const line = (id: string, participantId: string, type: string, text: string) => ({
   id, participantId, type, text, checkInId: `c1-${participantId}`, recallBased: true, anchoredOrigin: null, anchoredDocumentId: null,
-  confirmedAt: null, documentSays: null, documentSaysId: null, saidWordForWord: true, createdAt: new Date('2026-09-16T16:00:00Z'), disputedAt: null,
+  confirmedAt: null, documentSays: null, documentSaysId: null, createdAt: new Date('2026-09-16T16:00:00Z'), disputedAt: null,
 });
 const LINES = [
   line('e-stephen', 'p-stephen', 'INTENT', 'My responsibility is to ensure the system is deployed and available for use in my branch.'),

@@ -59,10 +59,10 @@ function makeService(ground: any, userRole: 'ADMIN' | 'MEMBER' = 'MEMBER') {
     { id: 'c3', participantId: 'lead', sessionNumber: 1, status: 'COMPLETED' },
   ];
   const prisma: any = new Proxy({
-    /* The check-in's rows on the check-in, as the one count of the round reads who answered (theRoundOn; retest 20, D-08-R20-01). */
-    ground: { findUnique: jest.fn(async () => ({ ...clone(), checkIns: checkIns.map((c) => ({ ...c, isSetup: false, availableFrom: new Date('2026-09-21T06:00:00Z'), createdAt: new Date('2026-09-20T06:00:00Z'), completedAt: new Date('2026-09-22T09:00:00Z'), turns: [{ id: `t-${c.id}`, createdAt: new Date('2026-09-22T08:00:00Z') }] })) })) },
+    ground: { findUnique: jest.fn(async () => clone()) },
     user: {
       findUnique: jest.fn(async ({ select }: any) => {
+        if (select && 'awaitingOrgApproval' in select) return { awaitingOrgApproval: false };
         return { role: userRole, organizationId: 'org-1' };
       }),
     },

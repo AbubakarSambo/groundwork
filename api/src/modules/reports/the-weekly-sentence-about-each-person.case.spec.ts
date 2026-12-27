@@ -12,9 +12,7 @@ import { theSentenceAbout, theSentenceIsSafe, theWeekOf, thingsNamedIn } from '.
 
 const L = 'Participant A';
 /* Typed word for word unless said otherwise: only those are quoted (batch 2, group 3, their-words-as-said.ts). */
-/* Changed 21 December (fix plan 15, U4): a line no longer carries whether it is proved. How many things a person proved is handed in, counted
-   by thing by the one owner of proof, so the third argument is gone and the proof test hands in thingsProved. */
-const line = (text: string, type = 'PROGRESS', _unused = false, saidWordForWord = true) => ({ text, type, saidWordForWord });
+const line = (text: string, type = 'PROGRESS', documented = false, saidWordForWord = true) => ({ text, type, documented, saidWordForWord });
 
 describe('the sentence about one person', () => {
   /* What they said this week, in their own words, from their assessments (1 November 2026). It used to count and name. */
@@ -27,25 +25,11 @@ describe('the sentence about one person', () => {
     expect(s).toBe('This week Participant A said “Green Mart owes KES 380,000” and “I will send the quote on Friday”. One more thing Participant A said is on the record.');
   });
 
-  /* Batch 2, group 3 (round 50): a reworded line is never shown in quotation marks as theirs. And it is not retold after "said" either
-     (D-239): the record's account is often about them already, and "Musa Kiprono said Musa booked 6 containers" was served. It is counted. */
-  it('counts a line they did not type word for word, and never retells it after "said"', () => {
+  /* Batch 2, group 3 (round 50): a reworded line is never shown in quotation marks as theirs. */
+  it('says a line they did not type word for word plainly, with no quotation marks', () => {
     const s = theSentenceAbout({ label: L, checkedIn: true, lines: [line("I've promised to send the draft to Wanjiru by Wednesday, 4 November.", 'promises', false, false)] })!;
-    expect(s).toBe('One thing Participant A said this week is on the record.');
+    expect(s).toBe("This week Participant A said I've promised to send the draft to Wanjiru by Wednesday, 4 November.");
     expect(s).not.toMatch(/[“”"]/);
-    const musa = theSentenceAbout({ label: L, checkedIn: true, lines: [line('Participant A booked 6 containers through Kilindini.', 'workUpdates', false, false), line('Two vessels this week.', 'workUpdates')] })!;
-    expect(musa).toBe('This week Participant A said “Two vessels this week”. One more thing Participant A said is on the record.');
-  });
-
-  /* D-239, Achieng's week of 4 January: "I will check their papers on Wednesday" was quoted, and quoted again inside the longer line. */
-  it('quotes words once, not again inside a longer quote of the same words', () => {
-    const s = theSentenceAbout({ label: L, checkedIn: true, lines: [
-      line('I will check their papers on Wednesday', 'promises'),
-      line('Two vessels this week, on the 6th and the 8th. I will check their papers on Wednesday', 'workUpdates'),
-      line('Kilindini is slow.', 'blockers'),
-    ] })!;
-    expect(s).toBe('This week Participant A said “Kilindini is slow” and “Two vessels this week, on the 6th and the 8th. I will check their papers on Wednesday”.');
-    expect(s.split('I will check their papers').length - 1).toBe(1);
   });
 
   it('says one thing as one quotation, with nothing about how many more', () => {
@@ -58,17 +42,9 @@ describe('the sentence about one person', () => {
   });
 
   it('says proof is behind it only when it is', () => {
-    const s = theSentenceAbout({ label: L, checkedIn: true, lines: [line('Green Mart bought on Tuesday.', 'claims')], thingsProved: 1 })!;
+    const s = theSentenceAbout({ label: L, checkedIn: true, lines: [line('Green Mart bought on Tuesday.', 'claims', true)] })!;
     expect(s).toContain('One thing Participant A said has proof behind it.');
     expect(theSentenceAbout({ label: L, checkedIn: true, lines: [line('Green Mart bought on Tuesday.', 'claims')] })).not.toContain('proof');
-  });
-
-  /* D-12-R14-05: Mercy's ten proved lines rest on four documents, three things; the sentence said 7 while the week's count said 3. */
-  it('says the things proved as the owner counts them, never the proved lines', () => {
-    const lines = Array.from({ length: 10 }, (_, i) => line(`The bank letter, page ${i + 1}.`, 'documents'));
-    const s = theSentenceAbout({ label: L, checkedIn: true, lines, thingsProved: 3 })!;
-    expect(s).toContain('3 things Participant A said have proof behind them.');
-    expect(s).not.toMatch(/\b(?:7|10) things Participant A said have proof/);
   });
 
   it('does not treat a capital at the start of a sentence or a weekday as a name', () => {
@@ -126,9 +102,7 @@ function build(scenario = 'SALES_TEAM_CHECK', assessments: any[] = []) {
   const prisma: any = {
     ground: { findUnique: jest.fn(async () => ({ organizationId: 'org', initiatorId: 'u-lead', createdByUserId: 'u-lead', scenario, peersVisibleToEachOther: true, participants: PARTIES })) },
     checkIn: { findMany: jest.fn(async ({ select }: any) => (select?.sessionReport ? assessments.map((a) => ({ sessionReport: a })) : [{ participantId: 'p-aisha' }, { participantId: 'p-baraka' }])) },
-    /* Changed 21 December (fix plan 16, V2): how much each person said is counted from the record's lines (the-lines-said.ts), so the
-       record holds the lines their assessments were read into. */
-    recordEntry: { findMany: jest.fn(async ({ select }: any) => (select?.saidWordForWord ? LINES : [])) },
+    recordEntry: { findMany: jest.fn(async () => []) },
     weeklyReport: {
       upsert: jest.fn(async ({ create, update }: any) => { stored = { ...(stored ?? create), ...(update ?? {}), weekStart: create.weekStart, builtAt: new Date() }; return stored; }),
       findFirst: jest.fn(async () => stored),
@@ -144,12 +118,6 @@ const ROWS = [
     observations: [said('I think it went fine.', 'the lead only')],
   }),
   anAssessment('p-baraka', 'Baraka', { everythingElse: [said('A lot of calls this week. Aisha helped me.')] }),
-];
-const aLine = (id: string, participantId: string, text: string) => ({ id, participantId, text, type: 'PROGRESS', recallBased: true, saidWordForWord: true, createdAt: new Date('2026-09-22T09:00:00Z'), checkInId: `c-${participantId}`, checkIn: { sessionNumber: 3 } });
-const LINES = [
-  aLine('l1', 'p-aisha', 'I met Green Mart and they want a quote.'),
-  aLine('l2', 'p-aisha', 'I will send the quote on Friday.'),
-  aLine('l3', 'p-baraka', 'A lot of calls this week. Aisha helped me.'),
 ];
 const lead = { userId: 'u-lead', role: 'LEAD', organizationId: 'org' };
 
@@ -229,19 +197,5 @@ describe('a note on a line is not a name', () => {
   it('"[INFERRED: from context]" and "[VERIFIABILITY:LOW]" are not things the person named', () => {
     expect(thingsNamedIn('The van list comes from Zawadi at five in the morning. [INFERRED: from context]')).toEqual(['Zawadi']);
     expect(thingsNamedIn('I think Wairimu says it every Monday. [VERIFIABILITY:LOW] [INFERRED: Wairimu means the hotels]')).toEqual(['Wairimu']);
-  });
-});
-
-/* ANSWERED AND STILL BEING READ (fix round 2, C1: D-12-05). Hamisi answered and no read had run yet: the week said he had not checked in. */
-describe('somebody who has answered and is still being read', () => {
-  it('is said to have answered, with the answers being read, open or finished', () => {
-    expect(theSentenceAbout({ label: 'Participant A', checkedIn: false, beingRead: true, lines: [] })).toBe('Participant A has answered this week, and Groundwork is reading the answers now.');
-    expect(theSentenceAbout({ label: 'Participant A', checkedIn: true, beingRead: true, lines: [] })).toBe('Participant A has answered this week, and Groundwork is reading the answers now.');
-  });
-
-  it('is read from the record as before once there are lines', () => {
-    const s = theSentenceAbout({ label: 'Participant A', checkedIn: true, beingRead: true, lines: [{ text: 'Paid the contractor on Monday.', type: 'workUpdates', saidWordForWord: true }] });
-    expect(s).toContain('Paid the contractor on Monday');
-    expect(s).not.toContain('reading the answers');
   });
 });

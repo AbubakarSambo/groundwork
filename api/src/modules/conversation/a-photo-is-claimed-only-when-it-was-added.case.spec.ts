@@ -90,13 +90,3 @@ describe('her own report says where each line comes from the way the card did', 
     expect(howTheirLineIsKnown('PROGRESS', 'memory', null)).toBe(HOW.memory);
   });
 });
-
-/* D-307A (day 01 retest 13): Halima's "If he is more than 30 minutes late we want KES 1,000 extra." read "You said this. A photo of the kes would
-   prove it." An amount written in capitals is never the thing a photo is asked of. */
-describe('an amount is never a thing to photograph', () => {
-  it('"a photo of the KES 1,000" asks for nothing, and her line about KES reads plainly', () => {
-    expect(whatTheyWereAskedToShow(['Can you send a photo of the KES 1,000 note?'])).toBeNull();
-    const card = theEndCard([{ type: 'FACT', text: 'If he is more than 30 minutes late we want KES 1,000 extra.', recallBased: false } as any], false, 'kes');
-    expect(card?.inYourRecord?.[0].how).not.toMatch(/photo of the kes/i);
-  });
-});

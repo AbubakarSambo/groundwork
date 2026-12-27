@@ -1,4 +1,3 @@
-import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { AssistantService } from './assistant.service';
 import { route } from './the-router-is-deterministic';
 
@@ -13,10 +12,6 @@ import { route } from './the-router-is-deterministic';
 const SALES = { id: 'g-sales', label: 'Sales team, last quarter', initiatorId: 'u-wairimu', status: 'ACTIVE' };
 const P = (id: string, userId: string, first: string) => ({ id, groundId: 'g-sales', userId, email: `${first.toLowerCase()}@msingi.test`, nameGiven: null, partyType: 'PARTICIPANT', leftAt: null, managingOnly: false, user: { firstName: first, lastName: '' } });
 const PEOPLE = [P('p-amani', 'u-amani', 'Amani'), P('p-baraka', 'u-baraka', 'Baraka')];
-/* Check-in 1 opened on 1 October; Amani has finished it and Baraka has not started, as the one count of the round reads its rows. */
-const OPENED = new Date('2026-10-01T06:00:00Z');
-const OPEN_NOW = new Map([['p-baraka', 'NOT_STARTED']]);
-const withItsCheckIns = () => ({ ...SALES, organizationId: 'o1', participants: [{ id: 'p-wairimu', userId: SALES.initiatorId, partyType: 'INITIATOR' }, ...PEOPLE], checkIns: PEOPLE.map((p: any) => ({ id: `c-${p.id}-1`, participantId: p.id, sessionNumber: 1, status: OPEN_NOW.get(p.id) ?? 'COMPLETED', createdAt: OPENED, availableFrom: OPENED, completedAt: OPEN_NOW.has(p.id) ? null : OPENED, turns: OPEN_NOW.has(p.id) ? [] : [{ id: `t-${p.id}` }] })) });
 const FILES: Record<string, any[]> = {
   'p-amani': [{ fileName: 'green-mart-proposal-draft.docx', createdAt: new Date('2026-10-02T09:00:00Z') }],
   'p-baraka': [{ fileName: 'warehouse-sales-promises.xlsx', createdAt: new Date('2026-10-03T09:00:00Z') }],
@@ -31,7 +26,6 @@ function svc(me: { userId: string; role: string }) {
     organization: { findUnique: jest.fn(async () => ({ name: 'Msingi', personJudgementsOn: true })) },
     ground: {
       findFirst: jest.fn(async () => null),
-      findUnique: jest.fn(async ({ where }: any) => (where.id === SALES.id ? withItsCheckIns() : null)),
       findMany: jest.fn(async ({ where }: any) => {
         if (where?.overWhatsApp === false || where?.NOT || where?.id?.in) return [];
         if (where?.initiatorId && !where?.OR) return where.initiatorId === SALES.initiatorId ? [{ ...SALES, participants: PEOPLE }] : [];
@@ -57,7 +51,7 @@ function svc(me: { userId: string; role: string }) {
   const engine: any = {
     respond: jest.fn(async () => { throw new Error('model off for these tests'); }),
     extract: jest.fn(async (_s: string, history: any[], tool: any) => {
-      if (isTheCheck(tool)) return NOTHING_FOUND;
+      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'answer_from_the_documents') { given.push(String(history[0].content)); return { found: true, lead: 'Here is how the team is doing.' }; }
       return null;

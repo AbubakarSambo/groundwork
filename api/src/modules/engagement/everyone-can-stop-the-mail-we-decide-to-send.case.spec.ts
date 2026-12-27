@@ -43,9 +43,7 @@ function world(apiUrl: string = 'https://api.test') {
       findUnique: jest.fn(async ({ where }: any) => byAddress.find((x) => (where.email ? x.email === where.email : x.unsubscribeToken === where.unsubscribeToken)) ?? null),
       updateMany: jest.fn(async ({ where, data }: any) => stamp(byAddress, (x: any) => x.email === where.email, data)),
     },
-    user: { findUnique: jest.fn(async ({ where }: any) => users.find((u) => u.email === where.email) ?? null), findUniqueOrThrow: jest.fn(async ({ where }: any) => users.find((u) => u.id === where.id)),
-      /* Turning them back on now sets the Settings switch too (asked for in words, channels month run 3), so the stand-in has the table's updateMany. */
-      updateMany: jest.fn(async ({ where, data }: any) => { const hit = users.filter((u: any) => u.email === where.email); hit.forEach((u: any) => Object.assign(u, data)); return { count: hit.length }; }) },
+    user: { findUnique: jest.fn(async ({ where }: any) => users.find((u) => u.email === where.email) ?? null), findUniqueOrThrow: jest.fn(async ({ where }: any) => users.find((u) => u.id === where.id)) },
     ground: { findFirst: jest.fn(async ({ where }: any) => (where.initiatorId === 'u-lena' ? { id: 'g1' } : null)) },
     groundParticipant: { findFirst: jest.fn(async () => null), findUnique: jest.fn(async () => null) },
     emailDelivery: { findFirst: jest.fn(async () => null) },
@@ -70,7 +68,7 @@ describe('the footer link, for everyone', () => {
   it.each(['lena@x.test', 'pia@x.test', 'gus@x.test'])('is on a mail we decided to send to %s, and says what it covers', async (to) => {
     const w = world();
     const m = await w.mail(to, 'sendNudge');
-    expect(withoutDeveloperComments(m.html)).toContain('If you would rather not get emails like this one, you can <a href="https://app.test/unsubscribe/');
+    expect(withoutDeveloperComments(m.html)).toContain('If you would rather not get the emails I decide to send, you can <a href="https://app.test/unsubscribe/');
     expect(m.html).toContain('>stop them here</a>.');
     expect(m.headers['List-Unsubscribe']).toMatch(/^<https:\/\/api\.test\/api\/v1\/unsubscribe\/[\w-]+>$/);
     expect(m.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');

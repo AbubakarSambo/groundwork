@@ -341,7 +341,7 @@ describe('when they finish', () => {
 describe('the transcript', () => {
   it('serves the card to the person on the closing turn, and never the unwritten lines', async () => {
     const prisma: any = {
-      checkIn: { findUnique: jest.fn(async () => ({ id: 'ci1', groundId: 'g1', participantId: 'p1', sessionNumber: 1, isSelfCorrection: false, status: 'IN_PROGRESS', participant: { userId: 'u1', user: {} } })) },
+      checkIn: { findUnique: jest.fn(async () => ({ id: 'ci1', groundId: 'g1', participantId: 'p1', sessionNumber: 1, isSelfCorrection: false, status: 'IN_PROGRESS', participant: { userId: 'u1', user: { awaitingOrgApproval: false } } })) },
       conversationTurn: { findMany: jest.fn(async () => [{ id: 'turn-9', role: TurnRole.AI, content: 'Thank you. That is all for today.', endCard: { inYourRecord: [{ says: 'Green Mart will buy in January', how: 'You said this.', mark: 'said' }] }, recordDraft: ROWS, createdAt: new Date() }]) },
       ground: { findUnique: jest.fn(async () => ({ id: 'g1', label: 'Sales', scenario: 'OKR_ALIGNMENT' })) },
     };

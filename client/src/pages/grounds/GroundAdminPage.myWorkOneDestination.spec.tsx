@@ -66,9 +66,9 @@ beforeEach(() => {
 })
 
 describe('"My work" lands in the same place, whichever tab row sent it there', () => {
-  /* Her own page is headed "My work", as its tab is; the roster's "People" heading is not on it. */
+  /* Her own B7 page says "Your work"; the roster's "People" heading is not on it. */
   const onHerMyWork = async () => {
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Your work' })).toBeTruthy()
     expect(groundsApi.myWork).toHaveBeenCalledWith('g1', null)
   }
 
@@ -80,7 +80,7 @@ describe('"My work" lands in the same place, whichever tab row sent it there', (
   })
 
   it('the report pages\' "My work" sends the lead to the same page', async () => {
-    const myWork = checkInHeaderTabs('g1', { initiatorId: 'u-rukia', participants: [{ userId: 'u-rukia' }] }, 'u-rukia').find((t) => t.label === 'My work')!
+    const myWork = checkInHeaderTabs({ id: 'g1', canRunThisCheckIn: true, isAParty: true }).find((t) => t.label === 'My work')!
     expect(myWork.to).toBe('/grounds/g1?tab=record')
     renderPageAt(myWork.to)
     await waitFor(() => expect(screen.getAllByText(/Sales team, Q3/i).length).toBeGreaterThan(0))
@@ -97,6 +97,6 @@ describe('"My work" lands in the same place, whichever tab row sent it there', (
   it('?tab=sessions opens the one list of people', async () => {
     renderPageAt('/grounds/g1?tab=sessions')
     await waitFor(() => expect(screen.getAllByText(/Sales team, Q3/i).length).toBeGreaterThan(0))
-    expect(await screen.findByRole('heading', { name: 'Who’s in it' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: "Who's in it" })).toBeTruthy()
   })
 })

@@ -7,7 +7,7 @@ import { aHolderSaidWithWhose } from '../board/a-holder-in-their-own-words';
  * is said with his first name, as the summary names everybody, never "waiting on my supervisor" in her summary.
  */
 const G = 'g-lit';
-const DAVID = { id: 'p-david', groundId: G, userId: 'u-david', email: null, nameGiven: null, managingOnly: false, leftAt: null, partyType: 'PARTICIPANT', user: { firstName: 'David', lastName: 'Mwangi' } };
+const DAVID = { id: 'p-david', groundId: G, userId: 'u-david', email: null, nameGiven: null, managingOnly: false, leftAt: null, partyType: 'PARTICIPANT', user: { firstName: 'David', lastName: 'Mwangi', awaitingOrgApproval: false } };
 const THE_WAIT = { id: 'w-role', groundId: G, what: 'a clear role defined for the Jamii Clinics employment claim', namedTheThing: true, onLabel: 'my supervisor', status: 'BLOCKING', createdAt: new Date('2026-10-12T08:04:34Z'), dueOn: null, blockerKind: null, fromParticipantId: 'p-david', onParticipantId: null, triedSaid: null, sourceCheckInId: null, fromParticipant: DAVID, onParticipant: null };
 
 it('Wanjiru reads "David’s supervisor", never "my supervisor"', async () => {

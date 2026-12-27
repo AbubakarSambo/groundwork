@@ -179,7 +179,7 @@ describe('point 8: a no, and a yes to a change to a line, are answered in full s
 describe('point 8: the refusal an admin reads names the person who runs the check-in', () => {
   it('says who can change how it is set up, and that nothing was changed', async () => {
     const { onlyTheLeadConfirmsSetup } = await import('../grounds/who-may-confirm-setup');
-    const refused = new Error(onlyTheLeadConfirmsSetup('Rukia Otieno', true)); /* the setup conversation stays the lead's own (issue 8 of the 19 December demo run) */
+    const refused = new Error(onlyTheLeadConfirmsSetup('Rukia Otieno'));
     const applyContextProposal = jest.fn(async () => { throw refused; });
     const { service } = askGroundwork({
       userId: 'admin-1', role: 'ADMIN',
@@ -249,8 +249,7 @@ describe('point 11: "ask NAME whether ..." is a question for that person', () =>
 
   const theGrounds = () => ({
     theQuestionForAPerson: jest.fn(async () => ({ participantId: 'pA', who: 'Amani Wekesa', exactQuestion: 'Have the Kilimani shops paid their deposits yet?' })),
-    /* What the one door returns (grounds.service confirmQuestionForPerson); what is said is made from it once (D-292M). */
-    keepAQuestionForAPerson: jest.fn(async () => ({ who: 'Amani Wekesa', exactQuestion: 'Have the Kilimani shops paid their deposits yet?', everyRound: false, say: 'not read' })),
+    keepAQuestionForAPerson: jest.fn(async () => ({ say: 'I have confirmed it. Groundwork will ask Amani Wekesa "Have the Kilimani shops paid their deposits yet?" in their next check-in, word for word.' })),
     contextChat: jest.fn(),
   });
 
@@ -258,7 +257,7 @@ describe('point 11: "ask NAME whether ..." is a question for that person', () =>
     const groundsService = theGrounds();
     const { service, created } = askGroundwork({ groundsService });
     const reply = await service.respond('org-a', 'p1', 'I want to ask Amani whether the Kilimani shops have paid', 'g1');
-    expect(textOf(reply)).toBe('I will ask Amani Wekesa, word for word, "Have the Kilimani shops paid their deposits yet?" in Amani\'s next check-in. Shall I keep it for then?');
+    expect(textOf(reply)).toBe('Groundwork will ask Amani Wekesa, word for word, "Have the Kilimani shops paid their deposits yet?" in Amani\'s next check-in. Shall I keep it for then?');
     expect(reply.blocks.some((b: any) => b.type === 'proposal')).toBe(true);
     expect(groundsService.keepAQuestionForAPerson).not.toHaveBeenCalled();
     expect(created[0].kind).toBe('question_for_person');
@@ -269,7 +268,7 @@ describe('point 11: "ask NAME whether ..." is a question for that person', () =>
     const { service } = askGroundwork({ groundsService });
     const reply = await service.respond('org-a', 'p1', 'I want to ask Amani whether the Kilimani shops have paid', 'g1', true);
     expect(groundsService.contextChat).not.toHaveBeenCalled();
-    expect(textOf(reply)).toContain('I will ask Amani Wekesa, word for word,');
+    expect(textOf(reply)).toContain('Groundwork will ask Amani Wekesa, word for word,');
   });
 
   it('the yes keeps it and confirms it, and says so in a full sentence', async () => {
@@ -280,7 +279,7 @@ describe('point 11: "ask NAME whether ..." is a question for that person', () =>
     });
     const reply = await service.respond('org-a', 'p1', 'yes', 'g1');
     expect(groundsService.keepAQuestionForAPerson).toHaveBeenCalledWith('g1', 'lead-1', { participantId: 'pA', leadWords: 'Ask Amani whether the Kilimani shops have paid', exactQuestion: 'Have the Kilimani shops paid their deposits yet?' });
-    expect(textOf(reply)).toBe('I have confirmed it. I will ask Amani Wekesa "Have the Kilimani shops paid their deposits yet?" in their next check-in, word for word.');
+    expect(textOf(reply)).toBe('I have confirmed it. Groundwork will ask Amani Wekesa "Have the Kilimani shops paid their deposits yet?" in their next check-in, word for word.');
   });
 
   it('somebody who does not run a check-in is answered as ever, and nothing is made', async () => {

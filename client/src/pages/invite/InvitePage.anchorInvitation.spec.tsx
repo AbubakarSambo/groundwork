@@ -66,8 +66,8 @@ describe('the invitation, for an anchor Ground', () => {
     }
     expect(screen.getByRole('button', { name: anchorInvitation.button })).toBeTruthy()
     expect(screen.queryByText('Answer today’s check-in now')).toBeNull()
-    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): no sentence about who can read it. */
-    expect(screen.queryByText(/You see your own report straight away\./)).toBeNull()
+    // The prototype's own sentence about who can read this stays, unchanged.
+    expect(screen.getByText(/You see your own report straight away\./)).toBeTruthy()
   })
 
   it('is exactly as today when anchorInvitation is not served', async () => {

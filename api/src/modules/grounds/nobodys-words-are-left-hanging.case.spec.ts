@@ -24,12 +24,11 @@ const cronWith = (lastTurnByCheckIn: Record<string, { role: TurnRole; createdAt:
 };
 
 describe('words left without a reply', () => {
-  /* CHANGED in channels month, run 8: the wait is a minute, not five, so the recent one is thirty seconds old. */
-  it('answers an open session whose last turn is the person\'s and waited more than a minute, and leaves the others', async () => {
+  it('answers an open session whose last turn is the person\'s and waited more than five minutes, and leaves the others', async () => {
     const { cron, sendMessage } = cronWith({
       hanging: { role: TurnRole.PERSON, createdAt: minutes(30) },
       answered: { role: TurnRole.AI, createdAt: minutes(30) },
-      recent: { role: TurnRole.PERSON, createdAt: minutes(0.5) },
+      recent: { role: TurnRole.PERSON, createdAt: minutes(1) },
     });
     expect(await cron.answerTheTurnsLeftWithoutAReply()).toEqual({ answered: ['hanging'], stillWaiting: [] });
     expect(sendMessage).toHaveBeenCalledWith('hanging', 'u-hanging', 'their words', { door: 'web', theirTurnLeftWithoutAReply: true });
@@ -47,7 +46,7 @@ describe('words left without a reply', () => {
     expect(await cron.answerTheTurnsLeftWithoutAReply()).toEqual({ answered: [], stillWaiting: ['hanging'] });
   });
 
-  it('only looks at open sessions with a person\'s turn older than a minute and younger than a day', async () => {
+  it('only looks at open sessions with a person\'s turn older than five minutes and younger than a day', async () => {
     const { cron, prisma } = cronWith({});
     const now = new Date();
     await cron.answerTheTurnsLeftWithoutAReply(now);

@@ -44,7 +44,7 @@ describe('opening a session that is taking a while', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('says nothing extra at first, only "Your assistant is writing…"', async () => {
+  it('says nothing extra at first, only "Groundwork is writing…"', async () => {
     ;(conversationApi.transcript as any).mockResolvedValue({
       checkIn: { status: 'NOT_STARTED', sessionNumber: 1, groundId: 'g1' },
       turns: [],
@@ -52,7 +52,7 @@ describe('opening a session that is taking a while', () => {
     ;(conversationApi.open as any).mockImplementation(neverSettles)
 
     renderChat()
-    expect(await screen.findByText('Your assistant is writing…')).toBeTruthy()
+    expect(await screen.findByText('Groundwork is writing…')).toBeTruthy()
     expect(screen.queryByText('Getting your first question.')).toBeNull()
   })
 
@@ -64,12 +64,12 @@ describe('opening a session that is taking a while', () => {
     ;(conversationApi.open as any).mockImplementation(neverSettles)
 
     renderChat()
-    const status = await screen.findByText('Your assistant is writing…')
+    const status = await screen.findByText('Groundwork is writing…')
     const region = status.closest('[role="status"]')
     expect(region?.querySelector('.gwui-writing-dots')).toBeTruthy()
   })
 
-  /* Changed 3 November evening (Hafsah: no explanation lines): a long wait adds no line; "Your assistant is writing…" and its dots say it. */
+  /* Changed 3 November evening (Hafsah: no explanation lines): a long wait adds no line; "Groundwork is writing…" and its dots say it. */
   it('adds no line once the wait has gone on a few seconds, and never says how long it takes', async () => {
     ;(conversationApi.transcript as any).mockResolvedValue({
       checkIn: { status: 'NOT_STARTED', sessionNumber: 1, groundId: 'g1' },
@@ -78,10 +78,10 @@ describe('opening a session that is taking a while', () => {
     ;(conversationApi.open as any).mockImplementation(neverSettles)
 
     renderChat()
-    await screen.findByText('Your assistant is writing…')
+    await screen.findByText('Groundwork is writing…')
     await vi.advanceTimersByTimeAsync(5_000)
 
-    expect(screen.getByText('Your assistant is writing…')).toBeTruthy()
+    expect(screen.getByText('Groundwork is writing…')).toBeTruthy()
     expect(screen.queryByText('Getting your first question.')).toBeNull()
     expect(document.body.textContent).not.toMatch(/minute or two|can take/i)
   })
@@ -109,7 +109,7 @@ describe('opening a session that is taking a while', () => {
  */
 describe('the lead\'s own check-in while its first message is written', () => {
   beforeEach(() => { vi.clearAllMocks() })
-  it('shows "Your assistant is writing…" with the dots at once, and not "Opening your session…"', async () => {
+  it('shows "Groundwork is writing…" with the dots at once, and not "Opening your session…"', async () => {
     ;(conversationApi.transcript as any).mockResolvedValue({
       checkIn: { status: 'NOT_STARTED', sessionNumber: 2, groundId: 'g1', optional: true },
       turns: [],
@@ -117,7 +117,7 @@ describe('the lead\'s own check-in while its first message is written', () => {
     ;(conversationApi.open as any).mockImplementation(neverSettles)
 
     renderChat()
-    const status = await screen.findByText('Your assistant is writing…')
+    const status = await screen.findByText('Groundwork is writing…')
     const region = status.closest('[role="status"]')
     expect(region?.querySelector('.gwui-writing-dots')).toBeTruthy()
     expect(screen.queryByText(/Opening your session/)).toBeNull()

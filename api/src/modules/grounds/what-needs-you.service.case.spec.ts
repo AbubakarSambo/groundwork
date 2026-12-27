@@ -8,7 +8,7 @@ import { WhatNeedsYouService } from './what-needs-you.service';
  * only that organisation's own check-ins.
  */
 
-function setup(memberships: { organizationId: string; role: string }[] = [], opts: { waiting?: boolean } = {}) {
+function setup(memberships: { organizationId: string; role: string }[] = [], opts: { awaitingOrgApproval?: boolean } = {}) {
   const grounds: any = {
     list: jest.fn(async (org: string) => [
       {
@@ -27,7 +27,7 @@ function setup(memberships: { organizationId: string; role: string }[] = [], opt
   };
   const prisma: any = {
     organizationMembership: { findMany: jest.fn(async () => memberships) },
-    user: { findUnique: jest.fn(async () => ({ waiting: opts.waiting ?? false })) },
+    user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: opts.awaitingOrgApproval ?? false })) },
   };
   return { svc: new WhatNeedsYouService(prisma, grounds), grounds, prisma };
 }
@@ -73,12 +73,12 @@ describe('somebody not yet let into the organisation is offered neither a check-
   /*
    * Faraji joined a check-in through an open link while there was no free seat for him: his
    * account and participant row both exist (so the ground-level rule correctly calls him "own"),
-   * but he is `waiting` - queued for an admin to let him in, exactly the hold
+   * but he is `awaitingOrgApproval` - queued for an admin to let him in, exactly the hold
    * WhoIsWaitingAtTheDoorService reads for "Almost in". Today read "The report for Sales team,
    * Q3 is ready… Read it" and "Your first check-in… Start it" for him regardless, because nothing
    * asked whether he had actually been let in.
    */
-  function setupHeld(waiting: boolean) {
+  function setupHeld(awaitingOrgApproval: boolean) {
     const grounds: any = {
       list: jest.fn(async () => [{
         id: 'g-sales', label: 'Sales team, Q3', status: 'ACTIVE', organizationId: 'org-a', initiatorId: 'lead',
@@ -89,14 +89,9 @@ describe('somebody not yet let into the organisation is offered neither a check-
       }]),
       listAwaitingApproval: jest.fn(async () => []),
     };
-    /* Updated 15 December 2026 (group C third review): waiting is modelled by the one fact every reader of waiting reads, his place at
-       org-a held with a request for an admin's yes, not the old flag on his sign-in. The expectations are unchanged. */
     const prisma: any = {
-      organizationMembership: { findMany: jest.fn(async () => []), findUnique: jest.fn(async () => ({ role: 'MEMBER', heldForASeat: waiting })) },
-      membershipRequest: { findFirst: jest.fn(async ({ where }: any) => (waiting && where.status === 'PENDING' ? { id: 'r-faraji' } : null)), findMany: jest.fn(async () => []) },
-      groundParticipant: { findMany: jest.fn(async () => []) },
-      ground: { findMany: jest.fn(async () => [{ id: 'g-sales', organizationId: 'org-a' }]) },
-      user: { findUnique: jest.fn(async () => ({})) },
+      organizationMembership: { findMany: jest.fn(async () => []) },
+      user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval })) },
     };
     return new WhatNeedsYouService(prisma, grounds);
   }

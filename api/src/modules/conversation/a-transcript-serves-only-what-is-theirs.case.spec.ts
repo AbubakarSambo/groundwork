@@ -13,9 +13,9 @@ import { ConversationService } from './conversation.service';
 const THE_LEADS_WORDS = 'Lead installer. He finishes most of the jobs but does not write them down.';
 const THE_LEADS_EXPECTATION = 'Should write every job down by Friday.';
 
-const juma = { id: 'p-juma', groundId: 'g1', userId: 'u-juma', email: 'juma@x.test', partyType: 'PARTICIPANT', managingOnly: false, nameGiven: 'Juma', organisationGiven: null, department: null, language: null, wantsTheReport: null, awaitingSeat: false, cameThroughTheLink: false, user: { firstName: 'Juma', lastName: 'Test' },
+const juma = { id: 'p-juma', groundId: 'g1', userId: 'u-juma', email: 'juma@x.test', partyType: 'PARTICIPANT', managingOnly: false, nameGiven: 'Juma', organisationGiven: null, department: null, language: null, wantsTheReport: null, awaitingSeat: false, cameThroughTheLink: false, user: { firstName: 'Juma', lastName: 'Test', awaitingOrgApproval: false },
   roleAsDescribed: THE_LEADS_WORDS, remitAsGiven: THE_LEADS_EXPECTATION, inviteToken: 'secret-invite-token', stopRemindersToken: 'stop-token', specificityHistory: [0.4], soloArtifact: 'a summary', addedByUserId: 'u-wairimu' };
-const wairimu = { ...juma, id: 'p-wairimu', userId: 'u-wairimu', email: 'wairimu@x.test', partyType: 'INITIATOR', nameGiven: 'Wairimu', user: { firstName: 'Wairimu', lastName: 'Test' }, roleAsDescribed: 'Runs sales.' };
+const wairimu = { ...juma, id: 'p-wairimu', userId: 'u-wairimu', email: 'wairimu@x.test', partyType: 'INITIATOR', nameGiven: 'Wairimu', user: { firstName: 'Wairimu', lastName: 'Test', awaitingOrgApproval: false }, roleAsDescribed: 'Runs sales.' };
 
 function transcriptFor(participant: any) {
   const prisma: any = {
@@ -100,7 +100,7 @@ describe('nobody else reads it', () => {
  */
 describe('the lead\'s sentence about Amina does not come back as what Amina is', () => {
   const sentence = 'Amina drives the morning hotel route.';
-  const amina = { ...juma, id: 'p-amina', userId: 'u-amina', nameGiven: 'Amina', organisationGiven: null, roleAsDescribed: sentence, user: { firstName: 'Amina', lastName: 'Test' } };
+  const amina = { ...juma, id: 'p-amina', userId: 'u-amina', nameGiven: 'Amina', organisationGiven: null, roleAsDescribed: sentence, user: { firstName: 'Amina', lastName: 'Test', awaitingOrgApproval: false } };
   const wanjiku = { ...amina, id: 'p-wanjiku', userId: 'u-wanjiku', partyType: 'INITIATOR', nameGiven: 'Wanjiku', roleAsDescribed: 'Runs the shuttle service.' };
 
   function withFit(participant: any, organisation: string, said: string) {

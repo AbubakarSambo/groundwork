@@ -33,8 +33,7 @@ describe('Invite people, with WhatsApp off and on', () => {
       whatsappOn = on
       wrap()
       const box = screen.getByRole('textbox', { name: /Write one person on each line, with their name, their email and their phone number/ })
-      /* CHANGED (recording 18, F4.D1): the example number is in the organisation's own country, or asks for the country code where none is known. */
-      expect((box as HTMLTextAreaElement).placeholder).toMatch(/name@yourcompany\.com, their phone number with its country code$/)
+      expect((box as HTMLTextAreaElement).placeholder).toMatch(/faith@yourcompany\.com, \+254 712 345 678/)
       expect(screen.queryByLabelText('Phone number')).toBeNull()
       expect(document.body.textContent).not.toMatch(/WhatsApp/)
     })

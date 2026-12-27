@@ -81,15 +81,6 @@ describe('an at-a-glance tile reads as full sentences, not stacked pieces', () =
       .toBe('Nothing has moved yet. Six targets are set, and no check-in has closed to measure them against.')
   })
 
-  /* 20-day run, day 01, D-068: Thabo read "Movement. Nothing has moved yet." beside his 11 loads and Wairimu's 18 shipments. A sentence the
-     server sends is read as it is sent, never behind "Nothing has moved yet." */
-  it('Movement, figures given and no target set, read as the server says it', () => {
-    expect(tileSentence({ label: 'Movement', value: '8 figures', sub: '8 figures were given this check-in, and no target is set to measure them against.' }))
-      .toBe('8 figures were given this check-in, and no target is set to measure them against.')
-    expect(tileSentence({ label: 'Movement', value: 'No target set', sub: 'Nobody has set anything to measure this against.' }))
-      .toBe('Nobody has set anything to measure this against.')
-  })
-
   /* Board review, 30 September, item 6: "'One target is set, and no session has closed to measure
      them against' ('it' for one)." - the pronoun has to agree with a single target, not default to
      the plural "them" the way the multi-target case above reads correctly. */
@@ -141,15 +132,14 @@ describe('an at-a-glance tile reads as full sentences, not stacked pieces', () =
       .toBe('One thing is blocking work. Work is held up by the discount decision.')
   })
 
-  it('How much was said is the server\'s one proof sentence, never a share of 100 (fix plan 17, W3: D-12-R17-01)', () => {
-    const says = '17 of the 54 things people said have a photo or document behind them.'
-    expect(tileSentence({ label: 'How much was said', value: '17 of 54 documented', sub: says, says })).toBe(says)
-    expect(tileSentence({ label: 'How much was said', value: '17 of 54 documented', sub: says, says })).not.toMatch(/every 100/)
+  it('How much was said, a percentage documented', () => {
+    expect(tileSentence({ label: 'How much was said', value: '15% documented', sub: 'of what was said is anchored to a document' }))
+      .toBe('15 of every 100 things people said have a document behind them.')
   })
 
   it('How much was said, nothing on record yet', () => {
     expect(tileSentence({ label: 'How much was said', value: 'Nothing on record yet', sub: 'no answers to read' }))
-      .toBe('There’s nothing here yet, so there’s nothing to check.')
+      .toBe('There is nothing on record yet, so there is nothing to check against a document.')
   })
 })
 
@@ -159,12 +149,5 @@ describe('a tile whose read is still to come says so and never "nothing here" (f
     for (const label of ['Differences', 'Movement', 'Blockers', 'How much was said']) {
       expect(tileSentence({ label, value: 'Not read yet', sub })).toBe(sub)
     }
-  })
-})
-
-describe('the board\'s Blockers tile is the top line, said whole (fix plan 15, U2b)', () => {
-  it('S3-12: the tile reads the same count and sentence as the top line, never "Three things are blocking work" under "5 things are in the way"', () => {
-    const says = '5 things are in the way. The one waiting longest is the inspection of Chemka 4, since Thursday 14 January.'
-    expect(tileSentence({ label: 'Blockers', value: '5', sub: '', says })).toBe(says)
   })
 })

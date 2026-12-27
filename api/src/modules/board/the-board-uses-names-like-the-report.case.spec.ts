@@ -60,9 +60,7 @@ describe('the board is wired to the same helpers', () => {
        place, so a column added to that table tomorrow is named the day it arrives. */
     /* Round 8: the whole ground still goes in, with each difference's place marked so the board can keep the labels its sides were
        stored with (withTheLabelsOfEachSide); no field of the row is read off before it. */
-    /* The 21 December demo run (F2.3): the whole row still goes in, with only its people widened to everybody ever on it, so the
-       letters are the ones the report was written with. */
-    expect(CODE).toMatch(/\(ground as any\)\.report = askTheReportsDoor\(\s*this\.reports,\s*(?:\/\*[^]*?\*\/\s*)?(?:\{ \.\.\.)?(?:withTheLabelsOfEachSide\()?ground as any(?:, labelsByPlace\))?(?:, participants: \(ground as any\)\.everyoneEver \})?,/);
+    expect(CODE).toMatch(/\(ground as any\)\.report = askTheReportsDoor\(\s*this\.reports,\s*(?:withTheLabelsOfEachSide\()?ground as any(?:, labelsByPlace\))?,/);
   });
 
   it('and nothing reads the report row before that line', () => {

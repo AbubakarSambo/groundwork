@@ -301,7 +301,7 @@ Who should we ask about pricing?`;
     expect(out.map((p) => p.kind)).toEqual(['date', 'question', 'decision', 'question', 'person']);
     expect(out[0].says).toBe('The quarter ends on 31 December.');
     expect(out[0].heading).toBe('A date, from Q4 notes.pdf. It would go in notes.');
-    expect(out[1].says).toBe('Your assistant will ask Aisha "Which accounts actually have a buying process?"');
+    expect(out[1].says).toBe('Groundwork will ask Aisha: "Which accounts actually have a buying process?"');
     expect(out[1].heading).toBe('A question, from Q4 notes.pdf. It would go in questions you want asked.');
     expect(out[1].note).toBe('This question is not asked until you confirm it. You can confirm it, change it or leave it out.');
     expect(out[2].says).toBe('It is not decided yet whether the Lagos target stays at 12m.');

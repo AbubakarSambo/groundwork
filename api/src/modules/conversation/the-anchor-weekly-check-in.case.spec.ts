@@ -145,10 +145,10 @@ describe('anchor piece 15: the weekly check-in, as the model reads it', () => {
         expect(member).not.toMatch(/depots on the new stock system/i);
       }
       const lead = await aWorld({ ...w, switchOn: true, asTheLead: true, onRecord }).compose();
-      expect(lead).toMatch(/depots on the new stock system.*the whole check-in is at 4 of 20/i);
+      expect(lead).toMatch(/depots on the new stock system, the whole check-in is at 4 of 20/i);
     }
     const ordinary = await aWorld({ switchOn: false, onRecord }).compose();
-    expect(ordinary).toMatch(/depots on the new stock system.*the whole check-in is at 4 of 20/i);
+    expect(ordinary).toMatch(/depots on the new stock system, the whole check-in is at 4 of 20/i);
   });
 
   it('ends on the short reminder, read last', async () => {

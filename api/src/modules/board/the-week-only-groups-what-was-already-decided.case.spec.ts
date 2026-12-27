@@ -41,9 +41,7 @@ describe('the manager\'s week groups what was already decided', () => {
      */
     expect(WEEK).toContain('const groundworkRaisedIt = !!w.escalatedAt;');
     expect(WEEK).toContain('itWasTakenFurther(w)');
-    /* CHANGED 23 December 2026 (retest 24, D-12-R24-02): this pinned "if (!theySaidSo && !groundworkRaisedIt) continue;". A wait only the
-       person says they took higher now reaches only the people in its check-in; decision 93, row 2, opened what Groundwork raised. */
-    expect(WEEK).toContain('if (!groundworkRaisedIt && !(theySaidSo && theReader)) continue;');
+    expect(WEEK).toContain('if (!theySaidSo && !groundworkRaisedIt) continue;');
   });
 
   it('says a wait was taken further to anybody who asks, but never as their own wait (decision 93, row 2: this pinned "only to whoever runs the check-in")', () => {
@@ -54,8 +52,6 @@ describe('the manager\'s week groups what was already decided', () => {
 
   it('reaches asked-to-be-shown only from what the person said about themselves', () => {
     expect(WEEK).toContain("where: { saidWhy: 'SKILL'");
-    /* A person's own record: read by whoever runs the check-in it was said in, never by the rest of the organisation (D-09-R25-01). */
-    expect(WEEK).toContain("ground: { organizationId, initiator: { email: { equals: key, mode: 'insensitive' } } }");
     /* And never from the other one. Putting a thing off is not a request to be taught. */
     expect(WEEK).not.toContain('CONFIDENCE');
   });

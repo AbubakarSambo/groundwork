@@ -11,7 +11,7 @@ import { reportsApi } from '@/api/reports'
  *
  * Amani (a Msingi Foods member, not a party to Imani Hassan's first ninety days) opened
  * `/grounds/:id/p` for that check-in. `groundsApi.get` correctly answered 403 and the page showed
- * GroundGone ("You cannot open this check-in"), which is deliberately silent on WHY
+ * GroundGone ("This check-in isn't available any more"), which is deliberately silent on WHY
  * (GW-PRI-04: a 403 and a 404 must read the same, or a stranger holding a stale link learns that
  * something real sits behind it). But `getMySpecificity` was gated only on `!!id`, so it fired
  * anyway, got its own 403, and - unlike `groundsApi.get` - was never called with
@@ -65,7 +65,7 @@ describe('a check-in the reader may not open asks for nothing else on /p', () =>
 
   it('shows the one GroundGone message, and asks nothing about a specificity record', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByText(/You cannot open this check-in/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/This check-in isn.t available any more/)).toBeTruthy())
     // The contradictory, privacy-leaking toast text must never appear alongside it.
     expect(screen.queryByText(/not yours to open/i)).toBeNull()
     expect(screen.queryByText(/whoever runs this check-in can let you in/i)).toBeNull()

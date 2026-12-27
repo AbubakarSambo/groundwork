@@ -148,7 +148,7 @@ describe('what a target with no number assumes', () => {
       draw({ targets: [pumps], viewerUserId, isTheLead })
       expect(screen.getByText('What this target assumes')).toBeTruthy()
       expect(document.body.textContent).not.toMatch(/quarter\. assumes/)
-      expect(rowText('t9')).toContain('No number has been set.')
+      expect(rowText('t9')).toContain('No number set')
     })
   }
   it('and the lead writing it reads the same heading on the box', async () => {

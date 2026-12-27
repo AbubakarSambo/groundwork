@@ -3,6 +3,7 @@ import { RemindService } from '../conversation/remind.service';
 import { everyoneElseHasAnswered } from '../conversation/the-last-one-we-are-waiting-for';
 import { haveNotCheckedInSaid, whoIsLeftToCheckIn } from './who-has-not-checked-in-yet';
 import { withWhatGroundworkIs } from './what-groundwork-is';
+import { whoSeesWhatYouSayIn } from './who-sees-what-you-say';
 
 /**
  * THE ENGAGEMENT AUDIT'S THREE DEFECTS, AS THE RENDERED EMAIL READS TO EACH READER (7 October 2026).
@@ -43,7 +44,7 @@ describe('1. "Yours is the last one we are waiting for"', () => {
   it('leaves out the reader, somebody who only manages, somebody not let in yet, somebody whose account has gone, and somebody who declined', () => {
     const round = [
       p('done', 'COMPLETED'), p('vera', 'NOT_STARTED'),
-      p('manager', 'NOT_STARTED', { managingOnly: true }), p('held', 'NOT_STARTED', { notLetIn: true }),
+      p('manager', 'NOT_STARTED', { managingOnly: true }), p('held', 'NOT_STARTED', { user: { awaitingOrgApproval: true } }),
       p('left', 'NOT_STARTED', { user: { isActive: false } }), p('no', 'DECLINED'),
     ];
     expect(everyoneElseHasAnswered('vera', round)).toBe(true);
@@ -56,7 +57,7 @@ describe('1. "Yours is the last one we are waiting for"', () => {
     const participants: Record<string, any> = {};
     const row = (id: string, status: string, emailAddress: string, extra: any = {}) => (participants[id] = {
       id, email: emailAddress, userId: `u-${id}`, lastNudgedAt: null, managingOnly: false, remindersStoppedAt: null, inviteToken: null, invitedAt: null,
-      user: { firstName: id, emailNotifications: true, isActive: true, deletedAt: null }, checkIns: [{ id: `ci-${id}`, status }], ...extra,
+      user: { firstName: id, emailNotifications: true, isActive: true, deletedAt: null, awaitingOrgApproval: false }, checkIns: [{ id: `ci-${id}`, status }], ...extra,
     });
     row('abigail', 'COMPLETED', 'a@x.test'); row('james', 'COMPLETED', 'j@x.test'); row('lucy', 'COMPLETED', 'l@x.test'); row('vera', 'NOT_STARTED', 'v@x.test'); row('wairimu', 'NOT_STARTED', 'w@x.test');
     const prisma: any = {
@@ -76,7 +77,7 @@ describe('1. "Yours is the last one we are waiting for"', () => {
     const toVera = sent.find((m) => m.to === 'v@x.test');
     expect(toVera).toBeDefined();
     expect(text(toVera.html)).toContain('Your check-in for session 1 on "Kenya launch" is still open.');
-    expect(text(toVera.html)).not.toMatch(/last one (?:we are|I am) waiting for|shared their side/);
+    expect(text(toVera.html)).not.toMatch(/last one we are waiting for|shared their side/);
     /* Wairimu finishes: now Vera really is the last one. */
     participants.wairimu.checkIns = [{ id: 'ci-wairimu', status: 'COMPLETED' }];
     sent.length = 0;
@@ -86,7 +87,7 @@ describe('1. "Yours is the last one we are waiting for"', () => {
 });
 
 describe('2. who has not checked in yet', () => {
-  const who = (id: string, first: string, done: boolean, extra: any = {}) => ({ id, managingOnly: false, user: { email: `${first.toLowerCase()}@x.test`, firstName: first, isActive: true, deletedAt: null }, checkIns: done ? [{}] : [], ...extra });
+  const who = (id: string, first: string, done: boolean, extra: any = {}) => ({ id, managingOnly: false, user: { email: `${first.toLowerCase()}@x.test`, firstName: first, isActive: true, deletedAt: null, awaitingOrgApproval: false }, checkIns: done ? [{}] : [], ...extra });
 
   it('counts when the mail is sent, without the person who just checked in or the lead reading it', () => {
     /* After Lucy, the third, checked in, the lead (Wairimu) and Amina and Kwame had not. The lead is the reader. */
@@ -104,7 +105,7 @@ describe('2. who has not checked in yet', () => {
   });
 
   it('leaves out anybody who only manages, was not let in yet, or is gone', () => {
-    const round = [who('amina', 'Amina', false), who('m', 'Mo', false, { managingOnly: true }), who('h', 'Hana', false, { notLetIn: true, user: { email: 'h@x.test', firstName: 'Hana' } }), who('g', 'Gone', false, { user: { email: 'g@x.test', firstName: 'Gone', isActive: false } })];
+    const round = [who('amina', 'Amina', false), who('m', 'Mo', false, { managingOnly: true }), who('h', 'Hana', false, { user: { email: 'h@x.test', firstName: 'Hana', awaitingOrgApproval: true } }), who('g', 'Gone', false, { user: { email: 'g@x.test', firstName: 'Gone', isActive: false } })];
     expect(whoIsLeftToCheckIn(round as any, { justCheckedIn: 'x', readerEmail: 'lead@x.test' })).toEqual({ names: ['Amina'], count: 1 });
   });
 
@@ -126,21 +127,19 @@ describe('3. what Groundwork is, and who sees what people say', () => {
        the paragraph (the-footer-says-only-what-is-true.spec). The reminder to a participant is the mail the paragraph is for. */
     await email.sendNudge('lucy@x.test', 'Kenya launch', 'https://app.test/g', undefined, undefined, null, 'p1');
     const read = text(sent[0].html);
-    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the paragraph no longer says who reads what. */
-    expect(read).toContain('Groundwork is where the people involved in a piece of work each say how it is going in their own words, and get one shared record back. How Groundwork handles your answers');
-    expect(read).not.toMatch(/Nobody else reads your conversation|shares a team report/);
+    expect(read).toContain('Groundwork is where the people involved in a piece of work each say how it is going in their own words, and get one shared record back. You see your own report straight away. The person who runs it shares a team report when it is ready. Nobody else reads your conversation. How Groundwork handles your answers');
     expect(read).not.toMatch(/not shown to anybody|does not quote you|privately/i);
   });
 
   it('a cohort, where people do not see each other: whoever runs it can, the others cannot', async () => {
     const { email, sent } = theMails({ scenario: 'COHORT_CHECK', peersVisibleToEachOther: null, organization: { name: 'Baridi Appliances' }, organizationId: 'org-1', overWhatsApp: null });
     await email.sendParticipantInvite('amani@baridi.test', 'Wairimu', 'Founders cohort', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', groundId: 'g-2' });
-    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the invitation no longer says who reads what. */
-    expect(text(sent[0].html)).not.toMatch(/Nobody else reads your conversation|reads it too/);
+    expect(text(sent[0].html)).toContain('You see your own report straight away. The person who runs it reads it too. Nobody else reads your conversation.');
   });
 
-  it('the footer says what Groundwork is, and nothing about who reads what', () => {
-    expect(text(withWhatGroundworkIs('<p>hello</p>', 'sendReportReady'))).toBe('hello Groundwork is where the people involved in a piece of work each say how it is going in their own words, and get one shared record back. How Groundwork handles your answers');
+  it('a cohort mail ends with the cohort wording, because the footer is given the check-in’s own sentence', () => {
+    const cohort = whoSeesWhatYouSayIn({ scenario: 'COHORT_CHECK', peersVisibleToEachOther: null, organization: { name: 'Baridi Appliances' } });
+    expect(text(withWhatGroundworkIs('<p>hello</p>', 'sendReportReady', cohort))).toBe('hello Groundwork is where the people involved in a piece of work each say how it is going in their own words, and get one shared record back. You see your own report straight away. The person who runs it reads it too. Nobody else reads your conversation. How Groundwork handles your answers');
   });
 
   it('the report notice says it too, instead of "it does not quote anybody"', async () => {

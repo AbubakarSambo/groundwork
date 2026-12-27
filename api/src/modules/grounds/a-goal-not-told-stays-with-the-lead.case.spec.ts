@@ -301,18 +301,3 @@ describe('a goal not told for a week (decision 56, item 4), on the Context page'
     expect(got).not.toMatch(/scheduling|stock counts/i);
   });
 });
-
-/**
- * A SENTENCE GOES WHOLE, NEVER CUT AT A QUOTE (N2: D-02-R11-01). D2U2's report stored a step that read only '" and record the answer
- * directly.': the sentence about Wairimu's untold downtime goal was cut at the question mark inside her Friday question, the first half
- * dropped and the tail kept. Both halves are one sentence, and it goes whole; the sentence after it stays.
- */
-describe('a sentence with a question quoted in it, read by somebody the goal was not told to', () => {
-  const goal = 'Reefer plug-in downtime no more than 4 hours a week';
-  it('goes whole, and leaves no fragment behind', () => {
-    const step = 'Ask Wairimu Kamau, "Which reefers lost power this week, for how long, and who was told?" and record the answer directly, since reefer plug-in downtime no more than 4 hours a week is her aim. Then file it on the board.';
-    expect(withoutGoalsNotToldIn({ move: step }, [goal]).move).toBe('Then file it on the board.');
-    const notReached = 'The check-ins never asked Wairimu Kamau "Which reefers lost power this week, for how long, and who was told?", reefer plug-in downtime no more than 4 hours a week being her aim.';
-    expect(withoutGoalsNotToldIn({ about: [notReached] }, [goal]).about).toEqual([]);
-  });
-});

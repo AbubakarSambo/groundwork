@@ -111,7 +111,7 @@ describe('the nudge on WhatsApp, as the morning job sends it', () => {
     const sendFor = jest.fn(async (..._a: any[]) => ({ sent: true }));
     const prisma: any = {
       platformSetting: { findUnique: jest.fn(async () => (opts.on === false ? { value: { on: false } } : { value: { on: true } })) },
-      checkIn: { findMany: jest.fn(async (q: any) => (q.where.sessionNumber !== undefined ? [{ status: 'NOT_STARTED', participant: { managingOnly: false, user: {} } }, { status: 'NOT_STARTED', participant: { managingOnly: false, user: {} } }] : rows)) },
+      checkIn: { findMany: jest.fn(async (q: any) => (q.where.sessionNumber !== undefined ? [{ status: 'NOT_STARTED', participant: { managingOnly: false, user: { awaitingOrgApproval: false } } }, { status: 'NOT_STARTED', participant: { managingOnly: false, user: { awaitingOrgApproval: false } } }] : rows)) },
       groundParticipant: { findMany: jest.fn(async () => rows.map((r) => ({ id: r.participantId, userId: r.participant.userId, ground: { organizationId: 'org-1' } }))) },
       organization: { findMany: jest.fn(async () => [{ id: 'org-1' }]) },
       leaveRequest: { findMany: jest.fn(async () => (opts.onLeave ? [{ userId: 'u-rukia', organizationId: 'org-1', startsOn: new Date(Date.now() - DAY), endsOn: new Date(Date.now() + DAY) }] : [])) },

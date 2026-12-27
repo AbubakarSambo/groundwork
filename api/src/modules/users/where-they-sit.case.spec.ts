@@ -87,11 +87,11 @@ describe('the People list', () => {
    * guest from Ouma Agencies who has switched in to look. And Sam belongs only to Ouma.
    */
   const accounts: any = {
-    miriam: { id: 'miriam', email: 'miriam@baridi.co.ke', firstName: 'Miriam', lastName: 'Wanjiku', organizationId: 'ouma', role: 'ADMIN', isActive: true, isEmailVerified: true, createdAt: new Date('2026-07-01'), phoneNumber: null, deletedAt: null },
-    peter: { id: 'peter', email: 'peter@ouma-agencies.co.ke', firstName: 'Peter', lastName: 'Ouma', organizationId: 'baridi', role: 'GUEST', isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-22'), phoneNumber: null, deletedAt: null },
-    sam: { id: 'sam', email: 'sam@ouma.co', firstName: 'Sam', lastName: 'O', organizationId: 'baridi', role: 'ADMIN', isActive: true, isEmailVerified: true, createdAt: new Date('2026-06-01'), phoneNumber: null, deletedAt: null },
+    miriam: { id: 'miriam', email: 'miriam@baridi.co.ke', firstName: 'Miriam', lastName: 'Wanjiku', organizationId: 'ouma', role: 'ADMIN', isActive: true, isEmailVerified: true, createdAt: new Date('2026-07-01'), phoneNumber: null, awaitingOrgApproval: false, deletedAt: null },
+    peter: { id: 'peter', email: 'peter@ouma-agencies.co.ke', firstName: 'Peter', lastName: 'Ouma', organizationId: 'baridi', role: 'GUEST', isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-22'), phoneNumber: null, awaitingOrgApproval: false, deletedAt: null },
+    sam: { id: 'sam', email: 'sam@ouma.co', firstName: 'Sam', lastName: 'O', organizationId: 'baridi', role: 'ADMIN', isActive: true, isEmailVerified: true, createdAt: new Date('2026-06-01'), phoneNumber: null, awaitingOrgApproval: false, deletedAt: null },
     /* Pendo left Baridi: her account is inactive, her membership row is still there. */
-    pendo: { id: 'pendo', email: 'pendo@baridi.co.ke', firstName: 'Pendo', lastName: 'Mwita', organizationId: 'baridi', role: 'MEMBER', isActive: false, isEmailVerified: true, createdAt: new Date('2026-08-01'), phoneNumber: null, deletedAt: null },
+    pendo: { id: 'pendo', email: 'pendo@baridi.co.ke', firstName: 'Pendo', lastName: 'Mwita', organizationId: 'baridi', role: 'MEMBER', isActive: false, isEmailVerified: true, createdAt: new Date('2026-08-01'), phoneNumber: null, awaitingOrgApproval: false, deletedAt: null },
   };
   const memberships = [
     { userId: 'miriam', organizationId: 'baridi', role: 'MEMBER', level: 'Sales rep', team: 'Sales', reportsToUserId: 'wairimu' },
@@ -162,8 +162,7 @@ describe('the People list', () => {
     const { service } = aList();
     (service as any).prisma.groundParticipant.findMany = jest.fn(async () => [
       /* Added by name: the row has no account yet, only the address the invitation went to. */
-      /* Updated for the 21 December demo run (F1.6): "not opened" is said only where the invitation went (`invitedAt`), so the row says it went. */
-      { id: 'p-peter', userId: null, email: 'Peter@Ouma-Agencies.co.ke', createdAt: new Date('2026-09-22'), invitedAt: new Date('2026-09-22'), acceptedAt: null, cameThroughTheLink: false, partyType: 'PARTICIPANT', ground: { id: 'g1', label: 'Sales team, Q3' }, checkIns: [] },
+      { userId: null, email: 'Peter@Ouma-Agencies.co.ke', createdAt: new Date('2026-09-22'), partyType: 'PARTICIPANT', ground: { id: 'g1', label: 'Sales team, Q3' }, checkIns: [] },
     ]);
     const { data } = await service.findAll('baridi', { page: 1, limit: 100 } as any, 'grace');
     expect(data.find((p: any) => p.id === 'peter')).toMatchObject({
@@ -175,10 +174,8 @@ describe('the People list', () => {
     const { service, asked } = aList();
     const { data } = await service.findAll('baridi', { page: 1, limit: 100 } as any, 'grace');
     /* Another company's check-ins are never counted here: each person's load is private. */
-    /* And only the places still held (leftAt), the check-in's own rule (the 21 December demo run, F1.6). */
     expect(asked[0]).toEqual({
       ground: { organizationId: 'baridi' },
-      leftAt: null,
       OR: [{ userId: { in: ['miriam', 'peter'] } }, { userId: null, email: { in: ['miriam@baridi.co.ke', 'peter@ouma-agencies.co.ke'] } }],
     });
     expect(data.find((p: any) => p.id === 'miriam')).toMatchObject({
@@ -191,28 +188,25 @@ describe('the People list', () => {
 
 describe('"Not let in" (Hafsah, 29 September)', () => {
   /*
-   * decline() (who-is-waiting-at-the-door.service.ts) leaves the place held, on purpose,
-   * because the person may still belong somewhere else. So this organisation's own answer has to
-   * be read from ITS OWN latest request, not from the hold alone: declined reads "not let in";
+   * decline() (who-is-waiting-at-the-door.service.ts) leaves awaitingOrgApproval set on purpose,
+   * because the account may still belong somewhere else. So this organisation's own answer has to
+   * be read from ITS OWN latest request, not from that flag alone: declined reads "not let in";
    * still pending reads "waiting".
    */
   const accounts: any = {
-    grace: { id: 'grace', email: 'grace@outside.co.ke', firstName: 'Grace', lastName: 'N', organizationId: 'baridi', role: 'MEMBER', isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-20'), phoneNumber: null, deletedAt: null },
-    faraji: { id: 'faraji', email: 'faraji@outside.co.ke', firstName: 'Faraji', lastName: 'M', organizationId: 'baridi', role: 'MEMBER', isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-21'), phoneNumber: null, deletedAt: null },
+    grace: { id: 'grace', email: 'grace@outside.co.ke', firstName: 'Grace', lastName: 'N', organizationId: 'baridi', role: 'MEMBER', isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-20'), phoneNumber: null, awaitingOrgApproval: true, deletedAt: null },
+    faraji: { id: 'faraji', email: 'faraji@outside.co.ke', firstName: 'Faraji', lastName: 'M', organizationId: 'baridi', role: 'MEMBER', isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-21'), phoneNumber: null, awaitingOrgApproval: true, deletedAt: null },
   };
-  /* Updated 15 December 2026 (group C third review): both wait by the one fact of waiting, their place here held, not a flag on the sign-in. */
   const memberships = [
-    { userId: 'grace', organizationId: 'baridi', role: 'MEMBER', level: null, team: null, reportsToUserId: null, heldForASeat: true },
-    { userId: 'faraji', organizationId: 'baridi', role: 'MEMBER', level: null, team: null, reportsToUserId: null, heldForASeat: true },
+    { userId: 'grace', organizationId: 'baridi', role: 'MEMBER', level: null, team: null, reportsToUserId: null },
+    { userId: 'faraji', organizationId: 'baridi', role: 'MEMBER', level: null, team: null, reportsToUserId: null },
   ];
   function aService(requests: { userId: string; status: string; createdAt: Date }[]) {
     const prisma: any = {
       organizationMembership: {
         findMany: jest.fn(async (args: any) => {
-          /* Updated 15 December 2026 (group C fifth review): the People page reads waiting through the one reader at the door, which asks for the
-             held places of these people by id, so the store answers that question as the database would. No assertion changed. */
-          const mine = memberships.filter((m) => m.organizationId === args.where.organizationId && (!args.where.userId?.in || args.where.userId.in.includes(m.userId)) && (args.where.heldForASeat === undefined || m.heldForASeat === args.where.heldForASeat));
-          if (args.select?.user) return mine.map((m) => ({ userId: m.userId, role: m.role, heldForASeat: m.heldForASeat, user: accounts[m.userId] }));
+          const mine = memberships.filter((m) => m.organizationId === args.where.organizationId);
+          if (args.select?.user) return mine.map((m) => ({ role: m.role, user: accounts[m.userId] }));
           return mine;
         }),
         count: jest.fn(async () => memberships.length),
@@ -238,7 +232,7 @@ describe('"Not let in" (Hafsah, 29 September)', () => {
   it('a person still waiting on an answer comes back as waiting, not not-let-in', async () => {
     const service = aService([{ userId: 'faraji', status: 'PENDING', createdAt: new Date('2026-09-21') }]);
     const { data } = await service.findAll('baridi', { page: 1, limit: 100 } as any, 'grace');
-    expect(data.find((p: any) => p.id === 'faraji')).toMatchObject({ notLetIn: false, waitingToBeLetIn: true });
+    expect(data.find((p: any) => p.id === 'faraji')).toMatchObject({ notLetIn: false, awaitingOrgApproval: true });
   });
 
   it('only their latest request to this organisation decides it, not an older declined one', async () => {

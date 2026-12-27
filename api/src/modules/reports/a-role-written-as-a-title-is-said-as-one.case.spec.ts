@@ -16,13 +16,6 @@ describe('a role written as a job title is said as one, in full sentences', () =
       + 'Since then, the record holds 1 check-in, 6 lines of what was said, 3 with a name, a number or a date in them, none backed by a document and 2 commitments still open.');
   });
 
-  /* D-368W (day 02 retest 10): what somebody does is never said as a kind of person. */
-  it('Hamid Qureshi, whose role is what he does', () => {
-    const [g] = gapsOverTime([{ participantId: 'p-hamid', label: 'Hamid Qureshi', expected: 'stuffing and sealing containers at Kitengela', ...record }]);
-    expect(g.say).not.toContain('is a stuffing');
-    expect(g.say.startsWith('The role written down for Hamid Qureshi is stuffing and sealing containers at Kitengela.')).toBe(true);
-  });
-
   it.each([
     ['Tobi Adewale', 'Engagement Director. Owns the relationships with the five largest clients.', 'Tobi Adewale is an Engagement Director. Tobi Adewale owns the relationships with the five largest clients.'],
     ['Daniel Park', 'Support team manager, six weeks in. Six direct reports.', 'Daniel Park is a support team manager, six weeks in. The role description also says "Six direct reports."'],

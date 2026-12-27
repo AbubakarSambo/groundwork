@@ -49,7 +49,7 @@ describe('the first message to a number', () => {
     const { wa } = aSender({});
     expect((await wa.sendFor('org-1', '+254700000001', OPEN_TEXT, { kind: 'checkin-open', params: OPEN })).sent).toBe(true);
     expect(what().template.name).toBe('groundwork_first_contact');
-    expect(read(what())).toBe('This is Ask Kito Foods. Hi Amani, your check-in for Sales team, Q4 is open. It takes about ten minutes, and you can answer right here. Just reply when you are ready. Not you? Reply STOP.');
+    expect(read(what())).toBe('This is Groundwork, writing for Kito Foods. Hi Amani, your check-in for Sales team, Q4 is open. It takes about ten minutes, and you can answer right here. Reply START to begin. Not you? Reply STOP.');
   });
 
   it('the second is the ordinary message, with nothing added', async () => {
@@ -67,7 +67,7 @@ describe('the first message to a number', () => {
   it('any kind of first message carries it, an approval too', async () => {
     const { wa } = aSender({});
     await wa.sendFor('org-1', '+254700000001', 'Hi Wairimu, Amani has asked for leave from Tuesday 20 October to Thursday 22 October, and it is waiting for you. Reply here to approve or decline it, or open Groundwork to read it first.', { kind: 'request-waiting', params: ['Wairimu', 'Amani', 'leave from Tuesday 20 October to Thursday 22 October'] });
-    expect(read(what())).toBe('This is Ask Kito Foods. Hi Wairimu, Amani has asked for leave from Tuesday 20 October to Thursday 22 October, and it is waiting for you. Reply here to approve or decline it, or open Groundwork to read it first. Not you? Reply STOP.');
+    expect(read(what())).toBe('This is Groundwork, writing for Kito Foods. Hi Wairimu, Amani has asked for leave from Tuesday 20 October to Thursday 22 October, and it is waiting for you. Reply here to approve or decline it, or open Groundwork to read it first. Not you? Reply STOP.');
   });
 
   it('until Meta approves it, a first message is recorded as not sent, never sent without the protection', async () => {

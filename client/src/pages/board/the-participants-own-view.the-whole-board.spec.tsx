@@ -156,7 +156,7 @@ describe('the participant’s own view, first (board-as-participant.txt)', () =>
 
   it('says the picture is shared once the server itself says `teamPicture.shared`, not from a round count, and links to it', async () => {
     me = { id: 'u-miriam', firstName: 'Miriam', role: 'MEMBER' }
-    renderBoard(board({ teamPicture: { shared: true, yourOwnReport: 'Your own report is ready now.' } }))
+    renderBoard(board({ teamPicture: { shared: true } }))
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     /*
      * BOARD REVIEW, SALES PIECE C, ITEM 6: "IT IS READY"/"IT IS BELOW" REPLACED. "Today's team
@@ -207,7 +207,7 @@ describe('the participant’s own view, first (board-as-participant.txt)', () =>
     }))
     await screen.findByRole('heading', { name: 'Sales team, Q3' })
     expect(screen.getByText('Your deals, day by day')).toBeTruthy()
-    expect(screen.getByText('You have no deals yet.')).toBeTruthy()
+    expect(screen.getByText('You have no deals on record yet.')).toBeTruthy()
   })
 
   it('Wairimu, who runs the check-in, reads her board exactly as before - no personal view, no fold', async () => {

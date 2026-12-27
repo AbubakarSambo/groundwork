@@ -2,13 +2,16 @@ import { ForbiddenException } from '@nestjs/common';
 import { GroundMode, GroundScenario } from '@prisma/client';
 import { ReportsService } from './reports.service';
 import { BoardService } from '../board/board.service';
-import { WAITING_FOR_AN_ADMINS_YES } from '../participants/held-for-a-seat';
+import {
+  CANNOT_READ_THE_REPORT_YET,
+  CANNOT_OPEN_THE_BOARD_YET,
+} from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
 
 /**
  * REQUEST 49: SOMEBODY HELD FOR A SEAT READS NO REPORT.
  *
  * Faraji joined a check-in through an open link while no seat was free. His account and his
- * participant row exist, but he is waiting for an admin to let him into the
+ * participant row exist, but he is `awaitingOrgApproval`: waiting for an admin to let him into the
  * organisation. The check-in already refused him. `GET /grounds/:id/report` served him the released
  * team report with 200, every name in it.
  *
@@ -56,12 +59,9 @@ function reportsFor(held: boolean) {
       findUnique: jest.fn(async ({ where }: any) => ({
         role: where.id === 'lead-user' ? 'ADMIN' : 'MEMBER',
         organizationId: 'org1',
+        awaitingOrgApproval: where.id === 'faraji' ? held : false,
       })),
     },
-    /* Updated 15 December 2026 (group C fourth review): Faraji waits by the one fact of waiting, his place here held with a request for an
-       admin's yes; the old flag on his sign-in is no longer read by anybody. Every privacy assertion below is as it was. */
-    organizationMembership: { findUnique: jest.fn(async ({ where }: any) => ({ role: 'MEMBER', heldForASeat: held && where?.userId_organizationId?.userId === 'faraji' })), findMany: jest.fn(async ({ where }: any) => (held && where?.heldForASeat === true && (where?.userId?.in ?? []).includes('faraji') ? [{ userId: 'faraji' }] : [])) },
-    membershipRequest: { findFirst: jest.fn(async ({ where }: any) => (held && where?.userId === 'faraji' && where?.status === 'PENDING' ? { id: 'r-faraji' } : null)), findMany: jest.fn(async () => (held ? [{ userId: 'faraji', status: 'PENDING', decidedByUserId: null, decidedAt: null }] : [])) },
     reportActivation: { findUnique: jest.fn(async () => ({ status: 'ACTIVATED' })), findMany: jest.fn(async () => []), upsert: jest.fn(async () => ({})) },
     reportRound: { findMany: jest.fn(async () => [{ sessionNumber: 1, sharedPicture: RELEASED.sharedPicture, agreements: [], divergences: [], centralQuestion: 'x', takenAt: new Date() }]) },
     recordEntry: { findMany: jest.fn(async () => []) },
@@ -75,7 +75,7 @@ function reportsFor(held: boolean) {
 }
 
 function boardFor(held: boolean) {
-  /* findFirst: the board reads the lead's first check-in for "The report on what you set up will be in My work in a moment" (3 November 2026). */
+  /* findFirst: the board reads the lead's first check-in for "Your full report is ready in a moment" (3 November 2026). */
   const none = { findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null), count: jest.fn(async () => 0) };
   const ground = {
     id: 'g1', scenario: GroundScenario.NEW_PROJECT, mode: GroundMode.SHARED, organizationId: 'org1',
@@ -89,11 +89,7 @@ function boardFor(held: boolean) {
   };
   const prisma: any = {
     ground: { findUnique: jest.fn(async () => ground) },
-    user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org1' })) },
-    /* Updated 15 December 2026 (group C fourth review): Faraji waits by the one fact of waiting, his place here held with a request for an
-       admin's yes; the old flag on his sign-in is no longer read by anybody. Every privacy assertion below is as it was. */
-    organizationMembership: { findUnique: jest.fn(async ({ where }: any) => ({ role: 'MEMBER', heldForASeat: held && where?.userId_organizationId?.userId === 'faraji' })), findMany: jest.fn(async ({ where }: any) => (held && where?.heldForASeat === true && (where?.userId?.in ?? []).includes('faraji') ? [{ userId: 'faraji' }] : [])) },
-    membershipRequest: { findFirst: jest.fn(async ({ where }: any) => (held && where?.userId === 'faraji' && where?.status === 'PENDING' ? { id: 'r-faraji' } : null)), findMany: jest.fn(async () => (held ? [{ userId: 'faraji', status: 'PENDING', decidedByUserId: null, decidedAt: null }] : [])) },
+    user: { findUnique: jest.fn(async ({ where }: any) => ({ role: 'MEMBER', organizationId: 'org1', awaitingOrgApproval: where.id === 'faraji' ? held : false })) },
     recordEntry: none, workMention: none, checkIn: none, groundDependency: none, patternDetection: none,
     groundObjective: none, groundObjectiveSnapshot: none, groundParticipant: none,
   };
@@ -123,17 +119,13 @@ describe('Faraji, held for a seat, on every report route', () => {
     const { served, refused } = await whatHeIsServed(call(reportsFor(true)));
     expect(served).toBeNull();
     expect(refused).toBeInstanceOf(ForbiddenException);
-    /* Updated 15 December 2026 (group C fifth review, items 1 and 4): every report route refuses by the one refusal of a check-in, which reads
-       waiting in the check-in's own organisation, so the second, report-only sentence was never reached on a real database and is deleted.
-       Faraji reads the one sentence somebody waiting reads everywhere. The refusal and the no-name check are as they were. */
-    expect(refused.message).toBe(WAITING_FOR_AN_ADMINS_YES);
+    expect(refused.message).toBe(CANNOT_READ_THE_REPORT_YET);
     expect(refused.message).not.toMatch(/Rukia|Faraji|stock count/);
   });
 
-  /* Updated 15 December 2026 (group C fifth review): this pinned the deleted report-only sentence; it now pins the one he reads. */
-  it('reads: "An admin has not let you into this organisation yet, so the board and the reports open once they do. You can do your own check-in in the meantime."', () => {
-    expect(WAITING_FOR_AN_ADMINS_YES).toBe(
-      'An admin has not let you into this organisation yet, so the board and the reports open once they do. You can do your own check-in in the meantime.',
+  it('reads: "You can read this check-in\'s report once an admin at the organisation that invited you approves you joining it."', () => {
+    expect(CANNOT_READ_THE_REPORT_YET).toBe(
+      "You can read this check-in's report once an admin at the organisation that invited you approves you joining it.",
     );
   });
 
@@ -141,11 +133,7 @@ describe('Faraji, held for a seat, on every report route', () => {
     const { served, refused } = await whatHeIsServed(boardFor(true).get('g1', 'faraji'));
     expect(served).toBeNull();
     expect(refused).toBeInstanceOf(ForbiddenException);
-    /* Updated 15 December 2026 (group C fourth review, the coordinator's decision for the client): Faraji, on this check-in and waiting for
-       an admin's yes, reads the one sentence somebody waiting reads everywhere (nobody-waiting-for-the-organisation-reads-the-check-in):
-       what opens once he is let in, and that he may do his own check-in meanwhile. Only this expected sentence changed; the refusal and
-       every other assertion here are as they were. */
-    expect(refused.message).toBe(WAITING_FOR_AN_ADMINS_YES);
+    expect(refused.message).toBe(CANNOT_OPEN_THE_BOARD_YET);
   });
 });
 

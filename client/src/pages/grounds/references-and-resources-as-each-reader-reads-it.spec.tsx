@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReferencesAndResourcesPage } from './ReferencesAndResources'
@@ -8,7 +8,7 @@ import { groundTabs, checkInHeaderTabs } from './ground-tabs'
 
 /**
  * REFERENCES AND RESOURCES, AS EACH READER READS IT (Release 1B, pull request 2 of 3). The sales check-in of the B6 pictures,
- * "Sales team, Q4" at Baridi Appliances, rendered from what the server serves each reader (the payloads are the server's, word for
+ * "Sales team, Q4" at Drop Access, rendered from what the server serves each reader (the payloads are the server's, word for
  * word, as references-and-resources-as-each-reader-is-served-it.spec.ts proves them):
  *  - Grace Achieng, who runs it, reads every section in the pictures' order, with Add, her suggestions and People;
  *  - Kevin, a team member, reads the same sections without Add, suggestions or People, and only his own evidence;
@@ -101,7 +101,7 @@ const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h
 beforeEach(() => vi.clearAllMocks())
 
 describe('Grace, who runs it, reads every section in the pictures’ order', () => {
-  it('the top line, Ask about this work and Add, then the sections in order, her notes on people last', async () => {
+  it('the top line, Ask about this work and Add, then the sections in order, People last', async () => {
     renderAs(SERVED_TO_GRACE, true)
     await screen.findByText(SERVED_TO_GRACE.topLine)
     expect(screen.getByRole('button', { name: 'Ask about this work' })).toBeTruthy()
@@ -111,7 +111,7 @@ describe('Grace, who runs it, reads every section in the pictures’ order', () 
     expect(adds[0].closest('[data-gw-references-top]')).toBeTruthy()
     await screen.findByText('120 dispensers sold with proof by 31 December.')
     expect(headings()).toEqual([
-      'About this work', 'Add these to About?', 'How we work', 'Documents', 'Proof your team added', 'Questions and answers', 'Your notes on people',
+      'About this work', 'Suggested from your check-ins', 'How we work', 'Documents', 'Evidence', 'Questions and answers', 'People',
     ])
   })
 
@@ -134,43 +134,33 @@ describe('Grace, who runs it, reads every section in the pictures’ order', () 
     expect(screen.getByText('The plan says “Never go below 4,200 a unit without asking me.”')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy()
-    expect(screen.getByText(/They never come up in anybody’s check-in\./)).toBeTruthy()
+    expect(screen.getByText('Your notes on each person. Their check-ins do not use them yet.')).toBeTruthy()
     expect(screen.getByText('Closes well. Doesn’t write down next steps.')).toBeTruthy()
     expect(screen.getByText('A next step and a day on every deal.')).toBeTruthy()
-    expect(screen.getByText('Written earlier. Their check-ins do not use these.')).toBeTruthy()
+    expect(screen.getByText('Written before References and resources. Their check-ins do not use these.')).toBeTruthy()
   })
 
   /* Changed 21 November 2026 (Batch E, N13). This said who else may read People ("Only you see this, and Otieno, ..."), a privacy note on a screen, which the
-     standards forbid. Who may read it is the backend's rule and is unchanged; the screen says what People holds, whoever else may read it.
-     25 December 2026: the new design says "Only you see these." again. An admin who set up or approved the check-in is served these notes too
-     (theAdminsWhoAlsoReadYourPeopleNotes), so with one the sentence is not true, and the page must not say it. */
-  it('her notes on people never say only she sees them when an admin reads them too', async () => {
+     standards forbid. Who may read it is the backend's rule and is unchanged; the screen says what People holds, whoever else may read it. */
+  it('People says what it holds and no privacy note, whoever else may read it', async () => {
     const { unmount } = renderAs({ ...SERVED_TO_GRACE, peopleAlsoSeenBy: '' }, true)
-    expect(await screen.findByText(/They never come up in anybody’s check-in\./)).toBeTruthy()
+    expect(await screen.findByText('Your notes on each person. Their check-ins do not use them yet.')).toBeTruthy()
     unmount()
     renderAs({ ...SERVED_TO_GRACE, peopleAlsoSeenBy: 'Otieno, the admin who set up this check-in' }, true)
-    expect(await screen.findByText(/They never come up in anybody’s check-in\./)).toBeTruthy()
-    expect(document.body.textContent).not.toMatch(/Only you see|They never see/)
+    expect(await screen.findByText('Your notes on each person. Their check-ins do not use them yet.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Only you see this|They never see/)
   })
 
   it('Documents with who can see each, and every piece of evidence with what it belongs to', async () => {
     renderAs(SERVED_TO_GRACE, true)
     await screen.findByText('Juja Hardware price request.pdf')
-    /* The count sits beside the heading and the description beneath it (screenshot audit, 17 December 2026, group F). */
-    expect(screen.getByText('2 documents')).toBeTruthy()
+    expect(screen.getByText('2 documents.')).toBeTruthy()
     expect(screen.getByText('Joseph and you')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Proof your team added' }).closest('section')!.querySelector('.ds-section-head, .sec-h')!.textContent).toContain('2')
-    expect(screen.getByText('Photos, slips and documents your team added as proof. Each also shows on the board.')).toBeTruthy()
+    expect(screen.getByText('2 pieces of evidence. Photos, slips and documents your team added as proof. Each also shows on the board.')).toBeTruthy()
     expect(screen.getByText('Greenfield Hardware')).toBeTruthy()
-    /* Pages and filters show only when there is more than can be seen at once. */
-    expect(screen.queryByText(/Newest first/)).toBeNull()
-    expect(screen.queryByRole('combobox', { name: 'Person' })).toBeNull()
+    expect(screen.getByText('Newest first. 1 to 2 of 2.')).toBeTruthy()
     /* No line explaining the board (Hafsah, 25 October: no explaining how the product works). */
     expect(screen.queryByText('On the board, each deal shows its own evidence, so nobody has to scroll this list to find it.')).toBeNull()
-    cleanup()
-    renderAs({ ...SERVED_TO_GRACE, evidence: { ...SERVED_TO_GRACE.evidence, total: 60 } }, true)
-    expect(await screen.findByText('Newest first. 1 to 25 of 60.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
     expect(screen.getByRole('combobox', { name: 'Person' })).toBeTruthy()
   })
 })
@@ -180,7 +170,7 @@ describe('Kevin, a team member, never reads People, and cannot add', () => {
     renderAs(SERVED_TO_KEVIN, false)
     await screen.findByText('Your team’s reference for this work, kept by Grace.')
     await screen.findByText('120 dispensers sold with proof by 31 December.')
-    expect(headings()).toEqual(['About this work', 'How we work', 'Documents', 'Proof you added', 'Questions and answers'])
+    expect(headings()).toEqual(['About this work', 'How we work', 'Documents', 'Evidence', 'Questions and answers'])
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Ask about this work' })).toBeTruthy()
@@ -190,40 +180,9 @@ describe('Kevin, a team member, never reads People, and cannot add', () => {
 
   it('his own evidence, said as his, with no filter by person', async () => {
     renderAs(SERVED_TO_KEVIN, false)
-    await screen.findByRole('heading', { name: 'Proof you added' })
-    expect(screen.getByText('Proof you added in your check-ins. Each also shows on the board.')).toBeTruthy()
+    await screen.findByText('1 piece of evidence. Proof you added in your check-ins. Each also shows on the board.')
     expect(screen.getByText('You')).toBeTruthy()
-    /* Even with enough proof for the filters to show, there is none by person: he reads only his own. */
-    cleanup()
-    renderAs({ ...SERVED_TO_KEVIN, evidence: { ...SERVED_TO_KEVIN.evidence, total: 6 } }, false)
-    expect(await screen.findByRole('combobox', { name: 'When' })).toBeTruthy()
     expect(screen.queryByRole('combobox', { name: 'Person' })).toBeNull()
-  })
-})
-
-/* Screenshot audit, 17 December 2026, group F: Halima, a supplier guest, read four boxes side by side with three saying "Nothing
-   here yet.", a search box and two filters over no evidence, and "What doing well looks like is not stated yet.", which she cannot
-   change. Only what has something in it is drawn; the empty parts are named once. */
-describe('Halima, a guest on a check-in with almost nothing set, reads no empty boxes', () => {
-  const SERVED_TO_HALIMA = {
-    ...SERVED_TO_KEVIN,
-    topLine: 'Your team’s reference for this work, kept by Kevin.',
-    howWeWork: { rules: [{ id: 'r1', text: 'Kevin will only read what Halima Juma sends back and then decide.' }], stageNeeds: [], coaching: [], risks: [], startingSetSays: null },
-    documents: { total: 0, items: [], notOpenToYou: false },
-    evidence: { total: 0, page: 1, pageSize: 25, items: [], people: [] },
-  }
-  it('one Rules panel, one quiet line for the rest, no evidence filters, and no line about doing well', async () => {
-    ;(groundsApi.baselineHistory as any).mockResolvedValueOnce([])
-    renderAs(SERVED_TO_HALIMA, false)
-    await screen.findByText('Kevin will only read what Halima Juma sends back and then decide.')
-    expect(screen.getByRole('heading', { name: 'Rules' })).toBeTruthy()
-    for (const t of ['What each stage needs', 'Coaching', 'Risks to watch for']) expect(screen.queryByRole('heading', { name: t })).toBeNull()
-    expect(screen.getByText('No stages, coaching or risks have been set for this work.')).toBeTruthy()
-    expect(screen.queryByText(/Nothing here yet/)).toBeNull()
-    expect(screen.queryByRole('textbox', { name: 'Search evidence' })).toBeNull()
-    expect(screen.queryByRole('combobox', { name: 'When' })).toBeNull()
-    expect(screen.queryByText(/0 documents|0 pieces/)).toBeNull()
-    expect(document.body.textContent).not.toMatch(/doing well|good outcome/)
   })
 })
 
@@ -231,7 +190,7 @@ describe('the tab has one name for everybody (release batch 1, 4 November 2026: 
   it('says "References and resources" on the check-in page and the report pages, for the lead and for a team member', () => {
     for (const who of [{ canRunThisCheckIn: true, isAParty: false }, { canRunThisCheckIn: false, isAParty: true }]) {
       expect(groundTabs(who).find((t) => t.key === 'context')!.label).toBe('References and resources')
-      expect(checkInHeaderTabs('g-sales', who.canRunThisCheckIn ? { initiatorId: 'u' } : { participants: [{ userId: 'u' }] }, 'u').find((t) => t.key === 'context')!.label).toBe('References and resources')
+      expect(checkInHeaderTabs({ id: 'g-sales', ...who }).find((t) => t.key === 'context')!.label).toBe('References and resources')
     }
   })
 })

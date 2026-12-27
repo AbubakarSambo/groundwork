@@ -1,5 +1,5 @@
 import { factsAbout } from './the-facts-about-a-person';
-import { aPersonAsTheWriterReadsIt } from './the-picture-in-plain-sentences';
+import { factsAsLines } from './the-picture-in-plain-sentences';
 
 /**
  * "THE CEO ASKED ME TO ON SEPTEMBER 2ND" WAS ON THE RECORD AND REACHED NOBODY.
@@ -59,7 +59,7 @@ describe('the record says who asked, and so does the person’s paragraph', () =
       entry('PROGRESS', 'I began work on it on September 2nd.'),
       entry('INTENT', 'The CEO asked me to build it.'),
     ]) as any, 1)!;
-    const lines = aPersonAsTheWriterReadsIt(f, () => 'Ruth Njeri');
+    const lines = factsAsLines(f, () => 'Ruth Njeri');
     expect(lines).toContain('why they say they are on this work, in their words: "The CEO asked me to build it"');
   });
 

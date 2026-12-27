@@ -38,19 +38,12 @@ describe('a change said in Ask is put on record next to what it changes (Aisha, 
     const found = mean(said, theirs, 2);
     expect(found).toMatchObject({ checkInId: 'c1', participantId: 'p1' });
     /* Changed 26 October 2026 (polish round 3): nothing said in Ask is written to the record; Ask shows the line and says how to add the change. */
-    /* Changed 12 December 2026 (channels month, run 9, R9-23): an update is thanked first, not met with "I checked". */
-    /* Changed (day 01 retest 14): the line no longer calls what it just quoted "not on your record". */
-    expect(theChangePutOnRecord(found)).toBe('Thank you. On Wednesday 14 October, in “Fee notes”, you wrote “I will reach out to Jamii Clinics for the signed engagement letter on Tuesday”, and that stays on your record. To add what you have just told me, press Add something on your check-in, or say it in your next check-in. If you want somebody told, tell me who, and I will pass it on.');
+    expect(theChangePutOnRecord(found, said)).toBe('I checked. On Wednesday 14 October, in “Fee notes”, you wrote: “I will reach out to Jamii Clinics for the signed engagement letter on Tuesday.” What you have just told me is not on your record yet. To put it there, press Add something on your check-in, or say it in your next check-in.');
   });
   /* Changed 30 November 2026 (Halden round 2, change A): the model reads whether it is an update, not a count of four words; Ask shows the line only for what it read as an update. */
   it('whether it is an update is the model\'s reading, not a count of words', () => {
     const ask = require('fs').readFileSync(require('path').join(__dirname, 'assistant.service.ts'), 'utf8');
-    /* Changed 22 December 2026 (retest 21, D-02-R21-01): an update is checked against the record by the model, which works out which line,
-       promise or wait it is about; the word match that showed Achieng an unrelated genset line for her reach stacker update is gone. */
-    /* Changed 23 December 2026 (retest 22, D-02-R22-01, 17afa8867): the update is checked before any lane, not once every lane has shrugged, so
-       no lane's words take it first; still only where the model read it as an update. */
-    expect(ask).toContain("const checkedUpdate = understood?.kind === 'update' && userId && !inNoCheckIn ? await this.aCorrectionChecked(organizationId, userId, message) : null;");
-    expect(ask).not.toContain('theChangePutOnRecord(');
+    expect(ask).toContain("understood?.kind === 'update' && !askedOnWhatsApp()) {");
     expect(require('./a-correction-said-in-ask').aChangeOfTheirs).toBeUndefined();
   });
   it('one shared word is not enough to say which line they mean', () => {
@@ -69,12 +62,9 @@ describe('a statement about a request still waiting is answered with where it st
     expect(aWaitingRequestNamed("Kevin's leave is already approved.", [mercy])).toBeNull();
     expect(aWaitingRequestNamed('Mercy is on leave next week.', [mercy])).toBeNull();
   });
-  /* Changed 17 December 2026 (D-243): the proof line was decided by a word list, so "Tomas still has not paid my December commission" was told it
-     "counts as done once something shows it". No update said in Ask is asked for proof; the check-in asks where a claim goes on the record. */
-  it('an update is never asked for proof by its words, whether it claims a sale or complains of a payment not made', () => {
-    const line = { sentence: 'My December commission still has not been paid, Tomas keeps saying next week.', at: new Date('2026-10-14T09:00:00+03:00'), label: 'Kodi weekly delivery check' };
-    expect(kept(line, true)).toBe('Thank you. On Wednesday 14 October, in “Kodi weekly delivery check”, you wrote “My December commission still has not been paid, Tomas keeps saying next week”, and that stays on your record. To add what you have just told me, say it in your next check-in. If you want somebody told, tell me who, and I will pass it on.');
-    expect(kept(line)).not.toMatch(/counts as done|payment message|signed order/);
+  it('"a done deal" is kept as their word, and asks for what shows it', () => {
+    expect(kept({ sentence: 'Mama Pima wants 15 units.', at: new Date('2026-10-12T09:00:00+03:00'), label: 'Sales team, Q4' }, 'Mama Pima is a done deal, 15 units.'))
+      .toMatch(/It counts as done once something shows it, such as the payment message or the signed order\. To put it there, press Add something on your check-in, or say it in your next check-in\.$/);
   });
 });
 

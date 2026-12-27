@@ -36,7 +36,7 @@ const THE_READING = {
   classifiedScenario: 'TEAM_UPDATES',
   kindName: 'Get updates from your team',
 }
-const DONE = 'Send the invitation when you are ready.'
+const DONE = 'That’s everything I need to start. Send the invitation when you are ready.'
 
 function openStart() {
   render(

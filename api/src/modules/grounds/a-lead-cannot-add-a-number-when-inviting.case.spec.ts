@@ -5,7 +5,7 @@ import { ValidationPipe, BadRequestException } from '@nestjs/common';
 import { AddParticipantDto } from './dto/add-participant.dto';
 
 /**
- * ONE WRITER FOR A NUMBER (until 19 December 2026 the invitation carried none; see the change note below). Decision 106 item 6 ("Leads cannot add numbers when
+ * THE INVITATION ITSELF STILL CARRIES NO NUMBER. Decision 106 item 6 ("Leads cannot add numbers when
  * inviting") was replaced by Hafsah on 30 October 2026: "phone numbers are always shown and editable,
  * whether WhatsApp is on or off ... adding people, People and setup, and joining". The add form now asks
  * for a phone number, and it goes through the one writer for a lead's number, PATCH
@@ -18,28 +18,17 @@ const PIPE = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, t
 const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 describe('a lead inviting somebody', () => {
-  /*
-   * CHANGED 20 December 2026 (the 19 December demo run, issue 5, 10e6b3b14). A person known only by their number was added, and their number
-   * was kept after the invitation, so the invitation had nothing to go on and nothing reached them. The invitation now carries their number,
-   * and addParticipant keeps it first, through the same one writer for a lead's number (theLeadAddsAWhatsAppNumber), before the invitation
-   * goes. So there is still one writer for a number; the invitation is one more door to it. These two tests pinned the old "no number on the
-   * invitation" and now prove the new shape: one field, named phone, and kept only through the one writer.
-   */
-  it('can send a number with the invitation, in one field named phone, and no other name for a number', async () => {
-    const ok: any = await PIPE.transform({ email: 'amani@kito.test', phone: '+254700000001' }, { type: 'body', metatype: AddParticipantDto });
-    expect(ok.phone).toBe('+254700000001');
-    const err: any = await PIPE.transform({ email: 'amani@kito.test', whatsapp: '+254700000001' }, { type: 'body', metatype: AddParticipantDto }).catch((e) => e);
+  it('cannot send a number with the invitation: the API refuses it in a sentence', async () => {
+    const err: any = await PIPE.transform({ email: 'amani@kito.test', phone: '+254700000001' }, { type: 'body', metatype: AddParticipantDto }).catch((e) => e);
     expect(err).toBeInstanceOf(BadRequestException);
-    expect(JSON.stringify(err.getResponse())).toContain('property whatsapp should not exist');
+    expect(JSON.stringify(err.getResponse())).toContain('property phone should not exist');
   });
 
-  it('the number on the invitation is kept only through the one writer for a lead\'s number, before the invitation goes', () => {
+  it('the invitation has no field for a number of any name', () => {
+    const fields = Object.keys(new AddParticipantDto());
     const src = withoutComments(readFileSync(join(__dirname, 'dto', 'add-participant.dto.ts'), 'utf8'));
-    expect([...src.matchAll(/\b(phone|phoneNumber|whatsapp|mobile)\w*\??\s*:/gi)].map((m) => m[0].replace(/\W/g, ''))).toEqual(['phone']);
-    const service = withoutComments(readFileSync(join(__dirname, 'grounds.service.ts'), 'utf8'));
-    const keeper = service.slice(service.indexOf('private async theirNumberKeptFirst('), service.indexOf('}', service.indexOf('catch (err', service.indexOf('private async theirNumberKeptFirst('))));
-    expect(keeper).toContain('await theLeadAddsAWhatsAppNumber(this.prisma,');
-    expect(keeper).not.toMatch(/\.update\(|\.create\(|\.upsert\(/);
+    expect(src).not.toMatch(/\b(phone|phoneNumber|whatsapp|mobile)\w*\??\s*:/i);
+    expect(fields.some((f) => /phone|whatsapp|mobile/i.test(f))).toBe(false);
   });
 
   /*

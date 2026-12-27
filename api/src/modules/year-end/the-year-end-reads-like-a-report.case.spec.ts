@@ -98,9 +98,7 @@ describe('no file shows a code, a file name outside the index, or an HTML entity
     expect(text).toContain('The note for March says:');
     expect(text).toContain('The source is the note "Abuja office activity note, March 2026", forwarded on 11 November 2026.');
     /* Changed in the group 15 review: a document is named by its one name (aDocumentsName), from its own heading, never by a second rule (R82). */
-    /* CHANGED: R9-33 (0d1fe2717) stopped aDocumentsName giving the day to a name that names a month, so this line lost the day it arrived.
-       It now reads as the first part names the source, with the day: one name, and the day the section's title promises. */
-    expect(text).toContain('This is the note "Abuja office activity note, March 2026", forwarded on 11 November 2026.');
+    expect(text).toContain('This is the note "Abuja office activity note, March 2026", 11 November.');
     expect(text).not.toMatch(/The file is called|It says:/);
   });
 });

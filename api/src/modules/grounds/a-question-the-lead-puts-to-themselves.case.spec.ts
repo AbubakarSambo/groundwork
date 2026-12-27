@@ -37,7 +37,7 @@ describe('a question the lead writes to themselves', () => {
     const got = await read();
     const said = whatWeTookFromThat(got, { asking: true, reader: { participantId: 'pW' } })!;
     expect(said).toContain('You put this question to yourself, so it stays open for you and nobody else is asked it: "I need to decide whether we keep the Kisumu contract past March?"');
-    expect(said).toContain('Your assistant will ask Amani Wekesa "Which accounts actually have a buying process?"');
-    expect(said).not.toContain('Your assistant will ask Wairimu');
+    expect(said).toContain('Groundwork will ask Amani Wekesa: "Which accounts actually have a buying process?"');
+    expect(said).not.toContain('Groundwork will ask Wairimu');
   });
 });

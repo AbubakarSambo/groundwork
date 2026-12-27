@@ -2,7 +2,7 @@ import { WhatsAppForAnOrganisationService } from './whatsapp-for-an-organisation
 import { THANKS_ONLY } from './a-whatsapp-message-is-routed';
 
 /**
- * WhatsApp test, 20 November 2026, C28 and C29. Chidi wrote "That's right, finish." and read "Your check-in is finished. Your answers are in. Your record is being written."; he
+ * WhatsApp test, 20 November 2026, C28 and C29. Chidi wrote "That's right, finish." and read "Your check-in is complete and on record."; he
  * wrote "finish" again, and three seconds later got "Thank you, your answer for Sales team, Q4 is in. You will be told when the report is
  * ready." Neema, on two organisations' rosters, got the same line wrapped as a first message: "This is Groundwork, writing for Msingi Foods.
  * Thank you, your answer for Sales team, Q4 is in. You will be told when the report is ready. Not you? Reply STOP." Somebody who answered

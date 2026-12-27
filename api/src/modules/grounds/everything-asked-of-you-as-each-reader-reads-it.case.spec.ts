@@ -75,11 +75,6 @@ const dependencies = [
 
 function matches(row: any, where: any): boolean {
   return Object.entries(where ?? {}).every(([k, v]: [string, any]) => {
-    /* Changed 23 December 2026 (one-source plan, step 1): an open wait is asked through the one owner (theOpenWaits), whose where-clause has an
-       AND of ORs (a wait on no item, or on one not done), so this record reads those as the database does. */
-    if (k === 'AND') return (v as any[]).every((w) => matches(row, w));
-    if (k === 'OR') return (v as any[]).some((w) => matches(row, w));
-    if (v === null) return row[k] == null;
     if (v && typeof v === 'object' && 'in' in v) return v.in.includes(row[k]);
     if (v && typeof v === 'object' && 'equals' in v) return String(row[k]).toLowerCase() === String(v.equals).toLowerCase();
     return row[k] === v;

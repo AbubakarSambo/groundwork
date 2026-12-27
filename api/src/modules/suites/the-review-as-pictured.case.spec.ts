@@ -53,44 +53,7 @@ describe('Release 7: a review built from check-ins, as Wairimu reads Daniel\'s',
 
   it('gives his own view in his words, and says who decides and that he can appeal', () => {
     expect(r.ownView).toBe('“I didn’t know the target had changed to 8 until August. When the direction changed, I moved quickly.”');
-    expect(r.decides).toBe('Nobody has decided this review yet. Wairimu decides and gives the reasons. Daniel’s own view is in. Daniel then reads the decision and the reasons, and can appeal.');
-  });
-});
-
-/* D-16-04 (20-day run, retest 4): his own view not added is said from the review's state, and never as "their view". */
-describe('D-16-04: his own view, said from where the review stands', () => {
-  const decided = { byFirst: 'Lilian', on: '2027-01-14', appealed: false };
-  it('Lilian, before deciding, reads that Collins’s own view is not in yet', () => {
-    expect(theReviewAsPictured({ ...BASE, theirView: null, readerDecides: true, who: 'Collins', personFirst: 'Collins', isThePerson: false } as any).ownView).toBe('Collins’s own view is not in yet.');
-  });
-  it('once decided, nobody reads that his view is still to come', () => {
-    expect(theReviewAsPictured({ ...BASE, theirView: null, decided, who: 'Collins', personFirst: 'Collins', isThePerson: false } as any).ownView).toBe('Collins’s own view was not added before the decision.');
-    expect(theReviewAsPictured({ ...BASE, theirView: null, decided, who: 'you', isThePerson: true } as any).ownView).toBe('You did not add your own view before the decision.');
-  });
-});
-
-/* D-16-04 (20-day run): one stage, read from the review's own row, for each reader. Lilian read "You decided it" above "The review is a draft". */
-describe('Release 7: where the review stands is read from the review, for each reader', () => {
-  const decided = { byFirst: 'Wairimu', on: '2026-10-02', appealed: false };
-  it('the writer, before deciding, reads "you" and is told his own view is not in yet', () => {
-    const r = theReviewAsPictured({ ...BASE, theirView: null, readerDecides: true, who: 'Daniel', isThePerson: false });
-    expect(r.decidesHeading).toBe('You decide');
-    expect(r.decides).toBe('Nobody has decided this review yet. You decide and give the reasons. Daniel’s own view is not in yet, so ask for it before you decide. Daniel then reads the decision and the reasons, and can appeal.');
-  });
-  it('the writer, once decided, reads that she decided it and on which day, and never that it is a draft', () => {
-    const r = theReviewAsPictured({ ...BASE, readerDecides: true, decided: { ...decided, byFirst: 'you' }, who: 'Daniel', isThePerson: false });
-    expect(r.decidesHeading).toBe('You decided');
-    expect(r.decides).toBe('You decided this review on 2 October. Daniel reads the decision and the reasons, and can appeal.');
-    expect(JSON.stringify(r)).not.toMatch(/draft|Nobody has decided/);
-  });
-  it('the person, once decided and appealed, reads who decided and that he appealed', () => {
-    const r = theReviewAsPictured({ ...BASE, decided: { ...decided, appealed: true }, who: 'you', isThePerson: true });
-    expect(r.decidesHeading).toBe('Wairimu decided');
-    expect(r.decides).toBe('Wairimu decided this review on 2 October. You have appealed it.');
-  });
-  it('the person, before the decision and with no view, is asked for it', () => {
-    const r = theReviewAsPictured({ ...BASE, theirView: null, who: 'you', isThePerson: true });
-    expect(r.decides).toBe('Nobody has decided this review yet. Wairimu decides and gives the reasons. Add your own view before Wairimu decides. You then read the decision and the reasons, and you can appeal.');
+    expect(r.decides).toBe('The review is a draft. Wairimu decides and gives the reasons. Daniel sees them, can add their side, and can appeal.');
   });
 });
 
@@ -99,7 +62,7 @@ describe('Release 7: the same review, as Daniel reads his own', () => {
     const r = theReviewAsPictured({ ...BASE, who: 'you', isThePerson: true });
     expect(r.readings[1].says).toBe('When the direction changed on 15 September, you changed or stopped 2 of your goals within 3 days.');
     expect(r.committedHeading).toBe('What you committed to, and what you did');
-    expect(r.decides).toBe('Nobody has decided this review yet. Wairimu decides and gives the reasons. You have added your own view. You then read the decision and the reasons, and you can appeal.');
+    expect(r.decides).toBe('The review is a draft. Wairimu decides and gives the reasons. You see them, can add your side, and can appeal.');
   });
 });
 

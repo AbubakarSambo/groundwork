@@ -99,10 +99,7 @@ function boardFor(requestingUserId: string, viewerRole = 'MEMBER', opts: { mayWo
     }),
     checkIn: model('checkIn', { findMany: jest.fn(async () => JSON.parse(JSON.stringify(CHECK_INS))) }),
     groundDependency: model('groundDependency', {
-      /* Changed 23 December 2026 (one-source plan, step 1): the waits are one table, read by the check-in's account for every section. This
-         read used to give a second, different wait (the fuel allowance) beside the ground's own, to show the tile never took the other one;
-         there is no other one now, so it gives the ground's waits. */
-      findMany: jest.fn(async () => JSON.parse(JSON.stringify(theGround.dependencies ?? []), (k, v) => (/At$/.test(k) && typeof v === 'string' ? new Date(v) : v))),
+      findMany: jest.fn(async () => [{ status: 'BLOCKING', fromParticipantId: 'p-aisha', onParticipantId: null, what: "the fuel allowance for October", onLabel: null }]),
     }),
     groundDocument: model('groundDocument', {
       findMany: jest.fn(async () => [{ createdAt: new Date('2026-09-21T09:00:00Z') }]),
@@ -142,10 +139,8 @@ describe('the lead reads the board in sentences', () => {
     const b = await boardFor('u-wairimu', 'MEMBER', {}, gNamed).board;
     expect(b.howItIsGoing.glance.inTheWay.oldest).toBe("the approval for Machakos's second tranche");
     const tile = b.quickRead.find((t: any) => t.label === 'Blockers');
-    /* Changed 23 December 2026 (one-source plan, step 1): the tile reads the same waits as the top line, so it is the top line's sentence
-       (theBlockersTileIsTheTopLine), where it used to say its own from a second read of the waits. */
-    expect(tile.says).toMatch(/^One thing is in the way\. Aisha Otieno has been waiting for the approval for Machakos's second tranche since \d+ \w+\.$/);
-    expect(tile.says).toBe(b.howItIsGoing.glance.inTheWay.says);
+    expect(tile.sub).toContain("Work is held up by the approval for Machakos's second tranche.");
+    expect(tile.sub).not.toContain('fuel allowance');
   });
 });
 

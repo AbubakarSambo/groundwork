@@ -28,12 +28,9 @@ describe('the check-in-not-open state', () => {
    * check-ins". The org-switch sentence is now one cause among a set this screen names
    * without ever saying which one applies - see GroundGone.tsx's own comment on GW-PRI-04.
    */
-  /* D-017: the prototype's heading, "This check-in isn't available any more", and its "Whoever ran it ended it or
-     removed it." were untrue for a live check-in the reader may not open. Both now hold for every cause. */
-  it('has a heading true for every cause, and both ways out', () => {
+  it('has the prototype’s heading and both ways out', () => {
     show()
-    expect(screen.getByRole('heading', { name: 'You cannot open this check-in' })).toBeTruthy()
-    expect(screen.queryByText(/available any more|Whoever ran it ended it/)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'This check-in isn’t available any more' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open my work' })).toHaveAttribute('href', '/you')
     expect(screen.getByRole('link', { name: 'Go to Check-ins' })).toHaveAttribute('href', '/grounds')
   })
@@ -43,9 +40,9 @@ describe('the check-in-not-open state', () => {
     expect(screen.getByText(/switched away from/)).toBeTruthy()
   })
 
-  it('names every ordinary cause at once, never which, and says what was written is not lost', () => {
+  it('says what was written is not lost, in the prototype\u2019s words', () => {
     show()
-    expect(screen.getByText(/It may have ended or been removed, or it may not be one you are part of\. Anything you wrote is kept in your own history\./)).toBeTruthy()
+    expect(screen.getByText(/Whoever ran it ended it or removed it\. What you wrote is kept in your own history\./)).toBeTruthy()
   })
 
   it('and does not say "not found", which reads as the product losing it', () => {

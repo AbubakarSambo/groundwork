@@ -15,7 +15,7 @@ describe('saying you are done on WhatsApp closes the check-in', () => {
     const said = h.said.join('\n');
     expect(said).not.toContain('Reply "finish"');
     expect(said).toContain('Thanks, Kevin.');
-    expect(said).toContain('Your check-in is finished. Your answers are in. Your record is being written.');
+    expect(said).toContain('Your check-in is complete and on record.');
   });
 
   // Changed 26 October 2026 (Hafsah: item 3): a check-in Groundwork closes now ends on its own; the server finishes it, so the phone is told it is complete and never asked to reply "finish".
@@ -27,6 +27,6 @@ describe('saying you are done on WhatsApp closes the check-in', () => {
     const said = h.said.join('\n');
     expect(said).not.toContain('Reply "finish"');
     expect(said).toContain('Thanks.');
-    expect(said).toContain('Your check-in is finished. Your answers are in. Your record is being written.');
+    expect(said).toContain('Your check-in is complete and on record.');
   });
 });

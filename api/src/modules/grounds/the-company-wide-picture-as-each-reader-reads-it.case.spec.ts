@@ -121,9 +121,6 @@ async function theWorld(opts: { extraGrounds?: any[]; adminMayOpen?: string[] } 
     organization: { findUnique: jest.fn(async () => ({ name: 'Baridi Appliances' })) },
     subject: table(subjects),
     ground: table(allGrounds),
-    /* Changed 24 December 2026 (one-source plan, step 4): each check-in's open waits come from its account, which reads its own waits, here
-       the ones each check-in above holds. */
-    groundDependency: { findMany: jest.fn(async ({ where }: any = {}) => allGrounds.filter((g) => g.id === where?.groundId).flatMap((g) => (g.dependencies ?? []).map((d: any) => ({ ...d, groundId: g.id, fromParticipantId: 'p-somebody', createdAt: ago(5) })))) },
     organizationMembership: table(memberships),
     person: table(persons),
     groundParticipant: { findMany: jest.fn(async () => []) },
@@ -184,7 +181,7 @@ describe('Grace, an admin, reads the whole picture', () => {
   it('reads how each priority is moving', async () => {
     const page = await (await theWorld()).read('grace');
     expect(page.priorities.map((p) => [p.title, p.reading])).toEqual([
-      ['Grow revenue 50%, enterprise first', { tag: 'Slow', says: '1 check-in feeds this priority, and 2 were finished in the last 30 days. People are waiting on 1 thing for it.' }],
+      ['Grow revenue 50%, enterprise first', { tag: 'Moving, but not enough of it', says: '1 check-in feeds this priority, and 2 were finished in the last 30 days. People are waiting on 1 thing for it.' }],
       ['Improve delivery', { tag: 'At risk', says: 'One handoff is stopping work on this priority, so delivery is not moving yet.' }],
       ['Build a stronger organisation', { tag: 'Nobody owns it yet', says: 'Nobody owns this priority yet and no check-in feeds it.' }],
     ]);
@@ -242,7 +239,7 @@ describe('Grace, an admin, reads the whole picture', () => {
 describe('Wairimu, a lead who runs the sales check-in, reads her share', () => {
   it('reads how priorities 1 and 3 are moving, and not priority 2, which rests on a check-in she may not open', async () => {
     const page = await (await theWorld()).read('wairimu');
-    expect(page.priorities.map((p) => p.reading?.tag ?? null)).toEqual(['Slow', null, 'Nobody owns it yet']);
+    expect(page.priorities.map((p) => p.reading?.tag ?? null)).toEqual(['Moving, but not enough of it', null, 'Nobody owns it yet']);
   });
 
   it('reads what each level understood, and never the name of a check-in she may not open', async () => {
@@ -352,7 +349,7 @@ describe('decision 93, row 23: a performance plan on the company page', () => {
 
   it('Grace, an admin with no access to the plan, reads what she read before, and no word of the plan', async () => {
     const page = await (await theWorld({ extraGrounds: [PIP], adminMayOpen: [] })).read('grace');
-    expect(page.priorities[0].reading).toEqual({ tag: 'Slow', says: BEFORE });
+    expect(page.priorities[0].reading).toEqual({ tag: 'Moving, but not enough of it', says: BEFORE });
     expect(JSON.stringify(page)).not.toMatch(/Tobi|six weeks|handover notes|Gigiri/);
   });
 

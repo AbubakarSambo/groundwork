@@ -8,8 +8,7 @@ import { theOutboxKey, mayItGo } from './the-one-outbox';
  */
 function anOutbox() {
   const keys = new Set<string>();
-  /* Updated 15 December 2026 (group C eighth review): the claim is one insert that skips a key already held, as the database does it. */
-  return { outboxClaim: { createMany: async ({ data }: any) => { const k = data[0].key; if (keys.has(k)) return { count: 0 }; keys.add(k); return { count: 1 }; } } };
+  return { outboxClaim: { create: async ({ data }: any) => { if (keys.has(data.key)) { const e: any = new Error('dup'); e.code = 'P2002'; throw e; } keys.add(data.key); return data; } } };
 }
 const AT = new Date('2026-11-20T08:54:00Z');
 
@@ -28,16 +27,11 @@ describe('one key per message', () => {
     expect(go).toEqual([true, false, false]);
   });
 
-  /* Changed 14 December 2026 (20-day run, D-049): a second check-in's invitation the same day was held back, so Kevin never got Mercy's
-     "Launch campaign photos" while Mercy was told he had been invited. Each check-in's invitation goes; the same one twice is still one. */
-  it('an invitation goes to a person once a day for each check-in, and every check-in\'s invitation goes', async () => {
+  it('an invitation goes to a person once a day, whichever check-in it is for', async () => {
     const db = anOutbox();
-    const invite = (about: string, kind = 'sendParticipantInvite') => theOutboxKey({ channel: 'email', to: 'kevin@kodilabs.test', kind, about, text: 'Mercy would like your take', at: AT });
-    expect(await mayItGo(db, invite('g-app-release'))).toBe(true);
-    expect(await mayItGo(db, invite('g-launch-photos'))).toBe(true);
-    /* The same check-in's invitation again that day, by either path, is the same mail. */
-    expect(await mayItGo(db, invite('g-launch-photos'))).toBe(false);
-    expect(await mayItGo(db, invite('g-launch-photos', 'PARTICIPANT_INVITE'))).toBe(false);
+    const invite = (about: string) => theOutboxKey({ channel: 'email', to: 'aisha@muchemi.test', kind: 'sendParticipantInvite', about, text: 'Wanjiru would like your take', at: AT });
+    expect(await mayItGo(db, invite('g-lit'))).toBe(true);
+    expect(await mayItGo(db, invite('g-fees'))).toBe(false);
   });
 
   it('being added to the organisation is not an invitation to a check-in, so Olu gets both on the same evening (bug 17)', async () => {
@@ -46,8 +40,8 @@ describe('one key per message', () => {
     /* As the mail door keys them: the sender's name is the kind. */
     expect(await mayItGo(db, key('sendUserInvite', null))).toBe(true);
     expect(await mayItGo(db, key('sendParticipantInvite', 'g-sales'))).toBe(true);
-    /* Changed 14 December 2026 (D-049): a second check-in's invitation the same day goes too. */
-    expect(await mayItGo(db, key('sendParticipantInvite', 'g-ward'))).toBe(true);
+    /* A second check-in's invitation the same day is still held back, as before. */
+    expect(await mayItGo(db, key('sendParticipantInvite', 'g-ward'))).toBe(false);
     /* And a notice to a lead about an invitation is its own mail. */
     expect(await mayItGo(db, theOutboxKey({ channel: 'email', to: 'olu@partnerco.test', kind: 'sendInviteBounced', about: 'p-1', text: 'y', at: AT }))).toBe(true);
   });
@@ -62,7 +56,7 @@ describe('one key per message', () => {
   });
 
   it('a key it cannot claim for another reason lets the message go', async () => {
-    expect(await mayItGo({ outboxClaim: { createMany: async () => { throw new Error('connection reset'); } } }, 'k')).toBe(true);
+    expect(await mayItGo({ outboxClaim: { create: async () => { throw new Error('connection reset'); } } }, 'k')).toBe(true);
     expect(await mayItGo({}, 'k')).toBe(true);
   });
 });

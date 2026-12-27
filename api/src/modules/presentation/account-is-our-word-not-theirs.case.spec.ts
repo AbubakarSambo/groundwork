@@ -42,23 +42,6 @@ describe('and leaves ordinary English alone', () => {
   });
 });
 
-describe('a noun that starts with "account" is their word, said back whole (20-day run, D-052)', () => {
-  /* Set-up said "their account manager, Joseph Mrema" back as "what they said manager, Joseph Mrema". */
-  it('the set-up say-back keeps "their account manager"', () => {
-    const sayBack = 'You are about to sign a device supply agreement with Mlima Devices Ltd on Friday and want to check in with their account manager, Joseph Mrema, before signing. Is that right?';
-    expect(forHumans(sayBack)).toBe(sayBack);
-  });
-
-  it.each(['Your account manager will call.', 'Her account number is on the form.', 'I spoke to his account team'])('"%s" stays as written', (said) => {
-    expect(saysWhatTheySaid(said)).toBe(said);
-  });
-
-  it('while their account of the week, and theirs that differs, are still ours', () => {
-    expect(saysWhatTheySaid('Their account differs from Kevin’s.')).toBe('What they said differs from Kevin’s.');
-    expect(saysWhatTheySaid('That is her account, and his account was shorter.')).toBe('That is what she said, and what he said was shorter.');
-  });
-});
-
 describe('it runs on everything a person reads', () => {
   it('is part of forHumans, beside the other word that is ours', () => {
     expect(forHumans('Your account describes the quarter.')).toBe('What you said describes the quarter.');

@@ -14,14 +14,13 @@ const base = { engine: null, nextOpens: null, finishing: false, onFinish: () => 
 
 describe('the end card says only the one sentence that would surprise a person', () => {
   it('says nothing about who sees what where a team report comes from this check-in', () => {
-    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the card takes no sentence about who reads it at all. */
-    render(<TheEndCard {...base} />)
+    render(<TheEndCard {...base} othersCanSeeWhatYouSay={true} whoCanReadWhatYouSay="You see your own report straight away. Wairimu shares a team report when it is ready. Nobody else reads your conversation." />)
     expect(screen.queryByText(/Your team will see what you said today/)).toBeNull()
     expect(screen.queryByText(/Nobody else reads your conversation/)).toBeNull()
   })
 
   it('never says a lone participant\'s words stay theirs alone', () => {
-    render(<TheEndCard {...base} />)
+    render(<TheEndCard {...base} othersCanSeeWhatYouSay={false} />)
     expect(screen.queryByText(/stays yours alone/)).toBeNull()
   })
 

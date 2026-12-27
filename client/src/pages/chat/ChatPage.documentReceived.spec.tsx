@@ -4,18 +4,30 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 /**
- * A FILE'S REPLY IS THE SERVER'S, SHOWN FROM THE CHECK-IN (the 21 December demo run, F1.9, F1.10).
- *
- * This spec once required the page to ask for the reply itself (POST /check-ins/:id/document-received) after the upload came back.
- * That was the fault: Ngozi's upload was slow, the page had closed, and her file was never answered. The server now writes the reply
- * when the file is stored (documents.service upload, with the check-in's id), and the page reads it from the transcript.
- * What she reads is checked in the-check-in-as-a-person-reads-it.spec.tsx; this keeps the page from asking for a second reply.
+ * documentReceived guard. POST /check-ins/:id/document-received was fully
+ * built server-side (conversation.service.ts) - a real model call that
+ * acknowledges the document by name and asks what it confirms - and fully
+ * bound client-side (conversationApi.documentReceived), but nothing ever
+ * called it. Uploading a document only ever produced a static, client-built
+ * "Document received" line; the promised AI follow-up question never fired.
+ * Source-level: the upload success handler must call conversationApi.
+ * documentReceived and append its reply as a real AI message.
  */
-const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'ChatPage.tsx'), 'utf8')
+const src = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), 'ChatPage.tsx'),
+  'utf8',
+)
 
-describe('ChatPage: the reply to a file comes from the check-in, never from a call of the page', () => {
-  it('sends the check-in with the file, and never asks for the reply itself', () => {
-    expect(src).toMatch(/documentsApi\.upload\(groundId, file, false, ctx, checkInId \? \{ checkInId \} : \{\}\)/)
-    expect(src).not.toMatch(/documentReceived|document-received/)
+describe('ChatPage: a fresh upload gets the engine\'s real follow-up, not just a static note', () => {
+  it('calls conversationApi.documentReceived after a successful upload', () => {
+    expect(src).toMatch(/conversationApi\.documentReceived\(checkInId\)/)
+  })
+
+  it('appends the real AI reply as a message (not only the static "Document received" line)', () => {
+    const uploadSuccessIdx = src.indexOf('onSuccess: async (doc, { ctx })')
+    const followupIdx = src.indexOf('conversationApi.documentReceived(checkInId)')
+    expect(uploadSuccessIdx).toBeGreaterThan(-1)
+    expect(followupIdx).toBeGreaterThan(uploadSuccessIdx)
+    expect(src).toMatch(/doc-followup-\$\{Date\.now\(\)\}/)
   })
 })

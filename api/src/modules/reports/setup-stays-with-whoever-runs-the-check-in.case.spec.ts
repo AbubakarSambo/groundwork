@@ -137,11 +137,9 @@ describe("a person's words about their target follow the target setting", () => 
   });
 
   it('the rule the board reads its lines with is the same one, the one rule for who may read a line', () => {
-    /* CHANGED 21 DECEMBER 2026 (fix plan 14, T5): each clause also leaves out a line its person later replaced (`replacedAt: null`), for every
-       reader, the lead included. Who may read whose target is unchanged. */
-    expect(theLinesThisReaderMayRead(thePerson('baraka'), 'THEIR_OWN')).toEqual({ replacedAt: null, NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: ['baraka'] }, participantId: { not: 'baraka' } }, { type: 'SUCCESS_DEFINITION', participantId: { not: 'baraka' } }] });
-    expect(theLinesThisReaderMayRead(THE_LEAD, 'THEIR_OWN')).toEqual({ replacedAt: null });
-    expect(theLinesThisReaderMayRead(thePerson('baraka'), 'EVERYBODY')).toEqual({ replacedAt: null, NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: ['baraka'] }, participantId: { not: 'baraka' } }] });
+    expect(theLinesThisReaderMayRead(thePerson('baraka'), 'THEIR_OWN')).toEqual({ NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: ['baraka'] }, participantId: { not: 'baraka' } }, { type: 'SUCCESS_DEFINITION', participantId: { not: 'baraka' } }] });
+    expect(theLinesThisReaderMayRead(THE_LEAD, 'THEIR_OWN')).toEqual({});
+    expect(theLinesThisReaderMayRead(thePerson('baraka'), 'EVERYBODY')).toEqual({ NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: ['baraka'] }, participantId: { not: 'baraka' } }] });
   });
 });
 

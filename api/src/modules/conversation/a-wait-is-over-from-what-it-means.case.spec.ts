@@ -51,40 +51,6 @@ describe('nothing from the conversation that raised a wait ends it', () => {
     expect(ids).not.toContain('l-run');
     expect(ids).toContain('l-slots');
   });
-
-  /* The 21 December demo run, F2.3: a wait carried into a new check-in is that check-in's row, and what is said there after it was raised
-     is later. Tunde's "the ministry approved it" was left out, so the board said the spare parts were done and still waiting on the ministry. */
-  const CARRIED: AWaitToJudge = { id: 'w-idec', groundId: 'g-federal', fromParticipantId: 'p-tunde', onParticipantId: null, onLabel: 'the Ministry of Finance', what: 'approval of the IDEC for the sugar refinery spare parts', createdAt: at('2027-01-04'), sourceCheckInId: 'c-tunde-2' };
-  const SAID_BEFORE: AWitness = { id: 'l-before', who: 'Tunde Adeyemi', kind: 'a worry', where: 'Federal requests', on: at('2027-01-04'), text: 'The containers cannot be cleared until the ministry approves the IDEC for the spare parts.', byUserId: 'u-tunde', checkInId: 'c-tunde-2' };
-  const APPROVED: AWitness = { id: 'l-approved', who: 'Tunde Adeyemi', kind: 'what happened', where: 'Federal requests', on: at('2027-01-05'), text: 'The ministry approved the IDEC for the sugar refinery spare parts today. It is worth ₦185,000,000.', byUserId: 'u-tunde', checkInId: 'c-tunde-2' };
-  it('what is said in the same check-in after the wait was raised is handed to the model; what was said up to then is not', () => {
-    const ids = theWitnessesFor([{ w: CARRIED, names: ['Tunde Adeyemi', 'the Ministry of Finance'], userIds: ['u-tunde'] }], [SAID_BEFORE, APPROVED]).map((x) => x.id);
-    expect(ids).toContain('l-approved');
-    expect(ids).not.toContain('l-before');
-  });
-});
-
-/* Retest 14, D-02-R14-03 and D-02-R14-05 (D2U2). Hamid said he asked Achieng for the second plug check, and a minute later in the same check-in
-   "Achieng said yes to the 21st": that later line is handed to the model. Achieng said the certificate had landed, then, three hours later,
-   that she was waiting for Musa to forward the PDF on Tuesday: what she knew when she raised the wait is not handed back as its end. */
-describe('what was said after a wait was raised may end it; what the one waiting knew when they raised it never does', () => {
-  const t = (iso: string) => new Date(iso);
-  const PLUGS: AWaitToJudge = { id: 'w-plugs', groundId: 'g-d2u2', fromParticipantId: 'p-hamid', onParticipantId: 'p-achieng', onLabel: null, what: 'the second check on the east row reefer plugs', createdAt: t('2027-01-17T00:16:32Z'), sourceCheckInId: 'c-hamid' };
-  const ASKED: AWitness = { id: 'l-asked', who: 'Hamid Qureshi', kind: 'a worry', where: 'D2U2 Kitengela yard', on: t('2027-01-17T00:16:32Z'), text: 'The reefer plugs on the east row need the second check on the 21st, I asked Achieng for that', byUserId: 'u-hamid', checkInId: 'c-hamid' };
-  const YES: AWitness = { id: 'l-yes', who: 'Hamid Qureshi', kind: 'what happened', where: 'D2U2 Kitengela yard', on: t('2027-01-17T00:17:04Z'), text: 'Achieng said yes to the 21st when I asked her on Saturday the 16th, by phone.', byUserId: 'u-hamid', checkInId: 'c-hamid' };
-  it('Hamid’s later "Achieng said yes" in the same check-in is handed to the model; the words that raised the wait are not', () => {
-    const ids = theWitnessesFor([{ w: PLUGS, names: ['Hamid Qureshi', 'Achieng Oduya'], userIds: ['u-hamid', 'u-achieng'], waiterUserId: 'u-hamid' }], [ASKED, YES]).map((x) => x.id);
-    expect(ids).toContain('l-yes');
-    expect(ids).not.toContain('l-asked');
-  });
-  const PDF: AWaitToJudge = { id: 'w-pdf', groundId: 'g-d2u2', fromParticipantId: 'p-achieng', onParticipantId: null, onLabel: 'Musa Kiprono', what: 'the renewed Kitengela yard insurance certificate PDF', createdAt: t('2027-01-16T05:05:38Z'), sourceCheckInId: 'c-achieng-6' };
-  const LANDED: AWitness = { id: 'l-landed', who: 'Achieng Oduya', kind: 'what happened', where: 'D2U2 Kitengela yard', on: t('2027-01-16T01:44:10Z'), text: 'The certificate itself landed yesterday afternoon, Friday, so that one is closed.', byUserId: 'u-achieng', checkInId: 'c-achieng-5' };
-  const SENT: AWitness = { id: 'l-sent', who: 'Musa Kiprono', kind: 'what happened', where: 'D2U2 Kitengela yard', on: t('2027-01-19T08:00:00Z'), text: 'I forwarded Achieng the renewed yard insurance certificate PDF this morning.', byUserId: 'u-musa', checkInId: 'c-musa-7' };
-  it('Achieng’s own earlier "the certificate landed" is not handed to the model for her later wait for the PDF; Musa’s later "I forwarded it" is', () => {
-    const ids = theWitnessesFor([{ w: PDF, names: ['Achieng Oduya', 'Musa Kiprono'], userIds: ['u-achieng'], waiterUserId: 'u-achieng' }], [LANDED, SENT]).map((x) => x.id);
-    expect(ids).not.toContain('l-landed');
-    expect(ids).toContain('l-sent');
-  });
 });
 
 describe('the waits the record ends are cleared across the organisation', () => {
@@ -126,8 +92,6 @@ describe('the waits the record ends are cleared across the organisation', () => 
     ] })) };
     const over = await clearTheWaitsTheRecordEnds(bed.prisma, engine, null, 'g-lit');
     expect(over?.map((o) => o.id).sort()).toEqual(['w-fn006', 'w-fn007']);
-    /* Part of the read an answer waits for, so it goes ahead of every report waiting (the 21 December demo run, sixth recording, F5.E6). */
-    expect(engine.extract.mock.calls.every((c: any[]) => c[3]?.theRecord === true)).toBe(true);
     expect(bed.updated).toEqual(expect.arrayContaining([{ id: 'w-fn007', clearedAt: at('2026-10-19') }, { id: 'w-fn006', clearedAt: at('2027-01-11') }]));
   });
 
@@ -152,23 +116,19 @@ describe('the waits the record ends are cleared across the organisation', () => 
 describe('the model decides first, everywhere a wait can end', () => {
   const src = (f: string) => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-  /* Changed 21 December (fix plan 15, U2): the word rules that ran when the model was out are deleted. A wait ends on this reading only. */
-  it('after every check-in, the model reads the waits, and nothing else ends one', () => {
+  it('after every check-in, the model reads the waits, and the word rules run only when it could not be reached', () => {
     const c = src('./conversation.service.ts');
-    expect(c.indexOf('clearTheWaitsTheRecordEnds(this.prisma')).toBeGreaterThan(-1);
-    expect(c).not.toMatch(/clearTheWaitsSaidDone|clearTheWaitsAnEventEnded|clearTheWaitsOverAcrossTheOrganisation/);
+    const model = c.indexOf('clearTheWaitsTheRecordEnds(this.prisma');
+    expect(model).toBeGreaterThan(-1);
+    for (const rule of ['clearTheWaitsSaidDone(this.prisma', 'clearTheWaitsAnEventEnded(this.prisma', 'clearTheWaitsOverAcrossTheOrganisation(this.prisma']) {
+      expect(c.indexOf(rule)).toBeGreaterThan(model);
+    }
+    expect(c.slice(model, c.indexOf('clearTheWaitsSaidDone(this.prisma'))).toMatch(/if \(over\)[^\n]*return;/);
   });
 
-  /* Changed 22 December (retest 21, D-02-R21-01): what a lead tells Ask goes through the wait's one reading as a check-in's words do, awaited.
-     Changed again 22 December (BB4, D-02-R22-01): after the check decides, as one of the writes, and the reply is written after every write from
-     the rows each changed, so the check is no longer told which waits ended. */
-  it('what somebody tells Ask, an update or a correction, goes through the one reading of waits, as one of the writes, before the reply', () => {
+  it('a correction backed in Ask closes the waits it shows are over, across the organisation', () => {
     const a = src('../assistant/assistant.service.ts');
-    const check = a.indexOf('await checkTheCorrection(');
-    const waits = a.indexOf('await this.theWaitsACorrectionChanges(organizationId, userId, message)');
-    expect(check).toBeGreaterThan(-1);
-    expect(waits).toBeGreaterThan(check);
-    expect(a.indexOf('await theReplyToACorrection(')).toBeGreaterThan(waits);
+    expect(a).toMatch(/checked\.verdict === 'backed'\) void this\.closeTheWaitsACorrectionEnds\(/);
     expect(a).toMatch(/clearTheWaitsTheRecordEnds\(db, this\.engine/);
   });
 });

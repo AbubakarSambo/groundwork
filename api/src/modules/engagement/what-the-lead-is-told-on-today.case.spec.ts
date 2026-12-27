@@ -12,7 +12,7 @@ import { theRestOfTheWeekIn } from '../email/the-leads-weekly-letter';
 const RELEASE = new Date('2026-10-01T00:00:00Z');
 const INVITED = new Date('2026-10-08T08:00:00Z');
 const NOW = new Date('2026-10-11T09:30:00Z');
-const person = (id: string, first: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, invitedAt: INVITED, createdAt: INVITED, lastNudgedAt: null, user: { firstName: first, lastName: null }, checkIns: [{ status: 'NOT_STARTED' }], ...extra });
+const person = (id: string, first: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, invitedAt: INVITED, createdAt: INVITED, lastNudgedAt: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, checkIns: [{ status: 'NOT_STARTED' }], ...extra });
 const REPORT = { weekStart: '2026-10-05', whatChanged: { moved: [] }, forNextWeek: [{ do: 'Name one owner for the distributor relationship.', why: 'Nobody owns the next step with the distributor.' }, { do: 'Ask finance to confirm the discount limit.', why: 'Two people gave two different limits.' }] };
 
 function world(over: { needs?: any[]; outstanding?: string[]; report?: any } = {}) {
@@ -53,7 +53,7 @@ describe('Baraka, who leads the check-in', () => {
     expect(mail.lines[0].startsWith('Hello Baraka. ')).toBe(true);
     expect(started[0]).toMatchObject({ groundId: 'g1', title: mail.subject, detail: mail.lines[0].slice('Hello Baraka. '.length), action: { label: 'See who has started', to: '/grounds/g1' } });
     expect(started[0].detail).toMatch(/^Kito and Lerato were invited to "Distributor review" on /);
-    expect(started[0].title).toBe('None of the people you invited has started "Distributor review" yet');
+    expect(started[0].title).toBe('Nobody has started "Distributor review" yet');
     expect(got.count).toBe(got.needs.length);
   });
 
@@ -67,7 +67,7 @@ describe('Baraka, who leads the check-in', () => {
   });
 
   it('is not told a sentence Today already says, nor one the daily nudge\'s page says', async () => {
-    const onTheCards = await world({ needs: [{ key: 'x', title: 'None of the people you invited has started "Distributor review" yet', detail: null }] }).today('u-lead');
+    const onTheCards = await world({ needs: [{ key: 'x', title: 'Nobody has started "Distributor review" yet', detail: null }] }).today('u-lead');
     expect(rowsOf(onTheCards, 'started-')).toHaveLength(0);
     const inTheNudge = await world({ outstanding: ['Name one owner for the distributor relationship. Nobody owns the next step with the distributor.'] }).today('u-lead');
     expect(rowsOf(inTheNudge, 'week-').map((n) => [n.title, n.detail])).toEqual([['Ask finance to confirm the discount limit. Two people gave two different limits.', 'In Distributor review.']]);

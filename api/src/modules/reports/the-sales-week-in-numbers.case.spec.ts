@@ -83,8 +83,6 @@ function aSalesCheckIn(kindOfWork: string | null = 'sales org', deals = DEALS, r
     id: 'g1', organizationId: 'org', initiatorId: 'u-grace', createdByUserId: 'u-grace', scenario: 'SALES_TEAM_CHECK', peersVisibleToEachOther: true,
     whoSeesTargets: 'THEIR_OWN', cadence: 'DAILY', kindOfWork, workStages: ['Contacted', 'Need established', 'Pitched', 'Quoted', 'Won'],
     participants: PARTIES, objectives: OBJECTIVES, personObjectives: [],
-    /* The same three check-ins, as the round's one owner reads them from the ground (R4, 20 December 2026). */
-    checkIns: CHECK_INS,
   };
   const prisma: any = {
     ground: { findUnique: jest.fn(async () => ground) },
@@ -95,8 +93,6 @@ function aSalesCheckIn(kindOfWork: string | null = 'sales org', deals = DEALS, r
     recordEntry: { findMany: jest.fn(async () => LINES) },
     workItem: { findMany: jest.fn(async () => deals) },
     groundObjectiveSnapshot: { findMany: jest.fn(async () => []) },
-    /* The week reads each target through where-each-thing-stands-now.ts (one-source audit R3, 20 December), from its own table. */
-    groundObjective: { findMany: jest.fn(async () => OBJECTIVES.map((o: any) => ({ ...o, groundId: 'g1' }))) },
     groundCommitment: { findMany: jest.fn(async () => []) },
     groundDependency: { findMany: jest.fn(async () => []) },
     patternDetection: { findMany: jest.fn(async () => []) },
@@ -195,7 +191,7 @@ describe('a check-in that is not sales', () => {
     const { tiles, stored } = await tilesFor(GRACE, null);
     expect(stored().eachPerson.sales).toBeUndefined();
     expect(tiles.join('\n')).not.toMatch(/sales closed|moved stage|stall rule/);
-    expect(tiles.join('\n')).toMatch(/things people said this week (has|have) a photo or document behind (it|them)/);
+    expect(tiles.join('\n')).toMatch(/with a photo or document behind them/);
   });
 });
 
@@ -214,7 +210,7 @@ describe('Release 1\'s sales board switched off for the organisation', () => {
     /* The week's deals are still kept, because writers only add; they are not served. */
     expect(before.stored().eachPerson.sales).toBeDefined();
     expect(before.tiles.join('\n')).not.toMatch(/sales closed|moved stage|stall rule|proof of payment/);
-    expect(before.tiles.join('\n')).toMatch(/things people said this week (has|have) a photo or document behind (it|them)/);
+    expect(before.tiles.join('\n')).toMatch(/with a photo or document behind them/);
     expect(before.tiles[0]).toBe('100% of check-ins made this week');
   });
 

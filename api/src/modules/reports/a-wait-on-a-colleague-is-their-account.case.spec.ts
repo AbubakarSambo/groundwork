@@ -22,7 +22,7 @@ describe('a wait on a colleague or the lead is the account of the person who sai
 
   it('tells the model to write it as what they say, and a fact only when the other person confirms it', () => {
     const flat = asRun.replace(/\s+/g, ' ');
-    expect(flat).toContain('IS WHAT THE PERSON WHO SAID IT SAYS, NEVER A FACT');
+    expect(flat).toContain('IS THE ACCOUNT OF THE PERSON WHO SAID IT, NEVER A FACT');
     expect(flat).toContain('"Participant A says Participant A is waiting on Participant B for the Kenya Power contacts."');
     expect(flat).toContain("It is a fact only when the other person's own block confirms it: they said they owe that thing or promised it.");
     expect(flat).toContain('A move about it asks the person who said it what was in their own hands');

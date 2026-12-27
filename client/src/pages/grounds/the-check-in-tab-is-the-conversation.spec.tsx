@@ -59,7 +59,7 @@ function sessionTwo(over: Record<string, any> = {}) {
     checkIns: [
       { id: 'c1', sessionNumber: 1, status: 'COMPLETED', participantId: 'p-lead', completedAt: '2027-02-08' },
       { id: 'k1', sessionNumber: 1, status: 'COMPLETED', participantId: 'p-k', completedAt: '2027-02-08' },
-      { id: 'k2', sessionNumber: 2, status: 'NOT_STARTED', participantId: 'p-k', availableFrom: tomorrowAt8(), opensLater: true },
+      { id: 'k2', sessionNumber: 2, status: 'NOT_STARTED', participantId: 'p-k', availableFrom: tomorrowAt8() },
     ],
     roundCompletions: [{ sessionNumber: 1 }],
     boardRenders: true,
@@ -81,7 +81,7 @@ function renderAt(path: string, route: string, page: React.ReactElement) {
 const THE_PAGE_IN_BETWEEN = [
   /Session 2 of 12\.\s*Three|have checked in for session/, /See what each person said/, /Read how to run one/, /^Your turn\./,
   /It went back to session/, /report so far is ready to read/, /Check in yourself/, /Add context/, /Your check-ins/,
-  /You run this check-in and answer nothing/, /The report shows where you and the others agree/,
+  /You check in when you choose/, /The report shows where you and the others agree/,
 ]
 
 beforeEach(() => {
@@ -94,7 +94,7 @@ describe('the lead’s Check-in tab', () => {
     ;(groundsApi.get as any).mockResolvedValue(sessionTwo())
     const { container } = renderAt('/grounds/g1?tab=chat', '/grounds/:id', <GroundAdminPage />)
     expect((await screen.findByTestId('the-conversation')).getAttribute('data-check-in')).toBe('c1')
-    expect(screen.getByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
     const text = container.textContent ?? ''
     for (const gone of THE_PAGE_IN_BETWEEN) expect(text).not.toMatch(gone)
     expect(openSpy).not.toHaveBeenCalled()
@@ -104,7 +104,7 @@ describe('the lead’s Check-in tab', () => {
     ;(groundsApi.get as any).mockResolvedValue(sessionTwo())
     renderAt('/grounds/g1?tab=chat', '/grounds/:id', <GroundAdminPage />)
     await screen.findByTestId('the-conversation')
-    for (const name of ['Board', 'Check-in', 'My work', 'People']) {
+    for (const name of ['Board', 'Check-in', 'My work', 'People and setup']) {
       expect(screen.getByRole('tab', { name })).toBeTruthy()
     }
     expect(screen.getByRole('tab', { name: 'Check-in', selected: true })).toBeTruthy()
@@ -125,7 +125,7 @@ describe('a team member’s Check-in tab', () => {
     const { container } = renderAt('/grounds/g1/p?tab=chat', '/grounds/:id/p', <GroundParticipantPage />)
     expect((await screen.findByTestId('the-conversation')).getAttribute('data-check-in')).toBe('k1')
     expect(screen.getByText(/^Your next check-in opens tomorrow at 8/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
     const text = container.textContent ?? ''
     for (const gone of THE_PAGE_IN_BETWEEN) expect(text).not.toMatch(gone)
     expect(text).not.toContain('Your next check-in is open now')

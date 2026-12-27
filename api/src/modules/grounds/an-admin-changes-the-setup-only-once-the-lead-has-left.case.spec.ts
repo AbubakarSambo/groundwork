@@ -2,10 +2,10 @@ import { ForbiddenException } from '@nestjs/common';
 import { GroundsService } from './grounds.service';
 
 /**
- * WHO CHANGES A CHECK-IN'S SET-UP ON THE SERVER. Decision 119, H10 had it the lead's alone, and an admin's only once the lead had left.
- * Changed with the 19 December demo run, issue 8 (an exception to decision 63, for Hafsah to confirm): an admin of the organisation keeps its
- * check-ins right while the lead is there too, its name, rhythm, length, start, day and time and how it runs. The lead's own settings, who sees
- * whose answers and whose numbers, stay the lead's until she has left. A member never may. Four readers for every writer.
+ * DECISION 119, H10: AN ADMIN WHO DOES NOT RUN A CHECK-IN CANNOT CHANGE ITS SET-UP ON THE SERVER,
+ * UNLESS THE LEAD HAS LEFT (the screen already said so through `mayChangeSetup`; the server let any
+ * admin of the organisation through). Four readers for every writer: the lead, an admin while the
+ * lead is there, an admin after the lead has left, and a member.
  */
 const LEAD = 'u-lead';
 const ADMIN = 'u-admin';
@@ -33,51 +33,20 @@ function makeService(leadHasLeft: boolean) {
   return { service, update };
 }
 
-/* Everything an admin of the organisation may change while the lead is there. */
 const writers: Array<[string, (s: any, who: string) => Promise<any>]> = [
+  ['who sees targets', (s, who) => s.setWhoSeesTargets('g1', who, true)],
   ['expecting them to unblock', (s, who) => s.setExpectThemToUnblock('g1', who, false)],
   ['simpler words', (s, who) => s.setSimplerWords('g1', who, true)],
+  ['who sees whom', (s, who) => s.setPeerVisibility('g1', who, true)],
   ['people working together', (s, who) => s.setPeopleWorkTogether('g1', who, true)],
   ['the name', (s, who) => s.updateTimeline('g1', who, { label: 'New name' })],
   ['the rhythm', (s, who) => s.updateTimeline('g1', who, { cadence: 'WEEKLY' })],
   ['the timeline', (s, who) => s.updateTimeline('g1', who, { timelineWeeks: 8 })],
   ['the start date', (s, who) => s.updateTimeline('g1', who, { startsAt: '2026-11-01' })],
   ['the day check-ins land on (request 194)', (s, who) => s.updateTimeline('g1', who, { cadenceAnchorDay: 1 })],
-  ['the time its question goes out', (s, who) => s.updateTimeline('g1', who, { opensAt: '09:00' })],
-  ['the day, the time and the rhythm together', (s, who) => s.updateTimeline('g1', who, { cadenceAnchorDay: 1, opensAt: '09:00', cadence: 'WEEKLY' })],
-];
-/* The lead's own: who sees whose answers and whose numbers. */
-const theLeadsOwn: Array<[string, (s: any, who: string) => Promise<any>]> = [
-  ['who sees targets', (s, who) => s.setWhoSeesTargets('g1', who, true)],
-  ['who sees whom', (s, who) => s.setPeerVisibility('g1', who, true)],
 ];
 
-describe.each(writers)('changing %s', (_name, write) => {
-  it('the lead may', async () => {
-    const { service, update } = makeService(false);
-    await write(service, LEAD);
-    expect(update).toHaveBeenCalled();
-  });
-  it('an admin of the organisation may while the lead is there', async () => {
-    const { service, update } = makeService(false);
-    await write(service, ADMIN);
-    expect(update).toHaveBeenCalled();
-  });
-  it('an admin may once the lead has left', async () => {
-    const { service, update } = makeService(true);
-    await write(service, ADMIN);
-    expect(update).toHaveBeenCalled();
-  });
-  it('a member may not, whether or not the lead has left', async () => {
-    for (const left of [false, true]) {
-      const { service, update } = makeService(left);
-      await expect(write(service, MEMBER)).rejects.toBeInstanceOf(ForbiddenException);
-      expect(update).not.toHaveBeenCalled();
-    }
-  });
-});
-
-describe.each(theLeadsOwn)('H10, the lead\'s own: changing %s', (_name, write) => {
+describe.each(writers)('H10: changing %s', (_name, write) => {
   it('the lead may', async () => {
     const { service, update } = makeService(false);
     await write(service, LEAD);
@@ -85,6 +54,7 @@ describe.each(theLeadsOwn)('H10, the lead\'s own: changing %s', (_name, write) =
   });
   it('an admin may not while the lead is there, and is told in one plain sentence', async () => {
     const { service, update } = makeService(false);
+    await expect(write(service, ADMIN)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(write(service, ADMIN)).rejects.toThrow(REFUSAL);
     expect(update).not.toHaveBeenCalled();
   });

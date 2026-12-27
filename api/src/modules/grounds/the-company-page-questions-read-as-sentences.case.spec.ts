@@ -63,8 +63,8 @@ function read(who: keyof typeof readers) {
 }
 
 const SENTENCES = [
-  ['Priority 1 has an owner, but nothing is underneath it and no check-in feeds it. Its date has passed, and it is not marked as done.', 'Which team should work on “Ten companies lined up for the sprint”?', 'For you'],
-  ['Priority 2 has an owner, but nothing is underneath it and no check-in feeds it. Its date has passed, and it is not marked as done.', 'Which team should work on “three customers live on the API”?', 'For you'],
+  ['Priority 1 has an owner, but nothing is underneath it and no check-in feeds it. Its date has passed, and it is not marked as done.', 'Which team should take on priority 1, “Ten companies lined up for the sprint”?', 'For you'],
+  ['Priority 2 has an owner, but nothing is underneath it and no check-in feeds it. Its date has passed, and it is not marked as done.', 'Which team should take on priority 2, “three customers live on the API”?', 'For you'],
   ['Priority 3 names an owner who is not one of the people in your organisation, and nothing is underneath it and no check-in feeds it.', 'Who should own priority 3, “The product supports what these ten want to do”?', 'For you'],
   ['Priority 4 has no owner and nothing underneath it.', 'Who owns priority 4, “Nothing technical is standing between a company and using it”?', 'For you'],
 ];
@@ -113,7 +113,7 @@ describe('a new picture is written the same way', () => {
   it('has one row for each priority or aim, and reads the same as the rows put right on the way out', () => {
     const rows = notReachingFrom(input);
     expect(rows.map((r) => [r.id, r.observation, r.question, r.forWhom])).toEqual([
-      ['nothing-under-p1', 'Priority 1 has an owner, but nothing is underneath it and no check-in feeds it. Its date has passed, and it is not marked as done.', 'Which team should work on “Ten companies lined up for the sprint”?', { kind: 'owner', externalId: 'hafsah' }],
+      ['nothing-under-p1', 'Priority 1 has an owner, but nothing is underneath it and no check-in feeds it. Its date has passed, and it is not marked as done.', 'Which team should take on priority 1, “Ten companies lined up for the sprint”?', { kind: 'owner', externalId: 'hafsah' }],
       ['owner-not-known-p3', 'Priority 2 names an owner who is not one of the people in your organisation, and nothing is underneath it and no check-in feeds it.', 'Who should own priority 2, “Open the second warehouse”?', { kind: 'leadership' }],
       ['orphan-a1', '“the old portal” sits under no current priority. Its date has passed, and it is not marked as done.', 'Which priority does “the old portal” serve?', { kind: 'leadership' }],
     ]);

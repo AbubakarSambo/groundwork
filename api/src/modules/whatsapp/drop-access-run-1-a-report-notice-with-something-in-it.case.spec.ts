@@ -71,14 +71,14 @@ describe("Grace's first WhatsApp message", () => {
     expect(result.sent).toBe(false);
     expect(s.posted).toHaveLength(0);
   });
-  it('her first one is her morning summary, introduced: "This is Ask Drop Access. Good morning Grace. ..."', async () => {
+  it('her first one is her morning summary, introduced: "This is Groundwork, writing for Drop Access (test). Good morning Grace. ..."', async () => {
     jest.setSystemTime(new Date('2026-10-15T08:00:00.036Z'));
     const s = aSender({ neverInTouch: true });
-    const t = theTemplateParagraph('Grace', { needsYou: [{ text: 'Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware, since Wednesday 14 October.' }], overdueOnYourTeam: [], risks: [] }, 'http://localhost:5195/today');
+    const t = theTemplateParagraph('Grace', { needsYou: [{ text: 'Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware since Wednesday 14 October.' }], overdueOnYourTeam: [], risks: [] }, 'http://localhost:5195/today');
     await s.wa.sendFor(s.org, '+254700300001', t.text, { kind: 'lead-summary', params: t.params });
     expect(s.posted).toHaveLength(1);
     expect(s.posted[0].template.name).toBe('groundwork_first_contact');
     const [org, words] = s.posted[0].template.components[0].parameters.map((p: any) => p.text);
-    expect(`This is Ask ${org}. ${words} Not you? Reply STOP.`).toBe('This is Ask Drop Access. Good morning Grace. Here is today\'s summary of your check-ins. Needs you today: Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware, since Wednesday 14 October. You can open your board for the full picture here http://localhost:5195/today If you would rather not hear from us here again today, reply "not now". Not you? Reply STOP.');
+    expect(`This is Groundwork, writing for ${org}. ${words} Not you? Reply STOP.`).toBe('This is Groundwork, writing for Drop Access (test). Good morning Grace. Here is today\'s summary of your check-ins. Needs you today: Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware since Wednesday 14 October. You can open your board for the full picture here http://localhost:5195/today If you would rather not hear from us here again today, reply "not now". Not you? Reply STOP.');
   });
 });

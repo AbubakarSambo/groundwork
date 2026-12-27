@@ -81,7 +81,7 @@ describe('who it goes to', () => {
 });
 
 describe('the round is the open one, and the counts are its own', () => {
-  const people = ['p-amina', 'p-rukia', 'p-baraka'].map((id) => ({ id, managingOnly: false, userId: `u-${id}`, user: { firstName: id.slice(2), lastName: null }, nameGiven: null, createdAt: new Date('2026-09-01') }));
+  const people = ['p-amina', 'p-rukia', 'p-baraka'].map((id) => ({ id, managingOnly: false, userId: `u-${id}`, user: { firstName: id.slice(2), lastName: null, awaitingOrgApproval: false }, nameGiven: null, createdAt: new Date('2026-09-01') }));
   const rows = [
     { participantId: 'p-amina', sessionNumber: 1, status: 'COMPLETED', isSetup: false },
     { participantId: 'p-rukia', sessionNumber: 1, status: 'COMPLETED', isSetup: false },

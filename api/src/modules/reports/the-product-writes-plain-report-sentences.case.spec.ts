@@ -32,7 +32,7 @@ describe('every sentence the reports compose is plain', () => {
     for (const stillOpen of [0, 1, 3]) for (const agreed of [0, 2]) for (const theDifference of [null, 'Whether a price range counts as a budget']) for (const stillToAnswer of [undefined, 0, 1, 3]) variants.push({ stillOpen, agreed, theDifference, stillToAnswer });
     for (const movedOnTargets of [null, 0, 2]) for (const targetsSet of [0, 1, 13]) for (const numberWasSaid of [false, true]) variants.push({ movedOnTargets, targetsSet, numberWasSaid });
     for (const blocked of [0, 1, 4]) for (const waiting of [0, 2]) for (const theBlocker of [null, 'Legal has the contract.']) for (const worries of [0, 1, 4]) for (const theWorry of [null, 'Diesel costs more every single month now.']) variants.push({ blocked, waiting, theBlocker, worries, theWorry });
-    for (const proof of [null, { said: 7, proved: 0 }, { said: 1, proved: 1 }, { said: 48, proved: 16 }]) variants.push({ proof });
+    for (const backedPct of [null, 0, 1, 15]) variants.push({ backedPct });
     for (const v of variants) out.push(...failures('tiles', atAGlanceTiles({ ...base, ...v })));
     expect([...new Set(out)]).toEqual([]);
   });
@@ -45,7 +45,7 @@ describe('every sentence the reports compose is plain', () => {
       entries: entries(all), previousEntries: entries(all).map((e) => ({ ...e, text: `Earlier ${e.text}` })), baselineSuccess: 'Eight closed deals each.', startingPoint: 'Two deals closed.',
       previousSharedPicture: 'Both had answered.', evidence: [{ text: 'The price list.', who: 'Rukia Mwangi' }], specificityLevel: null, centralQuestion: 'Who signs off?',
       movedOnTargets: 1, targetsSet: 2, blocked: 1, waiting: 1, theFirstBlocker: 'the credit terms', worries: 1, theFirstWorry: 'Diesel costs more every single month now.',
-      answeredThisSession: [{ who: 'Rukia Mwangi', isYou: false }, { who: 'Baraka Otieno', isYou: false }, { who: 'Amina Wanjiru', isYou: true }], peopleInAll: 4, plannedSessions: 6, proofInAll: { said: 10, proved: 2 },
+      answeredThisSession: [{ who: 'Rukia Mwangi', isYou: false }, { who: 'Baraka Otieno', isYou: false }, { who: 'Amina Wanjiru', isYou: true }], peopleInAll: 4, plannedSessions: 6, saidInAll: 10, documentedInAll: 2,
     };
     const shapes: SessionReportInputs[] = [
       base,
@@ -65,9 +65,9 @@ describe('every sentence the reports compose is plain', () => {
     }
     const commitments: any = [{ what: 'Send the quote', who: 'Rukia Mwangi', status: 'OPEN', restatedIn: [1, 2, 3], saidWordForWord: false }];
     const dependencies: any = [{ chased: false, onParticipantId: 'p-1' }, { chased: false, onParticipantId: null }];
-    /* No pattern is handed here since 21 December 2026 (fix plan 14, T5): questions from patterns are built when served, not stored. */
+    const patterns: any = [{ status: 'SURFACED', observation: 'Rukia Mwangi has moved the date twice.', seenInSessions: [1, 2], who: 'Rukia Mwangi' }];
     for (const c of [commitments, []]) for (const d of [dependencies, []]) for (const documentsAttached of [0, 1]) for (const anybodySaidWhoArrangedThings of [false, true]) {
-      out.push(...failures('settle first', toSettleFirst({ commitments: c, dependencies: d, documentsAttached, anybodySaidWhoArrangedThings })));
+      out.push(...failures('settle first', toSettleFirst({ commitments: c, dependencies: d, patterns, documentsAttached, anybodySaidWhoArrangedThings })));
     }
     expect([...new Set(out)]).toEqual([]);
   });
@@ -76,12 +76,11 @@ describe('every sentence the reports compose is plain', () => {
     const out: string[] = [];
     const rounds = [{ topics: [], answered: 2 }, { topics: ['what a budget is'], answered: 2 }, { topics: ['what a budget is', 'who signs off'], answered: 3 }, { topics: ['who signs off'], answered: 4 }];
     for (const now of rounds) for (const before of rounds) out.push(...failures('changed', [whatChangedSinceLastTime(now, before)]));
-    /* Changed 21 December (fix plan 15, U4): what was proved is handed in as things proved, counted by the owner of proof, not on each line. */
-    const line = (text: string) => ({ text, type: 'PROGRESS' });
+    const line = (text: string, documented = false) => ({ text, type: 'PROGRESS', documented });
     const people = [
       { label: 'Rukia Mwangi', checkedIn: false, lines: [] },
       { label: 'Rukia Mwangi', checkedIn: true, lines: [line('I will call Green Mart on Friday.')] },
-      { label: 'Rukia Mwangi', checkedIn: true, lines: [line('I visited Green Mart and Nyama Choma Palace.')], thingsProved: 1 },
+      { label: 'Rukia Mwangi', checkedIn: true, lines: [line('I visited Green Mart and Nyama Choma Palace.', true)] },
       { label: 'Rukia Mwangi', checkedIn: true, lines: [line('I will send it next week.')] },
       { label: 'Rukia Mwangi', checkedIn: true, lines: [line('It went fine.')] },
     ];
@@ -96,9 +95,9 @@ describe('every sentence the reports compose is plain', () => {
   it('the record over time, for a commitment, a wait, a pattern and a role', () => {
     const labelOf = (id: string | null) => (id === 'marcus' ? 'Marcus Oyelaran' : id === 'amina' ? 'Amina Bello' : 'a colleague');
     const out: string[] = [];
-    for (const settledBy of [null, 'SAID', 'PROVEN', 'CONFIRMED']) for (const status of ['UNKNOWN', 'DONE', 'NOT_DONE']) for (const theySaidIt of [true, false]) for (const whenSaid of [null, 'by Friday']) for (const saidAgainIn of [[], [2], [2, 3, 5]]) for (const source of ['CHECK_IN', 'PASTE']) {
-      out.push(...failures('commitment', commitmentsOverTime([{ participantId: 'marcus', text: 'I will arrange the meetings', whenSaid, theySaidIt, status, source, statedInSession: source === 'PASTE' ? null : 1, saidAgainIn, settledBy, saidWordForWord: true, whenSaidWordForWord: true }], labelOf, 6, 'Wairimu')));
-      out.push(...failures('commitment not word for word', commitmentsOverTime([{ participantId: 'marcus', text: 'arrange the meetings', whenSaid, theySaidIt, status, source, statedInSession: 1, saidAgainIn, settledBy }], labelOf, 6, 'Wairimu')));
+    for (const settledBy of [null, 'SAID', 'PROVEN', 'CONFIRMED']) for (const status of ['UNKNOWN', 'DONE', 'NOT_DONE']) for (const explicit of [true, false]) for (const whenSaid of [null, 'by Friday']) for (const saidAgainIn of [[], [2], [2, 3, 5]]) for (const source of ['CHECK_IN', 'PASTE']) {
+      out.push(...failures('commitment', commitmentsOverTime([{ participantId: 'marcus', text: 'I will arrange the meetings', whenSaid, explicit, status, source, statedInSession: source === 'PASTE' ? null : 1, saidAgainIn, settledBy, saidWordForWord: true, whenSaidWordForWord: true }], labelOf, 6, 'Wairimu')));
+      out.push(...failures('commitment not word for word', commitmentsOverTime([{ participantId: 'marcus', text: 'arrange the meetings', whenSaid, explicit, status, source, statedInSession: 1, saidAgainIn, settledBy }], labelOf, 6, 'Wairimu')));
     }
     for (const status of ['WAITING', 'BLOCKING']) for (const onParticipantId of ['marcus', null]) for (const onLabel of [null, 'the county treasury']) for (const escalatedAt of [null, new Date('2026-09-01')]) {
       out.push(...failures('wait', dependenciesOverTime([{ what: 'the signed lease', fromParticipantId: 'amina', onParticipantId, onLabel, status, escalatedAt, statedInSession: 2 }], labelOf, 6)));

@@ -12,7 +12,7 @@ import { theOpenSession } from '../engagement/heres-what-is-new';
    question no rule places, "Where do we stand on stock and deliveries?" among them, is answered by the model from the record. */
 describe('the open session, as Ask reads it', () => {
   const at = new Date('2026-11-01T06:00:00Z');
-  const person = (id: string, userId: string, firstName: string, partyType = 'PARTICIPANT') => ({ id, userId, partyType, managingOnly: false, nameGiven: null, invitedAt: at, inviteTokenExpiresAt: null, acceptedAt: at, user: { firstName, lastName: null } });
+  const person = (id: string, userId: string, firstName: string, partyType = 'PARTICIPANT') => ({ id, userId, partyType, managingOnly: false, nameGiven: null, invitedAt: at, inviteTokenExpiresAt: null, acceptedAt: at, user: { firstName, lastName: null, awaitingOrgApproval: false } });
   const JUMA = person('p-juma', 'u-juma', 'Juma', 'INITIATOR');
   const AISHA = person('p-aisha', 'u-aisha', 'Aisha');
   const DAVID = person('p-david', 'u-david', 'David');
@@ -33,6 +33,6 @@ describe('the open session, as Ask reads it', () => {
     const stood = await theOpenSession(prisma, 'g-cinema', 'u-juma');
     /* Changed 3 November: since df0ff233a the count names only who is missing, once ("2 of 4 have checked in; Peter and Mary haven't
        joined yet"); who has checked in is the rest of the count and is not named again. */
-    expect(stood?.says).toBe('1 of 3 has answered the first check-in; Aisha and David have started and not finished yet.');
+    expect(stood?.says).toBe('1 of 3 has checked in; Aisha and David have started and not finished yet.');
   });
 });

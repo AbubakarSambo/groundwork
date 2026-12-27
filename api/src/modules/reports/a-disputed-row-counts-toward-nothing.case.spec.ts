@@ -83,7 +83,7 @@ describe('disputing is owner-scoped and deletes nothing', () => {
 /* Changed 24 November (page audit, row 6, approved by Hafsah): the note explaining that these are lines taken from what people said
    was a sentence explaining the report, and it is gone. The read still says how much there is and why. */
 describe('confidence says how much there is, and no sentence explaining the report', () => {
-  const base = { answered: 2, ofPeople: 2, proof: { said: 5, proved: 0 }, agreed: 1, stillOpen: 0, commitments: 1, commitmentsWithOwnerAndDate: 1 };
+  const base = { answered: 2, ofPeople: 2, documented: 0, saidInAll: 5, agreed: 1, stillOpen: 0, commitments: 1, commitmentsWithOwnerAndDate: 1 };
   it('has its saying and its reasons, and no note', () => {
     const c = howMuchThereIsToGoOn(base) as any;
     expect(c.saying).toBeTruthy();

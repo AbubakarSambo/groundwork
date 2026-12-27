@@ -1,14 +1,6 @@
 import { factsAbout } from './the-facts-about-a-person';
-import { aPersonAsTheWriterReadsIt, thePictureInstruction, theirWholeRecord } from './the-picture-in-plain-sentences';
-import { theFactSaid } from '../account/the-facts-said';
-import { whereItStandsInWords } from '../conversation/where-the-check-ins-work-stands';
-
-/* Where an item stands, as the check-in's account says it (one-source plan, step 4, part 6: the report's own wording, with the stage before
-   it, went). Each item here is known on its owner's word, with nothing filed. */
-const asTheAccountSaysIt = (stage: string, whose: string, label: string) => theFactSaid({ fact: 'stands', ref: 'i' }, {
-  /* Changed 26 December: the stage beside its sentence, as the account always carries it; the stand is said from the stage (8c8bd0c2a). */
-  items: [{ id: 'i', stage, standsSaid: whereItStandsInWords(stage), known: 'their word', whose, files: [] }],
-} as any, new Map([[whose, label]]));
+import { factsAsLines, thePictureInstruction, theirWholeRecord } from './the-picture-in-plain-sentences';
+import { anItemWithItsHistory, whereItStands } from './an-item-and-its-history';
 import { theWholeCheckIn } from './the-whole-check-in-is-read';
 import { theRoom, theRoomJudgementTemplate, THE_JUDGEMENT_ROOM_KEY } from './the-judgement-over-the-answers';
 import { documentsSection } from './a-document-in-the-corpus';
@@ -67,7 +59,7 @@ const LERATO = [
 ];
 /* The Kisumu count as the board kept it: planned, then Done on the day the row moved, 10 November, against a due day of 7 November. */
 const KISUMU_COUNT = {
-  kind: 'depot task', name: 'Kisumu count', stage: 'Done', stands: asTheAccountSaysIt('Done', 'p-lerato', 'Participant B'), dueAt: new Date('2026-11-07T00:00:00Z'), ownerLabel: 'Participant B',
+  kind: 'depot task', name: 'Kisumu count', stage: 'Done', dueAt: new Date('2026-11-07T00:00:00Z'), ownerLabel: 'Participant B',
   fields: { _stages: [{ stage: 'Planned', on: '2026-11-04T20:01:00.000Z', by: 'check-in' }, { stage: 'Done', on: '2026-11-10T09:00:00.000Z', by: 'check-in' }] },
 };
 const IMANI = [
@@ -75,15 +67,15 @@ const IMANI = [
   { text: 'Nakuru variance after the first week is 0.8 percent, good.', type: 'PROGRESS', session: 2, on: new Date('2026-11-11T12:10:00Z') },
   { text: 'Kisumu report next week, I am waiting for the count file from Lerato.', type: 'COMMITMENT', session: 2, on: new Date('2026-11-11T12:10:00Z') },
 ];
-const THE_TEMPLATE = { kind: 'depot task', name: 'variance report template', stage: 'In progress', stands: asTheAccountSaysIt('In progress', 'p-imani', 'Participant D'), fields: {} };
+const THE_TEMPLATE = { kind: 'depot task', name: 'variance report template', stage: 'In progress', fields: {} };
 
 const kito = () => factsAbout({ participantId: 'p-kito', label: 'Participant A', isLead: false, said: KITO.map((l) => ({ ...l, text: asStored(l.text) })), targets: [], sent: [KITOS_PHOTO] }, 2)!;
-const lerato = () => factsAbout({ participantId: 'p-lerato', label: 'Participant B', isLead: false, said: LERATO, targets: [] }, 2)!;
-const imani = () => factsAbout({ participantId: 'p-imani', label: 'Participant D', isLead: false, said: IMANI.map((l) => ({ ...l, text: asStored(l.text) })), targets: [] }, 2)!;
+const lerato = () => factsAbout({ participantId: 'p-lerato', label: 'Participant B', isLead: false, said: LERATO, targets: [], items: [anItemWithItsHistory(KISUMU_COUNT)] }, 2)!;
+const imani = () => factsAbout({ participantId: 'p-imani', label: 'Participant D', isLead: false, said: IMANI.map((l) => ({ ...l, text: asStored(l.text) })), targets: [], items: [anItemWithItsHistory(THE_TEMPLATE)] }, 2)!;
 
 describe('the finding per person is written from everything the person said and sent (U11, U6, U12)', () => {
   it('hands the writer every one of Kito\'s lines with its day, the compressor included, and what his photo shows', () => {
-    const lines = aPersonAsTheWriterReadsIt(kito(), () => 'Kito Dube');
+    const lines = factsAsLines(kito(), () => 'Kito Dube');
     expect(lines).toContain('  everything they said, oldest first, each with the day they said it:');
     expect(lines).toContain('    on 11 November, "It\'s normal when it\'s hot, the compressor is old"');
     expect(lines).toContain('    on 11 November, "About 2.3m of dairy in there"');
@@ -92,7 +84,7 @@ describe('the finding per person is written from everything the person said and 
   });
 
   it('hands the writer Imani\'s own "I built the variance report template", and her wait on Lerato by Lerato\'s label', () => {
-    const lines = aPersonAsTheWriterReadsIt(imani(), () => 'Imani Hassan');
+    const lines = factsAsLines(imani(), () => 'Imani Hassan');
     expect(lines).toContain('    on 4 November, "I built the variance report template. I will run it after each depot count, Nakuru first"');
     expect(lines).toContain('    on 11 November, "Nakuru variance after the first week is 0.8 percent, good"');
     expect(lines).toContain('    on 11 November, "Kisumu report next week, I am waiting for the count file from Participant B"');
@@ -107,13 +99,11 @@ describe('the finding per person is written from everything the person said and 
 });
 
 describe('a stage is given with no day, because the day a row moved is not the day it happened (U10)', () => {
-  /* Changed in the one-source plan, step 4, part 6: said as the account says it, with how it is known, in place of the stage before it. */
-  it('gives the Kisumu count as done, as Lerato said, never "since 10 November"', () => {
+  it('gives the Kisumu count as Done, and before that Planned, never "since 10 November"', () => {
+    expect(whereItStands(anItemWithItsHistory(KISUMU_COUNT))).toBe('Done, and before that Planned');
     const f = lerato();
-    /* Changed 24 December 2026 (one-source plan, step 4): where the count stands is the account's, handed to the writer by its id beside the
-       person (theItemsAsAWriterReadsThem), never said in words here for the writer to copy. */
-    const lines = aPersonAsTheWriterReadsIt(f, () => 'Lerato Nkosi');
-    expect(lines).not.toMatch(/where their items stand/);
+    expect(f.whereTheirItemsStand).toEqual(['Kisumu count is done, and before that Planned']);
+    const lines = factsAsLines(f, () => 'Lerato Nkosi');
     expect(lines).not.toMatch(/10 November/);
     /* The day it happened is in Lerato's own words, given with the day she said them. */
     expect(lines).toContain('    on 9 November, "Kisumu stock count done and loaded into Ledgerline on Saturday. Going live today"');
@@ -121,8 +111,9 @@ describe('a stage is given with no day, because the day a row moved is not the d
 
   it('and the synthesis reads the count the same way, with its due day and no day the row moved', () => {
     const block = theWholeCheckIn([KISUMU_COUNT as any], { brief: null }, 2);
-    expect(block).toContain("- depot task: Kisumu count, Participant B's, done, as Participant B said, with nothing filed that shows it yet, due 2026-11-07");
+    expect(block).toContain("- depot task: Kisumu count, Participant B's, done, and before that Planned, due 2026-11-07");
     expect(block).not.toMatch(/since 10 November/);
+    expect(block).toContain('never the day the item was written down');
   });
 });
 
@@ -180,13 +171,13 @@ describe('what a person\'s own sheet states, they have stated (U2, U3)', () => {
  * screen this week". The item is still given (it is on the board); which items carry weight is the writer's judgement, and it is told so.
  */
 describe('the writers are told to judge which open items carry weight (R8-8)', () => {
-  const THE_SCREEN = { kind: 'depot task', name: 'Nakuru receiving screen slow in the morning rush', stage: 'Open', stands: asTheAccountSaysIt('Open', 'p-kito', 'Participant A'), dueAt: null, ownerLabel: 'Participant A', fields: {} };
-  const MOMBASA = { kind: 'depot task', name: 'Mombasa cutover', stage: 'In progress', stands: asTheAccountSaysIt('In progress', 'p-c', 'Participant C'), dueAt: new Date('2026-12-04T00:00:00Z'), ownerLabel: 'Participant C', fields: {} };
+  const THE_SCREEN = { kind: 'depot task', name: 'Nakuru receiving screen slow in the morning rush', stage: 'Open', dueAt: null, ownerLabel: 'Participant A', fields: {} };
+  const MOMBASA = { kind: 'depot task', name: 'Mombasa cutover', stage: 'In progress', dueAt: new Date('2026-12-04T00:00:00Z'), ownerLabel: 'Participant C', fields: {} };
 
   it('gives both items, and asks for the ones that carry weight for what the check-in tracks, never every one as somebody\'s step', () => {
     const block = theWholeCheckIn([MOMBASA as any, THE_SCREEN as any], { brief: 'We are moving our four depots off our old stock system and onto a new one from Ledgerline.' }, 4);
-    expect(block).toContain("- depot task: Nakuru receiving screen slow in the morning rush, Participant A's, open, as Participant A last said");
-    expect(block).toContain("- depot task: Mombasa cutover, Participant C's, under way, as Participant C said, with nothing filed that shows it yet, due 2026-12-04");
+    expect(block).toContain("- depot task: Nakuru receiving screen slow in the morning rush, Participant A's, Open");
+    expect(block).toContain("- depot task: Mombasa cutover, Participant C's, under way, due 2026-12-04");
     expect(block).toContain('Say how each item that is not done and carries weight for what this check-in tracks stands');
     expect(block).toContain('leave it out of the report and never make it anybody\'s next step.');
     expect(block).not.toContain('Say how each item that is not done stands,');

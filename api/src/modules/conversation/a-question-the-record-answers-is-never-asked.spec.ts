@@ -1,6 +1,5 @@
 import { ConversationService } from './conversation.service';
 import { theFrameFrom } from './what-a-complete-answer-holds';
-import { READ_THIS_TURN } from './reading-what-they-just-said';
 import { acrossTheirSessions, nothingYet, whatIsMissing, withThisTurn, type WhatWeHave } from './what-we-have-so-far';
 import { ENOUGH_TIMES_TO_ASK } from './the-field-this-answer-is-missing';
 import type { ASubject } from './the-ground-the-brief-asks-us-to-cover';
@@ -33,7 +32,7 @@ const SUBJECTS: ASubject[] = [
 
 type Row = { id: string; participantId: string; groundId: string; sessionNumber: number; whatWeHave: WhatWeHave | null; completedAt: Date | null; participant: any; ground: any };
 
-function aWorld(opts: { frame?: typeof FRAME; subjects?: ASubject[]; participant?: any; items?: any[] } = {}) {
+function aWorld(opts: { frame?: typeof FRAME; subjects?: ASubject[]; participant?: any } = {}) {
   const lerato = opts.participant ?? { partyType: 'PARTICIPANT', roleAsDescribed: 'Logistics officer (Kisumu and Nakuru)', organisationGiven: null };
   const rows: Record<string, Row> = {};
   for (const n of [1, 2, 3]) {
@@ -43,10 +42,6 @@ function aWorld(opts: { frame?: typeof FRAME; subjects?: ASubject[]; participant
   let clock = 0;
   let reading: any = {};
   const prisma: any = {
-    ground: {
-      findUnique: async () => (opts.items ? { id: 'msingi-stock', whatACompleteAnswerHolds: opts.frame ?? null, scenario: 'CUSTOM', initiatorId: 'u-lead', organizationId: 'o-1', kindOfWork: null, workStages: null, peersVisibleToEachOther: true, whoSeesTargets: 'EVERYBODY', objectives: [], participants: [{ id: 'lerato', userId: 'u-tunde', nameGiven: 'Tunde', user: { firstName: 'Tunde' } }] } : null),
-    },
-    workItem: { findMany: async () => opts.items ?? [] },
     checkIn: {
       findUnique: async ({ where }: any) => rows[where.id] ?? null,
       findMany: async ({ where }: any) => Object.values(rows)
@@ -64,8 +59,7 @@ function aWorld(opts: { frame?: typeof FRAME; subjects?: ASubject[]; participant
   const svc: any = Object.create(ConversationService.prototype);
   svc.prisma = prisma;
   svc.logger = { log: () => undefined, warn: () => undefined };
-  const given: string[] = [];
-  svc.anthropic = { extract: async (_system: string, messages: any[]) => { given.push(String(messages?.[0]?.content ?? '')); return reading; } };
+  svc.anthropic = { extract: async () => reading };
   svc.theFrameFor = async () => opts.frame ?? [];
   svc.theSubjectsToCover = async () => opts.subjects ?? [];
 
@@ -85,7 +79,7 @@ function aWorld(opts: { frame?: typeof FRAME; subjects?: ASubject[]; participant
     reading = read;
     await svc.noteWhatTheySaidNow(session, words);
   };
-  return { rows, svc, theNextQuestion, sheSays, given };
+  return { rows, svc, theNextQuestion, sheSays };
 }
 
 describe('Lerato, Msingi Foods: what she said in session 1 is never asked again', () => {
@@ -195,72 +189,5 @@ describe('the one view the turn plan decides from', () => {
     expect(hole.key).toBe('hole:nobody-said-who-they-are');
     expect(whatIsMissing({ ...s, askedFields: [hole.key] }).some((g) => g.key === hole.key)).toBe(true);
     expect(whatIsMissing({ ...s, askedFields: [hole.key, hole.key] }).some((g) => g.key === hole.key)).toBe(false);
-  });
-});
-
-/*
- * A COUNT THE ITEMS ON RECORD ANSWER IS READ FROM THEM, NEVER ASKED (the 21 December demo run, F2.4). Tunde gave ₦40,000,000 for the boiler parts
- * and was then asked "How many federal requests are active in total today?": the set-up's frame held a COUNT field, and the turn plan asked for
- * every field nobody had marked given, though the record already listed every active request. The reading after each answer now reads where the
- * work stands as Tunde may read it, and marks given what that record answers, so the turn plan never chooses it. The same holds for a total of
- * the items' values and for any check-in whose fields count what it keeps on record.
- */
-describe('Tunde, Federal requests: a count the record holds is never asked', () => {
-  const FEDERAL = theFrameFrom({
-    fields: [
-      { id: 'federal-requests-status', asks: 'What is the current status of the active federal requests?', shape: 'CHOICE', oneOf: ['all moving', 'some waiting', 'one or more stalled'], matters: 'decide on escalation' },
-      { id: 'federal-requests-value', asks: 'What is the total value of the active federal requests?', shape: 'MONEY', matters: 'track the value at stake' },
-      { id: 'active-federal-requests', asks: 'How many federal requests are active today?', shape: 'COUNT', matters: 'gauge the daily volume' },
-    ],
-  });
-  const ITEMS = [
-    { id: 'i-spare', name: 'Sugar refinery spare parts IDEC', stage: 'Done', dueAt: null, ownerParticipantId: 'lerato', fields: { 'Amount at stake': '₦185,000,000' }, sourceEntryId: null, createdAt: new Date('2027-01-04T09:00:00Z') },
-    { id: 'i-pack', name: 'Packaging machinery IDEC', stage: 'Waiting on someone else', dueAt: null, ownerParticipantId: 'lerato', fields: { 'Amount at stake': '₦92,500,000' }, sourceEntryId: null, createdAt: new Date('2027-01-04T09:00:00Z') },
-    { id: 'i-boiler', name: 'Boiler parts IDEC', stage: 'Waiting on someone else', dueAt: null, ownerParticipantId: 'lerato', fields: { 'Amount at stake': '₦40,000,000' }, sourceEntryId: null, createdAt: new Date('2027-01-05T07:30:00Z') },
-  ];
-
-  it('the reading after his answer is handed the requests on record and told a field they answer is given', async () => {
-    const w = aWorld({ frame: FEDERAL, items: ITEMS, participant: { partyType: 'PARTICIPANT', roleAsDescribed: null, organisationGiven: null } });
-    await w.sheSays('s1', '₦40,000,000.', { fills: ['federal-requests-value', 'active-federal-requests'] });
-    const read = w.given[w.given.length - 1];
-    /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): the block's header names what it is now: the account, as their board says it, with what they said since. */
-    expect(read).toContain("WHERE THIS CHECK-IN'S WORK STANDS, as their board says it to them");
-    for (const name of ['Sugar refinery spare parts IDEC', 'Packaging machinery IDEC', 'Boiler parts IDEC']) expect(read).toContain(name);
-    expect(read).toContain('- active-federal-requests: How many federal requests are active today?');
-    expect(READ_THIS_TURN).toContain('how many of something there are, or what they are worth together');
-    expect(READ_THIS_TURN).toContain('the answer is read from those items');
-  });
-
-  it('once the record has answered them, he is asked the status and never how many requests are active or what they total', async () => {
-    const w = aWorld({ frame: FEDERAL, items: ITEMS, participant: { partyType: 'PARTICIPANT', roleAsDescribed: null, organisationGiven: null } });
-    await w.sheSays('s1', 'We also sent a new IDEC application to the ministry today, for the boiler parts.', { fills: ['federal-requests-value', 'active-federal-requests'] });
-    const asked: string[] = [];
-    for (let n = 0; n < 4; n++) {
-      asked.push((await w.theNextQuestion('s1')).sheReads);
-      await w.sheSays('s1', 'Nothing else moved.', {});
-    }
-    console.log(`WHAT TUNDE IS ASKED\n${asked.join('\n')}`);
-    expect(asked[0]).toBe('What is the current status of the active federal requests?');
-    expect(asked.join(' ')).not.toMatch(/How many federal requests|total value/);
-  });
-
-  /*
-   * AND AT THE FIRST ANSWER TOO (recording 18, F1.9). Ngozi's opening named her three bills from the record, and her first answer's turn was
-   * told "which bills" was missing, because the record was only ever read against the fields after an answer. It is read once when the
-   * check-in opens, by the same reading, handed the record and no answer, so the first turn already knows what the record gives.
-   */
-  it('before he has answered anything, the record is read against the fields at the open, and his first turn never asks what it gives', async () => {
-    const w = aWorld({ frame: FEDERAL, items: ITEMS, participant: { partyType: 'PARTICIPANT', roleAsDescribed: null, organisationGiven: null } });
-    expect(w.rows.s1.whatWeHave).toBeNull();
-    (w.svc as any).notesInFlight = new Map();
-    w.svc.anthropic.extract = async (_s: string, messages: any[]) => { w.given.push(String(messages?.[0]?.content ?? '')); return { fills: ['federal-requests-value', 'active-federal-requests'], opens: [{ id: 'x', kind: 'PLAN', said: 'never kept' }] }; };
-    await w.svc.noteWhatTheRecordGives('s1');
-    const read = w.given[w.given.length - 1];
-    for (const name of ['Sugar refinery spare parts IDEC', 'Packaging machinery IDEC', 'Boiler parts IDEC']) expect(read).toContain(name);
-    expect(read).toContain('they have not answered');
-    /* Only the fields are kept: nothing the record holds becomes something he said. */
-    expect(w.rows.s1.whatWeHave?.filled).toEqual(['federal-requests-value', 'active-federal-requests']);
-    expect((w.rows.s1.whatWeHave as any)?.claims ?? []).toEqual([]);
-    expect((await w.theNextQuestion('s1')).sheReads).toBe('What is the current status of the active federal requests?');
   });
 });

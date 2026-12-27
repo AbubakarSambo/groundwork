@@ -72,7 +72,7 @@ describe('B-056: the My work notice counts one person in words, not a bare digit
     await waitFor(() => expect(screen.getAllByText(/Get a project back on track/i).length).toBeGreaterThan(0))
     fireEvent.click(screen.getByRole('tab', { name: 'My work' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Who has answered' }))
-    expect(await screen.findByRole('heading', { name: 'Who’s in it' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: "Who's in it" })).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/once all 1 are in|The picture builds as each person answers/)
   })
 })

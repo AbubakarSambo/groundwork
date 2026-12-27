@@ -38,7 +38,6 @@ describe('the board hands the glance who answered', () => {
   it('selects participantId on the check-ins it counts', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../board/board.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     /* The select also carries closedReason and the person's first turn since 9 October (a quiet close is not an answer); participantId is what this checks. */
-    /* D-335W: the fields that tell a session from an extra come from their one owner (THE_FIELDS_A_SESSION_IS_TOLD_BY), in place of isSetup alone. */
-    expect(src).toMatch(/checkIns: \{ select: \{ sessionNumber: true, status: true, \.\.\.THE_FIELDS_A_SESSION_IS_TOLD_BY, completedAt: true, participantId: true, availableFrom: true[ ,]/);
+    expect(src).toMatch(/checkIns: \{ select: \{ sessionNumber: true, status: true, isSetup: true, completedAt: true, participantId: true, availableFrom: true[ ,]/);
   });
 });

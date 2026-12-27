@@ -20,7 +20,7 @@ import { DUTIES_REFUSED, readDuties, whoHolds } from './who-holds-each-duty';
  */
 
 const ORG = 'org-baridi';
-const people: Record<string, { userId: string; role: string; firstName: string; lastName: string; department: string | null; email?: string; held?: boolean }> = {
+const people: Record<string, { userId: string; role: string; firstName: string; lastName: string; department: string | null }> = {
   grace: { userId: 'u-grace', role: 'ADMIN', firstName: 'Grace', lastName: 'Achieng', department: null },
   wairimu: { userId: 'u-wairimu', role: 'LEAD', firstName: 'Wairimu', lastName: 'Kamau', department: 'Sales' },
   miriam: { userId: 'u-miriam', role: 'MEMBER', firstName: 'Miriam', lastName: 'Wanjiku', department: 'Sales' },
@@ -28,14 +28,8 @@ const people: Record<string, { userId: string; role: string; firstName: string; 
   lina: { userId: 'u-lina', role: 'MEMBER', firstName: 'Lina', lastName: 'Mutua', department: 'Product' },
   omar: { userId: 'u-omar', role: 'MEMBER', firstName: 'Omar', lastName: 'Abdi', department: null },
   tomas: { userId: 'u-tomas', role: 'GUEST', firstName: 'Tomas', lastName: 'Guest', department: null },
-  /* D-18-07 (20-day run): somebody still waiting to be let in, and somebody whose address is another company's. */
-  zuri: { userId: 'u-zuri', role: 'MEMBER', firstName: 'Zuri', lastName: 'Achieng', department: null, email: 'zuri@outsidefirm.test', held: true },
-  lulu: { userId: 'u-lulu', role: 'MEMBER', firstName: 'Lulu', lastName: 'Hassan', department: null, email: 'lulu@coastprint.test' },
 };
 type Who = keyof typeof people;
-
-/* A team an admin set under People, on nobody's staff directory line (D-14-01). Empty unless a test sets it. */
-const teamsUnderPeople: string[] = [];
 
 function setup() {
   const rows: any[] = [];
@@ -46,14 +40,13 @@ function setup() {
         const p = Object.values(people).find((x) => x.userId === where.userId_organizationId.userId);
         return p && where.userId_organizationId.organizationId === ORG ? { role: p.role } : null;
       }),
-      findMany: jest.fn(async ({ where }: any) => where.team ? teamsUnderPeople.map((team) => ({ team })) :
+      findMany: jest.fn(async ({ where }: any) =>
         Object.values(people)
-          .filter((p) => where.organizationId === ORG && p.role !== where.role.not && (where.heldForASeat === undefined || !!p.held === where.heldForASeat))
-          .map((p) => ({ userId: p.userId, user: { firstName: p.firstName, lastName: p.lastName, email: p.email ?? `${p.firstName.toLowerCase()}@baridi.test` } }))),
+          .filter((p) => where.organizationId === ORG && p.role !== where.role.not)
+          .map((p) => ({ userId: p.userId, user: { firstName: p.firstName, lastName: p.lastName } }))),
     },
-    organization: { findUnique: jest.fn(async () => ({ email: 'grace@baridi.test', joinDomain: 'baridi.test' })) },
     person: {
-      findMany: jest.fn(async ({ where }: any) => (where.organizationId === ORG ? Object.values(people).filter((p) => p.role !== 'GUEST' && !p.email).map((p) => ({ department: p.department, email: `${p.firstName.toLowerCase()}@baridi.test` })) : [])),
+      findMany: jest.fn(async ({ where }: any) => (where.organizationId === ORG ? Object.values(people).filter((p) => p.role !== 'GUEST').map((p) => ({ department: p.department })) : [])),
     },
     organizationSuite: {
       findMany: jest.fn(async ({ where }: any) => rows.filter((r) => r.organizationId === where.organizationId)),
@@ -73,20 +66,6 @@ function setup() {
 }
 
 describe('Grace, an admin', () => {
-  it('reads a team set under People as a team, beside the staff directory\'s (D-14-01)', async () => {
-    teamsUnderPeople.push('S14 Donor programme');
-    try {
-      const { svc, as } = setup();
-      expect((await svc.duties(as('grace'))).teams.map((t: any) => t.team)).toContain('S14 Donor programme');
-    } finally { teamsUnderPeople.length = 0; }
-  });
-
-  it('is offered only the organisation\'s own people to hold a duty: not a guest, not somebody waiting at the door, not another company\'s address (D-18-07)', async () => {
-    const { svc, as } = setup();
-    const names = (await svc.duties(as('grace'))).people.map((p: any) => p.name);
-    expect(names).toEqual(['Grace Achieng', 'Kamau Njenga', 'Lina Mutua', 'Miriam Wanjiku', 'Omar Abdi', 'Wairimu Kamau']);
-  });
-
   it('reads every duty with nobody named yet, in plain questions, for each team in the staff directory', async () => {
     const { svc, as } = setup();
     const d = await svc.duties(as('grace'));

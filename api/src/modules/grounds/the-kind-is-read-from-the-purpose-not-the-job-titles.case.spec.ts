@@ -22,8 +22,7 @@ describe('the kind of work is read from the purpose, not the job titles', () => 
   });
 
   it('the model is told that a new hire, a plan or a new project is not a kind of work, and never to decide from the people\'s job titles', () => {
-    /* Changed 17 December 2026 (Hafsah, "never give the generic board"): what the check-in is for never decides the kind; a new hire keeps its own board in code (hasABoardOfItsOwn). */
-    expect(THE_KIND_OF_WORK_PROMPT).toContain('How the check-in asks (one question, an update from each person, a report) and what the check-in is for never decide the kind; the work does.');
+    expect(THE_KIND_OF_WORK_PROMPT).toContain('a new hire\'s first weeks, one person\'s plan, or getting a new project off to a good start');
     /* The people's job titles, never the lead's own words about herself: "founder here" is how a founder's own check-in is told (release test, 21 November, bug 110). */
     expect(THE_KIND_OF_WORK_PROMPT).toContain('Never decide from the job titles of the people in it');
     expect(THE_KIND_OF_WORK_PROMPT).toContain('what the lead says about themselves, such as "founder here", is the lead\'s own words and counts');

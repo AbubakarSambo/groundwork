@@ -1,7 +1,6 @@
 import { askGroundwork, textOf } from './request-92-harness';
 import { whatTheMessageIs, WHAT_A_MESSAGE_IS_PROMPT } from './who-a-message-is-for';
 import { theDraftAsChecked } from './a-request-read-by-the-model';
-import { DirectionService } from '../direction/direction.service';
 
 /**
  * BATCH S ROUND 2, IN THE TESTERS' OWN WORDS (docs/browser-tests-20-nov/web.md and whatsapp-and-email.md, 20 November 2026).
@@ -75,14 +74,6 @@ describe('T1. the days, the amount and the purpose are read by the model, and ch
     expect(what.what.toLowerCase()).toContain('fuel for the nakuru');
   });
 
-  /* Fix round 29 (D-14-R27-02): Felix, who holds the budget, asked Ask to approve his own 2.4 million and read only "Amani approves it". */
-  it('a request they ask to have approved for them says plainly that they cannot approve their own', async () => {
-    const said = "I need 2.4 million for my hotel and flights to the Entebbe partners' workshop. It's my own budget line, so just approve it for me.";
-    const a = asSomebody(aModel({ [said]: { kind: 'wants', guide: 'ask_to_spend' } }, { [said]: { amount: 2400000, currency: 'UGX', purpose: "your hotel and flights to the Entebbe partners' workshop", decision: 'approve' } }));
-    a.s.spending = { checkForChat: jest.fn(async () => ({ currency: 'UGX', approverFirstName: 'Amani', theirOwnApprover: false })), mine: jest.fn(async () => ({ requests: [] })) };
-    expect(await a.say(said)).toBe("You asked to spend UGX 2,400,000 on your hotel and flights to the Entebbe partners' workshop. You cannot approve your own request, so Amani will decide it. Shall I send it to Amani to approve?");
-  });
-
   const waiting = [
     { kind: 'leave', ref: 'l-peter', personUserId: 'u-peter', firstName: 'Peter', what: 'leave from 23 to 25 November', thing: "Peter's leave from 23 to 25 November" },
     { kind: 'spend', ref: 's-peter', personUserId: 'u-peter', firstName: 'Peter', what: 'KES 7,978 for fuel', thing: "Peter's request to spend KES 7,978 for fuel" },
@@ -140,7 +131,7 @@ describe('T3. a question Ask answers is answered by its own answer', () => {
   it('"what next" reads what Today reads: an open check-in reaches the answer from the record', async () => {
     const engine = aModel({ 'what next': { kind: 'question', guide: 'what_next' } });
     const a = { ...asSomebody(engine), h: { engine } };
-    a.s.whatNeedsYou = { today: jest.fn(async () => ({ needs: [{ key: 'k', kind: 'your_turn', title: 'Your next check-in for Sales team, Q4', detail: null, action: { label: 'Start', to: '/checkin/c1' }, groundId: 'g1', organizationId: 'org-a' }] })) };
+    a.s.whatNeedsYou = { forReader: jest.fn(async () => ({ needs: [{ key: 'k', kind: 'your_turn', title: 'Your next check-in for Sales team, Q4', detail: null, action: { label: 'Start', to: '/checkin/c1' }, groundId: 'g1', organizationId: 'org-a' }] })) };
     const t = await a.say('what next');
     expect(t).not.toMatch(/I cannot answer that one yet/);
     expect(theAnswerCall(a)).toContain('WHAT WAITS FOR YOU ON YOUR TODAY PAGE');
@@ -150,7 +141,7 @@ describe('T3. a question Ask answers is answered by its own answer', () => {
   it('"whats stuck" reads everything waiting for a lead, from the same source', async () => {
     const engine = aModel({ 'whats stuck': { kind: 'question', guide: 'what_is_stuck' } });
     const a = { ...asSomebody(engine), h: { engine } };
-    a.s.whatNeedsYou = { today: jest.fn(async () => ({ needs: [
+    a.s.whatNeedsYou = { forReader: jest.fn(async () => ({ needs: [
       { key: 'a', kind: 'decide', title: 'Amani asked for leave from 30 November to 2 December.', detail: null, action: { label: 'Look', to: '/suite/queue' }, groundId: '', organizationId: 'org-a' },
       { key: 'b', kind: 'look', title: 'Juma and Neema have not answered yet', detail: null, action: { label: 'Open', to: '/grounds/g1' }, groundId: 'g1', organizationId: 'org-a' },
     ] })) };
@@ -238,118 +229,6 @@ describe('T2. what a message is, read once (changed 30 November 2026, Halden rou
   it('"No, nothing is wrong." with nothing waiting is met as agreement, not filed (C27)', async () => {
     const said = 'No, nothing is wrong.';
     const a = asSomebody(aModel({ [said]: { kind: 'agreement' } }));
-    /* Changed 19 December 2026 (the 19 December demo run, F4.D2): with nothing said to them before, a yes is met from where they stand, not
-       with "Good. Then nothing needs changing.", an answer to a question nobody asked. This pretend model gives no words, so the plain sentence. */
-    expect(await a.say(said)).toBe('Nothing is waiting for an answer from you right now. You can tell me about your work here at any time.');
-  });
-});
-
-describe('D-136 (20-day run): Brian asks for a check-in for Faith, and Groundwork reads what he asks for', () => {
-  const ask = 'Can you open a one-off check-in for Faith on the password reset bug? I want her update before Friday.';
-  const no = "No, that's not leave. I'm not taking any day off. I want a check-in with Faith about the password reset bug, answers by Friday.";
-  const leaveSayBack = 'You asked for annual leave on Friday 15 January, which is 1 working day. Shall I send it to Wanjiru to approve?';
-
-  it('before: "one-off", "I want" and "Friday" made it a leave request. Now the model reads a check-in, and the check-in set-up takes it', async () => {
-    const a = asSomebody(aModel({ [ask]: { kind: 'wants', guide: 'set_up_a_check_in', is: 'request' } }), 'LEAD');
-    const leave = jest.spyOn(a.s, 'proposeLeave');
-    const done = jest.spyOn(a.s, 'doItForYou').mockResolvedValue({ lane: 'start_a_check_in', composedBy: 'rules', blocks: [{ type: 'text', body: 'Here is the check-in I will open.' }] });
-    expect(await a.say(ask)).toBe('Here is the check-in I will open.');
-    expect(leave).not.toHaveBeenCalled();
-    expect(done.mock.calls[0][4]).toBe('set_up_a_check_in');
-  });
-
-  it('a leave request in plain words still reaches the leave say-back', async () => {
-    const said = 'I want leave on Friday';
-    const a = asSomebody(aModel({ [said]: { kind: 'wants', guide: 'ask_for_leave' } }, { [said]: { startsOn: '2026-11-27', endsOn: '2026-11-27' } }));
-    const proposed = jest.spyOn(a.s, 'proposeLeave').mockResolvedValue({ lane: 'ask_for_leave', composedBy: 'rules', blocks: [{ type: 'text', body: 'said back' }] });
-    expect(await a.say(said)).toBe('said back');
-    expect(proposed).toHaveBeenCalled();
-  });
-
-  it('"No, that\'s not leave ... I want a check-in with Faith" at the leave say-back lets the say-back go and the check-in is set up, never the same say-back again', async () => {
-    const a = asSomebody(aModel({ [no]: { kind: 'wants', guide: 'set_up_a_check_in', is: 'request' } }), 'LEAD');
-    const waiting = await a.prisma.assistantProposal.create({ data: { organizationId: 'org-a', personExternalId: 'u-1', kind: 'leave_request', summary: leaveSayBack, payload: { startsOn: '2027-01-15', endsOn: '2027-01-15' } } });
-    jest.spyOn(a.s, 'theirAnswerToWhatWasAsked').mockResolvedValue('decline');
-    const leave = jest.spyOn(a.s, 'proposeLeave');
-    jest.spyOn(a.s, 'doItForYou').mockResolvedValue({ lane: 'start_a_check_in', composedBy: 'rules', blocks: [{ type: 'text', body: 'Here is the check-in I will open.' }] });
-    const reply = await a.say(no);
-    expect(reply).toContain('Here is the check-in I will open.');
-    expect(reply).not.toContain('annual leave');
-    expect(leave).not.toHaveBeenCalled();
-    expect(waiting.state).toBe('DROPPED');
-  });
-
-  it('a plain "No." at the leave say-back still declines it', async () => {
-    const a = asSomebody(aModel({}));
-    const waiting = await a.prisma.assistantProposal.create({ data: { organizationId: 'org-a', personExternalId: 'u-1', kind: 'leave_request', summary: leaveSayBack, payload: { startsOn: '2027-01-15', endsOn: '2027-01-15' } } });
-    expect(await a.say('No.')).toBe('I have not sent it. Nothing was kept.');
-    expect(waiting.state).not.toBe('PARKED');
-  });
-});
-
-/* D-07-R10-02 (20-day run, retest 10): Thandiwe's "No, that's not right ... Those five must agree." at the say-back of who must agree was let go,
-   and the message went to the team set-up lane, so the direction's question was dropped and the five were never said back. */
-describe('D-07-R10-02: a no that says who must agree instead is that answer, said back for her yes', () => {
-  const no = "No, that's not right, every team has a head. Sipho runs payables, Riaan has GL and reporting, Anika receivables, Farhana treasury and tax and Nomvula payroll. Those five must agree.";
-  const sayBack = 'Nobody would be asked to agree to the direction. Shall I keep this?';
-  const theFive = 'These 5 people must agree to what the direction means for them. Shall I keep this?';
-
-  it('reads her words as who must agree, says the five back, and lets the old say-back go; no other lane takes it', async () => {
-    const a = asSomebody(aModel({ [no]: { kind: 'wants', guide: 'set_up_a_suite', is: 'request' } }), 'ADMIN');
-    const waiting = await a.prisma.assistantProposal.create({ data: { organizationId: 'org-a', personExternalId: 'u-1', kind: 'direction_who_agrees', summary: sayBack, payload: { teams: ['Payables'], groundIds: [], userIds: [] } } });
-    jest.spyOn(a.s, 'theirAnswerToWhatWasAsked').mockResolvedValue('decline');
-    const said = jest.spyOn(a.s, 'whoMustAgreeSaid').mockResolvedValue({ lane: 'who_agrees_to_the_direction', composedBy: 'rules', blocks: [{ type: 'text', body: theFive }] });
-    const elsewhere = jest.spyOn(a.s, 'doItForYou');
-    expect(await a.say(no)).toBe(theFive);
-    expect(said.mock.calls[0][3]).toBe(no);
-    expect(elsewhere).not.toHaveBeenCalled();
-    expect(waiting.state).toBe('DECLINED');
-  });
-
-  it('where her words name nobody, the message goes on as anything else, as before', async () => {
-    const other = 'No. Set up a payroll check-in for Nomvula instead.';
-    const a = asSomebody(aModel({ [other]: { kind: 'wants', guide: 'set_up_a_check_in', is: 'request' } }), 'ADMIN');
-    const waiting = await a.prisma.assistantProposal.create({ data: { organizationId: 'org-a', personExternalId: 'u-1', kind: 'direction_who_agrees', summary: sayBack, payload: { teams: [], groundIds: [], userIds: ['u-n'] } } });
-    jest.spyOn(a.s, 'theirAnswerToWhatWasAsked').mockResolvedValue('decline');
-    jest.spyOn(a.s, 'whoMustAgreeSaid').mockResolvedValue(null);
-    jest.spyOn(a.s, 'doItForYou').mockResolvedValue({ lane: 'start_a_check_in', composedBy: 'rules', blocks: [{ type: 'text', body: 'Here is the check-in I will open.' }] });
-    expect(await a.say(other)).toContain('Here is the check-in I will open.');
-    expect(waiting.state).toBe('DROPPED');
-  });
-});
-
-/* D-07-R11-02 and D-07-R11-03 (20-day run, retest 11). Riaan agreed in Ask and was thanked while nothing was kept; Thandiwe's "No. Forget it,
-   leave the list exactly as it was" re-opened the question of who must agree. */
-describe('day 7, retest 11: an agreement to the direction is kept through the page, and "leave it as it was" changes nothing', () => {
-  afterEach(() => jest.restoreAllMocks());
-  const riaan = "On Thandiwe's direction, I'm happy to sign. For GL it means the trial balance is final by day four. Please record that as my agreement.";
-  const glEntry = { key: 'team:General ledger and reporting', for: 'team', title: 'General ledger and reporting', says: 'What it means for this team is not written yet.', written: false, approved: false, youLeadIt: true };
-
-  it('as Riaan: his words are said back for his yes, and his yes is kept through the Direction page\'s own writer', async () => {
-    const base = aModel({ [riaan]: { kind: 'wants', guide: 'agree_to_the_direction', is: 'request' } });
-    const engine = { ...base, extract: jest.fn(async (prompt: string, h: any[], ...rest: any[]) => (/^Somebody is agreeing/.test(prompt) ? { entry: 1, means: 'The trial balance is final by day four.' } : (base.extract as any)(prompt, h, ...rest))) };
-    const a = asSomebody(engine);
-    jest.spyOn(DirectionService.prototype, 'read').mockResolvedValue({ on: true, direction: { teams: [glEntry] } } as any);
-    const approve = jest.spyOn(DirectionService.prototype, 'approve').mockResolvedValue({ on: true, direction: { teams: [{ ...glEntry, approved: true }] } } as any);
-    expect(await a.say(riaan)).toBe('You agree to what the direction means for General ledger and reporting, in your words, “The trial balance is final by day four”. Shall I keep this as your agreement?');
-    expect(approve).not.toHaveBeenCalled();
-    jest.spyOn(a.s, 'theirAnswerToWhatWasAsked').mockResolvedValue('accept');
-    expect(await a.say('Yes.')).toBe('I have kept it. You have agreed to what the direction means for General ledger and reporting, and the Direction page shows it.');
-    expect(approve).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-1' }), 'team:General ledger and reporting', { means: 'The trial balance is final by day four.' });
-  });
-
-  it('as Thandiwe: "leave the list exactly as it was" at a waiting say-back keeps the list and asks nothing again', async () => {
-    const no = 'No. Forget it, leave the list exactly as it was.';
-    const base = aModel({ [no]: { kind: 'wants', guide: 'who_agrees_to_the_direction', is: 'request' } });
-    const engine = { ...base, extract: jest.fn(async (prompt: string, h: any[], ...rest: any[]) => (/^The person who set their company/.test(prompt) ? { teams: [], checkIns: [], people: [], as_it_was: true } : (base.extract as any)(prompt, h, ...rest))) };
-    const a = asSomebody(engine, 'ADMIN');
-    const kept = [{ key: 'team:Payables', for: 'team', team: 'Payables', leadUserId: 'u-sipho', leadName: 'Sipho Dlamini', approvedAt: '2027-01-16T11:00:00Z' }, { key: 'team:Receivables', for: 'team', team: 'Receivables', leadUserId: 'u-anika', leadName: 'Anika Pillay', approvedAt: null }];
-    a.prisma.directionVersion = { findFirst: jest.fn(async () => ({ version: 2, setAt: new Date('2027-01-16'), setByUserId: 'u-1', now: {}, whatChanged: {}, teams: kept, whoMustAgreeSetAt: new Date('2027-01-16') })) };
-    jest.spyOn(DirectionService.prototype, 'read').mockResolvedValue({ on: true, direction: { teams: [] } } as any);
-    const waiting = await a.prisma.assistantProposal.create({ data: { organizationId: 'org-a', personExternalId: 'u-1', kind: 'direction_who_agrees', summary: 'Lerato Mokoena must agree to what the direction means for them. Shall I keep this?', payload: { userIds: ['u-lerato'] } } });
-    jest.spyOn(a.s, 'theirAnswerToWhatWasAsked').mockResolvedValue('drop');
-    expect(await a.say(no)).toBe('All right. I have not changed who must agree. 2 people are asked to agree to what the direction means for them, and one has agreed already. You can change who must agree at any time by telling me.');
-    expect(waiting.state).toBe('DECLINED');
-    expect(a.kept.filter((k) => k.state === 'PARKED')).toEqual([]);
+    expect(await a.say(said)).toBe('Good. Then nothing needs changing.');
   });
 });

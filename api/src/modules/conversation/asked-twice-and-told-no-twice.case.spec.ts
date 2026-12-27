@@ -145,14 +145,12 @@ describe('the question asked again comes out', () => {
     expect(withoutTheQuestionAskedAgain(earlier[1], earlier)).toBe('');
   });
 
-  /* Changed in the 21 December demo run (F1.10, F2.4, F4.E3, F5.E3): a third ask is no longer cut or replaced in the service. The model is
-     shown the earlier questions and judges; a word-for-word copy of the last question still comes out. See
-     a-question-asked-again-is-judged-by-the-model. */
-  it('is what the service does with a copy of the last question', () => {
+  it('is what the service does when the second try repeats', () => {
     const src = require('fs')
       .readFileSync(require('path').join(__dirname, 'conversation.service.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    expect(src).toMatch(/withoutTheQuestionAskedAgain\(screened\.text, \[lastAskHere\]\)/);
+    expect(src).toMatch(/withoutTheQuestionAskedAgain\(screened\.text, earlierAsks\)/);
+    /* The same condition, and since fix7-2 a cut that leaves a fragment counts as nothing else in it. */
     expect(src).toMatch(/if \(withoutIt\.trim\(\) && withoutIt !== screened\.text && !aCutThatLeavesAFragment\(screened\.text, withoutIt\)\)/);
   });
 });

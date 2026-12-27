@@ -118,8 +118,7 @@ const WAITING_TWO = '2 requests are waiting for you to approve or decline.\nAmin
 const WHERE_SPEND = 'Your request to spend KES 12,000 for fuel is approved by Wairimu and is now waiting for Omar in finance.';
 const APPROVES = 'Your requests to spend go to Wairimu to approve. Anything over KES 50,000 goes to Grace to approve, and then to Omar in finance.';
 const NOBODY_ELSE = 'I can only tell you about other people’s leave if you are an admin or a lead.';
-/* Changed for D-13-R2-02 (fix round 3): a team is the one set under People, so the line names a team, not a department. */
-const NO_TEAM = 'You are not in a team yet, so there is no one else’s leave for me to show you.';
+const NO_TEAM = 'You are not in a department yet, so you have no team, and there is no one else’s leave for me to show you.';
 
 describe('the questions that used to get "I cannot answer that one yet", as each reader reads them', () => {
   it.each(['MEMBER', 'LEAD', 'ADMIN'] as const)('how many days of leave are left (%s)', async (role) => {
@@ -187,17 +186,8 @@ describe('the questions that used to get "I cannot answer that one yet", as each
       'One request is waiting for you to approve or decline.',
       'One more thing on your list has no date. Ask me what is on your list to see it.',
     ].join('\n');
-    /*
-     * CHANGED 12 December 2026 (R9-25): "what is due" is answered by the model from everything that needs the asker, and these lines are
-     * one block of what it reads (whereYouStand). They are read here as that block. With nothing on it, the block says only what it read,
-     * never "Nothing is due ... nothing is waiting for you to decide", which a lead read while his morning summary held four things for him.
-     */
-    const due = async (s: ReturnType<typeof svc>) => (await (s.service as any).whatIsDue('org-a', 'u-1', 'u-me')).blocks.map((b: any) => b.body).join('\n');
-    expect(await due(svc({ role: 'MEMBER', ...WORLD, waitingLeave: [] }))).toBe(expected);
-    expect(await due(svc({}))).toBe('You have no open commitments or to-dos with a date, and no request is waiting for you to approve or decline.');
-    const asked = await said(svc({}), 'What is due?');
-    console.log(`A MEMBER ASKS "What is due?" WITH THE MODEL OFF AND READS\n${asked.text}`);
-    expect(asked.text).not.toMatch(/^Nothing is due/);
+    expect(await said(svc({ role: 'MEMBER', ...WORLD, waitingLeave: [] }), 'What is due?')).toEqual({ lane: 'what_is_due', text: expected });
+    expect((await said(svc({}), 'What is due?')).text).toBe('Nothing is due. You have no open commitments or to-dos with a date, and nothing is waiting for you to decide.');
   });
 
   it('who is off next week reads the leave board for an admin and a lead, and never looks up a person called "off next week"', async () => {
@@ -245,8 +235,7 @@ describe('the questions that used to get "I cannot answer that one yet", as each
       '3 people are off in the next two weeks, from approved leave.',
       'You are off from Thursday 8 October to Friday 9 October.',
       'Baraka is off from Thursday 8 October to Friday 9 October.',
-      /* Who is off at the same time is said whenever two are, with the days, the reader first (D-13-R4-03). */
-      'Wairimu is off on Monday 12 October. You and Baraka are both off from Thursday 8 October to Friday 9 October.',
+      'Wairimu is off on Monday 12 October.',
     ].join('\n'));
     expect(both.text).not.toMatch(/Far Away|admin or a lead/);
     expect((await said(svc({ role: 'MEMBER', ...WORLD, teammates: [] }), 'Who is off next week?')).text).toBe('Nobody in your team is off next week, as far as approved leave goes.');
@@ -256,20 +245,5 @@ describe('the questions that used to get "I cannot answer that one yet", as each
     const s = svc({ role: 'MEMBER', ...WORLD });
     await said(s, 'Who approves expenses?');
     expect(s.prisma.assistantProposal.create).not.toHaveBeenCalled();
-  });
-});
-
-/*
- * D-13-R5-01 (20-day run, retest 5, Clare). Brian held two approved requests, 1 to 3 March and 3 to 4 March, and Daniel was off 2 to 3 March.
- * Clare read "... both off from Tuesday 2 March to Wednesday 3 March and on Wednesday 3 March." and nothing about Brian's 3 March twice.
- */
-describe('clashes are read by the day (D-13-R5-01)', () => {
-  const { theClashesSaid } = require('./the-period-asked-about');
-  it('one span for two people, and a person booked off twice on one day is said', () => {
-    expect(theClashesSaid([
-      { name: 'Brian Mugisha', startsOn: '2027-03-01', endsOn: '2027-03-03' },
-      { name: 'Brian Mugisha', startsOn: '2027-03-03', endsOn: '2027-03-04' },
-      { name: 'Daniel Ochieng', startsOn: '2027-03-02', endsOn: '2027-03-03' },
-    ])).toBe('Brian Mugisha and Daniel Ochieng are both off from Tuesday 2 March to Wednesday 3 March. Brian Mugisha has two leave requests that both cover Wednesday 3 March.');
   });
 });

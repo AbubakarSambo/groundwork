@@ -1,8 +1,5 @@
-import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { PartyType } from '@prisma/client';
 import { forTheLeadFrom, type Reader } from './what-today-reads-from-the-record';
-/* Today reads each target through where-each-thing-stands-now.ts once, in its loader (one-source audit R3, 20 December), so the record
-   handed to it carries its targets as `theTargets`. */
 
 /**
  * A DIFFERENCE THAT IS ONLY A TARGET SAID AGAIN IS NOT ONE, ON TODAY AND THE WEEKLY REPORT TOO (Hafsah's points 9 and 25, 18
@@ -61,7 +58,7 @@ function theListFor(kindOfWork: string | null, switchOn: boolean, mark = false) 
     wordedLine: { findUnique: async () => null },
   };
   const reader: Reader = { userId: 'u-grace', isAdmin: false };
-  return forTheLeadFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: PEOPLE, checkIns: [], nameOf: (pid: string) => PEOPLE.find((p) => p.id === pid)?.user.firstName ?? 'a colleague' } as any, reader, 8, { markTargetsSaidAgain: mark });
+  return forTheLeadFrom(prisma, 'g1', { ground, participants: PEOPLE, checkIns: [], nameOf: (pid: string) => PEOPLE.find((p) => p.id === pid)?.user.firstName ?? 'a colleague' } as any, reader, 8, { markTargetsSaidAgain: mark });
 }
 
 describe('Grace\'s list of what only she can settle, on a sales check-in with Release 1\'s switch on', () => {

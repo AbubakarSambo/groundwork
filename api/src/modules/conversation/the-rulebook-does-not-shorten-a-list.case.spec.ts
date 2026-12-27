@@ -35,9 +35,8 @@ describe('the rulebook says how an entry is written, not how many there are', ()
   });
 
   it('names the case that happened, so it is not read as an abstraction', () => {
-    /* The rulebook is wrapped, so the sentence is matched with its line breaks flattened. Worded without "account" since round 4, group G
-       part 2: the rulebook never uses the word for what a person said. */
-    expect(PLAIN_WORDS.replace(/\s+/g, ' ')).toContain('says what one person said when three people answered is wrong');
+    /* The rulebook is wrapped, so the sentence is matched with its line breaks flattened. */
+    expect(PLAIN_WORDS.replace(/\s+/g, ' ')).toContain("gives one person's account when three people answered is wrong");
   });
 
   it('still says what it was added to say, so the fix did not undo task 1.4', () => {

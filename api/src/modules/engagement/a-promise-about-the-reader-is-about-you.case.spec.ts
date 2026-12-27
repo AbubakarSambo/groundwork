@@ -16,7 +16,7 @@ const turn = (role: 'AI' | 'PERSON', content: string, createdAt: string) => ({ r
 describe('Joseph\'s "I\'ll speak to her tomorrow", told to Grace', () => {
   const G = 'g-sales';
   const people: Record<string, [string, string]> = { grace: ['Grace', 'Achieng'], joseph: ['Joseph', 'Kariuki'] };
-  const person = (id: string) => ({ id, groundId: G, userId: `u-${id}`, email: `${id}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, partyType: id === 'grace' ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: people[id][0], lastName: people[id][1] } });
+  const person = (id: string) => ({ id, groundId: G, userId: `u-${id}`, email: `${id}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, partyType: id === 'grace' ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: people[id][0], lastName: people[id][1], awaitingOrgApproval: false } });
   const PEOPLE = Object.keys(people).map(person);
   const promise = { id: 'joseph-speak-to-her', groundId: G, participantId: 'joseph', owedToParticipantId: null, text: "I'll speak to her tomorrow.", kind: 'COMMITMENT', status: 'OPEN', authoredBy: 'self', seenBySubject: true, dueDate: at('2026-10-15T00:00:00Z'), createdAt: at('2026-10-14T11:08:20.000Z') };
   const wednesday = { id: 'joseph-2', participantId: 'joseph', turns: [

@@ -1,7 +1,5 @@
 import { TokenType } from '@prisma/client';
 import { AuthService } from './auth.service';
-import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
-
 import { hashed } from './a-token-is-stored-as-its-hash';
 
 /**
@@ -19,9 +17,7 @@ function service(opts: { pending?: any; existing?: any; listedAs?: any[]; tokenR
     organization: { create: jest.fn(async ({ data }: any) => ({ ...ORG, ...data })), updateMany: jest.fn(async () => ({})) },
     user: {
       create: jest.fn(async ({ data }: any) => ({ id: 'u-new', isActive: true, tokenEpoch: 0, organization: ORG, ...data })),
-      /* Updated 15 December 2026 (group C third review): somebody the roster already lists is placed by the one owner of a place, and the
-         confirm then gives that sign-in their name and password with an update, which answers with the person. */
-      update: jest.fn(async ({ data }: any) => ({ id: 'u-new', email: 'wairimu@baridi.test', role: 'MEMBER', organizationId: 'o1', isActive: true, tokenEpoch: 0, organization: ORG, ...data })),
+      update: jest.fn(async () => ({})),
     },
     entryDraft: { create: jest.fn(async () => ({})) },
     groundParticipant: { updateMany: jest.fn(async () => ({})) },
@@ -39,7 +35,7 @@ function service(opts: { pending?: any; existing?: any; listedAs?: any[]; tokenR
     organization: { findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
     organizationMembership: { count: jest.fn(async () => 0) },
     emailVerificationToken: { findUnique: jest.fn(async () => opts.tokenRow ?? null), create: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})) },
-    $transaction: jest.fn(async (fn: any) => fn(whatTheOwnerOfAPlaceNeeds(tx))),
+    $transaction: jest.fn(async (fn: any) => fn(tx)),
   };
   const svc = new AuthService(
     prisma,
@@ -47,7 +43,7 @@ function service(opts: { pending?: any; existing?: any; listedAs?: any[]; tokenR
     { get: () => undefined } as any,
     { sendMagicLinkEmail: jest.fn() } as any,
     {} as any,
-    { theSeatsThePlanIncludes: async () => null } as any,
+    {} as any,
     { emit: () => undefined } as any,
   );
   return svc;

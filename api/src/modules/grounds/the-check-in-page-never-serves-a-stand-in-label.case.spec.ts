@@ -46,7 +46,7 @@ function serviceFor(viewerRole: string, sharedAs: string | null = null) {
     checkIn: { aggregate: async () => ({ _max: { sessionNumber: 1 } }), findMany: async () => [], count: async () => 0 },
   };
   const reports = new ReportsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-  return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, { get: (what: any) => (what?.name === 'WhatsAppService' ? { isEnabled: async () => false } : reports) } as any);
+  return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, { get: () => reports } as any);
 }
 
 const A_LABEL = /Participant [A-Z]\b|the initiator/i;

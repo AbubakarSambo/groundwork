@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThePicturedBoard } from './ThePicturedBoard'
-import { TheBoardFrame } from '../TheBoardFrame'
 import { RELEASE_4_ORDERS, theRelease4Order } from '../release-4-orders'
 import operations from '../../preview/__fixtures__/release-4-operations.json'
 import engineering from '../../preview/__fixtures__/release-4-engineering.json'
@@ -24,10 +23,9 @@ function draw(b: any) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        {/* Drawn in the board's own frame, as the page draws it: the frame is what says each heading in everyday words. */}
-        <TheBoardFrame title="The board" tabs={[{ key: 'board', label: 'Board' }]}><ThePicturedBoard runsIt order={RELEASE_4_ORDERS[b.kindOfWork]} b={b} groundId={b.groundId}
+        <ThePicturedBoard runsIt order={RELEASE_4_ORDERS[b.kindOfWork]} b={b} groundId={b.groundId}
           sessionRows={[]} renderActions={() => null} overTime={null} recommendations={[]} onAnswerRecommendation={() => undefined}
-          recommendationBusy={false} onRecordTheDecision={() => undefined} navigate={() => undefined} /></TheBoardFrame>
+          recommendationBusy={false} onRecordTheDecision={() => undefined} navigate={() => undefined} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -39,45 +37,40 @@ describe('Release 4: each team type, as its lead reads it', () => {
   it('operations, as ops.jpg, with incidents by site and type', () => {
     const { container } = draw(operations)
     /* The team today before every incident, on the first screen, as on Grace's board (boards audit R4-1, 30 October). */
-    inOrder(['Targets', 'Do these first', 'Your team', 'Incidents', 'Incidents by site and type, last 8 weeks', 'By site', 'Who checked in', 'What’s stuck', 'What keeps coming up'])
+    inOrder(['Where each target stands', 'What needs you in this check-in', 'The team today', 'Every incident, and what shows it', 'Incidents by site and type, last 8 weeks', 'By site', 'Who checked in', 'Blockers', 'What keeps coming up'])
     expect(container.querySelectorAll('.pb-heat tbody tr').length).toBe(4)
     expect(container.querySelector('.pb-heat-3')?.textContent).toBe('3')
   })
 
-  /* D-244W: the Reports section ends with "Every check-in", and the order drew it a second time after it. */
-  it('draws "Every check-in" once, as the Reports section\'s own last line', () => {
-    for (const order of Object.values(RELEASE_4_ORDERS)) if (order.includes('reports')) expect(order).not.toContain('everySession')
-  })
-
   it('engineering, as eng.jpg, with what was reported against the evidence', () => {
     draw(engineering)
-    inOrder(['Targets', 'Do these first', 'Your team', 'Tasks', 'How far the work has got', 'By area of work', 'Who checked in', 'What’s stuck'])
+    inOrder(['Where each target stands', 'What needs you in this check-in', 'The team today', 'Every task, and what shows it', 'Reported vs evidence, stage by stage', 'By area of work', 'Who checked in', 'Blockers'])
   })
 
   it('a sales organisation, as salesorg.jpg, by team', () => {
     draw(salesOrg)
-    expect(heads()).toContain('Sales')
+    expect(heads()).toContain('Every sale, and what shows it')
     expect(heads()).toContain('By team')
     /* The team today comes first, then every sale (boards audit R4-1, 30 October; this pinned the team after the sales, folded). */
-    expect(heads().indexOf('Your team')).toBeLessThan(heads().indexOf('Sales'))
+    expect(heads().indexOf('The team today')).toBeLessThan(heads().indexOf('Every sale, and what shows it'))
   })
 
   it('MarketView Q4, as mvq4.jpg: one screen, nothing folded', () => {
     const { container } = draw(subscriptions)
-    inOrder(['Do these first', 'What the systems show', 'Where what people said and the systems differ', 'What should you do next?'])
+    inOrder(['What needs you', 'What the systems show', 'Where what people said and the systems differ', 'Where this is heading'])
     expect(container.querySelector('.pb-folded')).toBeNull()
   })
 
   it('writes each target with its unit, as the pictures do', () => {
     let r = draw(supportDesk)
-    expect(screen.getByText('91% now. The target is 90%.')).toBeTruthy()
-    expect(screen.getByText('4.1% so far. The limit is 3%.')).toBeTruthy()
+    expect(screen.getByText('91% of 90%')).toBeTruthy()
+    expect(screen.getByText('4.1% of ≤ 3%')).toBeTruthy()
     r.unmount()
     r = draw(operations)
-    expect(screen.getByText('9.5h so far. The limit is 6h.')).toBeTruthy()
+    expect(screen.getByText('9.5h of ≤ 6h')).toBeTruthy()
     r.unmount()
     draw(salesOrg)
-    expect(screen.getByText('KES 7 million of KES 8 million.')).toBeTruthy()
+    expect(screen.getByText('KES 7 million of KES 8 million')).toBeTruthy()
   })
 
   it('leadership, as a member of the leadership team reads it (leadership-board.jpg)', () => {
@@ -101,7 +94,7 @@ describe('Release 4: each team type, as its lead reads it', () => {
   it('says what needs the lead in whole sentences, never joined with a colon', () => {
     for (const b of [operations, engineering, salesOrg, subscriptions]) {
       const r = draw(b)
-      const needs = screen.getAllByRole('heading', { level: 2 }).find((h) => /^Do these first$/.test(h.textContent ?? ''))!.closest('section')!
+      const needs = screen.getAllByRole('heading', { level: 2 }).find((h) => /^What needs you/.test(h.textContent ?? ''))!.closest('section')!
       expect(needs.textContent).not.toMatch(/[A-Za-z]: [a-z]/)
       r.unmount()
     }

@@ -40,11 +40,10 @@ describe('Use simpler words, as an admin and as a participant', () => {
     const { grounds } = service({ viewer: { role: 'ADMIN', organizationId: 'org1' }, leadHasLeft: true });
     expect((await grounds.setSimplerWords('g1', 'admin-1', true)).simplerWords).toBe(true);
   });
-  /* Refused before the 19 December demo run, issue 8 (an exception to decision 63, for Hafsah to confirm): how it asks is an admin's to keep right too. */
-  it('lets an admin of the organisation change it while the lead is there', async () => {
+  it('does not let an admin change it while the lead is there', async () => {
     const { grounds, update } = service({ viewer: { role: 'ADMIN', organizationId: 'org1' } });
-    await grounds.setSimplerWords('g1', 'admin-1', true);
-    expect(update).toHaveBeenCalled();
+    await expect(grounds.setSimplerWords('g1', 'admin-1', true)).rejects.toThrow('An admin can only do that once Wanjiru has left the organisation.');
+    expect(update).not.toHaveBeenCalled();
   });
   it('refuses anything that is not true or false, with a sentence, and changes nothing', async () => {
     const { grounds, update } = service({});

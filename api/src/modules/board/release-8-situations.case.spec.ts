@@ -22,6 +22,7 @@ describe('Release 8: each remaining situation shows what it switches on, and not
     /* The timeline is held, but this situation does not switch it on. */
     expect(b.sections.some((s) => s.key === 'timeline')).toBe(false);
     expect(b.stillToCome).toBeNull();
+    expect(b.empty).toBeNull();
   });
 
   it('never draws What needs you for a person in the check-in', () => {
@@ -36,26 +37,21 @@ describe('Release 8: each remaining situation shows what it switches on, and not
   });
 
   it('starts an open read empty, and switches each section on as the record fills it', () => {
-    /* Changed for the screenshot audit (17 December 2026): a situation with no section to draw is not built, so the reader gets the
-       whole board rather than a title, "Last updated" and a link. */
-    expect(theSituationBoard('OPEN_READ', {}, { runsIt: true })).toBeNull();
+    const empty = theSituationBoard('OPEN_READ', {}, { runsIt: true })!;
+    expect(empty.sections).toEqual([]);
+    expect(empty.empty).toBe('Nothing is clear yet, so this board is empty. Each part appears here as soon as people’s check-ins give it something to show.');
+    expect(empty.stillToCome).toBeNull();
 
     const later = theSituationBoard('OPEN_READ', { timeline: anAgreementBeingChecked.timeline }, { runsIt: true })!;
     expect(later.sections.map((s) => s.key)).toEqual(['timeline']);
+    expect(later.empty).toBeNull();
     /* An open read names nothing in advance. */
     expect(later.stillToCome).toBeNull();
   });
 
-  /* Changed for D-077 (20-day run): the empty board is said once, by the board's own "Nothing is on this board yet" section, which says
-     what comes next; the situation sent the same sentence again, so a new board said it twice. */
-  it('sends nothing of its own for an empty board, which the board says once', () => {
-    expect(theSituationBoard('PULSE_CHECK', {}, { runsIt: true })).toBeNull();
-    expect(theSituationBoard('SNAPSHOT', {}, { runsIt: false })).toBeNull();
-  });
-
-  it('is not built for a person in an agreement when nothing of its sections is served to them (Halima, screenshot audit)', () => {
-    /* What a guest on the other side is served before the lead's read reaches her: no section of the situation holds anything. */
-    expect(theSituationBoard('CONTRACT_REVIEW', { checkInGrid: { sessions: [1] } }, { runsIt: false })).toBeNull();
+  it('an empty board says what will fill it (the approved journey, stage 10)', () => {
+    expect(theSituationBoard('PULSE_CHECK', {}, { runsIt: true })!.empty).toBe('Nothing is on this board yet.');
+    expect(theSituationBoard('SNAPSHOT', {}, { runsIt: false })!.empty).toBe('Nothing is on this board yet.');
   });
 
   it('is not built for a situation a kit picture already draws', () => {

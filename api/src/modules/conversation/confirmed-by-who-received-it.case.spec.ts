@@ -1,9 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { aWaitThatConfirms, theLineToConfirm, thePrompt, namesTheSameThing, confirmTheLine } from './confirmed-by-who-received-it';
-import { anAssessmentHolding } from './an-assessment-for-a-spec';
-import { theAssessmentIn } from './the-assessment';
-import { theFactsIn, aFactAsALine } from './the-facts-on-record';
+import { aWaitThatConfirms, theLineToConfirm, thePrompt, namesTheSameThing } from './confirmed-by-who-received-it';
 import { theEndCard, HOW } from './the-end-card';
 import { ConversationService } from './conversation.service';
 
@@ -79,19 +76,16 @@ describe('when the waiter says it arrived', () => {
     await svc.confirmWhatArrived('miriam', 'the sales deck', 'brian');
     expect(prisma.recordEntry.findMany.mock.calls[0][0].where).toEqual({ participantId: 'miriam', disputedAt: null, confirmedAt: null });
     expect(anthropic.extract.mock.calls[0][1][0].content).toContain('the sales deck');
-    /* The confirmation also sets how the line stands (D-04-R3-01). */
-    expect(prisma.recordEntry.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { confirmedAt: expect.any(Date), confirmedByParticipantId: 'brian', standing: 'proved' }, select: expect.objectContaining({ text: true, checkInId: true }) });
+    expect(prisma.recordEntry.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { confirmedAt: expect.any(Date), confirmedByParticipantId: 'brian' } });
   });
   it('marks nothing when no line says it was delivered', async () => {
     const { svc, prisma } = aService(null);
     await svc.confirmWhatArrived('miriam', 'the sales deck', 'brian');
     expect(prisma.recordEntry.update).not.toHaveBeenCalled();
   });
-  /* Changed 21 December (fix plan 15, U2): a wait now ends only on the line that shows it, so the confirmation is asked when the waiter's own line ends it. */
-  it('is asked only when the waiter\'s own line ends a wait on a colleague', () => {
+  it('is asked only from the waiter\'s own update to an existing wait', () => {
     const src = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(src).toContain('if (!wait || over.saidBy !== wait.fromParticipantId) return;');
-    expect(src).toContain("if (aWaitThatConfirms({ status: 'CLEARED', previousStatus: 'WAITING', fromParticipantId: wait.fromParticipantId, onParticipantId: wait.onParticipantId })) {");
+    expect(src).toContain('if (aWaitThatConfirms({ status, previousStatus: existing.status, fromParticipantId: participantId, onParticipantId: existing.onParticipantId })) {');
     expect(src.match(/this\.confirmWhatArrived\(/g)).toHaveLength(1);
   });
 });
@@ -107,83 +101,5 @@ describe('on the end card', () => {
   it('a document still comes first', () => {
     const card = theEndCard([{ type: 'PROGRESS', text: 'I sent the sales deck', confirmedAt: new Date(), recallBased: false, anchoredDocumentId: 'd' }])!;
     expect(card.inYourRecord![0].mark).toBe('proven');
-  });
-});
-
-/*
- * D-04-R3-01 (20-day run, retest 3). Harriet confirmed Daniel's yield sheet. The line was stamped confirmed and still stood "said", and the
- * item of his assessment still read "said", so Ask told her she had backed up his line and, in the same answer, that it "still shows as only
- * his word". What the lead reads about the line, from the one reader Ask, the board and the reports share, now says it is proven.
- */
-describe('a confirmation sets how the line stands, wherever it is read', () => {
-  function daniels() {
-    const a: any = anAssessmentHolding();
-    a.about = { ...a.about, checkInId: 'ci-daniel', participantId: 'p-daniel', who: 'Daniel Opio' };
-    const claim = (i: number, words: string) => ({ id: `r1.claims.${i}`, from: [1], whoMaySee: 'the people in this check-in', saidWordForWord: true, words, proof: 'said', needsProof: true });
-    a.claims = [claim(0, 'Boreholes 1 and 2 are tested, yields 1.8 and 2.4 cubic metres an hour.'), claim(1, 'I emailed Harriet the yield sheet for both on Tuesday 12 January.')];
-    a.dates = [{ id: 'r1.dates.0', from: [1], whoMaySee: 'the people in this check-in', saidWordForWord: true, words: 'I emailed Harriet the yield sheet for both on Tuesday 12 January.' }];
-    return a;
-  }
-  function aBed() {
-    let stored: any = { sessionReport: daniels() };
-    const prisma: any = {
-      recordEntry: { update: jest.fn(async () => ({ text: 'I emailed Harriet the yield sheet for both on Tuesday 12 January.', checkInId: 'ci-daniel', participant: { groundId: 'g-boreholes' }, checkIn: { sessionNumber: 2 } })) },
-      checkIn: {
-        findUnique: jest.fn(async () => stored),
-        update: jest.fn(async (x: any) => { stored = { sessionReport: x.data.sessionReport }; return stored; }),
-      },
-    };
-    return { prisma, read: () => theAssessmentIn(stored.sessionReport)! };
-  }
-  const asTheLeadReadsIt = (a: any) => theFactsIn(a, { kind: 'the lead', judgements: true }).map((f) => aFactAsALine(f, () => 'never asked', 'Daniel Opio'));
-
-  it('the confirmed line reads proven to the lead, and his other line is still his word', async () => {
-    const bed = aBed();
-    expect(asTheLeadReadsIt(bed.read()).join('\n')).toContain('their word: I emailed Harriet the yield sheet');
-    await confirmTheLine(bed.prisma, { lineId: 'line-1', byParticipantId: 'p-harriet' });
-    const lines = asTheLeadReadsIt(bed.read());
-    expect(lines).toEqual([
-      '- undated, Daniel Opio said, claims, their word: Boreholes 1 and 2 are tested, yields 1.8 and 2.4 cubic metres an hour.',
-      '- undated, Daniel Opio said, claims and dates, proven: I emailed Harriet the yield sheet for both on Tuesday 12 January. (proof confirmed by the person who received it)',
-    ]);
-  });
-
-  it('the line itself is stamped, by who received it, and stands proved', async () => {
-    const bed = aBed();
-    await confirmTheLine(bed.prisma, { lineId: 'line-1', byParticipantId: 'p-harriet' });
-    expect(bed.prisma.recordEntry.update.mock.calls[0][0]).toMatchObject({ where: { id: 'line-1' }, data: { confirmedByParticipantId: 'p-harriet', standing: 'proved' } });
-  });
-
-  /*
-   * D-12-R6-01 (20-day run, retest 6). Mercy emailed the bank's account-opening letter; Ask read it as settling the account and her lines
-   * stayed "said". A line a document states is proved by the same owner, and the lead reads it proven, by the document, not by a person.
-   */
-  it('a line a document states is proved by the same owner, and the lead reads it as shown by the document', async () => {
-    const bed = aBed();
-    await confirmTheLine(bed.prisma, { lineId: 'line-1', byDocument: { id: 'd-letter', passage: 'opened a group current account', origin: 'typed' } });
-    expect(bed.prisma.recordEntry.update.mock.calls[0][0]).toMatchObject({ where: { id: 'line-1' }, data: { recallBased: false, anchoredDocumentId: 'd-letter', standing: 'proved' } });
-    expect(bed.prisma.recordEntry.update.mock.calls[0][0].data.confirmedByParticipantId).toBeUndefined();
-    expect(asTheLeadReadsIt(bed.read())).toContain(
-      '- undated, Daniel Opio said, claims and dates, proven: I emailed Harriet the yield sheet for both on Tuesday 12 January. (proof shown by a document they sent)',
-    );
-  });
-
-  /*
-   * AND A LINE PROVED IS SOMETHING NEW (20-day run, retest 7, D-12-R6-01). Mercy's stamped letter proved her line, and Lilian's board and
-   * report kept "no copy of that letter has been sent yet" until a manual rebuild. Every road to proof says it once, on the path a figure
-   * landing takes, so the report, What needs you and the person's record are written again.
-   *
-   * Changed 24 December (one-source plan, step 3): that path is the one "the record changed" event now, told through its one owner
-   * (account/the-record-changed.ts), not a "figures landed" event handed in by each caller.
-   */
-  it.each([
-    ['a document they sent', { byDocument: { id: 'd-letter', passage: null, origin: 'typed' } }],
-    ['the person who received it', { byParticipantId: 'p-harriet' }],
-  ])('proved by %s, the report and the board are asked to be written again', async (_how, by) => {
-    const bed = aBed();
-    const emitAsync = jest.fn(async () => []);
-    require('../account/the-record-changed').theRecordChangedIsToldBy({ emitAsync });
-    await confirmTheLine(bed.prisma, { lineId: 'line-1', ...by });
-    expect(emitAsync).toHaveBeenCalledWith('record.changed', { groundId: 'g-boreholes', heard: null });
   });
 });

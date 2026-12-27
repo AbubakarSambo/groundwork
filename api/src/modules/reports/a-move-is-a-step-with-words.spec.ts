@@ -2,6 +2,7 @@ import { GroundScenario } from '@prisma/client';
 import { ReportsService } from './reports.service';
 import { boardAs, AMINA, BARAKA, JUMA } from '../board/the-switchboards-sections-harness';
 import { aJudgementThatReadsRight, aMoveWithWords } from './the-judgement-reads-right';
+import { whatIsADifferenceAndWhatIsStillOpen } from './a-difference-is-two-people-disagreeing';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -73,6 +74,7 @@ function makeService(ground: any, userRole: 'ADMIN' | 'MEMBER' = 'MEMBER', untol
     ground: { findUnique: jest.fn(async () => clone()) },
     user: {
       findUnique: jest.fn(async ({ select }: any) => {
+        if (select && 'awaitingOrgApproval' in select) return { awaitingOrgApproval: false };
         return { role: userRole, organizationId: 'org-1' };
       }),
     },
@@ -143,13 +145,18 @@ describe('what it keeps', () => {
 describe('what the final check left goes back through its own reader before it is stored', () => {
   const source = readFileSync(join(__dirname, 'reports.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
   const finalCheck = source.indexOf('everyLineTheFinalCheckPasses(stored');
-  /* Changed 24 December 2026 (the 21 December demo run, E): the report keeps no still-open rows, so none is stored or read again. */
-  it('no still-open rows are kept by the report', () => {
-    expect(source).not.toMatch(/\(result as any\)\.stillOpen/);
+  it('the still-open rows are read again by the reader that wrote them, after the final check', () => {
+    const at = source.indexOf('(result as any).stillOpen = whatIsADifferenceAndWhatIsStillOpen([], (result as any).stillOpen, theItemIds).stillOpen;');
+    expect(at).toBeGreaterThan(finalCheck);
+    expect(at).toBeLessThan(source.indexOf('this.prisma.report.upsert'));
   });
   it('and the judgement\'s moves, by the same test the serve applies', () => {
     const at = source.indexOf('whatToDo: (theJudgement.judgement as any).whatToDo.filter(aMoveWithWords)');
     expect(at).toBeGreaterThan(finalCheck);
     expect(at).toBeLessThan(source.indexOf('this.prisma.report.upsert'));
+  });
+  it('a still-open row the check emptied is not kept, and one with words is', () => {
+    const rows = whatIsADifferenceAndWhatIsStillOpen([], [{ says: '', settledBy: 'Fatuma' }, { says: '  ' }, { says: 'Whether the week 2 sheet has been sent', settledBy: 'Fatuma' }]).stillOpen;
+    expect(rows.map((r) => r.says)).toEqual(['Whether the week 2 sheet has been sent.']);
   });
 });
