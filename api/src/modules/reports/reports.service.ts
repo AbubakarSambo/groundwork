@@ -1,4 +1,5 @@
 import { theSessionReportAtAGlance } from './a-report-at-a-glance';
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { leaveOutTheDifferencesTheRecordMovedPast } from './a-difference-the-record-moved-past';
 import { isTheRoundOver, whatEachSessionSays } from '../board/one-count-for-the-sessions';
@@ -5671,8 +5672,8 @@ happened, and what is in the way.`;
    * nobody else. There is no override for another admin; the automatic release the listener does
    * when a round closes goes through `release()` itself and is not a person pressing anything.
    *
-   * DECISION 53 ADDS ONE EXCEPTION: if the lead's membership has ended - `User.isActive === false`,
-   * the same flag `leaveOrg` and the admin's `remove` set (users.service.ts) - there is nobody left
+   * DECISION 53 ADDS ONE EXCEPTION: if the lead is no longer in this organisation
+   * (still-in-this-organisation.ts, the same answer setup reads), there is nobody left
    * who could ever press the button, and the report would sit released-never. Another admin may
    * share it in their place, and the report and its notification say who shared it and why. See
    * who-shared-it-because-the-lead-left.ts.
@@ -5784,10 +5785,10 @@ happened, and what is in the way.`;
 
     const lead = await this.prisma.user.findUnique({
       where: { id: ground.initiatorId },
-      select: { isActive: true, firstName: true, lastName: true },
+      select: { ...WHAT_SAYS_THEY_ARE_STILL_HERE, firstName: true, lastName: true },
     }).catch(() => null);
     /* Present, just not the one who pressed Release: still refused, exactly as request 57 decided. */
-    if (!userId || !lead || lead.isActive) throw new ForbiddenException(ONLY_THE_LEAD_RELEASES);
+    if (!userId || !theyHaveLeft(lead, organizationId)) throw new ForbiddenException(ONLY_THE_LEAD_RELEASES);
 
     /* AND STILL ONLY AN ADMIN OF THIS ORGANISATION. The route is already gated on the admin role
        (`@Roles(Role.ADMIN)`), but that gate lives on the HTTP layer; checked again here so this

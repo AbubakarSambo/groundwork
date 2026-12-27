@@ -1,5 +1,4 @@
 import { BadRequestException } from '@nestjs/common';
-import { A_GROUND_IS_OVER } from '../grounds/a-ground-that-has-ended';
 import { theirWayInEnds } from './their-way-in-ends';
 
 /**
@@ -13,41 +12,31 @@ import { theirWayInEnds } from './their-way-in-ends';
  * their other organisations stay, and they are taken to the next one. Where it is the last organisation they belong to, their sign-in is turned
  * off, as before, so an admin can still turn it back on.
  *
- * WHAT CANNOT HAPPEN, said plainly before they confirm (`whatLeavingMeans`, read by Settings and by Ask alike):
- *   - the only admin of an organisation others belong to cannot leave it until somebody else is an admin;
- *   - somebody who still runs a check-in there and belongs elsewhere hands it over or ends it first. Decided for the client: once they leave,
- *     their sign-in is still on, so the product's "the lead has left, an admin takes over" (who-may-confirm-setup.ts) would never start, and
- *     the check-in would wait on a lead who is gone. Handing it over is the existing hand-over (handing-a-check-in-over.ts), by asking or on
- *     the check-in. Somebody leaving their last organisation is unchanged: their sign-in goes off, and that existing take-over starts.
+ * WHAT CANNOT HAPPEN, said plainly before they confirm (`whatLeavingMeans`, read by Settings and by Ask alike): the only admin of an
+ * organisation others belong to cannot leave it until somebody else is an admin. Somebody who runs check-ins there may leave like anybody
+ * else: once they are no longer in the organisation, an admin takes their check-ins over (still-in-this-organisation.ts), whether or not they
+ * belong elsewhere.
  */
-export type WhyNot = 'theOnlyAdmin' | 'runsCheckIns' | null;
+export type WhyNot = 'theOnlyAdmin' | null;
 export type WhatLeavingMeans = { organisation: string; mayLeave: boolean; whyNot: WhyNot; says: string; keptIn: string[] };
 
 const listOf = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 export async function whatLeavingMeans(prisma: any, organizationId: string, userId: string): Promise<WhatLeavingMeans> {
-  const [org, here, elsewhere, othersHere, otherAdmins, theyRun] = await Promise.all([
+  const [org, here, elsewhere, othersHere, otherAdmins] = await Promise.all([
     prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } }).catch(() => null),
     prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } }).catch(() => null),
     prisma.organizationMembership.findMany({ where: { userId, organizationId: { not: organizationId } }, orderBy: { createdAt: 'asc' }, select: { organization: { select: { name: true } } } }).catch(() => []),
     prisma.organizationMembership.count({ where: { organizationId, userId: { not: userId }, user: { isActive: true, deletedAt: null } } }).catch(() => 0),
     theOtherAdmins(prisma, organizationId, userId),
-    prisma.ground.findMany({ where: { organizationId, initiatorId: userId, status: { notIn: A_GROUND_IS_OVER } }, select: { label: true } }).catch(() => []),
   ]);
   const organisation = org?.name?.trim() || 'your organisation';
   const keptIn: string[] = (elsewhere ?? []).map((m: any) => String(m.organization?.name ?? '').trim()).filter(Boolean);
-  const runs: string[] = (theyRun ?? []).map((g: any) => `"${g.label}"`);
   if (here?.role === 'ADMIN' && otherAdmins === 0 && othersHere > 0) {
     return { organisation, keptIn, mayLeave: false, whyNot: 'theOnlyAdmin', says: [
       `You are the only admin of ${organisation}, so you cannot leave it yet.`,
       `Once you leave, nobody there would be able to add people, change the organisation's settings or make somebody else an admin.`,
       `Make somebody else an admin first, and then you can leave.`,
-    ].join(' ') };
-  }
-  if (keptIn.length && runs.length) {
-    return { organisation, keptIn, mayLeave: false, whyNot: 'runsCheckIns', says: [
-      `You still run ${runs.length === 1 ? 'the check-in' : 'the check-ins'} ${listOf(runs)} in ${organisation}, so you cannot leave it yet.`,
-      `Hand ${runs.length === 1 ? 'it' : 'each one'} to somebody else, or end ${runs.length === 1 ? 'it' : 'them'}, and then you can leave.`,
     ].join(' ') };
   }
   return { organisation, keptIn, mayLeave: true, whyNot: null, says: keptIn.length
