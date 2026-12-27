@@ -1176,7 +1176,9 @@ export class AssistantService {
      */
     const checkedUpdate = understood?.kind === 'update' && userId && !inNoCheckIn ? await this.aCorrectionChecked(organizationId, userId, message) : null;
     if (checkedUpdate && (checkedUpdate.written.length || checkedUpdate.verdict === 'needs_proof' || checkedUpdate.verdict === 'contradicted' || checkedUpdate.verdict === 'already_held')) {
-      const promised = who ? await this.maybePropose(organizationId, who, message, groundId ?? null).catch(() => null) : null;
+      /* A promise the check read as moved to another day is that promise, never one more beside it (retest 39, D-03-R39-01: the brackets kept twice). */
+      const moved = checkedUpdate.promises.some((p) => p.nowIs === 'OPEN' && p.on);
+      const promised = who && !moved ? await this.maybePropose(organizationId, who, message, groundId ?? null).catch(() => null) : null;
       return { ...rules('a_correction', text(checkedUpdate.reply)), blocks: [text(checkedUpdate.reply), ...(promised?.blocks ?? [])] };
     }
     /*
@@ -1729,7 +1731,7 @@ export class AssistantService {
       ...(runsIds.length ? [{ groundId: { in: runsIds }, participantId: { notIn: ids } }] : []),
       { participantId: { in: ids }, status: 'DROPPED' },
     ] }, {
-      select: { id: true, text: true, groundId: true, participantId: true, createdAt: true, status: true, settledAt: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+      select: { id: true, text: true, whenSaid: true, groundId: true, participantId: true, createdAt: true, status: true, settledAt: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
       orderBy: { createdAt: 'desc' }, take: 40,
     }).catch(() => [] as any[]);
     const lines = ((await Promise.resolve(db.recordEntry?.findMany?.({
@@ -1873,9 +1875,9 @@ export class AssistantService {
       today: aDaySaidInFull(new Date()),
       toldAskBefore: told.map((t) => ({ on: day(t.createdAt), says: String(t.content ?? '').replace(/\s+/g, ' ').trim() })).filter((t) => t.says),
       promises: [
-        ...(promises as any[]).slice(-40).map((p) => ({ id: p.id, table: commitmentIds.has(p.id) ? 'commitment' as const : 'todo' as const, text: String(p.raw ?? ''), status: p.status, checkIn: label.get(p.groundId) ?? 'a check-in', madeOn: day(p.createdAt) })),
+        ...(promises as any[]).slice(-40).map((p) => ({ id: p.id, table: commitmentIds.has(p.id) ? 'commitment' as const : 'todo' as const, text: String(p.raw ?? ''), status: p.status, checkIn: label.get(p.groundId) ?? 'a check-in', madeOn: day(p.createdAt), ...(p.whenSaid ? { due: String(p.whenSaid) } : {}) })),
         ...theTeams.map((c) => ({
-          id: String(c.id), table: 'commitment' as const, text: String(c.text ?? ''), status: (['DONE', 'NOT_DONE', 'DROPPED'].includes(c.status) ? c.status : 'UNKNOWN') as APromiseTheyMade['status'], checkIn: label.get(c.groundId) ?? 'a check-in', madeOn: day(c.createdAt),
+          id: String(c.id), table: 'commitment' as const, text: String(c.text ?? ''), status: (['DONE', 'NOT_DONE', 'DROPPED'].includes(c.status) ? c.status : 'UNKNOWN') as APromiseTheyMade['status'], checkIn: label.get(c.groundId) ?? 'a check-in', madeOn: day(c.createdAt), ...(c.whenSaid ? { due: String(c.whenSaid) } : {}),
           ...(c.settledAt && c.status !== 'UNKNOWN' ? { settledOn: day(c.settledAt) } : {}),
           ...(ids.includes(c.participantId) ? {} : { who: [c.participant?.user?.firstName, c.participant?.user?.lastName].filter(Boolean).join(' ') || String(c.participant?.nameGiven ?? '').trim() || 'Somebody' }),
         })),
@@ -9730,6 +9732,16 @@ export class AssistantService {
    */
   private async moveADeadline(organizationId: string, who: string | null, userId: string | null, message: string): Promise<Reply> {
     if (!who) return rules('move_a_deadline', text('I cannot see you in your organisation records, so I have nothing of yours to move.'));
+    /*
+     * A MOVE IS A CHANGE TO THE RECORD, READ BY THE ONE CHECK THAT READS AND WRITES THE PROMISES (retest 39, D-03-R38-01, D-03-R39-02). This lane
+     * read only the older list, which no longer holds promises made in check-ins, matched the words, and answered Moses with another
+     * organisation's example; his list kept the old day. Whoever has an account here is understood by the correction check, which writes the
+     * new day on the promise. The words-only reading below stays for a person with no account (the developer API).
+     */
+    if (userId) {
+      const checked = await this.aCorrectionChecked(organizationId, userId, message).catch(() => null);
+      if (checked?.reply) return rules('move_a_deadline', text(checked.reply));
+    }
     const move = readAMove(message);
     if (!move) return rules('move_a_deadline', text(thereIsNoMoveToRead()));
 

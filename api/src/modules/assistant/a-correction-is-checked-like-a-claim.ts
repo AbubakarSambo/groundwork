@@ -21,7 +21,7 @@ import { A_REMARK_ABOUT_A_PERSON, A_FACT_ABOUT_THE_WORK } from '../conversation/
 
 /** `who`: somebody else's promise, in a check-in they run (retest 21, D-02-R21-01); their own has none. */
 /** `settledOn`: the day a settled promise is kept as done or not done, so a day put wrong can be put right (D-02-R23-02). */
-export interface APromiseTheyMade { id: string; table: 'commitment' | 'todo'; text: string; status: 'DONE' | 'NOT_DONE' | 'UNKNOWN' | 'DROPPED'; checkIn: string; madeOn: string; who?: string; settledOn?: string }
+export interface APromiseTheyMade { id: string; table: 'commitment' | 'todo'; text: string; status: 'DONE' | 'NOT_DONE' | 'UNKNOWN' | 'DROPPED'; checkIn: string; madeOn: string; who?: string; settledOn?: string; due?: string }
 /** What a correction shows a promise now is: ended one of three ways, or OPEN again, still to do (retest 32, D-17-R32-02). */
 export type WhatAPromiseNowIs = 'DONE' | 'NOT_DONE' | 'DROPPED' | 'OPEN';
 const WHAT_A_PROMISE_NOW_IS: readonly WhatAPromiseNowIs[] = ['DONE', 'NOT_DONE', 'DROPPED', 'OPEN'];
@@ -215,7 +215,7 @@ const MOST_OF_THEIR_FILES = 6_000;
 
 /** What the model is handed: the message, and their own record, numbered by id. */
 export function theCorrectionAsked(message: string, r: WhatTheRecordHolds): string {
-  const promises = r.promises.map((p) => `- ${p.id}: ${p.who ? `${p.who} promised ` : ''}"${p.text}", said in ${p.checkIn} on ${p.madeOn}, now ${p.status === 'DONE' ? 'done' : p.status === 'NOT_DONE' ? 'not done' : p.status === 'DROPPED' ? 'called off' : 'open'}${p.settledOn ? `, kept as settled on ${p.settledOn}` : ''}`).join('\n') || '- none';
+  const promises = r.promises.map((p) => `- ${p.id}: ${p.who ? `${p.who} promised ` : ''}"${p.text}", said in ${p.checkIn} on ${p.madeOn}${p.due ? `, due ${p.due}` : ''}, now ${p.status === 'DONE' ? 'done' : p.status === 'NOT_DONE' ? 'not done' : p.status === 'DROPPED' ? 'called off' : 'open'}${p.settledOn ? `, kept as settled on ${p.settledOn}` : ''}`).join('\n') || '- none';
   const lines = r.lines.map((l) => `- ${l.id}: "${l.text}", in ${l.checkIn} on ${l.on}${l.proof ? ', with a document' : ''}`).join('\n') || '- none';
   const numbers = r.numbers.map((n) => `- ${n.name}: ${n.says} Counted from ${n.howItIsCounted}`).join('\n') || '- none';
   /* What each file holds, as much as the room allows, newest first: what a correction rests on is nearly always the newest. */
