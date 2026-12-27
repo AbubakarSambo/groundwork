@@ -18,8 +18,8 @@ import { aCheckInWasSpecific } from '../board/a-day-they-checked-in';
 import { theRolesTheyMayGive, howPeopleJoinHere } from '../users/the-role-an-invitation-gives';
 import { cleanText } from '../reports/what-the-record-actually-holds';
 import { understandTheMessage, theTitlesTheyMean, type TheMessageUnderstood } from './ask-understands-with-the-model';
-import { A_PRIVATE_NOTE_KEPT, GUIDE_BY_KEY, isSwitchedOn, LEAVING_KIND, mayUse, NOTHING_TO_LEAVE, theDescriptionFor, whatLeavingMeans, whyTheyMayNot, youHaveLeft, youHaveNotLeft, type TheReader } from './what-the-assistant-can-do';
-import { isTheOnlyAdmin, leaveGroundwork } from '../users/leaving-groundwork';
+import { A_PRIVATE_NOTE_KEPT, ARE_YOU_SURE, GUIDE_BY_KEY, isSwitchedOn, LEAVING_KIND, mayUse, NOTHING_TO_LEAVE, theDescriptionFor, WHO_SHOULD_TAKE_OVER, whyTheyMayNot, youHaveLeft, youHaveNotLeft, type TheReader } from './what-the-assistant-can-do';
+import { leaveGroundwork, whatLeavingMeans } from '../users/leaving-groundwork';
 import { NO_ADDRESS_TO_STOP, TheWaysToStopMail, whatTheySeeWhenTheyAskForThemBack, whatTheySeeWhenTheyAskToStop } from '../engagement/the-ways-to-stop-mail';
 import { REPORT_GAPS_KIND, ReportsOnRequestService, REPORT_ON_REQUEST_KIND, type WhatWasSaid } from '../reports-on-request/reports-on-request.service';
 import { whatTheReportWaitsOn } from '../reports-on-request/the-report-on-request';
@@ -7376,9 +7376,11 @@ export class AssistantService {
     const lane = 'stop_using_groundwork';
     const id = userId ?? (await this.signedInAs(organizationId, who));
     if (!id) return rules(lane, text(NOTHING_TO_LEAVE));
-    const org = await Promise.resolve(this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } })).catch(() => null);
-    const organisation = org?.name?.trim() || 'your organisation';
-    const summary = whatLeavingMeans(organisation, await isTheOnlyAdmin(this.prisma as any, organizationId, id).catch(() => false));
+    const means = await whatLeavingMeans(this.prisma, organizationId, id);
+    const organisation = means.organisation;
+    /* Somebody who may not leave yet is told why and what to do, and nothing waits for a yes. */
+    if (!means.mayLeave) return rules(lane, text(means.whyNot === 'theOnlyAdmin' ? `${means.says} ${WHO_SHOULD_TAKE_OVER}` : means.says));
+    const summary = `${means.says} ${ARE_YOU_SURE(organisation)}`;
     const proposal = await this.prisma.assistantProposal.create({ data: { organizationId, personExternalId: who, kind: LEAVING_KIND, summary, payload: { userId: id, organisation } as never } });
     return { lane, composedBy: 'rules', blocks: [text(summary), { type: 'proposal', proposalId: proposal.id, summary }] };
   }
@@ -7389,8 +7391,10 @@ export class AssistantService {
     const p = parked.payload as { userId: string; organisation: string };
     await this.prisma.assistantProposal.update({ where: { id: parked.id }, data: { state: decision === 'accept' ? 'ACCEPTED' : 'DECLINED', resolvedAt: new Date() } });
     if (decision !== 'accept') return rules(lane, text(youHaveNotLeft(p.organisation)));
-    await leaveGroundwork(this.prisma as any, p.userId);
-    return rules(lane, text(youHaveLeft(p.organisation)));
+    /* Left from the organisation the question was asked in; anything that changed since (they became the only admin) is said, not done. */
+    const left = await leaveGroundwork(this.prisma, p.userId, organizationId).catch((err: any) => ({ refused: String(err?.response?.message ?? err?.message ?? '') }));
+    if ('refused' in left) return rules(lane, text(left.refused));
+    return rules(lane, text(youHaveLeft(left.organisation, left.keptIn)));
   }
 
   /** The address they are known by here: their sign-in's, else their roster entry's. */

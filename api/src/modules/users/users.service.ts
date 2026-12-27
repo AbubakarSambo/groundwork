@@ -46,7 +46,7 @@ import { thePeopleHere } from '../suites/the-people-and-their-lines';
 import { groundsAViewerMayList } from '../grounds/who-may-read-this-check-in';
 import { fullNameToCall } from '../engagement/a-name-to-call-them';
 import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS } from '../whatsapp/a-connection-that-works';
-import { leaveGroundwork } from './leaving-groundwork';
+import { leaveGroundwork, theOtherAdmins, whatLeavingMeans } from './leaving-groundwork';
 
 /**
  * WHERE SOMEBODY ON PEOPLE GOT TO, FROM THEIR ROWS IN THIS ORGANISATION'S CHECK-INS (the 21 December demo run, F1.6). On check-ins and joined
@@ -1228,11 +1228,13 @@ export class UsersService {
     return { message: 'Invite resent' };
   }
 
-  async leaveOrg(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('I could not find that sign-in, so sign in again and try once more.');
-    /* The one action, shared with leaving by asking (leaving-groundwork.ts). */
-    return leaveGroundwork(this.prisma as any, userId);
+  /* The one action, shared with leaving by asking (leaving-groundwork.ts): what leaving means, said before they confirm, then leaving. */
+  whatLeavingMeans(userId: string, organizationId: string) {
+    return whatLeavingMeans(this.prisma, organizationId, userId);
+  }
+
+  leaveOrg(userId: string, organizationId: string) {
+    return leaveGroundwork(this.prisma, userId, organizationId);
   }
 
   /**
@@ -1288,13 +1290,8 @@ export class UsersService {
     if (!allowedToRemove.may) throw new ForbiddenException(allowedToRemove.because);
 
     // Last-admin safeguard - see update() above for the same rule. Counted by membership here.
-    if (roleHere === 'ADMIN') {
-      const otherActiveAdmins = await this.prisma.organizationMembership.count({
-        where: { organizationId, role: 'ADMIN', userId: { not: id }, user: { isActive: true, deletedAt: null } },
-      });
-      if (otherActiveAdmins === 0) {
-        throw new BadRequestException('This is the only active admin here, so make somebody else an admin first.');
-      }
+    if (roleHere === 'ADMIN' && (await theOtherAdmins(this.prisma, organizationId, id)) === 0) {
+      throw new BadRequestException('This is the only active admin here, so make somebody else an admin first.');
     }
 
     return theirWayInEnds(this.prisma, user, organizationId);
