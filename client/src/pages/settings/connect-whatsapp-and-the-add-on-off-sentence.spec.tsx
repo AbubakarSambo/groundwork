@@ -19,7 +19,14 @@ import { useAuthStore } from '@/stores/auth'
  */
 vi.mock('@/lib/whatsapp-is-on', () => ({ useWhatsAppIsOn: () => true }))
 
-const m = vi.hoisted(() => ({ whatsapp: { sending: true, says: null } as any }))
+const m = vi.hoisted(() => ({ whatsapp: { sending: true, says: null } as any, grounds: [] as any[] }))
+/* Changed 27 December 2026 (recording 22): what WhatsApp asks somebody is read from the check-ins they are in, never said to everybody. */
+vi.mock('@/api/grounds', async () => {
+  const actual = await vi.importActual<typeof import('@/api/grounds')>('@/api/grounds')
+  return { ...actual, groundsApi: { ...actual.groundsApi, list: vi.fn().mockImplementation(async () => m.grounds) } }
+})
+const ANSWERS = { id: 'g1', label: 'Sales team', status: 'ACTIVE', initiatorId: 'u9', participants: [{ id: 'p1', userId: 'u1' }] }
+const RUNS = (label: string) => ({ id: label, label, status: 'ACTIVE', initiatorId: 'u1', participants: [{ id: 'p2', userId: 'u1', managingOnly: true }, { id: 'p3', userId: 'u2' }] })
 vi.mock('@/api/billing', async () => {
   const actual = await vi.importActual<typeof import('@/api/billing')>('@/api/billing')
   return { ...actual, billingApi: { ...actual.billingApi, getWhatsApp: vi.fn().mockImplementation(async () => m.whatsapp) } }
@@ -37,6 +44,30 @@ function renderIt() {
 beforeEach(() => {
   vi.clearAllMocks()
   m.whatsapp = { sending: true, says: null }
+  m.grounds = [ANSWERS]
+})
+
+describe('what WhatsApp asks you, under your own number', () => {
+  const asWhoeverRunsOrAnswers = (grounds: any[]) => {
+    m.grounds = grounds
+    useAuthStore.setState({
+      isAuthenticated: true,
+      user: { id: 'u1', email: 'fatima@halden.test', firstName: 'Fatima', lastName: '', role: 'LEAD', organizationId: 'o1', organizationName: 'Halden', phoneNumber: '+2347000000311' } as any,
+    } as any)
+    renderIt()
+  }
+
+  it('somebody who runs two check-ins and answers neither reads which, and that WhatsApp asks them nothing', async () => {
+    asWhoeverRunsOrAnswers([RUNS('Federal requests'), RUNS('National Assembly')])
+    await screen.findByText('You run "Federal requests" and "National Assembly" and answer nothing in them, so WhatsApp asks you nothing.')
+    expect(screen.queryByText('You can check in by replying on WhatsApp.')).toBeNull()
+  })
+
+  it('somebody in no check-in reads nothing about it', async () => {
+    asWhoeverRunsOrAnswers([])
+    await screen.findByText('+234 700 000 0311')
+    expect(screen.queryByText(/WhatsApp asks you nothing|replying on WhatsApp/)).toBeNull()
+  })
 })
 
 describe('"Connect WhatsApp"', () => {

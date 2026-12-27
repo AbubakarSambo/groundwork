@@ -866,7 +866,7 @@ describe('each person’s phone number on the People list, with the design on', 
       open()
       const row = (await screen.findByText('Amani Njoroge', { selector: 'b' })).closest('[role="listitem"]') as HTMLElement
       /* Beside "Change", outside the line that is cut at two lines (TheirNumberInTheRow). */
-      expect(within(row).getByText(/\+254700000101/).closest('.nl-or-main')).toBeNull()
+      expect(within(row).getByText(/\+254 700 000 101/).closest('.nl-or-main')).toBeNull()
       expect(within(row).getAllByRole('button')[0].getAttribute('aria-expanded')).toBe('false')
     } finally { Object.assign(amani, before) }
   })

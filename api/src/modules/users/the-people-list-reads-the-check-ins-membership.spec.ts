@@ -90,7 +90,7 @@ describe('the People list reads the check-in\'s membership rule', () => {
     expect(ab.checkIns).toEqual([]);
     expect(ab.state).toBe('signed in');
     expect(ab.whatsappCheckInSays ?? '').not.toMatch(/Federal requests|National Assembly/);
-    expect(ab.whatsappCheckInSays).toBe('On no check-in yet, so WhatsApp asks nothing.');
+    expect(ab.whatsappCheckInSays).toBe('Not in a check-in yet, so WhatsApp asks nothing.');
   });
 
   /* Recording 17, F1.6: Fatima runs both check-ins and answers neither, and her row said she "Can check in on WhatsApp in Federal requests

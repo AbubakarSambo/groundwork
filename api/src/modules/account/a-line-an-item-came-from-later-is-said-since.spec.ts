@@ -38,6 +38,6 @@ describe('what was said since an item was written down', () => {
     const said = theItemSaid(stacker, a, new Map([['p-achieng', 'Achieng Oduya']]))[0];
     expect(said).not.toMatch(/nothing said since/);
     /* CHANGED (recording 18, F2.3): who last spoke of it is said by name, where this reader may read it, not only the day. */
-    expect(said).toMatch(/^Stacker's 500-hour service is written down, and Achieng Oduya last spoke of it on Tuesday 19 January/);
+    expect(said).toMatch(/^Stacker's 500-hour service is on record, and Achieng Oduya last spoke of it on Tuesday 19 January/);
   });
 });

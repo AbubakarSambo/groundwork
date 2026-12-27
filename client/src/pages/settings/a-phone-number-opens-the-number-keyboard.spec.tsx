@@ -31,7 +31,7 @@ describe('a phone number box', () => {
       user: { id: 'u1', email: 'ebele@halden.test', firstName: 'Ebele', lastName: '', role: 'ADMIN', organizationId: 'o1', organizationName: 'Halden', phoneNumber: '+2348030000001' } as any,
     } as any)
     wrap(<SettingsPage />)
-    const row = (await screen.findByText('+2348030000001')).closest('div')!.parentElement!
+    const row = (await screen.findByText('+234 803 000 0001')).closest('div')!.parentElement!
     fireEvent.click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Change') ?? screen.getAllByRole('button', { name: 'Change' })[0])
     isAPhoneField(screen.getByLabelText('Your phone number'))
   })

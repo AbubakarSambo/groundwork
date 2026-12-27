@@ -116,7 +116,7 @@ describe('somebody in no check-in that is running writes to Groundwork', () => {
 
     const later = textOf(await t.service.myCommitments('org-t', 'p-halima'));
     console.log(`WHAT HALIMA READS WHEN SHE ASKS WHAT SHE SAID SHE WOULD DO\n${later}`);
-    expect(later).toContain('You said you would send Amani the aged debtors list by Wednesday.');
+    expect(later).toMatch(/^On \w+ \d+ \w+, you said you would send Amani the aged debtors list by Wednesday\. It is still waiting\.$/);
     expect(later).not.toContain('You have not said you will do anything');
   });
 

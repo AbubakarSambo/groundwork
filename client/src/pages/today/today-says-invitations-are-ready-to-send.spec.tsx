@@ -41,10 +41,10 @@ describe('Wairimu checked in on her own first', () => {
     await waitFor(() => expect(groundsApi.sendTheInvitationsReadyToSend).toHaveBeenCalledWith('g1'))
   })
 
-  it('setup offers to check in on her own first, beside "Send 4 invitations"', () => {
+  it('setup offers to save it and send the invitations later, beside "Send 4 invitations"', () => {
     const later = vi.fn()
     render(<ReadyToSend people={4} opens="Their first check-in opens tomorrow." onSend={() => undefined} onLater={later} sending={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Check in on your own first, invite later' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save it, and send the invitations later' }))
     expect(later).toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Send 4 invitations' })).toBeTruthy()
   })

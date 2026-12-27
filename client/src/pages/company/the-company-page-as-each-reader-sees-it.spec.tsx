@@ -164,9 +164,9 @@ describe('Grace, an admin, reads the Desk top to bottom', () => {
     open(MIRIAM, GRACES)
     const list = await screen.findByRole('list', { name: 'Who works here' })
     expect([...list.querySelectorAll(':scope > li')].map(li => li.textContent)).toEqual([
-      'Grace WanjiruChief executive. Their phone number is +254700000001.',
+      'Grace WanjiruChief executive. Their phone number is +254 700 000 001.',
       'Miriam OtienoSales rep in Sales. Reports to Wairimu Kamau.',
-      'Wairimu KamauWorks in Sales. Reports to Grace Wanjiru. Their phone number is +254700000003.',
+      'Wairimu KamauWorks in Sales. Reports to Grace Wanjiru. Their phone number is +254 700 000 003.',
     ])
   })
 
@@ -283,7 +283,7 @@ describe('Kofi, a guest from another company', () => {
 describe('when there is nothing yet, or it fails', () => {
   it('says there are no priorities, no documents and nobody listed yet', async () => {
     open(GRACE, { ...GRACES, priorities: [], desk: { documents: [], directory: [], mayAdd: false } })
-    expect(await screen.findByText('No priorities yet.')).toBeInTheDocument()
+    expect(await screen.findByText('Nobody has set the organisation’s priorities yet.')).toBeInTheDocument()
     expect(screen.getByText('Nothing has been added to the Desk yet.')).toBeInTheDocument()
   })
 

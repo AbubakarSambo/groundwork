@@ -1,6 +1,7 @@
 import { theFactSaid, whatIsStillOpenSaid, theFactsFilledIn, theSentenceSaid, theSentencesGiven, theItemSaid, whatTheRecordRefuses, theCheckLogged, whatALineIsAbout, whatALineIsAboutSaid, theItemsAsAWriterReadsThem, THE_WRITERS_CHECK_PROMPT, THE_WRITERS_CHECK_SCHEMA, THE_FACTS, A_SENTENCE_SCHEMA, SENTENCES_SCHEMA, SAY_EACH_FACT_AS_THE_RECORD_DOES, type APart, type ASaid } from './the-facts-said';
 import { withoutInternalNames } from '../../common/no-internal-name-reaches-a-person';
 import type { TheAccount, AnItemsAccount, AWaitInTheAccount } from './the-account';
+import { theDueSentence } from './the-account';
 import { theAccountForThisReader } from './the-account-for-this-reader';
 
 /**
@@ -14,8 +15,8 @@ const NOW = new Date('2027-01-11T09:00:00Z');
 const WHO = new Map([['p-grace', 'Grace'], ['p-kevin', 'Kevin'], ['p-joseph', 'Joseph']]);
 
 const anItem = (over: Partial<AnItemsAccount>): AnItemsAccount => ({
-  id: 'w', kind: 'milestone', name: 'An item', ownerParticipantId: null, whose: null, stage: 'Logged', standsSaid: 'written down, and nobody has said since that it has moved',
-  isDone: false, lastSaidOn: null, stood: [], known: 'their word', claimedBy: null, due: null, dueSaid: null, details: [], waits: [], files: [], proof: [], patterns: [],
+  id: 'w', kind: 'milestone', name: 'An item', ownerParticipantId: null, whose: null, stage: 'Logged', standsSaid: 'on record, and nobody has said since that it has moved',
+  isDone: false, lastSaidOn: null, stood: [], known: 'their word', claimedBy: null, due: null, dueSaid: theDueSentence(over.name ?? 'An item', over.due ?? null, NOW), details: [], waits: [], files: [], proof: [], patterns: [],
   cameFrom: null, saidSince: [], record: {}, ...over,
 });
 const aWait = (over: Partial<AWaitInTheAccount>): AWaitInTheAccount => ({
@@ -26,7 +27,7 @@ const aWait = (over: Partial<AWaitInTheAccount>): AWaitInTheAccount => ({
 function theAccount(): TheAccount {
   const parts = aWait({ id: 'd-parts', workItemId: 'w-parts', onLabel: 'the supplier', what: 'the spare parts', status: 'CLEARED' as any, open: false, began: new Date('2027-01-04T09:00:00Z'), ended: { on: new Date('2027-01-08T10:00:00Z'), how: 'it was cleared' } });
   const items = [
-    anItem({ id: 'w-memo', name: 'Cabinet memo', whose: 'p-joseph', ownerParticipantId: 'p-joseph', due: { day: '2027-01-15', fromTarget: null }, dueSaid: 'is due on Friday 15 January' }),
+    anItem({ id: 'w-memo', name: 'Cabinet memo', whose: 'p-joseph', ownerParticipantId: 'p-joseph', due: { day: '2027-01-15', fromTarget: null } }),
     anItem({ id: 'w-parts', name: 'Spare parts order', whose: 'p-kevin', ownerParticipantId: 'p-kevin', stage: 'Done', standsSaid: 'said to be done', isDone: true, waits: [parts] }),
     anItem({
       id: 'w-pack', name: 'Packaging approval', whose: 'p-kevin', ownerParticipantId: 'p-kevin', stage: 'In progress', standsSaid: 'said to be under way',
@@ -58,7 +59,7 @@ describe('the one renderer says each fact as the account holds it', () => {
   const said = (fact: any, ref: string, label?: string) => theFactSaid({ fact, ref, label }, a, WHO);
 
   it('where an item stands, with how it is known', () => {
-    expect(said('stands', 'w-memo')).toBe("written down, and nobody has said since that it has moved, with nothing filed that shows it yet");
+    expect(said('stands', 'w-memo')).toBe("on record, and nobody has said since that it has moved, with nothing filed that shows it yet");
     /* Changed 24 December 2026 (the 21 December demo run, F2.3): a file filed that proves nothing leaves the item on Kevin's word, said so. */
     expect(said('stands', 'w-pack')).toBe("under way, as Kevin said, and the Ministry of Finance acknowledgement is filed on it");
   });
@@ -76,8 +77,8 @@ describe('the one renderer says each fact as the account holds it', () => {
     expect(said('files', 'w-pack')).toBe('the Ministry of Finance acknowledgement');
     expect(said('files', 'w-pack', 'shows')).toBe('It acknowledges that the packaging application came in on 6 January.');
     expect(said('files', 'w-memo')).toBe('nothing filed');
-    expect(said('due', 'w-memo')).toBe('is due on Friday 15 January');
-    expect(said('due', 'w-parts')).toBe('has no due day');
+    expect(said('due', 'w-memo')).toBe('Cabinet memo is due on Friday 15 January');
+    expect(said('due', 'w-parts')).toBe('Spare parts order has no due day');
     expect(said('round', 'g1')).toBe('Check-in 3 of 12');
     expect(said('count', 'waitsEnded')).toBe('1');
     expect(said('answered', 'g1')).toBe('Kevin');
@@ -175,7 +176,7 @@ describe('the filler, the writer\'s check and the backstop', () => {
     expect(content).toContain('[w-pack] Packaging approval');
     expect(content).toContain('TODAY IS ');
     expect(content).not.toContain('CORRECTIONS');
-    expect(content).toContain('{"sentence":1,"says":"Cabinet memo is due on Friday 15 January, on Joseph\'s word, so Joseph should send a draft.","lists":["w-memo","p-joseph"],"about":[{"id":"w-memo","said":["Cabinet memo is written down, and nobody has said since that it has moved, with nothing filed that shows it yet.","Cabinet memo is due on Friday 15 January."]},{"id":"p-joseph","said":["Joseph"]}]}');
+    expect(content).toContain('{"sentence":1,"says":"Cabinet memo is due on Friday 15 January, on Joseph\'s word, so Joseph should send a draft.","lists":["w-memo","p-joseph"],"about":[{"id":"w-memo","said":["Cabinet memo is on record, and nobody has said since that it has moved, with nothing filed that shows it yet.","Cabinet memo is due on Friday 15 January."]},{"id":"p-joseph","said":["Joseph"]}]}');
   });
 
   it('refuses what the model finds with its evidence, with the model\'s reason, and keeps a sentence whose finding has none', async () => {

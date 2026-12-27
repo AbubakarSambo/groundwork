@@ -63,10 +63,10 @@ describe('once the free trial is switched on', () => {
     expect(got).toEqual({ granted: true, plan: 'SMALL_TEAM', until: new Date('2026-10-27T10:00:00Z') });
     expect(writes).toHaveLength(1);
     expect(writes[0].where).toEqual({ id: 'org-baridi', freeTrialStartedAt: null, freeUntil: null });
-    /* Changed 17 December 2026 (D-18-03, 20-day run): WhatsApp's free period is written with the free run, so the two dates are one. */
-    expect(writes[0].data).toEqual({ freeTrialStartedAt: NOW, freeUntil: new Date('2026-10-27T10:00:00Z'), freePlan: 'SMALL_TEAM', whatsappFreeUntil: new Date('2026-10-27T10:00:00Z') });
+    /* Changed 27 December 2026: WhatsApp is part of every plan and its free period is read by nothing, so the free run no longer writes one. */
+    expect(writes[0].data).toEqual({ freeTrialStartedAt: NOW, freeUntil: new Date('2026-10-27T10:00:00Z'), freePlan: 'SMALL_TEAM' });
     /* Only the free run's own fields: no subscription, no status, no Stripe customer. */
-    expect(Object.keys(writes[0].data).sort()).toEqual(['freePlan', 'freeTrialStartedAt', 'freeUntil', 'whatsappFreeUntil']);
+    expect(Object.keys(writes[0].data).sort()).toEqual(['freePlan', 'freeTrialStartedAt', 'freeUntil']);
   });
 
   it('the size and the length come from the setting, and the plan from the table', async () => {

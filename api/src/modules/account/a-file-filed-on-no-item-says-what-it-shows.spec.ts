@@ -73,7 +73,7 @@ describe('a file filed on no one item is said on each item it names (recording 1
     expect(sugar).toContain('is filed on it');
     expect(sugar).not.toContain('nothing filed');
     /* Recording 14, F3: being written down is nobody's claim, so it is never "on Ngozi Eze's word" beside the list that is filed. */
-    expect(sugar).toMatch(/^written down, and nobody has said since that it has moved, and .+ is filed on it$/);
+    expect(sugar).toMatch(/^on record, and nobody has said since that it has moved, and .+ is filed on it$/);
     expect(sugar).not.toMatch(/word|nothing said since about it moving/);
     expect(a.items.find((i) => i.id === 'w-sugar')!.files.map((f) => f.documentId)).toEqual(['d-bills']);
   });

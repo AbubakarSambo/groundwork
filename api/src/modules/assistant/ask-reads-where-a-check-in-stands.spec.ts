@@ -144,8 +144,8 @@ describe('an item made from a proved line is proved where Ask reads the work (D-
     const docs = await theRecordTheyMayRead(bed, { organizationId: 'o', userId: 'u-funke' }, NOW);
     const said = docs.map((d) => `${(d as any).standing ?? ''}\n${d.content}`).join('\n');
     /* Each with its kind since D-08-R23-01; since step 4, part 5, as the account's item with its id, with how it is known said inside where it stands. */
-    expect(theWorkIn(said, 'Chemka 1')).toMatchObject({ id: 'w-c1', kind: 'kiosk', owner: expect.stringMatching(/^\[p-[\w-]+\] you$/), stands: 'said to be done, and a document they sent shows it', due: 'has no due day' });
-    expect(theWorkIn(said, 'Chemka 2')).toMatchObject({ id: 'w-c2', kind: 'kiosk', owner: expect.stringMatching(/^\[p-[\w-]+\] you$/), stands: expect.stringMatching(/under way.*nothing filed that shows it yet/), due: 'has no due day' });
+    expect(theWorkIn(said, 'Chemka 1')).toMatchObject({ id: 'w-c1', kind: 'kiosk', owner: expect.stringMatching(/^\[p-[\w-]+\] you$/), stands: 'said to be done, and a document they sent shows it', due: 'Chemka 1 has no due day' });
+    expect(theWorkIn(said, 'Chemka 2')).toMatchObject({ id: 'w-c2', kind: 'kiosk', owner: expect.stringMatching(/^\[p-[\w-]+\] you$/), stands: expect.stringMatching(/under way.*nothing filed that shows it yet/), due: 'Chemka 2 has no due day' });
   });
 });
 

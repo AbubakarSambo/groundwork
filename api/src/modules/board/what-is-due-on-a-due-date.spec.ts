@@ -1,6 +1,6 @@
 import { onlyRecordsTheLinesSay, THE_RECORDS_SCHEMA } from './the-kind-of-work';
 import { theDayAThingIsDue, whenEachThingIsDueSaid } from './where-each-thing-stands-now';
-import { theDueDaySaid } from '../account/the-account';
+import { theDueDaySaid, theDueSentence } from '../account/the-account';
 import { DUE_FOR } from './what-is-due-on-a-due-date';
 import { theBoardForThisKind } from './each-kind-gets-its-own-board';
 
@@ -19,7 +19,7 @@ describe('what is due on an item\'s due date (recording 18, F4.E1)', () => {
     const [bill] = onlyRecordsTheLinesSay("an office's open items", [{ lineId: 'e-memo', kind: 'office item', name: 'National Sugar Development Council (Amendment) Bill', due: '2027-01-08', dueFor: 'the memo' } as any], [LINE], null);
     expect(bill.fields[DUE_FOR]).toEqual({ day: '2027-01-08', what: 'the memo' });
     const due = theDayAThingIsDue({ dueAt: bill.dueAt, fields: bill.fields }, []);
-    expect(theDueDaySaid(due, NOW)).toBe('has the memo due on Friday 8 January');
+    expect(theDueSentence('the sugar bill', due, NOW)).toBe('The memo for the sugar bill is due on Friday 8 January');
     expect(whenEachThingIsDueSaid([{ id: 'w-bill', name: 'the sugar bill' }], new Map([['w-bill', due!]]), (d) => d)).toContain('- the sugar bill: the memo on it is due on 2027-01-08.');
   });
 
@@ -53,6 +53,6 @@ describe('what is due on an item\'s due date (recording 18, F4.E1)', () => {
     const due = theDayAThingIsDue({ dueAt: new Date('2027-01-08T00:00:00Z'), fields: { [DUE_FOR]: { day: '2027-01-08', what: 'the memo' } } }, [])!;
     const board = { workRecords: [{ section: 'Timeline', rows: [{ id: 'w-bill', kind: 'deadline', name: 'the National Sugar Development Council (Amendment) Bill', due: due.day, dueWhat: due.what }] }] };
     const b = theBoardForThisKind({ kind: 'a law firm matter', board, people: [], readerRunsIt: true, readerIsTheLead: true, metrics: [], documentSaysOf: new Map(), now: NOW });
-    expect(b.whereTheMatterStands.says[0]).toBe('The National Sugar Development Council (Amendment) Bill has the memo due on Friday 8 January.');
+    expect(b.whereTheMatterStands.says[0]).toBe('The memo for the National Sugar Development Council (Amendment) Bill is due on Friday 8 January.');
   });
 });

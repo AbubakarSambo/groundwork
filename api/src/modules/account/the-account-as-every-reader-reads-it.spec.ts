@@ -168,7 +168,7 @@ describe('one check-in\'s account, as every reader reads it', () => {
     expect(count.known).toBe('shown by a file');
     expect(count.files.map((f) => f.name)).toEqual(['the Kisumu count sheet']);
     expect(count.files[0].name).toBe(aFilesName(theRecord().filings[0]));
-    expect(count.dueSaid).toBe('was due on Saturday 7 November, which has passed');
+    expect(count.dueSaid).toBe('Kisumu count was due on Saturday 7 November, which has passed');
     expect(count.cameFrom?.text).toBe('The Kisumu count is done and the sheet is filed.');
     /* The detail the line gave and the one that stands differ, and both are kept with where they came from. */
     const crates = count.details.find((d) => d.label === 'Crates')!;
@@ -177,7 +177,7 @@ describe('one check-in\'s account, as every reader reads it', () => {
     const plan = a.items.find((i) => i.id === 'w-plan')!;
     expect(plan.known).toBe('their word');
     expect(plan.claimedBy).toBe('p-baraka');
-    expect(plan.dueSaid).toBe('is due on Friday 20 November');
+    expect(plan.dueSaid).toBe('Kisumu delivery plan is due on Friday 20 November');
     expect(plan.waits.map((w) => [w.id, w.open])).toEqual([['d-open', true]]);
     expect(plan.saidSince.map((l) => l.id)).toEqual(['e4']);
     expect(a.waits.find((w) => w.id === 'd-ended')!.ended).toEqual({ on: day('2026-11-10T10:00:00Z'), how: 'it was cleared' });
@@ -353,7 +353,7 @@ describe('the board, My work, Today and Ask say each fact as the account does', 
   beforeAll(async () => { account = await theAccountOf(db(), G15, NOW15); });
 
   it('the board serves each item at the account\'s stage, on its due day, with its files as the reader may read them', async () => {
-    expect(account.items.find((i) => i.name === 'Juja Hardware')!.dueSaid).toBe('was due on Wednesday 14 October, which has passed');
+    expect(account.items.find((i) => i.name === 'Juja Hardware')!.dueSaid).toBe('Juja Hardware was due on Wednesday 14 October, which has passed');
     for (const r of readers()) {
       const cut = theAccountForThisReader(account, { participantId: r.participantId, runsIt: r.runsIt });
       const board = await theBoard().get(G15, r.userId, undefined, { now: NOW15 });
@@ -399,12 +399,12 @@ describe('the board, My work, Today and Ask say each fact as the account does', 
         /* Changed in recording 13, F4: the writer is handed where an item stands and what that rests on as the one sentence the stands fact is said in, with no `known` label beside it (the writer pasted "as shown by a file" into Ngozi's message). */
         /* CHANGED (recording 18, F2.3): who last spoke of an item is named where this reader may read it, so "somebody" in the account is Joseph here. */
         const stands = i.standsSaid.replace('somebody last spoke', 'Joseph last spoke');
-        expect(said).toMatchObject({ id: i.id, stands: expect.stringMatching(new RegExp(`^(?:${stands.replace(/^(?:last )?said to be /, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, as Joseph (?:last )?said|${stands.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, (?:and |with |as the lead set it))`)), due: i.dueSaid ?? 'has no due day' });
+        expect(said).toMatchObject({ id: i.id, stands: expect.stringMatching(new RegExp(`^(?:${stands.replace(/^(?:last )?said to be /, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, as Joseph (?:last )?said|${stands.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, (?:and |with |as the lead set it))`)), due: i.dueSaid });
         expect(said).not.toHaveProperty('known');
         expect(said.files.map((f: any) => f.name)).toEqual(i.files.map((f) => f.name));
       }
     }
-    expect(asAskReadsIt(account.items.find((i) => i.name === 'Juja Hardware')!, account)).toMatchObject({ owner: 'Joseph', stands: "need established, as Joseph last said, with nothing filed that shows it yet", due: 'was due on Wednesday 14 October, which has passed' });
+    expect(asAskReadsIt(account.items.find((i) => i.name === 'Juja Hardware')!, account)).toMatchObject({ owner: 'Joseph', stands: "need established, as Joseph last said, with nothing filed that shows it yet", due: 'Juja Hardware was due on Wednesday 14 October, which has passed' });
   });
 
   /* Recording 18, F4.E1: an item known by a file with no proof file to name was said "…, and the record shows it", and Ngozi read that the
@@ -414,9 +414,9 @@ describe('the board, My work, Today and Ask say each fact as the account does', 
     /* Changed 26 December: the bill is built as the account builds one nobody has spoken of since (no stage, no day last spoken of), not by
        overriding its sentence alone, which kept items[0]'s day; the stand is said from the stage and that day (8c8bd0c2a). */
     const bill: any = { ...account.items[0], name: 'National Sugar Development Council (Amendment) Bill 2026', known: 'shown by a file', stage: null, lastSaidOn: null, saidSince: [], standsSaid: whereItStandsInWords(null), whose: null };
-    expect(anItemAsAWriterReadsIt({ ...bill, files: [] }, account, o).stands).toBe('written down, and nobody has said since that it has moved, with nothing filed that shows it yet');
-    expect(anItemAsAWriterReadsIt({ ...bill, files: [{ id: 'd-1', name: 'the hearing invitation', isProof: false }] }, account, o).stands).toBe('written down, and nobody has said since that it has moved, and the hearing invitation is filed on it');
-    expect(anItemAsAWriterReadsIt({ ...bill, files: [{ id: 'd-1', name: 'the bills list', isProof: true }] }, account, o).stands).toBe('written down, and nobody has said since that it has moved, and the bills list shows it');
+    expect(anItemAsAWriterReadsIt({ ...bill, files: [] }, account, o).stands).toBe('on record, and nobody has said since that it has moved, with nothing filed that shows it yet');
+    expect(anItemAsAWriterReadsIt({ ...bill, files: [{ id: 'd-1', name: 'the hearing invitation', isProof: false }] }, account, o).stands).toBe('on record, and nobody has said since that it has moved, and the hearing invitation is filed on it');
+    expect(anItemAsAWriterReadsIt({ ...bill, files: [{ id: 'd-1', name: 'the bills list', isProof: true }] }, account, o).stands).toBe('on record, and nobody has said since that it has moved, and the bills list shows it');
   });
 });
 
@@ -452,7 +452,7 @@ describe('a message not read yet, the account as of a day, and check-ins on time
     expect(then.waits.find((w) => w.id === 'd-ended')).toMatchObject({ open: true, ended: null });
     expect(now.waits.find((w) => w.id === 'd-ended')!.open).toBe(false);
     /* The due day is said in its tense against that day. */
-    expect(then.items.find((i) => i.id === 'w-plan')!.dueSaid).toBe('is due on Friday 20 November');
+    expect(then.items.find((i) => i.id === 'w-plan')!.dueSaid).toBe('Kisumu delivery plan is due on Friday 20 November');
   });
 
   it('counts each person\'s check-ins made on time from the record, and how many of the latest in a row', async () => {
@@ -674,8 +674,8 @@ describe('every writer says each fact as the account does', () => {
     /* Changed 24 December 2026 (the 21 December demo run, the memo's risk): Joseph's "the plan is to have it by Friday 15 January" is the
        memo's due day, read so from his line, where it was kept before as a "Plan date" detail and the memo said it had no due day. */
     const a = await theDemoRunsAccount();
-    expect(asRead(a, KEVIN, { fact: 'stands', ref: 'w-memo' })).toBe("written down, and nobody has said since that it has moved, with nothing filed that shows it yet");
-    for (const r of [GRACE, KEVIN, JOSEPH]) expect(asRead(a, r, { fact: 'due', ref: 'w-memo' })).toBe('is due on Friday 15 January');
+    expect(asRead(a, KEVIN, { fact: 'stands', ref: 'w-memo' })).toBe("on record, and nobody has said since that it has moved, with nothing filed that shows it yet");
+    for (const r of [GRACE, KEVIN, JOSEPH]) expect(asRead(a, r, { fact: 'due', ref: 'w-memo' })).toBe('Cabinet memo is due on Friday 15 January');
     expect(asRead(a, ADMIN_OUTSIDE, { fact: 'due', ref: 'w-memo' })).toBeNull();
   });
 
@@ -764,9 +764,9 @@ describe('every writer says each fact as the account does', () => {
 
   it('the three applications each have their reply day in its tense, and one has none', async () => {
     const a = await theDemoRunsAccount();
-    expect(asRead(a, JOSEPH, { fact: 'due', ref: 'w-permit' })).toBe('is due on Wednesday 20 January');
-    expect(asRead(a, JOSEPH, { fact: 'due', ref: 'w-licence' })).toBe('was due on Wednesday 6 January, which has passed');
-    expect(asRead(a, JOSEPH, { fact: 'due', ref: 'w-waiver' })).toBe('has no due day');
+    expect(asRead(a, JOSEPH, { fact: 'due', ref: 'w-permit' })).toBe('Export permit application is due on Wednesday 20 January');
+    expect(asRead(a, JOSEPH, { fact: 'due', ref: 'w-licence' })).toBe('Import licence application was due on Wednesday 6 January, which has passed');
+    expect(asRead(a, JOSEPH, { fact: 'due', ref: 'w-waiver' })).toBe('Tax waiver application has no due day');
   });
 
   it('refuses a writer whose sentence the record contradicts, and passes one that says the record truly', async () => {
@@ -811,7 +811,7 @@ describe('every writer says each fact as the account does', () => {
     expect(pack.files).toEqual([expect.objectContaining({ name: 'the Ministry of Finance acknowledgement', shows: 'It acknowledges that the packaging application came in on 6 January; it is not an approval.' })]);
     /* The acknowledgement is not an approval, so the packaging is still known on Kevin's word: the file is beside it, never in place of it. */
     /* Changed in fix round 29 (D-12-R29-06): the stand names what is filed and no longer judges it against the stage, which called a checklist showing Chemka 1 passed a miss; what the file shows is its own fact. */ expect(pack.stands).toMatch(/^under way, as Kevin said, and the Ministry of Finance acknowledgement is filed on it$/);
-    expect(given.find((i: any) => i.id === 'w-memo').stands).toMatch(/^written down/);
+    expect(given.find((i: any) => i.id === 'w-memo').stands).toMatch(/^on record/);
 
     const on = (item: string): ASaid[] => [{ about: [{ fact: 'name', ref: item }, { fact: 'stands', ref: item }], says: 'Ask about it before it is due.' }];
     const model = answeringBothReadings({
@@ -901,7 +901,7 @@ describe('every writer says each fact as the account does', () => {
     console.log(`WHAT ASK IS HANDED FOR GRACE'S NUMBERS\n${memo}\n${parts}`);
     /* The read-back is served with the names Grace may read in full; the rest of each fact is the renderer's, word for word. */
     const inFull = (t: string) => t.replace(/\bJoseph\b/g, 'Joseph Mwangi').replace(/\bKevin\b/g, 'Kevin Otieno');
-    expect(memo).toBe(`1. ${one}${now}Cabinet memo is ${inFull(asRead(a, GRACE, { fact: 'stands', ref: 'w-memo' })!)}. It ${asRead(a, GRACE, { fact: 'due', ref: 'w-memo' })}.`);
+    expect(memo).toBe(`1. ${one}${now}Cabinet memo is ${inFull(asRead(a, GRACE, { fact: 'stands', ref: 'w-memo' })!)}. ${asRead(a, GRACE, { fact: 'due', ref: 'w-memo' })}.`);
     expect(parts).toContain(`2. ${two}${now}${inFull(asRead(a, GRACE, { fact: 'wait', ref: 'd-parts' })!)}. Spare parts order is ${inFull(asRead(a, GRACE, { fact: 'stands', ref: 'w-parts' })!)}.`);
   });
 
@@ -912,7 +912,7 @@ describe('every writer says each fact as the account does', () => {
     console.log(`WHAT KEVIN'S CHECK-IN IS HANDED\n${block}`);
     const toKevin = new Map([['p-grace', 'Grace'], ['p-kevin', 'you'], ['p-joseph', 'Joseph']]);
     const said = (part: any) => theFactSaid(part, theAccountForThisReader(a, KEVIN), toKevin);
-    expect(block).toContain(`- Cabinet memo. It is ${said({ fact: 'stands', ref: 'w-memo' })}. It ${said({ fact: 'due', ref: 'w-memo' })}.`);
+    expect(block).toContain(`- Cabinet memo. It is ${said({ fact: 'stands', ref: 'w-memo' })}. ${said({ fact: 'due', ref: 'w-memo' })}.`);
     expect(block).toContain(`It is ${said({ fact: 'stands', ref: 'w-parts' })}.`);
     /* A fact that begins a sentence begins with a capital; the rest is the renderer's, word for word. */
     const parts = said({ fact: 'wait', ref: 'd-parts' })!;
@@ -943,7 +943,7 @@ describe('every writer says each fact as the account does', () => {
   it('Ask, asked where the export permit stands and who it waits on, says the ministry and the memo\'s stage as the record does', async () => {
     const permit: ASaid[] = [{ about: [{ fact: 'stands', ref: 'w-permit' }, { fact: 'detail', ref: 'w-permit', label: 'Ministry' }], says: 'The export permit application is with the Ministry of Trade, as its letter says, so the reply is the thing to chase.' }];
     const waits: ASaid[] = [{ about: [{ fact: 'wait', ref: 'd-permit' }], says: 'Joseph Mwangi is waiting on the Ministry of Trade for a reply on the export permit, since Tuesday 5 January.' }];
-    const memo: ASaid[] = [{ about: [{ fact: 'stands', ref: 'w-memo' }], says: "Cabinet memo is written down, and nobody has said since that it has moved." }];
+    const memo: ASaid[] = [{ about: [{ fact: 'stands', ref: 'w-memo' }], says: "Cabinet memo is on record, and nobody has said since that it has moved." }];
     const wrongMinistry: ASaid[] = [{ about: [{ fact: 'stands', ref: 'w-permit' }], says: 'All three wait on the Ministry of Finance.' }];
     const askedOf = (answers: any[]) => {
       const calls: string[] = [];
@@ -1060,11 +1060,11 @@ describe('every writer says each fact as the account does', () => {
     }
     /* One way to everybody who may read it: Grace, Kevin and Joseph are served the same letters, which the wrapper names for each. */
     expect(new Set([read.Grace, read.Kevin, read.Joseph]).size).toBe(1);
-    expect(read.Grace).toContain("written down, and nobody has said since that it has moved, with nothing filed that shows it yet");
+    expect(read.Grace).toContain("on record, and nobody has said since that it has moved, with nothing filed that shows it yet");
     expect(read.Grace).toContain('Participant A was waiting on the supplier for the spare parts, until Participant A said on Friday 8 January that it was done, with nothing filed that shows it yet, so nothing holds the spare parts now.');
     expect(read['an admin outside']).toBe('Check-in 2 finished on 8 January. Participant A answered.');
     /* What each person reads, named, through the one wrapper. */
-    expect(await servedTo(db, KEVIN, 'g1', parts, HALDEN_NOW)).toContain("The cabinet memo is written down, and nobody has said since that it has moved, with nothing filed that shows it yet");
+    expect(await servedTo(db, KEVIN, 'g1', parts, HALDEN_NOW)).toContain("The cabinet memo is on record, and nobody has said since that it has moved, with nothing filed that shows it yet");
     expect(await servedTo(db, JOSEPH, 'g1', parts, HALDEN_NOW)).toContain('Kevin Otieno was waiting on the supplier for the spare parts, until Kevin Otieno said on Friday 8 January that it was done, with nothing filed that shows it yet, so nothing holds the spare parts now.');
   });
 });

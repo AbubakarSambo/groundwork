@@ -695,7 +695,8 @@ describe('a report request is its own, and the file is built and delivered (Hald
     expect(slides.join('')).toContain('<a:tbl>');
     const book = XLSX.read(xlsx, { type: 'buffer', cellFormula: true });
     /* Group 15: the register is counted by priority on a sheet of its own, by formula (the one register layout, R82). */
-    expect(book.SheetNames).toEqual(['Deliveries reconciled', 'Actions register', 'How many, by priority', 'Gaps', 'Evidence index', 'Documents read']);
+    /* Changed 27 December 2026 (recording 21, F2.8A): this report worked out no figures, so its evidence sheet would be a header row alone, and is left out. */
+    expect(book.SheetNames).toEqual(['Deliveries reconciled', 'Actions register', 'How many, by priority', 'Gaps', 'Documents read']);
     expect([book.Sheets['How many, by priority'].B2.f, book.Sheets['How many, by priority'].B2.v]).toEqual([`COUNTIF('Actions register'!$F$2:$F$2,"High")`, 1]);
     const rec = book.Sheets['Deliveries reconciled'];
     /* The difference on every row, and the totals under the figures, are formulas over the rows they come from, with their values set. */

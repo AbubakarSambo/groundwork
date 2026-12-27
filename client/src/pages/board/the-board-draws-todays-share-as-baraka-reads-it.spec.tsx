@@ -6,6 +6,7 @@ import { BoardPage } from './BoardPage'
 import { WhatNeedsYou } from './pictured/ThePicturedSalesBoard'
 import { todayApi } from '@/api/today'
 import { boardApi } from '@/api/board'
+import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 
 /**
  * WHAT NEEDS BARAKA IS ONE LIST (Msingi round 7, R7-4). His Today listed 14 things, his stock board 12 and not the same 12, his spend
@@ -41,7 +42,9 @@ const TODAY = [
   need('board-decision-g-spend-0', 'g-spend', 'Fatuma Bello has not said whether anything in the Week 1 depot spend of KES 286,950 is unusual.', 'Fatuma Bello should confirm whether any Week 1 depot expense is unusual.', { kind: 'decide' }),
   need('outstanding-needs-you-3', 'g-stock', 'Kisumu is reported to have gone live on 9 November 2026, yet the Kisumu report is still waiting for the stock count file.', 'The latest useful day to act is Monday 16 November. Lerato is the one to act on it.', { aRisk: true }),
 ]
-const shareOf = (g: string) => TODAY.filter((n) => n.groundId === g).map((n) => n.title)
+/* Each as Today draws it, a long one as a title and a line under it (recording 21, F2.3). */
+const rowsOf = (g: string) => TODAY.filter((n) => n.groundId === g).map((n) => aSentenceAsARow(n.title, n.detail))
+const shareOf = (g: string) => rowsOf(g).map((n) => n.title)
 
 /* The stock board as served to Baraka: its own rows hold the same things in the board's words, and a small thing under still open. */
 const STOCK_BOARD = {
@@ -100,6 +103,8 @@ describe('the stock board, on Team boards, draws Today’s share for it, item fo
     const text = list.text()
     const at = shareOf('g-stock').map((t) => text.indexOf(t))
     expect(at.every((i) => i >= 0)).toBe(true)
+    /* The rest of a long one is under its title, so nothing of it is lost. */
+    for (const n of rowsOf('g-stock')) if (n.detail) expect(text).toContain(n.detail)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(screen.queryByText(/Tobi has been waiting on the port since Wednesday/)).toBeNull()
     expect(text).not.toMatch(/receiving screen|KES 38,750|Week 1 depot spend/)
@@ -124,7 +129,8 @@ describe('the pictured board draws the same share', () => {
     expect(screen.getByRole('heading', { name: 'Still open' })).toBeTruthy()
     expect(screen.getByText('Kito Dube noted in the earlier check-in that the Nakuru receiving screen was slow in the morning rush.')).toBeTruthy()
     expect(screen.queryByText(/Tobi has been waiting on the port since Wednesday/)).toBeNull()
-    expect(screen.getAllByText("One target has nobody's name on it (the target of 4), so everybody on this check-in can see it. Set whose it is to keep each person's number to them.").length).toBe(1)
+    expect(screen.getAllByText("One target has nobody's name on it (the target of 4), so everybody on this check-in can see it.").length).toBe(1)
+    expect(screen.getAllByText("Set whose it is to keep each person's number to them.").length).toBe(1)
   })
 
   it('the spend board, which listed nothing, lists the forklift first and Fatuma’s week 1 item', async () => {

@@ -47,7 +47,7 @@ describe('People lists everybody on the roster, including people who never sign 
     expect(daniel.id).toBe('person:p-daniel');
     expect(daniel.onTheRosterOnly).toBe(true);
     expect(daniel.phoneNumber).toBe('+254711300006');
-    expect(daniel.phoneLine).toContain('+254711300006');
+    expect(daniel.phoneLine).toContain('+254 711 300 006');
     expect(daniel.level).toBe('Driver');
     expect(r.meta.total).toBe(2);
   });

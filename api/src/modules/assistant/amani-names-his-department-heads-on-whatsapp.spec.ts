@@ -166,7 +166,7 @@ describe('Amani names his department heads on WhatsApp, a day after opening thei
     const back = await a.say(HEADS);
     expect(a.turns[0]).toContain('Groundwork read their new message as asking to add people to a check-in you run');
     /* Changed 15 December 2026 (round 4, group F, D-094): how each is invited is the sender's decision for each person, said by name. */
-    expect(back).toBe(`I will add Faith Mwende (+254711200004) and Zawadi Achieng (zawadi@tumaini.test, +254711200005) to "${MONDAY}", and Faith will be invited on WhatsApp, and Zawadi will be invited by email and on WhatsApp. Shall I make this change?`);
+    expect(back).toBe(`I will add Faith Mwende (+254 711 200 004) and Zawadi Achieng (zawadi@tumaini.test, +254 711 200 005) to "${MONDAY}", and Faith will be invited on WhatsApp, and Zawadi will be invited by email and on WhatsApp. Shall I make this change?`);
     expect(back).not.toMatch(/What would you like updates on/);
     expect(a.written.invited).toEqual([]);
   });
@@ -212,7 +212,7 @@ describe('a set-up said back and waiting is carried across the days until he say
     expect(a.turns[0]).toContain('Halima Said (id halima)');
     expect(a.turns[0]).not.toContain('What the set-up has so far:\n- Nothing yet.');
     expect(back).not.toMatch(/new check-in|What would you like updates/);
-    expect(back).toContain('Halima Said (halima@tumaini.test, +254711200002), Joseph Kirui (joseph@tumaini.test, +254711200021), Faith Mwende (faith@tumaini.test, +254711200004) and Zawadi Achieng (zawadi@tumaini.test, +254711200005) will be in it');
+    expect(back).toContain('Halima Said (halima@tumaini.test, +254 711 200 002), Joseph Kirui (joseph@tumaini.test, +254 711 200 021), Faith Mwende (faith@tumaini.test, +254 711 200 004) and Zawadi Achieng (zawadi@tumaini.test, +254 711 200 005) will be in it');
     expect(back).toMatch(/Shall I open it\?$/);
     /* The changed say-back is its own new item, waiting for his yes; the one it replaced is closed (B3, D-20-06). */
     expect([...a.kept].reverse().find((r) => r.kind === CHECK_IN_SETUP_KIND).state).toBe('PARKED');
@@ -248,7 +248,7 @@ describe('news while the Monday check-in waits to open, as Amani reads it on Wha
     /* Changed 13 December 2026 (R12-17): his news is written by the one writer for somebody in no running check-in, which hands the model "What they wrote". */
     const told = a.turns.find((t) => t.includes('What they wrote: Stop asking finance'))!;
     expect(told).toContain('A check-in they asked you to set up has not opened yet');
-    expect(told).toContain('Zawadi Achieng (zawadi@tumaini.test, +254711200005) will be in it');
+    expect(told).toContain('Zawadi Achieng (zawadi@tumaini.test, +254 711 200 005) will be in it');
     expect(back.split('\n')[0]).toBe(DECEMBER_KEPT);
     expect(back).not.toContain('You have no check-in running yet');
     expect(back).toContain('still waits for your yes');
@@ -275,7 +275,7 @@ describe('three things in one WhatsApp message, each answered in one reply (chan
     expect(back).toBe([
       WAIVER_KEPT,
       NOT_ANSWERED,
-      `Here is the check-in I will open. It asks for updates on last week's achievements, current work and where they need help. Halima Said (halima@tumaini.test, +254711200002), Joseph Kirui (+254711200021), Faith Mwende (+254711200004) and Zawadi Achieng (zawadi@tumaini.test, +254711200005) will be in it, and Halima and Zawadi will be invited by email and on WhatsApp, and Joseph and Faith will be invited on WhatsApp. Each of them will read what it is for in these words, "Each Monday you share what you achieved last week, what you are working on and where you need help." They will check in every Tuesday, from 8 in the morning, starting on Tuesday 16 February, and it runs until Wednesday 16 February 2028. Tell me if you want it to end on another day. Groundwork picks the board that fits what it tracks as soon as it is saved. You can change it on the People page. You can tell me more people to add at any time. Shall I open it?`,
+      `Here is the check-in I will open. It asks for updates on last week's achievements, current work and where they need help. Halima Said (halima@tumaini.test, +254 711 200 002), Joseph Kirui (+254 711 200 021), Faith Mwende (+254 711 200 004) and Zawadi Achieng (zawadi@tumaini.test, +254 711 200 005) will be in it, and Halima and Zawadi will be invited by email and on WhatsApp, and Joseph and Faith will be invited on WhatsApp. Each of them will read what it is for in these words, "Each Monday you share what you achieved last week, what you are working on and where you need help." They will check in every Tuesday, from 8 in the morning, starting on Tuesday 16 February, and it runs until Wednesday 16 February 2028. Tell me if you want it to end on another day. Groundwork picks the board that fits what it tracks as soon as it is saved. You can change it on the People page. You can tell me more people to add at any time. Shall I open it?`,
     ].join('\n'));
     expect(back).not.toContain('You do not have a Monday check-in');
     expect(back).not.toMatch(/write "back"|goes into your check-in/);

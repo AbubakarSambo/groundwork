@@ -24,7 +24,7 @@ describe('pasting a company in', () => {
   it('checks the list before anything is sent, and offers the rest only while it is still a check', () => {
     /* The team picked for the list goes with it (Hafsah, 21 November 2026), and the check-ins they join with it (the 19 December demo run, F1.6, e839ab6d2). */
     expect(INVITE).toContain('mutationFn: () => pasteMany(pasted, true, role, team, checkIns)')
-    expect(INVITE).toContain("a.rows.every((r) => r.result === 'invited')")
+    expect(INVITE).toContain("a.rows.every((r) => r.result === 'invited' && !r.didYouMean)")
     expect(INVITE).toContain('answer.preview && canGo > 0')
   })
 

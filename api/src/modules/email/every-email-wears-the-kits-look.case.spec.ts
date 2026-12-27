@@ -34,10 +34,10 @@ describe('every email wears the kit\'s look', () => {
     expect(mail).toContain(body);
   });
 
-  it('reads in Atkinson Hyperlegible, with Literata for a heading, and a fallback every mail program has', () => {
-    expect(MAIL_FONT_UI).toMatch(/^Atkinson Hyperlegible,Arial/);
+  it('reads in Arial, whose zero has no slash, with Literata for a heading, and a fallback every mail program has', () => {
+    expect(MAIL_FONT_UI).toMatch(/^Arial,Helvetica/);
     expect(MAIL_FONT_NAME).toMatch(/^Literata,Georgia/);
-    expect(mail).toContain('fonts.googleapis.com/css2?family=Atkinson+Hyperlegible');
+    expect(mail).not.toMatch(/Atkinson/);
     expect(mail).toContain('family=Literata');
     expect(mail).toContain(`font-family:${MAIL_FONT_UI};font-size:16px;line-height:1.5;color:#1A1916;`);
   });

@@ -128,7 +128,7 @@ describe('the summary she is sent, with the switch on', () => {
     /* Changed 22 November 2026 (release test, bugs 86 and 34): inside the 24 hours it is the same approved paragraph as the template, so
        the lead reads "Target: / Needs you today: / Your team:" either way, never the email's headings. */
     /* Changed 19 December 2026 (the 19 December demo recording, issue 8): the same words, with each numbered thing starting its own line, so a list reads as a list. */
-    expect(text.replace(/\n/g, ' ')).toBe(TEMPLATES['lead-summary'].body.replace('{{1}}', 'Grace').replace('{{2}}', ctx.params[1]).replace('{{3}}', ctx.params[2]));
+    expect(text.replace(/\n+/g, ' ')).toBe(TEMPLATES['lead-summary'].body.replace('{{1}}', 'Grace').replace('{{2}}', ctx.params[1]).replace('{{3}}', ctx.params[2]));
     expect(text).toContain('\n2. Peter is waiting on you for a specific area to focus on, since Thursday 15 October.');
     /* Once a day: the 9am sweep does not send it again. */
     const again = await sendTheLeadsDailyNudges(d.deps, new Date('2026-10-20T08:00:00Z'));

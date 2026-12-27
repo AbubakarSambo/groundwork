@@ -66,7 +66,7 @@ describe('invite people (A4 people.txt)', () => {
     wrap(<InvitePeople />)
     const list = await screen.findByRole('list', { name: 'The places on your plan' })
     expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'Abubakar Setup has place 1. Their phone number is +2347000000310.', 'Amal Setup has place 2. Their phone number is +2347000000311.', 'Fatima Bello has place 3. Their phone number is +2347000000312.', 'Patience Okafor has place 4. Their phone number is +2347000000313.', 'Comfort Adaji has place 5. They have no phone number yet.',
+      'Abubakar Setup has place 1. Their phone number is +234 700 000 0310.', 'Amal Setup has place 2. Their phone number is +234 700 000 0311.', 'Fatima Bello has place 3. Their phone number is +234 700 000 0312.', 'Patience Okafor has place 4. Their phone number is +234 700 000 0313.', 'Comfort Adaji has place 5. They have no phone number yet.',
     ])
     expect(screen.getByText('5 places left on your plan')).toBeTruthy()
     expect(screen.getByText('5 of 10')).toBeTruthy()

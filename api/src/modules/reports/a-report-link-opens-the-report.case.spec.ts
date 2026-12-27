@@ -15,7 +15,7 @@ const invite = strip(readFileSync(join(__dirname, '..', '..', '..', '..', 'clien
 describe('the report-ready mail', () => {
   it('gives a participant with no password their invite link with the report as next, and everybody else the report', () => {
     /* The mails moved out of release() into tellThemTheReportIsReady, and link to the round's page. */
-    const tell = reports.slice(reports.indexOf('async tellThemTheReportIsReady('), reports.indexOf('async tellThemTheReportIsReady(') + 5000);
+    const tell = reports.slice(reports.indexOf('async tellThemTheReportIsReady('), reports.indexOf('async tellThemTheReportIsReady(') + 9000);
     expect(tell).toMatch(/p\.user\?\.passwordHash \|\| !p\.inviteToken\s*\? `\$\{frontend\}\/grounds\/\$\{groundId\}\/session\/\$\{sessionNumber\}`\s*: `\$\{frontend\}\/invite\?token=\$\{p\.inviteToken\}&next=\$\{encodeURIComponent\(`\/grounds\/\$\{groundId\}\/session\/\$\{sessionNumber\}`\)\}`/);
     /* Decision 53 (29 September 2026) added a fourth argument: the sentence naming who shared the
        report, when it was not the lead - see who-shared-it-because-the-lead-left.ts. */

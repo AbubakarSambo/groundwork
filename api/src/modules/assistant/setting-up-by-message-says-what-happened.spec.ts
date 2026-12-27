@@ -71,7 +71,7 @@ describe('somebody invited for the work a list holds keeps that list from their 
     expect(read?.so.invite?.[0]?.keeps).toEqual([{ key: 'stock', name: 'the stock list' }]);
     const said = saidBack({ ...read!.so, invite: read!.so.invite!.map((p) => ({ ...p, invited: { byEmail: false, onWhatsApp: true } })) });
     console.log(`PATIENCE READS\n${said}`);
-    expect(said).toBe('I will invite Comfort Adaji (+2347000000313) to join, in no check-in for now, and Comfort will get a welcome from you on WhatsApp. Comfort will keep the stock list from then on, and will be told so with the welcome. Shall I make this change?');
+    expect(said).toBe('I will invite Comfort Adaji (+234 700 000 0313) to join, in no check-in for now, and Comfort will get a welcome from you on WhatsApp. Comfort will keep the stock list from then on, and will be told so with the welcome. Shall I make this change?');
   });
 
   it('a list that is not kept here is never given', () => {

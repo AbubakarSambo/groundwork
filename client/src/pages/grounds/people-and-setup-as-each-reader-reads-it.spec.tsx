@@ -164,7 +164,7 @@ describe('Grace, who runs the sales check-in, reads the whole page in the pictur
     expect(screen.getByText('Mercy checked in once, on Monday, and has not come back since.')).toBeTruthy()
     /* The whole number, as the standards say (always shown under People): only whoever runs it and an admin are served it (whereEachPersonIsOnWhatsApp),
        so a part-hidden number hid nothing from anybody and only kept the lead from reading it (the 21 December demo run, F2.9). */
-    expect(screen.getByText(/Their phone number is \+254700000410\./)).toBeTruthy()
+    expect(screen.getByText(/Their phone number is \+254 700 000 410\./)).toBeTruthy()
     expect(screen.queryByText(/\d·· ··· \d/)).toBeNull()
     expect(screen.getByText('You changed how long it runs from 2 weeks to 3 weeks on 14 October.')).toBeTruthy()
     /* 22 November 2026, bug N6: this used to read "Nobody else has answered yet" beside "5 of 15 check-ins done", because the page
