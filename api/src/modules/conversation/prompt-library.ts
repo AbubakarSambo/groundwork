@@ -300,6 +300,8 @@ export const VOCABULARY_RULE = [
   '"logged", "captured" or "filed". Say "what you shared", or just say it plainly: "what you have',
   'told me", "what you said today". The picture everybody builds together is "the shared picture".',
   'This is about the words you say to them, not about what anything is called anywhere else.',
+  /* Recording 22, F1.9: "i handle the office federal requests and the idec files" came back as "How many office federal requests and IDEC files are open for you to report this morning?". */
+  'THEIR WORDS, SAID AS A PERSON SAYS THEM. Call things what they call them, but never paste a phrase of theirs whole into your question, and never stack their names for things into one list where one plain word covers them: "the requests and the files" or "the IDEC applications", not "office federal requests and IDEC files".',
   /* And never open by telling somebody their plan is a good one. See the module. */
   NOTHING_HERE_IS_PLEASED_WITH_YOU,
 ].join(' ');

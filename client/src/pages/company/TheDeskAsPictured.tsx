@@ -12,7 +12,7 @@
  * more than one team", "What you say, and where the time goes" and "History" wait for their first entry, with no privacy note.
  * "What new people keep asking" is not drawn: nothing serves it yet, so it could only ever say it was empty.
  */
-import { OpenRow, OpenRows, Placed, Section } from '@/components/gw/ui'
+import { OpenRow, OpenRows, Section } from '@/components/gw/ui'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { CompanyPage as Page, CompanyPriority } from '@/api/company'
@@ -34,6 +34,8 @@ export interface TheDeskAsPicturedProps {
   teams: string
   /** The one "Add or change a goal", under the priorities (drawn only for whoever may change a goal). */
   goals: ReactNode
+  /** The check-ins this reader runs, under the priorities (drawn only for whoever runs one). */
+  youRun?: ReactNode
 }
 
 type AQuestion = { id: string; observation: string; question: string; forWhom: string }
@@ -72,7 +74,7 @@ function APriority({ pr, ask, askWith }: { pr: CompanyPriority; ask?: AQuestion;
   )
 }
 
-export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnParts, links, teams, goals }: TheDeskAsPicturedProps) {
+export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnParts, links, teams, goals, youRun }: TheDeskAsPicturedProps) {
   const priorities = page.priorities ?? []
   /* The strategy's own line ("Strategy v2, since 1 September.") where the server serves one, then its count of people and check-ins. */
   const strategy = (page as any).strategy as { says: string; history?: { number: number; says: string; whatChanged: string | null }[] } | null | undefined
@@ -114,10 +116,12 @@ export function TheDeskAsPictured({ page, name, showAsk, askWith, theDesksOwnPar
               {priorities.length > 0 ? (
                 <Section heading="What we’re working towards"><OpenRows label="What we’re working towards">{priorities.map((pr) => <APriority key={pr.id} pr={pr} ask={theQuestionFor(pr, asks)} askWith={askWith} />)}</OpenRows></Section>
               ) : (
-                <p className="t-small">No priorities yet.</p>
+                <p className="t-small">Nobody has set the organisation’s priorities yet.</p>
               )}
-              {/* Where the strategy is set, from the strategy itself (Hafsah, 21 November): the one "Add or change a goal". */}
-              <Placed as="Change a goal">{goals}</Placed>
+              {/* What she leads, from the record (recording 21, F3.7A). */}
+              {youRun}
+              {/* Where the strategy is set, from the strategy itself (Hafsah, 21 November): the one "Add or change a goal", which places itself. */}
+              {goals}
               {others.length > 0 && (
                 <Section heading="Goals nobody is working on" note="A question for the person who can answer it">
                   <OpenRows label="Goals nobody is working on">

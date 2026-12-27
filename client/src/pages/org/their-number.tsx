@@ -5,6 +5,7 @@ import { apiClient } from '@/api/client'
 import { Button } from '@/components/gw/ui'
 import type { OrgMember } from './people-here'
 import { PhoneBox } from '@/components/gw/PhoneNumberField'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 /**
  * SOMEBODY'S NUMBER, SAVED ONE WAY (Hafsah, 30 October 2026: "each person must have their phone number shown and editable, in
@@ -36,7 +37,7 @@ export function TheirNumberInTheRow({ m, first, whatsappOn }: { m: OrgMember; fi
   }
   /* One plain line from the server (can-they-check-in-on-whatsapp.ts theirPhoneLine): the number, whether it is connected, and
      whether they can check in on WhatsApp (Hafsah, 21 November 2026). An older server that sends none reads as before. */
-  const said = (m.phoneLine ?? [m.phoneNumber ? `Their phone number is ${m.phoneNumber}.` : 'No phone number yet.', whatsappOn && m.whatsappSays ? m.whatsappSays : ''].filter(Boolean).join(' ')).trim()
+  const said = (m.phoneLine ?? [m.phoneNumber ? `Their phone number is ${aNumberAsItReads(m.phoneNumber)}.` : 'No phone number yet.', whatsappOn && m.whatsappSays ? m.whatsappSays : ''].filter(Boolean).join(' ')).trim()
   /* Somebody on the roster who never signs in has a number too, and it is changed here the same way (D-009). */
   const mayChange = !m.noAccountYet || m.onTheRosterOnly
   /* "Change" always ends the sentence, held to its last word by a space that does not break, so it never wraps onto a line of its own

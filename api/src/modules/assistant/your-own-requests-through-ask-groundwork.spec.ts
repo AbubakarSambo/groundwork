@@ -180,10 +180,10 @@ describe('the questions that used to get "I cannot answer that one yet", as each
     expect((await said(svc({ spendOff: true }), 'Who approves expenses?')).text).toBe('Spending requests are not switched on in your organisation, so there are none to look at. An admin can switch them on under Suites.');
   });
 
-  it('what is due lists the dated things soonest first, then what waits, then what has no date', async () => {
+  it('what is due lists the dated to-dos, then what they said they would do in their own words, then what waits, then what has no date', async () => {
     const expected = [
-      'You said you would do “send the price list to Carrefour” by 28 September, and that date has passed.',
       'Your to-do “book the venue” is on your list by 5 October.',
+      'You said you would send the price list to Carrefour by Monday.',
       'One request is waiting for you to approve or decline.',
       'One more thing on your list has no date. Ask me what is on your list to see it.',
     ].join('\n');

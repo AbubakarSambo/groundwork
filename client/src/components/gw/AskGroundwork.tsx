@@ -63,10 +63,15 @@ export function eachUnderWhatItAnswers(turns: AskTurn[]): AskTurn[] {
   }
   return placed
 }
-/** Said under the conversation while a report is still being written, so a report that lands for an earlier ask is never taken for the new one. */
-export const STILL_WRITING_THE_REPORT = (n: number) => (n === 1
-  ? 'I am still writing your report. It will appear here when it is ready.'
-  : `I am still writing ${n} of your reports. Each will appear here when it is ready.`)
+/**
+ * WHERE THE CONVERSATION SCROLLS TO when something new is said: its newest line, unless the newest answer is taller than the box, when the
+ * box opens at that answer's first line (recording 21, F3.7: Fatima's long snapshot opened at its end, its first lines out of sight under the
+ * page's header). `newestAnswer` is where that answer starts in the box's scroll, and how tall it is.
+ */
+export function whereTheConversationScrollsTo(b: { scrollHeight: number; clientHeight: number; newestAnswer: { top: number; height: number } | null }): number {
+  const a = b.newestAnswer
+  return a && a.height > b.clientHeight ? Math.max(0, a.top - 8) : b.scrollHeight
+}
 /** What the "+" says to Ask once a file is chosen: the same words a person could type (Hafsah, 15 October). */
 export const ADDING_A_FILE = 'I want to add a document.'
 export const ADDING_A_FILE_FOR_EVERYONE = 'I want to add a document for the whole organisation.'
@@ -344,7 +349,14 @@ export function AskGroundwork({
      phone's page, so Chat's box sat half off the top with the lower half of the screen empty. */
   useEffect(() => {
     const body = end.current?.closest('.ds-chat-body') as HTMLElement | null
-    if (body) body.scrollTop = body.scrollHeight
+    if (!body) return
+    const turns = body.querySelectorAll('.ds-chat-turn')
+    const last = turns[turns.length - 1] as HTMLElement | undefined
+    /* While nothing is being sent or read, the last answer is the newest thing said. */
+    const newest = last && !sending && !reading
+      ? { top: body.scrollTop + last.getBoundingClientRect().top - body.getBoundingClientRect().top, height: last.getBoundingClientRect().height }
+      : null
+    body.scrollTop = whereTheConversationScrollsTo({ scrollHeight: body.scrollHeight, clientHeight: body.clientHeight, newestAnswer: newest })
   }, [said.length, reading, sending, earlierTurns])
 
   useEffect(() => {
@@ -732,8 +744,8 @@ export function AskGroundwork({
           ? <p key={`s-${i}`} className={bubble(true)}>{s.says}</p>
           : <div key={`s-${i}`} className="ds-chat-turn">{drawBlocks(s.reply, i, i === latestGroundworkIndex, s.fileTaken)}</div>)}
         {owed && <p role="status" className={bubble(false)}>{owed.gaveUp ? STILL_OWED : GIVE_ME_A_MOMENT}</p>}
-        {/* Once anything is said after the writing line, a report landing is never read as the new one while it is still being written. */}
-        {writing.length > 0 && !sending && !(said.length && said[said.length - 1].from === 'groundwork' && (said[said.length - 1] as { reply: AskReply }).reply.comesLater) && <p role="status" className={bubble(false)}>{STILL_WRITING_THE_REPORT(writing.length)}</p>}
+        {/* No line under the conversation says a report is still being written: its own "I am writing it" message says so, and the report
+            lands under that message (recording 15, F2.8). The line ran on from a finished snapshot as if part of it (recording 21, F2.8). */}
         {reading && <p className={bubble(false)}>{STILL_READING}</p>}
         {sending && (
           /* A sign of work while a reply is on its way (up to 90 seconds), and after four seconds the check-in's own sentence. */

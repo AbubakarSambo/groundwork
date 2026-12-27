@@ -388,7 +388,7 @@ describe('"What should I do next?", as each person reads it', () => {
       toDos: [{ id: 't1', text: 'Book the room', dueSaid: null, dueAt: null, createdAt: day(-5) }],
     });
     await ask('What should I do next?');
-    expect(read()).toContain('Send the Westgate price list');
+    expect(read()).toContain('You said you would send the Westgate price list by Friday.');
     expect(read()).toContain('Book the room');
   });
 
@@ -477,7 +477,7 @@ describe('the older lanes that read a record now say where it came from too', ()
 
     const commitments = await h.ask('what did I commit to');
     /* CHANGED (channels month, run 14, R14-6): one promise reads as one plain sentence, with no heading over a list of one and no source line. */
-    expect(bodyOf(commitments)).toBe('You said you would send the rota. It is still waiting.');
+    expect(bodyOf(commitments)).toBe('On Wednesday 30 September, you said you would send the rota. It is still waiting.');
     expect(sourceOf(commitments)).toMatchObject({ kind: 'commitments', href: '/you' });
 
     const q = harness('wairimu', opts);

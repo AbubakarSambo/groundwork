@@ -1,5 +1,4 @@
 import { theNightRunsDatabase, N, type AGroundOfTheRun } from '../engagement/the-night-run-bed';
-import { theDueDaySaid } from '../account/the-account';
 import { aTeamMembersOpeningFor, theOpeningFrom, theOneThingTodayBlock, theThingsThatMatter } from './the-one-thing-today';
 import { ConversationService } from './conversation.service';
 import { anInboundHarness } from '../whatsapp/a-whatsapp-inbound-harness';
@@ -112,10 +111,10 @@ describe('each team member reads the one thing that matters to them today, from 
    * January and its owner was asked "Did any request move today?" on every channel. Now the item is his opening that day, and each day after
    * until it is done.
    */
-  /* An item said to be done is the account's isDone (one-source plan, step 4, part 4), and its due day is said as the account says it (dueSaid). */
+  /* An item said to be done is the account's isDone (one-source plan, step 4, part 4), and its due day is said as the account says it (theDueSentence). */
   const anOffice = (now: Date, items: { id: string; name: string; stage: string | null; dueAt: Date | null; fields?: Record<string, unknown> }[]) => theThingsThatMatter({
     participantId: 'officer', firstName: 'Tunde', callThem: () => null, waits: [], carriedWaitIds: new Set(), deals: [], silentSince: new Map(),
-    bills: null, billWord: 'invoice', items: items.map((i) => ({ ...i, isDone: i.stage === 'Done', dueSaid: theDueDaySaid(i.dueAt ? { day: i.dueAt.toISOString().slice(0, 10), fromTarget: null } : null, now) })), now, zone: 'Africa/Lagos',
+    bills: null, billWord: 'invoice', items: items.map((i) => ({ ...i, isDone: i.stage === 'Done', due: i.dueAt ? { day: i.dueAt.toISOString().slice(0, 10), fromTarget: null } : null })), now, zone: 'Africa/Lagos',
   });
   const PACKAGING = { id: 'i1', name: 'Import Duty Exemption Certificate for the packaging machinery', stage: 'Waiting on someone else', dueAt: new Date('2027-01-05T00:00:00Z'), fields: { Sent: '2026-11-03' } };
 
@@ -171,7 +170,7 @@ describe('each team member reads the one thing that matters to them today, from 
     };
     const things = theThingsThatMatter({
       participantId: 'officer', firstName: 'Ngozi', callThem: () => null, waits: [], carriedWaitIds: new Set(), deals: [], silentSince: new Map(),
-      bills: null, billWord: 'invoice', items: [{ ...bill, isDone: false, dueSaid: theDueDaySaid({ day: '2027-01-08', fromTarget: null }, new Date('2027-01-11T07:15:00Z')) }], now: new Date('2027-01-11T07:15:00Z'), zone: 'Africa/Lagos',
+      bills: null, billWord: 'invoice', items: [{ ...bill, isDone: false, due: { day: '2027-01-08', fromTarget: null } }], now: new Date('2027-01-11T07:15:00Z'), zone: 'Africa/Lagos',
     });
     const text = theOpeningFrom('Ngozi', things, false, 'National Assembly')?.text ?? '';
     console.log(`WHAT NGOZI READS\n${text}`);

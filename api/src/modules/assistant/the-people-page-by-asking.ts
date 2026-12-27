@@ -1,3 +1,4 @@
+import { aNumberAsItReads } from '../whatsapp/one-number-for-a-person';
 /**
  * WHAT THE PEOPLE PAGE AND A CHECK-IN'S REPORT DO, DONE BY ASKING (chat is king; channels month, run 6, after R6-20).
  *
@@ -160,7 +161,7 @@ const AS_INVITED: Record<ARole, string> = { ADMIN: 'as admins', LEAD: 'able to o
 export function thePeopleChangeSaidBack(c: APeopleChange, organisation: string): string {
   switch (c.key) {
     case 'change_your_phone_number':
-      return c.person ? `I will change ${c.person.name}'s WhatsApp number to ${c.phone}. Shall I change it?` : `I will change your WhatsApp number to ${c.phone}, and Groundwork will write to you there. Shall I change it?`;
+      return c.person ? `I will change ${c.person.name}'s WhatsApp number to ${aNumberAsItReads(c.phone)}. Shall I change it?` : `I will change your WhatsApp number to ${aNumberAsItReads(c.phone)}, and Groundwork will write to you there. Shall I change it?`;
     case 'invite_someone':
       return `I will invite ${listed(c.emails)} to ${organisation}, ${AS_INVITED[c.role]}. Each gets an email with a link to join. Shall I send ${c.emails.length === 1 ? 'the invitation' : 'the invitations'}?`;
     case 'change_someones_role':
@@ -183,7 +184,7 @@ export function thePeopleChangeSaidBack(c: APeopleChange, organisation: string):
 export function thePeopleChangeDone(c: APeopleChange, result: any): string {
   switch (c.key) {
     case 'change_your_phone_number':
-      return c.person ? `${c.person.name}'s WhatsApp number is now ${c.phone}.` : `Your WhatsApp number is now ${result?.phoneNumber ?? c.phone}.`;
+      return c.person ? `${c.person.name}'s WhatsApp number is now ${aNumberAsItReads(c.phone)}.` : `Your WhatsApp number is now ${aNumberAsItReads(result?.phoneNumber ?? c.phone)}.`;
     case 'invite_someone':
       return String(result?.summary ?? '').trim() || 'The invitations were sent.';
     case 'change_someones_role':

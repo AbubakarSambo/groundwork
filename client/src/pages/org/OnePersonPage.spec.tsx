@@ -103,7 +103,7 @@ describe('what Grace reads about Miriam', () => {
     for (const on of [true, false]) {
       whatsapp = on
       const { unmount } = open()
-      expect(await screen.findByText('+254722118440')).toBeTruthy()
+      expect(await screen.findByText('+254 722 118 440')).toBeTruthy()
       expect(screen.queryByLabelText('Phone number for Miriam')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Change phone number' }))
       expect(screen.getByLabelText('Phone number for Miriam')).toHaveValue('+254722118440')

@@ -7,6 +7,8 @@ import { theRelease2CollectionsIsOn } from './release-2-collections';
 import { theCollectionsTypeFor } from '../board/the-collections-record';
 import { THE_STEPS_A_DOCUMENT_SHOWS } from '../board/an-offices-open-items';
 import { aFilingIsProof, theDocumentsProvedLinesRestOn } from '../board/the-proof-on-each-item';
+import { theAccountOf } from '../account/the-account';
+import { andList } from '../reports/each-wait-under-whoever-holds-it';
 import { documentWhereFor } from '../documents/who-can-see-a-document';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 
@@ -302,7 +304,15 @@ async function theEvidencePage(prisma: any, ground: any, view: string, mine: any
      resources, where its summary and what it's used for appear"). */
   const assessed: any[] = (await Promise.resolve(prisma.groundDocument?.findMany?.({ where: { id: { in: rows.map((r) => r.documentId).filter(Boolean) } }, select: { id: true, assessment: true } })).catch(() => [])) ?? [];
   const readingOf = new Map<string, { suggests?: string[]; willDo?: string[] }>(assessed.map((d) => [d.id, (d.assessment ?? {}) as any]));
+  /* WHAT A FILE IS FILED ON HAS ONE OWNER, THE ACCOUNT (recording 22, F2.2A). A file filed on no item is on each item it names or gave a detail
+     to, as the board says it; this page read only the filing's own item and called the bills list and the hearing invitation "Not filed on an
+     office item yet" beside a board that said both were filed on the bills. */
+  const account = await theAccountOf(prisma, ground.id, now).catch(() => null);
+  const filedOn = new Map<string, string[]>();
+  for (const item of account?.items ?? []) for (const f of item.files) if (f.evidenceId) filedOn.set(String(f.evidenceId), [...(filedOn.get(String(f.evidenceId)) ?? []), item.name]);
+  const theItemsItIsOn = (r: any): string[] => (r.itemName ? [String(r.itemName)] : [...new Set(filedOn.get(String(r.id)) ?? [])]);
   const all: APieceOfEvidence[] = rows.map((r) => {
+    const on = theItemsItIsOn(r);
     const reading = readingOf.get(r.documentId) ?? {};
     const by = r.participantId ? firstOf(people.get(r.participantId)) : '';
     return {
@@ -311,7 +321,7 @@ async function theEvidencePage(prisma: any, ground: any, view: string, mine: any
       shows: r.shows ?? null,
       summary: (reading.suggests ?? []).slice(0, 2).map((x) => String(x).trim()).filter(Boolean).join(' ') || null,
       usedFor: isProof(r) && r.itemName ? `Proof for ${r.itemName}, on the board.` : null,
-      belongsTo: r.itemName ? (here.collections ? theBillItBelongsTo(r.itemName, itemWord) : r.itemName) : `Not filed on ${/^[aeiou]/i.test(itemWord) ? 'an' : 'a'} ${itemWord} yet`,
+      belongsTo: on.length ? andList(on.map((n) => (here.collections ? theBillItBelongsTo(n, itemWord) : n))) : `Not filed on ${/^[aeiou]/i.test(itemWord) ? 'an' : 'a'} ${itemWord} yet`,
       addedBy: view === 'member' ? 'You' : (by || 'Somebody'),
       addedById: r.participantId ?? null,
       addedOn: aDayIn(r.createdAt, timeZone),

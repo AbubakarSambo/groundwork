@@ -12,10 +12,12 @@ import { STAGE_DONE, STAGE_IN_PROGRESS, STAGE_WAITING } from './an-offices-open-
  * check-in's account (account/the-facts-said.ts, theItemSaid).
  */
 /* An item at no stage that somebody spoke of since it was written down is said with the day they last did, never as untouched (fix round 26, L),
-   and by whom where the reader may read their name: "was last talked about on Monday 4 January" said neither who nor of what (recording 18, F2.3). */
+   and by whom where the reader may read their name: "was last talked about on Monday 4 January" said neither who nor of what (recording 18, F2.3).
+   It is "on record", never "written down": the risk writer pasted that into "the sugar bill is written down" on Fatima's board, which told her
+   nothing about the bill (recording 22, F2.1A). */
 export function whereItStandsInWords(stage: string | null | undefined, lastSaidOn: string | null = null, lastSaidBy: string | null = null): string {
   const s = String(stage ?? '').trim();
-  if (!s || s === 'Logged') return lastSaidOn ? `written down, and ${lastSaidBy ?? 'somebody'} last spoke of it on ${lastSaidOn}` : 'written down, and nobody has said since that it has moved';
+  if (!s || s === 'Logged') return lastSaidOn ? `on record, and ${lastSaidBy ?? 'somebody'} last spoke of it on ${lastSaidOn}` : 'on record, and nobody has said since that it has moved';
   if (s === STAGE_DONE) return 'said to be done';
   if (s === STAGE_IN_PROGRESS) return 'said to be under way';
   if (s === STAGE_WAITING) return 'said to be waiting on somebody else to act';

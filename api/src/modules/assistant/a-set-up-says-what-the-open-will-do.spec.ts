@@ -16,7 +16,7 @@ const sprint = { name: 'D2 sprint check', asks: 'how the sprint is going', brief
 describe('the say-back promises only what the open will do (D-161)', () => {
   it('says an admin has to accept it first, and never "invited by email now", where check-ins wait for an admin', () => {
     const back = saidBack({ ...NOTHING_YET, newOnes: [{ ...sprint, waitsForAnAdmin: true }], asked: 'confirm' });
-    expect(back).toContain('Faith Chepkoech (faith@kodilabs.test, +254711300005) and Aisha Abdi (aisha@kodilabs.test, +254711300003) will be in it. An admin has to accept this check-in before anybody is invited, and then each of them will be invited by email and on WhatsApp.');
+    expect(back).toContain('Faith Chepkoech (faith@kodilabs.test, +254 711 300 005) and Aisha Abdi (aisha@kodilabs.test, +254 711 300 003) will be in it. An admin has to accept this check-in before anybody is invited, and then each of them will be invited by email and on WhatsApp.');
     expect(back).not.toMatch(/now/);
   });
 

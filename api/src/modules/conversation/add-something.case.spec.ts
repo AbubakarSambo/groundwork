@@ -25,7 +25,7 @@ describe('add something, any time', () => {
     /* Changed 20 December 2026 (the 20 December demo run, F2.5 and F5.E4): unless the opening was told to them, which
        a-reply-answers-the-opening-it-was-sent.spec.ts reads by what is stored. */
     const once = src.slice(src.indexOf('private async openOnce('), src.indexOf('if (theyWroteFirst) alreadyWritten = null;'));
-    expect(once).toMatch(/if \(theyWroteFirst && !\(prepared && await theOpeningWasToldThem\(this\.prisma, checkIn as any\)\)\) \{\s*await underWay\(\);\s*return \{ reply: '', groundId: checkIn\.groundId, brief: /);
+    expect(once).toMatch(/if \(theyWroteFirst && !\(prepared && await theOpeningWasToldThem\(this\.prisma, checkIn as any, \(fromTheRecord as any\)\?\.line \|\| prepared\)\)\) \{\s*await underWay\(\);\s*return \{ reply: '', groundId: checkIn\.groundId, brief: /);
     expect(once).not.toMatch(/conversationTurn\.create/);
   });
   it('is a route anyone in the check-in can use, for their own record only', () => {

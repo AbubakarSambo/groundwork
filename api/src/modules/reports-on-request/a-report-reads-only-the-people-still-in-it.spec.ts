@@ -86,6 +86,6 @@ describe('a report on request reads the people still in the check-in (the 20 Dec
     const text = await theCheckIn();
     /* Changed 24 December 2026 (one-source plan, step 4), wording only: each item as the check-in's account says it (theItemSaid). */
     expect(text).toContain("- National Sugar Development Council (Amendment) Bill 2026 is public hearing, as Ngozi Eze last said, with nothing filed that shows it yet.");
-    expect(text).toContain('- An old bill he kept is written down, and nobody has said since that it has moved, with nothing filed that shows it yet.');
+    expect(text).toContain('- An old bill he kept is on record, and nobody has said since that it has moved, with nothing filed that shows it yet.');
   });
 });

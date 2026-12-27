@@ -36,7 +36,7 @@ describe("Baraka's morning about two check-ins", () => {
       aMorning("Depots' spend", 'The week 2 sheet leaves out the forklift line.'),
     ], 1000);
     expect(both.items).toEqual(['The Mombasa scanners are still at the port.', 'The week 2 sheet leaves out the forklift line.']);
-    expect(both.listed).toBe('Here is where “Ledgerline stock system move” stands. Needs you today:\n1. The Mombasa scanners are still at the port. '
-      + "Here is where “Depots' spend” stands. Needs you today:\n2. The week 2 sheet leaves out the forklift line.");
+    expect(both.listed).toBe('Here is where “Ledgerline stock system move” stands.\nNeeds you today:\n1. The Mombasa scanners are still at the port.\n\n'
+      + "Here is where “Depots' spend” stands.\nNeeds you today:\n2. The week 2 sheet leaves out the forklift line.");
   });
 });

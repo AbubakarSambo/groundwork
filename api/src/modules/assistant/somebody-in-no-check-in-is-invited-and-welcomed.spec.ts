@@ -25,7 +25,7 @@ describe('somebody in no check-in is invited and welcomed', () => {
     expect(whatIsStillMissing(so)).toEqual([]);
     expect(readyToSayBack(so)).toBe(true);
     expect(itIsHersAlone(so)).toBe(false);
-    expect(saidBack(so)).toBe('I will invite Comfort Adaji (+2347000000313) to join, in no check-in for now, and Comfort will get a welcome from you on WhatsApp. Shall I make this change?');
+    expect(saidBack(so)).toBe('I will invite Comfort Adaji (+234 700 000 0313) to join, in no check-in for now, and Comfort will get a welcome from you on WhatsApp. Shall I make this change?');
   });
 
   it('somebody with neither an address nor a number is asked about', () => {

@@ -248,8 +248,10 @@ export function howARowReads(g: ListRow, me: string | null | undefined, now: Dat
   const stuck = g.glance?.inTheWay?.count ?? 0
   if (stuck === 1 && g.glance?.inTheWay?.oldest) also = `${sentenceStart(g.glance.inTheWay.oldest)} is holding it up.`
   else if (stuck > 1) also = `${stuck} things are holding it up.`
-  /* Visible without opening it: a check-in with one person answering will never make a shared report (B17). */
-  else if (iRunIt && g.status === 'ACTIVE' && (g.participants ?? []).filter(p => !p.managingOnly).length < 2) also = 'It needs a second person for a shared report.'
+  /* Visible without opening it: a check-in with nobody on it but its lead will never make a shared report (B17). The lead is one of the two
+     the release counts even when she only asks (decision 133), so Fatima, who runs two check-ins with one officer each and gets their reports,
+     read this on both on her Desk (recording 22, F3.7A): it counted her out. */
+  else if (iRunIt && g.status === 'ACTIVE' && !(g.participants ?? []).some(p => p.userId !== g.initiatorId && p.partyType !== 'INITIATOR')) also = 'It needs a second person for a shared report.'
 
   return { about, forWhat, needs, stands, also }
 }

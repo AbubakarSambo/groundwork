@@ -881,7 +881,7 @@ export function theMatterDirectMorning(input: { groundId: string; label: string;
     .sort((x, y) => x.due!.day.localeCompare(y.due!.day))
     /* What is due this week is the team's to deliver: on the board, never in the message. */
     .map((i) => ({
-      text: filledForHer(a, who, [{ fact: 'name', ref: i.id }, { text: ' ' }, { fact: 'due', ref: i.id },
+      text: filledForHer(a, who, [{ fact: 'due', ref: i.id },
         ...(!i.ownerParticipantId ? [{ text: '.' }] : input.hers.has(i.ownerParticipantId) ? [{ text: ', and you have it.' }] : [{ text: ', and ' }, { fact: 'person' as const, ref: i.ownerParticipantId }, { text: ' has it.' }])]),
       rank: 7, boardOnly: true,
     }));
@@ -1020,7 +1020,15 @@ export function theParagraph(mornings: TheDirectMorning[], room: number): { text
   }
   /* Only the numbered items whose words are in the message keep their number; each starts its own line in the listed form. */
   const inIt = items.map((_, i) => text.includes(`${i + 1}. ${shown[i].slice(0, 40)}`));
-  const listed = shown.reduce((t, item, i) => (inIt[i] ? t.replace(` ${i + 1}. ${item.slice(0, 40)}`, `\n${i + 1}. ${item.slice(0, 40)}`) : t), text);
+  /* Inside the 24 hours it reads as a list: each check-in's sentence after a blank line, each of the four labels on a line of its own (they keep
+     their colons, Hafsah's one exception) and each line under it on its own: Fatima's morning ran "stands. Needs you today:" into the
+     sentences around it (recording 21, F2.1A). The words are the paragraph's, so what is said and counted as told is the same. */
+  const numberedOwnLine = shown.reduce((t, item, i) => (inIt[i] ? t.replace(` ${i + 1}. ${item.slice(0, 40)}`, `\n${i + 1}. ${item.slice(0, 40)}`) : t), text);
+  const leads = [...new Set(mornings.flatMap((m) => m.parts.map((p) => p.lead).filter((l): l is string => !!l)))];
+  const headed = mornings.reduce((t, m) => (several ? t.split(`Here is where “${m.label}” stands. `).join(`\n\nHere is where “${m.label}” stands.\n`) : t), numberedOwnLine);
+  const listed = leads
+    .reduce((t, l) => t.split(new RegExp(`[ \\n]*${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \\n]*`)).join(`\n${l}\n`), headed)
+    .replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   items = items.filter((_, i) => inIt[i]);
   about = about.filter((_, i) => inIt[i]);
   return { text, listed, leftOut, said: pieces.filter((x) => x.ref && isIn(x, text)).map((x) => x.ref!), items, numbered: about };

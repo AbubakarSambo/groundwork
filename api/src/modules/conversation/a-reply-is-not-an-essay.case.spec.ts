@@ -46,7 +46,7 @@ describe('a reply is not an essay', () => {
   });
 
   it('asks for it shorter without asking for it different', () => {
-    expect(SAY_IT_SHORTER).toMatch(/Keep the question and whatever you were genuinely giving them/);
+    expect(SAY_IT_SHORTER).toMatch(/Keep the question, anything you ask them to send, .*and whatever you were genuinely giving them/);
     expect(SAY_IT_SHORTER).toMatch(/drop the explaining, the restating and the reasons for asking/);
   });
 

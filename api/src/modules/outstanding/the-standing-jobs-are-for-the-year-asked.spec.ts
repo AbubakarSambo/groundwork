@@ -23,6 +23,7 @@ describe('Janet asks for Peninah\'s 2026 year-end report in January 2027', () =>
     await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW, year: 2026 });
     const rows = o.tables.persistentJob.rows;
     expect(rows.map((r: any) => r.title)).toEqual(['2026 annual report and presentation', '2026 outstanding matters and 2027 carry-forward register']);
-    expect((rows[0].deadline as Date).toISOString().slice(0, 10)).toBe('2026-12-31');
+    /* Changed 27 December 2026 (retest 35, D-17-R33-01): no deadline nobody gave. */
+    for (const r of rows) expect(r.deadline ?? null).toBeNull();
   });
 });

@@ -25,8 +25,8 @@ describe('the standing jobs, as Ask reads them for each reader', () => {
   it('the admin who starts them reads both, by name, with where each stands', async () => {
     const said = await jobsRead(await started(), 'u-grace');
     expect(said).toBe([
-      '"2026 annual report and presentation" is a standing job Groundwork runs for Ebele Bello, started on 21 January 2027. It is collecting what the team says and shows, and has no draft yet. Nothing has reached it yet. It is due by 31 December 2026.',
-      '"2026 outstanding matters and 2027 carry-forward register" is a standing job Groundwork runs for Ebele Bello, started on 21 January 2027. It is collecting what the team says and shows, and has no draft yet. Nothing has reached it yet. It is due by 31 December 2026.',
+      '"2026 annual report and presentation" is a standing job Groundwork runs for Ebele Bello, started on 21 January 2027. It is collecting what the team says and shows, and has no draft yet. Nothing has reached it yet.',
+      '"2026 outstanding matters and 2027 carry-forward register" is a standing job Groundwork runs for Ebele Bello, started on 21 January 2027. It is collecting what the team says and shows, and has no draft yet. Nothing has reached it yet.',
     ].join('\n'));
   });
 

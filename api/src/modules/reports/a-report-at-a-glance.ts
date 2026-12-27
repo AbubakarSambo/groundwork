@@ -9,6 +9,7 @@
  * reader is not served gets no fact. A fact the report cannot say is left out, never made up.
  */
 import { theSentencesOf } from '../../common/sentences';
+import { withoutAStoredCount } from './the-picture-in-plain-sentences';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -44,7 +45,9 @@ export function theSessionReportAtAGlance(r: any): ASessionReportAtAGlance {
   if (people) out.eachPersonDid = `${plural(people, 'person', 'people')}, each in their own words`;
   const picture = (Array.isArray(r.picture) ? r.picture : [])
     .filter((l: any) => l && !['basis', 'reads', 'written', 'direction', r.finding?.key].includes(l.key));
-  const firstLine = firstSentence(picture[0]?.text);
+  /* A count of who answered is served live beside it, never as what the report says (request 97b): "One person has answered." was the
+     whole of what came in, in Fatima's mail (recording 22, F2.1A). */
+  const firstLine = firstSentence(withoutAStoredCount(String(picture[0]?.text ?? '')));
   if (firstLine) out.picture = firstLine;
   const quiet = firstSentence(r.whatWentQuiet);
   if (quiet) out.notRaisedAgain = quiet;

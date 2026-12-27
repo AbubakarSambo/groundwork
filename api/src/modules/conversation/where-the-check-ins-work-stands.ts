@@ -114,7 +114,7 @@ export async function whereTheCheckInsWorkStands(
       const theirs: APart[] = i.ownerParticipantId === checkIn.participantId ? [{ text: 'It is theirs. ' }] : [];
       const parts: APart[] = [
         { text: '- ' }, { fact: 'name', ref: i.id }, { text: '. ' }, ...theirs,
-        { text: 'It is ' }, { fact: 'stands', ref: i.id }, { text: '. It ' }, { fact: 'due', ref: i.id }, { text: '. ' },
+        { text: 'It is ' }, { fact: 'stands', ref: i.id }, { text: '. ' }, { fact: 'due', ref: i.id }, { text: '. ' },
         ...i.details.flatMap((d): APart[] => [{ text: `The record holds ${d.label}, ` }, { fact: 'detail', ref: i.id, label: d.label }, { text: '. ' }]),
         ...i.waits.flatMap((w): APart[] => [{ fact: 'wait', ref: w.id }, { text: '. ' }]),
       ];

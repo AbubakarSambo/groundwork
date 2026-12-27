@@ -196,7 +196,7 @@ export class WebhooksListener {
     /* Business-initiated: goes as free text inside the window, as a template outside it, or not at all. */
     /* Outside the 24 hours the opening's own question goes as its words in the first-contact template, never "Reply START to begin" (a-message-outside-the-window, THE_NEWER_TEMPLATE_FIRST). */
     const went = await this.whatsapp.sendFor(ground.organizationId, phone, said.text, { checkInId: e.checkInId, kind: said.kind, params: said.params, ...(personal ? { paramsFor: { [TEMPLATES[FIRST_CONTACT].name]: [personal.text] } } : {}) });
-    if (went?.sent || isHeldForTheNight(went?.error)) await rememberTheWords(this.prisma, e.groundId, participant.id, said.text);
+    if (went?.sent || isHeldForTheNight(went?.error)) await rememberTheWords(this.prisma, e.groundId, participant.id, said.text, new Date(), 'opening');
   }
 
   /** Whether "You can start your check-in now" went to this person after this check-in was made: that email opened it. */

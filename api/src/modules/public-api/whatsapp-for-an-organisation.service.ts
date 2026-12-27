@@ -1,5 +1,6 @@
 import type { WhereTheyStand, WhatTheyMeanAtTheDoor } from '../assistant/what-a-message-means-at-the-door';
 import { THE_TIME_IT_OPENS } from '../grounds/the-check-ins-own-schedule';
+import { keepWhatTheySaid } from '../conversation/words-that-come-with-a-file';
 import { StockService } from '../suites/the-stock.service';
 import { ownAskTurns } from '../assistant/a-persons-own-ask-turns';
 import { theRestOfWhatWentAtOnce } from '../assistant/a-message-is-carried';
@@ -813,7 +814,7 @@ export class WhatsAppForAnOrganisationService {
            Said first, and the file kept with the same words as its note, so the record holds which message the file came with (release review,
            round 4: the photo was stored before its caption and read as sent with the message before). */
         const caption = arrived.caption?.trim() || undefined;
-        if (caption) await this.prisma.conversationTurn.create({ data: { checkInId: current.id, role: 'PERSON' as any, content: caption, door: 'whatsapp' } });
+        if (caption) await keepWhatTheySaid(this.prisma as any, this.conversation as any, current.id, caption, 'whatsapp');
         /* Sent in reply during a check-in, so shared with it (Hafsah, 11 October 2026). */
         const doc: any = await this.documents.upload(ground!.groundId, userId!, { originalname: arrived.fileName, mimetype: fetched.mimeType, buffer: fetched.buffer, size: fetched.buffer.length } as any, false, caption, { sharedWithTheCheckIn: true });
         /* Where the file went, and nothing about who can see it or how it is read. Who can see it is unchanged. */
@@ -916,14 +917,14 @@ export class WhatsAppForAnOrganisationService {
          * and answered, stays the opening: the conversation decides that for every door (add-something.ts, theOpeningWasToldThem).
          */
         const anAnswer = !beginning && !isAGreetingOrARequestToStart(text);
-        const first = await this.theFirstQuestion(current.id, userId!, phone, anAnswer ? WHAT_WOULD_YOU_LIKE_TO_ADD : undefined);
+        const first = await this.theFirstQuestion(current.id, userId!, phone, anAnswer ? WHAT_WOULD_YOU_LIKE_TO_ADD : undefined, (reading as TheReading | null)?.means?.kind === 'agreement');
         const theyAnsweredTheOpening = anAnswer && !!(first as any)?.personalOpening;
         /* The missed-check-ins notice, first, before the first question, for somebody on WhatsApp (Hafsah, 14 October). */
         /* Today's session, where the one asked for had a round that had closed (see today, below). */
         const missed = await this.theMissedNoticeFor(this.today(current, first), userId!);
         /* The words that switch, said once, when the check-in starts on WhatsApp. */
         const theWords = await this.theWordsOnce(ask, organizationId, from, current);
-        reply = anAnswer && !theyAnsweredTheOpening
+        reply = anAnswer && !theyAnsweredTheOpening && !(first as any)?.agreedToBegin
           ? `${sessionHeader(current)}${theWords}${missed ? `\n\n${missed.text}` : ''}`
           : `${sessionHeader(current)}${theWords}\n\n${missed ? `${missed.text}\n\n` : ''}${first.reply}`;
         /*
@@ -941,6 +942,7 @@ export class WhatsAppForAnOrganisationService {
            twelve characters or fewer and were thrown away. Only a greeting and nothing else is not
            handed in - matched by a list, not by a length. */
         if (isAGreetingOrARequestToStart(text) || beginning) reply = await this.withTheCourtesyOfAFirstMessage(text, reply);
+        if ((first as any)?.agreedToBegin) { await say(reply); return; }
         if (isAGreetingOrARequestToStart(text) || beginning) { await say(reply); return; }
       }
       /* With the one reading of it, so the check-in does not read what they mean a second time (R12-21). */
@@ -1597,7 +1599,19 @@ export class WhatsAppForAnOrganisationService {
    */
   private readonly firstQuestionsBeingWritten = new Map<string, Promise<void>>();
 
-  private async theFirstQuestion(checkInId: string, userId: string, phone: string, alreadyWritten?: string): Promise<any> {
+  private async theFirstQuestion(checkInId: string, userId: string, phone: string, alreadyWritten?: string, theyAgreed = false): Promise<any> {
+    /*
+     * A YES TO "REPLY WHENEVER YOU ARE READY" BEGINS IT (recording 21, F4.D4). Where no opening was told to them, nothing of ours asked a
+     * question (the conversation stored nothing in front of their words), so a message the reading takes as agreement agrees to begin:
+     * they are sent the opening itself, and what they say next answers it. Tunde and Ngozi wrote "yes" to their invitation and were told
+     * "Send them through whenever you are ready", about an opening they never read.
+     */
+    if (alreadyWritten && theyAgreed) {
+      const opened = await this.theFirstQuestion(checkInId, userId, phone, alreadyWritten);
+      if (opened?.reply) return opened;
+      const { personalOpening: _told, ...theOpening } = (await this.theFirstQuestion(checkInId, userId, phone)) ?? {};
+      return { ...theOpening, agreedToBegin: true };
+    }
     const writing = (async () => {
       for (let tries = 1; ; tries++) {
         try {

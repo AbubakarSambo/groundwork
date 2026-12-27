@@ -13,7 +13,7 @@
  * keyed to one principal and one year, carry files and a register, and approve a draft that is sent on; this approves an outline that only
  * the person who asked ever reads.
  */
-import { whatWasSaidInAskJustBefore, ANSWERED_LATER } from '../assistant/a-persons-own-ask-turns';
+import { whatWasSaidInAskJustBefore, ANSWERED_LATER, ownAskTurns } from '../assistant/a-persons-own-ask-turns';
 import { whatWasDone } from '../assistant/what-was-done';
 import * as crypto from 'crypto';
 import { theReconciliationsForTheFile } from '../alignment/the-reconciliation-runs';
@@ -518,6 +518,15 @@ export class ReportsOnRequestService {
        printer paper do we have?", sent while her quarterly report was being written, was told "I am still writing the report you asked for"). */
     if (means === 'other') return null;
     if (open.status === 'writing') {
+      /* A kind of file or a door asked for while it is written is added to it, and the report goes there too, as the one write sends it
+         (recording 21, F3.12: "pls send me where the office stands now as pdf", on WhatsApp, was told it would be sent, and no PDF and
+         nothing on WhatsApp ever came). */
+      const sendBy = read.sendBy ?? (a.channel !== open.channel && a.channel !== 'chat' ? a.channel : null);
+      if (formats.length || sendBy) {
+        const asked = { formats: [...new Set([...formatsOf(open), ...formats])], ...(sendBy ? { replyTo: withWhereTheyAsked({ ...(open.replyTo ?? {}), ...(a.replyTo ?? {}) }, sendBy, open.replyTo) as any } : {}) };
+        await this.db.reportOnRequest.update({ where: { id: open.id }, data: asked }).catch(() => undefined);
+        Object.assign(open, asked);
+      }
       const writing = this.writing.has(open.id) || (await this.writeAgainIfNothingIsWriting(open));
       return { said: writing ? STILL_WRITING : theReportNotWritten() };
     }
@@ -760,6 +769,9 @@ export class ReportsOnRequestService {
     const reconciled = chosen.filter((x) => x.id.startsWith('recon:')).map((x) => ({ id: x.id.slice('recon:'.length), name: x.name }));
     if (reconciled.length) written.reconciliations = await theReconciliationsForTheFile(this.db, reconciled).catch(() => []);
     const on = new Date();
+    /* Where it goes and as what are the request's, as they stand now: something asked for while it was written is kept there (hear). */
+    const asNow: any = await this.db.reportOnRequest.findUnique({ where: { id: open.id }, select: { formats: true, replyTo: true } }).catch(() => null);
+    if (asNow) { open = { ...open, ...asNow }; channel = await this.whereItGoes(open, channel); }
     const formats = formatsOf(open);
     const files = await theReportFiles(written, on, formats);
     const documents = chosen.filter((s) => s.kind === 'material').length;
@@ -769,7 +781,7 @@ export class ReportsOnRequestService {
     const text = [lead, theReportInTheChat(written, { on, documents, channel, formats, went })].filter(Boolean).join('\n\n');
     await this.db.reportOnRequest.update({ where: { id: open.id }, data: { status: 'built', report: text, written: written as any, builtAt: on, promptVersionId: p.id, sources: written.sources.map((s) => ({ id: s.id, kind: s.kind, label: s.label })) as any, ...(lead ? { outline: { ...kept, revised: null } as any } : {}) } });
     /* Said where it was asked too (the 19 December demo run, issue 10): asked in the app and sent by email, the chat she asked in never had it. */
-    if (channel === 'chat' || open.channel === 'chat') await this.sayInTheChat(open, text);
+    if (channel === 'chat' || open.channel === 'chat') await this.sayInTheChat(open, text, { notIntoAQuestion: true });
     if (channel === 'whatsapp') await this.sayOnWhatsApp(open, [lead, theReportOnWhatsApp(written, formats, went)].filter(Boolean).join('\n\n'));
     if (beforeTheFinal(written).length) await this.offerTheCheckIns(open, written).catch(() => undefined);
     return written;
@@ -841,12 +853,32 @@ export class ReportsOnRequestService {
     return `I want updates that close the gaps in my report "${w!.title}" before the final version. ${gaps.map((g) => `From ${g.who || 'whoever holds it'}, ${g.recordsNeeded.replace(/\.$/, '')}.`).join(' ')}`;
   }
 
-  /** A turn of Ask's own, added to their conversation there, so the report is waiting in the chat when they look. */
-  private async sayInTheChat(open: any, text: string): Promise<void> {
+  /**
+   * A turn of Ask's own, added to their conversation there, so the report is waiting in the chat when they look.
+   *
+   * A FINISHED REPORT NEVER CUTS INTO A QUESTION WAITING FOR THEIR ANSWER (recording 21, F2.9). Fatima's report landed between Ask's question
+   * and her answer, so her answer was read under the report. When Ask's last turn to them is a question they have not answered, the report
+   * is said once they have answered it (sayWhatWaitedForTheirAnswer, after Ask keeps their answer); otherwise it is said at once. Said once.
+   */
+  private async sayInTheChat(open: any, text: string, o: { notIntoAQuestion?: boolean } = {}): Promise<void> {
     const person: any = await this.db.person.findFirst({ where: { organizationId: open.organizationId, linkedUserId: open.userId }, select: { externalId: true } }).catch(() => null);
     if (!person?.externalId) return;
+    if (o.notIntoAQuestion) {
+      const turns = (k: object): Promise<any[]> => Promise.resolve().then(() => ownAskTurns(this.db as any, open.organizationId, person.externalId, { select: { role: true, content: true, lane: true }, take: 1, ...k })).then((r) => r ?? [], () => []);
+      const [last]: any[] = await turns({});
+      if (last?.role === 'assistant' && last.lane !== ANSWERED_LATER && /\?\s*$/.test(String(last.content ?? ''))) return;
+      if ((await turns({ role: 'assistant', saying: text.slice(0, 200) })).length) return;
+    }
     const asked: any = await this.db.reportOnRequest.findUnique({ where: { id: open.id }, select: { writingTurnId: true } }).catch(() => null);
     await this.db.assistantTurn.create({ data: { organizationId: open.organizationId, personExternalId: person.externalId, role: 'assistant', content: text, lane: ANSWERED_LATER, composedBy: 'model', answersTurnId: asked?.writingTurnId ?? null } });
+  }
+
+  /** Once they have answered Ask, a report finished while Ask's question waited for them is said in the chat, under that answer. */
+  async sayWhatWaitedForTheirAnswer(organizationId: string, personExternalId: string): Promise<void> {
+    const me: any = await this.db.person.findFirst({ where: { organizationId, externalId: personExternalId }, select: { linkedUserId: true } }).catch(() => null);
+    if (!me?.linkedUserId) return;
+    const built: any[] = (await this.db.reportOnRequest.findMany({ where: { organizationId, userId: me.linkedUserId, channel: 'chat', status: 'built', report: { not: null }, builtAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }, orderBy: { builtAt: 'asc' }, take: 3 }).catch(() => [])) ?? [];
+    for (const r of built) await this.sayInTheChat(r, String(r.report), { notIntoAQuestion: true }).catch(() => undefined);
   }
 
   /* ------------------------------------------------------------------ a file they sent, sent back (run 6, R6-30) */

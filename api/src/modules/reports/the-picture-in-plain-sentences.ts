@@ -49,6 +49,8 @@ export function thePictureInstruction(a: {
   peopleExpected: number;
   differenceTopics: string[];
   aboutOnePerson: boolean;
+  /** Who answered, by the one count (howManyHaveAnswered), as the writer names them. */
+  whoAnswered?: string[];
 }): string {
   const single = a.aboutOnePerson
     ? `
@@ -82,7 +84,8 @@ reason people disagree, and leaving it out produces an opening that does not mak
 saying the target was five, that they have done six, and that somebody says they are behind, is a
 picture with the explanation cut out of it. Say the other number, and say plainly that it was never
 written down or given to them. Open with this sentence, exactly as it is: "${howManyAnsweredInWords(a.peopleAnswered, a.peopleExpected)}"
-AFTER THAT SENTENCE, WRITE ONLY ABOUT THE PEOPLE WHO HAVE ANSWERED. Never describe everybody on the
+${a.whoAnswered?.length ? `${a.whoAnswered.length === 1 ? `The person who has answered is ${a.whoAnswered[0]}` : `The people who have answered are ${a.whoAnswered.join(', ')}`}. Never write that ${a.whoAnswered.length === 1 ? 'they have' : 'any of them has'} not answered or not checked in, or that nobody has answered the check-in's questions: where one question has no answer yet, say that of that question.
+` : ''}AFTER THAT SENTENCE, WRITE ONLY ABOUT THE PEOPLE WHO HAVE ANSWERED. Never describe everybody on the
 check-in as if all of them had answered, and never give a count of people larger than the number who
 have answered. "One of the six people has answered so far. Five people report that the main piece of
 work is on track" was read by a lead (B-111): one person had answered, so only one person reports

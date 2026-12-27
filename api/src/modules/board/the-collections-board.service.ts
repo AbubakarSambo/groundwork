@@ -237,7 +237,7 @@ export async function theCollectionsBoardFor(prisma: any, groundId: string, read
     /* The open differences (the cash book against the bank statement, a document's own figures), under the same wall as the items (rule 3). */
     const differences = await theDifferencesThisReaderMaySee(prisma, groundId, reader);
     /* The risks, from the risk writer's one store, under the same wall: whoever runs it reads all, a person only those on their own items. */
-    const risks = new Map((await theRisksAsThisReaderReadsThem(prisma, groundId, reader, now).catch(() => [] as ARiskForAReader[])).map((r) => [r.itemId, { text: r.text, actBy: r.risk.actBy }]));
+    const risks = new Map((await theRisksAsThisReaderReadsThem(prisma, groundId, reader, now).catch(() => [] as ARiskForAReader[])).map((r) => [r.itemId, { text: r.text, actBy: r.risk.actBy, says: r.says, because: r.because }]));
     const items = await theOfficeItemsOnRecord(prisma, groundId, zone);
     const goals = reader.runsIt ? theGoalsNoItemNames(await theCheckInsGoalsAsItems(prisma, groundId), items) : [];
     const rows = [...theBillsThisReaderMayRead(items, reader), ...goals];

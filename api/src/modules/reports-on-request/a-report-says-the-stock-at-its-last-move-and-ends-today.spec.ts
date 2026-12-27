@@ -36,7 +36,7 @@ describe('the stock list says the time of its last move, never the time it was r
     expect(said).toContain('This is the office stock list as it stood at 8:20am on Thursday 24 December 2026, after every item logged in and out.');
     expect(said).not.toContain('4:12pm');
     /* Changed 24 December 2026 (the 21 December demo run, G): each item says its own time, not only its day. */
-    expect(said).toContain('It last changed at 8:20am on Thursday 24 December 2026, when Comfort Bello logged 5 in.');
+    expect(said).toContain('It last changed at 8:20am on Thursday 24 December 2026, when Comfort Bello added 5 boxes of printer paper (A4).');
   });
 });
 
@@ -71,10 +71,10 @@ describe('each item on the stock list says when it was last set or moved, and it
     expect(said).toContain('This is the office stock list as it stood at 9:05am on Thursday 7 January 2027, after every item logged in and out.');
     const paper = said.split('\n').find((l) => /paper/.test(l))!;
     const toner = said.split('\n').find((l) => /toner/.test(l))!;
-    expect(paper).toContain('It last changed at 9:05am on Thursday 7 January 2027, when Comfort Adaji took 2 out.');
+    expect(paper).toContain('It last changed at 9:05am on Thursday 7 January 2027, when Comfort Adaji took 2 boxes of printer paper (A4) out.');
     expect(paper).not.toMatch(/running low/);
     expect(toner).toContain('It counts as running low at 2 or fewer.');
-    expect(toner).toContain('It last changed at 8:53am on Thursday 7 January 2027, when Comfort Adaji set the count to 4.');
+    expect(toner).toContain('It last changed at 8:53am on Thursday 7 January 2027, when Comfort Adaji added 4 toner cartridges to the stock list.');
   });
 });
 

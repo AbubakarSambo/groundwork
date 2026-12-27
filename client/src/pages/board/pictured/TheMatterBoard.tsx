@@ -1,3 +1,4 @@
+import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { theMatterWithoutTheClient } from '@/lib/the-matter-without-the-client'
 import type { ReactNode } from 'react'
 import { Section, Panel, ProofMark, Table, Placed } from '@/components/gw/ui'
@@ -61,7 +62,7 @@ export function TheMatterBoard({ board: m, b = null, share = [], renderActions, 
       {m.decide && (
         <Section heading={m.decide.heading}>
           <Panel>
-            {share.length ? share.map((n) => (
+            {share.length ? share.map((n) => ({ ...n, ...aSentenceAsARow(n.title, n.detail) })).map((n) => (
               <div className="pb-kv-list" key={n.key}>
                 <p className="pb-card-h">{n.title}</p>
                 {n.detail && <p className="gwui-panel-text">{n.detail}</p>}

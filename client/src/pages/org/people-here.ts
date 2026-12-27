@@ -183,7 +183,7 @@ export function statusWord(m: OrgMember): string {
 export function theRoleLine(m: OrgMember, ownerId: string | null): string | null {
   const youAre = ownerId && m.id === ownerId ? 'Owner' : whatYouAreHere(m.role, m.checkIns)
   /* "Takes part" says they are in a check-in; on none yet it is untrue, and their row already says they are on none (recording 20, F1.6:
-     Comfort read "Takes part" beside "On no check-in yet"). */
+     Comfort read "Takes part" beside "On no check-in yet", now "Not in a check-in yet"). */
   if (youAre === theRoleWord('MEMBER') && (m.checkInsOn ?? 0) === 0) return null
   return youAre === statusWord(m) ? null : youAre
 }

@@ -126,7 +126,7 @@ function aModel(seen: string[] = [], seenByTheTeam: string[] = []): any {
         rests_on: 'record', who_acts: 'lead',
       }];
       /* It joins the renewal letter to the cutover only where it is handed the letter. */
-      if (/renewal notice for the StockPro licence/.test(content) && /"due":"is due on Friday 4 December"/.test(content)) {
+      if (/renewal notice for the StockPro licence/.test(content) && /"due":"Mombasa cutover is due on Friday 4 December"/.test(content)) {
         risks.push({
           item: 'i-mombasa', latest_useful_date: '2026-11-20',
           says_to_the_lead: [{ about: THE_CUTOVER, says: 'Mombasa cutover is due on Friday 4 December. That is past the end of the StockPro licence, so StockPro renews for all four depots for a year unless you send Sokoware written notice.' }],
@@ -152,7 +152,7 @@ describe('what the risk writer is handed on Friday 13 November', () => {
     /* Changed 24 December 2026 (one-source plan, step 4, part 1): the items come as the account's JSON, a document filed on an item is named
        on its item by the account, and what each document kept with the check-in says is listed by its id. */
     const given = theAccountGiven(reading.content);
-    expect(given.items.find((i: any) => i.id === 'i-mombasa').due).toBe('is due on Friday 4 December');
+    expect(given.items.find((i: any) => i.id === 'i-mombasa').due).toBe('Mombasa cutover is due on Friday 4 December');
     expect(given.items.find((i: any) => i.id === 'i-mombasa').cameFrom).toMatchObject({ on: 'Wednesday 11 November' });
     expect(reading.content).toContain("WHAT THE DOCUMENTS KEPT WITH THE CHECK-IN SAY, for the lead alone, each with its id (the id its item's files give, where it is filed on one):");
     expect(reading.content).toContain('- [d-sokoware] the renewal notice for the StockPro licence. Its dates: written notice of non-renewal by 5.00 pm on Friday 20 November 2026; StockPro licence runs until 30 November 2026.');

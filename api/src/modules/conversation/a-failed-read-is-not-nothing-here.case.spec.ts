@@ -110,7 +110,7 @@ describe('what each page says while the read is still to come', () => {
     const tiles = atAGlanceTiles({ ...quiet, readsStillToCome: 2 });
     const said = tiles.map((t) => `${t.value}. ${t.sub}`).join(' ');
     expect(said).not.toMatch(/None|Nothing to compare|Nothing on record|No target set|Nobody named/);
-    expect(tiles.every((t) => t.value === 'Not read yet' && t.sub === 'Groundwork is still working out what people said. This page will fill in when it has.')).toBe(true);
+    expect(tiles.every((t) => t.value === 'Not read yet' && t.sub === 'What people said is still being read, and this page will fill in once it has been.')).toBe(true);
   });
 
   it('a tile that found something is left as it was', () => {

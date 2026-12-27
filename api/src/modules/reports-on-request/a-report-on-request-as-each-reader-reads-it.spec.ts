@@ -695,13 +695,16 @@ describe('a report request is its own, and the file is built and delivered (Hald
     expect(slides.join('')).toContain('<a:tbl>');
     const book = XLSX.read(xlsx, { type: 'buffer', cellFormula: true });
     /* Group 15: the register is counted by priority on a sheet of its own, by formula (the one register layout, R82). */
-    expect(book.SheetNames).toEqual(['Deliveries reconciled', 'Actions register', 'How many, by priority', 'Gaps', 'Evidence index', 'Documents read']);
+    /* Changed 27 December 2026 (recording 21, F2.8A): this report worked out no figures, so its evidence sheet would be a header row alone, and is left out. */
+    expect(book.SheetNames).toEqual(['Deliveries reconciled', 'Actions register', 'How many, by priority', 'Gaps', 'Documents read']);
     expect([book.Sheets['How many, by priority'].B2.f, book.Sheets['How many, by priority'].B2.v]).toEqual([`COUNTIF('Actions register'!$F$2:$F$2,"High")`, 1]);
     const rec = book.Sheets['Deliveries reconciled'];
     /* The difference on every row, and the totals under the figures, are formulas over the rows they come from, with their values set. */
     expect([rec.D2.f, rec.D2.v, rec.D3.f, rec.D3.v]).toEqual(['B2-C2', 50, 'B3-C3', -12]);
     expect([rec.A4.v, rec.B4.f, rec.B4.v, rec.C4.f, rec.C4.v, rec.D4.f, rec.D4.v]).toEqual(['Total', 'SUM(B2:B3)', 2000, 'SUM(C2:C3)', 1962, 'SUM(D2:D3)', 38]);
-    expect([book.Sheets['Actions register'].G3.f, book.Sheets['Actions register'].G3.v]).toEqual(['SUM(G2:G2)', 40000]);
+    /* Changed 27 December 2026 (recording 22, F2.8A): the register keeps each amount and has no total, because two actions on one item counted its amount twice. */
+    expect(String(book.Sheets['Actions register'].G2.v).replace(/,/g, '')).toBe('40000');
+    expect(book.Sheets['Actions register'].G3).toBeUndefined();
   });
 
   it('a new request while an outline waits starts its own on WhatsApp, and the outline waiting still waits', async () => {

@@ -21,6 +21,7 @@ vi.mock('@/api/company', () => ({ companyApi: { get: vi.fn(), document: vi.fn(),
 vi.mock('@/api/direction', () => ({ directionApi: { read: vi.fn(async () => ({ on: false })) } }))
 vi.mock('@/api/policy', () => ({ policyApi: { board: vi.fn(async () => ({ on: false })) } }))
 import { companyApi } from '@/api/company'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 function open(designPass: boolean, role = 'ADMIN') {
   localStorage.clear()
@@ -74,6 +75,6 @@ describe('the Desk ported from the prototype, as Grace reads it', () => {
     const { container } = open(true, 'MEMBER')
     await screen.findByText('Who works here')
     const text = container.textContent ?? ''
-    for (const p of (served as any).desk.directory.slice(0, 10)) if (p.phone) expect(text).toContain(p.phone)
+    for (const p of (served as any).desk.directory.slice(0, 10)) if (p.phone) expect(text).toContain(aNumberAsItReads(p.phone))
   })
 })

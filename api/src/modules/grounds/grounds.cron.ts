@@ -996,7 +996,7 @@ export class GroundsCron implements OnApplicationBootstrap {
         }
         const went = await this.email.sendSessionReady(p.email, await nameFor({ userId: p.userId, email: p.email }, ci.groundId, p.ground.label), checkInUrl, p.ground.simplerWords, missed?.lines ?? null, ci.groundId, personal ? { subject: personal.subject, line: personal.text } : null);
         if (missed && went !== 'suppressed') await rememberTheMissedNoticeTold(this.prisma, missed.key, (went ?? 'sent') as any, { sender: 'sendSessionReady', to: p.email });
-        if (went !== 'suppressed') await rememberTheWords(this.prisma, ci.groundId, p.id, words, now);
+        if (went !== 'suppressed') await rememberTheWords(this.prisma, ci.groundId, p.id, words, now, 'opening');
 
         await this.prisma.checkIn.update({ where: { id: ci.id }, data: { sessionReadyNotifiedAt: now } });
       } catch (err: any) {
@@ -1119,7 +1119,7 @@ export class GroundsCron implements OnApplicationBootstrap {
             return;
           }
           const went = await this.whatsapp.sendFor(ci.ground.organizationId, phone, message.text, { checkInId: ci.id, kind: message.kind, params: message.params, paramsFor: message.paramsFor });
-          if (went?.sent || isHeldForTheNight(went?.error)) await rememberTheWords(this.prisma, ci.groundId, ci.participantId, message.text, now);
+          if (went?.sent || isHeldForTheNight(went?.error)) await rememberTheWords(this.prisma, ci.groundId, ci.participantId, message.text, now, catchUp ? 'opening' : 'reminder');
           return went;
         } });
       } catch (err: any) {

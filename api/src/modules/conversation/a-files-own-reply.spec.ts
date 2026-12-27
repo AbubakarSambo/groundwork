@@ -133,8 +133,8 @@ describe("Musa's photo of the 029 certificate, on WhatsApp", () => {
     /* Changed 26 December (54765bbba, recording 13, F3.7): where it stands names the letter filed on it that does not show the stage. */
     /* Changed again 26 December (67cced438, fix round 29, CF): what is filed is named, and what it shows is its own fact; the stand no longer
        judges a file against the stage, since that said a checklist showing Chemka 1 had passed did not show it (D-12-R29-06). */
-    expect(given).toContain('- TED/IDEC/2026/0418 sugar refinery spare parts. It is theirs. It is waiting on somebody else to act, as you said, and the acknowledgement letter is filed on it. It has no due day. The record holds Amount at stake, ₦185,000,000. Filed on it: the acknowledgement letter. It is the Ministry of Finance acknowledgement of 14 October 2026, under review, reply due by 30 November 2026.');
-    expect(given).toContain('- boiler parts IDEC. It is theirs. It is written down, and nobody has said since that it has moved, with nothing filed that shows it yet. It has no due day. The record holds What is asked, Request for documents on the boiler parts IDEC.');
+    expect(given).toContain('- TED/IDEC/2026/0418 sugar refinery spare parts. It is theirs. It is waiting on somebody else to act, as you said, and the acknowledgement letter is filed on it. TED/IDEC/2026/0418 sugar refinery spare parts has no due day. The record holds Amount at stake, ₦185,000,000. Filed on it: the acknowledgement letter. It is the Ministry of Finance acknowledgement of 14 October 2026, under review, reply due by 30 November 2026.');
+    expect(given).toContain('- boiler parts IDEC. It is theirs. It is on record, and nobody has said since that it has moved, with nothing filed that shows it yet. Boiler parts IDEC has no due day. The record holds What is asked, Request for documents on the boiler parts IDEC.');
   });
 
   it('a second photo twenty seconds later is read with it, so neither is said not to have come', async () => {

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import { Section, Button, Note, TextField, Stack, FieldRows, FieldRow, FlexRow } from '@/components/gw/ui'
 import { PhoneBox } from '@/components/gw/PhoneNumberField'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 /**
  * A PERSON'S CV AND EMERGENCY CONTACT (Hafsah, 21 November 2026), on the one-person page and on the person's own You page.
@@ -33,7 +34,7 @@ export function cvLine(cv: Details['cv'], own: boolean): string {
 
 export function contactLine(c: Details['emergencyContact'], own: boolean): string {
   if (!c) return own ? 'You have not added anyone to call in an emergency yet.' : 'Nobody has been added to call in an emergency yet.'
-  return c.relationship ? `${c.name}, ${own ? 'your' : 'their'} ${c.relationship}, on ${c.phone}.` : `${c.name}, on ${c.phone}.`
+  return c.relationship ? `${c.name}, ${own ? 'your' : 'their'} ${c.relationship}, on ${aNumberAsItReads(c.phone)}.` : `${c.name}, on ${aNumberAsItReads(c.phone)}.`
 }
 
 export function APersonsDetails({ userId, own = false }: { userId: string; own?: boolean }) {

@@ -10,7 +10,7 @@ const base = { counting: 'everyone' as const, stated: null, version: null, condi
 describe('what success looks like, for a reader of the shared picture', () => {
   it('while a read is still to come it says so, in one plain sentence, and never that nobody has said it', () => {
     const r = whereYouAreAgainstWhatYouNamed({ ...base, readsStillToCome: 2 });
-    expect(r.saying).toBe('Groundwork is still working out what people said. This page will fill in when it has.');
+    expect(r.saying).toBe('What people said is still being read, and this page will fill in once it has been.');
     expect(r.saying).not.toMatch(/Nobody has said/);
   });
   it('once every read is in and nobody has said it, it says that, as before', () => {

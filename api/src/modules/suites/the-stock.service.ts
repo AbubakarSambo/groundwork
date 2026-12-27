@@ -4,7 +4,7 @@ import { thisSuiteIsOff } from './a-suite-that-is-off-says-what-to-do';
 import { PrismaService } from '../prisma/prisma.service';
 import { leadsACheckInHere } from '../grounds/a-ground-that-has-ended';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
-import { aPlaceAsListed, howMany, stockSaidForAsk, WHAT_THE_STOCK_LIST_KEEPS, type AStockChange, type AStockChangeDone, type AStockItem } from './the-stock-said';
+import { aCorrectionSaid, aMoveSaid, aNameWithoutItsUnit, aPlaceAsListed, stockSaidForAsk, WHAT_THE_STOCK_LIST_KEEPS, type AStockChange, type AStockChangeDone, type AStockItem } from './the-stock-said';
 
 /** The words the server says when it refuses, in plain full sentences. */
 export const STOCK_REFUSED = {
@@ -40,7 +40,7 @@ export interface StockBoard {
   records: { id: string; label: string; own: boolean }[];
   /** The four she can choose from. */
   choices: { id: string; label: string }[];
-  /** The newest moves of stock, newest first, each in one plain sentence with who and when. */
+  /** The moves of stock, newest first, each in one plain sentence with who and when. */
   moves: { id: string; said: string; at: string }[];
   /** Whether this reader may change it: its keeper and the admins. A lead reads it and its history, and changes nothing. */
   mayChange: boolean;
@@ -62,6 +62,14 @@ const TURNS = new Map<string, Promise<void>>();
 const NOT_YET_READ = new Map<string, Set<{ byUserId: string; read: Promise<void> }>>();
 /** How long a reader of the list waits for a sheet being read before saying the list as it stands, and that the sheet is still being read. */
 export const A_SHEET_IS_WAITED_FOR_MS = 90_000;
+
+/**
+ * HOW THE RECORD OF WHAT WENT IN AND OUT READS (recording 22, F3.7). The snapshot report read "Comfort took 2 boxes of A4 printer paper out
+ * to the front desk" as paper that should now be counted at the front desk and was missing, called her recount of the visitor badges and her
+ * corrected toner line unexplained, and told Hajiya Fatima to "ask Comfort Adaji to account for the missing badges and paper". Every reader
+ * of the list (Ask and every report) is told, with the record, what its moves mean, so nobody honest is flagged by a misreading.
+ */
+export const HOW_THE_STOCK_RECORD_READS = 'WHAT WENT IN AND OUT OF THE STOCK, newest first. This is the record of what was used. Stock taken out, to a place or for a purpose ("out to the front desk", "for the big printer"), was given out or used there: it has left the list, and is never stock that should be counted somewhere else. A count the keeper set is a recount: it is what is there now, and its difference from the count before is not a loss on its own. A move that was corrected was put right by whoever gave it. Where a change gives no reason, you may say plainly that no reason is on record. Say that something is missing, or ask somebody to account for it, only where a count, a document or somebody\'s words show that something is missing.';
 
 /**
  * THE OFFICE STOCK LIST (#/suite/stock; the 19 December demo run, issues 10 and 12). A suite of its own, kept by the admins and by whoever
@@ -86,7 +94,7 @@ export class StockService {
   async add(reader: Reader, input: { name?: unknown } & Change): Promise<StockBoard> {
     await this.suiteOn(reader.organizationId);
     await this.admitKeeper(reader, true);
-    const name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ').slice(0, 120) : '';
+    const name = aNameWithoutItsUnit(typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ').slice(0, 120) : '', typeof input.unit === 'string' ? input.unit : null);
     if (!name) throw new BadRequestException(STOCK_REFUSED.badName);
     const org = reader.organizationId;
     if (await this.prisma.stockItem.findFirst({ where: { organizationId: org, name: { equals: name, mode: 'insensitive' } }, select: { id: true } })) {
@@ -180,7 +188,9 @@ export class StockService {
   private async read(organizationId: string, mayChange = true): Promise<StockBoard> {
     const [items, moves, records] = await Promise.all([
       this.prisma.stockItem.findMany({ where: { organizationId }, select: { id: true, name: true, count: true, unit: true, place: true, lowAt: true, details: true }, orderBy: { name: 'asc' } }),
-      this.theNewestMoves(organizationId, 10),
+      /* The whole history, newest first; the page shows the newest and "Show more" for the rest (recording 21, F3.6A: only the latest ten were
+         served, so Comfort's first counts dropped off with no way to see them). */
+      this.theNewestMoves(organizationId, 1000),
       this.whatEachItemRecords(organizationId),
     ]);
     return {
@@ -249,16 +259,16 @@ export class StockService {
 
   /** The list as it stands, for the model and for what is said back. */
   async theStock(organizationId: string): Promise<AStockItem[]> {
-    const rows = await this.prisma.stockItem.findMany({ where: { organizationId }, select: { id: true, name: true, count: true, unit: true, place: true, lowAt: true, details: true }, orderBy: { name: 'asc' } });
+    const rows = await this.prisma.stockItem.findMany({ where: { organizationId }, select: { id: true, name: true, count: true, unit: true, oneSaid: true, place: true, lowAt: true, details: true }, orderBy: { name: 'asc' } });
     return rows.map((r) => ({ ...r, details: (r.details as Record<string, string>) ?? {} }));
   }
 
   /** The last move of each item, for Ask: when, who, and what. */
-  async theLastMoves(organizationId: string): Promise<Map<string, { at: Date; by: string | null; kind: string; change: number; note: string | null }>> {
-    const rows = await this.prisma.stockMove.findMany({ where: { organizationId }, orderBy: { at: 'desc' }, take: 500, select: { itemId: true, at: true, byUserId: true, kind: true, change: true, note: true } });
+  async theLastMoves(organizationId: string): Promise<Map<string, { at: Date; by: string | null; kind: string; change: number; countAfter: number; note: string | null; correctedFrom: number | null }>> {
+    const rows = await this.prisma.stockMove.findMany({ where: { organizationId }, orderBy: { at: 'desc' }, take: 500, select: { itemId: true, at: true, byUserId: true, kind: true, change: true, countAfter: true, note: true, correctedFrom: true } });
     const names = await this.namesOf(rows.map((r) => r.byUserId));
-    const out = new Map<string, { at: Date; by: string | null; kind: string; change: number; note: string | null }>();
-    for (const r of rows) if (!out.has(r.itemId)) out.set(r.itemId, { at: r.at, by: r.byUserId ? names.get(r.byUserId) ?? null : null, kind: r.kind, change: r.change, note: r.note });
+    const out = new Map<string, { at: Date; by: string | null; kind: string; change: number; countAfter: number; note: string | null; correctedFrom: number | null }>();
+    for (const r of rows) if (!out.has(r.itemId)) out.set(r.itemId, { at: r.at, by: r.byUserId ? names.get(r.byUserId) ?? null : null, kind: r.kind, change: r.change, countAfter: r.countAfter, note: r.note, correctedFrom: r.correctedFrom });
     return out;
   }
 
@@ -287,7 +297,11 @@ export class StockService {
        run, F3.7: a report said "as it stood at 4:12pm", the minute it was written, of counts last changed that morning). */
     const moves = await this.theLastMoves(organizationId);
     const last = [...moves.values()].reduce<Date | null>((at, m) => (!at || m.at > at ? m.at : at), null);
-    return stockSaidForAsk(await this.theStock(organizationId), moves, zone, { keeper: keeper?.name || null, beingRead: still ? { by, since: still.since } : null, at: last });
+    const list = stockSaidForAsk(await this.theStock(organizationId), moves, zone, { keeper: keeper?.name || null, beingRead: still ? { by, since: still.since } : null, at: last });
+    /* And what went in and out, which is what was used (recording 21, F3.13: the emailed report said "no usage records are on file" and
+       asked Comfort for them, while the toner and paper she logged going out were on record). */
+    const history = await this.theNewestMoves(organizationId, 60).catch(() => []);
+    return history.length ? `${list}\n\n${HOW_THE_STOCK_RECORD_READS}\n${history.map((h) => `- ${h.said}`).join('\n')}` : list;
   }
 
   /**
@@ -365,15 +379,40 @@ export class StockService {
     await this.suiteOn(organizationId);
     const before = await this.theStock(organizationId);
     const done: AStockChangeDone[] = [];
-    const select = { id: true, name: true, count: true, unit: true, place: true, lowAt: true, details: true } as const;
-    for (const c of changes) {
+    const select = { id: true, name: true, count: true, unit: true, oneSaid: true, place: true, lowAt: true, details: true } as const;
+    for (const told of changes) {
+      /* An item is named without its unit, which has its own field (aNameWithoutItsUnit). */
+      const c = told.name ? { ...told, name: aNameWithoutItsUnit(told.name, told.unit) } : told;
       const known = c.id ? before.find((i) => i.id === c.id) : before.find((i) => !!c.name && i.name.toLowerCase() === c.name.toLowerCase());
       if (!known && (c.how === 'out' || !c.name)) continue;
       const was = known?.count ?? null;
+      /*
+       * A MOVE PUT RIGHT (recording 21, F3.6A). Comfort logged 4 toner used, then said "2 we use, not 4": the count went right, but the history
+       * kept "took 4 toner out" beside a new "set the count to 4", so a reader believed 4 were used. A correction changes the move it corrects:
+       * it says the right amount and what was first said, the count after it and after every later move of the item moves by the difference,
+       * and so does the item's count. Only an amount in or out is put right this way; a count they correct is a count.
+       */
+      const fixing = c.corrects && known && c.how !== 'count'
+        ? await this.prisma.stockMove.findFirst({ where: { id: c.corrects, organizationId, itemId: known.id, kind: c.how }, select: { id: true, kind: true, change: true, at: true, note: true, correctedFrom: true } })
+        : null;
+      if (fixing && known) {
+        const given = Math.abs(fixing.change);
+        const right = fixing.kind === 'in' ? c.amount : -c.amount;
+        const by = right - fixing.change;
+        const now = (was ?? 0) + by;
+        if (now < 0) { done.push({ done: 'not enough', item: known, amount: c.amount }); continue; }
+        const row = await this.prisma.$transaction(async (tx) => {
+          await tx.stockMove.update({ where: { id: fixing.id }, data: { change: right, correctedFrom: fixing.correctedFrom ?? given, countAfter: { increment: by } } });
+          await tx.stockMove.updateMany({ where: { itemId: known.id, at: { gt: fixing.at } }, data: { countAfter: { increment: by } } });
+          return tx.stockItem.update({ where: { id: known.id }, data: { count: now, updatedById: userId }, select });
+        });
+        done.push({ done: 'corrected', item: { ...row, details: (row.details as Record<string, string>) ?? {} }, amount: c.amount, before: given, note: fixing.note, kind: fixing.kind as 'in' | 'out' });
+        continue;
+      }
       if (c.how === 'out' && (was ?? 0) < c.amount) { done.push({ done: 'not enough', item: known!, amount: c.amount }); continue; }
       const now = c.how === 'count' ? c.amount : (was ?? 0) + (c.how === 'in' ? c.amount : -c.amount);
       const details = {
-        ...(c.unit ? { unit: c.unit } : {}), ...(c.place ? { place: c.place } : {}), ...(typeof c.lowAt === 'number' ? { lowAt: c.lowAt } : {}),
+        ...(c.unit ? { unit: c.unit } : {}), ...(c.one ? { oneSaid: c.one } : {}), ...(c.place ? { place: c.place } : {}), ...(typeof c.lowAt === 'number' ? { lowAt: c.lowAt } : {}),
         ...(c.details && Object.keys(c.details).length ? { details: { ...(known?.details ?? {}), ...c.details } as never } : {}),
       };
       const row = await this.prisma.$transaction(async (tx) => {
@@ -399,19 +438,17 @@ export class StockService {
     return { done, list: await this.theStock(organizationId) };
   }
 
-  /** The newest moves, each in one sentence: "Comfort Adaji took 2 boxes of A4 printer paper out to the front desk on Friday 18 December." */
-  private async theNewestMoves(organizationId: string, take: number): Promise<{ id: string; said: string; at: Date }[]> {
-    const rows = await Promise.resolve(this.prisma.stockMove?.findMany?.({ where: { organizationId }, orderBy: { at: 'desc' }, take, select: { id: true, kind: true, change: true, countAfter: true, note: true, byUserId: true, at: true, item: { select: { name: true, unit: true } } } })).catch(() => null) ?? [];
+  /** The newest moves, each in one sentence with its day and time: "Comfort Adaji took 2 boxes of A4 printer paper out to the front desk on Friday 18 December at 8:56am." */
+  async theNewestMoves(organizationId: string, take: number): Promise<{ id: string; said: string; at: Date }[]> {
+    const rows = await Promise.resolve(this.prisma.stockMove?.findMany?.({ where: { organizationId }, orderBy: { at: 'desc' }, take, select: { id: true, kind: true, change: true, countAfter: true, note: true, correctedFrom: true, byUserId: true, at: true, item: { select: { name: true, unit: true, oneSaid: true } } } })).catch(() => null) ?? [];
     const names = await this.namesOf(rows.map((r) => r.byUserId));
     const zone = rows.length ? (await theOrganisationsZone(this.prisma as any, organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE : THE_PRODUCTS_OWN_ZONE;
     return rows.map((r) => {
       const by = (r.byUserId && names.get(r.byUserId)) || 'Somebody';
       const day = `${r.at.toLocaleDateString('en-GB', { weekday: 'long', timeZone: zone })} ${r.at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: zone })}`;
-      const what = (n: number) => howMany(n, r.item);
-      const said = r.kind === 'in' ? `${by} logged ${what(r.change)} in${r.note ? ` ${r.note}` : ''} on ${day}.`
-        : r.kind === 'out' ? `${by} took ${what(-r.change)} out${r.note ? ` ${r.note.replace(/^out\s+/i, '')}` : ''} on ${day}.`
-          : `${by} set the count of ${r.item.name} to ${r.countAfter} on ${day}.`;
-      return { id: r.id, said, at: r.at };
+      /* Its time as well as its day: a list told several moves in one morning read them all as one day (recording 21, F3.6A). */
+      const time = r.at.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone }).replace(/\s/g, '');
+      return { id: r.id, said: `${aMoveSaid(r, r.item, by)} on ${day} at ${time}.${aCorrectionSaid(r)}`, at: r.at };
     });
   }
 

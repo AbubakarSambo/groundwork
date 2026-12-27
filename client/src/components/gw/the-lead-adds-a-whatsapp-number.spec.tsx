@@ -33,7 +33,7 @@ describe('the lead sees and sets each person’s WhatsApp number', () => {
 
   it('reads each person’s number and where they are, in full sentences', async () => {
     draw()
-    await waitFor(() => expect(screen.getByText(/Brian Kiptoo's WhatsApp number is \+254722000202\. They have not written on WhatsApp yet\./)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Brian Kiptoo's WhatsApp number is \+254 722 000 202\. They have not written on WhatsApp yet\./)).toBeTruthy())
     expect(screen.getByText(/Aisha Hassan has no WhatsApp number yet\./)).toBeTruthy()
   })
 

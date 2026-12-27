@@ -93,7 +93,7 @@ describe('the report, laid out from one record', () => {
     const blocks = theReportAsBlocks(written, new Date('2026-11-24T09:00:00Z'));
     expect(blocks.find((b) => b.t === 'table' && b.columns?.[0] === 'Line')!.rows).toEqual([['Flights', '1,000,000', '1,170,000']]);
     expect(blocks.map((b) => b.text)).toContain('From Report 2.docx.');
-    expect(blocks.map((b) => b.text)).toContain('I could not find this in any of the documents, so treat it as unverified.');
+    expect(blocks.map((b) => b.text)).toContain('Nobody checked the summary against the ledger. I could not find this in any of the documents, so treat it as unverified.');
     expect(written.sources.map((s) => s.name)).toEqual(['Report 1.docx', 'Report 2.docx']);
   });
 

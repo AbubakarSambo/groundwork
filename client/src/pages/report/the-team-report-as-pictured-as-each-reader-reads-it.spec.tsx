@@ -27,7 +27,7 @@ const GROUND = {
     { id: 'p-w', userId: 'u-w', partyType: 'INITIATOR', user: { firstName: 'Wairimu' } },
     { id: 'p-s', userId: 'u-s', partyType: 'PARTICIPANT', user: { firstName: 'Samuel' } },
   ],
-  checkIns: [{ participantId: 'p-s', sessionNumber: 38, completedAt: '2026-09-23T17:00:00Z' }],
+  checkIns: [{ participantId: 'p-s', sessionNumber: 38, checkedInAt: '2026-09-23T17:00:00Z', completedAt: '2026-09-23T21:04:00Z' }],
 }
 const REPORT = {
   released: false, counting: [{ who: 'Samuel Njoroge', answered: true }, { who: 'Omar Said', answered: false }],
@@ -86,7 +86,7 @@ it('Wairimu reads the team’s report as pictured, and may share it named or wit
 
 it('Samuel, who checks in, reads that the team’s report is not shared yet, and the way to his own report', async () => {
   me = { id: 'u-s', firstName: 'Samuel', lastName: 'Njoroge', role: 'MEMBER' }
-  ;(groundsApi.get as any).mockResolvedValue({ ...GROUND, checkIns: [{ id: 'c-s', participantId: 'p-s', sessionNumber: 38, completedAt: '2026-09-23T17:00:00Z' }] })
+  ;(groundsApi.get as any).mockResolvedValue({ ...GROUND, checkIns: [{ id: 'c-s', participantId: 'p-s', sessionNumber: 38, checkedInAt: '2026-09-23T17:00:00Z', completedAt: '2026-09-23T21:04:00Z' }] })
   renderIt()
   expect(await screen.findByText('The team’s report isn’t shared yet')).toBeTruthy()
   /* When it reaches him, from the server: it shares itself at its set time (Hafsah's answers 1 and 5, 16 October 2026). */

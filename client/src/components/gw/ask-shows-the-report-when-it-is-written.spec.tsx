@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { AskGroundwork, theReportsThatCameAfter, STILL_WRITING_THE_REPORT } from './AskGroundwork'
+import { AskGroundwork, theReportsThatCameAfter } from './AskGroundwork'
 import { askApi } from '@/api/ask'
 
 /**
@@ -81,7 +81,7 @@ describe('Ask in the web app: the report shows when it is written', () => {
 /*
  * THREE REPORTS ASKED FOR ONE AFTER ANOTHER (the 21 December demo run, F2.8). Each took about ten minutes, so after Hajiya Fatima's second yes
  * the annual report landed, the panel took it for the quarterly one and stopped looking, and the quarterly report showed only after her third
- * yes. Each report now shows as it lands, and while one is still being written the panel says so.
+ * yes. Each report now shows as it lands, under its own "I am writing it" message, which is the one thing that says it is being written (recording 21, F2.8).
  */
 describe('Ask in the web app: two reports asked for, each shown as it lands', () => {
   const WRITING_2 = 'I am writing the report now. I will email it to you, with the Word and Excel files, when it is ready.'
@@ -89,7 +89,7 @@ describe('Ask in the web app: two reports asked for, each shown as it lands', ()
   const QUARTER = 'Here is your report, "Halden Abuja report, October to December 2026".'
   beforeEach(() => { vi.clearAllMocks() })
 
-  it('the annual report lands after the second yes, the panel says the quarterly one is still being written, and then shows it', async () => {
+  it('the annual report lands after the second yes, the quarterly one is never taken for it, and then shows', async () => {
     const before = [{ from: 'you', says: YES, at: '1' }, { id: 'w1', from: 'groundwork', says: WRITING, at: '2' }, { from: 'you', says: 'Now the quarterly one.', at: '3' }, { from: 'groundwork', says: 'Here is a first outline.', at: '4' }]
     const second = [...before, { from: 'you', says: YES, at: '5' }, { id: 'w2', from: 'groundwork', says: WRITING_2, at: '6' }]
     let stage = 0
@@ -113,7 +113,7 @@ describe('Ask in the web app: two reports asked for, each shown as it lands', ()
        the quarterly one's writing line is still the last thing said, and no second line repeats that it is being written. */
     expect(screen.getByText(WRITING).closest('.ds-chat-turn')!.nextElementSibling).toBe(screen.getByText(ANNUAL).closest('.ds-chat-turn'))
     expect(screen.getByText(WRITING_2).closest('.ds-chat-turn')!.nextElementSibling?.textContent ?? '').not.toContain('Here is your report')
-    expect(screen.queryByText(STILL_WRITING_THE_REPORT(1))).toBeNull()
+    expect(screen.queryByText(/I am still writing/)).toBeNull()
     console.log(`HAJIYA FATIMA READS\n${screen.getAllByText(/./).map((e) => e.textContent).filter((t, i, a) => t && a.indexOf(t) === i).slice(-4).join('\n')}`)
     stage = 3
     expect(await screen.findByText(QUARTER)).toBeTruthy()

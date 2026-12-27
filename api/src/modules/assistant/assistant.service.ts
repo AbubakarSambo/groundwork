@@ -88,7 +88,7 @@ import { contextIsInAskGroundwork } from '../admin/what-is-hidden-at-release';
 import { DependencyStatus, Prisma } from '@prisma/client';
 import { aQuestionAskedAboutARequest, aQuestionSaidBack, aQuestionSent, aQuestionNotSent, WHICH_REQUEST_TO_ASK_ABOUT, NOTHING_TO_ASK_ABOUT, HOURS_TAKE_NO_QUESTION, WHAT_IS_YOUR_QUESTION } from '../suites/an-approver-asks-by-saying-so';
 import { HOW_DO_I_CAN_BE_ASKED, whatYouCanAskSaid, WHAT_YOU_CAN_DO_AS_A_COLLEAGUE, WHAT_YOU_CAN_DO_TOOL, whatYouCanDoForTheModel } from './what-you-can-ask-here';
-import { route, whatICanDoWith, Lane } from './the-router-is-deterministic';
+import { route, whatICanDoWith, itIsAHello, Lane } from './the-router-is-deterministic';
 import { aPromiseAsASentence, whatTheyWouldDo } from './a-promise-as-a-sentence';
 import { noSeatYetSays, whenIsMyNextCheckIn, whatMyCheckInIsFor, theCompanysPriorities, asksWhatTheCompanyIsWorkingOn, isTheStrategyMoving, THE_REQUEST_STARTERS, howToAskForLeaveOrSpending } from './about-your-check-ins-and-the-company';
 import { Reply, rules, text, picker, SourceBlock, NotReachedNow, notReachedNow } from './a-reply-is-a-payload-not-a-string';
@@ -118,7 +118,7 @@ import { freshnessOf } from '../subjects/a-pointer-goes-stale';
 import { quietUntil } from '../subjects/detection-holds-its-tongue';
 import { AnthropicService } from '../conversation/anthropic.service';
 import { STYLE, STYLE_VERSION, safeToUse, composePrompt } from './the-model-words-it-and-nothing-more';
-import { hasSlipped, theOneToRaise } from './what-somebody-said-they-would-do';
+import { theOneToRaise } from './what-somebody-said-they-would-do';
 import { catchCommitment, resolveConfirmation, type Resolution } from './something-said-in-passing';
 import { forSomeoneWithNoScreen, THEIR_ANSWER_WAS_NOT_READ } from './a-reply-for-someone-with-no-screen';
 import { askTheModelForAnAnswer } from '../executive-onboarding/her-answer';
@@ -1597,7 +1597,7 @@ export class AssistantService {
      * for them as an admin (R12-17). It is an answer, not the shrug, so the door with no screen keeps it (the 21 December demo run, F4.D1:
      * Patience's "Hi" was answered from where she stood, then rewritten from her one word as "What would you like to send first?").
      */
-    if (shrug.hello && userId && running && !running.length) {
+    if (itIsAHello(understood, message) && userId && running && !running.length) {
       return rules('when_is_my_next_check_in', text(await saidWithNoCheckInRunning(this.engine, {
         happened: 'Nothing is waiting for an answer from them now. They can ask you something, or tell you about their work.',
         whereTheyStand: await whereTheyStandWithNothingRunning(this.prisma, organizationId, userId),
@@ -2737,7 +2737,9 @@ export class AssistantService {
     const list = on ? await this.stock.theStock(organizationId) : [];
     const records = await this.stock.whatEachItemRecords(organizationId);
     const own = records.filter((r) => !['count', 'unit', 'place', 'lowAt'].includes(r));
-    const read = await readWhatTheStockSays((this.engine as any)?.extract?.bind(this.engine), list, { words: message, file }, own);
+    /* The newest moves too, so a correction of one ("2 we use, not 4") is read as that move put right (recording 21, F3.6A). */
+    const moves = on ? await Promise.resolve().then(() => this.stock!.theNewestMoves(organizationId, 10)).catch(() => []) : [];
+    const read = await readWhatTheStockSays((this.engine as any)?.extract?.bind(this.engine), list, { words: message, file }, own, moves);
     /*
      * WHO KEEPS IT, SAID BY AN ADMIN ("Comfort Adaji keeps our stock list now"): the stock list is switched on, or kept on, with that keeper,
      * by the road "Switch on the stock list" takes, said back first and written on their yes (the 19 December demo run, issue 12).
@@ -5779,6 +5781,8 @@ export class AssistantService {
         },
       ],
     });
+    /* A report that finished while Ask's question waited for them is said now, under their answer (recording 21, F2.9). */
+    await this.reportsOnRequest?.sayWhatWaitedForTheirAnswer(organizationId, who).catch(() => undefined);
   }
 
   /**
@@ -7666,15 +7670,14 @@ export class AssistantService {
       if (await waitingForAnAdminsYesIn(this.prisma, organizationId, userId)) return rules(lane, text(WAITING_FOR_AN_ADMINS_YES));
     }
     const kept = await keptInTheApp(this.prisma as any, organizationId);
-    const [commitments, toDos, waiting, inCheckIns] = await Promise.all([
-      this.prisma.commitment.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN', ...notFromAKeptCheckIn(kept, 'sourceGroundId') }, orderBy: [{ dueAt: 'asc' }, { statedAt: 'asc' }] }).then((rows) => withoutCommitmentsFromGoalsNotToldYet(this.prisma, rows)),
+    const [toDos, waiting, inCheckIns] = await Promise.all([
       this.prisma.todo.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN' }, orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }] }),
       userId ? this.waitingForYouToDecide(organizationId, userId).catch(() => []) : Promise.resolve([]),
-      /* What they said in their check-ins, as My work lists it (release test of 22 November 2026, #10: "Nothing is due" beside "Send the update on Friday"). */
-      this.theOpenPromisesInTheirCheckIns(organizationId, userId, kept),
+      /* What they said they would do, from the one owner My work and the board read (release test of 22 November 2026, #10; retest 35, D-03-R34-01). */
+      this.theOpenPromisesInTheirCheckIns(organizationId, userId, kept, who),
     ]);
     const saidInCheckIns = inCheckIns.map((c) => ({ text: c.text, whenSaid: c.whenSaid, checkIn: c.ground?.label ?? null, toWhom: c.toWhom }));
-    return rules(lane, text(whatIsDueSaid({ commitments: commitments as any, toDos: toDos as any, saidInCheckIns, waitingToDecide: waiting.length, now: new Date() })));
+    return rules(lane, text(whatIsDueSaid({ toDos: toDos as any, saidInCheckIns, waitingToDecide: waiting.length, now: new Date() })));
   }
 
   /**
@@ -10056,14 +10059,21 @@ export class AssistantService {
    * told "you said you would withdrawn by Grace ... It is still waiting" of a promise called off on 19 January, and Omari "you said you would do it
    * tomorrow morning" with no task and no day: the lane read its own promise rows, their raw words, and a promise not done as still open. The
    * account's promise is the one owner: open is UNKNOWN, what they would do is its action where the read gave one, and the day is when it was said.
+   *
+   * THE ONE READ OF A PERSON'S OPEN PROMISES IN ASK (retest 35, D-03-R34-01). Somebody with a running check-in keeps their promises there, which My
+   * work and the board read, so the organisation-wide commitments are not read beside them: Moses's aim was counted twice (an old row with no
+   * check-in and the R8-03 promise), and two things said in Chat that no page shows were counted too. Only somebody in no running check-in has
+   * nowhere else for what they said, so theirs are read from the organisation-wide record (channels month, run 9, R9-13).
    */
-  private async theOpenPromisesInTheirCheckIns(organizationId: string, linkedUserId: string | null | undefined, kept: any): Promise<{ id: string; text: string; whenSaid: string | null; createdAt: Date; ground: { label: string } | null; toWhom: string | null }[]> {
-    if (!linkedUserId) return [];
+  private async theOpenPromisesInTheirCheckIns(organizationId: string, linkedUserId: string | null | undefined, kept: any, who: string | null = null): Promise<{ id: string; text: string; whenSaid: string | null; createdAt: Date; ground: { label: string } | null; toWhom: string | null }[]> {
     /* Held for a seat keeps their own promises (decision 110, B3): only the seat limit stops, and only new participation. */
-    const places: any[] = await (this.prisma as any).groundParticipant?.findMany?.({
+    const places: any[] = linkedUserId ? await (this.prisma as any).groundParticipant?.findMany?.({
       where: { userId: linkedUserId, ground: { organizationId, ...notAKeptCheckIn(kept) } },
-      select: { id: true, groundId: true, ground: { select: { label: true, initiatorId: true, initiator: { select: { firstName: true } } } } },
-    })?.catch?.(() => []) ?? [];
+      select: { id: true, groundId: true, ground: { select: { label: true, status: true, initiatorId: true, initiator: { select: { firstName: true } } } } },
+    })?.catch?.(() => []) ?? [] : [];
+    const elsewhere: any[] = who && !places.some((p) => !A_GROUND_IS_OVER.includes(p.ground?.status))
+      ? await withoutCommitmentsFromGoalsNotToldYet(this.prisma, await this.prisma.commitment.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN', ...notFromAKeptCheckIn(kept, 'sourceGroundId') }, orderBy: [{ statedAt: 'asc' }] }))
+      : [];
     const out: { id: string; text: string; whenSaid: string | null; createdAt: Date; ground: { label: string } | null; toWhom: string | null }[] = [];
     const inTheAccounts = new Set<string>();
     for (const place of places) {
@@ -10083,6 +10093,7 @@ export class AssistantService {
     for (const p of (await thePromisesOf(this.prisma as any, places.map((x) => x.id), (g) => label.get(g) ?? 'your check-in').catch(() => [] as any[])).filter((x: any) => x.open && !inTheAccounts.has(String(x.id)))) {
       out.push({ id: p.id, text: String(p.raw ?? ''), whenSaid: p.whenSaid ?? null, createdAt: new Date(p.createdAt ?? Date.now()), ground: { label: label.get(String(p.groundId)) ?? 'your check-in' }, toWhom: null });
     }
+    for (const c of elsewhere) out.push({ id: c.id, text: String(c.text), whenSaid: c.dueSaid ?? null, createdAt: new Date(c.statedAt ?? Date.now()), ground: null, toWhom: null });
     return out;
   }
 
@@ -10120,10 +10131,10 @@ export class AssistantService {
   }
 
   /**
-   * WHAT THE PERSON SAID THEY WOULD DO, IN PLAIN WORDS (requests 170, 180 item 2 and 182 item 8). It read only the commitments brought in from the
-   * organisation's own systems, so somebody with two promises written down in a check-in ("ground_commitments", still unsettled) was told they had
-   * none, in the words "open actions". Both are read now, and only the asker's own: a check-in's promises are found through the asker's own
-   * place in it, never through a name. Not reworded by the model: what is written down goes out as written.
+   * WHAT THE PERSON SAID THEY WOULD DO, IN PLAIN WORDS (requests 170, 180 item 2 and 182 item 8), from the one owner of a person's promises that
+   * My work and the board read: their check-ins, found through the asker's own place in each, never through a name. It read the organisation-wide
+   * commitments beside them, so Moses read "You said you would do 4 things" with his aim twice (an old row and the check-in's) and two things said
+   * in Chat, while My work and the board said 1 (retest 35, D-03-R34-01). Not reworded by the model: what is written down goes out as written.
    */
   private async myCommitments(organizationId: string, personId: string, message = ''): Promise<Reply> {
     const me = await this.prisma.person.findFirst({
@@ -10133,11 +10144,7 @@ export class AssistantService {
     if (!me) return rules('what_did_i_commit_to', text('I cannot find you in what your organisation has sent me.'));
 
     const kept = await keptInTheApp(this.prisma as any, organizationId);
-    const open = await withoutCommitmentsFromGoalsNotToldYet(this.prisma, await this.prisma.commitment.findMany({
-      where: { organizationId, personExternalId: me.externalId, state: 'OPEN', ...notFromAKeptCheckIn(kept, 'sourceGroundId') },
-      orderBy: [{ dueAt: 'asc' }, { statedAt: 'asc' }],
-    }));
-    const inCheckIns: any[] = await this.theOpenPromisesInTheirCheckIns(organizationId, me.linkedUserId, kept);
+    const inCheckIns: any[] = await this.theOpenPromisesInTheirCheckIns(organizationId, me.linkedUserId, kept, me.externalId);
     const owed = await this.theWaitsOnThemInTheirCheckIns(organizationId, me.linkedUserId, kept).catch(() => [] as string[]);
     const theyWait = owed.length > 1 ? `Other people are waiting on you for ${owed.length} things.\n${owed.map((o) => `- ${o}`).join('\n')}` : owed[0] ?? '';
 
@@ -10149,21 +10156,13 @@ export class AssistantService {
       })?.catch?.(() => []) ?? []
       : []).filter((x: any) => x.awaitingSeat);
 
-    const now = new Date();
     const lines: string[] = [];
-    const late: string[] = [];
-    for (const c of open) {
-      const slipped = hasSlipped(c as any, now);
-      const said = aPromiseAsASentence(String(c.text), c.dueSaid);
-      lines.push(`- ${slipped ? `${said.replace(/\.$/, '')}, and the date you gave has passed.` : said}`);
-      if (slipped) late.push(c.text);
-    }
     /* ONCE EACH, AS THE PERSON READS IT. A promise written down in a check-in ("I will call him", said "on the 15th") and the same promise kept as
        her own to-do ("I will call him on the 15th.") differ in their stored words but read as one sentence, and were listed twice. */
     const zone = (await theOrganisationsZone(this.prisma as any, organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
     for (const c of inCheckIns) {
       /* The day they said it, first, so "tomorrow morning" has its day (D-20-R26-01). */
-      const said = aPromiseAsASentence(String(c.text), c.whenSaid, c.ground?.label ?? 'your check-in', c.toWhom);
+      const said = aPromiseAsASentence(String(c.text), c.whenSaid, c.ground?.label ?? null, c.toWhom);
       const line = `- On ${whenItWas(c.createdAt, 'weekdayAndDay', zone)}, ${said.charAt(0).toLowerCase()}${said.slice(1)}`;
       if (!lines.includes(line)) lines.push(line);
     }
@@ -10180,13 +10179,9 @@ export class AssistantService {
     }
     /* One promise is said as one sentence, not a heading over a list of one (channels month, run 14, R14-6). */
     const parts = !lines.length ? ['You have not said you will do anything that is still waiting.'] : lines.length === 1
-      ? [`${lines[0].slice(2)}${late.length ? '' : ' It is still waiting.'}`]
+      ? [`${lines[0].slice(2)} It is still waiting.`]
       : [`You said you would do ${lines.length} things that are still waiting.`, ...lines];
     for (const x of noSeat) parts.push(`\n${noSeatYetSays(String(x.ground?.label ?? 'your check-in'))}`);
-    if (late.length) {
-      const which = lines.length === 1 ? '' : `${late.length === 1 ? 'One of them is' : `${late.length} of them are`} past the date you gave. `;
-      parts.push(`\n${which}That is worth saying out loud in your next check-in rather than letting it sit.`);
-    }
     if (theyWait) parts.push(`\n${theyWait}`);
     return this.withItsSource(rules('what_did_i_commit_to', text(parts.join('\n'))), YOUR_COMMITMENTS_SOURCE);
   }

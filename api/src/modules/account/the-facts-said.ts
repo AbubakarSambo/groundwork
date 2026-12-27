@@ -150,7 +150,7 @@ export function theFactSaid(part: AFactPart, a: TheAccount, who: WhoIsWho | Name
   switch (fact) {
     case 'name': return item?.name ?? a.targets.find((t) => t.id === ref)?.name ?? a.documents.find((d) => d.id === ref)?.name ?? waitIn(a, ref)?.what ?? null;
     case 'stands': return item ? theStandSaid(item, name) : null;
-    case 'due': return item ? item.dueSaid ?? 'has no due day' : null;
+    case 'due': return item ? item.dueSaid : null;
     case 'files': {
       if (!item) return a.documents.find((d) => d.id === ref)?.[label === 'shows' ? 'shows' : 'name'] ?? null;
       const files = item.files;
@@ -197,7 +197,7 @@ export function theItemSaid(i: AnItemsAccount, a: TheAccount, who: WhoIsWho | Na
   const one = (fact: AFactPart['fact'], label?: string) => theFactSaid({ fact, ref: i.id, ...(label ? { label } : {}) }, it, who);
   const files = one('files');
   return [
-    `${i.name} is ${one('stands')}`, `${i.name} ${one('due')}`, files === 'nothing filed' ? null : `${i.name} has ${files} filed on it`, one('files', 'shows'),
+    `${i.name} is ${one('stands')}`, one('due'), files === 'nothing filed' ? null : `${i.name} has ${files} filed on it`, one('files', 'shows'),
     /* "Export permit application's ministry is ...", the label said as a word ("Vessel" is "vessel", and "ETA" stays "ETA"). */
     ...i.details.map((d) => `${i.name}'${/s$/i.test(i.name) ? '' : 's'} ${d.label.replace(/^(?![A-Z]{2,}\b)./, (c) => c.toLowerCase())} is ${one('detail', d.label)}`),
     ...i.waits.map((w) => theFactSaid({ fact: 'wait', ref: w.id }, it, who)),
@@ -371,7 +371,7 @@ export const anItemAsAWriterReadsIt = (i: AnItemsAccount, a: TheAccount, o: HowA
   /* Where it stands and what that rests on, in the one sentence the `stands` fact is said in: never the bare stage words and a label (`known`)
      beside it, which the writer pasted as "while it is still written down, and last spoken of on Thursday 7 January, as shown by a file" (recording 13, F4). */
   stands: theStandSaid(i, theirName(o)), stoodBefore: [...new Set(i.stood.slice(0, -1).map((x) => whereItStandsInWords(x.stage)))].filter((x) => x !== i.standsSaid),
-  due: i.dueSaid ?? 'has no due day', ...(i.due?.fromTarget ? { dueIsTheTargets: true } : {}),
+  due: i.dueSaid, ...(i.due?.fromTarget ? { dueIsTheTargets: true } : {}),
   details: i.details.map((d) => ({ label: d.label, value: o.inWords(d.value), ...(d.alsoSaid.length ? { alsoSaid: d.alsoSaid.map((x) => o.inWords(x.value)) } : {}) })),
   files: i.files.map((f) => ({ id: f.id, name: f.name, ...(f.shows ? { shows: f.shows } : {}), filedBy: o.who(f.filedBy), on: o.day(f.on) })),
   waits: i.waits.map((w) => aWait(w, a, o)),

@@ -191,7 +191,7 @@ describe('what Ask reads for Hajiya Fatima', () => {
     const said = stockSaidForAsk([{ ...PAPER, count: 13 }, { ...TONER, count: 2 }, { ...TONER, id: 'e-mop', name: 'Mops', count: null }], last, 'Africa/Lagos')!;
     expect(said).toContain('newer than any stock sheet or photo of a list sent before');
     /* Changed 24 December 2026 (the 21 December demo run, G): each item says the time it last changed, not only the day. */
-    expect(said).toContain('The store room has 13 boxes of A4 printer paper. It last changed at 11:00am on Friday 18 December 2026, when Comfort Adaji took 2 out to the front desk.');
+    expect(said).toContain('The store room has 13 boxes of A4 printer paper. It last changed at 11:00am on Friday 18 December 2026, when Comfort Adaji took 2 boxes of A4 printer paper out to the front desk.');
     expect(said).toContain('The store room has 2 toner cartridges. It is running low, at or below 2.');
     expect(said).not.toContain('Mops');
   });

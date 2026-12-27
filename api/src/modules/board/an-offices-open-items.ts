@@ -3,7 +3,7 @@ import { OFFICE_ITEMS, theStagesKept, aDay } from './the-collections-record';
 import { theDifferenceSaid, whatWasSaidOfIt, money, isADocumentsOwnCheck, type ADifferenceKept } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { thePatternsKeptOn, THE_THREE_KINDS, type APatternKept } from './the-patterns-in-an-offices-items';
 import type { ASentenceKept } from '../account/the-facts-said';
-import { aDayInWords, theDayOf, NOT_HEARD_DAYS, type AGroup, type ABillOnTheBoard, type ACollectionsRow, type ACollectionsPerson, type TheCollectionsBoard } from './the-collections-board';
+import { aDayInWords, theDayOf, NOT_HEARD_DAYS, withNothingOfWhatItDoesNotHold, type AGroup, type ABillOnTheBoard, type ACollectionsRow, type ACollectionsPerson, type TheCollectionsBoard } from './the-collections-board';
 
 /**
  * AN OFFICE'S OPEN ITEMS, DRAWN BY THE COLLECTIONS BOARD (Hafsah, 27 November 2026). A government-affairs office keeps letters,
@@ -61,7 +61,7 @@ export interface TheOfficeItemsInput {
    * THE RISK ON EACH ITEM (Halden round 3, group 11), from the risk writer's one store (the-risk-writer.ts), already walled and said for
    * this reader: what it is, its latest useful day, its cost, what it rests on and who should act. By the item's id.
    */
-  risks?: ReadonlyMap<string, { text: string; actBy: string }>;
+  risks?: ReadonlyMap<string, { text: string; actBy: string; says?: string; because?: string }>;
   people: ACollectionsPerson[];
   now: Date;
   zone: string;
@@ -151,9 +151,18 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
   for (const { r, group, shown: isShown } of rows) {
     const due = theDueDay(r);
     const ref = `item-${r.id}`;
-    /* An item with a risk is said once, by the lead's one list of what needs her (Today's share, drawn in this panel beside these rows),
-       with the risk's one latest day: this panel wrote it a second time, and Chemka 2, Chemka 4 and Training each read twice (D-12-R12-03). */
-    if (input.risks?.has(r.id) && group !== 'paid') continue;
+    /*
+     * AN ITEM WITH A RISK IS SAID HERE, IN THE RISK'S OWN WORDS, FOR WHOEVER READS THE BOARD (recording 22, F5.E5A). It was left to Today's share,
+     * which carries a check-in's risks only to the person it is led by (whatTheirBoardsAsk): Abubakar, an admin who runs both check-ins without
+     * leading them, read "Nothing needs you on the items right now" on National Assembly while the Sugar bill memo was overdue, and his
+     * Federal board listed an item that had no risk. The board's row is the item's row (item-<id>), so Today's risk on it is not drawn a second
+     * time beside it (theShareLessTheBoardsOwnRows), and nothing is said twice (D-12-R12-03).
+     */
+    const risk = group !== 'paid' ? input.risks?.get(r.id) : undefined;
+    if (risk) {
+      need.push({ ref, rank: 0, title: (risk.says ?? risk.text).trim(), says: (risk.because ?? '').trim() });
+      continue;
+    }
     if (group === 'not-heard' && due) {
       need.push({ ref, rank: 1, title: `Nobody has spoken of ${r.name} for ${NOT_HEARD_DAYS / 7} weeks`, says: `It was due on ${dueWords(due)}. ${hasOrHave(r.ownerParticipantId)} Nobody has said where it stands${r.lastSaidOn ? ` since ${aDayInWords(r.lastSaidOn, zone)}` : ''}.` });
     } else if (group === 'behind-in-touch' && due) {
@@ -296,7 +305,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     note: 'Patterns read from the items and what was said about them',
     rows: patternRows,
     empty: patternRows.length ? null : 'Nothing has come up again and again across the items yet.',
-    foot: reader.runsIt ? 'Whether each is about one sender, one business unit or how the office works is yours to judge.' : null,
+    foot: reader.runsIt ? 'Each of these is read from the items. You decide whether it comes from one person, one other office or the way your office works.' : null,
   };
 
   /* ------------------------------------------------------------ follow-up given, and whether it helped: the lead's */
@@ -332,10 +341,11 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     };
   }
 
-  return {
+  return withNothingOfWhatItDoesNotHold({
     type: OFFICE_ITEMS, billWord: 'item', question, answer, answerFrom, bar, needsYou, stand, every, patterns,
     followUp: reader.runsIt ? { heading: 'Follow-up given, and whether it helped', rows: followRows, empty: followRows.length ? null : 'Nobody has followed up yet.' } : null,
-    systems: reader.runsIt ? { heading: 'What the systems show', says: "Nothing is connected yet. Connect a system that holds these items, such as the bank's or a government office's system, and what it shows will appear here beside what people said." } : null,
+    /* About these items only (recording 22: an empty board read a generic "the bank's or a government office's system"). */
+    systems: reader.runsIt ? { heading: 'What the systems show', says: 'No other system is connected to these items yet. Connect the system that keeps them, and what it shows will appear here beside what people said.' } : null,
     heading,
-  };
+  }, rows.length + causes.length > 0);
 }

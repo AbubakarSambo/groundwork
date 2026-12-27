@@ -107,7 +107,10 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
      nothing said is not a check-in made (staging S20: "Last updated ... when Associate checked in" beside a board that said nobody had). */
   const accounts = theAccountsGiven(await theRoundOn(prisma, groundId).catch(() => null));
   const checkIns = accounts.filter((c) => c.sessionNumber === sessionNumber);
-  const done = checkIns.filter((c) => c.completedAt).sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
+  /* When each person checked in is when they answered, never when the clock closed their check-in at midnight (recording 21, F2.1A: "Last
+     updated on Tuesday 5 January at 12:04am, when Tunde checked in", who answered on Monday morning). */
+  const checkedInAt = (c: { firstAnsweredAt?: Date | string | null; completedAt: Date | string }) => new Date(c.firstAnsweredAt ?? c.completedAt);
+  const done = checkIns.filter((c) => c.completedAt).sort((a, b) => checkedInAt(b).getTime() - checkedInAt(a).getTime());
   /*
    * THE SESSION'S OWN DAY: the first check-in the team made in it, as the board and the list of check-ins date a session (the lead's own
    * optional check-in never dates it). The title said the day of the latest one, so check-in 4 was "The team's report, Saturday 28
@@ -115,7 +118,7 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
    */
   if (!done.length) return out;
   const theTeams = done.filter((c) => !c.optional);
-  const theSessionsDay = aDayKey(new Date((theTeams.length ? theTeams : done).slice(-1)[0].completedAt), zone);
+  const theSessionsDay = aDayKey(checkedInAt((theTeams.length ? theTeams : done).slice(-1)[0]), zone);
 
   const deals: ADealOnRecord[] = await theDealsOnRecord(prisma, groundId, { paymentRecord: true }).catch(() => [] as ADealOnRecord[]);
   const stages = theSalesStages(ground.workStages);
@@ -162,8 +165,8 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
   }
 
   if (runsIt) {
-    const day = aDayKey(new Date(done[0].completedAt), zone);
-    const days = new Set(done.map((c) => aDayKey(new Date(c.completedAt), zone)));
+    const day = aDayKey(checkedInAt(done[0]), zone);
+    const days = new Set(done.map((c) => aDayKey(checkedInAt(c), zone)));
     const today = aDayKey(new Date(), zone);
     const owner = (pid: string | null) => firstName(ground.participants.find((p) => p.id === pid));
     const lastStage = stages.length ? stages[stages.length - 1] : 'Won';
@@ -172,7 +175,7 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
     const moves: ADayMove[] = [...stageMoves, ...theQuotesSaidYesTo(deals, days, new Set(stageMoves.map((m) => m.dealId)), lastStage)];
     const lead = ground.participants.find((p) => p.userId === ground.initiatorId);
     const leadFirst = firstName(lead);
-    const lastIn = new Date(done[0].completedAt);
+    const lastIn = checkedInAt(done[0]);
     const lastInName = owner(done[0].participantId);
     const time = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone }).format(lastIn).replace(':00', '').replace(/\s/g, '').toLowerCase();
     const dayCheckIns = new Set(done.map((c) => c.id as string));
@@ -354,12 +357,12 @@ export async function withTheSalesReadings<T>(prisma: Prisma, groundId: string, 
         myDeals.filter((d) => !d.dropped),
         stages,
         lines.filter((l) => l.participantId === me.id),
-        theEndOfTheDay(new Date(mine.completedAt), zone),
+        theEndOfTheDay(checkedInAt(mine), zone),
         { ourSide, buyingDateOf, dayInWords: (d) => aDayInWords(aDayKey(d, zone)), waitsOnAColleague },
       );
       /* Their own report, from their own deals and lines only (quality pass, 18 October, O-1 to O-6). */
       const lastStage = stages.length ? stages[stages.length - 1] : 'Won';
-      const myDay = new Set([aDayKey(new Date(mine.completedAt), zone)]);
+      const myDay = new Set([aDayKey(checkedInAt(mine), zone)]);
       const myMoves = theMovesOnTheDays(myDeals, stages, myDay, zone);
       const objectives: any[] = await theTargetsNow(prisma, { groundId, ownerParticipantId: me.id }, { select: { id: true, name: true, target: true, ownerParticipantId: true, setByParticipantId: true } });
       const target = objectives.find((o) => o.ownerParticipantId === me.id && !o.setByParticipantId && Number(o.target) > 0 && /\bunits?\b/i.test(String(o.name ?? '')));

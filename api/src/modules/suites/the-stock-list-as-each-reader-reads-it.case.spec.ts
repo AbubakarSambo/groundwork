@@ -96,7 +96,7 @@ describe('only an admin, or its keeper', () => {
     /* CHANGED (recording 18, F3): the list serves a place as a name with a capital and no "the", as its email does, so every row reads alike. */
     expect(b.items[0]).toMatchObject({ name: 'A4 printer paper', count: 10, unit: 'boxes', place: 'Store room', low: false });
     expect(moves[0]).toMatchObject({ kind: 'count', countAfter: 10, byUserId: 'u-comfort' });
-    expect(b.moves[0].said).toMatch(/^Comfort Adaji set the count of A4 printer paper to 10 on /);
+    expect(b.moves[0].said).toMatch(/^Comfort Adaji added 10 boxes of A4 printer paper to the stock list on /);
   });
 
   it('the same item under another case is one item', async () => {
@@ -162,8 +162,8 @@ describe('the count, kept by one writer', () => {
     expect(moves).toHaveLength(2);
     const said = (await svc.board(as('u-comfort'))).moves.map((m) => m.said);
     expect(said).toHaveLength(2);
-    expect(said.filter((x) => x.startsWith('Comfort Adaji set the count of Tea bags to 6 on '))).toHaveLength(1);
-    expect(said.filter((x) => x.startsWith('Comfort Adaji set the count of A4 printer paper to 12 on '))).toHaveLength(1);
+    expect(said.filter((x) => x.startsWith('Comfort Adaji added 6 boxes of tea bags to the stock list on '))).toHaveLength(1);
+    expect(said.filter((x) => x.startsWith('Comfort Adaji added 12 boxes of A4 printer paper to the stock list on '))).toHaveLength(1);
     /* A count that does change is still a move. */
     await svc.applyStock(ORG, 'u-comfort', [{ ...list[1], amount: 4 }]);
     expect(moves[0]).toMatchObject({ kind: 'count', change: -2, countAfter: 4 });

@@ -8,6 +8,7 @@
  * none of them reads an empty section as an answer while it is true.
  */
 import { TurnRole } from '@prisma/client';
+import { Logger } from '@nestjs/common';
 import { theAssessmentIn } from './the-assessment';
 import { theWritesOwedIn } from './a-write-is-owed-until-it-lands';
 import type { ALineSaid } from './the-lines-said';
@@ -71,8 +72,9 @@ export function theReadIsStillToCome(row: { writesOwed?: unknown; sessionReport?
  * reply is sent and its end is stamped only once its read is written, minutes later. Counted only while in progress or once stamped, Grace's
  * four email answers fell between the two, and the board said "This side has not said how it reads the terms yet" for six minutes.
  */
-const COUNTED = (groundId: string, participantId?: string | null) => ({
+const COUNTED = (groundId: string, participantId?: string | null, sessionNumber?: number | null) => ({
   groundId,
+  ...(sessionNumber != null ? { sessionNumber } : {}),
   isSetup: false,
   isSelfCorrection: false,
   OR: [{ completedAt: { not: null } }, { turns: { some: { role: TurnRole.PERSON } } }],
@@ -109,15 +111,45 @@ export interface AReadUnderWay {
   against?: string | null;
 }
 
-const underWay = new Map<object, { read: AReadUnderWay; done: Promise<void> }>();
+const underWay = new Map<object, { read: AReadUnderWay; done: Promise<void>; since: number; over: () => void }>();
+
+/**
+ * NOTHING IS UNDER WAY FOR EVER (recording 21, F2.5A). A read under way holds the report's rewrite before a share: the rewrite is skipped
+ * while any read on the check-in runs, and the next quarter hour's share asks again. Nothing ended a read that never said it was done, so on
+ * National Assembly the share asked 114 times over 28 hours and the report of Ngozi's check-in 2 was never shared or mailed, while WhatsApp
+ * told Fatima to read it. A read is let go once it has been under way this long by the API's clock (the moved clock on a test bed), said in
+ * the log, so nothing waits on it after that. The read itself runs on; only its hold ends.
+ */
+export const A_READ_IS_LET_GO_AFTER_MS = 30 * 60 * 1000;
+const logger = new Logger('TheReadIsOwed');
+/* The timer, taken once when this loads, as conversation.service.ts takes its own: a test that stubs the global timers never stops a read being let go. */
+const THE_CLOCK = { set: setTimeout, clear: clearTimeout };
 
 /** This read is under way from now; the call returned says it is done. Calling it twice ends it once. */
-export function aReadIsUnderWay(read: AReadUnderWay): () => void {
+export function aReadIsUnderWay(read: AReadUnderWay, letGoAfterMs: number = A_READ_IS_LET_GO_AFTER_MS): () => void {
   const key = {};
   let end!: () => void;
   const done = new Promise<void>((r) => { end = r; });
-  underWay.set(key, { read, done });
-  return () => { if (underWay.delete(key)) end(); };
+  const over = () => { THE_CLOCK.clear(timer); if (underWay.delete(key)) end(); };
+  const timer = THE_CLOCK.set(() => letGo(key), letGoAfterMs);
+  (timer as { unref?: () => void }).unref?.();
+  underWay.set(key, { read, done, since: Date.now() - (A_READ_IS_LET_GO_AFTER_MS - letGoAfterMs), over });
+  return over;
+}
+
+function letGo(key: object): void {
+  const x = underWay.get(key);
+  if (!x) return;
+  const { read } = x;
+  logger.warn(`A read on ${read.groundId}${read.checkInId ? `, check-in ${read.checkInId}` : ''}${read.document || read.against ? `, of "${read.document ?? read.against}"` : ''} was still under way after ${A_READ_IS_LET_GO_AFTER_MS / 60000} minutes, so nothing waits on it any more.`);
+  x.over();
+}
+
+/** The reads under way, with every one past its limit let go first. */
+function theReadsStillUnderWay() {
+  const now = Date.now();
+  for (const [key, x] of [...underWay]) if (now - x.since >= A_READ_IS_LET_GO_AFTER_MS) letGo(key);
+  return [...underWay.values()];
 }
 
 /** How long a read of a check-in waits for the one before it, at most. A model call that never answers must not hold a close for ever. */
@@ -151,7 +183,7 @@ export function oneReadAtATime<T>(checkInId: string, work: () => Promise<T>, lon
 
 /** The reads under way on this check-in, now. */
 export function theReadsUnderWayOn(groundId: string): AReadUnderWay[] {
-  return [...underWay.values()].map((x) => x.read).filter((r) => r.groundId === groundId);
+  return theReadsStillUnderWay().map((x) => x.read).filter((r) => r.groundId === groundId);
 }
 
 /**
@@ -174,7 +206,7 @@ export async function theSetUpIsStillBeingRead(prisma: any, groundId: string, le
  */
 export async function whenTheDocumentsBeingReadAreDone(groundId: string): Promise<void> {
   for (;;) {
-    const still = [...underWay.values()].filter((x) => x.read.groundId === groundId && (x.read.document || x.read.against)).map((x) => x.done);
+    const still = theReadsStillUnderWay().filter((x) => x.read.groundId === groundId && (x.read.document || x.read.against)).map((x) => x.done);
     if (!still.length) return;
     await Promise.all(still);
   }
@@ -185,9 +217,14 @@ export interface WhatIsStillBeingRead { checkInId: string | null; participantId:
 
 const aFirstName = (p: any): string | null => p?.user?.firstName ?? (p?.nameGiven ? String(p.nameGiven).split(/\s+/)[0] : null);
 
-export async function theAnswersStillBeingRead(prisma: any, groundId: string, participantId?: string | null, now: Date = new Date()): Promise<WhatIsStillBeingRead[]> {
+/*
+ * ONE SESSION'S REPORT WAITS ONLY ON ITS OWN READS (recording 22, F5.E5A and F4.E4A). Abubakar opened check-in 1 of Federal requests on Monday,
+ * three days after it closed, and two of its tiles said what people said was still being read: Tunde had answered check-in 2 that morning, and
+ * the count was the whole check-in's. Given a session, only that session's check-ins and the reads under way on them are counted.
+ */
+export async function theAnswersStillBeingRead(prisma: any, groundId: string, participantId?: string | null, now: Date = new Date(), sessionNumber?: number | null): Promise<WhatIsStillBeingRead[]> {
   const rows: any[] = (await Promise.resolve(prisma?.checkIn?.findMany?.({
-    where: COUNTED(groundId, participantId),
+    where: COUNTED(groundId, participantId, sessionNumber),
     select: {
       id: true, participantId: true, writesOwed: true, sessionReport: true, status: true, completedAt: true,
       turns: { where: { role: TurnRole.PERSON, createdAt: { gte: new Date(now.getTime() - THE_LONGEST_A_READ_IS_AWAITED_MS) } }, select: { id: true, content: true } },
@@ -195,7 +232,10 @@ export async function theAnswersStillBeingRead(prisma: any, groundId: string, pa
     },
   })).catch(() => [])) ?? [];
   const out: WhatIsStillBeingRead[] = rows.filter(theReadIsStillToCome).map((r) => ({ checkInId: r.id, participantId: r.participantId, firstName: aFirstName(r.participant), documents: [] }));
-  const here = theReadsUnderWayOn(groundId).filter((r) => r.participantId && (!participantId || r.participantId === participantId));
+  const theSessions = sessionNumber != null
+    ? new Set((((await Promise.resolve(prisma?.checkIn?.findMany?.({ where: { groundId, sessionNumber }, select: { id: true } })).catch(() => [])) ?? []) as any[]).map((c) => String(c.id)))
+    : null;
+  const here = theReadsUnderWayOn(groundId).filter((r) => r.participantId && (!participantId || r.participantId === participantId) && (!theSessions || (!!r.checkInId && theSessions.has(r.checkInId))));
   const toName = [...new Set(here.map((r) => r.participantId as string).filter((id) => !out.some((o) => o.participantId === id)))];
   const named: any[] = toName.length
     ? ((await Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { id: { in: toName } }, select: { id: true, nameGiven: true, user: { select: { firstName: true } } } })).catch(() => [])) ?? [])
@@ -209,8 +249,8 @@ export async function theAnswersStillBeingRead(prisma: any, groundId: string, pa
 }
 
 /** How many conversations on this check-in are not on the record yet. Never throws: a count that cannot be made is no claim either way. */
-export async function howManyReadsAreStillToCome(prisma: any, groundId: string, participantId?: string | null): Promise<number> {
-  return (await theAnswersStillBeingRead(prisma, groundId, participantId)).length;
+export async function howManyReadsAreStillToCome(prisma: any, groundId: string, participantId?: string | null, sessionNumber?: number | null): Promise<number> {
+  return (await theAnswersStillBeingRead(prisma, groundId, participantId, new Date(), sessionNumber)).length;
 }
 
 /**
@@ -248,7 +288,7 @@ export function theAnswersBeingReadForTheModel(rows: { firstName: string | null;
 export const YOUR_READ_IS_STILL_TO_COME = 'Groundwork is still working out your number from what you said, so it is not shown yet.';
 
 /** The one sentence every page says while a read is still to come. */
-export const THE_READ_IS_STILL_TO_COME = 'Groundwork is still working out what people said. This page will fill in when it has.';
+export const THE_READ_IS_STILL_TO_COME = 'What people said is still being read, and this page will fill in once it has been.';
 
 /**
  * WHAT PEOPLE SAID THAT NO READ HOLDS YET, AS THEIR OWN WORDS (the 21 December demo run, recording 9, F5.E5 and F5.E6). Hajiya Fatima asked

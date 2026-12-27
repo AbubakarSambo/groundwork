@@ -38,9 +38,9 @@ import { entryApi } from '@/api/entry'
 /* Recording 18, F4.F1.2: Abubakar chose "Check in on your own first, invite later" and the main button turned to "Sending…", though
    nothing was sent. Only the button pressed says what it is doing, in its own words. */
 describe('the ready panel while it saves', () => {
-  it('says the main button is sending only when it was pressed, and "invite later" says it saves with nobody invited', () => {
+  it('says the main button is sending only when it was pressed, and "send the invitations later" says it saves with nobody invited', () => {
     const { rerender } = render(<ReadyToSend people={1} opens="Their first check-in opens as soon as you send this." onSend={vi.fn()} onLater={vi.fn()} sending={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Check in on your own first, invite later' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save it, and send the invitations later' }))
     rerender(<ReadyToSend people={1} opens="Their first check-in opens as soon as you send this." onSend={vi.fn()} onLater={vi.fn()} sending={true} />)
     expect(screen.queryByText('Sending…')).toBeNull()
     expect(screen.getByRole('button', { name: 'Send 1 invitation' })).toBeDisabled()

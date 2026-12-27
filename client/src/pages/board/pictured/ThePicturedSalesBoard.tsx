@@ -1,3 +1,4 @@
+import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { aFirstName } from '@/lib/a-first-name'
 import { TheGoal } from '../new/TheGoal'
@@ -320,8 +321,9 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
    * list of its own from its rows any more, so it and Today cannot list different things. The server gives a reader only their own items.
    */
   for (const n of share) {
+    const { title, detail } = aSentenceAsARow(n.title, n.detail)
     items.push({
-      key: `d-${n.key}`, kind: n.kind === 'decide' ? 'decide' : 'look', title: n.title, detail: n.detail ?? undefined,
+      key: `d-${n.key}`, kind: n.kind === 'decide' ? 'decide' : 'look', title, detail,
       ...(n.boardAction ? { action: n.boardAction } : { node: <Button kind="quiet" to={n.action.to}>{n.action.label}</Button> }),
     })
   }

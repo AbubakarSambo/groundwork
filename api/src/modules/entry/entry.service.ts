@@ -890,7 +890,7 @@ export class EntryService {
 
 ${ONE_VOICE}
 
-YOUR FIRST REPLY SHOWS YOU UNDERSTOOD, AND NOTHING ELSE. In one sentence, in their own terms, say what their team does, where it stands and what they want to see, and ask "Is that right?". No other question in that reply, and no sentence about how setup works. This is the one reply that says their words back; after it, never say their answer back to them.
+YOUR FIRST REPLY SHOWS YOU UNDERSTOOD, AND NOTHING ELSE. In one sentence, in their own terms, say what their team does, where it stands and what they want to see, and ask "Is that right?". Where they gave a list of items, each with where it stands and what is being done about it, say every item with both, in a full sentence each: "The Customs bill is at second reading in the Senate, and the office is writing a position paper." No other question in that reply, and no sentence about how setup works. This is the one reply that says their words back; after it, never say their answer back to them.
 
 AFTER THAT, ASK ONLY WHAT YOU DO NOT ALREADY KNOW. There is no number of questions. What they have said, the people already listed for them (WHAT THEY ALREADY HAVE) and WHAT SETUP KNOWS answer most of it: never ask for any of that again, in any words. Ask a question only when nothing there answers it and it helps them think. Put related things in one question.
 

@@ -58,8 +58,10 @@ function aSentenceAsANeed(text: string, about: TheAbout | undefined, at: string,
   return {
     key: `outstanding-${at}`,
     kind: 'look',
-    title: text,
-    detail: null,
+    /* A risk is drawn by its writer's one short sentence, the whole risk under it: Fatima's board and Today opened "What needs you" with a
+       risk's first sentence, three lines in bold (recording 22, F2.1A), while her morning said it in one short line. */
+    title: about?.short || text,
+    detail: about?.short ? text : null,
     action: groundId ? { label: 'Open', to: `/grounds/${groundId}` } : about?.kind === 'requests' ? { label: 'Look at them', to: '/suite/queue' } : { label: 'Ask about it', to: '/chat' },
     groundId,
     organizationId,

@@ -13,14 +13,14 @@
 import type { TextBlock } from '../assistant/a-reply-is-a-payload-not-a-string';
 
 /** One item on the list as the model and the sentences read it. */
-export interface AStockItem { id: string; name: string; count: number | null; unit: string | null; place: string | null; lowAt: number | null; details?: Record<string, string> }
+export interface AStockItem { id: string; name: string; count: number | null; unit: string | null; place: string | null; lowAt: number | null; details?: Record<string, string>; /** How one of it is said after "1". */ oneSaid?: string | null }
 
 /**
  * One change the model read. `id` is the item on the list it is, by meaning, or null for a new one named in `name`. The model names an item by
  * its number on the list it was shown, and that number is turned into the item here, against that same list, so a list that grew or was
  * re-sorted before the change is written can never move it onto another item.
  */
-export interface AStockChange { id: string | null; name: string | null; how: 'in' | 'out' | 'count'; amount: number; unit: string | null; place: string | null; lowAt: number | null; note: string | null; details?: Record<string, string> }
+export interface AStockChange { id: string | null; name: string | null; how: 'in' | 'out' | 'count'; amount: number; unit: string | null; place: string | null; lowAt: number | null; note: string | null; details?: Record<string, string>; /** How one of it is said after "1", such as "shredder". */ one?: string | null; /** The move this puts right, by its id, where they corrected an amount they gave before. */ corrects?: string | null }
 
 /**
  * What the message is about the stock: changes to make, a wish to set the list up, a question about it, or none of these. `records` is what
@@ -30,13 +30,13 @@ export interface TheStockRead { kind: 'change' | 'setup' | 'keeper' | 'question'
 
 export const STOCK_PROMPT = `Somebody wrote to Groundwork, their office assistant, about the office's stock list: its supplies, such as printer paper, toner, soap and mops. Read what they wrote, and any stock sheet or photo of a list that came with it, beside the stock list as it stands, and say what it means for the list.
 
-- change: it changes the list. Items came in ("5 boxes of printer paper in", "we received 10 soaps") are how in, with how many. Items went out or were used ("2 boxes of printer paper out to the front desk") are how out, with how many. A list or a sheet of what is in stock, or a count they give or correct ("the toner cartridges are 6, not 8", "we have 4 mops"), is how count, with the count as it is now. A sheet or a photo of a list is one count for every line on it.
+- change: it changes the list. Items came in ("5 boxes of printer paper in", "we received 10 soaps") are how in, with how many. Items went out or were used ("2 boxes of printer paper out to the front desk") are how out, with how many. A list or a sheet of what is in stock, or a count they give or correct ("the toner cartridges are 6, not 8", "we have 4 mops"), is how count, with the count as it is now. When they put right how many came in or went out in a move they told before ("sorry, we used 2 toner, not 4"), it is that move put right, not a count: the same how as that move, amount the right number, and corrects the number of that move from the newest moves. A sheet or a photo of a list is one count for every line on it.
 - setup: they want to keep a stock list here, or say what each item should record, and give no items or counts. When they say what each item should record, give records: count for how many there are, unit for what they are counted in, place for where they are kept, low_at for when it is running low, and a few words of their own for anything else, such as Supplier.
 - keeper: they say who keeps the stock list, or ask for somebody to keep it ("Comfort Adaji keeps our stock list now"). Give keeper as that person's name as they wrote it.
 - question: they ask how much of something there is, or what is on the list, and change nothing.
 - other: none of these.
 
-For each change, give item as the number of the item on the list it is about, by meaning, or leave item empty when it is not on the list, and then give its name in a few words with a capital first letter, the way people say it in a sentence after a count, such as "A4 printer paper", "HP 26A toner cartridges" or "Large brown envelopes": never what it is counted in, which is its unit, and never turned around with a comma or brackets, so a sheet's "A4 printer paper (boxes)" is "A4 printer paper" in boxes, and "Toner, HP 26A" is "HP 26A toner cartridges". The same thing in other words or another order is the same item: "printer paper" is "A4 printer paper", and "Large brown envelopes" is "Envelopes (large brown)". Only a thing the list does not hold at all is new. Give unit as what it is counted in, in the plural, such as boxes, reams, packs, bottles or pieces, only when they say one or the list has one; leave it empty for things counted one by one, such as mops or toner cartridges. Give place only when they say where it is kept, and note only when they say where it went or came from ("to the front desk"). Give low_at only when they say the count at which it is running low or should be reordered. Where the list records details of the keeper's own, such as Supplier, give details for each one the message or sheet says, by that name. Never invent an item, a count or a place.`;
+For each change, give item as the number of the item on the list it is about, by meaning, or leave item empty when it is not on the list, and then give its name in a few words with a capital first letter, the way people say it in a sentence after a count, such as "A4 printer paper", "HP 26A toner cartridges" or "Large brown envelopes": never what it is counted in, which is its unit, and never turned around with a comma or brackets, so a sheet's "A4 printer paper (boxes)" is "A4 printer paper" in boxes, and "Toner, HP 26A" is "HP 26A toner cartridges". The same thing in other words or another order is the same item: "printer paper" is "A4 printer paper", and "Large brown envelopes" is "Envelopes (large brown)". Only a thing the list does not hold at all is new. Give unit as what it is counted in, in the plural, such as boxes, reams, packs, bottles or pieces, only when they say one or the list has one; leave it empty for things counted one by one, such as mops or toner cartridges. Give place only when they say where it is kept. Give note as what they said about the change, in a few words that follow the count: where it went or came from, such as "to the front desk" or "from the supplier", what it was used for, such as "for the big printer", or, for a count, why it is different, such as "after counting them again" or "after a mistake on the sheet": never when, which the record keeps. Give low_at only when they say the count at which it is running low or should be reordered. Where the list records details of the keeper's own, such as Supplier, give details for each one the message or sheet says, by that name. Give one as how a single one of it is said after the number 1, with its unit where it has one, such as "box of A4 printer paper", "shredder" or "HP 26A toner cartridge". Never invent an item, a count or a place.`;
 
 export const STOCK_SCHEMA = {
   name: 'what_it_means_for_the_stock',
@@ -60,6 +60,8 @@ export const STOCK_SCHEMA = {
             place: { type: 'string' },
             low_at: { type: 'integer' },
             note: { type: 'string' },
+            one: { type: 'string', description: 'How a single one of it is said after the number 1, such as "box of A4 printer paper" or "shredder".' },
+            corrects: { type: 'integer', description: 'The number of the move this puts right, from the newest moves, where they corrected how many came in or went out.' },
             details: { type: 'array', items: { type: 'object', properties: { detail: { type: 'string' }, value: { type: 'string' } }, required: ['detail', 'value'] }, description: 'Details of the keeper\'s own the message gives for this item.' },
           },
           required: ['how', 'amount'],
@@ -81,14 +83,15 @@ export function theListForTheModel(list: AStockItem[], own: string[] = []): stri
   if (!list.length) return ['The stock list is empty.', ...theirOwn].join('\n');
   const detailsOf = (i: AStockItem) => Object.entries(i.details ?? {}).filter(([, v]) => v).map(([k, v]) => ` Its ${k.toLowerCase()} is ${v}.`).join('');
   /* Each line starts with the item's own name, which the model matches a message to; where it is kept is said the keeper's way (thePlaceHasIt). */
-  return ['The stock list as it stands:', ...list.map((i, n) => `${n + 1}. ${i.name}${i.count !== null ? `, ${i.count}${i.unit ? ` ${i.unit}` : ''}` : ', no count yet'}.${i.place ? ` ${thePlaceHasIt(i)}` : ''}${detailsOf(i)}`), ...theirOwn].join('\n');
+  return ['The stock list as it stands:', ...list.map((i, n) => `${n + 1}. ${itsName(i)}${i.count !== null ? `, ${i.count}${i.unit ? ` ${i.unit}` : ''}` : ', no count yet'}.${i.place ? ` ${thePlaceHasIt(i)}` : ''}${detailsOf(i)}`), ...theirOwn].join('\n');
 }
 
-/** The one reading of a message about the stock. Null when the model was not reached. */
-export async function readWhatTheStockSays(extract: Extract | undefined, list: AStockItem[], said: { words: string; file?: { name: string; words: string } | null }, own: string[] = []): Promise<TheStockRead | null> {
+/** The one reading of a message about the stock. Null when the model was not reached. `moves` are the newest moves, as the history says them. */
+export async function readWhatTheStockSays(extract: Extract | undefined, list: AStockItem[], said: { words: string; file?: { name: string; words: string } | null }, own: string[] = [], moves: { id: string; said: string }[] = []): Promise<TheStockRead | null> {
   if (typeof extract !== 'function') return null;
   const content = [
     theListForTheModel(list, own),
+    ...(moves.length ? ['', 'The newest moves, newest first:', ...moves.map((m, n) => `${n + 1}. ${m.said}`)] : []),
     '',
     `What they wrote: "${String(said.words ?? '').slice(0, 2000)}"`,
     ...(said.file ? ['', `The file that came with it, ${said.file.name}, says:`, String(said.file.words ?? '').slice(0, 12_000)] : []),
@@ -104,7 +107,8 @@ export async function readWhatTheStockSays(extract: Extract | undefined, list: A
     const name = clean(c?.name, 120);
     if (!how || amount === null || (id === null && !name)) continue;
     const details = Object.fromEntries((Array.isArray(c?.details) ? c.details : []).map((d: any) => [clean(d?.detail, 60), clean(d?.value, 200)]).filter(([k, v]: any) => k && v && own.some((o) => o.toLowerCase() === String(k).toLowerCase())));
-    changes.push({ id, name, how, amount, unit: clean(c?.unit, 40), place: clean(c?.place, 120), lowAt: whole(c?.low_at), note: clean(c?.note, 200), ...(Object.keys(details).length ? { details } : {}) });
+    const corrects = Number.isInteger(c?.corrects) && c.corrects >= 1 && c.corrects <= moves.length ? moves[c.corrects - 1].id : null;
+    changes.push({ id, name, how, amount, unit: clean(c?.unit, 40), place: clean(c?.place, 120), lowAt: whole(c?.low_at), note: clean(c?.note, 200), ...(clean(c?.one, 160) ? { one: clean(c?.one, 160) } : {}), ...(Object.keys(details).length ? { details } : {}), ...(corrects ? { corrects } : {}) });
   }
   const records = (Array.isArray(raw.records) ? raw.records : []).map((r: unknown) => clean(r, 60)).filter((r: string | null): r is string => !!r).map((r: string) => (r === 'low_at' ? 'lowAt' : r));
   const keeper = clean(raw.keeper, 120);
@@ -115,13 +119,30 @@ export async function readWhatTheStockSays(extract: Extract | undefined, list: A
 const inASentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? `${name.charAt(0).toLowerCase()}${name.slice(1)}` : name);
 
 /**
- * "15 boxes of A4 printer paper", or "6 toner cartridges" where there is no unit. The unit is said once: a name typed with its unit in brackets
- * ("A4 printer paper (boxes)", as the page took it) is said without them beside that unit (the 21 December demo run, F3.5 and F3.6).
+ * "15 boxes of A4 printer paper", or "6 toner cartridges" where there is no unit, and one of it as it is said for one: "1 shredder", never
+ * "1 shredders" (recording 21, F3.6A).
  */
-export function howMany(count: number, i: { name: string; unit: string | null }): string {
-  if (!i.unit) return `${count} ${inASentence(i.name)}`;
-  const name = i.name.replace(/\s*\(([^()]*)\)\s*$/, (all, inside: string) => (inside.trim().toLowerCase() === i.unit!.trim().toLowerCase() ? '' : all));
-  return `${count} ${i.unit} of ${inASentence(name)}`;
+export function howMany(count: number, i: { name: string; unit: string | null; oneSaid?: string | null }): string {
+  if (count === 1 && i.oneSaid) return `1 ${i.oneSaid}`;
+  return i.unit ? `${count} ${i.unit} of ${inASentence(itsName(i))}` : `${count} ${inASentence(itsName(i))}`;
+}
+
+/**
+ * AN ITEM'S NAME WITHOUT ITS UNIT, as it is written to the list: the unit has its own field, so "A4 printer paper (boxes)" counted in boxes is
+ * kept as "A4 printer paper" (the 21 December demo run, F3.5 and F3.6; recording 21, F3.6A). A bracket that is not its unit stays.
+ */
+export function aNameWithoutItsUnit(name: string, unit: string | null | undefined): string {
+  const u = (unit ?? '').trim().toLowerCase();
+  return u ? name.replace(/\s*\(([^()]*)\)\s*$/, (all, inside: string) => (inside.trim().toLowerCase() === u ? '' : all)) : name;
+}
+
+/**
+ * AN ITEM'S NAME AS IT IS SAID, THE ONE OWNER (recording 22, F3.3 to F3.6A). Applied only when a name was written, so an item set up before
+ * kept "A4 printer paper (boxes)", and Comfort read "17 boxes of A4 printer paper (boxes)". Every sentence and list sent back names an item
+ * through this, whatever its stored name holds.
+ */
+export function itsName(i: { name: string; unit: string | null }): string {
+  return aNameWithoutItsUnit(i.name, i.unit);
 }
 
 /**
@@ -143,9 +164,37 @@ const hasOrHave = (place: string) => (/[^s's’]s$/i.test(place.trim()) ? 'have'
 const thePlaceHasIt = (i: AStockItem) => `${Cap(thePlace(i.place!))} ${hasOrHave(i.place!)} ${i.count === 1 ? 'it' : 'them'}.`;
 /** What is there, as a sentence: the place that has it where one is kept, else what there is. */
 const whatThereIs = (i: AStockItem): string => {
-  const what = i.count !== null ? howMany(i.count, i) : `${inASentence(i.name)}, with no count yet`;
-  return i.place ? `${Cap(thePlace(i.place))} ${hasOrHave(i.place)} ${what}` : Cap(i.count !== null ? what : `${i.name}, with no count yet`);
+  const what = i.count !== null ? howMany(i.count, i) : `${inASentence(itsName(i))}, with no count yet`;
+  return i.place ? `${Cap(thePlace(i.place))} ${hasOrHave(i.place)} ${what}` : Cap(i.count !== null ? what : `${itsName(i)}, with no count yet`);
 };
+
+/** A move of stock as the record holds it: in, out, or a count set, with how many and where it went or came from. */
+export interface AMove { kind: string; change: number; countAfter?: number | null; note: string | null; correctedFrom?: number | null }
+
+/**
+ * A MOVE OF STOCK IN ONE CLAUSE, THE ONE OWNER OF HOW IT IS SAID: the stock list's history and Ask both say it this way (recording 21,
+ * F3.6A). "Comfort Adaji added 10 cartons of bottled water from the supplier", "took 2 boxes of A4 printer paper out to the front desk", and
+ * a count set where nothing was before is an item added: "added 3 packs of A3 paper to the stock list", never "set the count of A3 paper to 3".
+ */
+export function aMoveSaid(m: AMove, item: { name: string; unit: string | null }, by: string): string {
+  const where = (m.note ?? '').trim().replace(/^(?:in|out)\s+/i, '');
+  const tail = where ? ` ${where}` : '';
+  if (m.kind === 'in') return `${by} added ${howMany(m.change, item)}${tail}`;
+  if (m.kind === 'out') return `${by} took ${howMany(-m.change, item)} out${tail}`;
+  const now = m.countAfter ?? m.change;
+  /* A count set over one already there is the keeper putting the count right, said as that, with the count it was and her reason where she
+     gave one: "set the count of visitor badges to 45" read to the report writer as five badges gone with no explanation, beside her "i count
+     them today", and her correction of the toner from 3 to 6 as a jump with no note (recording 22, F3.7). */
+  return m.change === now ? `${by} added ${howMany(now, item)} to the stock list` : `${by} put the count of ${inASentence(itsName(item))} right, from ${now - m.change} to ${now}${where ? `, ${where}` : ''}`;
+}
+
+/**
+ * A MOVE PUT RIGHT, said after it (recording 21, F3.6A: "took 4 toner out" stood after "we used 2, not 4"): the move says the right amount,
+ * and this says what was first given. Empty for a move nobody corrected.
+ */
+export function aCorrectionSaid(m: AMove): string {
+  return typeof m.correctedFrom === 'number' ? ` It was first given as ${m.correctedFrom}, and the person who told it corrected it to ${Math.abs(m.change)}.` : '';
+}
 
 /** One item as a line of the list sent back. */
 export function anItemSaid(i: AStockItem): string {
@@ -155,7 +204,9 @@ export function anItemSaid(i: AStockItem): string {
 /** What one change did, as written by the stock's own writer. */
 export type AStockChangeDone =
   | { done: 'in' | 'out' | 'count'; item: AStockItem; amount: number; before: number | null; note: string | null; isNew: boolean }
-  | { done: 'not enough'; item: AStockItem; amount: number };
+  | { done: 'not enough'; item: AStockItem; amount: number }
+  /** A move told before, put right: `amount` is the right number, `before` what was first said. */
+  | { done: 'corrected'; item: AStockItem; amount: number; before: number; note: string | null; kind: 'in' | 'out' };
 
 const isLow = (i: AStockItem) => i.lowAt !== null && i.count !== null && i.count <= i.lowAt;
 const lowSaid = (i: AStockItem) => (isLow(i) ? ` That is at or below ${i.lowAt}, the count at which it is running low.` : '');
@@ -175,7 +226,7 @@ export function whatWasDoneSaidInBlocks(done: AStockChangeDone[], list: AStockIt
     const own = [...new Set(list.flatMap((i) => Object.keys(i.details ?? {}).filter((k) => String(i.details?.[k] ?? '').trim())))];
     const table = {
       heads: ['Item', 'How many', 'Where it is kept', ...own],
-      rows: list.map((i) => [i.name, i.count !== null ? `${i.count}${i.unit ? ` ${i.unit}` : ''}` : 'No count yet', aPlaceAsListed(i.place) ?? '', ...own.map((k) => String(i.details?.[k] ?? ''))]),
+      rows: list.map((i) => [itsName(i), i.count !== null ? `${i.count}${i.unit ? ` ${i.unit}` : ''}` : 'No count yet', aPlaceAsListed(i.place) ?? '', ...own.map((k) => String(i.details?.[k] ?? ''))]),
     };
     /* What it did, said as it was: a list that only matched what was kept changed nothing, and is not "Done" (the 21 December demo run, F3.3). */
     const n = `${list.length} ${list.length === 1 ? 'item' : 'items'}`;
@@ -193,10 +244,15 @@ export function whatWasDoneSaidInBlocks(done: AStockChangeDone[], list: AStockIt
 function theChangesSaid(done: AStockChangeDone[]): string {
   return done.map((d) => {
     if (d.done === 'not enough') return `I did not take out ${howMany(d.amount, d.item)}, because the list has only ${d.item.count ?? 0}. Tell me the right count, and I will set it.`;
+    if (d.done === 'corrected') {
+      const where = (d.note ?? '').trim();
+      /* Two sentences, never two parts joined by a colon (recording 22, F3.6A). */
+      return `Done. I put it right. It was ${howMany(d.amount, d.item)} that ${d.kind === 'in' ? 'came in' : 'went out'}${where ? ` ${where}` : ''}, not ${d.before}. There ${d.item.count === 1 ? 'is' : 'are'} now ${howMany(d.item.count ?? 0, d.item)} in stock.${lowSaid(d.item)}`;
+    }
     const now = `There ${d.item.count === 1 ? 'is' : 'are'} now ${howMany(d.item.count ?? 0, d.item)} in stock.`;
     if (d.done === 'count') return `Done. ${d.before !== null && d.before !== d.item.count ? `I changed the count from ${d.before} to ${d.item.count}. ` : ''}${now}${lowSaid(d.item)}`;
     const went = d.done === 'out' && d.note ? ` ${d.amount} went out ${d.note.replace(/^out\s+/i, '')}.` : '';
-    return `Done.${d.isNew ? ` I added ${d.item.name} to the stock list.` : ''}${went} ${now}${lowSaid(d.item)}`;
+    return `Done.${d.isNew ? ` I added ${itsName(d.item)} to the stock list.` : ''}${went} ${now}${lowSaid(d.item)}`;
   }).join('\n\n');
 }
 
@@ -234,7 +290,7 @@ export interface TheStockListNow { keeper: string | null; beingRead: { by: strin
  * out, never from a sheet or photo sent before it. Said while the list is empty too, and while a sheet is still being read into it, so nobody
  * is told that nothing about the stock has come to them (the 21 December demo run, F5.I5).
  */
-export function stockSaidForAsk(list: AStockItem[], last: Map<string, { at: Date; by: string | null; kind: string; change: number; note: string | null }>, zone: string, now: TheStockListNow = { keeper: null, beingRead: null }): string {
+export function stockSaidForAsk(list: AStockItem[], last: Map<string, AMove & { at: Date; by: string | null }>, zone: string, now: TheStockListNow = { keeper: null, beingRead: null }): string {
   const counted = list.filter((i) => i.count !== null);
   const kept = now.keeper ? `${now.keeper} keeps the office stock list.` : 'The office stock list is kept by the admins.';
   const sheet = now.beingRead
@@ -250,7 +306,7 @@ export function stockSaidForAsk(list: AStockItem[], last: Map<string, { at: Date
    */
   const lines = counted.map((i) => {
     const m = last.get(i.id);
-    const moved = m ? ` It last changed at ${atTime(m.at)}, when ${m.by ?? 'somebody'} ${m.kind === 'in' ? `logged ${m.change} in` : m.kind === 'out' ? `took ${-m.change} out${m.note ? ` ${m.note.replace(/^out\s+/i, '')}` : ''}` : `set the count to ${i.count}`}.` : '';
+    const moved = m ? ` It last changed at ${atTime(m.at)}, when ${aMoveSaid(m, i, m.by ?? 'somebody')}.${aCorrectionSaid(m)}` : '';
     const own = Object.entries(i.details ?? {}).filter(([, v]) => v).map(([k, v]) => ` Its ${k.toLowerCase()} is ${v}.`).join('');
     const low = i.lowAt === null ? '' : isLow(i) ? ` It is running low, at or below ${i.lowAt}.` : ` It counts as running low at ${i.lowAt} or fewer.`;
     return `${i.place ? whatThereIs(i) : `There ${i.count === 1 ? 'is' : 'are'} ${howMany(i.count!, i)}`}.${low}${own}${moved}`;

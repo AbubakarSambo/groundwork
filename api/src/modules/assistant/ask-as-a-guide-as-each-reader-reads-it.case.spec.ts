@@ -344,7 +344,7 @@ describe('a check-in set up by talking, turn by turn, as Grace the lead reads it
     expect(first.newOnes[0].people).toEqual([{ name: 'Juma', phone: '+254712345678', email: anAddressForANumberOnly('+254712345678') }]);
     /* Changed 15 December 2026 (round 4, group F, D-094): the say-back reads how the sender will send it, decided for each person before it is said. */
     const back = saidBack({ ...first, newOnes: [{ ...first.newOnes[0], people: first.newOnes[0].people.map((p) => ({ ...p, invited: { byEmail: false, onWhatsApp: true } })) }] });
-    expect(back).toContain('Juma (+254712345678) will be in it, and Juma will be invited on WhatsApp.');
+    expect(back).toContain('Juma (+254 712 345 678) will be in it, and Juma will be invited on WhatsApp.');
     expect(back).not.toContain('unclaimed');
     /* Her email for him, given later, takes the place of the one held for a number. */
     const then = theModelsTurn({ reply: '', newCheckIns: [{ people: [{ name: 'Juma', email: 'juma@baridi.co.ke', phone: '+254712345678' }] }] }, { ...first, said: [{ words: 'Juma +254712345678', asked: null }] }, [], 'u-1', 'juma@baridi.co.ke')!.so;

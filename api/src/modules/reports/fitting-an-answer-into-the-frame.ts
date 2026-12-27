@@ -61,6 +61,8 @@ export function theFitInstruction(frame: AField[], kindOfThing?: string | null):
     '',
     'FOR A CHOICE, PICK THE OPTION THEIR SITUATION IS ACTUALLY IN, not the one their words resemble. Somebody who says "we just go on who our existing suppliers vouch for, nothing formal" is in the option about vouching, not the one about a formal process, even though they used the word formal.',
     '',
+    'ONE SENTENCE CAN ANSWER MORE THAN ONE FIELD. Fill every field it answers. A COUNT is answered by the things they name, counted: "the Customs bill passed second reading yesterday" answers "how many of the bills have moved" with 1, the Customs bill, as well as naming a bill. Count only what they name.',
+    '',
     'ALWAYS INCLUDE `said`: their own sentence, trimmed, for every field you fill. Every number in the report has to be traceable to somebody\'s words. Never your paraphrase.',
     '',
     'NEVER INFER. If they talked about Kano and never said they wanted to expand there, that is not the expansion field. A wrong fit is worse than an empty one: it becomes a number in a report that nobody said.',

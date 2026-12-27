@@ -95,8 +95,8 @@ describe('a done on one person\'s word is read, and the record decides whether i
   it('done on one word, with a plan by somebody else: the count is handed over as said to be done on her word, with nothing filed, beside both plans and her done', async () => {
     const r = await reads({ lines: [HER_PLAN, TOBIS_PLAN, HER_DONE] });
     expect(theCountAsGiven(r.content)).toMatchObject({
-      name: 'Kisumu count', kind: 'office item', stands: "done, as Lerato said, with nothing filed that shows it yet", stoodBefore: ['written down, and nobody has said since that it has moved'],
-      owner: '[p-lerato] Lerato', due: 'was due on Saturday 7 November, which has passed', files: [],
+      name: 'Kisumu count', kind: 'office item', stands: "done, as Lerato said, with nothing filed that shows it yet", stoodBefore: ['on record, and nobody has said since that it has moved'],
+      owner: '[p-lerato] Lerato', due: 'Kisumu count was due on Saturday 7 November, which has passed', files: [],
     });
     const said = theAccountGiven(r.content).said;
     expect(said).toContainEqual(expect.objectContaining({ by: '[p-tobi] Tobi', on: 'Wednesday 4 November', said: 'Kisumu goes live 9 Nov after the count.' }));
