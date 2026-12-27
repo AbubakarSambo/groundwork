@@ -14,7 +14,7 @@ import { STAGE_DONE } from '../board/an-offices-open-items';
 import { whereItStandsInWords } from '../conversation/where-the-check-ins-work-stands';
 import { theItemsALineNames } from '../reports/an-item-and-its-history';
 import { cleanText } from '../reports/what-the-record-actually-holds';
-import { theLinesSaid, whatIsProvedOfTheLinesSaid, theLineThatSettledIt, type ALineSaid } from '../conversation/the-lines-said';
+import { everyLineSaid, theLinesToCount, whatIsProvedOfTheLinesSaid, theLineThatSettledIt, type ALineSaid } from '../conversation/the-lines-said';
 import { THE_LEAD } from '../conversation/who-may-read-a-line';
 import { theWordsNoReadHoldsYet } from '../conversation/the-read-is-owed';
 import { correctionsMade, type ACorrectionMade } from '../conversation/a-correction-is-kept-on-its-item';
@@ -204,7 +204,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
   const [targets, untold, saidLines, proof, filings, takenBack, provedLines, waitRows, promiseRowsAll, round, nextOpens, assessments, sayers, notRead, replaced, documentRows, figuresSaid] = await Promise.all([
     theTargetsNow<any>(prisma, { groundId, ...(opts.asOf ? { createdAt: { lte: day } } : {}) }, { select: { id: true, name: true, dueOn: true, target: true, count: true, unit: true, direction: true, ownerParticipantId: true, setByParticipantId: true, isADecisionAboutAPerson: true } }, day, { asOf: !!opts.asOf }).catch(() => []),
     Promise.resolve(prisma?.personObjective?.findMany?.({ where: { groundId, awareness: 'NOT_TOLD' }, select: { id: true, participantId: true, text: true, awareness: true, authoredBy: true, kind: true } })).catch(() => []),
-    theLinesSaid(prisma, { groundId, reader: THE_LEAD }),
+    everyLineSaid(prisma, { groundId, reader: THE_LEAD }),
     theProofOnEachItem(prisma, groundId, items).catch(() => new Map()),
     theFilingsOnItems(prisma, groundId, { itemIds: items.map((i) => String(i.id)) }).catch(() => []),
     theDocumentsTakenBack(prisma, groundId).catch(() => new Set<string>()),
@@ -237,7 +237,9 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
   const unread: ALineSaid[] = opts.asOf ? [] : await theWordsNoReadHoldsYet(prisma, groundId, day).catch(() => []);
   /* A line a correction wrote is made in the same check-in at the moment the line it replaces is stamped replaced: it is said on that line's day. */
   const replacedOn = new Map(((replaced ?? []) as any[]).map((r) => [`${r.checkInId}|${new Date(r.replacedAt).getTime()}`, r.createdAt]));
-  const lines = opts.asOf ? saidLines.filter((l) => by(replacedOn.get(`${l.checkInId}|${l.createdAt.getTime()}`) ?? l.createdAt, day)) : saidLines;
+  /* One line is looked up among every line said; what is counted or listed is `lines`, with no restatement. */
+  const every = opts.asOf ? saidLines.filter((l) => by(replacedOn.get(`${l.checkInId}|${l.createdAt.getTime()}`) ?? l.createdAt, day)) : saidLines;
+  const lines = theLinesToCount(every);
   const promises = ((promiseRowsAll ?? []) as any[]).filter((p) => !opts.asOf || by(p.createdAt, day))
     .map((p) => (!opts.asOf || by(p.settledAt, day) ? p : { ...p, status: 'UNKNOWN', settledAt: null, settledBy: null, settledByParticipantId: null }));
   const saidBy = new Map(((sayers ?? []) as any[]).map((l) => [String(l.id), l.participantId ?? null]));
@@ -247,7 +249,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
      of the account. The board alone read the second, so its own "Still open" list still said "waiting on the lead" to the lead. */
   const waits = theWaitsAsTheAccountReadsThem(theWaitsAsABoardReadsThem(((waitRows ?? []) as any[]).filter((w) => !opts.asOf || by(w.createdAt, day)), theLeadsParticipantId))
     .map((w) => (opts.asOf && !w.open && w.ended?.on && !by(w.ended.on, day) ? { ...w, open: true, ended: null } : w));
-  const lineOf = new Map(lines.map((l) => [l.id, l]));
+  const lineOf = new Map(every.map((l) => [l.id, l]));
   /*
    * THE LINE THAT TOOK A REPLACED LINE'S PLACE (retest 34, D-20-R33-01). A correction stamps the line replaced and writes the line that takes
    * its place in the same check-in, by the same person, at that moment. What pointed at the old line (an item's first line, a stage, a
@@ -263,7 +265,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
       const r = replacedRows.get(at);
       if (!r?.replacedAt) return null;
       const when = new Date(r.replacedAt).getTime();
-      at = lines.find((l) => l.checkInId === r.checkInId && l.participantId === r.participantId && l.createdAt.getTime() === when)?.id
+      at = every.find((l) => l.checkInId === r.checkInId && l.participantId === r.participantId && l.createdAt.getTime() === when)?.id
         ?? [...replacedRows.values()].find((o) => o.checkInId === r.checkInId && o.participantId === r.participantId && new Date(o.createdAt).getTime() === when)?.id ?? null;
     }
     return null;
@@ -330,7 +332,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
    * weekly said "Nothing has been shown to back it yet". Each promise carries the settling line's id and whether a file not taken back
    * shows it, and every reader reads that.
    */
-  const theSettlingLine = (p: any) => theLineThatSettledIt(p, lines);
+  const theSettlingLine = (p: any) => theLineThatSettledIt(p, every);
   const theFileBehind = (lineId: string | undefined) => { const l = lineId ? provedLines.find((x) => x.id === lineId) : null; const d = l ? theDocumentBehind(l) : null; return d && !takenBack.has(d) ? d : null; };
   const late = (p: any) => {
     const by = p.whenSaid ? theDayTheyMeant(p.whenSaid, new Date(p.createdAt)) : null;
@@ -387,7 +389,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
     /* And the line the numbers read tied to the target, which needs no work on record: a figure said with no deal written down (AA). */
     const figure = new Map<string, number>();
     const tied = ((figuresSaid ?? []) as any[]).filter((f) => f.objectiveId === targetId).map((f) => {
-      const l = lines.find((x) => x.participantId === f.participantId && cleanText(x.text) === cleanText(f.said));
+      const l = every.find((x) => x.participantId === f.participantId && cleanText(x.text) === cleanText(f.said));
       if (l) figure.set(l.id, Number(f.count));
       return l;
     });

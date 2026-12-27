@@ -34,7 +34,11 @@ export interface ALineSaid {
 /** Whose lines: a check-in's, as this reader may read them, in a window, or in these sessions' check-ins (a session's report) where given. */
 export interface TheLinesAskedFor { groundId: string; reader: ALineReader; whoSeesTargets?: string | null; since?: Date | null; until?: Date | null; checkInIds?: readonly string[] }
 
-export async function theLinesSaid(
+/**
+ * EVERY LINE SAID, A RESTATEMENT AMONG THEM: where one line is looked up by its id or its words. A deal written down from a restatement lost
+ * its line when it was looked up among the lines counted, so the board gave Baraka's deal to Rukia and said nobody had said it (27 December).
+ */
+export async function everyLineSaid(
   prisma: any,
   o: TheLinesAskedFor,
 ): Promise<ALineSaid[]> {
@@ -44,16 +48,20 @@ export async function theLinesSaid(
     select: { id: true, participantId: true, text: true, type: true, recallBased: true, saidWordForWord: true, createdAt: true, checkInId: true, aboutParticipantId: true, standing: true, checkIn: { select: { sessionNumber: true } } },
     orderBy: { createdAt: 'asc' },
   })).catch(() => [])) ?? []) as any[];
-  const lines = rows.map((r) => ({
-    id: String(r.id), participantId: String(r.participantId ?? ''), text: String(r.text ?? ''), type: r.type ?? null, recallBased: r.recallBased ?? null,
+  return rows.map((r) => ({
+    id: String(r.id), participantId: r.participantId ? String(r.participantId) : null, text: String(r.text ?? ''), type: r.type ?? null, recallBased: r.recallBased ?? null,
     saidWordForWord: r.saidWordForWord ?? null, createdAt: new Date(r.createdAt ?? 0), checkInId: r.checkInId ?? null,
     sessionNumber: typeof r.checkIn?.sessionNumber === 'number' ? r.checkIn.sessionNumber : null,
     aboutParticipantId: r.aboutParticipantId ?? null, standing: r.standing ?? null,
   }));
-  /* A restatement of something they said before is not said again (withoutRepeats, the board's own rule for its evidence), so the board and
-     the week drop the same lines. */
-  return withoutRepeats(lines).map((l) => ({ ...l, participantId: l.participantId || null }));
 }
+
+/** The lines to count or list: a restatement of something they said before is not said again (withoutRepeats, the board's own rule for its
+    evidence), so the board and the week drop the same lines. */
+export const theLinesToCount = (every: readonly ALineSaid[]): ALineSaid[] =>
+  withoutRepeats(every.map((l) => ({ ...l, participantId: l.participantId ?? '' }))).map((l) => ({ ...l, participantId: l.participantId || null }));
+
+export const theLinesSaid = async (prisma: any, o: TheLinesAskedFor): Promise<ALineSaid[]> => theLinesToCount(await everyLineSaid(prisma, o));
 
 /** How many lines were said, and how many of them are proved: a person's line that is one of the lines of a thing they proved (theThingsEachPersonProved). */
 export interface WhatIsProved { said: number; proved: number; byPerson: Map<string, { said: number; proved: number }> }

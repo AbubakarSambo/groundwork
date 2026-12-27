@@ -4,7 +4,7 @@ import { theProofOnEachItem, type AProofOnAnItem } from './the-proof-on-each-ite
 import { onePerPerson, type AnAnswerInItsSession } from '../reports/one-person-is-one-answer';
 import { aNumberInWords } from '../engagement/a-number-in-words';
 import { theAimsCountedNow } from './an-aim-is-counted-now';
-import { theLinesSaid, theLineThatSettledIt, type ALineSaid } from '../conversation/the-lines-said';
+import { everyLineSaid, theLineThatSettledIt, type ALineSaid } from '../conversation/the-lines-said';
 import { THE_LEAD } from '../conversation/who-may-read-a-line';
 import { whatSettledIt } from '../reports/what-the-record-shows-over-time';
 
@@ -222,7 +222,7 @@ export async function whereEachThingStandsNow(prisma: any, groundId: string, ite
     listed<any>(prisma?.checkIn?.findMany?.({ where: { groundId, status: 'COMPLETED', NOT: { theirAnswerFitted: { equals: Prisma.DbNull } } }, select: { sessionNumber: true, theirAnswerFitted: true } })),
     theDayEachThingIsDue(prisma, groundId).catch(() => new Map<string, ADueDay>()),
     /* The lines, for the day the words that settled each promise were said (theLineThatSettledIt, the account's own reading). */
-    theLinesSaid(prisma, { groundId, reader: THE_LEAD }).catch(() => [] as ALineSaid[]),
+    everyLineSaid(prisma, { groundId, reader: THE_LEAD }).catch(() => [] as ALineSaid[]),
   ]);
   /* Each person's latest answer to each field, the fold the report's table counts (one-person-is-one-answer). */
   const answers = onePerPerson(fitted.map((r: any) => ({ ...(r.theirAnswerFitted ?? {}), sessionNumber: r.sessionNumber ?? 0 }) as AnAnswerInItsSession).filter((a) => a?.participantId && Array.isArray(a.values)));

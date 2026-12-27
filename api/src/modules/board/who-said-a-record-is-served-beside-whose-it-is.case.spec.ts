@@ -159,3 +159,26 @@ describe('who said a record, where people see only themselves', () => {
     }
   });
 });
+
+/*
+ * A DEAL WRITTEN DOWN FROM A LINE THAT REPEATS AN EARLIER ONE IS STILL ITS SPEAKER'S (27 December 2026). The line was looked up among the lines
+ * counted, which leave a restatement out, so the board served Baraka's deal as Rukia's, showed it to her, and said nobody had said it.
+ */
+describe('a deal written down from something Baraka said twice', () => {
+  const SAID = 'Rukia has Nyama Choma Palace at the quote stage.';
+  const twice: Setup = {
+    ...NAMED_BY_ANOTHER,
+    lines: [{ id: 'e-first', participantId: 'p-baraka', text: SAID }, { id: 'e-again', participantId: 'p-baraka', text: `${SAID} Same as last week.` }],
+    items: [item('w-1', 'deal', 'Nyama Choma Palace', { stage: 'Quoted', ownerParticipantId: 'p-rukia', sourceEntryId: 'e-again' })],
+  };
+
+  it('Amina, who runs it, reads that Baraka said it and that it is his', async () => {
+    const [row] = rowsOf(await boardAs(twice, ...AMINA));
+    expect(row).toMatchObject({ owner: 'Baraka Otieno', saidBy: 'Baraka', knownSays: 'Someone said it.' });
+  });
+
+  it('Baraka reads it among his own, and Rukia does not read it', async () => {
+    expect(rowsOf(await boardAs(twice, ...BARAKA)).map((r: any) => r.name)).toEqual(['Nyama Choma Palace']);
+    expect(rowsOf(await boardAs(twice, ...RUKIA)).map((r: any) => r.name)).toEqual([]);
+  });
+});
