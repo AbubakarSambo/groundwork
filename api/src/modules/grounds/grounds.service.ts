@@ -7345,18 +7345,19 @@ export class GroundsService {
   }
 
   private async assertMaySeeGround(groundId: string, userId: string) {
-    const ground = await this.prisma.ground.findUnique({
+    const found = await this.prisma.ground.findUnique({
       where: { id: groundId },
       select: { organizationId: true, mode: true, initiatorId: true, scenario: true, createdByUserId: true, status: true, approvedById: true, report: { select: { releasedAt: true } }, participants: { select: { userId: true, email: true } } },
     });
-    if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    if (!found) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const user = await this.prisma.user.findUnique({
       where: { id: userId }, select: { role: true, organizationId: true, email: true },
     });
-    const viewer = { ...user, department: user?.role === 'LEAD' ? await this.departmentOf(userId, ground.organizationId) : null, readsByDuty: await readsTheOrganisationByDuty(this.prisma, userId, ground.organizationId) };
+    const viewer = { ...user, department: user?.role === 'LEAD' ? await this.departmentOf(userId, found.organizationId) : null, readsByDuty: await readsTheOrganisationByDuty(this.prisma, userId, found.organizationId) };
+    const ground = { ...found, byDuty: readsByTheirDuty(viewer, found) };
     const leadDepartment = user?.role === 'LEAD' && ground.initiatorId ? await this.departmentOf(ground.initiatorId, ground.organizationId) : null;
     if (!maySee(userId, { ...viewer, userId }, { ...ground, leadDepartment })) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
-    return { ...ground, viewerRole: user?.role ?? null, byDuty: readsByTheirDuty(viewer, ground) };
+    return { ...ground, viewerRole: user?.role ?? null };
   }
 
   /** A user's department is on the Person linked to them, when there is one. Null for most of a roster, and that is normal. */

@@ -146,7 +146,8 @@ describe('the close message says what each person must act on, on every door the
    */
   describe('what it says needs Amani is only what he has not been told yet', () => {
     const DUE = { ...PICKUP_RISK, actBy: '2026-12-20' };
-    const KEY = 'engagement.once.risk.told.i-pickup.k-pickup';
+    /* CHANGED in the Busara recording: a risk told is remembered by its item. Remembered by the risk's own key, it was told again whenever the model wrote another day for it with nothing changed. */
+    const KEY = 'engagement.once.risk.told.i-pickup';
     const theStore = (rows: Record<string, any>) => ({
       platformSetting: {
         findUnique: async ({ where }: any) => (rows[where.key] ? { value: rows[where.key] } : null),

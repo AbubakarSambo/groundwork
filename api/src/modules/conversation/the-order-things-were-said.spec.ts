@@ -46,7 +46,8 @@ describe('a weekly figure said again in the same calendar week replaces the earl
   });
   it('the assessment reads the rule in the same words the data tool reads', () => {
     expect(A_LATER_FIGURE_IS_A_CORRECTION).toContain('A weekly figure said again in the same calendar week, Monday to Sunday');
-    expect(ONLY_THE_SAME_THING).toContain('the figures of two different calendar weeks are not the same thing');
+    /* CHANGED in the Busara recording: the same sentence now also names what two sessions or days of work each added, so the words are no longer side by side. */
+    expect(ONLY_THE_SAME_THING).toMatch(/the figures of two different calendar weeks, or [^.]*? are not the same thing/);
     expect(THE_ASSESSMENT_PROMPT).toContain(A_LATER_FIGURE_IS_A_CORRECTION);
     expect(THE_ASSESSMENT_PROMPT).toContain(ONLY_THE_SAME_THING);
   });

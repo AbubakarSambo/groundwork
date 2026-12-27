@@ -17,7 +17,7 @@ import { theRecordChanged } from '../account/the-record-changed';
 import { aCheckInWasSpecific } from '../board/a-day-they-checked-in';
 import { theRolesTheyMayGive, howPeopleJoinHere } from '../users/the-role-an-invitation-gives';
 import { cleanText } from '../reports/what-the-record-actually-holds';
-import { theTitlesTheyMean, type TheMessageUnderstood } from './ask-understands-with-the-model';
+import { understandTheMessage, theTitlesTheyMean, type TheMessageUnderstood } from './ask-understands-with-the-model';
 import { A_PRIVATE_NOTE_KEPT, GUIDE_BY_KEY, isSwitchedOn, LEAVING_KIND, mayUse, NOTHING_TO_LEAVE, theDescriptionFor, whatLeavingMeans, whyTheyMayNot, youHaveLeft, youHaveNotLeft, type TheReader } from './what-the-assistant-can-do';
 import { isTheOnlyAdmin, leaveGroundwork } from '../users/leaving-groundwork';
 import { NO_ADDRESS_TO_STOP, TheWaysToStopMail, whatTheySeeWhenTheyAskForThemBack, whatTheySeeWhenTheyAskToStop } from '../engagement/the-ways-to-stop-mail';
