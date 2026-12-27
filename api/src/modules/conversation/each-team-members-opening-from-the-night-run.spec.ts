@@ -174,7 +174,7 @@ describe('each team member reads the one thing that matters to them today, from 
   it('an item with something asked of it says that what was asked was due, never the item itself', () => {
     const bill = {
       id: 'i4', name: 'National Sugar Development Council (Amendment) Bill 2026', stage: 'Logged', dueAt: new Date('2027-01-08T00:00:00Z'),
-      /* Changed for recording 13, F5.E1: What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM);
+      /* Changed for recording 13, F5.E1: What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM_PROMPT);
          the bed's own words. */
       fields: { 'What is asked': 'The House of Representatives Committee on Industry invites the office to the public hearing on Wednesday 13 January at 10am in Conference Room 3 and asks the office to confirm who will attend and send any written memo.' },
     };

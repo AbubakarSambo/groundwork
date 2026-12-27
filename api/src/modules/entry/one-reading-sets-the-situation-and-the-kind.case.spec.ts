@@ -3,7 +3,7 @@ import { EntryService } from './entry.service';
 import { theClassifierPrompt, readTheClassification, THE_SCENARIOS_IN_WORDS, THE_CLASSIFICATION_SCHEMA, HOW_THE_BOARD_IS_CHOSEN } from './which-situation-this-is';
 import { KINDS_OF_WORK } from '../board/the-kind-of-work';
 import { whatSetupKnowsNow } from './what-setup-knows';
-import { THE_KINDS_IN_WORDS } from '../board/the-kind-of-work';
+import { THE_KINDS_IN_WORDS_PROMPT } from '../board/the-kind-of-work';
 import { THE_SCENARIO_TABLE } from '../conversation/the-scenario-table';
 
 /**
@@ -40,11 +40,11 @@ describe('the situations are said once, as their cards say them', () => {
 
   it('the kind of work is read in the same words the kind\'s own read at setup uses', () => {
     const p = theClassifierPrompt('choosing between 3 packaging vendors');
-    expect(p).toContain(THE_KINDS_IN_WORDS);
+    expect(p).toContain(THE_KINDS_IN_WORDS_PROMPT);
     /* Changed in fix round 3 (D-08-02): the board is chosen by fit, with the situation's own board as one of the choices, in the reading's own words. */
     expect(p).toContain(HOW_THE_BOARD_IS_CHOSEN);
-    expect(THE_KINDS_IN_WORDS).toContain('Choosing between a few options, such as suppliers or vendors, is a decision');
-    expect(THE_KINDS_IN_WORDS).toContain('"founder\'s own check-in": a founder, owner or chief executive checking in on their own');
+    expect(THE_KINDS_IN_WORDS_PROMPT).toContain('Choosing between a few options, such as suppliers or vendors, is a decision');
+    expect(THE_KINDS_IN_WORDS_PROMPT).toContain('"founder\'s own check-in": a founder, owner or chief executive checking in on their own');
     /* Changed 22 November 2026: the answer's fields are the product's own lists, so a situation or kind it does not have cannot be written. */
     expect(THE_CLASSIFICATION_SCHEMA.input_schema.properties.scenario.enum).toEqual(Object.values(GroundScenario));
     /* Changed 17 December 2026: "none" is not an answer (Hafsah, "never give the generic board"). */

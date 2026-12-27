@@ -8350,7 +8350,7 @@ export class AssistantService {
     if (!page.mayChange) return rules(lane, text(WHO_SETS_THE_DIRECTION));
     const read = await readTheDirection((this.engine as any).extract.bind(this.engine), message, readBack);
     if (!read && readBack) return null;
-    if (!read) return rules(lane, text('I could not find a direction in what you sent. Tell me in a sentence or two what the company is trying to achieve, or send me the document it is in, and I will read it back to you before anything is set.'));
+    if (!read) return rules(lane, text('I could not find a direction in what you sent. Tell me what the company is trying to achieve, in a sentence or two, or send me the document. I will read it back to you before anything is set.'));
     const choices = await theChoices(this.prisma, organizationId, userId);
     const { list, nobodyHeads } = theListFrom(choices, { teams: choices.teams.map((t) => t.team) });
     const say = theDirectionSaidBack(read, list, nobodyHeads);

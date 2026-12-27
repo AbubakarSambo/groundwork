@@ -19,7 +19,7 @@ import { reconcileTheCheckIn, theDifferencesOf, theDifferencesTheReplyRaised, th
 import { numbersTypedAsText } from '../documents/numbers-typed-as-text';
 import { WHAT_A_DOCUMENT_HOLDS_PROMPT, WHAT_A_DOCUMENT_HOLDS_SCHEMA } from '../documents/what-a-document-holds';
 import { buildTheOfficeItemsBoard } from '../board/an-offices-open-items';
-import { AN_OFFICES_OPEN_ITEM } from '../board/the-kind-of-work';
+import { AN_OFFICES_OPEN_ITEM_PROMPT } from '../board/the-kind-of-work';
 import { WHAT_THE_PROOF_IS_PROMPT } from '../documents/proof-filed-on-its-item';
 import { theRegisterAsAWorkbook } from '../reports-on-request/the-report-files';
 
@@ -386,8 +386,8 @@ describe('a check-in that holds a bank statement and a cash book is reconciled',
   });
 
   it('what goes: a payment is never Done from a line or a cash book, only from the bank statement filed on it', () => {
-    expect(AN_OFFICES_OPEN_ITEM).not.toContain('the payment was made');
-    expect(AN_OFFICES_OPEN_ITEM).toContain('A payment is never Done from a line, a cash book or a voucher');
+    expect(AN_OFFICES_OPEN_ITEM_PROMPT).not.toContain('the payment was made');
+    expect(AN_OFFICES_OPEN_ITEM_PROMPT).toContain('A payment is never Done from a line, a cash book or a voucher');
     expect(WHAT_THE_PROOF_IS_PROMPT).not.toMatch(/, a payment made\./);
     expect(WHAT_THE_PROOF_IS_PROMPT).toContain('only the bank statement shows it paid');
   });

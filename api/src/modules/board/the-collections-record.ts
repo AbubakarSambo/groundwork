@@ -293,7 +293,7 @@ export function theBillAfter(onFile: ABillOnFile | null, kept: ABillKept, type: 
 
 /**
  * AN OFFICE'S OPEN ITEMS ON THE COLLECTIONS BOARD (Hafsah, 27 November 2026). The `WorkItem.kind` of one item, written by the kind of
- * work's own reading (the board listener's readTheRecordsFrom, with the-kind-of-work's AN_OFFICES_OPEN_ITEM), and the switchboard type
+ * work's own reading (the board listener's readTheRecordsFrom, with the-kind-of-work's AN_OFFICES_OPEN_ITEM_PROMPT), and the switchboard type
  * whose board the collections board draws in the words of an item (an-offices-open-items.ts).
  */
 export const OFFICE_ITEM = 'office item';

@@ -1,6 +1,6 @@
 import { GroundScenario } from '@prisma/client';
 import { THE_SCENARIO_TABLE } from '../conversation/the-scenario-table';
-import { THE_KINDS_IN_WORDS, KINDS_OF_WORK, RECORDS_FOR_EACH_KIND, oneOfTheKinds, itemKindsFor, type KindOfWork } from '../board/the-kind-of-work';
+import { THE_KINDS_IN_WORDS_PROMPT, KINDS_OF_WORK, RECORDS_FOR_EACH_KIND, oneOfTheKinds, itemKindsFor, type KindOfWork } from '../board/the-kind-of-work';
 import { THE_BOARD_THAT_LISTS_ANYTHING } from '../board/what-each-item-is';
 import { theScenarioAKindImplies, theScenarioTakes, theTypeOfAKind, TYPES_A_SCENARIO_OFFERS } from '../board/the-switchboard';
 import { BoardFamily, familyFor, SCENARIO_FAMILY } from '../board/board-families';
@@ -60,7 +60,7 @@ ${SCENARIO_KEYS}
 ${PRECEDENCE_RULE}
 
 The kinds of work, each with a board of its own:
-${THE_KINDS_IN_WORDS}
+${THE_KINDS_IN_WORDS_PROMPT}
 
 ${HOW_THE_BOARD_IS_CHOSEN}
 ${modeHint}

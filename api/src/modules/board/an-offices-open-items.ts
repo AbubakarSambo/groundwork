@@ -23,7 +23,7 @@ import { aDayInWords, theDayOf, NOT_HEARD_DAYS, withNothingOfWhatItDoesNotHold, 
 import { STAGE_DONE, STAGE_WAITING, theStepSaid } from './an-offices-steps';
 export { STAGE_DONE, STAGE_WAITING, STAGE_IN_PROGRESS, THE_STEPS_A_DOCUMENT_SHOWS } from './an-offices-steps';
 
-/** The details an item keeps, by the labels the reading is given (the-kind-of-work.ts, AN_OFFICES_OPEN_ITEM). */
+/** The details an item keeps, by the labels the reading is given (the-kind-of-work.ts, AN_OFFICES_OPEN_ITEM_PROMPT). */
 export const OFFICE_F = {
   from: 'From',
   asked: 'What is asked',

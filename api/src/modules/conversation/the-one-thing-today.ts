@@ -312,7 +312,7 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
     const dueSentence = /^[a-z]/.test(first) ? `${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
     out.push({
       key: `item:${i.id}`, rank: 1, order: noon(due).getTime(),
-      /* What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM), so it is said as that sentence,
+      /* What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM_PROMPT), so it is said as that sentence,
          never joined into "What was asked is to ..." (recording 13, F5.E1: "What was asked is to the House of Representatives Committee ..."). */
       says: `${dueSentence}.${theAsk ? ` ${theAsk.charAt(0).toUpperCase()}${theAsk.slice(1)}.` : ''}`,
       asks: 'Is there any news?',

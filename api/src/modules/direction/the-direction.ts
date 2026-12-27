@@ -119,10 +119,11 @@ export function theDirectionAsRead(d: ADirectionVersion, opts: { live?: ALiveGoa
  */
 type Extract = (system: string, messages: { role: 'user' | 'assistant'; content: string }[], tool: any, opts?: any) => Promise<any>;
 export interface ADirectionRead { now: ADirectionNow; whatChanged: AWhatChanged }
+const READ_THE_DIRECTION_PROMPT = 'Somebody who leads an organisation is setting its direction, in their own words or from a document they sent. Give its parts as whole plain sentences, in their own words and with every number and date as written. Add nothing they did not say. '
+  + 'Leave a part empty when they did not say it, and never put the same thing in two parts. When a direction read back to them is given, what they say changes that one: give every part of it again with their change made. When what they say gives no direction, or is about something other than the one read back, leave every part empty.';
 export async function readTheDirection(extract: Extract, said: string, waiting: string | null = null): Promise<ADirectionRead | null> {
   const raw = await extract(
-    'Somebody who leads an organisation is setting its direction, in their own words or from a document they sent. Give its parts as whole plain sentences, in their own words and with every number and date as written. Add nothing they did not say. '
-    + 'Leave a part empty when they did not say it, and never put the same thing in two parts. When a direction read back to them is given, what they say changes that one: give every part of it again with their change made. When what they say gives no direction, or is about something other than the one read back, leave every part empty.',
+    READ_THE_DIRECTION_PROMPT,
     [{ role: 'user', content: `${waiting ? `The direction read back to them, waiting for their yes: ${waiting}\n\n` : ''}What they said or sent: ${String(said ?? '').slice(0, 20_000)}` }],
     { name: 'the_direction', description: 'The parts of the direction they gave.', input_schema: { type: 'object', properties: {
       direction: { type: 'string', description: 'What the organisation is trying to achieve: the direction itself, in one or two sentences.' },
