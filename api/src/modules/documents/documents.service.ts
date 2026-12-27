@@ -9,6 +9,7 @@ import { numbersTypedAsText, theFormulasIn } from './numbers-typed-as-text';
 import { theNumberAsWritten, theSameWords } from '../grounds/a-dump-is-many-things';
 import { theFigureAsWritten } from './a-number-keeps-its-unit';
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
+import { refuseSomeoneHeldForASeat, refuseSomeoneNoLongerIn } from '../participants/held-for-a-seat';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { PDFParse } = require('pdf-parse') as { PDFParse: new (opts: { data: Buffer }) => { getText: () => Promise<{ text: string; total?: number }>; destroy: () => Promise<void> } };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -947,7 +948,7 @@ export class DocumentsService {
 
   /** Update a document's assessment (user-corrected version). */
   async correctAssessment(groundId: string, docId: string, userId: string, assessment: { suggests: string[]; willDo: string[] }) {
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
     const doc = await this.prisma.groundDocument.findFirst({ where: { id: docId, groundId, participantId: participant.id } });
     if (!doc) throw new NotFoundException('That document could not be found, so refresh the page to see what is there now.');
     const updated = await this.prisma.groundDocument.update({
@@ -1099,7 +1100,7 @@ export class DocumentsService {
    * anchorRecordToDocuments, which backs what a PERSON said with what a DOCUMENT says.
    */
   async list(groundId: string, userId: string) {
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
       select: { initiatorId: true },
@@ -1249,7 +1250,7 @@ export class DocumentsService {
     if (visibility !== 'OPEN' && visibility !== 'OWN' && visibility !== 'CLOSED') {
       throw new BadRequestException('Choose who may see the document, either everyone in the check-in or only you.');
     }
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
 
     /*
      * Checked before the document is looked up, so a participant who guesses the value gets the
@@ -1290,7 +1291,7 @@ export class DocumentsService {
    * The same check as a note given at upload then runs: whether the file reads as what they said.
    */
   async setNote(groundId: string, docId: string, userId: string, note: string | null | undefined) {
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
     const doc = await this.prisma.groundDocument.findFirst({
       where: { id: docId, groundId, participantId: participant.id },
       select: { id: true },
@@ -1315,7 +1316,7 @@ export class DocumentsService {
    * without them doing it. Deletion stays with the uploader.
    */
   async remove(groundId: string, docId: string, userId: string) {
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
     const doc = await this.prisma.groundDocument.findFirst({
       where: { id: docId, groundId, participantId: participant.id },
     });
@@ -1329,6 +1330,15 @@ export class DocumentsService {
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const participant = await this.prisma.groundParticipant.findFirst({ where: { groundId, userId } });
     if (!participant) throw new ForbiddenException('You are not one of the people in this check-in, so ask whoever runs it to add you.');
+    /* Somebody removed, or no longer a member of its organisation (Groundwork's own staff included), adds nothing to it (held-for-a-seat.ts). */
+    await refuseSomeoneNoLongerIn(this.prisma as any, groundId, userId);
     return { ...participant, organizationId: (ground as any).organizationId as string | null };
+  }
+
+  /** Reading or changing the files: the same gate as the board and the reports, so somebody held for a seat or waiting for an admin's yes reads none of them. */
+  private async assertMayReadTheFiles(groundId: string, userId: string) {
+    const participant = await this.assertParticipant(groundId, userId);
+    await refuseSomeoneHeldForASeat(this.prisma as any, groundId, userId);
+    return participant;
   }
 }

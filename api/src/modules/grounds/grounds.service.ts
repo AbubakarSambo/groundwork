@@ -27,7 +27,7 @@ import { withoutTheLeadsSetUpForAMember } from './the-leads-set-up-is-the-leads-
 import { aShortQuestionForAPerson, askedBackToTheLead, theQuestionTheyWereShown } from './a-short-question-for-a-person-in-the-old-chat';
 import { aFindingThatReadsRight } from './a-finding-reads-right';
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
-import { refuseSomeoneHeldForASeat, theCheckInsHeldForASeat, theHeldPersonWhoHasAnswered, whatSomeoneHeldForASeatReads } from '../participants/held-for-a-seat';
+import { refuseSomeoneHeldForASeat, theCheckInsHeldForASeat, theHeldPersonWhoHasAnswered, theyBelongToItsOrganisation, whatSomeoneHeldForASeatReads } from '../participants/held-for-a-seat';
 import { isAnAdminOf, howTheyStandIn, THIS_CHECK_IN_IS_NOT_APPROVED_YET } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
 import { theRoomForThisReader } from '../board/the-room-for-this-reader';
 import { aGoalTheLeadSetAndHasNotTold, goalsThisReaderMaySee, notToldYet, withoutGoalsNotToldIn, theConversationPointForTheLead, aWeekHasPassedSinceNotTold, whatThePersonReadsAfterAWeek } from './a-goal-not-told-stays-with-the-lead';
@@ -7342,6 +7342,8 @@ export class GroundsService {
     const viewer = { ...user, department: user?.role === 'LEAD' ? await this.departmentOf(userId, ground.organizationId) : null };
     const leadDepartment = user?.role === 'LEAD' && ground.initiatorId ? await this.departmentOf(ground.initiatorId, ground.organizationId) : null;
     if (!maySee(userId, { ...viewer, userId }, { ...ground, leadDepartment })) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    /* Nobody reads an organisation's check-in without belonging to it, Groundwork's own staff included (held-for-a-seat.ts). */
+    if ((await theyBelongToItsOrganisation(this.prisma as any, groundId, userId)) === false) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     return { ...ground, viewerRole: user?.role ?? null };
   }
 

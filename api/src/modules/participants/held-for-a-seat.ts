@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { runsOrSetItUp } from '../grounds/who-may-read-this-check-in';
 
@@ -100,6 +100,24 @@ export async function theRoleTheyHoldHere(prisma: any, organizationId: string | 
 /** Whether a role read by theRoleTheyHoldHere is a member's: not a guest, and not null (waiting, held, no place here, or unreadable). */
 export const aMemberHere = (role: string | null) => !!role && role !== 'GUEST';
 
+const NOT_FOUND = 'That check-in could not be found, so go back to your check-ins and open it from the list.';
+
+/**
+ * WHETHER THEY BELONG TO THE ORGANISATION THE CHECK-IN IS IN: a membership there, whatever organisation their sign-in calls home. True or
+ * false where it can be read; null where this database has no way to say (no such lookup), which claims nothing. A lookup that fails is
+ * false, the more private answer.
+ */
+export async function theyBelongToItsOrganisation(prisma: any, groundId: string, userId: string): Promise<boolean | null> {
+  if (!prisma?.organizationMembership?.findUnique || !prisma?.ground?.findUnique) return null;
+  try {
+    const ground = await prisma.ground.findUnique({ where: { id: groundId }, select: { organizationId: true } });
+    if (!ground?.organizationId) return null;
+    return !!(await prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId: ground.organizationId } }, select: { id: true } }));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * NOBODY HELD FOR A SEAT READS ANYTHING OF THE CHECK-IN (privacy sweep, 5 October 2026, finding 3; privacy row 5, kept by decision 93).
  *
@@ -116,16 +134,52 @@ export async function refuseSomeoneHeldForASeat(
   userId: string | null | undefined,
 ): Promise<void> {
   if (!groundId || !userId) return;
-  const find = prisma?.groundParticipant?.findFirst;
-  const row: any = find
-    ? await Promise.resolve(find.call(prisma!.groundParticipant, { where: { groundId, userId }, select: { awaitingSeat: true, leftAt: true, ground: { select: { initiatorId: true, createdByUserId: true } } } })).catch(() => ({ awaitingSeat: true }))
-    : null;
-  /* An ended place is a removal only for somebody the check-in does not report to. Handing it over ends the old lead's place and keeps it
-     reporting to them (handing-a-check-in-over.ts), so they read it by that rule, not as somebody removed (the 20 December demo run, F1.4). */
-  if (row?.leftAt && !runsOrSetItUp(userId, row.ground ?? {})) throw new ForbiddenException(REMOVED_FROM_THE_CHECK_IN);
+  const row = await theirPlaceIn(prisma, groundId, userId);
+  /* Removed first, then held or waiting, each with its own sentence; whether they belong to the organisation last (refuseSomeoneNoLongerIn). */
+  if (removedFromIt(userId, row)) throw new ForbiddenException(REMOVED_FROM_THE_CHECK_IN);
   if (row?.awaitingSeat === true) throw new ForbiddenException(HELD_FOR_A_SEAT);
   /* And somebody waiting for an admin's yes in THIS check-in's organisation, whatever organisation their sign-in calls home (fifth review, item 1). */
   if (await waitingForAnAdminsYes(prisma, groundId, userId)) throw new ForbiddenException(WAITING_FOR_AN_ADMINS_YES);
+  await refuseSomeoneNoLongerIn(prisma, groundId, userId, row);
+}
+
+/* An ended place is a removal only for somebody the check-in does not report to. Handing it over ends the old lead's place and keeps it
+   reporting to them (handing-a-check-in-over.ts), so they read it by that rule, not as somebody removed (the 20 December demo run, F1.4). */
+const removedFromIt = (userId: string, row: any) => !!row?.leftAt && !runsOrSetItUp(userId, row.ground ?? {});
+
+/** Their row in the check-in, with what the two refusals read. A lookup that fails reads as held, the more private answer. */
+async function theirPlaceIn(prisma: any, groundId: string, userId: string): Promise<any> {
+  const find = prisma?.groundParticipant?.findFirst;
+  return find
+    ? await Promise.resolve(find.call(prisma!.groundParticipant, { where: { groundId, userId }, select: { awaitingSeat: true, leftAt: true, ground: { select: { initiatorId: true, createdByUserId: true } } } })).catch(() => ({ awaitingSeat: true }))
+    : null;
+}
+
+/**
+ * THE FIRST HALF OF THAT GATE, FOR WHAT SOMEBODY ADDS TO THEIR OWN CHECK-IN (decision of 27 December 2026). Somebody removed from the check-in,
+ * or who does not belong to its organisation (Groundwork's own staff included), adds nothing to it. Somebody held for a seat, or waiting for an
+ * admin's yes, still does their own check-in, so may still send a file or a location pin; what they may not do is read the check-in, which
+ * the whole gate above refuses.
+ */
+export async function refuseSomeoneNoLongerIn(
+  prisma: any,
+  groundId: string | null | undefined,
+  userId: string | null | undefined,
+  row?: any,
+): Promise<void> {
+  if (!groundId || !userId) return;
+  const place = row === undefined ? await theirPlaceIn(prisma, groundId, userId) : row;
+  if (removedFromIt(userId, place)) throw new ForbiddenException(REMOVED_FROM_THE_CHECK_IN);
+  /*
+   * NOBODY READS AN ORGANISATION'S CHECK-IN WITHOUT BELONGING TO IT (Hafsah, 27 December 2026; recording 23, F3.1A). DIL removed the setup
+   * team's Abubakar, and he still opened its Federal requests board, told "You can read this check-in's board and reports": he had set it
+   * up, and setting it up, running it or having been in it was read as reach whatever organisation he still belonged to. Groundwork's own
+   * staff are no exception. A guest from another company holds a guest's membership, so is a member here.
+   */
+  if ((await theyBelongToItsOrganisation(prisma, groundId, userId)) === false) {
+    if (place?.leftAt) throw new ForbiddenException(REMOVED_FROM_THE_CHECK_IN);
+    throw new NotFoundException(NOT_FOUND);
+  }
 }
 
 /**
