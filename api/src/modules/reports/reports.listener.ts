@@ -119,13 +119,13 @@ export class ReportsListener {
          report written 28 minutes after Achieng's correction was the write that had started before it. */
       /* And the board's fit is read again with the record as it is now, whichever lane changed it (fix round 30, DJ: D-10-R26-01, S3-10 kept
          "engineering release" because nothing read its board again). A kind the lead chose is never touched (readTheKindOfWork). */
-      story: (groundId) => { this.writeTheStory(groundId, !e.derived); void Promise.resolve().then(() => this.grounds.readTheKindOfWork(groundId)).catch(() => undefined); return weeks(groundId); },
+      story: (groundId, whateverMoved) => { this.writeTheStory(groundId, !e.derived, whateverMoved); void Promise.resolve().then(() => this.grounds.readTheKindOfWork(groundId)).catch(() => undefined); return weeks(groundId); },
     }, e.groundId, e.heard ?? null, !!e.everything, !!e.everything && !e.derived);
   }
 
   /** The story is written from the record as it is now: a write under way for an older record stops and the newest runs (writeTheStoryAgain). */
-  private writeTheStory(groundId: string, peopleChangedIt: boolean): void {
-    void Promise.resolve().then(() => this.reports.writeTheStoryAgain(groundId, { peopleChangedIt })).catch((err: any) => this.logger.warn(`The report for ${groundId} could not be written again after the record changed: ${err?.message}`));
+  private writeTheStory(groundId: string, peopleChangedIt: boolean, whateverMoved: boolean): void {
+    void Promise.resolve().then(() => this.reports.writeTheStoryAgain(groundId, { peopleChangedIt, whateverMoved })).catch((err: any) => this.logger.warn(`The report for ${groundId} could not be written again after the record changed: ${err?.message}`));
   }
 
   /** The report built, and released once everybody is through: exactly what the completion did, moved here unchanged. */
